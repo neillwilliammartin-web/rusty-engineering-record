@@ -630,7 +630,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
               sourceRuns += 1;
               const scanId = workUnit.recordId.slice(0, workUnit.recordId.indexOf(':'));
               const sourceId = workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1);
-              const expectedScanId = 'scan-' + Date.parse(now);
+              const expectedScanId = 'scan-' + Date.parse(now) + '-b';
               assert.equal(scanId, expectedScanId, 'source unit retains the schedule-anchored scan identity');
               const source = sourcePlan.find(item => item.sourceId === sourceId);
               assert.ok(source, 'Workflow resumes the exact planned source descriptor');
@@ -643,6 +643,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
                 id: 'discussion-source:' + scanId + ':' + sourceId,
                 kind: 'discussion-discovery-source',
                 heartbeatId,
+                workProfile: 'b',
                 sourceId,
                 type: source.type,
                 broadDiscovery: source.broadDiscovery === true,
@@ -694,7 +695,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
   assert.equal(first.envelope.stepCount, 1);
   assert.deepEqual(first.envelope.workUnit, {
     kind: 'discussion-source',
-    recordId: 'scan-' + Date.parse(now) + ':posts:hot'
+    recordId: 'scan-' + Date.parse(now) + '-b:posts:hot'
   });
   assert.equal(first.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
 
@@ -729,8 +730,8 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
   assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
-    ...sourcePlan.map(source => 'discussion-source:scan-' + Date.parse(now) + ':' + source.sourceId),
-    'discussion-discovery:discussion-discovery:scan-' + Date.parse(now),
+    ...sourcePlan.map(source => 'discussion-source:scan-' + Date.parse(now) + '-b:' + source.sourceId),
+    'discussion-discovery:discussion-discovery:scan-' + Date.parse(now) + '-b',
     'discussion-candidate:' + candidate.id
   ]);
   assert.equal(sourceRuns, 7);
@@ -960,26 +961,35 @@ test('discovery source selection reuses one schedule-anchored scan ID across hea
   assert.equal(observed[1].heartbeatId, 'heartbeat-second');
   assert.equal(observed[0].workUnit.kind, 'discussion-source');
   assert.equal(observed[0].workUnit.recordId, observed[1].workUnit.recordId);
-  assert.match(observed[0].workUnit.recordId, /^scan-\d+:posts:new$/u);
+  assert.match(observed[0].workUnit.recordId, /^scan-\d+-b:posts:new$/u);
   assert.equal(records.size, 1, 'the same persisted plan is reused rather than creating a new heartbeat-scoped plan');
 });
 
 
-test('an active discovery scan keeps its saved source rotation when the heartbeat profile changes', async () => {
-  const scanId = 'scan-1797885000000';
-  const savedSource = { sourceId: 'submolt:philosophy', type: 'submolt', submolt: 'philosophy' };
-  const plan = {
-    id: 'discussion-source-plan:' + scanId,
+test('Profile B creates its own seven-source plan beside a saved Profile A plan at the same schedule anchor', async () => {
+  const legacyScanId = 'scan-1797885000000';
+  const legacyProfileAPlan = {
+    id: 'discussion-source-plan:' + legacyScanId,
     kind: 'discussion-discovery-plan',
-    scanId,
-    heartbeatId: scanId,
+    scanId: legacyScanId,
+    heartbeatId: legacyScanId,
     workProfile: 'a',
-    sources: [savedSource]
+    sources: planDiscussionDiscoverySources({
+      now: '2026-12-21T20:30:00.000Z', workProfile: 'a', hasSearch: true
+    })
   };
+  let profileBPlan = null;
   const repository = {
     async getSchedule() { return '2026-12-21T20:30:00.000Z'; },
-    async getResearchRecord(id) { return id === plan.id ? plan : null; },
-    async saveResearchRecord() { throw new Error('an existing scan plan must not be replaced'); },
+    async getResearchRecord(id) {
+      if (id === legacyProfileAPlan.id) return legacyProfileAPlan;
+      if (id === profileBPlan?.id) return profileBPlan;
+      return null;
+    },
+    async saveResearchRecord(record) {
+      profileBPlan = record;
+      return record;
+    },
     async listResearchRecords() { return []; },
     async listDueJoinedConversations() { return []; }
   };
@@ -999,11 +1009,21 @@ test('an active discovery scan keeps its saved source rotation when the heartbea
     env: {}, now: '2026-12-21T21:15:00.000Z', runtimeFactory: fake.factory
   });
 
+  const profileBScanId = legacyScanId + '-b';
   assert.equal(outcome.status, 'incomplete');
+  assert.equal(profileBPlan.id, 'discussion-source-plan:' + profileBScanId);
+  assert.equal(profileBPlan.scanId, profileBScanId);
+  assert.equal(profileBPlan.workProfile, 'b');
+  assert.equal(profileBPlan.sources.length, 7);
+  assert.deepEqual(profileBPlan.sources.slice(0, 5).map(source => source.sourceId), [
+    'posts:new', 'posts:hot', 'posts:rising', 'search:broad', 'search:agent-improvement'
+  ]);
+  assert.equal(profileBPlan.sources.slice(5).every(source => source.type === 'submolt'), true);
   assert.deepEqual(observedUnit, {
     kind: 'discussion-source',
-    recordId: scanId + ':submolt:philosophy'
+    recordId: profileBScanId + ':posts:new'
   });
+  assert.equal((await repository.getResearchRecord(legacyProfileAPlan.id)).workProfile, 'a');
 });
 
 

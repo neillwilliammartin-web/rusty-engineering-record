@@ -1082,7 +1082,7 @@ export async function runCloudflareFreeReserveCheck({
         instance?.error?.message === expected.errorMessage &&
         instance?.step_count === expected.stepCount &&
         Number.isFinite(endedAt) && endedAt <= Date.parse(until),
-        'Cloudflare historical Workflow failure does not match the exact previously investigated v338 acknowledgement-ordering failure.'
+        'Cloudflare historical Workflow failure does not match an exact approved pre-release incident.'
       );
       verifiedHistoricalErroredWorkflowInstanceIds.push(expected.id);
     }

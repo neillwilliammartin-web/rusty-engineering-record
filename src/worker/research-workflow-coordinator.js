@@ -100,7 +100,7 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
       typeof repository.saveResearchRecord === 'function' &&
       Number.isFinite(nextDiscussionScanAt);
     if (canPersistPlan) {
-      discoveryScanId = 'scan-' + String(nextDiscussionScanAt);
+      discoveryScanId = 'scan-' + String(nextDiscussionScanAt) + '-' + envelope.workProfile;
       const planId = 'discussion-source-plan:' + discoveryScanId;
       let plan = await repository.getResearchRecord(planId);
       if (!plan) {
@@ -127,10 +127,10 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
         }
       }
       if (plan?.scanId === discoveryScanId && Array.isArray(plan.sources) &&
-          ['a', 'b', 'all'].includes(plan.workProfile)) {
+          plan.workProfile === envelope.workProfile) {
         discoverySources = plan.sources;
       } else {
-        throw new Error('persisted discussion discovery plan is incompatible with its schedule anchor');
+        throw new Error('persisted discussion discovery plan is incompatible with its schedule anchor and profile');
       }
     } else {
       discoverySources = planDiscussionDiscoverySources({

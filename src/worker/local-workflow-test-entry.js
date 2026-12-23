@@ -272,7 +272,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       });
       if (firstLoop.status !== 'step-limit' || firstLoop.executedSteps !== 1 ||
           firstLoop.envelope.workUnit?.kind !== 'discussion-source' ||
-          firstLoop.envelope.workUnit?.recordId !== 'scan-' + Date.parse(firstNow) + ':posts:hot') {
+          firstLoop.envelope.workUnit?.recordId !== 'scan-' + Date.parse(firstNow) + '-b:posts:hot') {
         const proofRow = await this.env.DB.prepare(
           "SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?"
         ).bind(markerId + ':discovery-proof').first();
@@ -375,7 +375,7 @@ export class RustyWorkflowPersistenceProof extends WorkflowEntrypoint {
       if (secondLoop.status !== 'step-limit' || secondLoop.executedSteps !== 1 ||
           secondLoop.envelope.stepCount !== 2 ||
           secondLoop.envelope.workUnit?.kind !== 'discussion-source' ||
-          secondLoop.envelope.workUnit?.recordId !== 'scan-' + Date.parse(firstNow) + ':posts:rising') {
+          secondLoop.envelope.workUnit?.recordId !== 'scan-' + Date.parse(firstNow) + '-b:posts:rising') {
         throw new Error('Local research Workflow did not resume at the exact next source after restart.');
       }
 

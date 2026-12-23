@@ -1,3 +1,21 @@
+import {
+  ERROR_CODE_CATALOGUE,
+  GENUINE_ERROR_EVENT_TYPES,
+  CONDITIONAL_ERROR_EVENT_TYPES,
+  safeErrorSourceCode,
+  safeErrorSourceCodeFromError,
+  safeErrorSourceFrameFromError
+} from './error-catalogue.js';
+
+export {
+  ERROR_CODE_CATALOGUE,
+  GENUINE_ERROR_EVENT_TYPES,
+  CONDITIONAL_ERROR_EVENT_TYPES,
+  safeErrorSourceCode,
+  safeErrorSourceCodeFromError,
+  safeErrorSourceFrameFromError
+};
+
 const STATUS_TEXT = Object.freeze({
   'in-progress': 'Rusty is still working. This heartbeat is not finished yet.',
   completed: 'Rusty finished this heartbeat.',
@@ -500,52 +518,11 @@ function buildScheduledWakeSummaries(events) {
     });
 }
 
-export const ERROR_CODE_CATALOGUE = Object.freeze({
-  'FORBIDDEN': { errorCode: 'RST-PLAT-001', errorDescription: 'Moltbook refused this request because access is restricted. Rusty did not try to get around it.', errorCategory: 'platform-access' },
-  'CONNECTION_FAILED': { errorCode: 'RST-NET-001', errorDescription: 'Rusty could not connect to Moltbook.', errorCategory: 'network' },
-  'HTTP_ERROR': { errorCode: 'RST-NET-002', errorDescription: 'Moltbook sent back an error when Rusty asked for a page.', errorCategory: 'network' },
-  'ETIMEDOUT': { errorCode: 'RST-NET-003', errorDescription: 'Moltbook took too long to answer Rusty.', errorCategory: 'network' },
-  'ECONNRESET': { errorCode: 'RST-NET-005', errorDescription: 'Moltbook stopped answering before Rusty was finished.', errorCategory: 'network' },
-  'EAI_AGAIN': { errorCode: 'RST-NET-006', errorDescription: 'Rusty could not find Moltbook when he tried to connect.', errorCategory: 'network' },
-  'ai-provider-error': { errorCode: 'RST-AI-002', errorDescription: "Rusty's writing helper could not make the draft.", errorCategory: 'provider' },
-  'ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: "Rusty's writing steps broke before the draft was ready.", errorCategory: 'writing-pipeline' },
-  'ai-post-ai-writing-pipeline-error': { errorCode: 'RST-WRITE-001', errorDescription: "Rusty's writing steps broke before the draft was ready.", errorCategory: 'writing-pipeline' },
-  'upstream-unavailable': { errorCode: 'RST-AI-001', errorDescription: "Rusty's writing helper was not available.", errorCategory: 'provider' },
-  'invalid-ai-response': { errorCode: 'RST-AI-003', errorDescription: "Rusty's writing helper sent back an answer he could not use.", errorCategory: 'provider' },
-  'public-readback-unavailable': { errorCode: 'RST-PUB-001', errorDescription: 'Rusty could not check whether his post or comment appeared.', errorCategory: 'public-readback' },
-  'moltbook-home-read-failed': { errorCode: 'RST-NET-004', errorDescription: "Rusty could not open Moltbook's home page.", errorCategory: 'network' },
-  'moltbook-home-response-did-not-confirm-rusty-or-notification-list': { errorCode: 'RST-NET-007', errorDescription: "Moltbook's home page did not show Rusty's account or messages.", errorCategory: 'network' },
-  'profile-name-does-not-match-configured-rusty-account': { errorCode: 'RST-CFG-002', errorDescription: 'The profile name did not match the Rusty account.', errorCategory: 'configuration' },
-  'rendered-profile-identity-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile did not belong to the expected Rusty account.', errorCategory: 'configuration' },
-  'public-profile-identity-metadata-mismatch': { errorCode: 'RST-CFG-003', errorDescription: 'The public profile details did not match the Rusty account.', errorCategory: 'configuration' },
-  'rendered-profile-posts-tab-missing': { errorCode: 'RST-PUB-003', errorDescription: "Rusty's public profile did not show his posts.", errorCategory: 'public-readback' },
-  'invalid job state transition': { errorCode: 'RST-RUN-003', errorDescription: 'Rusty tried to move a job into a step that was not allowed.', errorCategory: 'runtime' },
-  'unclassified-runtime-error': { errorCode: 'RST-RUN-001', errorDescription: "Rusty's scheduled work stopped because part of the Worker failed.", errorCategory: 'runtime' },
-  'D1_ERROR': { errorCode: 'RST-DB-001', errorDescription: "Rusty could not read or save his saved work.", errorCategory: 'storage' },
-  'heartbeat-event-save-failed': { errorCode: 'RST-DB-003', errorDescription: "Rusty could not save the record of what he did.", errorCategory: 'storage' },
-  'heartbeat-report-save-failed': { errorCode: 'RST-DB-004', errorDescription: "Rusty could not save his heartbeat report.", errorCategory: 'storage' },
-  'heartbeat-state-read-failed': { errorCode: 'RST-DB-002', errorDescription: "Rusty could not load the saved details he needs to carry on.", errorCategory: 'storage' },
-  'WORKER_SUBREQUEST_BUDGET_EXHAUSTED': { errorCode: 'RST-RES-002', errorDescription: 'Rusty used all the website requests allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
-  'ai-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
-  'ai-post-daily-neuron-quota-exhausted': { errorCode: 'RST-RES-005', errorDescription: "Rusty has used today's free writing allowance. He can still do work that does not need his writing helper.", errorCategory: 'resource', severity: 'warning', retryable: true, nextStep: 'Rusty will leave writing jobs until the allowance resets and keep doing other safe work.' },
-  '1102': { errorCode: 'RST-RES-003', errorDescription: 'Rusty used all the computer time allowed for this work step.', errorCategory: 'resource', nextStep: 'Rusty will try again at his next heartbeat.' },
-  'verification-answer-rejected': { errorCode: 'RST-VER-001', errorDescription: "Moltbook said Rusty's verification answer was wrong.", errorCategory: 'verification' },
-  'verification-challenge-unreadable': { errorCode: 'RST-VER-002', errorDescription: "Rusty could not safely understand Moltbook's verification question.", errorCategory: 'verification' }
-});
 
-export const GENUINE_ERROR_EVENT_TYPES = Object.freeze([
-  'error-detected',
-  'worker-step-failed',
-  'research-profile-failed',
-  'research-profile-execution-failed'
-]);
 
-export const CONDITIONAL_ERROR_EVENT_TYPES = Object.freeze([
-  'notification-inbox-unavailable',
-  'profile-check-unavailable',
-  'research-profile-execution',
-  'worker-step-finished'
-]);
+
+
+
 
 function isGenuineErrorEvent(type, details) {
   if (['verification-answer-rejected', 'verification-rejected'].includes(details.reason) ||
@@ -587,54 +564,7 @@ function nextStepForErrorCategory(category) {
   return 'The cause needs checking before Rusty tries this work again.';
 }
 
-const CANONICAL_ERROR_CODES = new Set([
-  ...Object.values(ERROR_CODE_CATALOGUE).map((entry) => entry.errorCode),
-  // Stable classifications emitted directly by the resource/preflight/reporting
-  // boundaries rather than mapped from a raw provider source code.
-  'RST-RES-001', 'RST-RES-004', 'RST-RUN-004', 'RST-RUN-005',
-  'RST-PUB-002', 'RST-PLAT-001', 'RST-UNK-001',
-  // Safe, stable upstream HTTP codes retained for owner diagnostics.
-  'FORBIDDEN'
-]);
 
-export function safeErrorSourceCode(value) {
-  const code = typeof value === 'string' ? value.trim()
-    : Number.isSafeInteger(value) ? String(value) : null;
-  if (!code) return null;
-  return Object.hasOwn(ERROR_CODE_CATALOGUE, code) || CANONICAL_ERROR_CODES.has(code)
-    ? code : null;
-}
-
-// Traverse only a short, cycle-safe cause chain and return allow-listed codes; never persist raw exception messages.
-export function safeErrorSourceCodeFromError(error) {
-  const seen = new Set();
-  let current = error;
-  for (let depth = 0; depth < 4 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
-    seen.add(current);
-    for (const candidate of [current.code, current.transportErrorCode]) {
-      if (candidate === 7500 || candidate === '7500') return 'D1_ERROR';
-      const safe = safeErrorSourceCode(candidate);
-      if (safe) return safe;
-    }
-    current = current.cause;
-  }
-  return null;
-}
-
-export function safeErrorSourceFrameFromError(error) {
-  const seen = new Set();
-  let current = error;
-  for (let depth = 0; depth < 4 && current && typeof current === 'object' && !seen.has(current); depth += 1) {
-    seen.add(current);
-    const stack = typeof current.stack === 'string' ? current.stack : '';
-    for (const line of stack.split('\n').slice(1, 9)) {
-      const match = /(?:^|[\\/(\s])([A-Za-z0-9_.-]+\.js):(\d+):(\d+)\)?\s*$/u.exec(line.trim());
-      if (match) return match[1] + ':' + match[2] + ':' + match[3];
-    }
-    current = current.cause;
-  }
-  return null;
-}
 export function classifyErrorDetails(type, details) {
   if (!isGenuineErrorEvent(type, details)) return details;
   const sourceCode = safeErrorSourceCode(details.errorCode);

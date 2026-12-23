@@ -249,7 +249,7 @@ test('discussion-discovery work units persist ranked candidates without reading 
     await repository.saveResearchRecord({
       id: 'discussion-source:' + heartbeatId + ':' + source.sourceId,
       kind: 'discussion-discovery-source', lane: 'owner_other', createdAt: now,
-      heartbeatId, sourceId: source.sourceId, type: source.type,
+      heartbeatId, workProfile: 'b', sourceId: source.sourceId, type: source.type,
       broadDiscovery: source.broadDiscovery === true, status: 'available', posts: [],
       diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 }
     });
@@ -3081,12 +3081,11 @@ test('discussion source work units checkpoint one bounded read and reuse it afte
   assert.equal(saved.heartbeatId, heartbeatId);
 });
 
-test('a resumed discovery source keeps the persisted scan profile when the heartbeat profile changes', async t => {
+test('a discovery source refuses a persisted plan from another profile before any public read', async t => {
   const { repository } = await temporaryRepository(t, 'discovery-profile-resume.json');
   const { planDiscussionDiscoverySources } =
     await import('../../src/platform/moltbook-research-sources.js');
   const scanId = 'scan-1797885000000';
-  const now = '2026-12-22T02:00:00.000Z';
   const planCreatedAt = '2026-12-21T20:30:00.000Z';
   const source = planDiscussionDiscoverySources({
     now: planCreatedAt, workProfile: 'a', hasSearch: true
@@ -3103,35 +3102,25 @@ test('a resumed discovery source keeps the persisted scan profile when the heart
     allowSearches: true,
     searchBudgetHeartbeatId: 'heartbeat-profile-a'
   });
-  let readerProfile = null;
-  const result = await runAutonomousResearchCycle({
-    now,
+  let readerCalls = 0;
+  await assert.rejects(() => runAutonomousResearchCycle({
+    now: '2026-12-22T02:00:00.000Z',
     settings: {},
     sources: {
-      async readDiscussionDiscoverySourceWorkUnit(input) {
-        readerProfile = input.workProfile;
-        return {
-          sourceId: input.source.sourceId,
-          status: 'available',
-          broadDiscovery: input.source.broadDiscovery === true,
-          diagnostic: { source: input.source.sourceId, status: 'available', itemCount: 0 },
-          posts: []
-        };
+      async readDiscussionDiscoverySourceWorkUnit() {
+        readerCalls += 1;
+        return { status: 'available', diagnostic: { status: 'available' }, posts: [] };
       }
     },
     repository,
     workProfile: 'b',
     heartbeatId: 'heartbeat-profile-b-next',
     workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
-  });
+  }), /scan ID and profile/u);
 
-  assert.equal(readerProfile, 'a');
-  assert.equal(result.workUnit.completed, true);
-  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + source.sourceId);
-  assert.equal(saved.workProfile, 'a');
-  assert.equal(saved.requestHeartbeatId, 'heartbeat-profile-b-next');
+  assert.equal(readerCalls, 0);
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':' + source.sourceId), null);
 });
-
 test('Profile B supplementary-search preflight is stable within a heartbeat and refreshes on the next heartbeat', async t => {
   const { repository } = await temporaryRepository(t, 'discussion-search-plan.json');
   const scanId = 'rusty-online-20261221204500000';
@@ -3309,7 +3298,7 @@ test('completed discovery finalization marker makes Workflow replay idempotent a
   const marker = {
     id: finalizationId,
     heartbeatId,
-    workProfile: 'a',
+    workProfile: 'b',
     discussionCandidatesSaved: 4,
     sourceDiagnostics: [{ source: 'posts:new', status: 'available', itemCount: 2 }],
     subrequestBudgetSnapshot: { version: 1, scopeId: heartbeatId, workProfile: 'b', lanes: {} }
@@ -3352,6 +3341,36 @@ test('completed discovery finalization marker makes Workflow replay idempotent a
   });
   assert.equal(replay.workUnit.completed, true);
   assert.equal(cleanupCalls, 2);
+  assert.equal(sourceReads, 0);
+});
+
+test('a discovery finalisation marker from another profile is rejected', async () => {
+  const heartbeatId = 'scan-1797885000000-b';
+  const finalizationId = 'discussion-discovery-finalized:' + heartbeatId;
+  const marker = {
+    id: finalizationId,
+    heartbeatId,
+    workProfile: 'a',
+    discussionCandidatesSaved: 4,
+    sourceDiagnostics: [],
+    subrequestBudgetSnapshot: { version: 1, scopeId: heartbeatId, workProfile: 'a', lanes: {} }
+  };
+  let sourceReads = 0;
+  const repository = {
+    async getResearchRecord(id) { return id === finalizationId ? marker : null; },
+    async listResearchRecords() { return []; },
+    async saveResearchRecord() { throw new Error('a mismatched finalisation must not be overwritten'); },
+    async setSchedule() { throw new Error('a mismatched finalisation must not advance the schedule'); },
+    async getSchedule() { return null; }
+  };
+  await assert.rejects(() => runAutonomousResearchCycle({
+    now: '2026-12-21T21:45:00.000Z',
+    settings: {},
+    sources: { async listDiscussions() { sourceReads += 1; return []; } },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
+  }), /finalization is incompatible with its scan profile/u);
   assert.equal(sourceReads, 0);
 });
 
@@ -3744,9 +3763,8 @@ test('a search source deferred in an earlier heartbeat can be atomically retried
 });
 
 
-test('source reads use the persisted plan profile after a heartbeat profile change', async t => {
+test('source reads reject a persisted plan from another profile before any public read', async t => {
   const { repository } = await temporaryRepository(t, 'persisted-source-profile.json');
-  const now = '2026-12-22T01:15:00.000Z';
   const scanId = 'scan-1797885000000';
   const source = { sourceId: 'submolt:philosophy', type: 'submolt', submolt: 'philosophy' };
   await repository.saveResearchRecord({
@@ -3759,14 +3777,14 @@ test('source reads use the persisted plan profile after a heartbeat profile chan
     workProfile: 'a',
     sources: [source]
   });
-  let received = null;
-  const result = await runAutonomousResearchCycle({
-    now,
+  let readerCalls = 0;
+  await assert.rejects(() => runAutonomousResearchCycle({
+    now: '2026-12-22T01:15:00.000Z',
     settings: {},
     sources: {
       getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
-      async readDiscussionDiscoverySourceWorkUnit(input) {
-        received = input;
+      async readDiscussionDiscoverySourceWorkUnit() {
+        readerCalls += 1;
         return {
           sourceId: source.sourceId,
           status: 'available',
@@ -3780,14 +3798,11 @@ test('source reads use the persisted plan profile after a heartbeat profile chan
     workProfile: 'b',
     heartbeatId: 'heartbeat-current-b',
     workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
-  });
+  }), /scan ID and profile/u);
 
-  assert.equal(result.workUnit.completed, true);
-  assert.equal(received.source.sourceId, 'submolt:philosophy');
-  assert.equal(received.workProfile, 'a');
-  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':submolt:philosophy');
-  assert.equal(saved.workProfile, 'a');
-  assert.equal(saved.requestHeartbeatId, 'heartbeat-current-b');
+  assert.equal(readerCalls, 0);
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':submolt:philosophy'), null);
+  assert.equal((await repository.getResearchRecord('discussion-source-plan:' + scanId)).workProfile, 'a');
 });
 
 

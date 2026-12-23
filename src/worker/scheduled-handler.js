@@ -1,5 +1,5 @@
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
-import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
+import { ERROR_CODE_CATALOGUE, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/error-catalogue.js';
 
 export const OFFICIAL_CRON = '15,45 * * * *';
 

@@ -191,6 +191,100 @@ export async function runPublicActionPreparationStep({
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
     let heartbeatState = await runtime.repository.getHeartbeatState();
+    const activeRunBelongsToCurrentHeartbeat =
+      heartbeatState?.activeRun?.runId === current.heartbeatId;
+    if (heartbeatState?.activeRun && !activeRunBelongsToCurrentHeartbeat &&
+        typeof runtime.recoverStaleRun !== 'function') {
+      return {
+        status: 'safe-work-pending',
+        reason: 'stale-run-recovery-unavailable',
+        detail: 'A previous heartbeat lease cannot be safely inspected by this runtime; no new public action was attempted.',
+        staleRunRecovery: {
+          released: false,
+          reason: 'recovery-unavailable',
+          reconciledActionCount: 0,
+          heldActionCount: 0
+        },
+        job: null,
+        actionId: null,
+        receipt: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: true,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+    if (heartbeatState?.activeRun && !activeRunBelongsToCurrentHeartbeat) {
+      let recovery;
+      try {
+        recovery = await runtime.recoverStaleRun(now);
+      } catch (error) {
+        return {
+          status: 'safe-work-pending',
+          reason: 'stale-run-recovery-failed',
+          detail: 'The previous heartbeat could not be safely inspected; no new public action was attempted.',
+          errorName: typeof error?.name === 'string' ? error.name.slice(0, 64) : 'Error',
+          job: null,
+          actionId: null,
+          receipt: null,
+          publicWrites: 0,
+          readbackOnlyRecovery: true,
+          lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null,
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+      const recoverySummary = Object.freeze({
+        released: recovery?.released === true,
+        reason: typeof recovery?.reason === 'string' ? recovery.reason.slice(0, 80) : null,
+        reconciledActionCount: Array.isArray(recovery?.reconciledActions)
+          ? recovery.reconciledActions.length : 0,
+        heldActionCount: Array.isArray(recovery?.heldActions)
+          ? recovery.heldActions.length : 0
+      });
+      if (recovery?.released !== true) {
+        return {
+          status: 'safe-work-pending',
+          reason: recovery?.reason === 'stale-run-not-ready-for-inspection'
+            ? 'heartbeat-already-running' : 'stale-run-recovery-incomplete',
+          detail: 'The previous heartbeat still owns or needs inspection of the Worker lease; no new public action was attempted.',
+          staleRunRecovery: recoverySummary,
+          job: null,
+          actionId: null,
+          receipt: null,
+          publicWrites: 0,
+          readbackOnlyRecovery: true,
+          lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null,
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+      try {
+        heartbeatState = await runtime.repository.getHeartbeatState();
+      } catch {
+        // Lease recovery is already confirmed. Keep this wake read-only if the
+        // refreshed state cannot be read; the next natural wake will retry.
+      }
+      return {
+        status: 'safe-work-pending',
+        reason: 'stale-run-recovered',
+        detail: 'The previous heartbeat was reconciled by GET-only recovery; no new public action was attempted in this wake.',
+        staleRunRecovery: recoverySummary,
+        job: null,
+        actionId: null,
+        receipt: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: true,
+        lastPublicWriteAt: heartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     if (typeof runtime.repository.listPendingPublicActionSubmissions !== 'function') {
       throw new TypeError('public-action Workflow submission recovery selector is unavailable');
     }
