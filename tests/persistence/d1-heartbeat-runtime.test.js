@@ -1041,7 +1041,7 @@ test('persistent learning history accepts only verified public-post observations
   assert.equal(records[0].metrics.likes, 4);
 });
 
-test('persistent thread replies use ordinary-comment budget, not notification reserve', async () => {
+test('persistent thread replies use the shared ordinary-comment budget', async () => {
   const clock = createFakeClock('2026-12-07T15:00:00.000Z');
   const calls = [];
   const communityActions = {
@@ -3750,11 +3750,11 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   assert.equal(report.dailyActivity.joinedDiscussionComments.used, 0,
     'a reservation is not successful use until public readback confirms visibility');
   assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 55);
-  assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 54);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 49);
   assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.used, 0);
   assert.equal(report.dailyActivity.combinedCommentReplies.limit, 55);
-  assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 54);
+  assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 49);
   assert.equal(report.dailyActivity.combinedCommentReplies.heldOrInvisible, 1);
 });
 
