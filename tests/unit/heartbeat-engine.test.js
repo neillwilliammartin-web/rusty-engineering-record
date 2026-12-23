@@ -517,6 +517,25 @@ test('shared public action selector preserves notification fairness and cross-la
   }).id, 'ordinary-comment');
 });
 
+test('shared public action selector alternates notification and discussion lanes', () => {
+  const now = Date.parse('2026-12-23T12:00:00.000Z');
+  const notification = job('alternate-notification', 'notification-reply', 2, '2026-12-23T11:45:00.000Z');
+  const discussion = job('alternate-discussion', 'ordinary-comment', 2, '2026-12-23T11:45:00.000Z');
+  const eligible = () => true;
+  const noRecovery = () => false;
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [notification, discussion], nowMs: now,
+    isRunnableNow: eligible, isReadbackRecoveryJob: noRecovery,
+    lastServedLane: 'discussion'
+  }).id, notification.id);
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [notification, discussion], nowMs: now,
+    isRunnableNow: eligible, isReadbackRecoveryJob: noRecovery,
+    lastServedLane: 'notification'
+  }).id, discussion.id);
+});
+
 test('shared public action selector keeps fresh work ahead of readback recovery and excludes thread recovery', () => {
   const now = Date.parse('2026-12-22T00:30:00.000Z');
   const fresh = job('fresh-comment', 'ordinary-comment', 3, '2026-12-22T00:20:00.000Z');
