@@ -1258,7 +1258,7 @@ test('definitive GET recovery closes its durable submission marker in the same W
             threadListed: true,
             readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
             renderedVerificationStatus: 'verified',
-            renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+            renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'remote-comment-one', found: true, verified: true },
             remoteId: 'remote-comment-one',
             evidence: 'public-thread-comment-and-rendered-green-badge-readback-confirmed'
           };
