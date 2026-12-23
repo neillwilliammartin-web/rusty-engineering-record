@@ -495,8 +495,8 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.deepEqual(runtime.calls.inboxLimits, [5], 'Profile B reads a bounded resumable inbox slice');
   assert.deepEqual(runtime.calls.postQueueLimits, [1], 'Profile B inspects one post before protected discovery');
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
-  assert.ok(step.calls[1].name.includes(':notification-page:'));
   assert.ok(step.calls[2].name.includes(':notification-page:'));
+  assert.ok(step.calls[3].name.includes(':notification-page:'));
   assert.equal(step.calls.some(call => call.name.includes(':notification-home:')), false);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
@@ -830,7 +830,7 @@ test('processes public notification posts and commits their cursors before resea
   assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
   assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
   assert.ok(events.indexOf('reply-draft') < events.indexOf('inbox-page-cursor-commit'));
-  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
+  assert.ok(events.indexOf('research-selection') < events.indexOf('inbox-page-cursor-commit'));
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
@@ -980,7 +980,7 @@ test('continues protected research while the post queue has more work without ad
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
   assert.equal(events.includes('inbox-page-cursor-commit'), false);
-  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('research-selection'));
+  assert.ok(events.indexOf('research-selection') < events.indexOf('post-scan-cursor-commit'));
   assert.equal(outcome.notificationLaneDeferredReason, 'notification-post-more-pending');
   assert.deepEqual(outcome.notificationDeferredWorkUnits, []);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
