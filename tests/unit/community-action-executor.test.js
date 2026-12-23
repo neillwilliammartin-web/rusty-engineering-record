@@ -704,6 +704,13 @@ test('a found but parent-mismatched remote comment ID remains held and is never 
   });
   ports.storage.getPublicOutcome = async actionId =>
     [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
+  ports.storage.listPublicActionStatesForJobs = async jobIds => Promise.all(
+    jobIds.map(async jobId => ({
+      jobId,
+      intent: await ports.storage.getPublicActionIntent(jobId),
+      outcome: await ports.storage.getPublicOutcome(jobId)
+    }))
+  );
 
   const result = await runHeartbeat({
     runId: 'accepted-parent-mismatch-recovery',
