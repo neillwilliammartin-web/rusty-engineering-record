@@ -1,16 +1,16 @@
 const ENVELOPE_VERSION = 1;
 // Workers Free permits 1,024 steps per Workflow instance and 3,000 Workflow steps per day.
-// Forty-eight natural half-hourly heartbeats at 55 steps each cap scheduled use at 2,640/day,
-// leaving 360 steps for bounded retries and operational variation. Two steps remain reserved
-// per heartbeat for the final report and the single best-effort telemetry summary.
-const MAX_WORKFLOW_STEPS = 55;
-const MAX_WORK_STEPS = 53;
+// Forty-eight natural half-hourly heartbeats at 50 steps each cap scheduled use at 2,400/day,
+// leaving 600 steps for other account workloads, bounded retries and operational variation.
+// Two steps remain reserved per heartbeat for the final report and the single best-effort summary.
+const MAX_WORKFLOW_STEPS = 50;
+const MAX_WORK_STEPS = 48;
 const MAX_SUBREQUESTS = 50;
 const RESERVED_TELEMETRY_SUBREQUESTS = 1;
 const MAX_CURSOR_BYTES = 8_192;
 const MAX_PUBLIC_WRITES = 3;
 const MIN_PUBLIC_WRITE_GAP_MS = 21_000;
-const MAX_COMPLETED_UNITS = 55;
+const MAX_COMPLETED_UNITS = 50;
 
 const LANE_LIMITS = Object.freeze({
   'core-reads': 5,
@@ -172,7 +172,7 @@ function workUnitKey(workUnit) {
 
 function validateCompletedWorkUnitKeys(value, activeWorkUnit) {
   if (!Array.isArray(value) || value.length > MAX_COMPLETED_UNITS) {
-    throw new TypeError('completedWorkUnitKeys must be an array of at most 55 entries');
+    throw new TypeError('completedWorkUnitKeys must be an array of at most 50 entries');
   }
   const keys = value.map((key, index) => requireText(key, 'completedWorkUnitKeys[' + index + ']', 256));
   if (new Set(keys).size !== keys.length) {
@@ -218,7 +218,7 @@ function validatePhase(phase) {
 
 function validateStepCount(stepCount) {
   if (!Number.isInteger(stepCount) || stepCount < 0 || stepCount > MAX_WORKFLOW_STEPS) {
-    throw new TypeError('Workflow step count must be an integer from 0 through 55');
+    throw new TypeError('Workflow step count must be an integer from 0 through 50');
   }
   return stepCount;
 }
