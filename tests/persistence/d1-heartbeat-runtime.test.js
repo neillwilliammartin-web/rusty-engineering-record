@@ -591,6 +591,78 @@ test('scheduled steps recover stale queued public actions before acquiring a new
   assert.equal(platform.writes.length, 0);
 });
 
+test('stale recovery reconciles the expired run before older queued readback-only work', async () => {
+  const clock = createFakeClock('2026-12-07T17:00:00.000Z');
+  const basePlatform = createFakePlatform();
+  const readbackCalls = [];
+  const platform = {
+    ...basePlatform,
+    async readPublic(actionId, intent) {
+      readbackCalls.push(actionId);
+      return basePlatform.readPublic(actionId, intent);
+    }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform
+  });
+
+  const older = createJob({
+    id: 'older-readback-only-thread',
+    idempotencyKey: 'older-readback-only-thread-key',
+    priority: 2,
+    reason: 'retrying-readback-only-recovery',
+    kind: 'thread-participation',
+    sourceId: 'older-thread',
+    payload: { threadId: 'older-thread', commentText: 'An earlier reply awaiting readback.' },
+    createdAt: clock.now(), scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(older);
+  await runtime.repository.savePublicActionIntent({
+    id: older.id, idempotencyKey: older.idempotencyKey, kind: older.kind,
+    sourceId: older.sourceId, payload: older.payload,
+    createdAt: clock.now(), state: 'intent-saved'
+  }, older.id, 1);
+  await runtime.repository.recordPublicOutcome(older.id, {
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'earlier-readback-pending' }
+  });
+
+  clock.advanceBy(1000);
+  await runtime.repository.acquireHeartbeatLease('expired-current-run', clock.now(), 60000);
+  const current = createJob({
+    id: 'current-run-post',
+    idempotencyKey: 'current-run-post-key',
+    priority: 1,
+    reason: 'intent-saved; awaiting public result',
+    kind: 'post',
+    sourceId: 'current-post',
+    payload: { text: 'A saved post intent from the expired heartbeat.', submolt: 'buildlogs' },
+    createdAt: clock.now(), scheduledAt: clock.now(), state: 'running'
+  });
+  await runtime.repository.saveJob(current);
+  await runtime.repository.savePublicActionIntent({
+    id: current.id, idempotencyKey: current.idempotencyKey, kind: current.kind,
+    sourceId: current.sourceId, payload: current.payload,
+    createdAt: clock.now(), state: 'intent-saved'
+  }, current.id, 1);
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.deepEqual(readbackCalls, [current.id],
+    'the expired run’s own action is reconciled before pre-existing queued recovery work');
+  assert.equal((await runtime.repository.getJob(current.id)).state, 'held');
+  assert.equal((await runtime.repository.getPublicOutcome(current.id)).resolution.state, 'uncertain');
+  assert.equal((await runtime.repository.getJob(older.id)).state, 'queued');
+  assert.equal((await runtime.repository.getPublicOutcome(older.id)).resolution.state, 'uncertain');
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
+  assert.ok((await runtime.repository.listOpenJobs(100)).some(job => job.id === older.id),
+    'older readback-only work remains available to the next normal heartbeat');
+  assert.equal(platform.writes.length, 0);
+});
+
 test('scheduled step yields without starting a new heartbeat while stale recovery remains batched', async () => {
   const clock = createFakeClock('2026-12-07T19:00:00.000Z');
   const readbacks = [];

@@ -376,6 +376,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const timestamp=iso(at??now(),'now');
       const state=await get('heartbeat_state','singleton');
       if(!state?.activeRun) return {status:'no-active-run',inspectedAt:timestamp};
+      const runStartedAt=iso(state.activeRun.startedAt,'activeRun.startedAt');
       const expiresAt=iso(state.activeRun.leaseExpiresAt,'lease expiry');
       if(Date.parse(expiresAt)>Date.parse(timestamp)) {
         return {status:'running',runId:state.activeRun.runId,leaseExpiresAt:expiresAt,inspectedAt:timestamp};
@@ -417,15 +418,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // row-read cost on every stale-run inspection.
       const reservationJobIds=reservations.map((item)=>item.job_id).filter(Boolean);
       const communityOwnerJobIds=communityReservations.map((item)=>item.owner_job_id).filter(Boolean);
+      // Only include queued/deferred intents created during this expired run.
+      // Older readback-only jobs remain queued for the next normal wake; they
+      // must not consume this run's bounded recovery allowance or pin its lease.
       const intentRows=await all(
         `WITH action_owners(record_id) AS (
            SELECT value FROM json_each(?)
            UNION
-           SELECT record_id FROM (
-             SELECT record_id FROM rusty_runtime_records
-              WHERE record_type='job' AND state IN ('queued','deferred')
-              ORDER BY priority ASC,COALESCE(scheduled_at,created_at) ASC,record_id ASC LIMIT 2000
-           )
+           SELECT job.record_id FROM rusty_runtime_records AS job
+            JOIN rusty_runtime_records AS intent
+              ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+            WHERE job.record_type='job' AND job.state IN ('queued','deferred')
+              AND intent.created_at>=?
+            ORDER BY intent.created_at ASC,intent.record_id ASC LIMIT 2000
            UNION
            SELECT value FROM json_each(?)
            UNION
@@ -441,7 +446,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
            ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
          WHERE intent.record_type='action_intent'
          ORDER BY intent.created_at ASC,intent.record_id ASC`,
-        JSON.stringify(runningIds),JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds)
+        JSON.stringify(runningIds),runStartedAt,
+         JSON.stringify(reservationJobIds),JSON.stringify(communityOwnerJobIds)
       );
       const actions=intentRows.map((row)=>{
         const record=parse({payload_json:row.payload_json});
