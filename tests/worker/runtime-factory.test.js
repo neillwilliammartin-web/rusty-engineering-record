@@ -86,9 +86,14 @@ test('daily AI reservations match the actual production comment output cap', () 
   const rows = AI_DAILY_WORKLOAD.filter(item => commentLanes.has(item.modelLane));
   assert.equal(rows.length, 8);
   for (const row of rows) {
-    assert.equal(row.maxOutputTokens, COMMENT_OUTPUT_TOKEN_LIMIT,
-      `${row.modelLane} reservation must match the actual comment writer output cap`);
+    const expectedOutputLimit = row.modelLane.startsWith('notificationReply') ? 192 : COMMENT_OUTPUT_TOKEN_LIMIT;
+    assert.equal(row.maxOutputTokens, expectedOutputLimit,
+      `${row.modelLane} reservation must match its actual comment writer output cap`);
   }
+  assert.equal(rows.find(row => row.modelLane === 'communityComments').calls, 13);
+  assert.equal(rows.find(row => row.modelLane === 'communityCommentRepairs').calls, 13);
+  assert.equal(rows.find(row => row.modelLane === 'notificationReplies').calls, 25);
+  assert.equal(rows.find(row => row.modelLane === 'notificationReplyRepairs').calls, 25);
   const budget = calculateAiDailyBudget();
   assert.ok(budget.workingLimit <= 6_821,
     `corrected workload ${budget.workingLimit} must stay within the protected Free working ceiling`);
@@ -143,11 +148,11 @@ test('runtime builder requires a D1 binding before doing anything', () => {
   assert.throws(() => createTestRuntime({}), /D1 binding DB is required/);
 });
 
-test('notification editorial-score feedback matches the 7/10 threshold', () => {
+test('notification editorial-score feedback targets 8/10 with a 6/10 floor', () => {
   const rules = buildNotificationQualityFeedbackRules(['editorial-score-below-threshold']);
   assert.equal(rules.length, 1);
-  assert.ok(rules.some(rule => rule.includes('7/10')));
-  assert.equal(rules[0].includes('7/10'), true);
+  assert.ok(rules.some(rule => rule.includes('8/10')));
+  assert.equal(rules[0].includes('6/10'), true);
 });
 
 test('runtime builder requires the Moltbook key and account identity', () => {

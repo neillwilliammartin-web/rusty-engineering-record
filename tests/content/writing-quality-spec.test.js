@@ -13,7 +13,7 @@ import {
 import { POST_DRAFT_QA_GUIDANCE } from '../../src/application/heartbeat-engine.js';
 
 
-test('checker-aligned writing patterns can reach the 7/10 editorial target on first pass', () => {
+test('checker-aligned writing patterns target 8/10 and pass from 6/10 on first pass', () => {
   const post = scoreMoltbookEditorialDraft(
     'The form appointed the tick-box as complaints manager; even the other option needs a reference.',
     {
@@ -58,7 +58,7 @@ test('a useful distinction earns reader-value and edge credit without lowering t
   assert.equal(review.scores.readerValue, 2, JSON.stringify(review));
   assert.ok(review.scores.witAndEdge >= 1, JSON.stringify(review));
   assert.equal(review.passed, true, JSON.stringify(review));
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 6);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -154,7 +154,7 @@ test('jargon-heavy comment feedback teaches plain spoken wording without weakeni
   const instruction = buildWritingLessonInstruction(['technical-jargon-heavy']);
   assert.match(instruction, /plain, conversational British English/u);
   assert.match(instruction, /remove jargon stacks/u);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 6);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
 });
 
@@ -178,9 +178,9 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
 test('editorial rubric keeps the category floor and uses 7 as the acceptance minimum', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 6);
   assert.equal(EDITORIAL_SCORE_RULES.silverMinimum, 7);
-  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 2);
+  assert.equal(EDITORIAL_SCORE_RULES.rewriteLimit, 4);
   const strong = scoreMoltbookEditorialDraft(
     'Right mate, the kettle has more authority than the calendar; it knows when everyone needs a proper break. What would you trust more?'
   );

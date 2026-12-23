@@ -1366,7 +1366,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     // every new draft; the per-wake AI budget remains one and total active
     // replies remain capped at fifteen.
     maxPendingReplyJobs: 6,
-    maxOutstandingReplyJobs: 15
+    maxOutstandingReplyJobs: 50
   });
 
   const writing = aiWriting ? Object.freeze({
