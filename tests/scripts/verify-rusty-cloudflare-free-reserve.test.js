@@ -864,6 +864,26 @@ test('incomplete Worker invocation CPU quantiles are reported as missing diagnos
   assert.equal(result.workerInvocationCpuP999MaxMs, 1);
 });
 
+test('missing Cron, Worker invocation, and Workflow CPU telemetry is non-blocking diagnostics', () => {
+  const response = graphqlResponse();
+  const account = response.data.viewer.accounts[0];
+  delete account.workersInvocationsScheduled;
+  delete account.rustyWorkerInvocationsAdaptive;
+  delete account.rustyWorkflowEvents;
+  const result = evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: response
+  });
+  assert.equal(result.scheduledCpuTelemetryStatus, 'missing-or-truncated');
+  assert.equal(result.scheduledCpuSampleCount, 0);
+  assert.equal(result.scheduledCpuTargetMet, null);
+  assert.equal(result.workerInvocationCpuEvidenceStatus, 'partial-or-missing');
+  assert.equal(result.workerInvocationCpuGroupCount, 0);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuTargetMet, null);
+});
+
 test('accepts the exact natural Cron slot count for a non-aligned 48-hour lookback', () => {
   const cpuStart = '2026-12-20T03:46:00.000Z';
   const until = '2026-12-22T03:46:00.000Z';
