@@ -1,6 +1,6 @@
 import { getUtcInstantForLondonSlot } from './time.js';
 
-export const POST_DRAFT_RECOVERY_VERSION = 'gemma-4-26b-a4b-it-post-recovery-v4-2026-12-23';
+export const POST_DRAFT_RECOVERY_VERSION = 'gemma-4-26b-a4b-it-post-recovery-v5-2026-12-23';
 
 const definitions = [
   ['participation', 9, 'participation'],
