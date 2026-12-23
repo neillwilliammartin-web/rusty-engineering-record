@@ -1,3 +1,13 @@
+## 2026-12-23 — consolidated reliability candidate (not yet deployed)
+
+- Release workflow now follows repair-forward behavior after post-activation failures; automatic Worker rollback and Workflow termination/deletion are removed. Emergency rollback remains a manual, explicitly authorised operation.
+- Bounded notification work and explicit reply acknowledgement transition prevent the notification lane from starving protected research or failing on an idle completed envelope.
+- Profile B discovery and fresh-thread reads are prioritised; two community sources rotate on every half-hour wake.
+- Comment generation cools down repeated binary, agreement-first and joke-first openings and varies the contribution type instead of forcing a verdict or joke.
+- Scheduled post writing accepts a sharp, premise-grounded observation or argument when comedy is not natural; the first-pass prompt no longer holds a sound narrow premise solely for lacking a punchline or a third detail.
+- Bounded exact-review and London-local time caches target CPU-profile hotspots.
+- **Candidate only:** tests and release gates pending; no production deployment from this entry.
+
 ## RUSTY-20261221-004 — PR #962 controlled production deployment (v331)
 
 - **Recorded:** 2026-12-21T13:39:36Z. **PR #962:** merged at 13:38:17Z. Validated PR head `e6d885fd4c135bb0abf77901aa49105d681191fc`; exact release merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`.
