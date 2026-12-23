@@ -1120,7 +1120,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         if (conversationChecksThisCycle >= maxConversationChecksPerCycle) continue;
         conversationChecksThisCycle += 1;
         try {
-          const snapshot = await sources.getDiscussionThread(conversation.threadId ?? conversation.subjectId);
+          const threadId = conversation.threadId ?? conversation.subjectId;
+          // The persisted conversation already supplies its thread identity and
+          // title. Reuse that snapshot so Profile B's one-request optional lane
+          // is spent on the live comments read, not a redundant post refetch.
+          const snapshot = await sources.getDiscussionThread(threadId, {
+            post: {
+              id: threadId,
+              ...(typeof conversation.title === 'string' ? { title: conversation.title } : {})
+            }
+          });
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) {
             summary.warnings.push(`conversation-check-unavailable:${conversation.threadId ?? conversation.subjectId}`);
             continue;
