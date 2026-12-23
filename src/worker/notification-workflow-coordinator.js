@@ -1783,7 +1783,8 @@ export async function runNotificationInboxPageWorkflow({
       });
     }
     active = itemOutcome.envelope;
-    if (itemOutcome.itemResult?.category === 'unclassified') pageFullyProcessed = false;
+    if (itemOutcome.itemResult?.persisted !== true ||
+        itemOutcome.itemResult?.category === 'unclassified') pageFullyProcessed = false;
     processedItems += 1;
     const nextUnit = items[index + 1]
       ? { kind: 'notification-item', recordId: eventIds[index + 1] }
