@@ -807,7 +807,7 @@ test('persistent thread replies use ordinary-comment budget, not notification re
     async readback() {
       return {
         available: true, authoritative: true, visible: true, verified: true,
-        remoteId: 'thread-comment-1-remote', threadListed: true,
+        verificationStatus: 'verified', remoteId: 'thread-comment-1-remote', threadListed: true,
         readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
         renderedVerificationStatus: 'verified',
         renderedBadgeEvidence: {
@@ -902,7 +902,7 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
       async readback(_intent, submission) {
         const remoteId = submission?.remoteId ?? 'joined-thread-reply';
         return {
-          available: true, authoritative: true, visible: true, verified: true, remoteId,
+          available: true, authoritative: true, visible: true, verified: true, verificationStatus: 'verified', remoteId,
           threadListed: true,
           readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
           renderedVerificationStatus: 'verified',
@@ -2310,7 +2310,7 @@ test('uncertain community reply is rechecked after restart without a second publ
       return visible
         ? {
             available: true, authoritative: true, visible: true, verified: true,
-            remoteId: 'confirmed-comment-1', threadListed: true,
+            verificationStatus: 'verified', remoteId: 'confirmed-comment-1', threadListed: true,
             readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
             renderedVerificationStatus: 'verified',
             renderedBadgeEvidence: {
