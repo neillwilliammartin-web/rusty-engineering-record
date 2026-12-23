@@ -169,7 +169,81 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
       });
     }
   }
-  return matches.length === 1 ? matches[0] : null;
+  if (matches.length === 1) return matches[0];
+  if (matches.length > 1) return null;
+
+  // Moltbook's current server-rendered comment cards omit comment-ID
+  // attributes. Correlate the API's exact comment ID only when one unique
+  // author+full-content card exists in this specific post's Comments section.
+  // If the page exposes comment ID markers but not this ID, fail closed.
+  const commentsHeading = /<h2\b[^>]*>\s*Comments(?:\s*\(\d+\))?\s*<\/h2>/iu.exec(html);
+  if (!commentsHeading) return null;
+  const commentsStart = commentsHeading.index + commentsHeading[0].length;
+  const followingHeading = /<h2\b[^>]*>\s*Continue Reading\s*<\/h2>/iu.exec(html.slice(commentsStart));
+  if (!followingHeading) return null;
+  const commentsHtml = html.slice(commentsStart, commentsStart + followingHeading.index);
+  if (/(?:data-comment-id|data-commentid|data-id)\s*=|id\s*=\s*["']comment-/iu.test(commentsHtml)) {
+    return null;
+  }
+
+  const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
+  const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
+    .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
+  const authorPattern = /<a\b[^>]*href=["'](?:https?:\/\/(?:www\.)?moltbook\.com)?\/u\/([^"'/?#]+)["'][^>]*>/giu;
+  const candidates = [];
+  let cursor = 0;
+  while (cursor < commentsHtml.length) {
+    const tagStart = commentsHtml.indexOf('<div', cursor);
+    if (tagStart < 0) break;
+    const tagEnd = commentsHtml.indexOf('>', tagStart);
+    if (tagEnd < 0) break;
+    if (!isTagBoundary(commentsHtml[tagStart + 4])) {
+      cursor = tagStart + 4;
+      continue;
+    }
+    const containerEnd = matchingTagEnd(commentsHtml, 'div', tagEnd);
+    if (containerEnd <= tagEnd) {
+      cursor = tagEnd + 1;
+      continue;
+    }
+    const container = commentsHtml.slice(tagStart, containerEnd);
+    if (publicPageText(container).includes(expected)) {
+      let contentIndex = container.indexOf(firstParagraph);
+      if (contentIndex < 0) contentIndex = container.indexOf(escaped);
+      if (contentIndex >= 0) {
+        const prefix = container.slice(0, contentIndex);
+        const anchors = [...prefix.matchAll(authorPattern)];
+        const authorAnchor = anchors.at(-1);
+        if (authorAnchor &&
+            decodeHtmlEntities(authorAnchor[1]).toLowerCase() === String(ownName ?? '').toLowerCase()) {
+          const header = prefix.slice(authorAnchor.index);
+          const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
+          candidates.push({ start: tagStart, end: containerEnd, verified });
+        }
+      }
+    }
+    cursor = tagStart + 4;
+  }
+
+  // Nested divs yield several ancestors for one card. Keep the smallest
+  // matching container; sibling cards remain separate and ambiguous matches
+  // are never promoted to a verified comment.
+  candidates.sort((left, right) => (left.end - left.start) - (right.end - right.start));
+  const uniqueCards = [];
+  for (const candidate of candidates) {
+    if (uniqueCards.some(card =>
+      candidate.start >= card.start && candidate.end <= card.end)) continue;
+    uniqueCards.push(candidate);
+  }
+  if (uniqueCards.length !== 1) return null;
+  const match = uniqueCards[0];
+  return {
+    commentId: id,
+    verified: match.verified,
+    evidence: match.verified
+      ? 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
+      : 'unique-rendered-comment-author-content-found-but-green-badge-not-confirmed'
+  };
 }
 function isHardReadbackBudgetExhaustion(error) {
   return error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
