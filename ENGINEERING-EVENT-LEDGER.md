@@ -275,3 +275,45 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Commit `de8a7cf456da5aa6cc4afb4342bac37669bd128c` persisted the PR #1121/#1123–#1125 closure corrections and v358/v359 safe-gap resume point across nine Markdown files.
 - The source-state observation was prepared at `22:09:36Z`; the GitHub commit's authoritative author timestamp is `22:11:26Z`. The prior draft label `recorded_at=22:09:36Z` is corrected to `prepared_at=22:09:36Z` and `persisted_in_commit_at=22:11:26Z`.
 - Correction note prepared `22:11:43Z`; GitHub commit metadata is the authority for the correction commit's own timestamp.
+
+### 2026-12-23T22:10:00Z — Control Board priority correction (supersedes 22:09 plan)
+- The next runtime candidate after release #1119 is **daily original-post count reconciliation only**. Do not bundle Workflow finish-time reporting or diagnostics.
+- Count distinct `action_submission` rows joined to post-kind `action_intent`, states started/receipt-saved/readback-saved, `startedAt` within exact UTC date. Exclude prepared-only, comments and other dates. Do not count action intents alone.
+- Reconcile max(persisted, durable submitted count); never decrement. If unavailable, hold original posts and recovery drafts, allow ordinary comments, report NOT AVAILABLE not zero. Read-only D1 aggregate; no schema/write.
+- Use closed #1125 submitted-post tests; defer its Workflow finish-time test. #1123 action-intent-only count is not acceptable.
+- Early-defer `finishedAt` remains logical slot time; add separate actual recorded/end timestamp only in a later independent fix.
+- This supersedes the 22:09 resume's bundled timestamp + count + optional route candidate. Optional route is already part of merged #1119.
+- `prepared_at`: `2026-12-23T22:14:44Z`; `persisted_at`: exact GitHub commit timestamp.
+
+### 2026-12-23T22:13:21Z — docs PR #1127 merged; 22:09 checkpoint preserved
+- PR #1127 merged to main as `5eaa6692f12cb46eddadf32b893c9f38107eb84e`. Nine Markdown files; no runtime changes.
+- Its checkpoint preserves `prepared_at=22:09:36Z` and `persisted_in_commit_at=22:11:26Z`. The 22:10 Control Board correction was not yet in that merge and is appended above.
+- PR #1128 closed unmerged 22:14:37Z as duplicate/stale-base; no runtime changes.
+
+
+### 2026-12-23T22:15:48.490Z — natural Profile A heartbeat started (v358)
+- Heartbeat `rusty-online-20261223221500000`, Worker v358, Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`; scheduled at 22:15 UTC. Workflow instance ended `22:16:02.653Z`; Cloudflare Workflow event `22:16:02.640Z`.
+- Report `completed-with-holds`, updated/finished `22:16:00.984Z`; no new public submission/write; existing post readback visible-unverified; three saved notification replies pending; cursor held.
+- Workflow CPU157ms/wall14065ms; Cron trigger CPU5ms/wall1003ms; no error-level events.
+
+### 2026-12-23T22:21:35Z — optimized read-only daily post count audit
+- Aggregate found 2 post-kind `action_submission` rows for UTC 2026-12-23, both `receipt-saved`; missing/invalid `startedAt`: 0/0. 7 rows read, 0 written, 0.3988 ms SQL duration. Reported 0/5 is a false zero.
+- The separate broad diagnostic query during 22:17 UTC scanned 18,138 rows; do not repeat. Optimized aggregate is authoritative.
+
+### 2026-12-23T22:25:09.887102Z — legacy-safe staging v359 promoted
+- Controlled release #51449039433 promoted v359 version `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` to 100% as an intermediate legacy-safe stage.
+
+### 2026-12-23T22:25:17.944206Z — final Workflow-enabled v360 deployment
+- Worker v360 version `83f38dd2-f4ad-4d6a-9560-53bd17c7029d`, deployment `a0f3daeb-c2a9-401b-b0eb-f0a0fb9faaba`, 100% traffic. Source SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; bundle ETag `9a15172c79ecc417f2b8f3cbf6a46c04db716c845ba7512215e973133a3167f6`.
+- Workflow binding/resource present, D1/AI bindings unchanged, `RUSTY_WORKFLOW_REQUIRED=true`, Cron `15,45 * * * *`. No secrets read.
+
+### 2026-12-23T22:25:25Z — controlled release #51449039433 completed
+- All 33 deployment steps, exact bundle verification, live bindings/Cron checks and RELEASED recording succeeded. Operational acceptance remains pending first natural v360 heartbeat.
+
+### 2026-12-23T22:27:50Z–22:28:09Z — daily-count candidate branch created
+- Branch `fix/durable-daily-post-count-20261223` is based on exact production SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`. GitHub did not return a creation timestamp; remote readback showed branch absent at 22:27:50Z and present by 22:28:09Z. No code commit/PR yet.
+
+### 2026-12-23T22:30:03Z — operator checkpoint prepared
+- Notion Control Board and Heartbeat Timetable updated with v360 deployment, 22:15 Profile A evidence, durable daily count 2/5 and next 22:45 Profile B validation.
+- Owner-approved next runtime scope remains daily original-post count reconciliation only; timestamp reporting and diagnostics deferred; optional lane already released.
+

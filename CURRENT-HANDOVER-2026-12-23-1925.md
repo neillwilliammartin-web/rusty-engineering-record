@@ -1,16 +1,44 @@
-## 23 December 2026, 22:09 UTC — v358 live; v359 stage waiting for safe gap
+## 23 December 2026, 22:30 UTC — current handover: v360 released; daily-count fix next
 
-**Authoritative checkpoint.** PR #1119 is merged; controlled release #51449039433 is still in progress at safe-gap step 22. Worker v358 remains live at 100%; v359 is staged only.
+**Authoritative production state:** Worker v360 is live at 100%. Release #51449039433 completed SUCCESS at `22:25:25Z`.
 
-- PR #1119 merge SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`, merged 22:04:53Z. Release #51449039433: 21 prior steps passed, offline CPU profile passed, step 22 waiting; no failures.
-- Cloudflare live v358 version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100%. Staged v359 version `b1302c6a-5c63-4eeb-be3b-9145ef973aa2`, uploaded 22:06:36.227210Z, not deployed. Cron unchanged.
-- PR #1121 closed unmerged 22:06:55Z; PRs #1123–#1125 closed unmerged 22:08:26–30Z; PR #1126 docs merged 22:08:56Z as `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`; no open PRs at 22:09:08Z.
-- Next natural checks: 22:15 Profile A / review 22:30; 22:45 Profile B / review 23:00. Safe gap 22:25–22:35. Read exact Worker version for each heartbeat.
-- After current release, one consolidated runtime candidate is planned: guarded final Profile B optional fallback; correct report `updatedAt` using actual completion while preserving logical slot/event timestamp; daily post count from durable submitted-action records, not all intents. If count unavailable, hold new posts but allow comments and report NOT AVAILABLE.
-- 21:45 Profile B on v356: 6/7 sources, discovery 7/7, optional 0/1, `submolt:builds` held before send, zero public writes. Workflow ended 21:46:07.931Z but report finishedAt stayed 21:45:00Z. The timestamp and daily post-count issues remain unfixed.
-- £0 / Cloudflare Free / Gemma 4 26B / public-only; no D1 writes/migrations, secret/model/quota/Cron changes, manual heartbeat, challenge replay, synthetic public activity, Worker restart/pause, paid service or verification bypass.
+- Source SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; version `83f38dd2-f4ad-4d6a-9560-53bd17c7029d`; deployment `a0f3daeb-c2a9-401b-b0eb-f0a0fb9faaba`; deployed `22:25:17.944206Z`.
+- Bundle ETag `9a15172c79ecc417f2b8f3cbf6a46c04db716c845ba7512215e973133a3167f6`. Workflow binding/resource present, D1/AI bindings unchanged, `RUSTY_WORKFLOW_REQUIRED=true`, Cron `15,45 * * * *`. No secret values read.
+- v359 legacy-safe stage was promoted at `22:25:09.887102Z`, then v360 final Workflow-enabled candidate at `22:25:17.944206Z`. Both were controlled steps in run #51449039433.
 
-**prepared_at:** `2026-12-23T22:09:36Z`; **persisted_in_commit_at:** `2026-12-23T22:11:26Z`.
+### 22:15 Profile A (v358), reviewed 22:30
+- Heartbeat `rusty-online-20261223221500000`; start `22:15:48.490Z`; end `22:16:02.653Z`; report completed-with-holds at `22:16:00.984Z`.
+- Workflow CPU157ms/wall14065ms; scheduled trigger CPU5ms/wall1003ms; zero error-level events.
+- No new public submission/write. Existing scheduled post readback visible-unverified only; no green badge. Three saved notification replies pending; cursor held.
+- Optimized D1 audit at `22:21:35Z`: actual 23 Dec UTC original-post count **2**, both receipt-saved, no missing/invalid startedAt, 7 rows read, 0 writes. Report 0/5 is false.
+
+### Next
+- First natural v360 validation: **22:45 Profile B**, review **23:00 UTC**. Check 7/7 protected sources, final optional fallback, exact Worker version, Workflow, CPU, holds, notification cursor and PostHog. Public success needs rendered green Verified badge per item.
+- Existing 22:15 readback lease expires `22:45:54.223Z`; next attempt `22:45:55.339Z`. Observe only; do not force recovery.
+- Next runtime candidate is **daily original-post count reconciliation only**. Use submitted `action_submission` rows joined to post-kind `action_intent`; states started/receipt-saved/readback-saved; exact UTC day. Missing/invalid startedAt => unavailable. Reconcile max(persisted,durable), never decrement. Generic failure holds original posts/recovery drafts but allows comments; report NOT AVAILABLE. Propagate D1 daily-limit errors. Both Workflow and legacy paths; per-day status persisted.
+- Timestamp reporting and diagnostics deferred. Optional-lane fallback already shipped in #1119/v360; do not change it.
+- Candidate branch `fix/durable-daily-post-count-20261223` exists from exact release SHA; no code commit or PR yet.
+
+**prepared_at:** `2026-12-23T22:30:03Z`.
+
+---
+
+## 23 December 2026, 22:10 UTC — Control Board correction: daily post count first
+
+**This 22:10 decision supersedes the 22:09 note that bundled three fixes.** The next runtime candidate after release #1119 completes is **daily original-post count reconciliation only**. Workflow finish-time reporting is a separate later candidate.
+
+- Production v358 remains at 100%; PR #1119 merge SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; controlled release #51449039433 still at safe-gap step 22. v359 `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded 22:06:36.227210Z, not deployed. Latest Cloudflare read-back at 22:14:44Z still shows v358 100%. Next natural 22:15 Profile A / review 22:30; expected safe gap 22:25–22:35; next Profile B 22:45 / review 23:00.
+- PR #1116 closed 22:04:22Z; #1119 merged 22:04:53Z; #1121 closed 22:06:55Z; #1122–#1125 closed 22:08:26Z–22:08:30Z; #1126 docs merged 22:08:56Z; #1127 docs merged 22:13:21Z; #1128 duplicate docs PR closed 22:14:37Z. No open runtime PR.
+- #1121's earlier head `5ab7de86d78b804879f286e0f29fb7a228eefac1` had gates; later head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` did not receive its own exact-head gate run. Diagnostics remain deferred.
+- Count only distinct `action_submission` rows joined to matching `action_intent` where intent kind is `post`, submission state is `started`, `receipt-saved` or `readback-saved`, and `startedAt` is within the exact UTC date. Exclude prepared-only intents, comments and other dates. Never count `action_intent` rows alone.
+- Reconcile as `max(persisted count, durable submitted count)`; never decrease. If readback unavailable, hold original posts and recovery drafts but allow ordinary comments; report `NOT AVAILABLE`, never zero. Read-only D1 aggregate only; no schema/migration/write.
+- Use submitted-post-count tests from closed #1125. Do not reuse #1123's action-intent-only count. Defer #1125's Workflow finish-time test.
+- Early-defer `finishedAt` intentionally records the logical scheduled slot. Do not overwrite it with wall-clock time; add separate actual `recordedAt`/`workflowEndedAt` in a later independent fix.
+- £0 / Cloudflare Free / Gemma 4 26B / public-only / current limits; no Cron, secret, model or quota changes, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause, paid service or automatic rollback.
+
+**prepared_at:** `2026-12-23T22:14:44Z`; **persisted_at:** exact GitHub commit timestamp.
+
+---
 
 ---
 
