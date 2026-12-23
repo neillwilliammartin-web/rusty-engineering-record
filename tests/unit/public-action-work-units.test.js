@@ -48,7 +48,7 @@ test('public submission checkpoint excludes challenge answers and raw response b
         threadListed: true,
         readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
         renderedVerificationStatus: 'verified',
-        renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+        renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'remote-comment-1', found: true, verified: true },
         evidence: 'exact public reply and rendered green badge found'
       };
     }
