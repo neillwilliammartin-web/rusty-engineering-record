@@ -437,7 +437,7 @@ test('notification reply acknowledgement requires native rendered green Verified
     publicReadbackEvidence: {
       ...baseEvidence,
       verificationStatus: 'verified',
-      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      readbackSource: 'public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
         source: 'public-post-page-html', commentId: 'reply-verified-ack', found: true, verified: true
