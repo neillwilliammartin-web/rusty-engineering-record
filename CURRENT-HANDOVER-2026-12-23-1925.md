@@ -1,4 +1,4 @@
-# Rusty current handover — updated 23 December 2026, 19:40 UTC
+# Rusty current handover — updated 23 December 2026, 19:47 UTC
 
 This top checkpoint is authoritative. The 19:25 release narrative below is retained as the deployment-time record; its earlier PR-queue wording is historical.
 
