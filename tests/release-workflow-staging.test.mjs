@@ -201,9 +201,7 @@ test('final Workflow-enabled promotion follows resource readback and a second sa
   assert.match(finalBlock, /wrangler versions deploy/);
   assert.match(releaseWorkflow.slice(promoteFinal), /CANDIDATE_VERSION_ID/);
   assert.match(releaseWorkflow.slice(promoteFinal), /promoted_at=\$\(date -u \+%Y-%m-%dT%H:%M:%S.%3NZ\)/);
-  const stageBlock = releaseWorkflow.slice(promoteStage, verifyResource);
-  assert.match(stageBlock, /stage_promotion_started_at=/);
-  assert.ok(stageBlock.indexOf('stage_promotion_started_at=') < stageBlock.indexOf('wrangler versions deploy'));
+  assert.doesNotMatch(releaseWorkflow.slice(promoteStage, verifyResource), /stage_promotion_started_at/);
   assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
 });
 
@@ -225,21 +223,25 @@ test('failed release restores the previous Worker if either staging or final can
   assert.ok(rollbackBlock.includes('15,45 * * * *'));
 });
 
-test('rollback terminates only non-terminal candidate Workflow instances created after staging', () => {
+test('rollback terminates only non-terminal natural candidate Workflow instances after exact candidate promotion', () => {
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
   const rollbackBlock = releaseWorkflow.slice(rollback);
   const restoreIndex = rollbackBlock.indexOf('wrangler rollback "$PREVIOUS_VERSION_ID"');
   const terminateIndex = rollbackBlock.indexOf('--request PATCH');
   const deleteIndex = rollbackBlock.indexOf('--request DELETE');
 
-  assert.match(rollbackBlock, /STAGE_PROMOTION_STARTED_AT/);
-  assert.match(rollbackBlock, /stage_promotion_epoch_ms=/);
-  assert.match(rollbackBlock, /created_epoch_ms > stage_promotion_epoch_ms/);
+  assert.match(rollbackBlock, /PROMOTED_AT: \\$\\{\\{ steps\\.promote_candidate\\.outputs\\.promoted_at \\}\\}/);
+  assert.match(rollbackBlock, /candidate_promotion_epoch_ms=/);
+  assert.match(rollbackBlock, /created_epoch_ms > candidate_promotion_epoch_ms/);
+  assert.match(rollbackBlock, /scheduled_minute.*"15".*"45"/s);
+  assert.match(rollbackBlock, /scheduled_second.*"00"/);
+  assert.match(rollbackBlock, /scheduled_epoch_ms <= candidate_promotion_epoch_ms/);
+  assert.doesNotMatch(rollbackBlock, /STAGE_PROMOTION_STARTED_AT|stage_promotion_epoch_ms/);
   assert.match(rollbackBlock, /trigger_source == "binding"/);
   assert.match(rollbackBlock, /rusty-online-\[0-9\]\{17\}/);
   assert.match(rollbackBlock, /--data '\{"status":"terminate","rollback":true\}'/);
   assert.match(rollbackBlock, /status == "rollingBack"/);
-  assert.match(rollbackBlock, /All non-terminal Workflow instances created by the failed candidate were terminated/);
+  assert.match(rollbackBlock, /All non-terminal natural Workflow instances created after exact candidate promotion were terminated/);
   assert.ok(restoreIndex >= 0 && restoreIndex < terminateIndex);
   assert.ok(terminateIndex < deleteIndex, 'candidate instances must be stopped before Workflow resource cleanup');
 });
