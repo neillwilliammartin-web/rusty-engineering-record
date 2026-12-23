@@ -472,7 +472,7 @@ test('final Workflow inventory jq filter parses and rejects active instances', (
   };
   const evaluate = value => spawnSync(
     'jq',
-    ['-n', '--argjson', 'input', JSON.stringify(value), '$input | ' + filter],
+    ['-n', '-e', '--argjson', 'input', JSON.stringify(value), '$input | ' + filter],
     { encoding: 'utf8' }
   );
   const accepted = evaluate(fixture);
