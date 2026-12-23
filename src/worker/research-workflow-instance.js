@@ -795,6 +795,13 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
       renderedVerificationStatus: evidence.renderedVerificationStatus,
       ...(evidence.renderedBadgeEvidence ? { renderedBadgeEvidence: evidence.renderedBadgeEvidence } : {}),
       ...(evidence.readbackSource ? { readbackSource: evidence.readbackSource } : {}),
+      ...(typeof evidence.threadListed === 'boolean' ? { threadListed: evidence.threadListed } : {}),
+      ...(typeof evidence.profileListed === 'boolean' ? { profileListed: evidence.profileListed } : {}),
+      ...(typeof evidence.renderedListed === 'boolean' ? { renderedListed: evidence.renderedListed } : {}),
+      ...(typeof evidence.parentRelationConfirmed === 'boolean'
+        ? { parentRelationConfirmed: evidence.parentRelationConfirmed } : {}),
+      ...(typeof evidence.profileReadbackSource === 'string'
+        ? { profileReadbackSource: evidence.profileReadbackSource } : {}),
       ...(evidence.remoteId ? { remoteId: evidence.remoteId } : {}),
       ...(evidence.readbackAt ? { readbackAt: evidence.readbackAt } : {}),
       ...(evidence.resolution ? { resolution: evidence.resolution } : {}),
