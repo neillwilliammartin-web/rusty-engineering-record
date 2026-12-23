@@ -1,6 +1,6 @@
 import { createAiWritingProof } from './ai-writing-proof.js';
 import { selectRustySkills } from '../agent/rusty-skills.js';
-import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret } from './moltbook-comment-draft.js';
+import { countMoltbookCommentWords, inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, containsMoltbookSecret, RECENT_FRAME_PATTERNS } from './moltbook-comment-draft.js';
 import { moltbookWritingPlaybook } from './moltbook-performance-guidance.js';
 import { EDITORIAL_SCORE_RULES, buildEditorialLessonReasons, buildWritingLessonInstruction, extractFinalDirectQuestion, scoreMoltbookEditorialDraft } from './writing-quality-spec.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
