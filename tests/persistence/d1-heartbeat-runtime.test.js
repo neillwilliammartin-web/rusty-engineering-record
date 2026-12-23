@@ -1908,6 +1908,7 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
     renderedVerificationStatus: 'verified',
     renderedBadgeEvidence: {
       source: intent.kind === 'post' ? 'public-profile-posts-tab-html' : 'public-post-page-html',
+      ...(intent.kind === 'post' ? {} : { commentId: submission?.remoteId ?? _actionId }),
       found: true, verified: true
     },
     evidence: 'public-action-visible-with-rendered-green-verified-badge'
@@ -2088,7 +2089,10 @@ test('a real-shaped Moltbook notification is replied to and acknowledged only af
     threadListed: true,
     readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
     renderedVerificationStatus: 'verified',
-    renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html', commentId: submission?.remoteId ?? _actionId,
+      found: true, verified: true
+    },
     evidence: 'public-notification-reply-and-rendered-green-verified-badge-confirmed'
   });
   const runtime = createD1HeartbeatRuntime({
@@ -2439,7 +2443,10 @@ test('stale interrupted conversation reply saves its joined-conversation record 
         available: true, authoritative: true, visible: true, verified: true,
         verificationStatus: 'verified', threadListed: true,
         renderedVerificationStatus: 'verified',
-        renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'stale-visible-comment',
+          found: true, verified: true
+        },
         remoteId: 'stale-visible-comment'
       };
     },
@@ -2557,7 +2564,8 @@ test('stale recovery settles an uncertain community reservation when its saved o
       readbackSource: 'public-post-page-html',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true
+        source: 'public-post-page-html', commentId: 'saved-rendered-badge-comment-id',
+        found: true, verified: true
       }
     },
     resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
