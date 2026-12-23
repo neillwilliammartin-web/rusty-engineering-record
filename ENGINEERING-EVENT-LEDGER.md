@@ -189,3 +189,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Safe gap >=600 seconds after prior Cron and >=600 seconds before next. After 21:45, first possible staging window 21:55. Second Workflow-enabled promotion has its own safe-gap check.
 - Open PR list empty at `2026-12-23T21:44:47Z`; no competing candidate. No D1 write/migration, Cron change, manual heartbeat, challenge replay or public test action.
 - `recorded_at`: `2026-12-23T21:44:47Z`.
+
+
+### 2026-12-23T21:45:48Z — natural Profile B heartbeat held by internal discovery budget
+- Heartbeat `rusty-online-20261223214500000`, Worker v356, Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`; instance created `21:45:48.548Z`, completed `21:46:07.969Z`. Workflow outcome event `21:46:07.913Z`: `ok`, 75ms CPU, 19,253ms wall.
+- Heartbeat status `completed-with-holds` / FAIL, Workflow status `deferred-protected-research`, 9 steps, 7 protected-research steps, `researchPhaseCheckpointed=false`.
+- `research-discovery` 7/7 used; `research-optional` 0/1; `research-thread-reads` 0/3. Completed source IDs: posts:new, posts:hot, posts:rising, search:broad, search:agent-improvement, submolt:memory. The memory source advanced budget usage 5→7. The final `submolt:builds` unit was held before sending because discovery budget remaining was zero.
+- This stopped the protected slice before the 11-unit checkpoint, so notifications, post queue, replies, thread reads, public-action selection and readback were deferred. Zero public writes, zero notification pages, zero thread reads. Internal budget hold, not Cloudflare quota failure.
+- 19:45 and 20:45 Profile B instances had completed the 11-unit protected slice and checkpointed research; their notification lanes were then held for pending backlog. 21:45 is a distinct early stop caused by one extra subrequest consumed by an earlier source. The exact retry/transport cause is not persisted.
+- The one-request optional lane was unused. Proposed follow-up after PR #1112 release: conditionally let the final protected submolt read use that existing optional lane when discovery is exhausted; preserve all lane limits and global 50 external subrequest ceiling. If optional capacity is not available, retain the current hold. Add offline tests and per-source request-lane evidence.
+- `event_at`: `21:45:48.548Z`; `recorded_at`: `2026-12-23T21:53:34Z`.

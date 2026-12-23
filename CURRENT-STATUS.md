@@ -1,18 +1,20 @@
-# Current production status — 23 December 2026, 21:44 UTC
+# Current production status — 23 December 2026, 21:53 UTC
 
-**Deployment: v356 RELEASED at 100%. PR #1112 release IN PROGRESS. Operational acceptance: PENDING for v356.**
+**Live: v356 at 100%. PR #1112 release: IN PROGRESS. Operational acceptance: PENDING.**
 
-- Live Worker v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, 100% traffic; source `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110).
-- Controlled release #51442661046 SUCCESS at 21:32:38Z: 36 deployment steps SUCCESS, failure-recording step SKIPPED, CPU profile SUCCESS. Cron `15,45 * * * *` unchanged.
-- PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb`; merged-SHA Source CI #51444143559 and first-pass #51444143570 SUCCESS. PR-head Source CI #51443899749, CPU profile #51443899735, fast feedback #51443899769 and first-pass #51443899715 SUCCESS.
-- Controlled release #51444143561 IN PROGRESS; 21 deployment steps SUCCESS, step 22 safe-gap wait. v357 `c9867ede-6834-43d6-a0f9-f3a202431872` uploaded but NOT deployed. Latest Cloudflare deployment read-back remains v356 at 100%; Workflow-enabled candidate upload and promotion pending.
-- First possible safe gap after 21:45 is 21:55; second promotion has its own safe-gap gate.
-- 21:15 Profile A on v354: completed-with-holds, 24 Workflow steps, outcome ok, 360ms CPU / 70,990ms wall. One scheduled post is visible-unverified; challenge quarantined force-direction-ambiguous with zero answer attempts. No green Verified badge; not a public success.
-- 21:15 D1 final state omitted durable public-action post counter/timestamps despite one public write. PR #1112 narrowly fixes this without a schema/D1 write.
-- **Operational acceptance remains PENDING** until natural 21:45 Profile B is reviewed at 22:00, including exact Worker/Workflow, CPU, PostHog and rendered public badges.
+- Worker v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, 100% traffic; source `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110). Controlled release #51442661046 SUCCESS; 36 deploy steps SUCCESS, failure-recording step SKIPPED, offline CPU profile SUCCESS. Cron `15,45 * * * *`.
+- PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb`; merged-SHA Source CI #51444143559 and first-pass #51444143570 SUCCESS; PR-head Source CI #51443899749, CPU profile #51443899735, fast feedback #51443899769, first-pass #51443899715 SUCCESS.
+- Release #51444143561 remains IN PROGRESS at step 22 safe-gap wait. v357 `c9867ede-6834-43d6-a0f9-f3a202431872` uploaded but **not deployed**; Cloudflare deployment list confirms v356 at 100%. First possible staging window after 21:45 is 21:55–22:05; second promotion has its own gate.
+- Natural 21:45 Profile B heartbeat `rusty-online-20261223214500000` finished `21:46:07.969Z` with **completed-with-holds / FAIL**: protected research incomplete, 6/7 discovery sources, 7/7 internal discovery requests consumed. The final builds source was not sent; optional lane remained 0/1.
+- Notifications, thread reads and public actions were deferred because protected research was incomplete. Zero public writes. This was the internal per-heartbeat request budget, **not** Cloudflare quota exhaustion.
+- The six completed sources used seven discovery requests; submolt:memory advanced the count from 5 to 7. Exact retry/transport cause is not logged. Proposed next fix after #1112: conditionally use the one unused optional request for the final protected submolt read, without changing the global 50-request cap or lane limits; keep safe hold if optional lane is already spent.
+- The 21:15 visible-unverified post still has no green Verified badge; not a public success and must not be duplicated/replayed.
+- Operational acceptance for v356 remains PENDING; review the 21:45 heartbeat at 22:00 and confirm the exact Worker/Workflow, CPU and available telemetry evidence.
 - No manual heartbeat, challenge replay, duplicate public action, D1 mutation, secret/model/quota/Cron change, Worker restart/pause, paid service or automatic rollback. £0 / Cloudflare Free / Gemma 4 26B / public-only.
 
 The dated snapshots below are historical. Current handover: [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md).
+
+---
 
 ---
 
