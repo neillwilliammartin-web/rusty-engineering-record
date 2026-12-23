@@ -1120,3 +1120,18 @@ This correction supersedes the preceding v297 provenance warning. The exact rele
 The deployed release includes the versioned **32-skill catalogue, registry 1.0.1**. Skill selection is task-aware: one compact rule is injected into the existing prompt, selected skill IDs are recorded in proof metadata, and skill selection adds no AI call. The official Moltbook core skill source is pinned. Community skill intake is text-only, SHA-256 pinned and source-restricted; executable code, external domains, credentials, DMs, paid services and attempts to override safety, verification, heartbeat or resource policies are rejected. Messaging instructions are excluded. PR #812 remains closed unmerged and is not the deployed release.
 
 The 06:15 heartbeat findings remain unchanged: FAIL/completed-with-holds; two visible-but-unverified comments and two quarantined challenge outcomes; one initial draft rejected by the 8/10 editorial gate; notification pagination cursor retained; 1,479.45 measured Neurons with projected daily use 5,633.69 and on-track pace. Continue with the next natural heartbeat only.
+## Mandatory second-precision UTC event ledger (owner decision: 2026-12-23T20:38:59Z)
+
+Every build, decision, update, fix/patch, test, merge, deployment, verification and handover must be timestamped to the exact second wherever the source system exposes that precision.
+
+- Canonical timestamp: UTC ISO 8601, e.g. `2026-12-23T20:38:59Z`. Always label UTC.
+- Record `event_at` (when it happened) and `recorded_at` (when the record was written) when distinct.
+- Record event type, short description, repository/service, branch, PR, file, exact base/head/merge SHA, and exact Worker version/deployment ID as applicable.
+- For builds/tests/workflows: record run ID, tested SHA, started_at, completed_at, conclusion and URL.
+- For deployments: record release run ID, deployed SHA, deployment ID, Worker version, traffic percentage and independent read-back time.
+- For decisions/patches: record decision/effective time, owner/authority, evidence, affected files, rationale and follow-up.
+- Use timestamps from GitHub, Cloudflare, Notion or the clock source. Never invent seconds if a source only provides minute precision; mark precision unavailable and record observation time separately.
+- Keep the event ledger append-only. Correct a prior entry with a new timestamped correction referencing it; never silently rewrite history.
+- After timeout, network failure or interrupted streaming, record `outcome=unknown` with the request time. Inspect remote state and exact SHA before retrying any write, test, merge, public action or deployment.
+- Every test result must identify the exact SHA tested. A successful test on another SHA does not qualify.
+- Maintain one authoritative resume checkpoint and one consolidated runtime candidate. A missing streamed response is neither proof of failure nor proof of success.

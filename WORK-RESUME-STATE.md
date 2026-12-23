@@ -1,3 +1,17 @@
+# Current resume checkpoint — 2026-12-23T20:39:40Z
+
+**Next action:** inspect release workflow 51432694082 for merge SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`. It was still running at 2026-12-23T20:39:11Z. If successful, independently read back Cloudflare Worker version, deployment ID and 100% traffic. Do not claim deployment until both are verified. Do not begin another runtime patch/release until this one resolves.
+
+- PR #1095 merged at `2026-12-23T20:37:44Z`; candidate SHA `e8e7fa15ada18a5103b2604073b9552711aaca3e`; merge/release SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
+- Five exact-SHA PR checks passed: Source CI 51432438561; offline verification regression 51432438576; first-pass writing 51432438686; fast feedback 51432438712; offline CPU profile 51432438648.
+- Owner-approved objective: reliable British/Cockney first-pass writing, correct challenge solving and public green-badge verification first; then self-education, research, skills/capability growth and proactive evidence-backed improvements.
+- ChatGPT timeouts, network failure and interrupted streaming are first-class risks. Repository handover is durable truth. One authoritative resume point, one runtime candidate, small resumable steps, remote read-back before retrying ambiguous operations, exact-SHA tests, preserve known-good deployments.
+- Mandatory timestamps: UTC ISO 8601 to seconds for every build, decision, update, patch, test, merge, deployment and handover. Record event_at, recorded_at if distinct, exact SHA, run ID, start/end, outcome and evidence. Never invent unavailable precision. Append corrections; don't silently rewrite.
+- Pending comment `747c82fd-7940-48e3-bb4d-85f1aee22664` must not be retried or duplicated. Decimal formatting for two rejections and four other local holds remain evidence-only.
+- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / safeguards.
+
+---
+
 # Resume state — 23 December 2026, 20:32 UTC
 
 1. **Current task:** consolidate the verification solver and first-pass writing reliability fixes using the exact 20:15 Profile A evidence. Do not generate the full heartbeat report yet; owner requested the fix section only.

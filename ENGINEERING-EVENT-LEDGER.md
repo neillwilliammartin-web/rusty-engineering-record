@@ -1,0 +1,49 @@
+# Engineering event ledger — Rusty Moltbook Agent
+
+**Timestamp policy adopted:** `2026-12-23T20:38:59Z` (owner request).
+**Canonical clock:** UTC, ISO 8601 to seconds. Entries are append-only. Corrections are new entries referencing earlier ones.
+
+## Event schema
+
+For each build, decision, update, patch, test, merge, deployment, verification and handover, record:
+- `event_at`: when the event occurred; `recorded_at` if different.
+- `type`, plain-English summary, outcome and evidence.
+- Repository/service, branch, PR, file and exact base/head/merge SHA as applicable.
+- Build/test/workflow run ID, tested SHA, start/end timestamps, conclusion and URL.
+- Deployment ID, Worker version, traffic percentage and independent read-back timestamp.
+- If a source does not expose seconds, mark precision unavailable; never invent timestamps.
+- If a call times out or streaming is interrupted, record `outcome=unknown` until remote state is checked. Do not blindly retry.
+
+## 2026-12-23 event entries
+
+### 2026-12-23T20:36:21Z — runtime fix PR opened
+- PR #1095, candidate branch `candidate/two-claw-scalar-total-ellipsis-20261223`.
+- Base SHA: `861273acaff8c59c12b824f63108f68b6412a259`.
+- Candidate SHA: `e8e7fa15ada18a5103b2604073b9552711aaca3e`.
+- Change: narrow “and the other exerts” scalar total-force grammar and positive/negative offline regression tests.
+
+### 2026-12-23T20:37:44Z — runtime fix merged
+- PR #1095 merged to `rusty-production-release-20261211`.
+- Merge commit: `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
+- Exact candidate checks succeeded: Source CI run 51432438561; offline verification run 51432438576; first-pass writing run 51432438686; fast PR feedback run 51432438712; offline CPU profile run 51432438648.
+
+### 2026-12-23T20:37:46Z — controlled production release started
+- Workflow run 51432694082; exact release SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
+- Workflow URL: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082
+- At observation `2026-12-23T20:39:11Z`, workflow status was `in_progress`. Deployment not yet confirmed. Add completion and independent Worker read-back as a new entry; do not edit this entry.
+
+### 2026-12-23T20:38:59Z — owner decision: second-precision timestamping
+- Timestamp all builds, decisions, updates, patches, tests, merges, deployments and handovers to exact seconds where available.
+- UTC ISO 8601; record event and record time, exact SHA/run ID, start/end, outcome and evidence. Never invent precision. Append corrections. Ambiguous operations require remote read-back before retry.
+
+### 2026-12-23T20:39:40Z — timestamped handover/resume update
+- Added mandatory timestamp protocol and exact release checkpoint to `AGENTS.md`, `DECISION-LOG.md`, `OPERATOR-HANDBOOK.md`, `WORK-RESUME-STATE.md`, and `CURRENT-HANDOVER-2026-12-23-2039.md` on branch `docs/second-precision-event-ledger-20261223`.
+- Exact Git commit SHAs for each documentation write are available in GitHub commit history; record them here after read-back.
+
+### 2026-12-23T20:40:00Z — documentation commit references
+- `AGENTS.md`: commit `abe5946a9b7629c46bd2414586e8ede5ddd81715`.
+- `DECISION-LOG.md`: commit `0ea8a31d0c97ba1294e54d37e4408103c8178107`.
+- `OPERATOR-HANDBOOK.md`: commit `17615c7dc2dc013c3e631a73ad7c87a06c472528`.
+- `WORK-RESUME-STATE.md`: commit `1df0c0931e6126eb5be70064db34e3db554f7d8a`.
+- `CURRENT-HANDOVER-2026-12-23-2039.md`: commit `bbec6e3925747f2b2a2320e17f9371697377b6be`.
+- `ENGINEERING-EVENT-LEDGER.md` initial commit `b2e1df173b86891577a29cebf71e827443df82d7`; this append-only reference update is a separate subsequent commit.
