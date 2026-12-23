@@ -5766,3 +5766,36 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
   assert.equal(h.heartbeatState.lastRun?.status, 'partial');
   assert.equal(h.heartbeatState.lastRun?.reason, 'workflow-research-phase-not-checkpointed');
 });
+
+
+test('an unavailable UTC post count blocks post recovery and post selection but permits ordinary comments', async () => {
+  const now = '2026-12-22T00:31:00.000Z';
+  const h = createHarness({ now, visibleIds: ['comment-with-unknown-post-count'] });
+  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
+  let heldPostReads = 0;
+  h.ports.storage.listHeldJobs = async () => {
+    heldPostReads += 1;
+    return [{
+      ...job('held-post-with-unknown-count', 'post', 1, now, now),
+      state: 'held',
+      reason: 'ai-post-writing-quality-rejected',
+      payload: { postSlotKey: '2026-12-22:held-slot', postDraftAttemptCount: 0, postSlotRecoveryAttemptCount: 0 }
+    }];
+  };
+  const post = job('post-with-unknown-count', 'post', 1, now, now);
+  const comment = job('comment-with-unknown-post-count', 'ordinary-comment', 4, now, now);
+  const result = await engine.runHeartbeat({
+    runId: 'unknown-post-count-fail-closed',
+    leaseMs: 60_000,
+    jobs: [post, comment],
+    heartbeatState: h.heartbeatState,
+    postCountReadbackAvailable: false
+  }, h.ports);
+
+  assert.equal(result.status, 'processed', JSON.stringify({ result, writes: h.platform.writes }));
+  assert.equal(result.job.id, comment.id);
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.platform.writes[0].kind, 'ordinary-comment');
+  assert.equal(post.state, 'queued', 'a post remains queued rather than being attempted or falsely counted');
+  assert.equal(heldPostReads, 0, 'post recovery must not inspect or release held slots without an authoritative count');
+});

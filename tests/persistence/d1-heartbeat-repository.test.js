@@ -2381,3 +2381,57 @@ test('prepared submission claim refuses stale job, terminal outcome and mismatch
   )).status, 'outcome-exists');
   assert.equal((await f.repository.getPublicActionSubmission(secondIntent.id)).state, 'prepared');
 });
+
+
+test('counts only started post submissions within the requested UTC day', async () => {
+  const f = fixture();
+  async function addAction({ id, kind = 'post', startedAt, state = 'started', prepared = false }) {
+    const item = createJob({
+      id,
+      idempotencyKey: `key-${id}`,
+      priority: 1,
+      kind,
+      sourceId: id,
+      state: 'running',
+      reason: 'test action',
+      payload: { text: `test ${id}` },
+      createdAt: '2026-12-07T11:00:00.000Z',
+      scheduledAt: '2026-12-07T11:00:00.000Z'
+    });
+    await f.repository.saveJob(item);
+    const actionIntent = createPublicActionIntent({
+      id,
+      idempotencyKey: item.idempotencyKey,
+      kind,
+      sourceId: id,
+      payload: item.payload,
+      createdAt: item.createdAt
+    });
+    await f.repository.savePublicActionIntent(actionIntent, id, 1);
+    if (prepared) {
+      await f.repository.savePublicActionPreparation(id, startedAt, null);
+    } else {
+      await f.repository.beginPublicActionSubmission(id, startedAt, null);
+      if (state !== 'started') {
+        f.database.prepare(
+          'UPDATE rusty_runtime_records SET state=? WHERE record_type=? AND record_id=?'
+        ).run(state, 'action_submission', id);
+      }
+    }
+  }
+
+  await addAction({ id: 'post-started', startedAt: '2026-12-07T01:00:00.000Z' });
+  await addAction({ id: 'post-receipt', startedAt: '2026-12-07T02:00:00.000Z', state: 'receipt-saved' });
+  await addAction({ id: 'post-readback', startedAt: '2026-12-07T03:00:00.000Z', state: 'readback-saved' });
+  await addAction({ id: 'post-prepared', startedAt: '2026-12-07T04:00:00.000Z', prepared: true });
+  await addAction({ id: 'follow-started', kind: 'follow-agent', startedAt: '2026-12-07T05:00:00.000Z' });
+  await addAction({ id: 'post-previous-day', startedAt: '2026-12-06T23:59:59.999Z' });
+
+  assert.equal(await f.repository.countPublicPostAttemptsForUtcDate('2026-12-07'), 3);
+  assert.equal(await f.repository.countPublicPostAttemptsForUtcDate('2026-12-06'), 1);
+  assert.equal(await f.repository.countPublicPostAttemptsForUtcDate('2026-12-08'), 0);
+  await assert.rejects(
+    () => f.repository.countPublicPostAttemptsForUtcDate('2026-02-30'),
+    /real calendar date/u
+  );
+});

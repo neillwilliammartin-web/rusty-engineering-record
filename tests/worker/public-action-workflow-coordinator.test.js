@@ -1812,3 +1812,102 @@ test('legacy terminal visible outcome without rendered badge proof is rechecked 
     ['update-job', 'completed', 'public-readback-confirmed-during-recovery']
   ]);
 });
+
+
+test('Profile A reconciles durable UTC post attempts before selecting public work', async () => {
+  const step = durableStep();
+  const day = scheduledAt.slice(0, 10);
+  const state = { ...heartbeatState(), postCountByUtcDate: { [day]: 1 } };
+  let runnerInput = null;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return structuredClone(state); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async countPublicPostAttemptsForUtcDate(utcDate) {
+        assert.equal(utcDate, day);
+        return 3;
+      },
+      async listDueJobs() {
+        return [{
+          id: 'scheduled-post-slot',
+          idempotencyKey: 'scheduled-post-slot',
+          priority: 1,
+          kind: 'post',
+          sourceId: 'scheduled-slot',
+          state: 'queued',
+          reason: 'scheduled',
+          nextAttemptAt: null,
+          scheduledAt,
+          createdAt: scheduledAt,
+          payload: { postSlotKey: day + ':slot-3' }
+        }];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      runnerInput = input;
+      return { status: 'idle', job: null, publicWrites: 0 };
+    }
+  });
+
+  assert.equal(runnerInput.utcDateCount, 3);
+  assert.equal(runnerInput.postCountReadbackAvailable, true);
+  assert.equal(runnerInput.heartbeatState.postCountByUtcDate[day], 3,
+    'the aggregate count must be merged with the persisted count using max()');
+  assert.equal(result.utcDateCount, 3);
+  assert.equal(result.postCountReadbackAvailable, true);
+});
+
+test('a failed UTC post-count read blocks posts without blocking independent Profile A work', async () => {
+  const step = durableStep();
+  const day = scheduledAt.slice(0, 10);
+  const state = { ...heartbeatState(), postCountByUtcDate: { [day]: 1 } };
+  let runnerInput = null;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return structuredClone(state); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async countPublicPostAttemptsForUtcDate() { throw new Error('D1 read unavailable'); },
+      async listDueJobs() {
+        return [{
+          id: 'scheduled-post-slot',
+          idempotencyKey: 'scheduled-post-slot',
+          priority: 1,
+          kind: 'post',
+          sourceId: 'scheduled-slot',
+          state: 'queued',
+          reason: 'scheduled',
+          nextAttemptAt: null,
+          scheduledAt,
+          createdAt: scheduledAt,
+          payload: { postSlotKey: day + ':slot-3' }
+        }];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      runnerInput = input;
+      return { status: 'idle', job: null, publicWrites: 0 };
+    }
+  });
+
+  assert.equal(runnerInput.postCountReadbackAvailable, false);
+  assert.equal(runnerInput.heartbeatState.postCountByUtcDate[day], 1,
+    'an unavailable aggregate must not fabricate or overwrite a persisted count');
+  assert.equal(runnerInput.jobs.length, 1,
+    'the heartbeat runner still receives independent work; the engine applies the post-only gate');
+});

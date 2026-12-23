@@ -440,6 +440,36 @@ export async function runPublicActionPreparationStep({
     }
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
       (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
+    let postCountReadbackAvailable = current.workProfile !== 'a';
+    let utcDateCount = null;
+    if (current.workProfile === 'a') {
+      postCountReadbackAvailable = false;
+      if (typeof runtime.repository.countPublicPostAttemptsForUtcDate === 'function') {
+        try {
+          const utcDate = now.slice(0, 10);
+          const aggregateCount = await runtime.repository.countPublicPostAttemptsForUtcDate(utcDate);
+          if (Number.isSafeInteger(aggregateCount) && aggregateCount >= 0) {
+            const persistedCount = heartbeatState.postCountByUtcDate?.[utcDate];
+            utcDateCount = Math.max(
+              Number.isSafeInteger(persistedCount) && persistedCount >= 0 ? persistedCount : 0,
+              aggregateCount
+            );
+            heartbeatState = {
+              ...heartbeatState,
+              postCountByUtcDate: {
+                ...(heartbeatState.postCountByUtcDate ?? {}),
+                [utcDate]: utcDateCount
+              }
+            };
+            postCountReadbackAvailable = true;
+          }
+        } catch {
+          // The aggregate is a post-only safety gate. A D1 read failure must
+          // not starve comments, replies or research, and must never permit a post.
+          postCountReadbackAvailable = false;
+        }
+      }
+    }
     if (jobs.length === 0) {
       return {
         status: 'no-due-public-action',
@@ -465,6 +495,8 @@ export async function runPublicActionPreparationStep({
       jobs,
       heartbeatState,
       workProfile: current.workProfile,
+      utcDateCount,
+      postCountReadbackAvailable,
       isContinuation: true,
       notificationSyncSummary: notificationSyncSummary ?? {
         available: false,
@@ -522,6 +554,8 @@ export async function runPublicActionPreparationStep({
           utcDate: prepared.utcDate
         }),
         heartbeatState: updatedHeartbeatState,
+        utcDateCount,
+        postCountReadbackAvailable,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
@@ -557,6 +591,8 @@ export async function runPublicActionPreparationStep({
         ? updatedHeartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt
         : current.lastPublicWriteAt,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+      utcDateCount,
+      postCountReadbackAvailable,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
   });

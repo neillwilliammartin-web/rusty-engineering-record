@@ -815,6 +815,9 @@ async function expireStaleScheduledPosts(input, ports, now) {
 }
 
 async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
+  // A missing authoritative UTC count blocks post recovery only; independent
+  // comments, replies and research retain their own budgets and can proceed.
+  if (input.postCountReadbackAvailable === false) return;
   // Recover held scheduled posts up to twice within the six-hour same-day window
   // or the immediately following London day (strictly under 24 hours old). The
   // existing UTC daily cap still applies, so recovery never adds allowance.
@@ -967,6 +970,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
 }
 
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
+  if (input.postCountReadbackAvailable === false) return;
   const utcDate = now.slice(0, 10);
   const count = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
   if (!Number.isInteger(count) || count < 5) return;
@@ -1889,6 +1893,7 @@ export async function runHeartbeat(input, ports) {
   // A notification-reply job itself is not a reason to skip the inbox check.
   const postDailyLimitReached = (candidate) => {
     if (candidate.kind !== 'post') return false;
+    if (input.postCountReadbackAvailable === false) return true;
     const count = input.heartbeatState.postCountByUtcDate?.[now.slice(0, 10)] ?? input.utcDateCount ?? 0;
     return Number.isInteger(count) && count >= 5;
   };

@@ -958,6 +958,32 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     async getPublicActionSubmission(actionId) {
       return clone(await get('action_submission', text(actionId, 'actionId')));
     },
+    async countPublicPostAttemptsForUtcDate(utcDate) {
+      const day = text(utcDate, 'utcDate');
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(day)) {
+        throw new TypeError('utcDate must be a YYYY-MM-DD UTC date');
+      }
+      const startMs = Date.parse(day + 'T00:00:00.000Z');
+      if (!Number.isFinite(startMs) || new Date(startMs).toISOString().slice(0, 10) !== day) {
+        throw new TypeError('utcDate must be a real calendar date');
+      }
+      const start = new Date(startMs).toISOString();
+      const end = new Date(startMs + 24 * 60 * 60_000).toISOString();
+      const row = await first(`SELECT COUNT(*) AS attempted_posts
+        FROM rusty_runtime_records AS submission
+        JOIN rusty_runtime_records AS intent
+          ON intent.record_type='action_intent' AND intent.record_id=submission.record_id
+        WHERE submission.record_type='action_submission'
+          AND submission.state IN ('started','receipt-saved','readback-saved')
+          AND json_extract(intent.payload_json,'$.intent.kind')='post'
+          AND json_extract(submission.payload_json,'$.startedAt')>=?
+          AND json_extract(submission.payload_json,'$.startedAt')<?`, start, end);
+      const count = Number(row?.attempted_posts ?? 0);
+      if (!Number.isSafeInteger(count) || count < 0) {
+        throw new Error('public-post-attempt-count-readback-invalid');
+      }
+      return count;
+    },
     async listPendingPublicActionSubmissions(limit = 9, at = now()) {
       const bounded = positive(limit, 'limit', 50);
       const timestamp = iso(at, 'now');
