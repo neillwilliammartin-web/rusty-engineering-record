@@ -236,6 +236,7 @@ test('failed production releases never automatically roll back, terminate Workfl
 
 test('manual emergency rollback is a separate owner-confirmed workflow with an exact target version', () => {
   assert.ok(manualRollbackWorkflow.includes('workflow_dispatch:'));
+  assert.ok(manualRollbackWorkflow.includes('actions/checkout@v4'));
   assert.ok(manualRollbackWorkflow.includes('target_version_id:'));
   assert.ok(manualRollbackWorkflow.includes('confirm_emergency:'));
   assert.ok(manualRollbackWorkflow.includes("github.actor == 'neillwilliammartin-web'"));
