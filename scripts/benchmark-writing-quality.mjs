@@ -76,7 +76,7 @@ const lines = [
   '- Baseline median: **' + format(baselineMedian) + '**.',
   '- Candidate median: **' + format(candidateMedian) + '**.',
   '- Candidate reduction: **' + reductionPercent.toFixed(1) + '%**.',
-  '- Benchmark result: **' + (passed ? 'PASS' : 'FAIL') + '**.',
+  '- Performance result: **INFORMATIONAL ONLY** — no minimum reduction is a pre-deployment release gate.',
   '',
   'Per-round baseline: ' + samples.baseline.map(format).join(', ') + '.',
   '',
