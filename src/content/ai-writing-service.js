@@ -491,10 +491,10 @@ function buildRecentCommentStyleGuard(history) {
     if (mechanism) mechanismCounts.set(mechanism, (mechanismCounts.get(mechanism) ?? 0) + 1);
   }
   const avoidStances = [...stanceCounts.entries()]
-    .filter(([stance, total]) => total >= (stance === 'agreement' || stance === 'disagreement' ? 4 : 3))
+    .filter(([stance, total]) => stance !== 'observation' && total >= (stance === 'agreement' || stance === 'disagreement' ? 4 : 3))
     .map(([stance]) => stance).slice(0, 3);
   const avoidShapes = [...shapeCounts.entries()]
-    .filter(([shape, total]) => total >= (shape === 'binary-answer' ? 2 : 4))
+    .filter(([shape, total]) => shape !== 'observation-led' && total >= (shape === 'binary-answer' ? 2 : 4))
     .map(([shape]) => shape).slice(0, 3);
   const inferredMechanisms = [...mechanismCounts.entries()]
     .filter(([, total]) => total >= 2).map(([mechanism]) => mechanism);
