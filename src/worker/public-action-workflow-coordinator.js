@@ -394,7 +394,7 @@ export async function runPublicActionPreparationStep({
       if (!job || prepared.actionId !== job.id || prepared.kind !== job.kind ||
           (prepared.reservationId !== null &&
             (typeof prepared.reservationId !== 'string' || !prepared.reservationId.trim())) ||
-          typeof prepared.utcDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/u.test(prepared.utcDate)) {
+          typeof prepared.utcDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(prepared.utcDate)) {
         throw new TypeError('prepared public action did not preserve its exact job, intent and reservation');
       }
       if (typeof runtime.ports.storage?.savePublicActionPreparation !== 'function') {
