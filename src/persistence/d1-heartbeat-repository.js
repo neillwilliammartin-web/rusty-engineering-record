@@ -105,6 +105,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   // active lease. Cache a bounded readback so each continuation step does not
   // re-read and re-parse the same event history from D1.
   const heartbeatEventCache = new Map();
+  const postCountReadbackCache = new Map();
   function compareHeartbeatEvents(a, b) {
     return Date.parse(a.at) - Date.parse(b.at) || String(a.id).localeCompare(String(b.id));
   }
@@ -391,6 +392,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const slotAt = naturalHeartbeatSlotAt(readbackAt);
       const readbackSlots = { ...(state.postCountReadbackSlotAtByUtcDate ?? {}) };
       const statuses = { ...(state.postCountReadbackStatusByUtcDate ?? {}) };
+      const cacheKey = utcDate + ':' + slotAt;
+      const cached = postCountReadbackCache.get(cacheKey);
+      if (cached) {
+        statuses[utcDate] = cached.status;
+        if (cached.status === 'available' && Number.isSafeInteger(cached.count) && cached.count >= 0) {
+          const counts = { ...(state.postCountByUtcDate ?? {}) };
+          const previous = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
+            ? counts[utcDate] : 0;
+          counts[utcDate] = Math.max(previous, cached.count);
+          state.postCountByUtcDate = counts;
+        }
+        state.postCountReadbackSlotAtByUtcDate = { [utcDate]: slotAt };
+        state.postCountReadbackStatusByUtcDate = statuses;
+        return state;
+      }
       if (readbackSlots[utcDate] === slotAt) {
         if (!['available', 'unavailable'].includes(statuses[utcDate])) {
           statuses[utcDate] = 'unavailable';
@@ -429,6 +445,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         if (isD1DailyResourceLimitError(error)) throw error;
         statuses[utcDate] = 'unavailable';
       }
+      const cachedCount = statuses[utcDate] === 'available'
+        ? state.postCountByUtcDate?.[utcDate] : null;
+      postCountReadbackCache.set(cacheKey, {
+        status: statuses[utcDate],
+        ...(Number.isSafeInteger(cachedCount) && cachedCount >= 0 ? { count: cachedCount } : {})
+      });
       state.postCountReadbackSlotAtByUtcDate = { [utcDate]: slotAt };
       state.postCountReadbackStatusByUtcDate = statuses;
       return state;
