@@ -51,7 +51,10 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
         threadListed: true,
         readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
         renderedVerificationStatus: 'verified',
-        renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true }
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: result.remoteId,
+          found: true, verified: true
+        }
       };
     }
     return result;
