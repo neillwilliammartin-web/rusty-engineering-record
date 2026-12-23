@@ -501,8 +501,8 @@ test('separates pre-activation Cron baseline from post-activation launcher CPU a
   assert.equal(result.scheduledCpuBaselineOnly, false);
 });
 
-test('fails closed when no natural Cron CPU sample exists after Workflow activation', () => {
-  assert.throws(() => evaluate({
+test('missing post-activation Cron CPU samples remain diagnostic-only', () => {
+  const result = evaluate({
     workflowActivatedOn: '2026-12-22T02:30:00.000Z',
     workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:30:00.000Z' }),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -510,7 +510,10 @@ test('fails closed when no natural Cron CPU sample exists after Workflow activat
       workflowCpuRequestsPerGroup: 45,
       workflowCpuEventType: 'worker_rpc'
     })
-  }), /No natural Cron invocation has occurred since the Rusty Workflow was activated/);
+  });
+  assert.equal(result.scheduledCpuPostActivationSampleCount, 0);
+  assert.equal(result.scheduledCpuTargetMet, null);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'telemetry-unavailable');
 });
 
 test('fails closed when an active Workflow omits its creation timestamp', () => {
