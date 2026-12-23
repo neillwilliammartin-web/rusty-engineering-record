@@ -84,16 +84,21 @@ function durableStepStore() {
   };
 }
 
-function runtimeFactoryCalls() {
+function runtimeFactoryCalls({ discoveryDue = false } = {}) {
   const calls = [];
   calls.inboxLimits = [];
   calls.postQueueLimits = [];
+  calls.events = [];
+  calls.researchUnits = [];
   const repository = {
     ...createHeartbeatReportRepository(),
     async getNextJoinedConversationWorkUnit() { return null; },
     async getNextDiscussionCandidateWorkUnit() { return null; },
     async listResearchRecords() { return []; },
-    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+    async getSchedule(key) {
+      if (key === 'discussions' && discoveryDue) return '2026-12-21T20:00:00.000Z';
+      return '2026-12-22T00:00:00.000Z';
+    }
   };
   const factory = (_env, options) => {
     calls.push(options);
@@ -111,6 +116,7 @@ function runtimeFactoryCalls() {
         notifications: {
           async getInboxPageCursorWorkUnit() { return null; },
           async readInboxPageWorkUnit({ limit }) {
+            calls.events.push('notification-inbox');
             calls.inboxLimits.push(limit);
             const lane = currentSnapshot.lanes.notifications;
             currentSnapshot = {
@@ -149,8 +155,13 @@ function runtimeFactoryCalls() {
           }
         },
         research: {
-          async runCycle() {
-            throw new Error('no research work is due in this test');
+          async runCycle({ workUnit }) {
+            calls.events.push('research-' + workUnit.kind);
+            calls.researchUnits.push(workUnit.kind);
+            return {
+              workUnit: { ...workUnit, completed: true },
+              subrequestBudgetSnapshot: currentSnapshot
+            };
           }
         }
       }
@@ -490,6 +501,28 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
+
+test('Profile B completes protected discovery before it reads the notification inbox', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls({ discoveryDue: true });
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.heartbeatId, heartbeatId);
+  assert.ok(runtime.calls.researchUnits.length >= 8, 'seven source reads and discovery finalization run before notifications');
+  assert.ok(runtime.calls.events.includes('research-discussion-source'));
+  assert.ok(runtime.calls.events.includes('research-discussion-discovery'));
+  assert.ok(runtime.calls.events.indexOf('research-discussion-source') <
+    runtime.calls.events.indexOf('notification-inbox'));
+  assert.ok(runtime.calls.events.indexOf('research-discussion-discovery') <
+    runtime.calls.events.indexOf('notification-inbox'));
+  assert.equal(runtime.calls.inboxLimits[0], 5);
+  assert.ok(outcome.protectedResearchSteps >= 8);
+});
 
 test('Profile B read-only Workflow persists its durable D1 heartbeat report', async () => {
   const step = durableStepStore();
