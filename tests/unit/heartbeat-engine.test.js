@@ -16,6 +16,537 @@ function job(id, kind, priority, now, scheduledAt = null) {
   });
 }
 
+test('explicit work profile fails closed when it conflicts with the natural wake slot', async () => {
+  const h = createHarness({ now: '2026-12-22T00:45:00.000Z' });
+  await assert.rejects(() => engine.runHeartbeat({
+    runId: 'profile-mismatch',
+    logicalHeartbeatId: 'profile-mismatch',
+    scheduledSlot: '2026-12-22T00:45:00.000Z',
+    workProfile: 'a',
+    leaseMs: 60_000,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  }, h.ports), /does not match its natural UTC schedule slot/);
+});
+
+test('legacy :45 Profile B blocks new posts, ordinary comments and notification replies', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  for (const kind of ['post', 'ordinary-comment', 'notification-reply']) {
+    const h = createHarness({ now });
+    const candidate = job('profile-b-new-' + kind, kind, 2, now, now);
+    const result = await engine.runHeartbeat({
+      runId: 'profile-b-new-' + kind,
+      logicalHeartbeatId: 'profile-b-new-' + kind,
+      scheduledTime: Date.parse(now),
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, h.ports);
+    assert.equal(result.publicWrites, 0, kind + ' must not create a new public write on Profile B');
+    assert.equal(candidate.state, 'queued', kind + ' must remain queued for Profile A');
+    assert.equal(h.platform.writes.length, 0, kind + ' must not reach the platform submit adapter');
+  }
+});
+
+test('Profile B preserves GET-only recovery for an existing uncertain public comment', async () => {
+  const firstAt = '2026-12-22T00:15:00.000Z';
+  const secondAt = '2026-12-22T00:45:00.000Z';
+  const h = createHarness({ now: firstAt });
+  const candidate = job('profile-b-existing-uncertain-comment', 'ordinary-comment', 2, firstAt, firstAt);
+  const first = await engine.runHeartbeat({
+    runId: 'profile-a-start-uncertain-comment',
+    logicalHeartbeatId: 'profile-a-start-uncertain-comment',
+    scheduledTime: Date.parse(firstAt),
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+  }, h.ports);
+  assert.equal(first.resolution.state, 'uncertain');
+  assert.equal(first.publicWrites, 1);
+
+  h.clock.set(secondAt);
+  const recoveryJob = createJob({
+    ...first.job,
+    state: 'queued',
+    reason: 'retrying-readback-only-recovery',
+    nextAttemptAt: null
+  });
+  h.platform.readbacks.push(recoveryJob.id);
+  const second = await engine.runHeartbeat({
+    runId: 'profile-b-readback-only-comment',
+    logicalHeartbeatId: 'profile-b-readback-only-comment',
+    scheduledTime: Date.parse(secondAt),
+    leaseMs: 60_000,
+    jobs: [recoveryJob],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+  }, h.ports);
+
+  assert.equal(second.readbackOnlyRecovery, true);
+  assert.equal(second.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 1, 'Profile B must not resubmit the uncertain comment');
+});
+
+test('public submission and API readback are independent bounded work units', async () => {
+  const intent = {
+    id: 'workflow-public-action-1',
+    idempotencyKey: 'moltbook:workflow-public-action-1',
+    kind: 'ordinary-comment',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', parentCommentId: 'parent-1', text: 'A public comment.' }
+  };
+  let submissions = 0;
+  let readbacks = 0;
+  const platform = {
+    async submit(value) {
+      submissions += 1;
+      assert.equal(value.id, intent.id);
+      assert.equal(value.idempotencyKey, intent.idempotencyKey);
+      return {
+        accepted: true, status: 201, remoteId: 'remote-comment-1',
+        verificationRequired: true, verificationStatus: 'verified', verified: true,
+        submittedAt: '2026-12-22T00:30:00.000Z'
+      };
+    },
+    async readPublic(actionId, savedIntent, submissionResult) {
+      readbacks += 1;
+      assert.equal(actionId, intent.id);
+      assert.equal(savedIntent, intent);
+      assert.equal(submissionResult.remoteId, 'remote-comment-1');
+      return {
+        available: true, visible: true, verified: true, verificationStatus: 'verified',
+        remoteId: 'remote-comment-1', threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'remote-comment-1', found: true, verified: true },
+        metrics: { likes: 2 }, evidence: 'exact public comment and rendered green badge found'
+      };
+    }
+  };
+
+  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent });
+  assert.equal(submitted.transportOutcome, 'accepted');
+  assert.equal(submitted.submissionResult.remoteId, 'remote-comment-1');
+  assert.equal(submissions, 1);
+  assert.equal(readbacks, 0);
+
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent,
+    submissionResult: submitted.submissionResult,
+    transportOutcome: submitted.transportOutcome,
+    nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadbackEvidence.remoteId, 'remote-comment-1');
+  assert.equal(observed.publicReadbackEvidence.threadPostId, 'post-1');
+  assert.equal(observed.publicReadbackEvidence.threadListed, true);
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
+  assert.deepEqual(observed.publicMetrics, { likes: 2 });
+  assert.equal(observed.readbackAt, '2026-12-22T00:30:02.000Z');
+  assert.equal(submissions, 1, 'API readback must never resubmit the public action');
+  assert.equal(readbacks, 1);
+});
+
+test('legacy public submission persists preparation before the atomic start marker and transport', async () => {
+  const events = [];
+  const intent = {
+    id: 'legacy-prepared-public-action',
+    idempotencyKey: 'moltbook:legacy-prepared-public-action',
+    kind: 'ordinary-comment',
+    sourceId: 'post-legacy',
+    payload: { postId: 'post-legacy', text: 'A safely prepared public comment.' }
+  };
+  const storage = {
+    async savePublicActionPreparation(actionId, preparedAt, reservationId) {
+      events.push(['prepare', actionId, preparedAt, reservationId]);
+      return { status: 'prepared' };
+    },
+    async beginPublicActionSubmission(actionId, startedAt, reservationId) {
+      events.push(['begin', actionId, startedAt, reservationId]);
+      return { status: 'started', submission: { actionId, state: 'started', startedAt } };
+    },
+    async savePublicActionSubmissionReceipt(actionId, receipt, receivedAt) {
+      events.push(['receipt', actionId, receipt.transportOutcome, receivedAt]);
+      return true;
+    }
+  };
+  const platform = {
+    async submit() {
+      events.push(['transport']);
+      return { accepted: true, status: 201, remoteId: 'legacy-remote-comment' };
+    }
+  };
+  const result = await engine.submitPublicActionWorkUnit({
+    platform,
+    intent,
+    storage,
+    reservation: { id: 'legacy-comment-reservation' },
+    nowProvider: () => '2026-12-22T23:30:00.000Z'
+  });
+  assert.deepEqual(events.map(item => item[0]), ['prepare', 'begin', 'transport', 'receipt']);
+  assert.equal(events[0][3], 'legacy-comment-reservation');
+  assert.equal(events[1][3], 'legacy-comment-reservation');
+  assert.equal(result.submissionMarkerStatus, 'started');
+  assert.equal(result.receiptSaved, true);
+  assert.equal(result.submissionResult.remoteId, 'legacy-remote-comment');
+});
+
+test('legacy public submission refuses transport when preparation cannot be claimed', async () => {
+  let submissions = 0;
+  let startCalls = 0;
+  const result = await assert.rejects(() => engine.submitPublicActionWorkUnit({
+    platform: { async submit() { submissions += 1; return { accepted: true }; } },
+    intent: {
+      id: 'legacy-preparation-denied',
+      idempotencyKey: 'moltbook:legacy-preparation-denied',
+      kind: 'post',
+      sourceId: 'slot-denied',
+      payload: { text: 'Must not be sent.' }
+    },
+    storage: {
+      async savePublicActionPreparation() { return { status: 'job-not-running' }; },
+      async beginPublicActionSubmission() { startCalls += 1; return { status: 'started' }; }
+    }
+  }), /preparation was not authorised/);
+  assert.equal(result, undefined);
+  assert.equal(startCalls, 0);
+  assert.equal(submissions, 0);
+});
+
+test('Workflow readback refuses to count an API-only post listing as a verified public success', async () => {
+  const intent = {
+    id: 'workflow-api-only-post',
+    idempotencyKey: 'moltbook:workflow-api-only-post',
+    kind: 'post',
+    sourceId: 'slot-api-only',
+    payload: { text: 'A visible post without a rendered profile badge.' }
+  };
+  const platform = {
+    async readPublic() {
+      return {
+        available: true, visible: true, verified: true,
+        remoteId: 'api-only-remote-post',
+        verificationStatus: 'verified',
+        profileListed: true,
+        renderedListed: null,
+        profileReadbackSource: 'anonymous-public-profile-api-only',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false },
+        evidence: 'API-only profile listing; rendered badge unavailable'
+      };
+    }
+  };
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent, submissionResult: { remoteId: 'api-only-remote-post' },
+    transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, false);
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, false);
+});
+
+test('Workflow readback does not promote a page-only green badge without exact thread listing proof', async () => {
+  const intent = {
+    id: 'workflow-page-only-comment',
+    idempotencyKey: 'moltbook:workflow-page-only-comment',
+    kind: 'ordinary-comment',
+    sourceId: 'post-page-only',
+    payload: { postId: 'post-page-only', parentCommentId: 'parent-page-only', text: 'A visible comment with no exact thread listing.' }
+  };
+  const platform = {
+    async readPublic() {
+      return {
+        available: true,
+        visible: true,
+        verified: true,
+        verificationStatus: 'verified',
+        remoteId: 'page-only-comment',
+        readbackSource: 'public-post-page-html',
+        threadListed: false,
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'page-only-comment',
+          found: true, verified: true,
+          evidence: 'exact comment card contains green Verified badge'
+        }
+      };
+    }
+  };
+  const observed = await engine.readPublicActionWorkUnit({
+    platform,
+    intent,
+    submissionResult: { remoteId: 'page-only-comment' },
+    transportOutcome: 'accepted',
+    nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible-unverified');
+  assert.equal(observed.publicReadbackEvidence.renderedVerificationStatus, 'verified',
+    'the rendered badge fact remains recorded');
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
+  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'unverified',
+    'overall public verification must not pass without the exact thread listing');
+});
+
+test('Workflow readback preserves the rendered green badge evidence in its durable checkpoint', async () => {
+  const intent = {
+    id: 'workflow-rendered-post',
+    idempotencyKey: 'moltbook:workflow-rendered-post',
+    kind: 'post',
+    sourceId: 'slot-rendered',
+    payload: { text: 'A post with a rendered green badge.' }
+  };
+  const platform = {
+    async readPublic() {
+      return {
+        available: true, visible: true, verified: true,
+        remoteId: 'rendered-remote-post',
+        verificationStatus: 'verified',
+        profileListed: true, renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-profile-posts-tab-html', found: true, verified: true,
+          evidence: 'exact rendered card contains green Verified badge'
+        },
+        evidence: 'exact post and rendered badge matched'
+      };
+    }
+  };
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent, submissionResult: { remoteId: 'rendered-remote-post' },
+    transportOutcome: 'accepted', nowProvider: () => '2026-12-22T00:30:02.000Z'
+  });
+  assert.equal(observed.publicReadback, 'visible');
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.found, true);
+  assert.equal(observed.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
+});
+
+test('Workflow public submission checkpoints the transport result before a separate GET-only readback', async () => {
+  const now = '2026-12-22T00:30:00.000Z';
+  const h = createHarness({ now });
+  let submissions = 0;
+  let readbacks = 0;
+  h.ports.platform.submit = async intent => {
+    submissions += 1;
+    return {
+      accepted: true,
+      status: 201,
+      remoteId: 'workflow-public-comment',
+      verificationRequired: true,
+      verificationStatus: 'verified',
+      verified: true,
+      submittedAt: now,
+      actionId: intent.id
+    };
+  };
+  h.ports.platform.readPublic = async () => {
+    readbacks += 1;
+    return {
+      available: true,
+      visible: true,
+      verified: true,
+      verificationStatus: 'verified',
+      remoteId: 'workflow-public-comment',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'workflow-public-comment', found: true, verified: true },
+      evidence: 'exact public comment and rendered green badge found'
+    };
+  };
+  const jobs = [job('workflow-public-comment', 'ordinary-comment', 2, now)];
+  const write = await engine.runHeartbeat({
+    runId: 'workflow-public-comment-heartbeat',
+    logicalHeartbeatId: 'workflow-public-comment-heartbeat',
+    leaseMs: 60 * 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true,
+    deferPublicReadback: true
+  }, h.ports);
+
+  assert.equal(write.status, 'research-pending');
+  assert.equal(write.pendingHeartbeatCompletion?.finalStatus, 'deferred');
+  assert.equal(write.publicWrites, 1);
+  assert.equal(write.transportOutcome, 'accepted');
+  assert.equal(write.publicReadback, 'unavailable');
+  assert.equal(write.resolution.state, 'uncertain');
+  assert.equal(write.job.state, 'deferred');
+  assert.equal(h.storage.outcomes.at(-1).publicReadbackEvidence.evidence,
+    'public-readback-deferred-to-durable-workflow-step');
+  assert.equal(h.heartbeatState.activeRun.runId, 'workflow-public-comment-heartbeat');
+  assert.equal(submissions, 1);
+  assert.equal(readbacks, 0, 'the public-write step must not also perform the API GET');
+
+  h.clock.set('2026-12-22T00:30:02.000Z');
+  const recovered = await engine.reconcileUncertainPublicAction(
+    {
+      jobs: [write.job],
+      heartbeatState: h.heartbeatState,
+      logicalHeartbeatId: 'workflow-public-comment-heartbeat'
+    },
+    h.ports,
+    write.job,
+    h.storage.intents.at(-1),
+    h.storage.outcomes.at(-1),
+    h.clock.now(),
+    Date.parse(h.clock.now())
+  );
+
+  assert.equal(recovered.readbackOnlyRecovery, true);
+  assert.equal(recovered.publicReadback, 'visible');
+  assert.equal(recovered.resolution.state, 'visible');
+  assert.equal(recovered.job.state, 'completed');
+  assert.equal(recovered.publicWrites, 0);
+  assert.equal(submissions, 1, 'the readback step must never submit again');
+  assert.equal(readbacks, 1);
+  const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', h.clock.now());
+  assert.equal(budget.used, 1);
+  assert.equal(budget.uncertain, 0);
+});
+
+test('Workflow preparation persists intent and allowance without issuing the public POST', async () => {
+  const now = '2026-12-22T01:00:00.000Z';
+  const h = createHarness({ now });
+  const candidate = job('prepared-comment-before-submit', 'ordinary-comment', 2, now);
+  const result = await engine.runHeartbeat({
+    runId: 'prepared-comment-heartbeat',
+    logicalHeartbeatId: 'prepared-comment-heartbeat',
+    leaseMs: 60_000,
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true,
+    deferPublicReadback: true,
+    deferPublicSubmissionToCoordinator: true
+  }, h.ports);
+
+  assert.equal(result.status, 'research-pending');
+  assert.equal(result.preparedPublicAction.actionId, candidate.id);
+  assert.equal(typeof result.preparedPublicAction.reservationId, 'string');
+  assert.equal(result.preparedPublicAction.kind, 'ordinary-comment');
+  assert.equal(result.job.state, 'running');
+  assert.equal(h.storage.intents.length, 1);
+  assert.equal(h.storage.jobs.find(item => item.id === candidate.id)?.state, 'running');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
+  const budget = await h.ports.storage.getBudgetSnapshot('ordinaryComments', now);
+  assert.equal(budget.pending, 1);
+});
+
+test('disabled public action readback is a no-network terminal observation', async () => {
+  const intent = {
+    id: 'workflow-public-action-disabled',
+    idempotencyKey: 'moltbook:workflow-public-action-disabled',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', text: 'A reply.' }
+  };
+  let submissions = 0;
+  let readbacks = 0;
+  const platform = {
+    async submit() {
+      submissions += 1;
+      throw Object.assign(new Error('disabled'), { code: 'PUBLIC_ACTIONS_DISABLED' });
+    },
+    async readPublic() {
+      readbacks += 1;
+      throw new Error('disabled action must not be read back');
+    }
+  };
+  const submitted = await engine.submitPublicActionWorkUnit({ platform, intent });
+  assert.equal(submitted.transportOutcome, 'disabled');
+  const observed = await engine.readPublicActionWorkUnit({
+    platform, intent,
+    submissionResult: submitted.submissionResult,
+    transportOutcome: submitted.transportOutcome,
+    nowProvider: () => '2026-12-22T00:31:00.000Z'
+  });
+  assert.equal(observed.publicReadback, 'not-visible');
+  assert.equal(observed.publicReadbackEvidence.verificationStatus, 'not-required');
+  assert.equal(submissions, 1);
+  assert.equal(readbacks, 0);
+});
+
+test('shared public action selector preserves notification fairness and cross-lane priority', () => {
+  const now = Date.parse('2026-12-22T00:30:00.000Z');
+  const freshNotification = job(
+    'fresh-notification', 'notification-reply', 3, '2026-12-22T00:15:00.000Z'
+  );
+  const thread = job(
+    'joined-thread', 'thread-participation', 2, '2026-12-22T00:10:00.000Z'
+  );
+  const ordinary = job(
+    'ordinary-comment', 'ordinary-comment', 2, '2026-12-22T00:05:00.000Z'
+  );
+  const eligible = () => true;
+  const noRecovery = () => false;
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [freshNotification, thread],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: noRecovery
+  }).id, 'joined-thread');
+
+  const agedNotification = job(
+    'aged-notification', 'notification-reply', 3, '2026-12-21T23:59:00.000Z'
+  );
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [agedNotification, thread],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: noRecovery
+  }).id, 'aged-notification');
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [agedNotification, ordinary],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: noRecovery
+  }).id, 'ordinary-comment');
+});
+
+test('shared public action selector keeps fresh work ahead of readback recovery and excludes thread recovery', () => {
+  const now = Date.parse('2026-12-22T00:30:00.000Z');
+  const fresh = job('fresh-comment', 'ordinary-comment', 3, '2026-12-22T00:20:00.000Z');
+  const recovery = job('reply-recovery', 'notification-reply', 1, '2026-12-21T20:00:00.000Z');
+  const threadRecovery = job('thread-recovery', 'thread-participation', 1, '2026-12-21T20:00:00.000Z');
+  const recoveryIds = new Set([recovery.id, threadRecovery.id]);
+  const isRecovery = candidate => recoveryIds.has(candidate.id);
+  const eligible = () => true;
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [recovery, fresh],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: isRecovery
+  }).id, 'fresh-comment');
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [recovery],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: isRecovery
+  }).id, 'reply-recovery');
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [threadRecovery],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: isRecovery
+  }), null);
+});
+
 test('accepted and challenge-verified public writes are not held by unavailable readback', async () => {
   const now = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
@@ -95,7 +626,12 @@ test('readback-only recovery returns public verification status separately from 
     };
     return {
       available: true, visible: true, verified: true, verificationStatus: 'verified',
-      remoteId: 'recovered-verified-comment', evidence: 'public-badge-confirmed'
+      remoteId: 'recovered-verified-comment',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'recovered-verified-comment', found: true, verified: true },
+      evidence: 'public-badge-confirmed'
     };
   };
   const jobs = [job('recovered-verified-comment', 'ordinary-comment', 2, now)];
@@ -134,6 +670,153 @@ test('visible but unverified public activity remains uncertain until the green b
     assert.equal(result.state, 'uncertain', kind);
     assert.equal(result.retryable, false, kind);
     assert.match(result.reason, /verification-pending/u, kind);
+  }
+});
+
+test('saved public outcomes are trusted only with exact rendered green badge evidence', async () => {
+  const now = '2026-12-23T12:00:00.000Z';
+  const scenarios = [
+    {
+      name: 'rendered-post',
+      kind: 'post',
+      sourceId: 'post-slot-rendered',
+      payload: {
+        text: 'The exact saved public post.',
+        postDraftId: 'AI-saved-rendered-public-post',
+        postDraftEditorialReview: {
+          passed: true, tier: 'gold',
+          scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }
+        }
+      },
+      remoteId: 'rendered-public-post',
+      evidence: {
+        available: true, visible: true, remoteId: 'rendered-public-post',
+        verificationStatus: 'verified', profileListed: true, renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-profile-posts-tab-html', found: true, verified: true
+        },
+        readbackSource: 'anonymous-public-individual-post-api'
+      },
+      expectedReadbacks: 0
+    },
+    {
+      name: 'rendered-comment',
+      kind: 'ordinary-comment',
+      sourceId: 'parent-post-rendered',
+      payload: { postId: 'parent-post-rendered', text: 'The exact saved public comment.' },
+      remoteId: 'rendered-public-comment',
+      evidence: {
+        available: true, visible: true, remoteId: 'rendered-public-comment',
+        verificationStatus: 'verified', threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: true, verified: true,
+          commentId: 'rendered-public-comment'
+        }
+      },
+      expectedReadbacks: 0
+    },
+    {
+      name: 'api-only-post',
+      kind: 'post',
+      sourceId: 'post-slot-api-only',
+      payload: { text: 'The exact saved API-only post.' },
+      remoteId: 'api-only-public-post',
+      evidence: {
+        available: true, visible: true, remoteId: 'api-only-public-post',
+        verificationStatus: 'verified', profileListed: true, renderedListed: null,
+        profileReadbackSource: 'public-profile-api-only-fallback',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-profile-posts-tab-html', found: false, verified: false
+        },
+        readbackSource: 'anonymous-public-individual-post-api'
+      },
+      expectedReadbacks: 1
+    },
+    {
+      name: 'api-only-comment',
+      kind: 'ordinary-comment',
+      sourceId: 'parent-post-api-only',
+      payload: { postId: 'parent-post-api-only', text: 'The exact saved API-only comment.' },
+      remoteId: 'api-only-public-comment',
+      evidence: {
+        available: true, visible: true, remoteId: 'api-only-public-comment',
+        verificationStatus: 'verified', threadListed: true,
+        readbackSource: 'authenticated-thread-comments',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: false, verified: false
+        }
+      },
+      expectedReadbacks: 1
+    }
+  ];
+
+  for (const scenario of scenarios) {
+    const h = createHarness({ now });
+    h.ports.researchRepository = { saveResearchRecord: async () => true };
+    const id = 'saved-outcome-' + scenario.name;
+    const idempotencyKey = 'moltbook:' + id;
+    const intent = createPublicActionIntent({
+      id, idempotencyKey, kind: scenario.kind, sourceId: scenario.sourceId,
+      payload: scenario.payload, createdAt: now
+    });
+    h.storage.intents.push(intent);
+    h.storage.outcomes.push({
+      actionId: id,
+      idempotencyKey,
+      transportOutcome: 'accepted',
+      publicReadback: 'visible',
+      publicReadbackEvidence: { ...scenario.evidence, remoteId: scenario.remoteId },
+      submissionEvidence: {
+        status: 201, remoteId: scenario.remoteId, submittedAt: now,
+        verificationRequired: true, verificationStatus: 'verified', verified: true
+      },
+      recordedAt: now,
+      resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+    });
+
+    const candidate = createJob({
+      id, idempotencyKey, priority: 2, state: 'queued',
+      reason: 'resume saved public outcome',
+      kind: scenario.kind, sourceId: scenario.sourceId,
+      payload: scenario.payload, createdAt: now
+    });
+    let readbackCalls = 0;
+    let submitCalls = 0;
+    h.ports.platform.readPublic = async () => {
+      readbackCalls += 1;
+      return {
+        available: false, visible: false, verified: false,
+        verificationStatus: 'unknown', evidence: 'readback-unavailable'
+      };
+    };
+    h.ports.platform.submit = async () => {
+      submitCalls += 1;
+      throw new Error('saved public outcomes must never be resubmitted');
+    };
+
+    const result = await engine.runHeartbeat({
+      runId: 'resume-' + scenario.name,
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState
+    }, h.ports);
+
+    assert.equal(readbackCalls, scenario.expectedReadbacks, scenario.name);
+    assert.equal(submitCalls, 0, scenario.name);
+    assert.equal(result.publicWrites, 0, scenario.name);
+    if (scenario.expectedReadbacks === 0) {
+      assert.equal(result.job.state, 'completed', scenario.name);
+      assert.equal(result.job.reason, 'public-readback-already-confirmed', scenario.name);
+    } else {
+      assert.notEqual(result.job.state, 'completed', scenario.name);
+      assert.equal(result.publicReadback, 'unavailable', scenario.name);
+    }
   }
 });
 
@@ -227,9 +910,14 @@ test('closes a queued action with an already-confirmed public outcome without re
     publicReadback: 'visible',
     publicReadbackEvidence: {
       available: true, visible: true, threadListed: true,
-      readbackSource: 'authenticated-thread-comments',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       verificationStatus: 'verified', remoteId: 'moltbook-comment-queued-reply',
-      readbackAt: now, evidence: 'independent-thread-readback-confirmed'
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true,
+        commentId: 'moltbook-comment-queued-reply'
+      },
+      readbackAt: now, evidence: 'independent-thread-readback-and-rendered-green-badge-confirmed'
     },
     submissionEvidence: { status: 201, remoteId: 'moltbook-comment-queued-reply', submittedAt: now },
     resolution: { state: 'visible', retryable: false, reason: 'browser-public-readback-confirmed' }
@@ -248,6 +936,92 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.events.includes('submit'), false);
   assert.equal(h.events.includes('readback'), false);
+});
+
+test('legacy API-only saved comment outcome is re-read and never accepted without rendered green badge', async () => {
+  const now = '2026-12-13T21:45:00.000Z';
+  const id = 'legacy-api-only-comment-outcome';
+  const h = createHarness({ now, visibleIds: [id] });
+  const queued = job(id, 'notification-reply', 1, now);
+  const intent = createPublicActionIntent({
+    id: queued.id, idempotencyKey: queued.idempotencyKey, kind: 'notification-reply',
+    sourceId: queued.sourceId, payload: queued.payload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, threadListed: true,
+      readbackSource: 'authenticated-thread-comments',
+      verificationStatus: 'verified', remoteId: 'legacy-api-only-comment',
+      readbackAt: now, evidence: 'legacy API-only thread listing without rendered badge'
+    },
+    submissionEvidence: { status: 201, remoteId: 'legacy-api-only-comment', submittedAt: now },
+    resolution: { state: 'visible', retryable: false, reason: 'legacy-api-visible' }
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'recheck-legacy-api-only-comment',
+    leaseMs: 60_000,
+    jobs: [queued],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(h.events.includes('readback'), true,
+    'legacy API-only outcome must be freshly checked for rendered badge evidence');
+  assert.equal(h.events.includes('submit'), false,
+    'legacy recovery must never repeat the public submission');
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('legacy API-only saved post outcome remains unverified after readback without rendered badge', async () => {
+  const now = '2026-12-13T21:45:00.000Z';
+  const id = 'legacy-api-only-post-outcome';
+  const h = createHarness({ now, visibleIds: [id], apiOnlyPostIds: [id] });
+  const queued = job(id, 'post', 1, now, now);
+  const intent = createPublicActionIntent({
+    id: queued.id, idempotencyKey: queued.idempotencyKey, kind: 'post',
+    sourceId: queued.sourceId, payload: queued.payload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, profileListed: true,
+      renderedListed: null,
+      profileReadbackSource: 'public-profile-api-only-fallback',
+      verificationStatus: 'verified', remoteId: 'legacy-api-only-post',
+      renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: { found: false, verified: false },
+      readbackAt: now, evidence: 'legacy API-only profile listing without rendered badge'
+    },
+    submissionEvidence: { status: 201, remoteId: 'legacy-api-only-post', submittedAt: now },
+    resolution: { state: 'visible', retryable: false, reason: 'legacy-api-visible' }
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'recheck-legacy-api-only-post',
+    leaseMs: 60_000,
+    jobs: [queued],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(h.events.includes('readback'), true,
+    'legacy API-only post must be rechecked but cannot be promoted without rendered badge');
+  assert.equal(h.events.includes('submit'), false,
+    'legacy recovery must never repeat the public submission');
+  assert.equal(h.platform.writes.length, 0);
 });
 
 test('failed verified-example storage resumes as a local learning task without another public write', async () => {
@@ -282,7 +1056,9 @@ test('failed verified-example storage resumes as a local learning task without a
       available: true, visible: true, remoteId: 'remote-post-verified-retry',
       verificationStatus: 'verified', profileListed: true, renderedListed: true,
       profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
-      readbackAt: now, evidence: 'exact author, post and green challenge confirmed in the public profile'
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
+      readbackAt: now, evidence: 'exact author, post and rendered green challenge confirmed in the public profile'
     },
     submissionEvidence: {
       remoteId: 'remote-post-verified-retry', verificationRequired: true,
@@ -608,7 +1384,94 @@ test('defers a write until 21 seconds after the last public attempt', async () =
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('a saved intent without an outcome is treated as unknown and read back before any resubmission', async () => {
+test('an orphaned running intent defers its GET to the durable Workflow readback step', async () => {
+  const now = '2026-12-07T12:30:00.000Z';
+  const originalCreatedAt = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'comment-intent-deferred-readback';
+  const idempotencyKey = 'moltbook:comment-intent-deferred-readback';
+  const payload = { text: 'A previously intended public comment.' };
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'ordinary-comment', sourceId: 'post-44',
+    payload, createdAt: originalCreatedAt
+  }));
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 3, state: 'running',
+    reason: 'interrupted-public-action-preparation', kind: 'ordinary-comment',
+    sourceId: 'post-44', payload, createdAt: originalCreatedAt
+  })];
+  const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, id, now);
+  assert.equal(reservation.ok, true);
+  h.storage.getPendingUsageReservationForJob = async (jobId, bucket) => {
+    assert.equal(jobId, id);
+    assert.equal(bucket, 'ordinaryComments');
+    return { status: 'found', reservation: reservation.reservation };
+  };
+  let readbackCalls = 0;
+  h.platform.readPublic = async () => {
+    readbackCalls += 1;
+    return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'deferred-to-workflow' };
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'intent-without-outcome-deferred-readback',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState,
+    deferPublicReadback: true,
+    deferPublicSubmissionToCoordinator: true
+  }, h.ports);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.actionId, id);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 0, 'the preparation step must leave the single GET to its own durable readback step');
+  assert.equal(h.storage.outcomes.length, 0, 'preparation must not persist a speculative readback outcome');
+  assert.equal(h.platform.writes.length, 0);
+});
+
+test('an orphaned queued intent saved before reservation defers its GET to durable Workflow readback', async () => {
+  const now = '2026-12-07T12:30:00.000Z';
+  const originalCreatedAt = '2026-12-07T12:00:00.000Z';
+  const h = createHarness({ now });
+  const id = 'comment-intent-before-reservation';
+  const idempotencyKey = 'moltbook:comment-intent-before-reservation';
+  const payload = { text: 'A previously intended public comment.' };
+  h.storage.intents.push(createPublicActionIntent({
+    id, idempotencyKey, kind: 'ordinary-comment', sourceId: 'post-45',
+    payload, createdAt: originalCreatedAt
+  }));
+  const jobs = [createJob({
+    id, idempotencyKey, priority: 3, state: 'queued',
+    reason: 'interrupted-public-action-preparation', kind: 'ordinary-comment',
+    sourceId: 'post-45', payload, createdAt: originalCreatedAt
+  })];
+  h.storage.getPendingUsageReservationForJob = async (jobId, bucket) => {
+    assert.equal(jobId, id);
+    assert.equal(bucket, 'ordinaryComments');
+    return { status: 'not-found', reservation: null };
+  };
+  let readbackCalls = 0;
+  h.platform.readPublic = async () => {
+    readbackCalls += 1;
+    return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'deferred-to-workflow' };
+  };
+  const result = await engine.runHeartbeat({
+    runId: 'queued-intent-without-reservation-deferred-readback',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState,
+    deferPublicReadback: true,
+    deferPublicSubmissionToCoordinator: true
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.actionId, id);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 0, 'the preparation step leaves the GET to its durable readback step');
+  assert.equal(h.storage.outcomes.length, 0, 'preparation must not persist a speculative readback outcome');
+  assert.equal(h.platform.writes.length, 0, 'an intent without a reservation or submission marker must never POST');
+});
+
+test('an orphaned running intent without an outcome is read back before any resubmission', async () => {
   const now = '2026-12-07T12:30:00.000Z';
   const originalCreatedAt = '2026-12-07T12:00:00.000Z';
   const h = createHarness({ now });
@@ -620,15 +1483,23 @@ test('a saved intent without an outcome is treated as unknown and read back befo
     payload, createdAt: originalCreatedAt
   }));
   const jobs = [createJob({
-    id, idempotencyKey, priority: 3, state: 'queued',
-    reason: 'recovering-intent-without-outcome', kind: 'ordinary-comment',
+    id, idempotencyKey, priority: 3, state: 'running',
+    reason: 'interrupted-public-action-preparation', kind: 'ordinary-comment',
     sourceId: 'post-43', payload, createdAt: originalCreatedAt
   })];
+  const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, id, now);
+  assert.equal(reservation.ok, true);
+  h.storage.getPendingUsageReservationForJob = async (jobId, bucket) => {
+    assert.equal(jobId, id);
+    assert.equal(bucket, 'ordinaryComments');
+    return { status: 'found', reservation: reservation.reservation };
+  };
   let readbackCalls = 0;
   h.platform.readPublic = async (_actionId, intent, submission) => {
     readbackCalls += 1;
     assert.equal(intent.createdAt, originalCreatedAt);
-    assert.equal(submission, null);
+    assert.equal(submission.usageReservationId, reservation.reservation.id,
+      'readback receives the exact recovered usage reservation without exposing action text');
     return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'temporary-readback-unavailable' };
   };
   const result = await engine.runHeartbeat({
@@ -642,6 +1513,9 @@ test('a saved intent without an outcome is treated as unknown and read back befo
   assert.equal(readbackCalls, 1);
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.outcomes.at(-1).transportOutcome, 'unknown-before-recovery');
+  assert.equal(h.storage.outcomes.at(-1).submissionEvidence.usageReservationId, reservation.reservation.id);
+  const budget = await h.storage.getBudgetSnapshot('ordinaryComments', now);
+  assert.equal(budget.uncertain, 1, 'the original reservation must remain charged when public visibility is unknown');
 });
 
 test('reconciles an uncertain notification reply by readback only and never resubmits it', async () => {
@@ -1131,6 +2005,168 @@ test('failed idea learning storage never repeats an already visible public post'
   assert.equal(h.events.filter((event) => event === 'submit').length, 1);
 });
 
+test('heartbeat research can run as an explicit, idempotent phase', async () => {
+  const now = '2026-12-07T09:45:00.000Z';
+  const input = {
+    runId: 'explicit-research-phase',
+    scheduledSlot: now,
+    researchCycleAllowed: true,
+    heartbeatState: { activeRun: { runId: 'explicit-research-phase' } },
+    researchProfilesCompleted: [],
+    researchProfilesAttempted: []
+  };
+  const calls = [];
+  const ports = {
+    research: {
+      async runCycle(options) {
+        calls.push(options);
+        return { discussionsFound: 7, warnings: [] };
+      }
+    }
+  };
+
+  const first = await engine.runHeartbeatResearchPhase(input, ports, now);
+  assert.equal(first.attempted, true);
+  assert.equal(first.profile, 'b');
+  assert.equal(first.completedProfile, 'b');
+  assert.equal(first.status, 'completed');
+  assert.deepEqual(first.summary, { discussionsFound: 7, warnings: [] });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].workProfile, 'b');
+  assert.equal(calls[0].publicActionState, input.heartbeatState);
+
+  const resumedInput = JSON.parse(JSON.stringify(input));
+  const second = await engine.runHeartbeatResearchPhase(resumedInput, ports, now);
+  assert.equal(second.attempted, false);
+  assert.equal(second.profile, 'b');
+  assert.equal(calls.length, 1, 'a persisted attempted phase must not invoke research twice');
+});
+
+test('explicit heartbeat research phase forwards one durable discussion work unit', async () => {
+  const now = '2026-12-21T20:45:00.000Z';
+  const workUnit = {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:resume-this-thread'
+  };
+  const input = {
+    runId: 'explicit-research-unit-phase',
+    scheduledSlot: now,
+    researchCycleAllowed: true,
+    researchWorkUnit: workUnit,
+    heartbeatState: { activeRun: { runId: 'explicit-research-unit-phase' } },
+    researchProfilesCompleted: [],
+    researchProfilesAttempted: []
+  };
+  const calls = [];
+  const ports = {
+    research: {
+      async runCycle(options) {
+        calls.push(options);
+        return {
+          workUnit: { ...workUnit, completed: true },
+          discussionsFound: 1,
+          initialThreadsChecked: 1,
+          warnings: []
+        };
+      }
+    }
+  };
+
+  const result = await engine.runHeartbeatResearchPhase(input, ports, now);
+  assert.equal(result.attempted, true);
+  assert.equal(result.profile, 'b');
+  assert.strictEqual(calls[0].workUnit, workUnit);
+  assert.equal(calls[0].workProfile, 'b');
+  assert.equal(result.summary.workUnit.completed, true);
+});
+
+test('explicit heartbeat research phase isolates non-D1 failures and records a failed phase result', async () => {
+  const now = '2026-12-07T09:15:00.000Z';
+  const input = {
+    runId: 'explicit-research-phase-failure',
+    scheduledSlot: now,
+    researchCycleAllowed: true,
+    heartbeatState: { activeRun: { runId: 'explicit-research-phase-failure' } },
+    researchProfilesCompleted: [],
+    researchProfilesAttempted: []
+  };
+  const result = await engine.runHeartbeatResearchPhase(input, {
+    research: { async runCycle() { throw new Error('feed timeout'); } }
+  }, now);
+
+  assert.equal(result.attempted, true);
+  assert.equal(result.profile, 'a');
+  assert.equal(result.completedProfile, null);
+  assert.equal(result.status, 'failed');
+  assert.deepEqual(result.summary, { warnings: ['research-cycle:feed timeout'] });
+});
+
+test('heartbeat can defer research to a durable phase without releasing its lease', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  let researchCalls = 0;
+  h.ports.research = {
+    async runCycle({ workProfile }) {
+      researchCalls += 1;
+      return { discussionsFound: 4, profile: workProfile, warnings: [] };
+    }
+  };
+  const input = {
+    runId: 'deferred-research-phase',
+    scheduledSlot: now,
+    leaseMs: 60_000,
+    deferResearchToCoordinator: true,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  };
+
+  const pending = await engine.runHeartbeat(input, h.ports);
+  assert.equal(pending.status, 'research-pending');
+  assert.equal(pending.researchPhasePending, true);
+  assert.equal(researchCalls, 0, 'the public-work phase must not run research inline');
+  assert.equal(h.heartbeatState.activeRun?.runId, input.runId, 'the lease remains held across the phase boundary');
+  assert.ok(input.pendingHeartbeatCompletion);
+  assert.deepEqual(pending.pendingHeartbeatCompletion, input.pendingHeartbeatCompletion);
+
+  const phase = await engine.runHeartbeatResearchPhase(input, h.ports, h.clock.now());
+  assert.equal(phase.attempted, true);
+  assert.equal(researchCalls, 1);
+  // Simulate a new Workflow isolate: only the returned durable completion
+  // contract crosses the boundary, not the original mutable input object.
+  delete input.pendingHeartbeatCompletion;
+  const completed = await engine.completeHeartbeatAfterResearch(input, h.ports, pending);
+  assert.equal(completed.status, 'idle');
+  assert.equal(completed.researchProfileCompleted, 'b');
+  assert.deepEqual(completed.pendingHeartbeatCompletion, pending.pendingHeartbeatCompletion,
+    'the returned completion checkpoint remains available after a fresh-isolate handoff');
+  assert.equal(researchCalls, 1);
+  assert.equal(h.heartbeatState.activeRun, null, 'only finalization releases the lease');
+  assert.equal(input.pendingHeartbeatCompletion, null);
+});
+
+test('heartbeat research phase refuses to run after its lease expires', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  let researchCalls = 0;
+  const input = {
+    runId: 'expired-research-phase',
+    researchCycleAllowed: true,
+    heartbeatState: {
+      activeRun: {
+        runId: 'expired-research-phase',
+        leaseExpiresAt: '2026-12-11T03:44:59.999Z'
+      }
+    }
+  };
+  await assert.rejects(
+    engine.runHeartbeatResearchPhase(input, {
+      clock: { now: () => now },
+      research: { async runCycle() { researchCalls += 1; return {}; } }
+    }, now),
+    /heartbeat-research-phase-lease-expired/
+  );
+  assert.equal(researchCalls, 0);
+});
+
 test('runs bounded autonomous research after the required public profile check without blocking posting', async () => {
   const now = '2026-12-07T13:00:00.000Z';
   const h = createHarness({ now });
@@ -1364,7 +2400,14 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
     async readback() {
       return {
         available: true, authoritative: true, visible: true, verified: true,
-        verificationStatus: 'verified', remoteId: 'remote-thread-1'
+        verificationStatus: 'verified', remoteId: 'remote-thread-1',
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'remote-thread-1',
+          found: true, verified: true
+        }
       };
     }
   };
@@ -1723,15 +2766,32 @@ test('a visible but unverified comment stays held without blocking the next hear
     return { accepted: true, status: 201, verificationStatus: 'verified',
       verified: true, remoteId: 'verified-post-1' };
   };
-  h.ports.platform.readPublic = async (_actionId, intent, submission) => ({
-    available: true,
-    authoritative: true,
-    visible: true,
-    verified: intent.kind === 'post',
-    remoteId: submission.remoteId,
-    verificationStatus: intent.kind === 'post' ? 'verified' : 'pending',
-    evidence: intent.kind === 'post' ? 'public-post-visible-and-verified' : 'public-comment-visible-verification-pending'
-  });
+  h.ports.platform.readPublic = async (_actionId, intent, submission) => {
+    const verifiedPost = intent.kind === 'post';
+    return {
+      available: true,
+      authoritative: true,
+      visible: true,
+      verified: verifiedPost,
+      remoteId: submission.remoteId,
+      verificationStatus: verifiedPost ? 'verified' : 'pending',
+      ...(verifiedPost ? {
+        profileListed: true,
+        renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api'
+      } : {
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
+      }),
+      renderedVerificationStatus: verifiedPost ? 'verified' : 'pending',
+      renderedBadgeEvidence: {
+        source: verifiedPost ? 'public-profile-posts-tab-html' : 'public-post-page-html',
+        found: true,
+        verified: verifiedPost
+      },
+      evidence: verifiedPost ? 'public-post-visible-and-verified' : 'public-comment-visible-verification-pending'
+    };
+  };
 
   const held = await engine.runHeartbeat({
     runId: 'visible-pending-comment-wake',
@@ -1789,7 +2849,9 @@ test('heartbeat timestamps public readback after the exact platform submission',
     renderedListed: true,
     profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
     verificationStatus: 'verified',
-    evidence: 'public-post-id-content-author-time-and-verification-confirmed'
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
+    evidence: 'public-post-id-content-author-time-and-rendered-verification-confirmed'
     };
   };
 
@@ -1823,7 +2885,7 @@ test('heartbeat timestamps public readback after the exact platform submission',
   assert.equal(outcome.publicReadbackEvidence.remoteId, 'moltbook-post-proof-1');
   assert.equal(outcome.publicReadbackEvidence.publicUrl, 'https://www.moltbook.com/post/moltbook-post-proof-1');
   assert.equal(outcome.publicReadbackEvidence.verificationStatus, 'verified');
-  assert.equal(outcome.publicReadbackEvidence.evidence, 'public-post-id-content-author-time-and-verification-confirmed');
+  assert.equal(outcome.publicReadbackEvidence.evidence, 'public-post-id-content-author-time-and-rendered-verification-confirmed');
   assert.equal(outcome.resolution.state, 'visible');
 });
 
@@ -2117,9 +3179,14 @@ test('scheduled post prompt selects the three newest approved writing examples',
     remoteId: 'moltbook-' + id,
     verificationStatus,
     profileListed: true,
-    renderedListed: null,
-    profileReadbackSource: 'public-profile-api-only-fallback',
-    readbackSource: 'authenticated-individual-post-api',
+    renderedListed: true,
+    profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+    renderedVerificationStatus: verificationStatus === 'verified' ? 'verified' : 'unverified',
+    renderedBadgeEvidence: {
+      source: 'public-profile-posts-tab-html', found: true,
+      verified: verificationStatus === 'verified'
+    },
+    readbackSource: 'anonymous-public-individual-post-api',
     readbackAt: '2026-12-15T08:30:00.000Z',
     evidence: 'exact public post readback confirmed'
   });
@@ -2131,6 +3198,15 @@ test('scheduled post prompt selects the three newest approved writing examples',
       scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 },
       text: 'DIRECT LINK ONLY EXAMPLE', createdAt: '2026-12-15T08:45:00.000Z',
       publicEvidence: { ...publicEvidence('direct-link'), profileListed: false } },
+    { id: 'api-only-fallback', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold',
+      scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 },
+      text: 'API ONLY FALLBACK EXAMPLE', createdAt: '2026-12-15T08:40:00.000Z',
+      publicEvidence: {
+        ...publicEvidence('api-only'), renderedListed: null,
+        profileReadbackSource: 'public-profile-api-only-fallback',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false }
+      } },
     { id: 'challenge-pending', kind: 'writing-quality-example', status: 'approved', tier: 'gold', text: 'PENDING CHALLENGE EXAMPLE', createdAt: '2026-12-15T08:30:00.000Z',
       publicEvidence: publicEvidence('pending', 'pending') },
     { id: 'example-newest', kind: 'writing-quality-example', contentType: 'post', status: 'approved', tier: 'gold', scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, text: 'NEWEST APPROVED EXAMPLE', createdAt: '2026-12-15T08:00:00.000Z', publicEvidence: publicEvidence('newest') },
@@ -2159,7 +3235,7 @@ test('scheduled post prompt selects the three newest approved writing examples',
   assert.ok(capturedExamples.every(item =>
     item.publicationConfirmed === true && item.verificationStatus === 'verified'
   ), 'only publicly confirmed and verified examples may be called successful');
-  assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE|DIRECT LINK ONLY/u.test(item.text)), false);
+  assert.equal(capturedExamples.some(item => /LEGACY UNCONFIRMED|PENDING CHALLENGE|DIRECT LINK ONLY|API ONLY FALLBACK/u.test(item.text)), false);
 });
 
 
@@ -2193,8 +3269,10 @@ test('verified reply examples require exact public thread readback and completed
       remoteId: 'public-comment-' + scenario.name,
       verificationStatus: scenario.verificationStatus,
       threadListed: true,
-      readbackSource: 'authenticated-thread-comments',
-      evidence: 'exact comment id, parent thread, author, text, timestamp and verification matched'
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'public-comment-' + scenario.name, found: true, verified: true },
+      evidence: 'exact comment id, parent thread, author, text, timestamp and rendered green badge matched'
     });
     h.ports.researchRepository = {
       async listResearchRecords() { return records; },
@@ -2216,7 +3294,8 @@ test('verified reply examples require exact public thread readback and completed
       assert.equal(examples[0].tier, 'silver');
       assert.equal(examples[0].text, reply.payload.text);
       assert.equal(examples[0].publicEvidence.threadListed, true);
-      assert.equal(examples[0].publicEvidence.readbackSource, 'authenticated-thread-comments');
+      assert.equal(examples[0].publicEvidence.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
+      assert.equal(examples[0].publicEvidence.renderedBadgeEvidence.verified, true);
       assert.equal(examples[0].publicEvidence.remoteId, 'public-comment-verified');
       assert.equal(Object.hasOwn(examples[0].publicEvidence, 'profileListed'), true);
       assert.equal(examples[0].publicEvidence.profileListed, false);
@@ -2372,7 +3451,8 @@ test('readback-only recovery promotes a scheduled post example only after later 
       profileVerificationStatus: 'verified',
       apiVerificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
-      evidence: 'author-profile-listing-matched-exact-post-and-challenge'
+      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
+      evidence: 'author-profile-listing-matched-exact-post-and-rendered-challenge'
     };
   };
   const result = await engine.runHeartbeat({
@@ -2721,8 +3801,8 @@ test('a public action finishing beyond the logical heartbeat deadline skips furt
 });
 
 test('research uses live finish time when a scheduled task becomes due during public work', async () => {
-  const start = '2026-12-11T23:45:47.000Z';
-  const finished = '2026-12-11T23:46:27.000Z';
+  const start = '2026-12-11T23:15:47.000Z';
+  const finished = '2026-12-11T23:16:27.000Z';
   const h = createHarness({ now: start, visibleIds: ['research-due-after-submit'] });
   const submit = h.ports.platform.submit.bind(h.ports.platform);
   h.ports.platform.submit = async action => {
@@ -2738,15 +3818,15 @@ test('research uses live finish time when a scheduled task becomes due during pu
 
   const result = await engine.runHeartbeat({
     runId: 'research-due-after-public-work',
-    scheduledSlot: '2026-12-11T23:45:00.000Z',
-    workProfile: 'b',
+    scheduledSlot: '2026-12-11T23:15:00.000Z',
+    workProfile: 'a',
     leaseMs: 60_000,
     jobs: [job('research-due-after-submit', 'ordinary-comment', 2, start)],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
   assert.equal(result.status, 'processed');
-  assert.deepEqual(researchRuns, [{ now: finished, workProfile: 'b' }]);
+  assert.deepEqual(researchRuns, [{ now: finished, workProfile: 'a' }]);
 });
 
 test('a new scheduled wake on an active heartbeat checks inbox and runs the other research profile once', async () => {
@@ -3222,21 +4302,31 @@ test('a saved scheduled post recovers by its immutable public payload when creat
   ].map(name => [name, async () => { ideaRepositoryCalls += 1; throw new Error('readback recovery must not prepare a new draft'); }]));
   let readbackCalls = 0;
   let submitCalls = 0;
+  let readbackSnapshot = null;
   h.ports.platform.submit = async () => {
     submitCalls += 1;
     throw new Error('readback recovery must never resubmit the original post');
   };
   h.ports.platform.readPublic = async (_actionId, intent, submission) => {
     readbackCalls += 1;
-    assert.equal(intent.createdAt, intentCreatedAt);
-    assert.equal(intent.payload.text, text);
-    assert.equal(intent.payload.ideaRepetitionScore, 0.17, 'the saved intent remains the source of truth');
-    assert.equal(submission.remoteId, '7b288913-e137-4fa0-9513-c1308a96b93f');
+    readbackSnapshot = {
+      createdAt: intent?.createdAt ?? null,
+      text: intent?.payload?.text ?? null,
+      ideaRepetitionScore: intent?.payload?.ideaRepetitionScore ?? null,
+      remoteId: submission?.remoteId ?? null
+    };
     return {
       available: true, visible: true, verified: true,
       remoteId: '7b288913-e137-4fa0-9513-c1308a96b93f',
       verificationStatus: 'verified',
-      evidence: 'exact post ID, content, author and verified mark found on public profile'
+      profileListed: true,
+      renderedListed: true,
+      profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-profile-posts-tab-html', found: true, verified: true
+      },
+      evidence: 'exact post ID, content, author and rendered green Verified badge found on public profile'
     };
   };
 
@@ -3245,6 +4335,12 @@ test('a saved scheduled post recovers by its immutable public payload when creat
     leaseMs: 60_000, jobs: [scheduled], heartbeatState: h.heartbeatState
   }, h.ports);
 
+  assert.deepEqual(readbackSnapshot, {
+    createdAt: intentCreatedAt,
+    text,
+    ideaRepetitionScore: 0.17,
+    remoteId: '7b288913-e137-4fa0-9513-c1308a96b93f'
+  }, 'readback must use the immutable saved intent and original submission receipt');
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.publicReadback, 'visible');
@@ -4184,7 +5280,12 @@ test('completed uncertain joined-discussion jobs are reconciled by public readba
         verificationStatus: 'verified',
         remoteId: 'remote-thread-comment',
         threadListed: true,
-        threadReadbackSource: 'public-thread-comments'
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'remote-thread-comment',
+          found: true, verified: true
+        }
       };
     }
   };
@@ -4214,4 +5315,433 @@ test('completed uncertain joined-discussion jobs are reconciled by public readba
   assert.equal(result.readbackRecoveries[0].publicWrites, 0);
   assert.equal(jobs[0].state, 'completed');
   assert.equal(researchRecords.length, 1, 'the confirmed joined conversation is persisted once');
+});
+
+
+test('public action outcome persistence is an independent replayable storage work unit', async () => {
+  const writes = [];
+  let currentOutcome = null;
+  const storage = {
+    async getPublicOutcome() { return currentOutcome; },
+    async recordOutcome(value) {
+      writes.push(value);
+      currentOutcome = value;
+      return value;
+    }
+  };
+  const intent = {
+    id: 'workflow-outcome-1',
+    idempotencyKey: 'moltbook:workflow-outcome-1',
+    kind: 'notification-reply',
+    sourceId: 'post-1',
+    payload: { postId: 'post-1', text: 'A reply.' }
+  };
+  const result = await engine.persistPublicActionOutcomeWorkUnit({
+    storage,
+    intent,
+    transportOutcome: 'accepted',
+    submissionResult: {
+      accepted: true,
+      status: 201,
+      remoteId: 'remote-1',
+      submittedAt: '2026-12-22T00:30:00.000Z',
+      verificationStatus: 'verified',
+      verified: true,
+      verificationReason: '  exact badge confirmed  ',
+      verificationAttemptCount: 2
+    },
+    readback: {
+      publicReadback: 'visible',
+      publicMetrics: { likes: 3 },
+      publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'verified' }
+    },
+    resolution: { state: 'visible', retryable: false, reason: 'verified-public-result' },
+    reservation: { id: 'usage-public-1' }
+  });
+  assert.deepEqual(result, {
+    saved: true, reused: false, actionId: intent.id, resolutionState: 'visible'
+  });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].submissionEvidence.usageReservationId, 'usage-public-1');
+  assert.equal(writes[0].submissionEvidence.remoteId, 'remote-1');
+  assert.equal(writes[0].submissionEvidence.verificationReason, 'exact badge confirmed');
+  assert.equal(writes[0].publicReadback, 'visible');
+  const replay = await engine.persistPublicActionOutcomeWorkUnit({
+    storage,
+    intent,
+    transportOutcome: 'accepted',
+    submissionResult: {
+      accepted: true, status: 201, remoteId: 'remote-1',
+      submittedAt: '2026-12-22T00:30:00.000Z',
+      verificationStatus: 'verified', verified: true,
+      verificationReason: '  exact badge confirmed  ',
+      verificationAttemptCount: 2
+    },
+    readback: {
+      publicReadback: 'visible',
+      publicMetrics: { likes: 3 },
+      publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'verified' }
+    },
+    resolution: { state: 'visible', retryable: false, reason: 'verified-public-result' },
+    reservation: { id: 'usage-public-1' }
+  });
+  assert.equal(replay.reused, true);
+  assert.equal(writes.length, 1, 'a replay after the D1 write must not append duplicate outcome history');
+});
+
+test('public action usage settlement preserves visible, not-visible and uncertain accounting', async () => {
+  const calls = [];
+  const storage = {
+    async settleUsage(id, actual, options) { calls.push({ type: 'settle', id, actual, options }); },
+    async markUsageUncertain(id) { calls.push({ type: 'uncertain', id }); }
+  };
+  const reservation = { id: 'usage-public-2' };
+  const visible = await engine.settlePublicActionUsageWorkUnit({
+    storage, reservation, publicReadback: 'visible-unverified',
+    resolution: { state: 'uncertain', retryable: false }
+  });
+  const absent = await engine.settlePublicActionUsageWorkUnit({
+    storage, reservation, publicReadback: 'not-visible',
+    resolution: { state: 'not-visible', retryable: true }
+  });
+  const uncertain = await engine.settlePublicActionUsageWorkUnit({
+    storage, reservation, publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false }
+  });
+  const notRequired = await engine.settlePublicActionUsageWorkUnit({
+    storage, publicReadback: 'not-visible',
+    resolution: { state: 'not-visible' }
+  });
+  assert.equal(visible.status, 'settled-visible');
+  assert.equal(absent.status, 'settled-not-visible');
+  assert.equal(uncertain.status, 'uncertain');
+  assert.equal(notRequired.status, 'not-required');
+  assert.deepEqual(calls, [
+    { type: 'settle', id: reservation.id, actual: 1, options: { usageSource: 'measured' } },
+    { type: 'settle', id: reservation.id, actual: 0, options: undefined },
+    { type: 'uncertain', id: reservation.id }
+  ]);
+});
+
+
+test('readback recovery reuses the saved submission receipt and settles its original usage reservation', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  const h = createHarness({ now });
+  const candidate = job('marker-recovery-job', 'notification-reply', 3, now);
+  const intent = {
+    id: 'marker-recovery-action',
+    idempotencyKey: 'moltbook:marker-recovery-action',
+    state: 'intent-saved',
+    kind: 'notification-reply',
+    sourceId: 'post-marker-recovery',
+    payload: {
+      postId: 'post-marker-recovery',
+      parentCommentId: 'parent-marker-recovery',
+      text: 'A saved public reply.'
+    }
+  };
+  const reserved = reserveUsage(h.ledger, 'notificationReplies', 1, candidate.id, now);
+  assert.equal(reserved.ok, true);
+  let readbackSubmission = null;
+  let completedMarker = null;
+  h.storage.getPublicActionSubmission = async actionId => {
+    assert.equal(actionId, intent.id);
+    return {
+      actionId,
+      state: 'receipt-saved',
+      usageReservationId: reserved.reservation.id,
+      receipt: {
+        transportOutcome: 'accepted',
+        submissionResult: {
+          accepted: true,
+          status: 201,
+          remoteId: 'remote-marker-recovery',
+          verificationStatus: 'verified',
+          verified: true
+        }
+      }
+    };
+  };
+  h.storage.completePublicActionSubmissionReadback = async (actionId, resolution) => {
+    completedMarker = { actionId, resolution };
+    return { status: 'completed' };
+  };
+  h.platform.readPublic = async (actionId, savedIntent, submission) => {
+    assert.equal(actionId, intent.id);
+    assert.equal(savedIntent, intent);
+    readbackSubmission = submission;
+    return {
+      available: true,
+      visible: true,
+      verified: true,
+      verificationStatus: 'verified',
+      remoteId: 'remote-marker-recovery',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'remote-marker-recovery',
+        found: true, verified: true
+      }
+    };
+  };
+
+  const result = await engine.reconcileUncertainPublicAction({
+    jobs: [candidate],
+    heartbeatState: h.heartbeatState,
+    logicalHeartbeatId: 'heartbeat-marker-recovery'
+  }, h.ports, candidate, intent, {
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'unavailable',
+    submissionEvidence: null,
+    resolution: { state: 'uncertain', retryable: false }
+  }, now, Date.parse(now));
+
+  assert.equal(readbackSubmission.remoteId, 'remote-marker-recovery');
+  assert.equal(result.transportOutcome, 'accepted');
+  assert.equal(result.resolution.state, 'visible');
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.deepEqual(completedMarker, {
+    actionId: intent.id,
+    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+  });
+  assert.equal(h.storage.outcomes.length, 1);
+  assert.equal(h.storage.outcomes[0].submissionEvidence.usageReservationId, reserved.reservation.id);
+  const budget = await h.storage.getBudgetSnapshot('notificationReplies', now);
+  assert.equal(budget.committed, 1);
+});
+
+
+test('definitive not-sent public submission recovery finalises locally without another GET or POST', async () => {
+  const now = '2026-12-22T00:45:00.000Z';
+  const actionJob = createJob({
+    id: 'not-sent-marker-recovery',
+    idempotencyKey: 'moltbook:not-sent-marker-recovery',
+    priority: 1,
+    state: 'running',
+    reason: 'public submission marker started',
+    kind: 'notification-reply',
+    sourceId: 'post-not-sent',
+    payload: { postId: 'post-not-sent', parentCommentId: 'parent-not-sent', text: 'A reply.' },
+    createdAt: now,
+    scheduledAt: now
+  });
+  const intent = createPublicActionIntent({
+    id: actionJob.id,
+    idempotencyKey: actionJob.idempotencyKey,
+    kind: actionJob.kind,
+    sourceId: actionJob.sourceId,
+    payload: actionJob.payload,
+    createdAt: now
+  });
+  const marker = {
+    actionId: intent.id,
+    jobId: actionJob.id,
+    idempotencyKey: intent.idempotencyKey,
+    state: 'receipt-saved',
+    startedAt: now,
+    receipt: {
+      transportOutcome: 'not-sent',
+      submissionResult: { notSent: true, reason: 'network-request-not-started' }
+    },
+    usageReservationId: null
+  };
+  let savedOutcome = null;
+  let savedJob = actionJob;
+  const events = [];
+  const storage = {
+    async getPublicActionSubmission(id) {
+      assert.equal(id, intent.id);
+      return marker;
+    },
+    async getPublicOutcome() { return savedOutcome; },
+    async recordOutcome(outcome) {
+      events.push('record-outcome');
+      savedOutcome = outcome;
+      return true;
+    },
+    async completePublicActionSubmissionReadback(id, resolution) {
+      events.push(['complete-marker', id, resolution.state]);
+      return { status: 'completed' };
+    },
+    async updateJob(updated) {
+      savedJob = updated;
+      events.push(['update-job', updated.state, updated.reason]);
+      return true;
+    }
+  };
+  const ports = {
+    storage,
+    clock: { now: () => now },
+    platform: {
+      async readPublic() { events.push('GET'); throw new Error('a not-sent receipt must not trigger readback'); },
+      async submit() { events.push('POST'); throw new Error('recovery must never resubmit'); }
+    }
+  };
+  const input = {
+    jobs: [actionJob],
+    heartbeatState: { activeRun: { runId: 'heartbeat-not-sent' }, lastPublicWriteAt: null },
+    logicalHeartbeatId: 'heartbeat-not-sent'
+  };
+  const previousOutcome = {
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'not-sent',
+    publicReadback: 'unavailable',
+    publicReadbackEvidence: { available: false, visible: false },
+    submissionEvidence: null,
+    resolution: { state: 'uncertain', retryable: false, reason: 'submission-marker-pending' }
+  };
+
+  const result = await engine.reconcileUncertainPublicAction(
+    input, ports, actionJob, intent, previousOutcome, now, Date.parse(now)
+  );
+
+  assert.equal(result.status, 'processed');
+  assert.equal(result.resolution.state, 'not-visible');
+  assert.equal(result.resolution.retryable, true);
+  assert.equal(result.publicReadback, 'not-visible');
+  assert.equal(savedOutcome.transportOutcome, 'not-sent');
+  assert.equal(savedOutcome.publicReadback, 'not-visible');
+  assert.equal(savedJob.state, 'held');
+  assert.equal(savedJob.reason, 'public-action-not-sent-requires-new-intent');
+  assert.deepEqual(events, [
+    'record-outcome',
+    ['update-job', 'held', 'public-action-not-sent-requires-new-intent'],
+    ['complete-marker', intent.id, 'not-visible']
+  ]);
+});
+
+
+test('definitive non-accepted submission receipts finalise without a recovery GET or another POST', async () => {
+  for (const scenario of [
+    { transportOutcome: 'not-sent', expectedReason: 'public-action-not-sent-requires-new-intent', retryable: true },
+    { transportOutcome: 'rejected', expectedReason: 'platform-rejected', retryable: false },
+    { transportOutcome: 'disabled', expectedReason: 'public-actions-disabled', retryable: false }
+  ]) {
+    const now = '2026-12-22T01:15:00.000Z';
+    const h = createHarness({ now });
+    const candidate = job(`definitive-${scenario.transportOutcome}`, 'notification-reply', 2, now);
+    const intent = {
+      id: `intent-${scenario.transportOutcome}`,
+      idempotencyKey: `moltbook:intent-${scenario.transportOutcome}`,
+      state: 'intent-saved',
+      kind: 'notification-reply',
+      sourceId: 'post-definitive-result',
+      payload: { postId: 'post-definitive-result', text: 'A reply.' }
+    };
+    const reserved = reserveUsage(h.ledger, 'notificationReplies', 1, candidate.id, now);
+    assert.equal(reserved.ok, true);
+    let readbacks = 0;
+    h.platform.readPublic = async () => {
+      readbacks += 1;
+      throw new Error('a definitive no-result receipt must not trigger a GET');
+    };
+
+    const result = await engine.reconcileUncertainPublicAction({
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      logicalHeartbeatId: `heartbeat-${scenario.transportOutcome}`
+    }, h.ports, candidate, intent, {
+      actionId: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      transportOutcome: scenario.transportOutcome,
+      publicReadback: 'unavailable',
+      submissionEvidence: { usageReservationId: reserved.reservation.id },
+      resolution: { state: 'uncertain', retryable: false }
+    }, now, Date.parse(now));
+
+    assert.equal(result.readbackOnlyRecovery, true);
+    assert.equal(result.publicReadback, 'not-visible');
+    assert.deepEqual(result.resolution, {
+      state: 'not-visible',
+      retryable: scenario.retryable,
+      reason: scenario.transportOutcome === 'not-sent'
+        ? 'submission-not-sent'
+        : scenario.transportOutcome === 'rejected' ? 'platform-rejected' : 'public-actions-disabled'
+    });
+    assert.equal(result.job.state, 'held');
+    assert.equal(result.job.reason, scenario.expectedReason);
+    assert.equal(result.publicWrites, 0);
+    assert.equal(readbacks, 0);
+    assert.equal(h.platform.writes.length, 0);
+    const budget = await h.ports.storage.getBudgetSnapshot('notificationReplies', now);
+    assert.equal(budget.pending, 0);
+    assert.equal(budget.used, 0);
+  }
+});
+
+
+test('normal confirmed not-sent submission is held for a fresh intent instead of retrying a closed marker', async () => {
+  const now = '2026-12-10T20:30:00.000Z';
+  const h = createHarness({ now });
+  let readbackCalls = 0;
+  h.ports.platform.submit = async () => {
+    const error = new Error('request was not started');
+    error.code = 'NETWORK_NOT_STARTED';
+    error.notSent = true;
+    throw error;
+  };
+  h.ports.platform.readPublic = async () => {
+    readbackCalls += 1;
+    throw new Error('confirmed no-send must not perform a GET');
+  };
+  const jobs = [job('post-not-sent-normal', 'post', 1, now, now)];
+  const result = await engine.runHeartbeat({
+    runId: 'run-public-action-not-sent',
+    leaseMs: 60_000,
+    jobs,
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+
+  assert.equal(result.transportOutcome, 'not-sent');
+  assert.deepEqual(result.resolution, {
+    state: 'not-visible',
+    retryable: true,
+    reason: 'submission-not-sent'
+  });
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'public-action-not-sent-requires-new-intent');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(readbackCalls, 0);
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal(h.heartbeatState.lastPublicWriteAt, null);
+  assert.deepEqual(h.heartbeatState.postCountByUtcDate, {});
+});
+
+
+test('heartbeat can safely close a deferred lease as partial when the Workflow research phase was not checkpointed', async () => {
+  const now = '2026-12-11T03:45:00.000Z';
+  const h = createHarness({ now });
+  const input = {
+    runId: 'held-deferred-research-phase',
+    scheduledSlot: now,
+    leaseMs: 60_000,
+    deferResearchToCoordinator: true,
+    jobs: [],
+    heartbeatState: h.heartbeatState
+  };
+  const pending = await engine.runHeartbeat(input, h.ports);
+  assert.equal(pending.status, 'research-pending');
+  const safeHold = Object.freeze({
+    ...pending.pendingHeartbeatCompletion,
+    finalStatus: 'partial',
+    completionReason: 'workflow-research-phase-not-checkpointed',
+    deadlineReached: false
+  });
+  const completed = await engine.completeHeartbeatAfterResearch({
+    runId: input.runId,
+    heartbeatState: h.heartbeatState,
+    pendingHeartbeatCompletion: safeHold,
+    researchPhaseInvokedThisStep: false,
+    researchPhaseSkippedThisStep: true,
+    researchPhaseSkipReason: 'workflow-research-phase-not-checkpointed'
+  }, h.ports, { pendingHeartbeatCompletion: safeHold });
+  assert.equal(completed.status, 'partial');
+  assert.equal(h.heartbeatState.activeRun, null, 'the safe hold releases the lease rather than stranding the next natural heartbeat');
+  assert.equal(h.heartbeatState.lastRun?.status, 'partial');
+  assert.equal(h.heartbeatState.lastRun?.reason, 'workflow-research-phase-not-checkpointed');
 });

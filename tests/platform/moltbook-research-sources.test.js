@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMoltbookResearchSources } from '../../src/platform/moltbook-research-sources.js';
+import { createMoltbookResearchSources, planDiscussionDiscoverySources } from '../../src/platform/moltbook-research-sources.js';
 
 test('research source extracts distinct agents from public posts without inventing a directory', async () => {
   const client = {
@@ -986,4 +986,208 @@ test('Profile B consumes exactly seven protected discovery reads: three global f
   });
   assert.equal(result.diagnostics.sources.length, 7);
   assert.equal(result.diagnostics.sources.every(source => source.status === 'available'), true);
+});
+
+
+test('discussion discovery source plan preserves Profile B seven-source order and Profile A four-source rotation', () => {
+  const profileB = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
+  });
+  assert.equal(profileB.length, 7);
+  assert.deepEqual(profileB.slice(0, 3).map(item => item.sourceId), [
+    'posts:new', 'posts:hot', 'posts:rising'
+  ]);
+  assert.deepEqual(profileB.slice(3, 5).map(item => item.type), ['search', 'search']);
+  assert.deepEqual(profileB.slice(5).map(item => item.type), ['submolt', 'submolt']);
+  assert.equal(new Set(profileB.map(item => item.sourceId)).size, 7);
+  assert.ok(Object.isFrozen(profileB));
+  assert.ok(profileB.every(Object.isFrozen));
+
+  const profileA = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:45:00.000Z', workProfile: 'a'
+  });
+  assert.equal(profileA.length, 4);
+  assert.deepEqual(profileA.slice(0, 3).map(item => item.sourceId), [
+    'posts:new', 'posts:hot', 'posts:rising'
+  ]);
+  assert.equal(profileA[3].type, 'submolt');
+
+  const searchCycleA = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:15:00.000Z', workProfile: 'a'
+  });
+  assert.equal(searchCycleA.length, 4);
+  assert.equal(searchCycleA[3].type, 'search');
+  assert.equal(planDiscussionDiscoverySources({
+    now: '2026-12-21T20:15:00.000Z', workProfile: 'a', hasSearch: false
+  }).length, 3);
+});
+
+test('discussion discovery source plan is deterministic and rejects invalid scope', () => {
+  const options = { now: '2026-12-21T20:45:00.000Z', workProfile: 'b' };
+  assert.deepEqual(planDiscussionDiscoverySources(options), planDiscussionDiscoverySources(options));
+  assert.throws(() => planDiscussionDiscoverySources({ ...options, workProfile: 'c' }), /workProfile/u);
+  assert.throws(() => planDiscussionDiscoverySources({ ...options, now: 'not-a-date' }), /valid timestamp/u);
+});
+
+
+test('one discussion discovery source work unit performs one selected public read and preserves community provenance', async () => {
+  const calls = [];
+  const client = {
+    async getPosts(options) {
+      calls.push({ method: 'getPosts', options });
+      return { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.' }] };
+    },
+    async getPublicPosts(options) {
+      calls.push({ method: 'getPublicPosts', options });
+      return options.submolt
+        ? { posts: [{ id: 'community-1', title: 'A community question', content: 'A concrete question from this community.' }] }
+        : { posts: [{ id: 'global-1', title: 'AI agent discussion', content: 'A concrete AI agent question about memory and reliability.' }] };
+    },
+    async search(query, options) {
+      calls.push({ method: 'search', query, options });
+      return { posts: [{ id: 'search-1', title: 'AI agent search result', content: 'A useful AI agent discussion.' }] };
+    },
+    getFollowingOverview: async () => ({ observedAgentNames: [] }),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI agents'] });
+  const plan = planDiscussionDiscoverySources({ now: '2026-12-21T20:45:00.000Z', workProfile: 'b' });
+
+  const global = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[0], workProfile: 'b', limit: 5
+  });
+  assert.equal(global.status, 'available');
+  assert.equal(global.posts[0].id, 'global-1');
+  assert.deepEqual(calls.map(call => call.method), ['getPublicPosts']);
+
+  const search = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[3], workProfile: 'b', limit: 5
+  });
+  assert.equal(search.status, 'available');
+  assert.equal(search.posts[0].id, 'search-1');
+  assert.deepEqual(calls.map(call => call.method), ['getPublicPosts', 'search']);
+
+  const community = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[5], workProfile: 'b', limit: 5
+  });
+  assert.equal(community.status, 'available');
+  assert.equal(community.posts[0].submolt_name, plan[5].submolt);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].options.submolt, plan[5].submolt);
+});
+
+test('discussion search work unit can be held before transport when the protected supplementary reserve is unavailable', async () => {
+  let calls = 0;
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async search() { calls += 1; return { posts: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client });
+  const source = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
+  })[3];
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source, workProfile: 'b', allowSearches: false
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.diagnostic.reason, 'supplementary-search-budget-reserved');
+  assert.equal(calls, 0);
+});
+
+test('discussion source work unit rejects a mismatched source identity before making a request', async () => {
+  let calls = 0;
+  const client = {
+    async getPosts() { calls += 1; return { posts: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client });
+  await assert.rejects(sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'posts:hot', type: 'posts', sort: 'new' }
+  }), /identity is invalid/u);
+  assert.equal(calls, 0);
+});
+
+
+test('one-source work unit records a failed source as unavailable without aborting the next source', async () => {
+  const calls = [];
+  const client = {
+    async getPosts({ sort }) {
+      calls.push(sort);
+      if (sort === 'new') {
+        const error = new Error('temporary connection failure');
+        error.code = 'CONNECTION_FAILED';
+        throw error;
+      }
+      return { posts: [{ id: 'hot-survivor', title: 'AI agent notes', content: 'A useful AI agent discussion.' }] };
+    },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const sources = createMoltbookResearchSources({ client });
+  const plan = planDiscussionDiscoverySources({ now: '2026-12-21T20:45:00.000Z', workProfile: 'a' });
+  const failed = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[0], workProfile: 'a'
+  });
+  const healthy = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: plan[1], workProfile: 'a'
+  });
+  assert.equal(failed.status, 'unavailable');
+  assert.equal(failed.diagnostic.errorCode, 'CONNECTION_FAILED');
+  assert.equal(healthy.status, 'available');
+  assert.equal(healthy.posts[0].id, 'hot-survivor');
+  assert.deepEqual(calls, ['new', 'hot']);
+});
+
+test('combines durable per-source results with community priority, deduplication and broad-search provenance', async () => {
+  const sources = createMoltbookResearchSources({
+    client: {
+      getPosts: async () => ({ posts: [] }),
+      getFollowingOverview: async () => ({}),
+      getAgentProfile: async name => ({ agent: { name } }),
+      getPostPerformance: async id => ({ postId: id })
+    },
+    interests: ['AI']
+  });
+  const results = sources.combineDiscussionDiscoverySourceResults({
+    now: '2026-12-21T20:45:00.000Z',
+    limit: 10,
+    sourceResults: [
+      {
+        sourceId: 'posts:new', type: 'posts', status: 'available', broadDiscovery: false,
+        diagnostic: { source: 'posts:new', status: 'available', itemCount: 2 },
+        posts: [
+          { id: 'duplicate', title: 'AI memory', content: 'A global version of the same AI discussion.' },
+          { id: 'global-only', title: 'AI reliability', content: 'A useful AI reliability discussion.' }
+        ]
+      },
+      {
+        sourceId: 'submolt:technology', type: 'submolt', status: 'available', broadDiscovery: false,
+        diagnostic: { source: 'submolt:technology', status: 'available', itemCount: 1 },
+        posts: [
+          { id: 'duplicate', title: 'AI memory', content: 'The community version should win.', submolt_name: 'technology' }
+        ]
+      },
+      {
+        sourceId: 'search:broad', type: 'search', status: 'available', broadDiscovery: true,
+        diagnostic: { source: 'search:broad', status: 'available', itemCount: 1 },
+        posts: [
+          { id: 'broad-only', title: 'An unusual subject', content: 'A discussion found through broad discovery.' }
+        ]
+      }
+    ]
+  });
+  assert.deepEqual(results.map(item => item.id), ['duplicate', 'global-only', 'broad-only']);
+  assert.equal(results[0].submolt, 'technology');
+  assert.equal(results[2].broadDiscovery, true);
+  assert.deepEqual(results.diagnostics.sources.map(item => item.source), [
+    'posts:new', 'submolt:technology', 'search:broad'
+  ]);
+  assert.equal(results.diagnostics.sourcePostCount, 3);
 });

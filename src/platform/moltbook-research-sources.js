@@ -73,6 +73,63 @@ const DISCUSSION_COMMUNITY_ROTATION = Object.freeze([
   'tooling', 'ai', 'openclaw-explorers', 'security', 'infrastructure'
 ]);
 
+/**
+ * Return the deterministic source order for one discussion-discovery cycle.
+ * The Workflow can persist one descriptor as its active work unit and read
+ * that source independently, without changing the established A/B rotation.
+ */
+export function planDiscussionDiscoverySources({
+  now = Date.now(), workProfile = 'all', hasSearch = true
+} = {}) {
+  if (!['a', 'b', 'all'].includes(workProfile)) {
+    throw new TypeError('workProfile must be a, b or all');
+  }
+  if (typeof hasSearch !== 'boolean') throw new TypeError('hasSearch must be boolean');
+  const searchTimeMs = typeof now === 'number' ? now : Date.parse(now);
+  if (!Number.isFinite(searchTimeMs)) throw new TypeError('discussion discovery plan requires a valid timestamp');
+  const profileB = workProfile === 'b';
+  const discoveryCycle = Math.floor(searchTimeMs / (30 * 60_000));
+  const supplementarySearchCycle = Math.floor(discoveryCycle / 2);
+  const agentImprovementSearch = AGENT_SELF_IMPROVEMENT_SEARCH_TERMS[
+    ((Math.floor(supplementarySearchCycle / 2) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) +
+      AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length) % AGENT_SELF_IMPROVEMENT_SEARCH_TERMS.length
+  ];
+  const broadSearchOne = BROAD_DISCUSSION_SEARCH_TERMS[
+    ((supplementarySearchCycle % BROAD_DISCUSSION_SEARCH_TERMS.length) +
+      BROAD_DISCUSSION_SEARCH_TERMS.length) % BROAD_DISCUSSION_SEARCH_TERMS.length
+  ];
+  const useCommunitySource = discoveryCycle % 2 === 1;
+  const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0
+    ? broadSearchOne : agentImprovementSearch;
+  const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
+    DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
+  const descriptors = [
+    { sourceId: 'posts:new', type: 'posts', sort: 'new' },
+    { sourceId: 'posts:hot', type: 'posts', sort: 'hot' },
+    { sourceId: 'posts:rising', type: 'posts', sort: 'rising' }
+  ];
+  if (profileB) {
+    if (hasSearch) {
+      descriptors.push(
+        { sourceId: 'search:broad', type: 'search', query: broadSearchOne, broadDiscovery: true },
+        { sourceId: 'search:agent-improvement', type: 'search', query: agentImprovementSearch }
+      );
+    }
+    descriptors.push(
+      { sourceId: 'submolt:' + DISCUSSION_COMMUNITY_ROTATION[communityStart],
+        type: 'submolt', submolt: DISCUSSION_COMMUNITY_ROTATION[communityStart] },
+      { sourceId: 'submolt:' + DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length],
+        type: 'submolt', submolt: DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length] }
+    );
+  } else if (useCommunitySource) {
+    const submolt = DISCUSSION_COMMUNITY_ROTATION[communityStart];
+    descriptors.push({ sourceId: 'submolt:' + submolt, type: 'submolt', submolt });
+  } else if (hasSearch) {
+    descriptors.push({ sourceId: 'search:rotating', type: 'search', query: searchTerm, broadDiscovery: searchTerm === broadSearchOne });
+  }
+  return Object.freeze(descriptors.map(item => Object.freeze(item)));
+}
+
 function submoltNameFrom(post) {
   const value = post?.submolt_name ??
     (typeof post?.submolt === 'string' ? post.submolt : post?.submolt?.name ?? post?.submolt?.slug) ??
@@ -323,6 +380,182 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         evidenceDays: [...candidate.evidenceDays],
         evidencePosts: candidate.evidencePosts
       })).slice(0, Math.min(150, limit * 3));
+    },
+
+    async readDiscussionDiscoverySourceWorkUnit({
+      source, limit = 50, workProfile = 'all', allowSearches = true
+    } = {}) {
+      if (!source || typeof source !== 'object' || Array.isArray(source) ||
+          typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
+        throw new TypeError('a planned discussion discovery source is required');
+      }
+      if (!['a', 'b', 'all'].includes(workProfile)) {
+        throw new TypeError('workProfile must be a, b or all');
+      }
+      if (typeof allowSearches !== 'boolean') throw new TypeError('allowSearches must be boolean');
+      const profileB = workProfile === 'b';
+      const readPosts = options => readPublicPostsWithFallback(client, options, {
+        fallbackClient,
+        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
+      });
+      let response;
+      const diagnosticForError = error => ({
+        source: source.sourceId,
+        status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
+        itemCount: 0,
+        errorCode: error?.code ?? error?.name ?? 'read-failed',
+        ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
+        ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
+        ...(typeof error?.endpoint === 'string' ? { endpoint: error.endpoint } : {}),
+        ...(typeof error?.platformError === 'string' ? { platformError: error.platformError } : {}),
+        ...(typeof error?.platformHint === 'string' ? { platformHint: error.platformHint } : {}),
+        ...(typeof error?.responseBodyKind === 'string' ? { responseBodyKind: error.responseBodyKind } : {}),
+        ...(error?.publicFallbackAttempted === true ? {
+          fallbackAttempted: true,
+          primaryErrorCode: error.primaryErrorCode ?? null,
+          primaryErrorStatus: error.primaryErrorStatus ?? null,
+          primaryFailureCategory: error.primaryFailureCategory ?? null,
+          fallbackErrorCode: error.fallbackErrorCode ?? error?.code ?? null
+        } : {})
+      });
+      try {
+        if (source.type === 'posts') {
+          if (!['new', 'hot', 'rising'].includes(source.sort) ||
+              source.sourceId !== 'posts:' + source.sort) {
+            throw new TypeError('global discussion source identity is invalid');
+          }
+          response = await readPosts({ sort: source.sort, limit });
+        } else if (source.type === 'search') {
+          if (!['search:broad', 'search:agent-improvement', 'search:rotating'].includes(source.sourceId) ||
+              typeof source.query !== 'string' || !source.query.trim()) {
+            throw new TypeError('discussion search source identity is invalid');
+          }
+          if (!allowSearches || typeof client.search !== 'function') {
+            return Object.freeze({
+              sourceId: source.sourceId, status: 'deferred', posts: [],
+              broadDiscovery: source.broadDiscovery === true,
+              diagnostic: { source: source.sourceId, status: 'deferred', reason: !allowSearches
+                ? 'supplementary-search-budget-reserved' : 'search-capability-unavailable' }
+            });
+          }
+          response = await client.search(source.query, {
+            type: 'posts', limit: Math.min(10, limit)
+          });
+        } else if (source.type === 'submolt') {
+          if (typeof source.submolt !== 'string' ||
+              !DISCUSSION_COMMUNITY_ROTATION.includes(source.submolt) ||
+              source.sourceId !== 'submolt:' + source.submolt) {
+            throw new TypeError('discussion community source identity is invalid');
+          }
+          response = await readPosts({
+            sort: 'new',
+            limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)),
+            submolt: source.submolt
+          });
+        } else {
+          throw new TypeError('unsupported discussion discovery source type');
+        }
+      } catch (error) {
+        if (error instanceof TypeError &&
+            /identity is invalid|unsupported discussion discovery source type/u.test(error.message)) throw error;
+        return Object.freeze({
+          sourceId: source.sourceId,
+          status: diagnosticForError(error).status,
+          posts: [],
+          broadDiscovery: source.broadDiscovery === true,
+          diagnostic: diagnosticForError(error)
+        });
+      }
+      const posts = postsFrom(response).map(post => source.type === 'submolt'
+        ? { ...post, submolt_name: submoltNameFrom(post) ?? source.submolt }
+        : post);
+      const fallback = response?.__rustyPublicFallback ?? null;
+      return Object.freeze({
+        sourceId: source.sourceId,
+        status: 'available',
+        posts,
+        broadDiscovery: source.broadDiscovery === true,
+        diagnostic: {
+          source: source.sourceId,
+          status: 'available',
+          itemCount: posts.length,
+          ...(fallback ? {
+            fallbackUsed: true,
+            fallbackErrorCode: fallback.errorCode
+          } : {})
+        }
+      });
+    },
+
+    combineDiscussionDiscoverySourceResults({ sourceResults = [], limit = 50, now = Date.now() } = {}) {
+      if (!Array.isArray(sourceResults)) throw new TypeError('discussion source results must be an array');
+      const diagnostics = sourceResults.map(result => result?.diagnostic ?? {
+        source: result?.sourceId ?? 'unknown',
+        status: result?.status ?? 'unavailable',
+        itemCount: Array.isArray(result?.posts) ? result.posts.length : 0
+      });
+      const communityResults = sourceResults.filter(result => result?.type === 'submolt');
+      const globalResults = sourceResults.filter(result => result?.type !== 'submolt');
+      const seenIds = new Set();
+      const uniquePosts = results => results.flatMap(result => Array.isArray(result?.posts) ? result.posts : [])
+        .filter(post => {
+          const id = post?.id ?? post?.post_id;
+          if (typeof id !== 'string' || !id.trim() || seenIds.has(id)) return false;
+          seenIds.add(id);
+          return true;
+        });
+      const communityPosts = uniquePosts(communityResults);
+      const globalPosts = uniquePosts(globalResults);
+      const newestFirst = (a, b) =>
+        Date.parse(b.created_at ?? b.createdAt ?? 0) - Date.parse(a.created_at ?? a.createdAt ?? 0);
+      const candidateLimit = Math.min(150, Math.max(1, Math.floor(limit) * 3));
+      const posts = [
+        ...communityPosts.sort(newestFirst),
+        ...globalPosts.sort(newestFirst)
+      ].slice(0, candidateLimit);
+      const broadDiscoveryIds = new Set(sourceResults
+        .filter(result => result?.broadDiscovery === true)
+        .flatMap(result => Array.isArray(result.posts) ? result.posts : [])
+        .map(post => post?.id ?? post?.post_id)
+        .filter(id => typeof id === 'string' && id.trim()));
+      const discovered = posts.flatMap(post => {
+        const id = post?.id ?? post?.post_id;
+        if (typeof id !== 'string' || !id.trim()) return [];
+        const author = authorFrom(post);
+        const matched = matchedInterests(post, interests);
+        const broadDiscovery = broadDiscoveryIds.has(id);
+        const communityPrompt = !matched.length && isOpenConversationPrompt(post, { now });
+        if (!matched.length && !communityPrompt && !broadDiscovery) return [];
+        return [{
+          id,
+          title: typeof post.title === 'string' ? post.title : '',
+          content: typeof post.content === 'string' ? post.content : '',
+          summary: typeof post.content === 'string' ? post.content : typeof post.content_preview === 'string' ? post.content_preview : '',
+          tags: matched,
+          communityPrompt,
+          broadDiscovery,
+          submolt: submoltNameFrom(post),
+          authorId: author?.id ?? null,
+          authorName: author?.name ?? null,
+          interests: matchedInterests(post, interests),
+          activityScore: activity(post),
+          qualityScore: Number.isFinite(Number(post.quality_score ?? post.qualityScore)) ? Math.max(0, Math.min(10, Number(post.quality_score ?? post.qualityScore))) : 0,
+          qualityScoreAvailable: Number.isFinite(Number(post.quality_score ?? post.qualityScore)),
+          upvotes: Number(post.upvotes ?? post.upvote_count ?? post.score ?? 0) || 0,
+          commentCount: Number(post.comment_count ?? post.comments_count ?? 0) || 0,
+          url: typeof post.url === 'string' ? post.url : typeof post.permalink === 'string' ? post.permalink : null,
+          createdAt: post.created_at ?? post.createdAt ?? null
+        }];
+      }).slice(0, candidateLimit);
+      Object.defineProperty(discovered, 'diagnostics', {
+        enumerable: false,
+        value: {
+          sources: diagnostics,
+          sourcePostCount: communityPosts.length + globalPosts.length,
+          eligibleDiscussionCount: discovered.length
+        }
+      });
+      return discovered;
     },
 
     async listDiscussions({ limit = 50, now = Date.now(), workProfile = 'all' } = {}) {

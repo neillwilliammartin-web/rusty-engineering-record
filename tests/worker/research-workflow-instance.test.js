@@ -1,0 +1,1242 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createWorkflowNotificationSyncSummary,
+  createWorkflowPublicActionEvidence,
+  createWorkflowPublicActionEvent,
+  createWorkflowPublicActionRecoveryEvidence,
+  derivePublicActionWorkflowStatuses,
+  runResearchWorkflowInstance,
+  workflowHeartbeatReportStatus
+} from '../../src/worker/research-workflow-instance.js';
+import { advanceHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
+
+const scheduledAt = '2026-12-21T20:45:00.000Z';
+const heartbeatId = 'rusty-online-20261221204500000';
+
+function budgetSnapshot(scopeId, workProfile = 'b') {
+  const profile = workProfile === 'b'
+    ? { 'research-optional': 1, 'research-discovery': 7 }
+    : { 'research-optional': 4, 'research-discovery': 4 };
+  const limits = {
+    'core-reads': 5,
+    notifications: 10,
+    ...profile,
+    'research-thread-reads': 3,
+    'public-actions': 8,
+    'authoritative-readback': 7,
+    'readback-recovery': 8
+  };
+  return {
+    version: 1,
+    scopeId,
+    workProfile,
+    lanes: Object.fromEntries(Object.entries(limits).map(([name, limit]) => [
+      name, { name, limit, used: 0, remaining: limit }
+    ]))
+  };
+}
+
+
+function createHeartbeatReportRepository() {
+  const events = [];
+  const reports = [];
+  return {
+    events,
+    reports,
+    async recordHeartbeatEvent(event) {
+      const existing = events.find(item => item.id === event.id);
+      if (existing) {
+        assert.deepEqual(existing, event);
+        return { saved: true, duplicate: true, event: structuredClone(existing) };
+      }
+      events.push(structuredClone(event));
+      return { saved: true, duplicate: false, event: structuredClone(event) };
+    },
+    async listHeartbeatEvents(id) {
+      return events.filter(event => event.heartbeatId === id).map(event => structuredClone(event));
+    },
+    async saveHeartbeatReport(report) {
+      const index = reports.findIndex(item => item.heartbeatId === report.heartbeatId);
+      if (index < 0) reports.push(structuredClone(report));
+      else reports[index] = structuredClone(report);
+      return { saved: true, report: structuredClone(report) };
+    },
+    async getHeartbeatState() { return null; },
+    async getBudgetSnapshots() { return {}; },
+    async getAiUsageReport() { return null; },
+    async getCommunityActionBudgetSnapshot() { return null; }
+  };
+}
+
+function durableStepStore() {
+  const results = new Map();
+  const calls = [];
+  return {
+    calls,
+    async do(name, options, callback) {
+      calls.push({ name, options });
+      if (results.has(name)) return structuredClone(results.get(name));
+      const value = await callback();
+      results.set(name, structuredClone(value));
+      return value;
+    }
+  };
+}
+
+function runtimeFactoryCalls() {
+  const calls = [];
+  const repository = {
+    ...createHeartbeatReportRepository(),
+    async getNextJoinedConversationWorkUnit() { return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+  };
+  const factory = (_env, options) => {
+    calls.push(options);
+    let currentSnapshot = options.subrequestBudgetSnapshot ??
+      budgetSnapshot(options.budgetScopeId, options.workProfile);
+    return {
+      repository,
+      researchRepository: repository,
+      getSubrequestBudgetSnapshot() {
+        return currentSnapshot;
+      },
+      ports: {
+        clock: { now: () => scheduledAt },
+        storage: {},
+        notifications: {
+          async getInboxPageCursorWorkUnit() { return null; },
+          async readInboxPageWorkUnit() {
+            const lane = currentSnapshot.lanes.notifications;
+            currentSnapshot = {
+              ...currentSnapshot,
+              lanes: {
+                ...currentSnapshot.lanes,
+                notifications: {
+                  ...lane,
+                  used: lane.used + 1,
+                  remaining: lane.remaining - 1
+                }
+              }
+            };
+            return {
+              status: 'available',
+              page: { publicItems: [], nextCursor: null, hasMore: false }
+            };
+          },
+          async commitInboxPageWorkUnit() {
+            return { status: 'committed', pageCursorHasMore: false };
+          },
+          async selectPostQueueWorkUnit() {
+            return {
+              status: 'available',
+              posts: [],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: null
+            };
+          },
+          async selectReplyAcknowledgementWorkUnit() { return { status: 'empty' }; },
+          async acknowledgeReplyWorkUnit() { throw new Error('no acknowledgement should be selected'); },
+          async selectReplyWorkUnit() {
+            return { status: 'empty', selectedCount: 0 };
+          }
+        },
+        research: {
+          async runCycle() {
+            throw new Error('no research work is due in this test');
+          }
+        }
+      }
+    };
+  };
+  return { calls, factory, repository };
+}
+
+
+test('a new public submission remains pending until authoritative rendered readback', () => {
+  const statuses = derivePublicActionWorkflowStatuses({
+    status: 'submitted',
+    actionId: 'action-pending',
+    publicWrites: 1,
+    job: { id: 'action-pending', kind: 'ordinary-comment', state: 'running' }
+  }, null);
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'submitted',
+    publicActionReadbackStatus: 'readback-pending'
+  });
+  const evidence = createWorkflowPublicActionEvidence({
+    status: 'submitted',
+    actionId: 'action-pending',
+    publicWrites: 1,
+    job: { id: 'action-pending', kind: 'ordinary-comment', state: 'running' }
+  }, null, statuses);
+  assert.equal(evidence.publicReadbackStatus, 'readback-pending');
+  const event = createWorkflowPublicActionEvent({
+    heartbeatId,
+    at: scheduledAt,
+    evidence
+  });
+  assert.equal(event.type, 'public-action-held');
+  assert.equal(event.details.publicReadbackStatus, 'readback-pending');
+  assert.equal(event.details.publicVerificationStatus, 'unknown');
+});
+
+test('a verified public readback produces a per-action green badge evidence event', () => {
+  const submission = {
+    status: 'submitted',
+    actionId: 'action-verified',
+    publicWrites: 1,
+    job: { id: 'action-verified', kind: 'ordinary-comment', state: 'running' }
+  };
+  const readback = {
+    status: 'processed',
+    actionId: 'action-verified',
+    job: { id: 'action-verified', kind: 'ordinary-comment', state: 'completed' },
+    resolution: { state: 'visible', retryable: false },
+    publicReadback: 'visible',
+    publicVerificationStatus: 'verified',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      remoteId: 'comment-remote-1',
+      threadListed: true,
+      verificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'comment-remote-1',
+        found: true, verified: true, evidence: 'green-verified-badge-confirmed'
+      },
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      readbackAt: scheduledAt
+    }
+  };
+  const statuses = derivePublicActionWorkflowStatuses(submission, readback);
+  const evidence = createWorkflowPublicActionEvidence(submission, readback, statuses);
+  const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence });
+  assert.equal(event.type, 'public-action-confirmed');
+  assert.equal(event.details.publicVerificationStatus, 'verified');
+  assert.equal(event.details.renderedBadgeEvidence.verified, true);
+  assert.equal(event.details.renderedBadgeEvidence.commentId, 'comment-remote-1');
+  assert.equal(event.details.remoteId, 'comment-remote-1');
+  assert.equal(event.details.threadListed, true);
+});
+
+test('comment badge evidence must match the exact remote comment ID in normal and recovery events', () => {
+  const submission = {
+    status: 'submitted', actionId: 'action-mismatch', publicWrites: 1,
+    job: { id: 'action-mismatch', kind: 'ordinary-comment', state: 'running' }
+  };
+  const readback = {
+    status: 'processed', actionId: 'action-mismatch',
+    job: { id: 'action-mismatch', kind: 'ordinary-comment', state: 'completed' },
+    resolution: { state: 'visible' }, publicReadback: 'visible',
+    publicVerificationStatus: 'verified',
+    publicReadbackEvidence: {
+      available: true, visible: true, remoteId: 'comment-expected',
+      verificationStatus: 'verified', renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'comment-other',
+        found: true, verified: true
+      }
+    }
+  };
+  const statuses = derivePublicActionWorkflowStatuses(submission, readback);
+  assert.equal(statuses.publicActionStatus, 'visible-unverified');
+  const evidence = createWorkflowPublicActionEvidence(submission, readback, statuses);
+  assert.equal(evidence.publicVerificationStatus, 'unverified');
+  assert.equal(evidence.renderedBadgeEvidence.commentId, 'comment-other');
+  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence }).type, 'public-action-held');
+
+  const recovery = createWorkflowPublicActionRecoveryEvidence([{
+    jobId: 'recovery-mismatch', kind: 'thread-participation', jobState: 'completed',
+    publicReadback: 'visible', publicVerificationStatus: 'verified',
+    resolution: { state: 'visible' },
+    publicReadbackEvidence: {
+      visible: true, remoteId: 'reply-expected', verificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'reply-other',
+        found: true, verified: true
+      }
+    }
+  }]);
+  assert.equal(recovery[0].publicActionStatus, 'visible-unverified');
+  assert.equal(recovery[0].publicVerificationStatus, 'unverified');
+  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: recovery[0] }).type, 'public-action-held');
+});
+
+test('community readback recovery results become per-action report evidence', () => {
+  const items = createWorkflowPublicActionRecoveryEvidence([{
+    jobId: 'thread-recovery-1',
+    kind: 'thread-participation',
+    jobState: 'completed',
+    publicReadback: 'visible',
+    publicVerificationStatus: 'verified',
+    resolution: { state: 'visible' },
+    publicReadbackEvidence: {
+      visible: true,
+      remoteId: 'reply-remote-1',
+      threadListed: true,
+      verificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'reply-remote-1',
+        found: true, verified: true, evidence: 'green-verified-badge-confirmed'
+      },
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      readbackAt: scheduledAt
+    }
+  }]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].actionId, 'thread-recovery-1');
+  assert.equal(items[0].publicActionStatus, 'verified');
+  assert.equal(items[0].renderedBadgeEvidence.verified, true);
+  const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
+  assert.equal(event.type, 'public-action-readback-updated');
+  assert.equal(event.details.readbackOnlyRecovery, true); // Recovery event records evidence without claiming a new submission.
+  assert.equal(event.details.renderedBadgeEvidence.commentId, 'reply-remote-1');
+  assert.equal(event.details.remoteId, 'reply-remote-1');
+});
+
+test('follow recovery confirms public visibility without requiring a challenge badge', () => {
+  const items = createWorkflowPublicActionRecoveryEvidence([{
+    jobId: 'follow-recovery-1',
+    kind: 'follow-agent',
+    jobState: 'completed',
+    publicReadback: 'visible',
+    publicVerificationStatus: 'not-required',
+    resolution: { state: 'visible' },
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      verificationStatus: 'not-required',
+      renderedVerificationStatus: 'not-required',
+      readbackSource: 'anonymous-public-agent-profile',
+      readbackAt: scheduledAt
+    }
+  }]);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].publicActionStatus, 'confirmed');
+  assert.equal(items[0].publicReadbackStatus, 'visible');
+  assert.equal(items[0].verificationRequired, false);
+  const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
+  assert.equal(event.type, 'public-action-readback-updated');
+  assert.equal(event.details.verificationRequired, false);
+  assert.equal(event.details.publicVerificationStatus, 'not-required');
+});
+
+test('a fully Verified public action readback clears the earlier submitted hold', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'action-1', kind: 'ordinary-comment', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'action-1', kind: 'ordinary-comment', state: 'completed' },
+      resolution: { state: 'visible', retryable: false },
+      publicReadback: 'visible',
+      publicVerificationStatus: 'verified',
+      publicReadbackEvidence: {
+        visible: true,
+        remoteId: 'comment-remote-1',
+        verificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          found: true, verified: true, commentId: 'comment-remote-1',
+          source: 'public-post-page-html'
+        }
+      }
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'verified',
+    publicActionReadbackStatus: 'verified'
+  });
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete',
+    notificationStatus: 'complete',
+    postQueueStatus: 'empty',
+    notificationReplyStatus: 'empty',
+    notificationReplyAcknowledgementStatus: 'empty',
+    notificationPageCursorStatus: 'committed',
+    ...statuses,
+    replyWorkPendingCount: 0
+  }, { workUnit: null }, 'not-pending'), 'completed');
+});
+
+test('visible-but-unverified public actions remain held in the heartbeat report', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'action-2', kind: 'ordinary-comment', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'action-2', kind: 'ordinary-comment', state: 'deferred' },
+      resolution: { state: 'uncertain', retryable: false },
+      publicReadback: 'visible-unverified',
+      publicVerificationStatus: 'pending'
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'visible-unverified',
+    publicActionReadbackStatus: 'visible-unverified'
+  });
+  assert.equal(workflowHeartbeatReportStatus({
+    status: 'complete',
+    notificationStatus: 'complete',
+    postQueueStatus: 'empty',
+    notificationReplyStatus: 'empty',
+    notificationReplyAcknowledgementStatus: 'empty',
+    notificationPageCursorStatus: 'committed',
+    ...statuses,
+    replyWorkPendingCount: 0
+  }, { workUnit: null }, 'not-pending'), 'completed-with-holds');
+});
+
+test('a Verified action with a separate held follow-up remains a heartbeat hold', () => {
+  const statuses = derivePublicActionWorkflowStatuses(
+    { status: 'submitted', job: { id: 'action-3', kind: 'post', state: 'running' } },
+    {
+      status: 'processed',
+      job: { id: 'action-3', kind: 'post', state: 'deferred' },
+      resolution: { state: 'visible', retryable: false },
+      publicReadback: 'visible',
+      publicVerificationStatus: 'verified',
+      publicReadbackEvidence: {
+        visible: true,
+        verificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: { found: true, verified: true, source: 'public-post-page-html' }
+      }
+    }
+  );
+  assert.deepEqual(statuses, {
+    publicActionStatus: 'verified-with-hold',
+    publicActionReadbackStatus: 'verified-with-hold'
+  });
+});
+
+
+test('unverified community recovery evidence keeps the heartbeat report on hold', () => {
+  const status = workflowHeartbeatReportStatus({
+    status: 'complete',
+    publicActionRecoveryEvidence: [{
+      actionId: 'recovered-comment-1',
+      actionKind: 'thread-participation',
+      publicActionStatus: 'visible-unverified'
+    }]
+  }, { workUnit: null }, 'completed');
+  assert.equal(status, 'completed-with-holds');
+});
+
+test('public-action selection trusts a completed inbox page or an explicitly saved reply backlog', () => {
+  assert.deepEqual(createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'pending-cursor-commit' },
+    postQueueOutcome: { replyWorkPendingCount: 0 },
+    replyOutcome: { jobId: null }
+  }), {
+    available: true,
+    durableBacklogAvailable: false
+  });
+
+  assert.deepEqual(createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'unavailable' },
+    postQueueOutcome: { replyWorkPendingCount: 0 },
+    replyOutcome: { jobId: 'notification-reply:saved-job' }
+  }), {
+    available: false,
+    durableBacklogAvailable: true
+  });
+
+  assert.deepEqual(createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'unavailable' },
+    postQueueOutcome: { replyWorkPendingCount: 0 },
+    replyOutcome: { jobId: null }
+  }), {
+    available: false,
+    durableBacklogAvailable: false
+  });
+});
+
+test('initializes one heartbeat-scoped budget snapshot and completes through durable steps', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.heartbeatId, heartbeatId);
+  assert.equal(outcome.envelope.scopeId, heartbeatId);
+  assert.equal(outcome.envelope.scheduledAt, scheduledAt);
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.equal(outcome.envelope.stepCount, 8);
+  assert.equal(step.calls.length, outcome.envelope.stepCount,
+    'the durable step counter must include initialization as well as every later step');
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
+  assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
+  assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
+  assert.ok(step.calls[1].name.includes(':notification-page:'));
+  assert.ok(step.calls[2].name.includes(':notification-page:'));
+  assert.equal(step.calls.some(call => call.name.includes(':notification-home:')), false);
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
+
+test('Profile B read-only Workflow persists its durable D1 heartbeat report', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.heartbeatReportStatus, 'completed');
+  assert.equal(outcome.heartbeatReport.heartbeatId, heartbeatId);
+  assert.equal(outcome.heartbeatReport.status, 'completed');
+  assert.equal(runtime.repository.reports.length, 1);
+  assert.ok(step.calls.some(call => call.name.includes(':report:')));
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
+test('derives a stable Profile B heartbeat from a natural Workflow :45 schedule event', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const event = {
+    schedule: {
+      cron: '15,45 * * * *',
+      scheduledTime: Date.parse('2026-12-21T20:45:46.000Z')
+    }
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event, step, env: {}, runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.heartbeatId, 'rusty-cron-20261221204500000');
+  assert.equal(outcome.workProfile, 'b');
+  assert.equal(outcome.envelope.scopeId, outcome.heartbeatId);
+  assert.equal(outcome.envelope.scheduledAt, '2026-12-21T20:45:00.000Z');
+  assert.deepEqual(runtime.calls[0], {
+    workProfile: 'b',
+    budgetScopeId: 'rusty-cron-20261221204500000'
+  });
+
+  const replay = await runResearchWorkflowInstance({
+    event, step, env: {}, runtimeFactory: runtime.factory
+  });
+  assert.equal(replay.heartbeatId, outcome.heartbeatId);
+  assert.equal(replay.envelope.scopeId, outcome.envelope.scopeId);
+});
+
+test('derives Profile A only for the natural Workflow :15 schedule event', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const outcome = await runResearchWorkflowInstance({
+    event: {
+      schedule: {
+        cron: '15,45 * * * *',
+        scheduledTime: Date.parse('2026-12-21T20:15:46.000Z')
+      }
+    },
+    step,
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.workProfile, 'a');
+  assert.equal(outcome.heartbeatId, 'rusty-cron-20261221201500000');
+  assert.deepEqual(runtime.calls[0], {
+    workProfile: 'a',
+    budgetScopeId: 'rusty-cron-20261221201500000'
+  });
+});
+
+test('rejects Workflow schedule events outside the approved Cron and UTC minute slots', async () => {
+  for (const schedule of [
+    { cron: '0 * * * *', scheduledTime: Date.parse('2026-12-22T03:45:00.000Z') },
+    { cron: '15,45 * * * *', scheduledTime: Date.parse('2026-12-22T03:44:00.000Z') },
+    { cron: '15,45 * * * *', scheduledTime: 'not-a-date' }
+  ]) {
+    const step = durableStepStore();
+    const runtime = runtimeFactoryCalls();
+    await assert.rejects(
+      runResearchWorkflowInstance({
+        event: { schedule }, step, env: {}, runtimeFactory: runtime.factory
+      }),
+      /research Workflow schedule|research Workflow scheduled time/u
+    );
+    assert.equal(step.calls.length, 0);
+    assert.equal(runtime.calls.length, 0);
+  }
+});
+
+test('acknowledges only selected rendered-verified replies before selecting new reply work', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const events = [];
+  const renderedReadbackEvidence = {
+    available: true,
+    visible: true,
+    threadListed: true,
+    verificationStatus: 'verified',
+    remoteId: 'reply-verified-existing',
+    readbackAt: scheduledAt,
+    readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html', found: true, verified: true
+    }
+  };
+  const factory = (env, options) => {
+    const instance = runtime.factory(env, options);
+    instance.ports.notifications.selectReplyAcknowledgementWorkUnit = async ({ checkedAt }) => {
+      events.push('reply-acknowledgement-selection');
+      assert.equal(checkedAt, scheduledAt);
+      return {
+        status: 'available',
+        notificationId: 'moltbook-notification:verified-existing',
+        replyJobId: 'notification-reply:verified-existing',
+        renderedReadbackEvidence
+      };
+    };
+    instance.ports.notifications.acknowledgeReplyWorkUnit = async input => {
+      events.push('reply-acknowledgement');
+      assert.deepEqual(input, {
+        notificationId: 'moltbook-notification:verified-existing',
+        replyJobId: 'notification-reply:verified-existing',
+        acknowledgedAt: scheduledAt,
+        renderedReadbackEvidence
+      });
+      return {
+        status: 'acknowledged',
+        notificationId: input.notificationId,
+        replyJobId: input.replyJobId,
+        acknowledgedAt: input.acknowledgedAt
+      };
+    };
+    instance.ports.notifications.selectReplyWorkUnit = async () => {
+      events.push('new-reply-selection');
+      return { status: 'empty', selectedCount: 0 };
+    };
+    instance.ports.notifications.commitInboxPageWorkUnit = async () => {
+      events.push('inbox-page-cursor-commit');
+      return { status: 'committed', pageCursorHasMore: false };
+    };
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.notificationReplyAcknowledgementStatus, 'acknowledged');
+  assert.deepEqual(events, [
+    'reply-acknowledgement-selection',
+    'reply-acknowledgement',
+    'new-reply-selection',
+    'inbox-page-cursor-commit'
+  ]);
+  assert.ok(step.calls.some(call => call.name.includes(':notification-reply:')));
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
+test('processes public notification posts and commits their cursors before research begins', async () => {
+  const step = durableStepStore();
+  const events = [];
+  const researchRepository = {
+    async getNextJoinedConversationWorkUnit() { events.push('research-selection'); return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+  };
+  const runtimeFactory = (_env, options) => {
+    const currentSnapshot = options.subrequestBudgetSnapshot ??
+      budgetSnapshot(options.budgetScopeId, options.workProfile);
+    return {
+      repository: createHeartbeatReportRepository(),
+      researchRepository,
+      getSubrequestBudgetSnapshot: () => currentSnapshot,
+      ports: {
+        notifications: {
+          async getInboxPageCursorWorkUnit() { return null; },
+          async readInboxPageWorkUnit() {
+            return {
+              status: 'available',
+              page: {
+                publicItems: [{ id: 'inbox-event-1', type: 'comment_reply', post_id: 'post-queue-1' }],
+                nextCursor: null,
+                hasMore: false
+              }
+            };
+          },
+          async persistInboxItemWorkUnit() {
+            return { status: 'persisted', category: 'comment_reply' };
+          },
+          async commitInboxPageWorkUnit() {
+            events.push('inbox-page-cursor-commit');
+            return { status: 'committed', pageCursorHasMore: false };
+          },
+          async selectPostQueueWorkUnit(input) {
+            events.push('post-queue-selection');
+            assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
+            return {
+              status: 'available',
+              posts: [{
+                postId: 'post-queue-1',
+                postNotifiedCommentIds: [],
+                homeReportedCount: 0,
+                homeLatestAt: null,
+                eventType: null,
+                pageCursor: null,
+                processedCommentIds: [],
+                pendingNotifications: [],
+                pendingNotificationCount: 0,
+                pendingNotificationsTruncated: false,
+                isPrioritizedRetry: false
+              }],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: 'post-queue-1'
+            };
+          },
+          async processCommentWorkUnit() {
+            events.push('comment-work-unit');
+            return {
+              status: 'no-eligible-comment',
+              checkpoint: {
+                cursor: null,
+                nextCursor: null,
+                hasMoreSelected: false,
+                hasMorePages: false,
+                limit: 50
+              }
+            };
+          },
+          async commitCommentPageWorkUnit() {
+            events.push('comment-cursor-commit');
+            return {
+              status: 'committed',
+              committed: true,
+              cursor: null,
+              hasMorePages: false
+            };
+          },
+          async commitPostQueueWorkUnit(input) {
+            events.push('post-scan-cursor-commit');
+            assert.equal(input.nextScanCursor, 'post-queue-1');
+            return {
+              status: 'committed',
+              committed: true,
+              scanCursor: 'post-queue-1'
+            };
+          },
+          async selectReplyAcknowledgementWorkUnit() {
+            events.push('reply-acknowledgement-selection');
+            return { status: 'empty' };
+          },
+          async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
+          async selectReplyWorkUnit() {
+            events.push('reply-selection');
+            return {
+              status: 'available',
+              notificationId: 'moltbook-notification:comment-work-unit',
+              selectedCount: 1
+            };
+          },
+          async draftReplyWorkUnit(input) {
+            events.push('reply-draft');
+            assert.equal(input.notificationId, 'moltbook-notification:comment-work-unit');
+            return {
+              status: 'queued',
+              jobId: 'notification-reply:comment-work-unit',
+              draftAttempts: 1,
+              draftAccepted: 1
+            };
+          }
+        },
+        research: {
+          async runCycle() {
+            return {
+              workUnit: { completed: true },
+              subrequestBudgetSnapshot: currentSnapshot
+            };
+          }
+        }
+      }
+    };
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.postQueueStatus, 'complete');
+  assert.equal(outcome.postQueuePostsProcessed, 1);
+  assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
+  assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
+  assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
+  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('reply-acknowledgement-selection'));
+  assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
+  assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
+  assert.ok(events.indexOf('reply-draft') < events.indexOf('inbox-page-cursor-commit'));
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
+test('multiple saved replies keep the inbox cursor held after one durable reply draft', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  let pageCursorCommits = 0;
+  const events = [];
+  const factory = (env, options) => {
+    const instance = runtime.factory(env, options);
+    instance.ports.notifications.selectReplyWorkUnit = async () => {
+      events.push('reply-selection');
+      return {
+        status: 'available',
+        notificationId: 'moltbook-notification:oldest-pending',
+        selectedCount: 2
+      };
+    };
+    instance.ports.notifications.draftReplyWorkUnit = async ({ notificationId }) => {
+      events.push('reply-draft');
+      assert.equal(notificationId, 'moltbook-notification:oldest-pending');
+      return {
+        status: 'queued',
+        jobId: 'notification-reply:oldest-pending',
+        draftAttempts: 1,
+        draftAccepted: 1
+      };
+    };
+    instance.ports.notifications.commitInboxPageWorkUnit = async () => {
+      pageCursorCommits += 1;
+      events.push('inbox-page-cursor-commit');
+      return { status: 'committed', pageCursorHasMore: false };
+    };
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.notificationReplyStatus, 'queued');
+  assert.equal(outcome.notificationPageCursorStatus, 'held');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
+  assert.equal(pageCursorCommits, 0);
+  assert.deepEqual(events, ['reply-selection', 'reply-draft']);
+  assert.equal(step.calls.some(call => call.name.includes(':notification-cursor-commit:')), false);
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
+test('replay reuses the persisted initialization and completed research steps without recreating runtimes', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const event = { payload: { heartbeatId, scheduledAt, workProfile: 'b' } };
+
+  const first = await runResearchWorkflowInstance({
+    event, step, env: {}, runtimeFactory: runtime.factory
+  });
+  const callsAfterFirst = runtime.calls.length;
+
+  const replay = await runResearchWorkflowInstance({
+    event,
+    step,
+    env: {},
+    runtimeFactory() {
+      throw new Error('a replayed durable Workflow must not recreate its runtime');
+    }
+  });
+
+  assert.deepEqual(replay, first);
+  assert.equal(runtime.calls.length, callsAfterFirst);
+  assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 8);
+});
+
+test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
+  const step = durableStepStore();
+  const researchRepository = {
+    async getNextJoinedConversationWorkUnit() { return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+  };
+  const factoryCalls = [];
+  const runtimeFactory = (_env, options) => {
+    factoryCalls.push(options);
+    let currentSnapshot = options.subrequestBudgetSnapshot ?? budgetSnapshot(options.budgetScopeId, options.workProfile);
+    return {
+      repository: createHeartbeatReportRepository(),
+      researchRepository,
+      getSubrequestBudgetSnapshot: () => currentSnapshot,
+      ports: {
+        notifications: {
+          async getInboxPageCursorWorkUnit() { return 'saved-page-1'; },
+          async readInboxPageWorkUnit(input) {
+            assert.equal(input.cursor, 'saved-page-1');
+            const lane = currentSnapshot.lanes.notifications;
+            currentSnapshot = {
+              ...currentSnapshot,
+              lanes: {
+                ...currentSnapshot.lanes,
+                notifications: { ...lane, used: lane.used + 1, remaining: lane.remaining - 1 }
+              }
+            };
+            return {
+              status: 'available',
+              page: {
+                publicItems: [{ id: 'unknown-event', type: 'future_event_type' }],
+                nextCursor: 'saved-page-2',
+                hasMore: true
+              }
+            };
+          },
+          async persistInboxItemWorkUnit() {
+            return {
+              status: 'persisted-unclassified',
+              persisted: true,
+              notificationId: 'moltbook-inbox-notification:unknown-event',
+              category: 'unclassified'
+            };
+          },
+          async commitInboxPageWorkUnit(input) {
+            assert.equal(input.pageFullyProcessed, false);
+            return {
+              status: 'held',
+              reason: 'inbox-page-work-incomplete',
+              pageCursorPersisted: null,
+              pageCursorHasMore: true
+            };
+          },
+          async selectPostQueueWorkUnit() {
+            return {
+              status: 'available',
+              posts: [],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: null
+            };
+          },
+          async selectReplyAcknowledgementWorkUnit() { return { status: 'empty' }; },
+          async acknowledgeReplyWorkUnit() { throw new Error('no acknowledgement should be selected'); },
+          async selectReplyWorkUnit() {
+            return { status: 'empty', selectedCount: 0 };
+          }
+        },
+        research: {
+          async runCycle() {
+            throw new Error('no research work is due in this test');
+          }
+        }
+      }
+    };
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.notificationStatus, 'held');
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
+  assert.equal(outcome.executedSteps, 8);
+  assert.equal(factoryCalls.length, 9,
+    'initialisation, page read, item persistence, cursor decision, acknowledgement selection, reply selection and research selection each use the expected runtime');
+});
+
+test('rejects missing, malformed or mismatched Workflow payloads before creating a runtime', async () => {
+  const step = durableStepStore();
+  let runtimeCalls = 0;
+  const runtimeFactory = () => {
+    runtimeCalls += 1;
+    return { getSubrequestBudgetSnapshot: () => budgetSnapshot(heartbeatId) };
+  };
+  for (const payload of [
+    null,
+    { heartbeatId, scheduledAt, workProfile: 'invalid' },
+    { heartbeatId, scheduledAt: 'not-a-date', workProfile: 'b' },
+    { heartbeatId: '', scheduledAt, workProfile: 'b' },
+    { heartbeatId: 'rusty-online-20261221\n204500000', scheduledAt, workProfile: 'b' },
+    { heartbeatId, scheduledAt, workProfile: 'a' },
+    { heartbeatId: 'rusty-online-20261221204500001', scheduledAt, workProfile: 'b' },
+    { heartbeatId, scheduledAt: '2026-12-21T20:45:01.000Z', workProfile: 'b' },
+    { heartbeatId, scheduledAt: '2026-12-21T20:30:00.000Z', workProfile: 'b' }
+  ]) {
+    await assert.rejects(
+      runResearchWorkflowInstance({ event: { payload }, step, env: {}, runtimeFactory })
+    );
+  }
+  assert.equal(runtimeCalls, 0);
+  assert.equal(step.calls.length, 0);
+});
+
+
+test('main research Workflow keeps Profile B read-only when no community recovery is due', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const events = [];
+  const factory = (env, options) => {
+    const instance = runtime.factory(env, options);
+    instance.repository = {
+      ...createHeartbeatReportRepository(),
+      async getHeartbeatState() {
+        return { activeRun: null, lastPublicWriteAt: null };
+      },
+      async listPendingPublicActionSubmissions(limit) {
+        events.push(['pending-submissions', limit]);
+        return [];
+      },
+      async listDueJobs() {
+        events.push(['due-public-jobs']);
+        return [];
+      },
+      async getJob() { throw new Error('no due public action should load a job'); },
+      async getPublicActionIntent() { throw new Error('no due public action should load an intent'); },
+      async getPublicActionSubmission() { return null; },
+      async updateJob() { return true; }
+    };
+    instance.ports.storage ??= {};
+    instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
+    instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
+    instance.ports.storage.getPublicOutcome = async () => null;
+    instance.ports.storage.recordOutcome = async () => true;
+    instance.ports.storage.settleUsage = async () => true;
+    instance.ports.storage.savePublicActionPreparation = async () => ({ status: 'prepared' });
+    instance.ports.storage.getPendingUsageReservationForJob = async () => ({ status: 'not-found', reservation: null });
+    instance.ports.storage.markUsageUncertain = async () => true;
+    instance.ports.clock = { now: () => scheduledAt };
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.publicActionStatus, 'no-due-public-action');
+  assert.equal(outcome.publicActionWrites, 0);
+  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
+  assert.deepEqual(events, [['pending-submissions', 1], ['due-public-jobs']]);
+  assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
+
+test('main research Workflow invokes the durable public-action lane for Profile A', async () => {
+  const profileAScheduledAt = '2026-12-21T20:15:00.000Z';
+  const profileAHeartbeatId = 'rusty-online-20261221201500000';
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const events = [];
+  const factory = (env, options) => {
+    const instance = runtime.factory(env, options);
+    instance.repository = {
+      ...createHeartbeatReportRepository(),
+      async getHeartbeatState() {
+        return {
+          activeRun: {
+            runId: profileAHeartbeatId,
+            startedAt: profileAScheduledAt,
+            leaseExpiresAt: '2026-12-21T20:45:00.000Z'
+          },
+          lastPublicWriteAt: null
+        };
+      },
+      async listPendingPublicActionSubmissions(limit) {
+        events.push(['pending-submissions', limit]);
+        return [];
+      },
+      async listDueJobs() {
+        events.push(['due-public-jobs']);
+        return [];
+      },
+      async getJob() { throw new Error('no due public action should load a job'); },
+      async getPublicActionIntent() { throw new Error('no due public action should load an intent'); },
+      async getPublicActionSubmission() { return null; },
+      async updateJob() { return true; }
+    };
+    instance.ports.storage ??= {};
+    instance.ports.storage.beginPublicActionSubmission = async () => ({ status: 'started' });
+    instance.ports.storage.savePublicActionSubmissionReceipt = async () => true;
+    instance.ports.storage.getPublicOutcome = async () => null;
+    instance.ports.storage.recordOutcome = async () => true;
+    instance.ports.storage.settleUsage = async () => true;
+    instance.ports.storage.savePublicActionPreparation = async () => ({ status: 'prepared' });
+    instance.ports.storage.getPendingUsageReservationForJob = async () => ({ status: 'not-found', reservation: null });
+    instance.ports.storage.markUsageUncertain = async () => true;
+    instance.ports.clock = { now: () => '2026-12-21T20:16:00.000Z' };
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: {
+      payload: {
+        heartbeatId: profileAHeartbeatId,
+        scheduledAt: profileAScheduledAt,
+        workProfile: 'a'
+      }
+    },
+    step,
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.publicActionStatus, 'no-due-public-action');
+  assert.equal(outcome.publicActionWrites, 0);
+  assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
+  assert.deepEqual(events, [['pending-submissions', 1], ['due-public-jobs']]);
+  assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
+function publicActionReadyRuntimeFactory(runtime, researchCalls) {
+  return (env, options) => {
+    const instance = runtime.factory(env, options);
+    const researchRepository = instance.researchRepository;
+    for (const method of ['getNextJoinedConversationWorkUnit', 'getNextDiscussionCandidateWorkUnit']) {
+      const original = researchRepository[method].bind(researchRepository);
+      researchRepository[method] = async (...args) => {
+        researchCalls.count += 1;
+        return original(...args);
+      };
+    }
+    const reportRepository = createHeartbeatReportRepository();
+    instance.repository = {
+      ...reportRepository,
+      async getHeartbeatState() { return { lastPublicWriteAt: null }; },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return []; },
+      async getJob() { return null; },
+      async getPublicActionIntent() { return null; },
+      async getPublicActionSubmission() { return null; },
+      async updateJob() { return true; }
+    };
+    runtime.reportRepository = instance.repository;
+    instance.ports.storage = {
+      ...(instance.ports.storage ?? {}),
+      async beginPublicActionSubmission() { return { status: 'started' }; },
+      async savePublicActionSubmissionReceipt() { return true; },
+      async getPublicOutcome() { return null; },
+      async recordOutcome() { return true; },
+      async settleUsage() { return true; },
+      async savePublicActionPreparation() { return { status: 'prepared' }; },
+      async getPendingUsageReservationForJob() { return { status: 'not-found', reservation: null }; },
+      async markUsageUncertain() { return true; }
+    };
+    return instance;
+  };
+}
+
+test('safe-work-pending public action work does not starve independent research', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const researchCalls = { count: 0 };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId: 'rusty-online-20261221201500000', scheduledAt: '2026-12-21T20:15:00.000Z', workProfile: 'a' } },
+    step,
+    env: {},
+    runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
+    publicActionPreparationStep: async ({ envelope }) => ({
+      status: 'safe-work-pending',
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'research-discovery',
+        workUnit: null,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      }),
+      heartbeatState: null,
+      pendingHeartbeatCompletion: null,
+      publicWrites: 0
+    })
+  });
+
+  assert.equal(outcome.publicActionStatus, 'safe-work-pending');
+  assert.ok(researchCalls.count > 0, 'research selection must still run after a held public action');
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
+test('a public-action readback lease outage does not starve independent research', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const researchCalls = { count: 0 };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId: 'rusty-online-20261221201500000', scheduledAt: '2026-12-21T20:15:00.000Z', workProfile: 'a' } },
+    step,
+    env: {},
+    runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
+    publicActionPreparationStep: async ({ envelope }) => ({
+      status: 'readback-recovery-pending',
+      actionId: 'held-thread-action',
+      job: { id: 'held-thread-action', kind: 'thread-participation', state: 'deferred' },
+      readbackOnlyRecovery: true,
+      publicReadback: 'unavailable',
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'public-readback',
+        workUnit: { kind: 'public-readback', recordId: 'held-thread-action' },
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      }),
+      heartbeatState: null,
+      pendingHeartbeatCompletion: null,
+      publicWrites: 0
+    }),
+    publicActionReadbackStep: async ({ envelope }) => ({
+      status: 'readback-recovery-lease-unavailable',
+      actionId: 'held-thread-action',
+      job: { id: 'held-thread-action', kind: 'thread-participation', state: 'held' },
+      publicReadback: 'unavailable',
+      publicVerificationStatus: 'unknown',
+      publicReadbackEvidence: {
+        available: false,
+        visible: false,
+        verificationStatus: 'unknown',
+        evidence: 'readback-recovery-lease-unavailable'
+      },
+      readbackOnlyRecovery: true,
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'research-discovery',
+        workUnit: null,
+        completedWorkUnit: true,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      }),
+      heartbeatState: null,
+      pendingHeartbeatCompletion: null,
+      publicWrites: 0
+    })
+  });
+
+  assert.equal(outcome.publicActionStatus, 'readback-recovery-pending');
+  assert.equal(outcome.publicActionReadbackStatus, 'readback-recovery-lease-unavailable');
+  assert.ok(researchCalls.count > 0, 'research selection must still run after a readback lease outage');
+  assert.equal(outcome.envelope.phase, 'complete');
+  const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(reportEvent.details.publicActionEvent.type, 'public-action-readback-updated');
+  assert.equal(reportEvent.details.publicActionEvent.details.attempted, false);
+  assert.equal(runtime.reportRepository.events.some(event => event.type === 'public-action-readback-updated'), false,
+    'readback evidence must be folded into the existing report write, not a second D1 event write');
+  assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks.length, 1);
+  assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks[0].actionId, 'held-thread-action');
+});

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
+import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
+import { runPublicActionPreparationStep } from '../../src/worker/public-action-workflow-coordinator.js';
+import { createHeartbeatWorkflowEnvelope } from '../../src/worker/workflow-envelope.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createInMemoryRepository } from '../../src/testing/in-memory-repository.js';
@@ -68,11 +71,121 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       calls.readbacks.push(intent.id);
       calls.readbackSubmissions.push(structuredClone(submission));
       calls.readbackOptions.push(structuredClone(options));
-      return readback ? readback(intent, submission, options) : { available: true, authoritative: true, visible: visibleIds.has(intent.id), actionId: intent.id };
+      if (readback) return readback(intent, submission, options);
+      const isVisible = visibleIds.has(intent.id);
+      const remoteId = submission?.remoteId ?? intent.id;
+      return {
+        available: true,
+        authoritative: true,
+        visible: isVisible,
+        verified: isVisible,
+        verificationStatus: isVisible ? 'verified' : 'unknown',
+        actionId: intent.id,
+        ...(isVisible ? { remoteId } : {}),
+        ...(isVisible && intent.kind === 'thread-participation' ? {
+          threadListed: true,
+          renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: {
+            source: 'test-rendered-public-post-page', commentId: remoteId, found: true, verified: true
+          }
+        } : {})
+      };
     }
   };
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
 }
+
+test('legacy :45 Profile B blocks new follow and joined-thread public actions', async () => {
+  const scheduledAt = '2026-12-22T00:45:00.000Z';
+  for (const kind of ['follow-agent', 'thread-participation']) {
+    const h = createHarness({ now: scheduledAt });
+    const { ports, calls } = communityPorts(h);
+    const payload = kind === 'follow-agent'
+      ? { agentId: 'agent-1', agentName: 'Agent One', followingStateObservedAt: scheduledAt }
+      : makeJob('thread-participation', 'profile-b-thread-payload').payload;
+    const candidate = makeJob(kind, 'profile-b-new-' + kind, 2, { scheduledAt, payload });
+    const result = await runHeartbeat({
+      runId: 'profile-b-new-' + kind,
+      logicalHeartbeatId: 'profile-b-new-' + kind,
+      scheduledTime: Date.parse(scheduledAt),
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, ports);
+    assert.equal(result.publicWrites, 0, kind + ' must not create a new public write on Profile B');
+    assert.equal(candidate.state, 'queued', kind + ' must remain queued for Profile A');
+    assert.equal(calls.submits.length, 0, kind + ' must not reach the community submit adapter');
+  }
+});
+
+test('follow-agent readback-only recovery reuses its saved reservation and never submits', async () => {
+  const h = createHarness({ now });
+  const base = makeJob('follow-agent', 'follow-readback-only', 6, {
+    payload: {
+      agentId: 'agent-1',
+      agentName: 'Agent One',
+      followingStateObservedAt: now
+    }
+  });
+  const key = base.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+  const recovery = createJob({
+    ...base,
+    state: 'queued',
+    payload: { ...base.payload, communityReservationKey: key }
+  });
+  const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: [recovery.id] });
+  await saveOriginalIntent(ports.storage, recovery);
+  await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'follow-agent', now });
+
+  const result = await executeCommunityActionJob({
+    job: recovery,
+    now,
+    storage: ports.storage,
+    communityActions: ports.communityActions,
+    jobs: [recovery],
+    readbackOnly: true
+  });
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls.submits, []);
+  assert.deepEqual(calls.readbacks, [recovery.id]);
+  assert.deepEqual(calls.readbackOptions, [{ recovery: true }]);
+  assert.equal(result.job.state, 'completed');
+  const followed = conversationRecords.find(record => record.kind === 'followed-agent');
+  assert.equal(followed?.subjectId === 'agent-1' && followed?.status === 'confirmed', true,
+    'GET-only recovery must persist the confirmed follow so later discovery cannot follow the same agent again');
+});
+
+test('follow readback recovery propagates D1 daily row-write exhaustion while saving the confirmed follow', async () => {
+  const h = createHarness({ now });
+  const base = makeJob('follow-agent', 'follow-readback-write-limit', 6, {
+    payload: { agentId: 'agent-1', agentName: 'Agent One', followingStateObservedAt: now }
+  });
+  const key = base.idempotencyKey + ':community:' + now.slice(0, 10) + ':first-attempt';
+  const recovery = createJob({
+    ...base,
+    state: 'queued',
+    payload: { ...base.payload, communityReservationKey: key }
+  });
+  const { ports, repository } = communityPorts(h, { visible: [recovery.id] });
+  await saveOriginalIntent(ports.storage, recovery);
+  await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'follow-agent', now });
+  const writeLimit = new Error("Your account has exceeded D1's free tier daily row write limit.");
+  ports.storage.saveResearchRecord = async () => { throw writeLimit; };
+
+  await assert.rejects(() => executeCommunityActionJob({
+    job: recovery,
+    now,
+    storage: ports.storage,
+    communityActions: ports.communityActions,
+    jobs: [recovery],
+    readbackOnly: true
+  }), error => error === writeLimit);
+});
 
 test('two older thread reservations are read back in their reserved lane without consuming the fresh action slot', async () => {
   const h = createHarness({ now, visibleIds: ['fresh-comment'] });
@@ -399,7 +512,7 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   assert.equal(conversationRecords[0].pendingReplyJobId, null);
   assert.equal(conversationRecords[0].followUpCount, 2);
   assert.equal(conversationRecords[0].lastCommentCount, 5);
-  assert.deepEqual(conversationRecords[0].lastCommentIds, ['human-4']);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['human-4', 'comment-recovered']);
   assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.used, 1);
 });
 
@@ -739,7 +852,17 @@ test('a definitely unsent action releases its slot and can retry after 21 second
   let submits = 0;
   const { ports, repository } = communityPorts(h, {
     submit: async () => (++submits === 1 ? { notSent: true } : { accepted: true }),
-    readback: async () => ({ available: true, authoritative: true, visible: submits > 1 })
+    readback: async () => {
+      const visible = submits > 1;
+      const remoteId = 'comment-after-retry';
+      return {
+        available: true, authoritative: true, visible, verified: visible,
+        ...(visible ? {
+          remoteId, threadListed: true, renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: { source: 'test-rendered-public-post-page', commentId: remoteId, found: true, verified: true }
+        } : {})
+      };
+    }
   });
   const jobs = [makeJob()];
   let result = await runHeartbeat({ runId: 'retry-community-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
@@ -783,6 +906,7 @@ test('heartbeat and real Moltbook adapter contract complete a comment using only
     async getOwnProfile() { return { agent: { id: 'rusty-id', name: 'Rusty' } }; },
     async getPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful source-grounded reply with a clear next check.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
     async getPublicPostComments() { return { success: true, data: { comments: [{ id: 'comment-verified', content: 'A useful source-grounded reply with a clear next check.', created_at: now, verification_status: 'verified', author: { id: 'rusty-id' } }] } }; },
+    async getPublicPostPage(postId) { return { html: '<article data-comment-id="comment-verified"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>A useful source-grounded reply with a clear next check.</p></article>' }; },
     async getFollowingOverview() { return { complete: false, observedAgentNames: [] }; }
   };
   const communityActions = createMoltbookCommunityActionClient({ apiKey: 'fake-key', readClient, fetchImpl: async (url, options) => { httpCalls.push({ url: new URL(url), options }); return { ok: true, status: 200, text: async () => JSON.stringify({ success: true, author: { id: 'agent-1', name: 'Agent_One' }, already_following: false, data: { comment: { id: 'comment-verified', created_at: now } } }) }; } });
@@ -835,7 +959,7 @@ test('a verified follow-up preserves the original conversation and increments it
   assert.equal(conversationRecords[0].followUpCount, 2);
   assert.equal(conversationRecords[0].newCommentsSinceJoin, 7);
   assert.equal(conversationRecords[0].lastCommentCount, 9);
-  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2']);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2', 'conversation-reply-thread-1-comment-2']);
   assert.equal(conversationRecords[0].ourCommentText, 'A useful source-grounded reply with a clear next check.');
 });
 
@@ -942,3 +1066,105 @@ test('reused accepted reservation passes saved submission evidence, not the late
   assert.equal(calls.readbackSubmissions[0].recordedAt, undefined);
   assert.equal(calls.submits.length, 0);
 });
+
+function workflowBudgetSnapshot(scopeId) {
+  const limits = {
+    'core-reads': 5,
+    notifications: 10,
+    'research-optional': 4,
+    'research-discovery': 4,
+    'research-thread-reads': 3,
+    'public-actions': 8,
+    'authoritative-readback': 7,
+    'readback-recovery': 8
+  };
+  return {
+    version: 1,
+    scopeId,
+    workProfile: 'a',
+    lanes: Object.fromEntries(Object.entries(limits).map(([name, limit]) => [
+      name, { name, limit, used: 0, remaining: limit }
+    ]))
+  };
+}
+
+test('Workflow public-action preparation executes one thread participation action as a bounded durable step', async () => {
+  const workflowScheduledAt = '2026-12-07T12:15:00.000Z';
+  const workflowNow = '2026-12-07T12:16:00.000Z';
+  const workflowHeartbeatId = 'rusty-online-20261207121500000';
+  const scopeId = 'workflow-community-action-scope';
+  const h = createHarness({ now: workflowNow });
+  const job = makeJob('thread-participation', 'workflow-thread-action', 2, {
+    createdAt: workflowScheduledAt,
+    scheduledAt: workflowScheduledAt
+  });
+  const { ports, repository, calls } = communityPorts(h, { visible: [job.id] });
+  await repository.saveJob(job);
+  const subrequestBudgetSnapshot = workflowBudgetSnapshot(scopeId);
+  const runtimeRepository = {
+    async getHeartbeatState() { return h.heartbeatState; },
+    async listPendingPublicActionSubmissions() { return []; },
+    async listDueJobs() { return [job]; },
+    async listPublicActionStatesForJobs() { return []; }
+  };
+  const step = {
+    calls: [],
+    async do(name, options, callback) {
+      this.calls.push({ name, options });
+      return callback();
+    }
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: createHeartbeatWorkflowEnvelope({
+      heartbeatId: workflowHeartbeatId,
+      scopeId,
+      scheduledAt: workflowScheduledAt,
+      workProfile: 'a',
+      phase: 'notification-page',
+      stepCount: 4,
+      subrequestBudgetSnapshot
+    }),
+    env: {},
+    runtimeFactory(_env, options) {
+      assert.equal(options.workProfile, 'a');
+      assert.equal(options.budgetScopeId, scopeId);
+      return {
+        repository: runtimeRepository,
+        ports: {
+          ...ports,
+          storage: {
+            ...ports.storage,
+            async listDueJobs() { return [job]; }
+          },
+          notifications: { async sync() { return { available: false, pendingWork: [] }; } }
+        },
+        getSubrequestBudgetSnapshot: () => subrequestBudgetSnapshot
+      };
+    }
+  });
+
+  assert.equal(result.publicWrites, 1, JSON.stringify({
+    status: result.status,
+    publicWrites: result.publicWrites,
+    job: result.job,
+    envelope: result.envelope,
+    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion,
+    communitySubmitCalls: calls.submits.length,
+    communityReadbackCalls: calls.readbacks.length,
+    platformWrites: h.platform.writes.length,
+    activeRun: h.heartbeatState.activeRun
+  }));
+  assert.equal(result.envelope.publicWrites, 1);
+  assert.equal(result.envelope.workProfile, 'a');
+  assert.equal(result.job.id, job.id);
+  assert.equal(calls.submits.length, 1);
+  assert.equal(calls.readbacks.length, 1);
+  assert.equal(h.platform.writes.length, 0,
+    'joined-thread comments use the reservation-protected community action client');
+  assert.equal(commentActionsUsed(h.heartbeatState, workflowHeartbeatId), 1);
+  assert.equal(step.calls.length, 1);
+  assert.equal(step.calls[0].options.retries.limit, 0,
+    'the durable step must never automatically retry a public side effect');
+});
+

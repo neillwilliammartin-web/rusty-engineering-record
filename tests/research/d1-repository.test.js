@@ -6,6 +6,11 @@ function fakeD1() {
   const records = new Map(); const learning = new Map(); const schedules = new Map(); const calls = [];
   return {
     calls,
+    async batch(statements) {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    },
     prepare(sql) {
       return { bind(...values) {
         calls.push({ sql, values });
@@ -16,10 +21,23 @@ function fakeD1() {
               const [id, kind, lane, subjectId, createdAt, updatedAt, payload] = values;
               if (sql.includes('ON CONFLICT(id) DO NOTHING') && records.has(id)) changes = 0;
               else records.set(id, { id, kind, lane, subject_id: subjectId, created_at: createdAt, updated_at: updatedAt, payload_json: payload });
+            } else if (sql.startsWith('DELETE FROM rusty_research_records')) {
+              changes = 0;
+              const [prefixLength, prefix, planId] = values;
+              for (const [id, record] of records) {
+                if ((record.kind === 'discussion-discovery-source' && id.slice(0, prefixLength) === prefix) ||
+                    (record.kind === 'discussion-discovery-plan' && id === planId)) {
+                  records.delete(id);
+                  changes += 1;
+                }
+              }
             } else if (sql.startsWith('UPDATE rusty_research_records')) {
-              const [updatedAt, payload, id] = values;
+              const [updatedAt, payload, id, expectedHeartbeatId] = values;
               const current = records.get(id);
-              if (!current) changes = 0;
+              const currentPayload = current ? JSON.parse(current.payload_json) : null;
+              if (!current || (sql.includes("json_extract(payload_json, '$.status') = 'deferred'") &&
+                  (currentPayload.status !== 'deferred' ||
+                   (currentPayload.requestHeartbeatId ?? '') === expectedHeartbeatId))) changes = 0;
               else {
                 const parsed = JSON.parse(payload);
                 records.set(id, { ...current, updated_at: updatedAt, payload_json: payload, kind: parsed.kind ?? current.kind, lane: parsed.lane ?? current.lane, subject_id: parsed.subjectId ?? current.subject_id, created_at: parsed.createdAt ?? current.created_at });
@@ -29,6 +47,30 @@ function fakeD1() {
             return { success: true, meta: { changes } };
           },
           async all() {
+            if (sql.includes("json_extract(payload_json, '$.score')")) {
+              return { results: [...records.values()]
+                .filter(x => x.kind === 'discussion-candidate')
+                .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+                .slice(0, values[0])
+                .map(x => {
+                  const payload = JSON.parse(x.payload_json);
+                  return {
+                    id: x.id,
+                    score: payload.score ?? null,
+                    first_discovered_at: payload.firstDiscoveredAt ?? null,
+                    created_at: x.created_at,
+                    status: payload.status ?? null,
+                    last_draft_reason: payload.lastDraftReason ?? null,
+                    draft_qa_attempt_count: payload.draftQaAttemptCount ?? null,
+                    draft_attempt_count: payload.draftAttemptCount ?? null,
+                    draft_prompt_version: payload.draftPromptVersion ?? null,
+                    terminal_skip: payload.terminalSkip === true ? 1 : 0,
+                    skip_until: payload.skipUntil ?? null,
+                    next_attempt_at: payload.nextAttemptAt ?? null,
+                    last_draft_attempt_at: payload.lastDraftAttemptAt ?? null
+                  };
+                }) };
+            }
             if (sql.includes('rusty_research_records')) {
               let rows = [...records.values()];
               let index = 0;
@@ -41,12 +83,236 @@ function fakeD1() {
             if (sql.includes('rusty_learning_records')) return { results: [...learning.values()].slice(0, values[0]).map(x => ({ payload_json: x.payload_json })) };
             return { results: [] };
           },
-          async first() { return { next_at: schedules.get(values[0]) } ?? null; }
+          async first() {
+            if (sql.includes("kind = 'joined-conversation'") && sql.includes('LIMIT 1') && sql.includes('follow_up_count < ?')) {
+              const completedKeys = JSON.parse(values.at(-1) ?? '[]');
+              const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('conversation:')).map(key => key.slice('conversation:'.length)));
+              const record = [...records.values()]
+                .filter(item => item.kind === 'joined-conversation' && !excluded.has(item.id))
+                .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))[0];
+              if (!record) return null;
+              const payload = JSON.parse(record.payload_json);
+              return {
+                id: record.id, status: payload.status ?? 'active',
+                follow_up_count: payload.followUpCount ?? 0,
+                next_check_at: payload.nextCheckAt ?? null,
+                last_checked_at: payload.lastCheckedAt ?? null,
+                joined_at: payload.joinedAt ?? null,
+                created_at: payload.createdAt ?? record.created_at
+              };
+            }
+            if (sql.includes("kind = 'discussion-candidate'") && sql.includes('LIMIT 1') && sql.includes('lastDraftReason')) {
+              const completedKeys = JSON.parse(values[4] ?? '[]');
+              const excluded = new Set(completedKeys.filter(key => typeof key === 'string' && key.startsWith('discussion-candidate:')).map(key => key.slice('discussion-candidate:'.length)));
+              const record = [...records.values()]
+                .filter(item => item.kind === 'discussion-candidate' && !excluded.has(item.id))
+                .sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id))[0];
+              if (!record) return null;
+              const payload = JSON.parse(record.payload_json);
+              return {
+                id: record.id, score: payload.score ?? null,
+                first_discovered_at: payload.firstDiscoveredAt ?? null,
+                created_at: record.created_at, status: payload.status ?? null,
+                last_draft_reason: payload.lastDraftReason ?? null,
+                draft_qa_attempt_count: payload.draftQaAttemptCount ?? null,
+                draft_attempt_count: payload.draftAttemptCount ?? null,
+                draft_prompt_version: payload.draftPromptVersion ?? null,
+                terminal_skip: payload.terminalSkip === true ? 1 : 0,
+                skip_until: payload.skipUntil ?? null,
+                next_attempt_at: payload.nextAttemptAt ?? null,
+                last_draft_attempt_at: payload.lastDraftAttemptAt ?? null
+              };
+            }
+            if (sql.includes('rusty_research_records')) {
+              const record = records.get(values[0]);
+              return record ? { payload_json: record.payload_json } : null;
+            }
+            return schedules.has(values[0]) ? { next_at: schedules.get(values[0]) } : null;
+          }
         };
       } };
     }
   };
 }
+
+test('D1 discovery context can omit candidate inventory for a selected candidate work unit', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db);
+  const context = await repo.listDiscussionDiscoveryContext({ limit: 2000, includeCandidates: false });
+  assert.deepEqual(context.candidates, []);
+  const query = db.calls.at(-1);
+  assert.match(query.sql, /discussion_candidate_window AS/u);
+  assert.match(query.sql, /WHERE kind = 'discussion-candidate' AND 0/u);
+  assert.doesNotMatch(query.sql, /discussion_candidate_window[\s\S]*?LIMIT \?/u);
+  assert.deepEqual(query.values, [2000, 2000, 2000]);
+});
+
+test('D1 discovery plan claims are atomic and do not overwrite the first scan descriptor set', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-22T01:00:00.000Z' });
+  const plan = {
+    id: 'discussion-source-plan:scan-1797901200000',
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    subjectId: 'scan-1797901200000',
+    createdAt: '2026-12-22T01:00:00.000Z',
+    scanId: 'scan-1797901200000',
+    workProfile: 'b',
+    sources: [{ sourceId: 'posts:new', type: 'posts' }]
+  };
+  const first = await repo.createResearchRecordIfAbsent(plan);
+  const second = await repo.createResearchRecordIfAbsent({
+    ...plan,
+    workProfile: 'a',
+    sources: [{ sourceId: 'posts:hot', type: 'posts' }]
+  });
+  assert.equal(first.created, true);
+  assert.equal(second.created, false);
+  assert.equal(second.record.workProfile, 'b');
+  assert.deepEqual(second.record.sources, plan.sources);
+  assert.equal(db.calls.filter(call => call.sql.includes('ON CONFLICT(id) DO NOTHING')).length, 2);
+});
+
+test('D1 claims a deferred source retry once for a new heartbeat', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-22T01:15:00.000Z' });
+  const id = 'discussion-source:scan-1797885000000:search:broad';
+  await repo.saveResearchRecord({
+    id,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    status: 'deferred',
+    requestHeartbeatId: 'heartbeat-old',
+    sourceId: 'search:broad'
+  });
+  const retry = {
+    id,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    status: 'reserved',
+    requestHeartbeatId: 'heartbeat-new',
+    sourceId: 'search:broad'
+  };
+  const first = await repo.claimDeferredResearchRecordRetry(retry);
+  const second = await repo.claimDeferredResearchRecordRetry({
+    ...retry, requestHeartbeatId: 'heartbeat-another'
+  });
+  assert.equal(first.claimed, true);
+  assert.equal(first.record.status, 'reserved');
+  assert.equal(first.record.requestHeartbeatId, 'heartbeat-new');
+  assert.equal(second.claimed, false);
+  assert.equal(second.record.requestHeartbeatId, 'heartbeat-new');
+});
+test('D1 adapter loads one selected research record by its primary key', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T20:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'discussion-candidate:selected', kind: 'discussion-candidate', lane: 'moltbook',
+    subjectId: 'selected', createdAt: '2026-12-21T19:00:00.000Z', score: 9
+  });
+  const beforeReads = db.calls.length;
+  const found = await repo.getResearchRecord('discussion-candidate:selected');
+  assert.equal(found.subjectId, 'selected');
+  assert.equal(db.calls.length, beforeReads + 1);
+  assert.match(db.calls.at(-1).sql, /WHERE id = \? LIMIT 1/u);
+  assert.deepEqual(db.calls.at(-1).values, ['discussion-candidate:selected']);
+  assert.equal(await repo.getResearchRecord('missing-record'), null);
+  await assert.rejects(repo.getResearchRecord('bad\u0000id'), /valid research record ID/u);
+});
+
+test('D1 selects one due joined conversation and excludes completed unit IDs', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db);
+  await repo.saveResearchRecord({
+    id: 'thread:one', kind: 'joined-conversation', lane: 'moltbook',
+    subjectId: 'post-one', createdAt: '2026-12-21T19:00:00.000Z',
+    joinedAt: '2026-12-21T18:00:00.000Z', followUpCount: 1,
+    nextCheckAt: '2026-12-21T20:00:00.000Z', status: 'active'
+  });
+  const conversation = await repo.getNextJoinedConversationWorkUnit({
+    now: '2026-12-21T22:00:00.000Z',
+    maxFollowUps: 3,
+    completedWorkUnitKeys: ['discussion-candidate:candidate:one', 'conversation:thread:old']
+  });
+  assert.equal(conversation.id, 'thread:one');
+  assert.equal(conversation.kind, 'joined-conversation');
+  assert.equal(conversation.followUpCount, 1);
+  const query = db.calls.at(-1);
+  assert.match(query.sql, /follow_up_count < \?/u);
+  assert.match(query.sql, /nextCheckAt/u);
+  assert.match(query.sql, /json_each\(\?\)/u);
+  assert.match(query.sql, /ORDER BY[\s\S]*LIMIT 1/u);
+  assert.deepEqual(query.values, [
+    3, 3, '2026-12-21T22:00:00.000Z',
+    JSON.stringify(['discussion-candidate:candidate:one', 'conversation:thread:old'])
+  ]);
+  await assert.rejects(repo.getNextJoinedConversationWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
+});
+
+test('D1 selects one eligible discussion candidate and excludes completed unit IDs', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T22:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'candidate:one', kind: 'discussion-candidate', lane: 'moltbook',
+    subjectId: 'post-one', createdAt: '2026-12-21T19:00:00.000Z',
+    score: 8.5, firstDiscoveredAt: '2026-12-21T18:00:00.000Z',
+    // Missing status/terminal flags are eligible just as the JS policy treats them.
+  });
+  const candidate = await repo.getNextDiscussionCandidateWorkUnit({
+    now: '2026-12-21T22:00:00.000Z',
+    completedWorkUnitKeys: ['conversation:thread:one', 'discussion-candidate:candidate:old']
+  });
+  assert.equal(candidate.id, 'candidate:one');
+  assert.equal(candidate.kind, 'discussion-candidate');
+  const query = db.calls.at(-1);
+  assert.match(query.sql, /ORDER BY[\s\S]*LIMIT 1/u);
+  assert.match(query.sql, /lastDraftReason/u);
+  assert.ok(query.sql.includes("COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)"));
+  assert.match(query.sql, /skipUntil/u);
+  assert.match(query.sql, /nextAttemptAt/u);
+  assert.match(query.sql, /json_each\(\?\)/u);
+  assert.deepEqual(query.values, [
+    'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+    '2026-12-21T22:00:00.000Z',
+    '2026-12-21T22:00:00.000Z',
+    '2026-12-21T22:00:00.000Z',
+    JSON.stringify(['conversation:thread:one', 'discussion-candidate:candidate:old'])
+  ]);
+  await assert.rejects(repo.getNextDiscussionCandidateWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
+});
+
+test('D1 adapter returns compact candidate scheduling projections without loading payloads', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T20:00:00.000Z' });
+  await repo.saveResearchRecord({
+    id: 'candidate:one', kind: 'discussion-candidate', lane: 'moltbook',
+    subjectId: 'post-one', createdAt: '2026-12-21T19:00:00.000Z',
+    score: 8.5, firstDiscoveredAt: '2026-12-21T18:00:00.000Z',
+    status: 'ai-skipped', lastDraftReason: 'ai-request-failed',
+    draftAttemptCount: 1, draftQaAttemptCount: 0,
+    draftPromptVersion: 'old', terminalSkip: false,
+    skipUntil: '2026-12-21T19:30:00.000Z',
+    nextAttemptAt: '2026-12-21T19:45:00.000Z'
+  });
+  const rows = await repo.listDiscussionCandidateWorkUnits({ limit: 10 });
+  assert.deepEqual(rows, [{
+    id: 'candidate:one', kind: 'discussion-candidate', score: 8.5,
+    firstDiscoveredAt: '2026-12-21T18:00:00.000Z',
+    createdAt: '2026-12-21T19:00:00.000Z', status: 'ai-skipped',
+    lastDraftReason: 'ai-request-failed', draftQaAttemptCount: 0,
+    draftAttemptCount: 1, draftPromptVersion: 'old', terminalSkip: false,
+    skipUntil: '2026-12-21T19:30:00.000Z',
+    nextAttemptAt: '2026-12-21T19:45:00.000Z',
+    lastDraftAttemptAt: null
+  }]);
+  const query = db.calls.at(-1);
+  assert.match(query.sql, /json_extract\(payload_json, '\$\.score'\)/u);
+  assert.match(query.sql, /WHERE kind = 'discussion-candidate'/u);
+  assert.deepEqual(query.values, [10]);
+  assert.deepEqual(await repo.listDiscussionCandidateWorkUnits({ limit: 0 }), []);
+});
 
 test('D1 adapter saves and filters research with bound values', async () => {
   const db = fakeD1(); const repo = createD1ResearchRepository(db, { clock: () => '2026-12-07T10:00:00Z' });
@@ -265,4 +531,67 @@ test('research cache uses deterministic bytewise ordering for equal timestamps',
     (await repo.listResearchRecords({ kind: 'rss-item', limit: 10 })).map(item => item.id),
     ['record-c', 'record-b', 'record-a']
   );
+});
+
+test('discussion discovery cleanup deletes only source and plan checkpoints for one heartbeat', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T22:00:00.000Z' });
+  const heartbeatId = 'rusty-online-20261221214500000';
+  await repo.saveResearchRecord({
+    id: 'discussion-source:' + heartbeatId + ':posts:new',
+    kind: 'discussion-discovery-source', lane: 'owner_other',
+    createdAt: '2026-12-21T21:45:00.000Z', heartbeatId, sourceId: 'posts:new'
+  });
+  await repo.saveResearchRecord({
+    id: 'discussion-source-plan:' + heartbeatId,
+    kind: 'discussion-discovery-plan', lane: 'owner_other',
+    createdAt: '2026-12-21T21:45:00.000Z', heartbeatId
+  });
+  await repo.saveResearchRecord({
+    id: 'discussion-source:another-heartbeat:posts:hot',
+    kind: 'discussion-discovery-source', lane: 'owner_other',
+    createdAt: '2026-12-21T21:45:00.000Z', heartbeatId: 'another-heartbeat', sourceId: 'posts:hot'
+  });
+  assert.equal(await repo.deleteDiscussionDiscoveryCheckpoints(heartbeatId), 2);
+  assert.equal(await repo.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new'), null);
+  assert.equal(await repo.getResearchRecord('discussion-source-plan:' + heartbeatId), null);
+  assert.ok(await repo.getResearchRecord('discussion-source:another-heartbeat:posts:hot'));
+});
+
+test('discussion discovery finalization atomically stores its marker and next scan schedule', async () => {
+  const db = fakeD1();
+  const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T23:05:00.000Z' });
+  const heartbeatId = 'scan-1797901200000';
+  await repo.saveResearchRecord({
+    id: 'discussion-source:' + heartbeatId + ':posts:new',
+    kind: 'discussion-discovery-source', lane: 'owner_other',
+    createdAt: '2026-12-22T01:00:00.000Z', heartbeatId, sourceId: 'posts:new', posts: []
+  });
+  await repo.saveResearchRecord({
+    id: 'discussion-source-plan:' + heartbeatId,
+    kind: 'discussion-discovery-plan', lane: 'owner_other',
+    createdAt: '2026-12-22T01:00:00.000Z', heartbeatId, scanId: heartbeatId,
+    workProfile: 'b', sources: [{ sourceId: 'posts:new', type: 'posts' }]
+  });
+  const saved = await repo.completeDiscussionDiscovery({
+    heartbeatId,
+    workProfile: 'b',
+    createdAt: '2026-12-21T21:45:00.000Z',
+    nextScanAt: '2026-12-21T22:00:00.000Z',
+    discussionCandidatesSaved: 4,
+    sourceDiagnostics: [{ source: 'posts:new', status: 'available', itemCount: 3 }],
+    subrequestBudgetSnapshot: {
+      version: 1, scopeId: heartbeatId, workProfile: 'b', lanes: {}
+    }
+  });
+  assert.equal(saved.kind, 'discussion-discovery-finalized');
+  assert.equal(saved.heartbeatId, heartbeatId);
+  assert.equal(await repo.getSchedule('discussions'), '2026-12-21T22:00:00.000Z');
+  assert.equal((await repo.getResearchRecord(saved.id)).discussionCandidatesSaved, 4);
+  assert.equal(await repo.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new'), null);
+  assert.equal(await repo.getResearchRecord('discussion-source-plan:' + heartbeatId), null);
+  assert.equal(db.calls.filter(call =>
+    call.sql.includes('INSERT INTO rusty_research_records') ||
+    call.sql.includes('INSERT INTO rusty_research_schedules')
+  ).length >= 2, true);
 });

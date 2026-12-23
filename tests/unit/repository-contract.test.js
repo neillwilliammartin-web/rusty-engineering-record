@@ -42,6 +42,34 @@ test('repository port rejects incomplete adapters and accepts the complete in-me
   assert.throws(() => assertRepositoryContract({ saveJob() {} }), /missing repository method/i);
 });
 
+test('in-memory community reservation reconciliation is idempotent and visibility-gated', async () => {
+  const { repository, clock } = fixture();
+  const now = clock.now();
+  const keys = ['community-reconcile-visible', 'community-reconcile-uncertain'];
+  for (const key of keys) {
+    const reserved = await repository.reserveCommunityAction({
+      idempotencyKey: key, actionType: 'thread-participation', now
+    });
+    assert.equal(reserved.ok, true);
+  }
+  await assert.rejects(
+    repository.reconcileCommunityActionReservations({
+      uncertainKeys: [], settledKeys: [keys[0]], now, verifiedVisible: false
+    }),
+    /verified|visible/i
+  );
+  const first = await repository.reconcileCommunityActionReservations({
+    uncertainKeys: [keys[1]], settledKeys: [keys[0]], now, verifiedVisible: true
+  });
+  assert.equal(first.uncertain[0].status, 'uncertain');
+  assert.equal(first.settled[0].status, 'settled');
+  const replay = await repository.reconcileCommunityActionReservations({
+    uncertainKeys: [keys[1]], settledKeys: [keys[0]], now, verifiedVisible: true
+  });
+  assert.equal(replay.uncertain[0].status, 'uncertain');
+  assert.equal(replay.settled[0].status, 'settled');
+});
+
 test('in-memory repository stores one durable AI quota lock per UTC day', async () => {
   const { repository } = fixture();
   const lock = {
@@ -97,6 +125,69 @@ test('lists only due queued work in priority order and respects the requested li
   const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 2);
   assert.deepEqual(due.map((item) => item.id), ['post-1', 'comment-1']);
   assert.equal(due.length, 2);
+});
+
+test('running public jobs with an intent but no submission marker re-enter due selection for GET-only recovery', async () => {
+  const { repository } = fixture();
+  const orphaned = { ...job('orphaned-public-action', 2), state: 'running' };
+  const noIntent = { ...job('running-without-intent', 2), state: 'running' };
+  await repository.saveJob(orphaned);
+  await repository.saveJob(noIntent);
+  await repository.savePublicActionIntent({
+    id: orphaned.id,
+    idempotencyKey: orphaned.idempotencyKey,
+    kind: orphaned.kind,
+    sourceId: orphaned.sourceId,
+    payload: orphaned.payload,
+    createdAt: orphaned.createdAt,
+    state: 'intent-saved'
+  }, orphaned.id, 1);
+
+  const due = await repository.listDueJobs('2026-12-07T12:00:00.000Z', 20);
+  assert.deepEqual(due.map(item => item.id), [orphaned.id]);
+});
+
+test('in-memory repository checkpoints preparation then claims exactly one public submitter', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const owner = { ...job('prepared-marker-owner', 2, null, { kind: 'notification-reply' }), state: 'running' };
+  await repository.saveJob(owner);
+  const intent = {
+    id: owner.id,
+    idempotencyKey: owner.idempotencyKey,
+    kind: 'notification-reply',
+    sourceId: owner.sourceId,
+    payload: owner.payload,
+    createdAt: owner.createdAt,
+    state: 'intent-saved'
+  };
+  await repository.savePublicActionIntent(intent, owner.id, 1);
+  const reservation = await repository.reserveUsage('notificationReplies', 1, owner.id, at);
+  assert.equal(reservation.ok, true);
+  const prepared = await repository.savePublicActionPreparation(owner.id, at, reservation.reservation.id);
+  assert.equal(prepared.status, 'prepared');
+  assert.equal((await repository.listPendingPublicActionSubmissions(5, at))[0].submission.state, 'prepared');
+
+  const [first, replay] = await Promise.all([
+    repository.beginPublicActionSubmission(owner.id, at, reservation.reservation.id),
+    repository.beginPublicActionSubmission(owner.id, at, reservation.reservation.id)
+  ]);
+  assert.deepEqual([first.status, replay.status].sort(), ['already-started', 'started']);
+  const saved = await repository.getPublicActionSubmission(owner.id);
+  assert.equal(saved.state, 'started');
+  assert.equal(saved.usageReservationId, reservation.reservation.id);
+});
+
+test('in-memory repository recovers one pending usage reservation by exact job and bucket', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-07T12:00:00.000Z';
+  const reserved = await repository.reserveUsage('notificationReplies', 1, 'orphaned-reply-job', at);
+  assert.equal(reserved.ok, true);
+  const recovered = await repository.getPendingUsageReservationForJob(
+    'orphaned-reply-job', 'notificationReplies', at
+  );
+  assert.equal(recovered.status, 'found');
+  assert.equal(recovered.reservation.id, reserved.reservation.id);
 });
 
 test('outstanding job listing includes held and running work but excludes terminal jobs', async () => {

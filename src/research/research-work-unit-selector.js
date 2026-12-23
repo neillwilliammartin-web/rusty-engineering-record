@@ -1,0 +1,117 @@
+import { conversationFollowUpLimitReached } from './conversation-policy.js';
+import { isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
+
+function recordId(record) {
+  const id = record?.id;
+  return typeof id === 'string' && id.trim() && id.length <= 160 && !/[\u0000-\u001f]/u.test(id) ? id : null;
+}
+
+function workUnitKey(unit) {
+  return unit ? unit.kind + ':' + unit.recordId : null;
+}
+
+function compareDueConversations(a, b) {
+  const dueA = Date.parse(a.nextCheckAt ?? a.lastCheckedAt ?? a.joinedAt ?? a.createdAt ?? '') || 0;
+  const dueB = Date.parse(b.nextCheckAt ?? b.lastCheckedAt ?? b.joinedAt ?? b.createdAt ?? '') || 0;
+  return dueA - dueB ||
+    (Date.parse(a.lastCheckedAt ?? a.joinedAt ?? a.createdAt ?? '') || 0) -
+      (Date.parse(b.lastCheckedAt ?? b.joinedAt ?? b.createdAt ?? '') || 0) ||
+    String(a.threadId ?? a.subjectId ?? a.id).localeCompare(String(b.threadId ?? b.subjectId ?? b.id));
+}
+
+function compareCandidates(a, b) {
+  const scoreA = Number.isFinite(a.score) ? a.score : 0;
+  const scoreB = Number.isFinite(b.score) ? b.score : 0;
+  return scoreB - scoreA ||
+    (Date.parse(a.firstDiscoveredAt ?? a.createdAt ?? '') || 0) -
+      (Date.parse(b.firstDiscoveredAt ?? b.createdAt ?? '') || 0) ||
+    String(a.id).localeCompare(String(b.id));
+}
+
+/**
+ * Select exactly one durable research unit from records already loaded by the
+ * current planning step. This helper performs no I/O and never advances a
+ * source cursor. The Workflow envelope owns completed-unit deduplication.
+ */
+export function selectNextResearchWorkUnit({
+  now,
+  heartbeatId,
+  workProfile = 'b',
+  conversations = [],
+  candidates = [],
+  discoveryDue = false,
+  discoverySources = [],
+  discoveryScanId = heartbeatId,
+  rssFeedIds = [],
+  rssFeedDue = false,
+  nextRssFeedId = null,
+  completedWorkUnitKeys = []
+} = {}) {
+  const nowMs = Date.parse(now ?? '');
+  if (!Number.isFinite(nowMs)) throw new TypeError('now must be a valid timestamp');
+  if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
+      heartbeatId.length > 128 || /[^A-Za-z0-9:_-]/u.test(heartbeatId)) {
+    throw new TypeError('heartbeatId must be a stable safe identifier');
+  }
+  if (!['a', 'b', 'all'].includes(workProfile)) {
+    throw new TypeError('workProfile must be a, b or all');
+  }
+  if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
+      !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys)) {
+    throw new TypeError('research work-unit inventory and completed keys must be arrays');
+  }
+  const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
+  const conversation = workProfile === 'a' ? null : conversations
+    .filter(item => recordId(item, 'conversation') &&
+      !['closed', 'muted'].includes(item.status) &&
+      (conversationFollowUpLimitReached(item) ||
+        !item.nextCheckAt || !Number.isFinite(Date.parse(item.nextCheckAt)) ||
+        Date.parse(item.nextCheckAt) <= nowMs))
+    .sort(compareDueConversations)
+    .find(item => !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
+  if (conversation) {
+    return Object.freeze({ kind: 'conversation', recordId: conversation.id });
+  }
+
+  const candidate = candidates
+    .filter(item => recordId(item, 'discussion-candidate') &&
+      item.kind === 'discussion-candidate' &&
+      !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
+      (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
+        Date.parse(item.nextAttemptAt) <= nowMs))
+    .sort(compareCandidates)
+    .find(item => !completed.has(workUnitKey({ kind: 'discussion-candidate', recordId: item.id })));
+  if (candidate) {
+    return Object.freeze({ kind: 'discussion-candidate', recordId: candidate.id });
+  }
+
+  if (discoveryDue === true) {
+    if (typeof discoveryScanId !== 'string' || !discoveryScanId.trim() ||
+        discoveryScanId.length > 128 || /[^A-Za-z0-9:_-]/u.test(discoveryScanId)) {
+      throw new TypeError('discoveryScanId must be a stable safe identifier');
+    }
+    for (const source of discoverySources) {
+      if (!source || typeof source.sourceId !== 'string' || !source.sourceId.trim() ||
+          source.sourceId.length > 80) continue;
+      const unit = { kind: 'discussion-source', recordId: discoveryScanId + ':' + source.sourceId };
+      if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+    }
+    const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + discoveryScanId };
+    if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+  }
+
+  if (rssFeedDue === true && Array.isArray(rssFeedIds) && rssFeedIds.length > 0) {
+    const validFeedIds = rssFeedIds.filter(id =>
+      typeof id === 'string' && id.trim() && id.length <= 80 &&
+      /^[A-Za-z0-9:_-]+$/u.test(id));
+    const cursorIndex = validFeedIds.indexOf(nextRssFeedId);
+    const orderedFeedIds = cursorIndex >= 0
+      ? [...validFeedIds.slice(cursorIndex), ...validFeedIds.slice(0, cursorIndex)]
+      : validFeedIds;
+    for (const feedId of orderedFeedIds) {
+      const unit = { kind: 'rss-feed', recordId: workProfile + ':' + feedId };
+      if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+    }
+  }
+  return null;
+}

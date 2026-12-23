@@ -1,7 +1,9 @@
+import { safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
+
 const POSTHOG_CAPTURE_URL = 'https://eu.i.posthog.com/capture/';
 const EVENT_NAME = 'rusty_heartbeat_summary';
 const DISTINCT_ID = 'rusty-moltbook-agent';
-const PRIVATE_PROPERTY = /(content|body|prompt|text|message|url|actor|author|token|secret|password|email|user|description|reason|hint|detail|notificationId|postId|commentId|parentCommentId|eventId)/iu;
+const PRIVATE_PROPERTY = /(content|body|prompt|text|message|title|headline|summary|excerpt|preview|premise|angle|topic|vocabulary|tag|url|actor|author|agent|profile|name|handle|username|display|identity|publicActivity|publicFeed|recentPost|recentComment|token|secret|password|email|user|description|reason|hint|detail|notificationId|postId|commentId|parentCommentId|eventId)/iu;
 const SAFE_KEY = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 const SAFE_CODE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/u;
 const REPORT_COUNT_KEYS = new Set([
@@ -34,7 +36,10 @@ function optionalCount(value) {
 
 function safeStatus(value) {
   const status = String(value ?? 'unknown');
-  return /^(completed|completed-with-holds|failed|allowance-exhausted|paused|paused-after-error|waiting|preflight-unavailable|in-progress|unknown|available|unavailable|deferred|checked|not-supported)$/u.test(status)
+  if (status === 'complete' || status === 'completed') return 'completed';
+  if (['step-ceiling', 'step-limit', 'incomplete', 'safe-work-pending', 'partial'].includes(status)) return 'completed-with-holds';
+  if (status === 'workflow-started' || status === 'workflow-already-exists') return 'in-progress';
+  return /^(completed-with-holds|failed|allowance-exhausted|paused|paused-after-error|waiting|preflight-unavailable|in-progress|unknown|available|unavailable|deferred|checked|not-supported)$/u.test(status)
     ? status
     : 'unknown';
 }
@@ -52,17 +57,8 @@ function safeCode(value) {
   return typeof value === 'string' && SAFE_CODE.test(value) ? value : null;
 }
 
-function safePublicId(value) {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(value) ? value : null;
-}
-
 function safePublicReadback(value) {
   return ['visible', 'visible-unverified', 'not-visible', 'unavailable'].includes(value) ? value : null;
-}
-
-function safeTimestamp(value) {
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return null;
-  return new Date(Date.parse(value)).toISOString();
 }
 
 function getStepResult(step) {
@@ -101,7 +97,7 @@ function safeOperationalSnapshot(value, depth = 0) {
   if (typeof value !== 'object') return null;
   const entries = Object.entries(value)
     .filter(([key]) => SAFE_KEY.test(key) && !PRIVATE_PROPERTY.test(key) &&
-      !/(?:Id|Ids|_id|_ids)$/u.test(key))
+      !/(?:^id$|ID|IDs|Id|Ids|_id|_ids)$/u.test(key))
     .slice(0, 40)
     .map(([key, item]) => [key, safeOperationalSnapshot(item, depth + 1)])
     .filter(([, item]) => item !== null);
@@ -149,9 +145,6 @@ function safeStepSummary(step, index) {
     public_action_attempted: optionalCount(result?.publicWrites),
     public_action_visible: ['visible', 'visible-unverified'].includes(result?.publicReadback),
     public_readback_status: safePublicReadback(result?.publicReadback),
-    public_comment_id: safePublicId(result?.submittedCommentId ?? result?.publicReadbackEvidence?.remoteId),
-    thread_post_id: safePublicId(result?.job?.payload?.threadId ?? result?.job?.payload?.postId ?? result?.job?.sourceId),
-    submitted_at: safeTimestamp(result?.submittedAt),
     research: research ? {
       discussions_found: optionalCount(research.discussionsFound),
       source_posts: optionalCount(research.discussionSourceDiagnostics?.sourcePostCount),
@@ -233,16 +226,30 @@ function safeHeartbeatId(result, rawSteps, stepResults) {
  */
 export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}) {
   const rawSteps = Array.isArray(result?.steps) ? result.steps : [];
-  const stepResults = rawSteps.map(getStepResult);
+  const workflowStep = result?.workflowResult === true ? [{
+    step: result?.executedSteps ?? result?.envelope?.stepCount ?? null,
+    status: result?.heartbeatStatus ?? result?.status,
+    heartbeatReport: result?.heartbeatReport ?? null,
+    researchProfileAttempted: result?.workProfile ?? null,
+    publicWrites: result?.publicActionWrites ?? result?.publicWrites ?? null,
+    ordinaryCommentsAttempted: result?.ordinaryCommentsAttempted ?? null,
+    ordinaryCommentsSent: result?.ordinaryCommentsSent ?? null,
+    research: result?.researchSummary ?? null,
+    notificationSync: result?.notificationSummary ?? null
+  }] : [];
+  const effectiveSteps = rawSteps.length ? rawSteps : workflowStep;
+  const stepResults = effectiveSteps.map(getStepResult);
   const status = error
     ? 'failed'
     : safeStatus(result?.heartbeatReport?.status ?? result?.heartbeatStatus ?? result?.status);
   const hasProfileEvidence = stepResults.some(step =>
     ['a', 'b'].includes(step?.researchProfileAttempted) || ['a', 'b'].includes(step?.researchProfileCompleted));
   const profileA = hasProfileEvidence ? stepResults.some(step =>
-    step?.researchProfileAttempted === 'a' || step?.researchProfileCompleted === 'a') : null;
+    step?.researchProfileAttempted === 'a' || step?.researchProfileCompleted === 'a')
+    : result?.workProfile === 'a' ? true : result?.workProfile === 'b' ? false : null;
   const profileB = hasProfileEvidence ? stepResults.some(step =>
-    step?.researchProfileAttempted === 'b' || step?.researchProfileCompleted === 'b') : null;
+    step?.researchProfileAttempted === 'b' || step?.researchProfileCompleted === 'b')
+    : result?.workProfile === 'b' ? true : result?.workProfile === 'a' ? false : null;
   const ordinaryCommentsSent = stepResults.length
     ? sumOptional(stepResults.map(step => optionalCount(step?.ordinaryCommentsSent))) : null;
   const ordinaryCommentsAttempted = stepResults.length
@@ -252,15 +259,17 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
   const researchFirstPassAccepted = stepResults.length ? sumOptional(stepResults.map(step =>
     optionalCount(step?.research?.initialCommentsFirstPassAccepted ?? step?.research?.firstPassAccepted))) : null;
   const notificationRepliesCreated = stepResults.length ? sumOptional(stepResults.map(step =>
-    optionalCount(step?.notificationSync?.replyJobsCreated ?? step?.notifications?.replyJobsCreated))) : null;
-  const publicWrites = optionalCount(result?.stepBatch?.publicWrites ?? result?.publicWrites);
+    optionalCount(step?.notificationSync?.replyJobsCreated ?? step?.notifications?.replyJobsCreated)))
+    : optionalCount(result?.notificationReplyJobsCreated ?? (result?.notificationReplyJobId ? 1 : null));
+  const publicWrites = optionalCount(result?.stepBatch?.publicWrites ?? result?.publicWrites ?? result?.publicActionWrites);
   const timestampMs = Number(scheduledTime);
   const timestamp = Number.isFinite(timestampMs) && timestampMs > 0
     ? new Date(timestampMs).toISOString()
     : new Date().toISOString();
   const report = getLatestReport(result, rawSteps, stepResults);
   const reportCounts = safeNumericMap(report?.counts, REPORT_COUNT_KEYS);
-  const latestResearch = [...stepResults].reverse().find(step => step?.research)?.research ?? null;
+  const latestResearch = [...stepResults].reverse().find(step => step?.research)?.research ??
+    (result?.researchSummary && typeof result.researchSummary === 'object' ? result.researchSummary : null);
   const latestNotification = [...stepResults].reverse().find(step =>
     step?.notificationSync || step?.notifications)?.notificationSync ??
     [...stepResults].reverse().find(step => step?.notifications)?.notifications ?? null;
@@ -269,7 +278,8 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
   const freshThreadReadsBudget = latestResearch?.requestBudgets?.freshThreadReads;
   const latestRawStep = rawSteps.at(-1);
   const latestStepResult = stepResults.at(-1);
-  const notification = latestNotification && typeof latestNotification === 'object' ? latestNotification : {};
+  const notification = latestNotification && typeof latestNotification === 'object' ? latestNotification
+    : result?.notificationSummary && typeof result.notificationSummary === 'object' ? result.notificationSummary : {};
   const scheduledPost = report?.counts ? safeOperationalSnapshot({
     models: report.counts.scheduledPostModels,
     qa_failures: report.counts.scheduledPostQaFailures,
@@ -302,7 +312,7 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       scheduled_time_ms: optionalCount(timestampMs),
       observability_event_timestamp_ms: observabilityEventTimestampMs,
       heartbeat_duration_ms: durationMs,
-      step_count: optionalCount(result?.stepBatch?.stepCount ?? (rawSteps.length ? rawSteps.length : null)),
+      step_count: optionalCount(result?.stepBatch?.stepCount ?? result?.envelope?.stepCount ?? result?.executedSteps ?? (rawSteps.length ? rawSteps.length : null)),
       public_writes: publicWrites,
       public_writes_attempted: publicWrites,
       ordinary_comments_sent: ordinaryCommentsSent,
@@ -331,10 +341,10 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       shared_comment_reply_budget: safeOperationalSnapshot(
         latestStepResult?.sharedCommentReplyBudget ?? latestRawStep?.sharedCommentReplyBudget
       ),
-      notification_draft_attempts: optionalCount(notification.draftAttempts),
-      notification_draft_accepted: optionalCount(notification.draftAccepted),
-      notification_draft_failures: optionalCount(notification.draftFailures),
-      notification_pending_work: optionalCount(notification.pendingWorkCount ?? notification.pendingWork),
+      notification_draft_attempts: optionalCount(notification.draftAttempts ?? result?.notificationReplyDraftAttempts),
+      notification_draft_accepted: optionalCount(notification.draftAccepted ?? result?.notificationReplyDraftAccepted),
+      notification_draft_failures: optionalCount(notification.draftFailures ?? result?.notificationReplyDraftFailures),
+      notification_pending_work: optionalCount(notification.pendingWorkCount ?? notification.pendingWork ?? result?.replyWorkPendingCount),
       notification_cursor_advanced: typeof notification.notificationPageCursorAdvanced === 'boolean'
         ? notification.notificationPageCursorAdvanced
         : typeof notification.pageCursorAdvanced === 'boolean' ? notification.pageCursorAdvanced : null,
@@ -354,13 +364,15 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       verification_challenge_failures: optionalCount(reportCounts?.verificationChallengeFailures),
       profile_checks_verified: optionalCount(reportCounts?.profileChecksVerified),
       report_counts: reportCounts,
-      step_summaries: rawSteps.slice(0, 8).map(safeStepSummary),
+      step_summaries: effectiveSteps.slice(0, 8).map(safeStepSummary),
       scheduled_post: scheduledPost,
       daily_activity: safeOperationalSnapshot(report?.dailyActivity),
       resource_usage: safeOperationalSnapshot(report?.resourceUsage),
       profile_check: safeOperationalSnapshot(report?.profileCheck),
       error_codes: allErrorCodes,
       error_code: safeErrorCode(error?.code ?? result?.errorCode ?? rawSteps.at(-1)?.errorCode),
+      source_error_code: safeErrorSourceCodeFromError(error),
+      source_error_frame: safeErrorSourceFrameFromError(error),
       error_category: ['network', 'resource', 'storage', 'runtime', 'unknown'].includes(
         result?.errorCategory ?? rawSteps.at(-1)?.errorCategory
       ) ? (result?.errorCategory ?? rawSteps.at(-1)?.errorCategory) : null
@@ -406,7 +418,9 @@ export function withPostHogHeartbeatReporting(scheduled, reporter) {
     const execution = Promise.resolve().then(() => scheduled(controller, env));
     if (typeof context?.waitUntil === 'function') {
       const telemetry = execution.then(
-        result => reporter({ env, result, scheduledTime: controller?.scheduledTime }),
+        result => (result?.workflowInstanceId || result?.action === 'workflow-started' || result?.action === 'workflow-already-exists')
+        ? false
+        : reporter({ env, result, scheduledTime: controller?.scheduledTime }),
         error => reporter({ env, error, scheduledTime: controller?.scheduledTime })
       ).catch(() => false);
       try {

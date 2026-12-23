@@ -1,12 +1,544 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMoltbookNotificationSynchronizer } from '../../src/platform/moltbook-notification-sync.js';
+import { classifyNotificationInboxPage, commitNotificationInboxPageWorkUnit, commitNotificationPostCommentPageWorkUnit, persistNotificationCommentWorkUnit, persistNotificationInboxItemWorkUnit, processNotificationCommentWorkUnit, readNotificationInboxPageWorkUnit, readNotificationPostWorkUnit, selectNotificationCommentWorkUnit, selectNotificationPostCommentWorkUnit, planNotificationPostQueueWorkUnit, selectNotificationPostWorkUnit } from '../../src/platform/moltbook-notification-sync.js';
 import { createJob } from '../../src/domain/jobs.js';
+
+test('notification post queue prioritises home activity and interleaves durable retries', () => {
+  const result = planNotificationPostQueueWorkUnit({
+    now: '2026-12-21T22:45:00.000Z',
+    limit: 3,
+    lastPostId: 'post-old',
+    homeActivityRows: [{
+      postId: 'post-home', newNotificationCount: 2, latestAt: '2026-12-21T22:40:00.000Z'
+    }],
+    pendingNotifications: [
+      { postId: 'post-old', commentId: 'comment-old', eventType: 'comment_reply', receivedAt: '2026-12-21T22:40:00.000Z' },
+      { postId: 'post-new', commentId: 'comment-new', eventType: 'comment_reply', receivedAt: '2026-12-21T22:41:00.000Z' }
+    ],
+    retryStates: [{ postId: 'post-retry', cursor: 'cursor-2', processedCommentIds: ['comment-done'], retry: true }],
+    currentPagePostIds: ['post-old', 'post-new']
+  });
+  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-new', 'post-retry']);
+  assert.equal(result.posts[0].homeReportedCount, 2);
+  assert.equal(result.posts[0].isPrioritizedRetry, true);
+  assert.equal(result.posts[1].isPrioritizedRetry, false);
+  assert.equal(result.posts[2].isPrioritizedRetry, true);
+  assert.deepEqual(result.posts[1].postNotifiedCommentIds, ['comment-new']);
+  assert.equal(result.posts[2].pageCursor, 'cursor-2');
+  assert.deepEqual(result.posts[2].processedCommentIds, ['comment-done']);
+  assert.equal(result.hasMore, true);
+  assert.equal(result.nextScanCursor, 'post-new',
+    'the forward scan cursor must advance only to the last non-prioritised post');
+});
+
+test('post queue does not guess a missing scan cursor after a repository read failure', async () => {
+  const repository = makeRepository();
+  repository.getNotificationScanCursor = async () => {
+    throw new Error('temporary scan cursor read failure');
+  };
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.selectPostQueueWorkUnit({
+    checkedAt: '2026-12-21T22:45:00.000Z',
+    homeActivityRows: [{ postId: 'home-post', newNotificationCount: 1, latestAt: '2026-12-21T22:42:00.000Z' }]
+  });
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.reason, 'notification-scan-cursor-read-failed');
+  assert.deepEqual(result.posts, []);
+  assert.equal(result.nextScanCursor, null);
+});
+
+test('synchronizer post selection derives a bounded queue from saved notifications and retry markers', async () => {
+  const repository = makeRepository();
+  await repository.saveNotification({
+    id: 'saved-notification-1',
+    postId: 'post-saved',
+    commentId: 'comment-saved',
+    eventType: 'comment_reply',
+    authorName: 'Ada',
+    content: 'A saved public comment needs a reply',
+    parentCommentId: 'parent-saved',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  await repository.setNotificationCommentPageState('post-retry', {
+    cursor: 'cursor-next', processedCommentIds: ['comment-previous'], retry: true
+  });
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' },
+    maxPosts: 3
+  });
+  const result = await synchronizer.selectPostQueueWorkUnit({
+    checkedAt: '2026-12-21T22:45:00.000Z',
+    homeActivityRows: [{
+      postId: 'post-home',
+      newNotificationCount: 1,
+      latestAt: '2026-12-21T22:42:00.000Z'
+    }],
+    limit: 3
+  });
+  assert.equal(result.status, 'available');
+  assert.deepEqual(result.posts.map(item => item.postId), ['post-home', 'post-saved', 'post-retry']);
+  const savedPost = result.posts.find(item => item.postId === 'post-saved');
+  assert.deepEqual(savedPost.postNotifiedCommentIds, ['comment-saved']);
+  assert.deepEqual(savedPost.pendingNotifications, [{
+    commentId: 'comment-saved',
+    authorName: 'Ada',
+    content: 'A saved public comment needs a reply',
+    receivedAt: '2026-12-21T22:40:00.000Z',
+    parentCommentId: 'parent-saved',
+    eventType: 'comment_reply'
+  }]);
+  assert.equal(savedPost.pendingNotificationCount, 1);
+  assert.equal(savedPost.pendingNotificationsTruncated, false);
+  assert.equal(result.posts.find(item => item.postId === 'post-retry').pageCursor, 'cursor-next');
+});
+
+test('one saved public-comment reply work unit reserves its attempt, queues once and is replay-safe', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-notification:comment-work-unit';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-work-unit',
+    commentId: 'comment-work-unit',
+    parentCommentId: 'parent-work-unit',
+    authorName: 'Ada',
+    content: 'What is your take on the point?',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  let drafts = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => {
+      drafts += 1;
+      return {
+        text: 'The useful answer is to check the actual evidence before deciding.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai',
+          model: '@cf/zai-org/glm-4.7-flash',
+          neurons: 12,
+          reservationId: 'notification-work-unit-reservation',
+          usageVerified: true
+        }
+      };
+    },
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+
+  const result = await synchronizer.draftReplyWorkUnit({
+    notificationId,
+    checkedAt: '2026-12-21T22:45:00.000Z'
+  });
+  assert.equal(result.status, 'queued');
+  assert.equal(result.draftAttempts, 1);
+  assert.equal(result.draftAccepted, 1);
+  assert.equal(drafts, 1);
+  assert.equal(repository.jobs.size, 1);
+  const job = [...repository.jobs.values()][0];
+  assert.equal(job.state, 'queued');
+  assert.equal(job.payload.text, 'The useful answer is to check the actual evidence before deciding.');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, job.id);
+
+  const replay = await synchronizer.draftReplyWorkUnit({
+    notificationId,
+    checkedAt: '2026-12-21T22:45:01.000Z'
+  });
+  assert.equal(replay.status, 'already-handled');
+  assert.equal(drafts, 1, 'a saved queued reply must never be drafted again');
+  assert.equal(repository.jobs.size, 1);
+});
+
+test('one saved notification reply work unit never drafts inbox or private-message event records', async () => {
+  const repository = makeRepository();
+  const notificationId = 'moltbook-inbox-notification:private';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-inbox-event',
+    eventType: 'private_message',
+    postId: 'post-private',
+    commentId: 'comment-private',
+    authorName: 'Ada',
+    content: 'This content must not enter public reply drafting.',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  let drafts = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => { drafts += 1; throw new Error('must not draft'); },
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.draftReplyWorkUnit({
+    notificationId,
+    checkedAt: '2026-12-21T22:45:00.000Z'
+  });
+  assert.equal(result.status, 'not-supported');
+  assert.equal(drafts, 0);
+  assert.equal(repository.jobs.size, 0);
+});
+
+test('reply selection skips self-authored and malformed public comment records', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-21T22:45:00.000Z';
+  const validId = 'moltbook-notification:valid-reply';
+  await repository.saveNotification({
+    id: 'moltbook-notification:self-reply',
+    source: 'moltbook-post-comment',
+    postId: 'post-self',
+    commentId: 'comment-self',
+    authorName: 'Rusty',
+    content: 'A self-authored comment must not receive a reply.',
+    receivedAt: '2026-12-21T22:40:00.000Z'
+  });
+  await repository.saveNotification({
+    id: 'moltbook-notification:bad\u0000id',
+    source: 'moltbook-post-comment',
+    postId: 'post-malformed',
+    commentId: 'comment-malformed',
+    authorName: 'Ada',
+    content: 'A malformed record must not block later valid comments.',
+    receivedAt: '2026-12-21T22:41:00.000Z'
+  });
+  await repository.saveNotification({
+    id: validId,
+    source: 'moltbook-post-comment',
+    postId: 'post-valid',
+    commentId: 'comment-valid',
+    authorName: 'Ada',
+    content: 'A valid public comment with a real question.',
+    receivedAt: '2026-12-21T22:42:00.000Z'
+  });
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const selected = await synchronizer.selectReplyWorkUnit({ checkedAt });
+  assert.equal(selected.status, 'available');
+  assert.equal(selected.notificationId, validId);
+  assert.equal(selected.selectedCount, 1);
+  assert.equal(JSON.stringify(selected).includes('A valid public comment'), false);
+});
+
+test('notification reply acknowledgement selection requires native rendered green Verified evidence', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-22T00:25:00.000Z';
+  const notificationId = 'moltbook-notification:native-rendered-proof';
+  const replyJobId = 'notification-reply:native-rendered-proof';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-native-rendered-proof',
+    commentId: 'comment-native-rendered-proof',
+    authorName: 'Ada',
+    content: 'Private draft context must not leave the synchronizer.',
+    receivedAt: '2026-12-22T00:10:00.000Z'
+  });
+  await repository.saveJob({
+    id: replyJobId,
+    kind: 'notification-reply',
+    state: 'completed',
+    payload: {
+      notificationId,
+      postId: 'post-native-rendered-proof',
+      parentCommentId: 'comment-native-rendered-proof'
+    }
+  });
+  await repository.linkNotificationReplyJob(notificationId, replyJobId);
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const baseEvidence = {
+    available: true,
+    visible: true,
+    threadListed: true,
+    verificationStatus: 'verified',
+    remoteId: 'reply-native-rendered-proof',
+    readbackAt: checkedAt
+  };
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      readbackSource: 'anonymous-public-thread-comments'
+    }
+  });
+  assert.deepEqual(
+    await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt }),
+    { status: 'empty' },
+    'API verification alone is not enough without the rendered green badge'
+  );
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'reply-native-rendered-proof', found: true, verified: true
+      }
+    }
+  });
+  const selected = await synchronizer.selectReplyAcknowledgementWorkUnit({ checkedAt });
+  assert.deepEqual(selected, {
+    status: 'available',
+    notificationId,
+    replyJobId,
+    renderedReadbackEvidence: {
+      ...baseEvidence,
+      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'reply-native-rendered-proof', found: true, verified: true
+      }
+    }
+  });
+  assert.equal(JSON.stringify(selected).includes('Private draft context'), false);
+});
+
+test('notification reply acknowledgement requires native rendered green Verified proof and is replay-safe', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-22T00:20:00.000Z';
+  const notificationId = 'moltbook-notification:verified-ack';
+  const replyJobId = 'notification-reply:verified-ack';
+  await repository.saveNotification({
+    id: notificationId,
+    source: 'moltbook-post-comment',
+    postId: 'post-verified-ack',
+    commentId: 'comment-verified-ack',
+    authorName: 'Ada',
+    content: 'A public comment that must not be returned by acknowledgement.',
+    receivedAt: '2026-12-22T00:10:00.000Z'
+  });
+  await repository.saveJob({
+    id: replyJobId,
+    kind: 'notification-reply',
+    state: 'completed',
+    payload: { notificationId, postId: 'post-verified-ack', parentCommentId: 'comment-verified-ack' }
+  });
+  await repository.linkNotificationReplyJob(notificationId, replyJobId);
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const baseEvidence = {
+    available: true,
+    visible: true,
+    threadListed: true,
+    remoteId: 'reply-verified-ack',
+    readbackAt: checkedAt
+  };
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'uncertain' },
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'pending',
+      readbackSource: 'anonymous-public-thread-comments'
+    }
+  });
+  const unverified = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(unverified.status, 'held');
+  assert.equal(unverified.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'verified',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'reply-verified-ack', found: true, verified: false
+      }
+    }
+  });
+  const missingGreenBadge = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(missingGreenBadge.status, 'held');
+  assert.equal(missingGreenBadge.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'verified',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'different-comment-id',
+        found: true, verified: true
+      }
+    }
+  });
+  const mismatchedBadgeId = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(mismatchedBadgeId.status, 'held');
+  assert.equal(mismatchedBadgeId.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'verified',
+      readbackSource: 'public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'reply-verified-ack', found: true, verified: true
+      }
+    }
+  });
+  const acknowledged = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(acknowledged.status, 'acknowledged');
+  assert.equal(acknowledged.notificationId, notificationId);
+  assert.equal(acknowledged.replyJobId, replyJobId);
+  assert.equal(acknowledged.acknowledgedAt, checkedAt);
+  assert.equal(JSON.stringify(acknowledged).includes('A public comment'), false);
+  const replay = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(replay.status, 'already-acknowledged');
+});
+
+test('post queue scan cursor commit reports an unconfirmed repository write as failure', async () => {
+  const repository = makeRepository();
+  repository.setNotificationScanCursor = async () => false;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.commitPostQueueWorkUnit({
+    nextScanCursor: 'post-queue-1'
+  });
+  assert.equal(result.status, 'failed');
+  assert.equal(result.committed, false);
+  assert.equal(result.reason, 'notification-scan-cursor-not-confirmed');
+});
+
+test('home activity work unit uses the separate reader and returns compact post activity', async () => {
+  let homeReads = 0;
+  const repository = makeRepository();
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    homeReadClient: {
+      getBudgetSnapshot() { return { remaining: 1 }; },
+      async getHome() {
+        homeReads += 1;
+        return { activity_on_your_posts: [
+          { post_id: 'post-home-1', new_notification_count: 2, latest_at: '2026-12-21T22:40:00.000Z' },
+          { post_id: 'post-home-2', new_notification_count: 0, latest_at: '2026-12-21T22:39:00.000Z' }
+        ] };
+      }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.readHomeActivityWorkUnit();
+  assert.equal(result.status, 'available');
+  assert.deepEqual(result.rows, [{
+    postId: 'post-home-1',
+    newNotificationCount: 2,
+    latestAt: '2026-12-21T22:40:00.000Z'
+  }]);
+  assert.equal(homeReads, 1);
+});
+
+test('home activity work unit defers before transport when its protected read lane is exhausted', async () => {
+  let homeReads = 0;
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    homeReadClient: {
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      async getHome() { homeReads += 1; throw new Error('must-not-fetch'); }
+    },
+    repository: makeRepository(),
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:45:00.000Z' }
+  });
+  const result = await synchronizer.readHomeActivityWorkUnit();
+  assert.equal(result.status, 'deferred');
+  assert.deepEqual(result.rows, []);
+  assert.equal(homeReads, 0);
+});
 
 function makeRepository() {
   const notifications = new Map();
   let notificationDraftPacing = null;
   const jobs = new Map();
+  const publicOutcomes = new Map();
   let pageCursor = null;
   let scanCursor = null;
   const commentPageStates = new Map();
@@ -74,6 +606,29 @@ function makeRepository() {
     async listPendingNotifications(limit = 500) {
       return [...notifications.values()].filter(item => !item.acknowledgedAt && !item.expiredAt && !item.retiredAt).slice(0, limit).map(item => structuredClone(item));
     },
+    async listPendingNotificationsWithJobs(limit = 500) {
+      return [...notifications.values()]
+        .filter(item => !item.acknowledgedAt && !item.expiredAt && !item.retiredAt)
+        .slice(0, limit)
+        .map(item => ({
+          ...structuredClone(item),
+          linkedReplyJob: structuredClone(jobs.get(item.replyJobId) ?? null)
+        }));
+    },
+    async listPublicActionStatesForJobs(jobIds) {
+      return jobIds.map(jobId => {
+        const job = jobs.get(jobId);
+        return job ? {
+          jobId,
+          intent: {
+            id: 'public-action-intent:' + jobId,
+            kind: job.kind,
+            payload: structuredClone(job.payload ?? {})
+          },
+          outcome: structuredClone(publicOutcomes.get(jobId) ?? null)
+        } : null;
+      }).filter(Boolean);
+    },
     async listOpenJobs(limit = 500) {
       return [...jobs.values()].filter(item => ['queued', 'deferred'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
     },
@@ -81,6 +636,19 @@ function makeRepository() {
       return [...jobs.values()].filter(item => ['queued', 'deferred', 'running', 'held'].includes(item.state)).slice(0, limit).map(item => structuredClone(item));
     },
     async getJob(id) { return structuredClone(jobs.get(id) ?? null); },
+    async getPublicOutcome(id) { return structuredClone(publicOutcomes.get(id) ?? null); },
+    async setPublicOutcome(id, value) { publicOutcomes.set(id, structuredClone(value)); return true; },
+    async acknowledgeNotification(notificationId, replyJobId, at) {
+      const current = notifications.get(notificationId);
+      if (!current) throw new Error('notification not found');
+      if (current.acknowledgedAt) {
+        if (current.replyJobId === replyJobId) return structuredClone(current);
+        throw new Error('notification already acknowledged by a different reply');
+      }
+      const updated = { ...current, acknowledgedAt: at, replyJobId, state: 'acknowledged' };
+      notifications.set(notificationId, updated);
+      return structuredClone(updated);
+    },
     async updateJob(item) { jobs.set(item.id, structuredClone(item)); return true; },
     async linkNotificationReplyJob(notificationId, replyJobId) {
       const current = notifications.get(notificationId);
@@ -155,7 +723,7 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
   const first = await sync.sync();
   assert.equal(first.postsChecked, 0);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-one'), {
-    cursor: null, processedCommentIds: [], retry: true
+    cursor: null, processedCommentIds: [], retry: true, readFailed: true
   });
   assert.equal(cursor, 'post-one');
   assert.deepEqual(writes, ['retry-marker', 'scan-cursor']);
@@ -421,7 +989,7 @@ test('real inbox-shaped data becomes durable notifications and reply jobs with s
     async draftReply({ untrustedCommentText }) {
       draftCount += 1;
       assert.equal(untrustedCommentText, 'What do you reckon, mate?');
-      return { text: 'I reckon the kettle is always the real boss.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+      return { text: 'I reckon the kettle is always the real boss.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/zai-org/glm-4.7-flash', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
     }
   });
 
@@ -1804,7 +2372,8 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
     cursor: 'comments-page-2',
-    processedCommentIds: ['comment-home-3', 'comment-home-2']
+    processedCommentIds: ['comment-home-3', 'comment-home-2'],
+    readFailed: false
   });
 
   now = '2026-12-07T12:35:00.000Z';
@@ -1812,7 +2381,7 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(second.postsChecked, 1);
   assert.equal(second.commentsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
-  assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), { cursor: null, processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'], retry: false });
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), { cursor: null, processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'], retry: false, readFailed: false });
   assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-07T13:05:00.000Z';
@@ -1820,6 +2389,76 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(third.replyJobsCreated, 1);
   assert.equal(repository.jobs.size, 3);
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
+});
+
+test('one-comment notification work units checkpoint each comment without advancing its source page early', async () => {
+  const repository = makeRepository();
+  const requests = [];
+  let now = '2026-12-07T12:05:00.000Z';
+  const comment = (id, minute) => ({
+    id, content: 'A useful point worth answering properly, mate.',
+    author: { name: 'Agent' + id }, created_at: '2026-12-07T12:' + minute + ':00.000Z'
+  });
+  const createSync = () => createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', maxPosts: 1, maxCommentsPerPost: 2,
+    maxNotificationItemsPerPost: 1,
+    clock: { now: () => now },
+    readClient: {
+      async getHome() {
+        return { data: { activity_on_your_posts: [
+          { post_id: 'post-comment-units', new_notification_count: 3, latest_at: '2026-12-07T12:04:00.000Z' }
+        ] } };
+      },
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-comment-units', comment_id: 'unit-comment-1' }] };
+      },
+      async getPostComments(_id, { cursor } = {}) {
+        requests.push(cursor ?? null);
+        if (!cursor) {
+          return {
+            comments: [comment('unit-comment-3', '04'), comment('unit-comment-2', '03')],
+            has_more: true, next_cursor: 'unit-comments-page-2'
+          };
+        }
+        return { comments: [comment('unit-comment-1', '02')], has_more: false };
+      }
+    },
+    async draftReply() {
+      return { text: 'That is a fair point, mate; I had not considered it properly.',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+          neurons: 10, reservationId: 'comment-unit-test', usageVerified: true } };
+    }
+  });
+
+  // Recreate the synchronizer after every unit to model a fresh Workflow isolate.
+  let sync = createSync();
+  const first = await sync.sync();
+  assert.equal(first.replyJobsCreated, 1);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
+    cursor: null, processedCommentIds: ['unit-comment-3'], retry: true, readFailed: false
+  });
+
+  now = '2026-12-07T12:35:00.000Z';
+  sync = createSync();
+  const second = await sync.sync();
+  assert.equal(second.replyJobsCreated, 1);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
+    cursor: 'unit-comments-page-2',
+    processedCommentIds: ['unit-comment-3', 'unit-comment-2'],
+    readFailed: false
+  });
+
+  now = '2026-12-07T13:05:00.000Z';
+  sync = createSync();
+  const third = await sync.sync();
+  assert.equal(third.replyJobsCreated, 1);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
+    cursor: null,
+    processedCommentIds: ['unit-comment-3', 'unit-comment-2', 'unit-comment-1'],
+    retry: false,
+    readFailed: false
+  });
+  assert.deepEqual(requests, [null, null, 'unit-comments-page-2']);
 });
 
 test('expired home activity clears stale comment-page retries without pinning the current inbox page', async () => {
@@ -3603,4 +4242,1277 @@ test('/home success with a forbidden detailed inbox preserves all three pending 
   assert.equal(draftCalls, 0);
   assert.deepEqual(originalJobs.map(job => repository.jobs.get(job.id)), originalJobs,
     'all three pending jobs retain their exact state and identity');
+});
+
+
+test('one-post comment selector prioritises explicit notifications and restores saved pending comments', () => {
+  const comments = [
+    { id: 'already-done', content: 'Old', author: { name: 'Bea' }, created_at: '2026-12-21T20:00:00.000Z' },
+    { id: 'notified', content: 'Mentioned Rusty', author: { name: 'Ada' }, created_at: '2026-12-21T20:10:00.000Z' },
+    { id: 'home-one', content: 'A new reply', author: { name: 'Cal' }, created_at: '2026-12-21T20:20:00.000Z' },
+    { id: 'deleted', content: 'Gone', author: { name: 'Dee' }, is_deleted: true, created_at: '2026-12-21T20:25:00.000Z' },
+    { id: 'self', content: 'Rusty wrote this', author: { name: 'rustybollocks' }, created_at: '2026-12-21T20:26:00.000Z' },
+    { id: 'too-late', content: 'After the home snapshot', author: { name: 'Eve' }, created_at: '2026-12-21T21:00:00.000Z' }
+  ];
+  const pending = [{
+    commentId: 'already-done',
+    authorName: 'Bea',
+    content: 'Saved reply still held',
+    receivedAt: '2026-12-21T20:00:00.000Z'
+  }];
+  const first = selectNotificationPostCommentWorkUnit({
+    comments,
+    postNotifiedCommentIds: new Set(['notified']),
+    processedCommentIds: new Set(['already-done']),
+    homeReportedCount: 2,
+    pendingNotifications: pending,
+    agentName: 'rustybollocks',
+    homeLatestAt: '2026-12-21T20:30:00.000Z',
+    limit: 1
+  });
+  assert.deepEqual(first.items.map(item => item.id), ['notified']);
+  assert.equal(first.hasMore, true);
+  assert.deepEqual(first.deletedCommentIds, ['deleted']);
+  const next = selectNotificationPostCommentWorkUnit({
+    comments,
+    postNotifiedCommentIds: new Set(['notified']),
+    processedCommentIds: new Set(['already-done', 'notified']),
+    homeReportedCount: 2,
+    pendingNotifications: pending,
+    agentName: 'rustybollocks',
+    homeLatestAt: '2026-12-21T20:30:00.000Z',
+    limit: 1
+  });
+  assert.deepEqual(next.items.map(item => item.id), ['already-done']);
+  assert.equal(next.items[0].resumePending, true,
+    'a saved held notification remains due even when its source comment was scanned');
+});
+
+test('one-post comment selector fills /home counts without selecting deleted, self or post-snapshot comments', () => {
+  const comments = [
+    { id: 'processed', content: 'Already checked', author: { name: 'Ada' }, created_at: '2026-12-21T20:00:00.000Z' },
+    { id: 'new-one', content: 'First new reply', author: { name: 'Bea' }, created_at: '2026-12-21T20:10:00.000Z' },
+    { id: 'new-two', content: 'Second new reply', author: { name: 'Cal' }, created_at: '2026-12-21T20:20:00.000Z' },
+    { id: 'deleted', content: 'Deleted', author: { name: 'Dee' }, is_deleted: true, created_at: '2026-12-21T20:22:00.000Z' },
+    { id: 'self', content: 'Own comment', author: { name: 'rustybollocks' }, created_at: '2026-12-21T20:23:00.000Z' },
+    { id: 'late', content: 'Not in this home snapshot', author: { name: 'Eve' }, created_at: '2026-12-21T21:00:00.000Z' }
+  ];
+  const result = selectNotificationPostCommentWorkUnit({
+    comments,
+    processedCommentIds: ['processed'],
+    homeReportedCount: 2,
+    agentName: 'rustybollocks',
+    homeLatestAt: '2026-12-21T20:30:00.000Z',
+    limit: 2
+  });
+  assert.deepEqual(result.items.map(item => item.id), ['new-one']);
+  assert.equal(result.hasMore, false);
+  assert.equal(result.remainingCount, 0);
+  assert.deepEqual(result.deletedCommentIds, ['deleted']);
+  assert.equal(result.flattenedComments.length, 6);
+  assert.throws(() => selectNotificationPostCommentWorkUnit({ comments: [], agentName: 'rustybollocks', homeReportedCount: -1 }), /home notification count/u);
+});
+
+test('one-comment notification persistence is deterministic and independent of reply drafting', async () => {
+  const repository = makeRepository();
+  const comment = {
+    id: 'comment_123',
+    content: 'A useful public reply',
+    author: { id: 'agent-7', name: 'Ada' },
+    parent_id: 'parent-1',
+    created_at: '2026-12-21T21:00:00.000Z'
+  };
+  const first = await persistNotificationCommentWorkUnit({
+    repository,
+    postId: 'post_123',
+    comment,
+    agentName: 'rustybollocks',
+    parentAuthor: 'rustybollocks',
+    eventType: 'reply'
+  });
+  assert.equal(first.notificationId, 'moltbook-notification:comment_123');
+  assert.equal(first.category, 'reply-to-rusty-comment');
+  assert.equal(first.notification.postId, 'post_123');
+  assert.equal(first.notification.parentCommentId, 'parent-1');
+  assert.equal(first.notification.content, 'A useful public reply');
+  const second = await persistNotificationCommentWorkUnit({
+    repository,
+    postId: 'post_123',
+    comment,
+    agentName: 'rustybollocks',
+    parentAuthor: 'rustybollocks',
+    eventType: 'reply'
+  });
+  assert.deepEqual(second.notification, first.notification);
+  assert.equal(repository.notifications.size, 1, 'replaying the same comment cannot create another notification');
+});
+
+test('one-comment Workflow unit resumes from a durable checkpoint in a fresh runtime without advancing the page cursor', async () => {
+  const repository = makeRepository();
+  const comments = [
+    { id: 'comment-resume-1', content: 'First public reply', author: { name: 'Ada' }, created_at: '2026-12-21T21:00:00.000Z' },
+    { id: 'comment-resume-2', content: 'Second public reply', author: { name: 'Bea' }, created_at: '2026-12-21T21:01:00.000Z' }
+  ];
+  const readClient = {
+    getBudgetSnapshot() { return { remaining: 4 }; },
+    async getPostComments(postId, options) {
+      assert.equal(postId, 'post-resume');
+      assert.deepEqual(options, { sort: 'new', limit: 20, cursor: 'page-cursor-1' });
+      return { comments, pagination: { has_more: true, next_cursor: 'page-cursor-2' } };
+    }
+  };
+  const first = await processNotificationCommentWorkUnit({
+    readClient, repository, postId: 'post-resume', cursor: 'page-cursor-1',
+    limit: 20, agentName: 'rustybollocks', homeReportedCount: 2
+  });
+  assert.equal(first.status, 'processed', JSON.stringify(first.read));
+  assert.equal(first.processed.commentId, 'comment-resume-1');
+  assert.deepEqual(first.checkpoint.processedCommentIds, ['comment-resume-1']);
+  assert.equal(first.checkpoint.cursor, 'page-cursor-1');
+  assert.equal(first.pageCursorAdvanced, false);
+  assert.equal(first.nextCursor, 'page-cursor-2');
+
+  // A new isolate receives no in-memory selection state, only the repository.
+  const second = await processNotificationCommentWorkUnit({
+    readClient, repository, postId: 'post-resume', limit: 20,
+    agentName: 'rustybollocks', homeReportedCount: 2
+  });
+  assert.equal(second.status, 'processed');
+  assert.equal(second.processed.commentId, 'comment-resume-2');
+  assert.deepEqual(second.checkpoint.processedCommentIds, ['comment-resume-1', 'comment-resume-2']);
+  assert.equal(second.checkpoint.cursor, 'page-cursor-1');
+  assert.equal(second.pageCursorAdvanced, false);
+  assert.equal(repository.notifications.size, 2);
+  assert.equal(repository.jobs.size, 0, 'the isolated comment unit does not create or duplicate reply jobs');
+});
+
+test('one-comment unit preserves the saved notification event type when rebuilding a pending comment', async () => {
+  const repository = makeRepository();
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    postId: 'post-saved-event-type',
+    agentName: 'rustybollocks',
+    postNotifiedCommentIds: ['comment-saved-event-type'],
+    pendingNotifications: [{
+      commentId: 'comment-saved-event-type',
+      authorName: 'Ada',
+      content: 'A saved mention that is not in the live page',
+      receivedAt: '2026-12-21T21:05:00.000Z',
+      parentCommentId: null,
+      eventType: 'mention'
+    }],
+    eventType: 'comment_reply'
+  });
+  assert.equal(result.status, 'processed');
+  assert.equal(result.processed.eventType, 'mention');
+  assert.equal(result.processed.notification.eventType, 'mention');
+});
+
+test('failed notification persistence leaves the saved per-post cursor and processed IDs unchanged', async () => {
+  const repository = makeRepository();
+  const originalState = {
+    cursor: 'comment-page-still-open',
+    processedCommentIds: ['already-done'],
+    retry: true
+  };
+  await repository.setNotificationCommentPageState('post-save-failure', originalState);
+  repository.saveNotification = async () => { throw new Error('durable notification save failed'); };
+  const input = {
+    readClient: {
+      async getPostComments() {
+        return { comments: [
+          { id: 'comment-save-failure', content: 'Do not advance past me', author: { name: 'Eli' }, created_at: '2026-12-21T21:20:00.000Z' }
+        ] };
+      }
+    },
+    repository,
+    postId: 'post-save-failure',
+    agentName: 'rustybollocks',
+    postNotifiedCommentIds: ['comment-save-failure'],
+    homeReportedCount: 2
+  };
+  await assert.rejects(processNotificationCommentWorkUnit(input), /durable notification save failed/u);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-save-failure'), originalState);
+  assert.equal(await repository.getNotificationScanCursor(), null);
+  assert.equal(await repository.getNotificationPageCursor(), null);
+  assert.equal(repository.notifications.size, 0);
+});
+
+test('comment-page cursor commit waits for all comments and advances only after the last durable marker', async () => {
+  const repository = makeRepository();
+  const comments = [
+    { id: 'commit-page-comment-1', content: 'First item', author: { name: 'Ada' }, created_at: '2026-12-21T21:30:00.000Z' },
+    { id: 'commit-page-comment-2', content: 'Second item', author: { name: 'Bea' }, created_at: '2026-12-21T21:31:00.000Z' }
+  ];
+  const readClient = {
+    async getPostComments() {
+      return { comments, pagination: { has_more: true, next_cursor: 'commit-page-next' } };
+    }
+  };
+  const input = {
+    readClient, repository, postId: 'post-cursor-commit',
+    cursor: 'commit-page-current', limit: 20,
+    agentName: 'rustybollocks', homeReportedCount: 2
+  };
+  const first = await processNotificationCommentWorkUnit(input);
+  assert.equal(first.status, 'processed');
+  assert.equal(first.checkpoint.hasMoreSelected, true);
+  const blocked = await commitNotificationPostCommentPageWorkUnit({
+    repository, postId: 'post-cursor-commit', expectedCursor: 'commit-page-current'
+  });
+  assert.equal(blocked.status, 'pending-comments');
+  assert.equal(blocked.committed, false);
+  assert.equal((await repository.getNotificationCommentPageState('post-cursor-commit')).cursor, 'commit-page-current');
+
+  const second = await processNotificationCommentWorkUnit({
+    readClient, repository, postId: 'post-cursor-commit',
+    agentName: 'rustybollocks', homeReportedCount: 2
+  });
+  assert.equal(second.status, 'processed');
+  assert.equal(second.checkpoint.hasMoreSelected, false);
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository, postId: 'post-cursor-commit', expectedCursor: 'commit-page-current'
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.cursor, 'commit-page-next');
+  const saved = await repository.getNotificationCommentPageState('post-cursor-commit');
+  assert.equal(saved.cursor, 'commit-page-next');
+  assert.deepEqual(saved.processedCommentIds, ['commit-page-comment-1', 'commit-page-comment-2']);
+  assert.deepEqual(saved.pendingCommentIds, []);
+  assert.equal(saved.retry, true);
+});
+
+test('comment-page cursor commit refuses a stale expected cursor without changing saved state', async () => {
+  const repository = makeRepository();
+  const state = {
+    cursor: 'current-page', limit: 20, processedCommentIds: ['done'],
+    pendingCommentIds: ['done'], nextCursor: 'next-page',
+    hasMoreSelected: false, hasMorePages: true, retry: true
+  };
+  await repository.setNotificationCommentPageState('post-stale-commit', state);
+  const result = await commitNotificationPostCommentPageWorkUnit({
+    repository, postId: 'post-stale-commit', expectedCursor: 'older-page'
+  });
+  assert.equal(result.status, 'stale-checkpoint');
+  assert.equal(result.committed, false);
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-stale-commit'), state);
+});
+
+test('comment notification replay recovers after the durable completion marker fails', async () => {
+  const repository = makeRepository();
+  const originalSet = repository.setNotificationCommentPageState.bind(repository);
+  let failOnce = true;
+  repository.setNotificationCommentPageState = async (postId, state) => {
+    if (failOnce) { failOnce = false; return false; }
+    return originalSet(postId, state);
+  };
+  const readClient = {
+    async getPostComments() {
+      return { comments: [
+        { id: 'comment-marker-retry', content: 'A retryable public reply', author: { name: 'Cal' }, created_at: '2026-12-21T21:10:00.000Z' }
+      ] };
+    }
+  };
+  const input = {
+    readClient, repository, postId: 'post-marker-retry',
+    cursor: 'same-page-cursor', agentName: 'rustybollocks', homeReportedCount: 1
+  };
+  await assert.rejects(processNotificationCommentWorkUnit(input), /checkpoint-not-confirmed/u);
+  assert.equal(repository.notifications.size, 1);
+  const replay = await processNotificationCommentWorkUnit(input);
+  assert.equal(replay.status, 'processed');
+  assert.equal(replay.processed.notificationId, 'moltbook-notification:comment-marker-retry');
+  assert.equal(repository.notifications.size, 1, 'deterministic notification ID prevents duplicate persistence');
+  assert.deepEqual(replay.checkpoint.processedCommentIds, ['comment-marker-retry']);
+});
+
+test('synchronizer exposes one-comment persistence without invoking the reply writer', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => { draftCalls += 1; return { accepted: false }; },
+    clock: { now: () => '2026-12-21T22:00:00.000Z' }
+  });
+  const result = await sync.persistCommentWorkUnit({
+    postId: 'post_123',
+    comment: {
+      id: 'comment_456',
+      content: 'Another public comment',
+      author: { name: 'Bea' },
+      created_at: '2026-12-21T21:30:00.000Z'
+    }
+  });
+  assert.equal(result.notificationId, 'moltbook-notification:comment_456');
+  assert.equal(result.category, 'reply-to-rusty-post');
+  assert.equal(draftCalls, 0);
+});
+
+test('synchronizer exposes the durable one-comment Workflow operation', async () => {
+  const repository = makeRepository();
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() {
+        return { comments: [
+          { id: 'comment-facade-unit', content: 'A public comment', author: { name: 'Dara' }, created_at: '2026-12-21T21:15:00.000Z' }
+        ] };
+      }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => { throw new Error('comment work unit must not draft'); },
+    clock: { now: () => '2026-12-21T22:00:00.000Z' }
+  });
+  const result = await sync.processCommentWorkUnit({
+    postId: 'post-facade-unit', homeReportedCount: 1
+  });
+  assert.equal(result.status, 'processed');
+  assert.equal(result.processed.commentId, 'comment-facade-unit');
+  assert.deepEqual(result.checkpoint.processedCommentIds, ['comment-facade-unit']);
+  assert.equal(result.pageCursorAdvanced, false);
+});
+
+test('failed comment reads persist a retry marker and preserve the existing comment cursor', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('post-read-failed', {
+    cursor: 'comment-page-4',
+    limit: 50,
+    processedCommentIds: ['comment-already-done'],
+    pendingCommentIds: [],
+    nextCursor: null,
+    hasMoreSelected: false,
+    hasMorePages: false,
+    retry: true
+  });
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+      }
+    },
+    repository,
+    postId: 'post-read-failed',
+    limit: 50,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(result.status, 'retry-marked');
+  assert.equal(result.checkpoint.cursor, 'comment-page-4');
+  assert.equal(result.checkpoint.retry, true);
+  assert.equal(result.checkpoint.readFailed, true);
+
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository,
+    postId: 'post-read-failed',
+    expectedCursor: 'comment-page-4'
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.hasMorePages, false);
+  assert.equal(committed.cursor, 'comment-page-4');
+  const saved = await repository.getNotificationCommentPageState('post-read-failed');
+  assert.equal(saved.cursor, 'comment-page-4');
+  assert.equal(saved.retry, true);
+  assert.equal(saved.readFailed, true);
+});
+
+test('a successful public thread retry clears the persisted read-failure marker', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('post-read-recovered', {
+    cursor: 'comment-page-4',
+    limit: 50,
+    processedCommentIds: ['comment-already-done'],
+    pendingCommentIds: [],
+    nextCursor: null,
+    hasMoreSelected: false,
+    hasMorePages: false,
+    retry: true,
+    readFailed: true
+  });
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-already-done',
+          content: 'Already processed public comment',
+          author: { name: 'Ada' },
+          created_at: '2026-12-21T22:40:00.000Z'
+        }] };
+      }
+    },
+    repository,
+    postId: 'post-read-recovered',
+    limit: 50,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(result.status, 'no-eligible-comment');
+  assert.equal(result.checkpoint.readFailed, false);
+  assert.equal(result.checkpoint.retry, false);
+  const saved = await repository.getNotificationCommentPageState('post-read-recovered');
+  assert.equal(saved.readFailed, false);
+  assert.equal(saved.retry, false);
+
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository,
+    postId: 'post-read-recovered',
+    expectedCursor: 'comment-page-4'
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.cursor, null);
+});
+
+test('failed comment reads reload only selected recoverable public notifications from D1 and retain a full-thread retry marker', async () => {
+  const repository = makeRepository();
+  await persistNotificationCommentWorkUnit({
+    repository,
+    postId: 'post-saved-fallback',
+    comment: {
+      id: 'saved-public-comment',
+      content: 'A previously captured public comment',
+      author: { name: 'Ada' },
+      created_at: '2026-12-21T22:40:00.000Z'
+    },
+    agentName: 'rustybollocks',
+    eventType: 'comment_reply'
+  });
+  let pendingReads = 0;
+  const listPendingNotificationsWithJobs = repository.listPendingNotificationsWithJobs.bind(repository);
+  repository.listPendingNotificationsWithJobs = async limit => {
+    pendingReads += 1;
+    assert.equal(limit, 500);
+    const [valid] = await listPendingNotificationsWithJobs(limit);
+    return [
+      {
+        ...valid,
+        id: 'completed-notification',
+        commentId: 'completed-public-comment',
+        content: 'This reply job has already completed',
+        receivedAt: '2026-12-21T22:39:00.000Z',
+        replyJobId: 'reply-job-completed',
+        linkedReplyJob: { id: 'reply-job-completed', state: 'completed' }
+      },
+      valid,
+      {
+        ...valid,
+        id: 'private-notification',
+        commentId: 'private-message-comment',
+        source: 'moltbook-private-message',
+        content: 'Private messages must never enter public comment recovery'
+      },
+      {
+        ...valid,
+        id: 'expired-notification',
+        commentId: 'expired-public-comment',
+        receivedAt: '2026-01-01T00:00:00.000Z',
+        content: 'This notification is expired'
+      },
+      {
+        ...valid,
+        id: 'wrong-post-notification',
+        commentId: 'wrong-post-comment',
+        postId: 'another-post',
+        content: 'This notification belongs to another post'
+      },
+      {
+        ...valid,
+        id: 'unselected-notification',
+        commentId: 'unselected-public-comment',
+        content: 'This pending notification was not in the compact queue selection'
+      }
+    ];
+  };
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+      }
+    },
+    repository,
+    postId: 'post-saved-fallback',
+    limit: 50,
+    pendingNotifications: null,
+    checkedAt: '2026-12-21T22:45:01.000Z',
+    postNotifiedCommentIds: [
+      'completed-public-comment',
+      'saved-public-comment',
+      'private-message-comment',
+      'expired-public-comment',
+      'wrong-post-comment'
+    ],
+    homeReportedCount: 1,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(pendingReads, 1);
+  assert.equal(result.status, 'processed');
+  assert.equal(result.processed.commentId, 'saved-public-comment');
+  assert.notEqual(result.processed.commentId, 'completed-public-comment');
+  assert.equal(result.checkpoint.readFailed, true);
+  assert.equal(result.checkpoint.retry, true);
+  assert.deepEqual(result.checkpoint.processedCommentIds, ['saved-public-comment']);
+
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository,
+    postId: 'post-saved-fallback',
+    expectedCursor: null
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.hasMorePages, false);
+  const saved = await repository.getNotificationCommentPageState('post-saved-fallback');
+  assert.equal(saved.retry, true);
+  assert.equal(saved.readFailed, true);
+});
+
+test('failed comment reads reject oversized D1 fallback content without losing the retry marker', async () => {
+  const repository = makeRepository();
+  let pendingReads = 0;
+  repository.listPendingNotificationsWithJobs = async limit => {
+    pendingReads += 1;
+    assert.equal(limit, 500);
+    return [{
+      id: 'oversized-saved-notification',
+      source: 'moltbook-post-comment',
+      postId: 'post-oversized-fallback',
+      commentId: 'saved-public-comment',
+      authorName: 'Ada',
+      content: 'x'.repeat(16_001),
+      receivedAt: '2026-12-21T22:40:00.000Z',
+      parentCommentId: null,
+      eventType: 'comment_reply',
+      acknowledgedAt: null,
+      expiredAt: null,
+      retiredAt: null
+    }];
+  };
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+      }
+    },
+    repository,
+    postId: 'post-oversized-fallback',
+    limit: 50,
+    pendingNotifications: null,
+    checkedAt: '2026-12-21T22:45:01.000Z',
+    postNotifiedCommentIds: ['saved-public-comment'],
+    homeReportedCount: 1,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(pendingReads, 1);
+  assert.equal(result.status, 'retry-marked');
+  assert.equal(result.processed, null);
+  assert.equal(result.checkpoint.readFailed, true);
+  assert.equal(result.checkpoint.retry, true);
+  assert.equal(repository.notifications.size, 0);
+});
+
+test('budget-deferred comment reads never use saved-notification fallback', async () => {
+  const repository = makeRepository();
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      async getPostComments() { throw new Error('must not send'); }
+    },
+    repository,
+    postId: 'post-budget-deferred',
+    limit: 50,
+    pendingNotifications: [{
+      commentId: 'saved-public-comment',
+      authorName: 'Ada',
+      content: 'Saved public comment',
+      receivedAt: '2026-12-21T22:40:00.000Z'
+    }],
+    postNotifiedCommentIds: ['saved-public-comment'],
+    homeReportedCount: 1,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.processed, null);
+  assert.equal(await repository.getNotificationCommentPageState('post-budget-deferred'), null);
+  assert.equal(repository.notifications.size, 0);
+});
+
+test('resumable comment unit fails closed on a malformed saved checkpoint', async () => {
+  const repository = makeRepository();
+  repository.getNotificationCommentPageState = async () => ({
+    cursor: null, processedCommentIds: ['valid-id', 42]
+  });
+  let reads = 0;
+  await assert.rejects(processNotificationCommentWorkUnit({
+    readClient: { async getPostComments() { reads += 1; return { comments: [] }; } },
+    repository, postId: 'post-invalid-state', agentName: 'rustybollocks'
+  }), /processed comment IDs are invalid/u);
+  assert.equal(reads, 0, 'invalid durable state is rejected before an external read');
+});
+
+test('synchronizer exposes its bounded one-post reader for independent Workflow steps', async () => {
+  const repository = makeRepository();
+  const calls = [];
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments(id, options) {
+        calls.push({ id, options });
+        return { comments: [{ id: 'comment-one', content: 'A public reply' }] };
+      },
+      getBudgetSnapshot() { return { remaining: 3 }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:00:00.000Z' },
+    maxCommentsPerPost: 30
+  });
+  const result = await sync.readPostWorkUnit({ postId: 'post-one', cursor: 'resume-here' });
+  assert.equal(result.status, 'available');
+  assert.deepEqual(calls, [{
+    id: 'post-one',
+    options: { sort: 'new', limit: 30, cursor: 'resume-here' }
+  }]);
+});
+
+test('one-post notification reader normalises one bounded comment page with its saved cursor', async () => {
+  const calls = [];
+  const response = {
+    comments: [{ id: 'comment-one', content: 'A public reply' }],
+    pagination: { has_more: true, next_cursor: 'next-page' }
+  };
+  const result = await readNotificationPostWorkUnit({
+    readClient: {
+      getBudgetSnapshot() { return { remaining: 2 }; },
+      async getPostComments(id, options) { calls.push({ id, options }); return response; }
+    },
+    postId: 'post_123-abc',
+    cursor: 'saved_456-page',
+    limit: 25
+  });
+  assert.equal(result.status, 'available');
+  assert.equal(result.response, response);
+  assert.deepEqual(result.page, {
+    items: response.comments, nextCursor: 'next-page', hasMore: true
+  });
+  assert.deepEqual(calls, [{
+    id: 'post_123-abc',
+    options: { sort: 'new', limit: 25, cursor: 'saved_456-page' }
+  }]);
+});
+
+test('one-post notification reader rejects control characters and returns serialisable error metadata', async () => {
+  const controlCharacter = String.fromCharCode(1);
+  await assert.rejects(readNotificationPostWorkUnit({
+    readClient: { async getPostComments() { return { comments: [] }; } },
+    postId: 'post-' + controlCharacter + 'bad'
+  }), /valid post ID/u);
+  await assert.rejects(readNotificationPostWorkUnit({
+    readClient: { async getPostComments() { return { comments: [] }; } },
+    postId: 'post-one',
+    cursor: 'cursor-' + controlCharacter + 'bad'
+  }), /cursor is invalid/u);
+
+  const result = await readNotificationPostWorkUnit({
+    readClient: {
+      async getPostComments() {
+        const error = new Error('request failed at https://private.example/path');
+        error.code = 'BAD_REQUEST';
+        error.status = 400;
+        error.endpoint = 'https://private.example/path';
+        error.retryAttempts = 2;
+        throw error;
+      }
+    },
+    postId: 'post_123-abc'
+  });
+  assert.equal(result.status, 'failed');
+  assert.equal(result.error instanceof Error, false);
+  assert.deepEqual(result.error, {
+    name: 'Error', code: 'BAD_REQUEST', endpoint: '[url]', status: 400,
+    platformError: null, platformHint: null, transportErrorName: null,
+    transportErrorCode: null, transportErrorFingerprint: null,
+    fallbackHostTried: false, retryAttempts: 2
+  });
+});
+
+test('one-post notification reader defers without sending when its protected request lane is empty', async () => {
+  let calls = 0;
+  const result = await readNotificationPostWorkUnit({
+    readClient: {
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      async getPostComments() { calls += 1; throw new Error('must not send'); }
+    },
+    postId: 'post-one'
+  });
+  assert.deepEqual({
+    status: result.status, reason: result.reason, notSent: result.notSent,
+    response: result.response, page: result.page
+  }, {
+    status: 'deferred', reason: 'protected-request-budget-exhausted',
+    notSent: true, response: null, page: null
+  });
+  assert.equal(calls, 0);
+});
+
+test('one-post notification reader uses only the public fallback after a transient authenticated failure', async () => {
+  const calls = [];
+  const response = { comments: [{ id: 'comment-public', content: 'Still public' }] };
+  const result = await readNotificationPostWorkUnit({
+    readClient: {
+      async getPostComments(id, options) {
+        calls.push({ method: 'authenticated', id, options });
+        const error = new Error('connection failed');
+        error.code = 'CONNECTION_FAILED';
+        throw error;
+      },
+      async getPublicPostComments(id, options) {
+        calls.push({ method: 'public', id, options });
+        return response;
+      }
+    },
+    postId: 'post-one',
+    cursor: 'same-page',
+    limit: 10
+  });
+  assert.equal(result.status, 'available');
+  assert.equal(result.publicFallbackAttempted, true);
+  assert.equal(result.publicFallbackUsed, true);
+  assert.deepEqual(result.page.items, response.comments);
+  assert.deepEqual(calls, [
+    { method: 'authenticated', id: 'post-one', options: { sort: 'new', limit: 10, cursor: 'same-page' } },
+    { method: 'public', id: 'post-one', options: { sort: 'new', limit: 10, cursor: 'same-page' } }
+  ]);
+});
+
+test('notification post work units select a stable bounded page and resume after completed IDs', () => {
+  const first = selectNotificationPostWorkUnit(
+    ['post-a', 'post-b', 'post-a', '', 'post-c', 'post-\u0001bad'],
+    new Set(),
+    1
+  );
+  assert.deepEqual(first, { items: ['post-a'], hasMore: true, remainingCount: 2 });
+  const second = selectNotificationPostWorkUnit(
+    ['post-a', 'post-b', 'post-a', 'post-c'],
+    new Set(first.items),
+    1
+  );
+  assert.deepEqual(second, { items: ['post-b'], hasMore: true, remainingCount: 1 });
+  const final = selectNotificationPostWorkUnit(
+    ['post-a', 'post-b', 'post-c'],
+    new Set([...first.items, ...second.items]),
+    1
+  );
+  assert.deepEqual(final, { items: ['post-c'], hasMore: false, remainingCount: 0 });
+  assert.throws(() => selectNotificationPostWorkUnit(null, new Set(), 1), /must be an array/u);
+  assert.throws(() => selectNotificationPostWorkUnit([], [], 1), /must be a Set/u);
+  assert.throws(() => selectNotificationPostWorkUnit([], new Set(), 0), /limit must be/u);
+});
+
+test('notification comment work units process one unprocessed comment and preserve remaining IDs', () => {
+  const selected = new Map([
+    ['c1', { id: 'c1', content: 'first' }],
+    ['c2', { id: 'c2', content: 'second' }],
+    ['c3', { id: 'c3', content: 'third' }]
+  ]);
+  const processed = new Set(['c0', 'c1']);
+  const unit = selectNotificationCommentWorkUnit(selected, processed, 1);
+  assert.deepEqual(unit, {
+    items: [{ id: 'c2', content: 'second' }],
+    hasMore: true,
+    remainingCount: 1
+  });
+  const next = selectNotificationCommentWorkUnit(selected, new Set([...processed, 'c2']), 1);
+  assert.deepEqual(next, {
+    items: [{ id: 'c3', content: 'third' }],
+    hasMore: false,
+    remainingCount: 0
+  });
+  assert.throws(() => selectNotificationCommentWorkUnit([], processed, 1), /must be a Map/u);
+  assert.throws(() => selectNotificationCommentWorkUnit(selected, [], 1), /must be a Set/u);
+  assert.throws(() => selectNotificationCommentWorkUnit(selected, processed, 0), /limit must be/u);
+});
+
+
+test('synchronizer exposes the saved inbox page cursor for a fresh Workflow heartbeat', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationPageCursor('saved-page-7');
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:30:00.000Z' }
+  });
+  assert.equal(await sync.getInboxPageCursorWorkUnit(), 'saved-page-7');
+});
+
+test('synchronizer exposes the guarded inbox cursor commit as an independent work unit', async () => {
+  const repository = makeRepository();
+  const calls = [];
+  repository.setNotificationContinuationCheckpoint = async value => {
+    calls.push(value);
+    return true;
+  };
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => '2026-12-21T22:10:00.000Z' }
+  });
+  const result = await sync.commitInboxPageWorkUnit({
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'page-one',
+    nextPageCursor: 'page-two',
+    hasMore: true
+  });
+  assert.equal(result.status, 'committed');
+  assert.deepEqual(calls, [{ pageCursor: 'page-two', scanCursor: null }]);
+});
+
+test('notification inbox cursor commit stays held until the whole page is complete', async () => {
+  let writes = 0;
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { writes += 1; return true; }
+    },
+    pageFullyProcessed: false,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: 'next-page',
+    hasMore: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.pageCursorPersisted, null);
+  assert.equal(writes, 0);
+});
+
+test('notification inbox cursor commit uses the atomic paired-cursor repository operation', async () => {
+  const calls = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint(value) { calls.push(value); return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: 'next-page',
+    hasMore: true
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.atomic, true);
+  assert.equal(result.pageCursorAdvanced, true);
+  assert.deepEqual(calls, [{ pageCursor: 'next-page', scanCursor: null }]);
+});
+
+test('notification inbox cursor commit fails closed on a repeated next cursor', async () => {
+  let writes = 0;
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { writes += 1; return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'same-page',
+    nextPageCursor: 'same-page',
+    hasMore: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'next-inbox-page-cursor-unavailable');
+  assert.equal(writes, 0);
+});
+
+test('notification inbox cursor commit reports a partial legacy fallback without hiding scan-cursor failure', async () => {
+  const calls = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationPageCursor(value) { calls.push(['page', value]); return true; },
+      async setNotificationScanCursor(value) { calls.push(['scan', value]); throw new Error('scan reset failed'); }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: null,
+    hasMore: false
+  });
+  assert.equal(result.status, 'partial');
+  assert.equal(result.pageCursorPersisted, true);
+  assert.equal(result.scanCursorReset, false);
+  assert.deepEqual(calls, [['page', null], ['scan', null]]);
+});
+
+test('notification inbox page work unit reads and classifies one page without writing or advancing its cursor', async () => {
+  const requested = [];
+  const readClient = {
+    getBudgetSnapshot() { return { remaining: 3 }; },
+    async getNotifications(options) {
+      requested.push(options);
+      return {
+        notifications: [
+          { id: 'inbox-work-1', type: 'follow', actor: 'Ada', content: 'unknown event text must not enter Workflow history' },
+          { id: 'inbox-work-2', type: 'private_message', actor: 'Bea' },
+          { id: 'inbox-work-1', type: 'follow', actor: 'Ada' }
+        ],
+        pagination: { has_more: true, next_cursor: 'inbox-next' }
+      };
+    }
+  };
+  const result = await readNotificationInboxPageWorkUnit({
+    readClient, cursor: 'inbox-current', limit: 25
+  });
+  assert.equal(result.status, 'available');
+  assert.deepEqual(requested, [{ limit: 25, cursor: 'inbox-current' }]);
+  assert.equal(result.page.items.length, 3);
+  assert.deepEqual(result.page.publicItems.map(item => item.id), ['inbox-work-1'],
+    'durable Workflow snapshots contain deduplicated public events only');
+  assert.equal(result.page.publicItems[0].content, undefined,
+    'unclassified event text is excluded from durable Workflow history');
+  assert.equal(result.page.nextCursor, 'inbox-next');
+  assert.equal(result.page.hasMore, true);
+  assert.equal(result.classified.notifications.length, 2);
+  assert.equal(result.classified.noReplyNotifications.length, 0);
+  assert.equal(result.classified.unclassifiedTypedNotifications.length, 1,
+    'follow is retained as an unfamiliar type rather than guessed to be a no-reply event');
+  assert.equal(result.notSent, false);
+});
+
+test('inbox cursor commit holds incomplete pages without writing either cursor', async () => {
+  let writes = 0;
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { writes += 1; return true; }
+    },
+    pageFullyProcessed: false,
+    pageCursorAtStart: 'page-current',
+    nextPageCursor: 'page-next',
+    hasMore: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.pageCursorAdvanced, false);
+  assert.equal(writes, 0);
+});
+
+test('inbox cursor commit atomically advances the page and resets the post-scan cursor', async () => {
+  const writes = [];
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint(value) { writes.push(value); return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'page-current',
+    nextPageCursor: 'page-next',
+    hasMore: true
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.atomic, true);
+  assert.equal(result.pageCursorAdvanced, true);
+  assert.equal(result.pageCursorHasMore, true);
+  assert.equal(result.scanCursorReset, true);
+  assert.deepEqual(writes, [{ pageCursor: 'page-next', scanCursor: null }]);
+});
+
+test('inbox cursor commit refuses an unavailable next cursor and preserves the old page', async () => {
+  let writes = 0;
+  const result = await commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { writes += 1; return true; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'page-current',
+    nextPageCursor: null,
+    hasMore: true
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'next-inbox-page-cursor-unavailable');
+  assert.equal(result.pageCursorAdvanced, false);
+  assert.equal(writes, 0);
+});
+
+test('notification inbox page work unit defers before network access when its protected budget is empty', async () => {
+  let reads = 0;
+  const result = await readNotificationInboxPageWorkUnit({
+    readClient: {
+      getBudgetSnapshot() { return { remaining: 0 }; },
+      async getNotifications() { reads += 1; return { notifications: [] }; }
+    }
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.notSent, true);
+  assert.equal(reads, 0);
+});
+
+test('notification inbox page classification is pure, deduplicated and separates private and unknown typed events', () => {
+  const mention = { id: 'mention-1', type: 'mention', post_id: 'post-1', comment_id: 'comment-1' };
+  const unknown = { id: 'unknown-1', type: 'new_reaction_type', post_id: 'post-2', comment_id: 'comment-2' };
+  const privateMessage = { id: 'private-1', type: 'direct_message', message_id: 'message-1' };
+  const page = [mention, { ...mention }, unknown, privateMessage];
+
+  const result = classifyNotificationInboxPage(page);
+
+  assert.deepEqual(result.notifications, [mention, unknown, privateMessage]);
+  assert.deepEqual(result.noReplyNotifications, []);
+  assert.deepEqual(result.unclassifiedTypedNotifications, [unknown]);
+  assert.deepEqual(page, [mention, { ...mention }, unknown, privateMessage],
+    'classification does not mutate the fetched page');
+  assert.throws(() => classifyNotificationInboxPage(null), /must be an array/);
+});
+
+
+test('post comment cursor commit refuses to advance while selected comments remain', async () => {
+  let writes = 0;
+  const state = {
+    cursor: 'comment-page-1',
+    limit: 20,
+    processedCommentIds: ['comment-1'],
+    pendingCommentIds: ['comment-1'],
+    nextCursor: 'comment-page-2',
+    hasMoreSelected: true,
+    hasMorePages: true
+  };
+  const result = await commitNotificationPostCommentPageWorkUnit({
+    repository: {
+      async getNotificationCommentPageState() { return state; },
+      async setNotificationCommentPageState() { writes += 1; return true; }
+    },
+    postId: 'post-1',
+    expectedCursor: 'comment-page-1'
+  });
+  assert.equal(result.status, 'pending-comments');
+  assert.equal(result.committed, false);
+  assert.equal(result.cursor, 'comment-page-1');
+  assert.equal(writes, 0);
+});
+
+test('post comment cursor commit advances only after page work is complete', async () => {
+  const writes = [];
+  const state = {
+    cursor: 'comment-page-1',
+    limit: 20,
+    processedCommentIds: ['comment-1', 'comment-2'],
+    pendingCommentIds: [],
+    nextCursor: 'comment-page-2',
+    hasMoreSelected: false,
+    hasMorePages: true
+  };
+  const result = await commitNotificationPostCommentPageWorkUnit({
+    repository: {
+      async getNotificationCommentPageState() { return state; },
+      async setNotificationCommentPageState(postId, value) { writes.push([postId, value]); return true; }
+    },
+    postId: 'post-1',
+    expectedCursor: 'comment-page-1'
+  });
+  assert.equal(result.status, 'committed');
+  assert.equal(result.committed, true);
+  assert.equal(result.cursor, 'comment-page-2');
+  assert.equal(result.hasMorePages, true);
+  assert.deepEqual(writes, [['post-1', {
+    cursor: 'comment-page-2',
+    limit: 20,
+    processedCommentIds: ['comment-1', 'comment-2'],
+    pendingCommentIds: [],
+    nextCursor: null,
+    hasMoreSelected: false,
+    hasMorePages: false,
+    retry: true,
+    readFailed: false
+  }]]);
+});
+
+test('post comment cursor commit refuses stale checkpoints without writing', async () => {
+  let writes = 0;
+  const result = await commitNotificationPostCommentPageWorkUnit({
+    repository: {
+      async getNotificationCommentPageState() {
+        return {
+          cursor: 'comment-page-newer',
+          limit: 20,
+          processedCommentIds: [],
+          pendingCommentIds: [],
+          nextCursor: null,
+          hasMoreSelected: false,
+          hasMorePages: false
+        };
+      },
+      async setNotificationCommentPageState() { writes += 1; return true; }
+    },
+    postId: 'post-1',
+    expectedCursor: 'comment-page-old'
+  });
+  assert.equal(result.status, 'stale-checkpoint');
+  assert.equal(result.committed, false);
+  assert.equal(writes, 0);
+});
+
+test('post comment cursor commit leaves the checkpoint unchanged when durable save is not confirmed', async () => {
+  let writes = 0;
+  await assert.rejects(commitNotificationPostCommentPageWorkUnit({
+    repository: {
+      async getNotificationCommentPageState() {
+        return {
+          cursor: 'comment-page-1',
+          limit: 20,
+          processedCommentIds: ['comment-1'],
+          pendingCommentIds: [],
+          nextCursor: null,
+          hasMoreSelected: false,
+          hasMorePages: false
+        };
+      },
+      async setNotificationCommentPageState() { writes += 1; return false; }
+    },
+    postId: 'post-1',
+    expectedCursor: 'comment-page-1'
+  }), /cursor-commit-not-confirmed/u);
+  assert.equal(writes, 1);
+});
+
+
+test('synchronizer exposes one inbox event persistence unit without drafting or replying', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'rustybollocks',
+    draftReply: async () => { draftCalls += 1; throw new Error('inbox persistence must not draft'); },
+    clock: { now: () => '2026-12-21T22:15:00.000Z' }
+  });
+  const result = await sync.persistInboxItemWorkUnit({
+    item: {
+      id: 'event-facade-one',
+      type: 'comment_reply',
+      post_id: 'post-facade-one',
+      comment_id: 'comment-facade-one',
+      content: 'A public reply'
+    }
+  });
+  assert.equal(result.status, 'persisted');
+  assert.equal(result.notificationId, 'moltbook-inbox-notification:event-facade-one');
+  assert.equal(repository.notifications.get(result.notificationId).postId, 'post-facade-one');
+  assert.equal(draftCalls, 0);
+});
+
+test('inbox item persistence stores one public reply event with a deterministic ID', async () => {
+  const repository = makeRepository();
+  const item = {
+    id: 'event-1',
+    type: 'comment_reply',
+    post_id: 'post-1',
+    comment_id: 'comment-1',
+    created_at: '2026-12-21T21:00:00.000Z',
+    author: { name: 'AnotherAgent', id: 'agent-1' },
+    content: 'A public comment'
+  };
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository, item, checkedAt: '2026-12-21T22:00:00.000Z'
+  });
+  assert.equal(result.status, 'persisted');
+  assert.equal(result.persisted, true);
+  assert.equal(result.notificationId, 'moltbook-inbox-notification:event-1');
+  assert.equal(result.category, 'reply');
+  assert.equal(repository.notifications.get(result.notificationId).postId, 'post-1');
+  assert.equal(repository.notifications.get(result.notificationId).commentId, 'comment-1');
+});
+
+test('inbox item persistence is idempotent across Workflow replay', async () => {
+  const repository = makeRepository();
+  let saves = 0;
+  const save = repository.saveNotification.bind(repository);
+  repository.saveNotification = async value => { saves += 1; return save(value); };
+  const input = {
+    repository,
+    item: { id: 'event-replay', type: 'mention', post_id: 'post-1', comment_id: 'comment-1' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  };
+  const first = await persistNotificationInboxItemWorkUnit(input);
+  const replay = await persistNotificationInboxItemWorkUnit(input);
+  assert.equal(first.status, 'persisted');
+  assert.equal(replay.status, 'already-persisted');
+  assert.equal(saves, 1);
+});
+
+test('inbox item persistence records unknown typed events as unclassified, not as safe no-reply work', async () => {
+  const repository = makeRepository();
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: {
+      id: 'event-unknown', type: 'future_event_type', post_id: 'post-2',
+      comment_id: 'comment-2', content: 'unclassified event text must not be saved'
+    },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  });
+  assert.equal(result.status, 'persisted-unclassified');
+  assert.equal(result.category, 'unclassified');
+  assert.equal(repository.notifications.get(result.notificationId).eventType, 'future_event_type');
+  assert.equal(repository.notifications.get(result.notificationId).content, null,
+    'unknown event content is not persisted while the page remains held');
+});
+
+test('inbox item persistence excludes private messages without storing their content', async () => {
+  const repository = makeRepository();
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: { id: 'private-event', type: 'direct_message', content: 'private content' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  });
+  assert.equal(result.status, 'private-excluded');
+  assert.equal(result.persisted, false);
+  assert.equal(repository.notifications.size, 0);
+});
+
+test('inbox item persistence fails closed when the durable save cannot be confirmed', async () => {
+  await assert.rejects(persistNotificationInboxItemWorkUnit({
+    repository: {
+      async saveNotification() { return false; },
+      async getNotification() { return null; }
+    },
+    item: { id: 'event-save-fail', type: 'mention' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  }), /durable inbox notification save was not confirmed/u);
+});
+
+
+test('inbox item persistence accepts the event_id identity used by its Workflow coordinator', async () => {
+  const repository = makeRepository();
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: { event_id: 'event-alias-1', type: 'mention' },
+    checkedAt: '2026-12-21T22:00:00.000Z'
+  });
+  assert.equal(result.status, 'persisted');
+  assert.equal(result.notificationId, 'moltbook-inbox-notification:event-alias-1');
+});
+
+
+test('notification inbox cursor commit propagates D1 daily row-write exhaustion', async () => {
+  const writeLimit = new Error("Your account has exceeded D1's free tier daily row write limit.");
+  await assert.rejects(() => commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationContinuationCheckpoint() { throw writeLimit; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: 'next-page',
+    hasMore: true
+  }), error => error === writeLimit);
+
+  await assert.rejects(() => commitNotificationInboxPageWorkUnit({
+    repository: {
+      async setNotificationPageCursor() { throw writeLimit; }
+    },
+    pageFullyProcessed: true,
+    pageCursorAtStart: 'current-page',
+    nextPageCursor: null,
+    hasMore: false
+  }), error => error === writeLimit);
 });

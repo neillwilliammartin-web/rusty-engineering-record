@@ -1,4 +1,5 @@
 import { createJob, transitionJob } from '../domain/jobs.js';
+import { createPublicActionSubmissionReceipt, safePublicSubmissionResult } from '../domain/public-action-submission.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
@@ -30,6 +31,25 @@ const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
   'public-readback-not-confirmed',
   'public-readback-unavailable'
 ]);
+
+function resolveEffectiveWorkProfile(input) {
+  const explicitProfile = ['a', 'b', 'all'].includes(input?.workProfile) ? input.workProfile : null;
+  // A continuation may be awakened by a later natural Cron slot while
+  // retaining the original logical heartbeat ID/slot. Route that wake by its
+  // own UTC slot, not by the older logical heartbeat slot.
+  const scheduledAt = input?.isContinuation === true && input?.wakeSlot
+    ? Date.parse(input.wakeSlot)
+    : Number.isFinite(input?.scheduledTime)
+      ? input.scheduledTime
+      : Date.parse(input?.scheduledAt ?? input?.scheduledSlot ?? input?.wakeSlot ?? '');
+  const minute = Number.isFinite(scheduledAt) ? new Date(scheduledAt).getUTCMinutes() : null;
+  const scheduledProfile = minute === 15 ? 'a' : minute === 45 ? 'b' : null;
+  if (scheduledProfile && explicitProfile && explicitProfile !== 'all' &&
+      explicitProfile !== scheduledProfile) {
+    throw new TypeError('heartbeat work profile does not match its natural UTC schedule slot');
+  }
+  return scheduledProfile ?? explicitProfile ?? 'all';
+}
 
 function isNotificationOnlyBudgetDiagnostics(diagnostics) {
   if (diagnostics?.actionKind !== 'notification-reply' || diagnostics.sharedBudget) return false;
@@ -108,19 +128,26 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
   const stableDraftId = isPost ? job?.payload?.postDraftId : job?.id;
   const remoteId = evidence?.remoteId;
   const listingConfirmed = isPost
-    ? evidence?.profileListed === true && evidence?.renderedListed !== false &&
-      ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback'].includes(evidence?.profileReadbackSource)
+    ? evidence?.profileListed === true && evidence?.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence?.profileReadbackSource)
     : evidence?.threadListed === true &&
-      ['authenticated-thread-comments', 'public-thread-comments-fallback'].includes(evidence?.readbackSource);
+      typeof evidence?.readbackSource === 'string' &&
+      evidence.readbackSource.includes('+rendered-public-post-page');
+  const renderedBadgeConfirmed = evidence?.renderedVerificationStatus === 'verified' &&
+    evidence?.renderedBadgeEvidence?.found === true &&
+    evidence?.renderedBadgeEvidence?.verified === true &&
+    (!isComment || evidence.renderedBadgeEvidence.commentId === remoteId);
   const verificationConfirmed = isComment
     ? evidence?.verificationStatus === 'verified'
-    : ['verified', 'not-required'].includes(evidence?.verificationStatus);
+    : evidence?.verificationStatus === 'verified';
   const exactPublicProof = Boolean(contentType) &&
     resolution?.state === 'visible' &&
     publicReadback === 'visible' &&
     evidence?.available === true &&
     evidence?.visible === true &&
     listingConfirmed &&
+    renderedBadgeConfirmed &&
     verificationConfirmed &&
     typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId);
   if (!exactPublicProof || review?.passed !== true ||
@@ -146,6 +173,17 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
       actionId: intent.id,
       remoteId,
       verificationStatus: evidence.verificationStatus,
+      renderedVerificationStatus: evidence.renderedVerificationStatus,
+      renderedBadgeEvidence: {
+        source: typeof evidence.renderedBadgeEvidence.source === 'string'
+          ? evidence.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+        found: true,
+        verified: true,
+        ...(typeof evidence.renderedBadgeEvidence.commentId === 'string'
+          ? { commentId: evidence.renderedBadgeEvidence.commentId.slice(0, 128) } : {}),
+        ...(typeof evidence.renderedBadgeEvidence.evidence === 'string'
+          ? { evidence: evidence.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+      },
       profileListed: evidence.profileListed === true,
       renderedListed: typeof evidence.renderedListed === 'boolean' ? evidence.renderedListed : null,
       profileReadbackSource: typeof evidence.profileReadbackSource === 'string' ? evidence.profileReadbackSource : null,
@@ -310,29 +348,45 @@ function savedIntentMatchesJob(savedIntent, candidateIntent) {
 function isVerifiedPostOutcome(job, outcome) {
   if (job?.kind !== 'post') return true;
   const evidence = outcome?.publicReadbackEvidence ?? {};
+  const badge = evidence.renderedBadgeEvidence ?? {};
   return outcome?.publicReadback === 'visible' &&
     evidence.available === true &&
     evidence.visible === true &&
     evidence.profileListed === true &&
-    evidence.renderedListed !== false &&
-    ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback']
+    evidence.renderedListed === true &&
+    ['anonymous-rendered-public-profile-posts-tab-and-api', 'rendered-public-profile-posts-tab-and-api']
       .includes(evidence.profileReadbackSource) &&
-    (evidence.verificationStatus === 'verified' ||
-      (evidence.verificationStatus === 'not-required' &&
-        outcome?.submissionEvidence?.verificationRequired === false &&
-        outcome?.submissionEvidence?.verified === true));
+    evidence.verificationStatus === 'verified' &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    badge.found === true &&
+    badge.verified === true;
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
   if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
   const evidence = outcome?.publicReadbackEvidence ?? {};
+  const badge = evidence.renderedBadgeEvidence ?? {};
+  const listedInThread = evidence.threadListed === true ||
+    (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  const renderedReadbackSources = [
+    'anonymous-public-thread-comments+rendered-public-post-page',
+    'anonymous-public-thread-comments-retry+rendered-public-post-page',
+    'public-agent-profile-comments+rendered-public-post-page',
+    'anonymous-public-agent-comments+rendered-public-post-page',
+    'authenticated-thread-comments+rendered-public-post-page',
+    'public-thread-comments-fallback+rendered-public-post-page'
+  ];
   return outcome?.publicReadback === 'visible' &&
     evidence.available === true &&
     evidence.visible === true &&
-    evidence.threadListed === true &&
-    ['authenticated-thread-comments', 'public-thread-comments-fallback']
-      .includes(evidence.readbackSource) &&
-    evidence.verificationStatus === 'verified';
+    listedInThread &&
+    renderedReadbackSources.includes(evidence.readbackSource) &&
+    evidence.verificationStatus === 'verified' &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    typeof evidence.remoteId === 'string' &&
+    badge.found === true &&
+    badge.verified === true &&
+    badge.commentId === evidence.remoteId;
 }
 
 function deferWritingExampleCapture(job, nowMs) {
@@ -346,10 +400,10 @@ function deferWritingExampleCapture(job, nowMs) {
   });
 }
 
-async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
+export async function reconcileUncertainPublicAction(input, ports, job, intent, previousOutcome, now, nowMs) {
   if (!['post', 'ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind) ||
       !previousOutcome || previousOutcome.resolution?.state !== 'uncertain' ||
-      !['accepted', 'timeout', 'unknown-before-recovery'].includes(previousOutcome.transportOutcome)) return null;
+      !['accepted', 'timeout', 'unknown-before-recovery', 'not-sent', 'rejected', 'disabled'].includes(previousOutcome.transportOutcome)) return null;
 
   let ready = job;
   if (job.state === 'completed') {
@@ -364,51 +418,157 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     });
     await replaceAndSave(input, ports, job, ready);
   }
-  const running = transitionJob(ready, 'running', { reason: 'public-readback-only-recovery' });
-  await replaceAndSave(input, ports, ready, running);
+  // A started submission marker can outlive the Worker invocation while
+  // its owning job remains running. Reuse that state rather than attempting
+  // the invalid running -> running transition; only reopen terminal/deferred
+  // recovery states above.
+  const running = ready.state === 'running'
+    ? ready
+    : transitionJob(ready, 'running', { reason: 'public-readback-only-recovery' });
+  if (running !== ready) await replaceAndSave(input, ports, ready, running);
+
+  let submissionEvidence = previousOutcome.submissionEvidence ?? null;
+  let effectiveTransportOutcome = previousOutcome.transportOutcome;
+  let usageReservationId = submissionEvidence?.usageReservationId ?? null;
+  if (typeof ports.storage.getPublicActionSubmission === 'function') {
+    const marker = await ports.storage.getPublicActionSubmission(intent.id);
+    if (marker) {
+      usageReservationId ??= marker.usageReservationId ?? null;
+      if (!submissionEvidence && marker.receipt?.submissionResult &&
+          typeof marker.receipt.submissionResult === 'object') {
+        submissionEvidence = marker.receipt.submissionResult;
+      }
+      if (effectiveTransportOutcome === 'unknown-before-recovery' &&
+          ['accepted', 'not-sent', 'rejected', 'timeout', 'disabled'].includes(marker.receipt?.transportOutcome)) {
+        effectiveTransportOutcome = marker.receipt.transportOutcome;
+      }
+    }
+  }
+  // Preparation can stop after the intent or usage reservation is durable but
+  // before the submission marker is created. Recover the one exact outstanding
+  // reservation by job, bucket and UTC day so readback can settle or hold it.
+  // Ambiguous matches fail closed; never guess which allowance to settle.
+  if (!usageReservationId && ['ordinary-comment', 'notification-reply'].includes(job.kind) &&
+      typeof ports.storage.getPendingUsageReservationForJob === 'function') {
+    const bucket = job.kind === 'ordinary-comment' ? 'ordinaryComments' : 'notificationReplies';
+    const pending = await ports.storage.getPendingUsageReservationForJob(job.id, bucket);
+    if (pending?.status === 'ambiguous') {
+      throw new Error('public-action-usage-reservation-ambiguous');
+    }
+    if (pending?.status === 'found' && typeof pending.reservation?.id === 'string') {
+      usageReservationId = pending.reservation.id;
+    }
+  }
+  if (usageReservationId && !submissionEvidence) {
+    submissionEvidence = { usageReservationId };
+  } else if (usageReservationId && !submissionEvidence.usageReservationId) {
+    submissionEvidence = { ...submissionEvidence, usageReservationId };
+  }
 
   let readback = null;
   let readbackAt = now;
-  try {
-    const savedSubmission = previousOutcome.submissionEvidence ?? null;
-    const submissionForReadback = savedSubmission && typeof savedSubmission === 'object'
-      ? {
-          ...savedSubmission,
-          submittedAt: savedSubmission.submittedAt ?? previousOutcome.recordedAt ?? null
-        }
-      : savedSubmission;
-    if (intent.kind === 'thread-participation' && ports.communityActions?.readback) {
-      // Older uncertain replies use the separately reserved recovery lane.
-      // This is GET-only reconciliation; it never resubmits the public action.
-      readback = await ports.communityActions.readback(intent, submissionForReadback, { recovery: true });
-    } else {
-      readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
+  let readbackPerformed = false;
+  const definitiveNoPublicResult = ['not-sent', 'rejected', 'disabled'].includes(effectiveTransportOutcome);
+  if (definitiveNoPublicResult) {
+    // The saved transport receipt is authoritative: no accepted public item
+    // exists to discover. Finalise locally without spending a GET or retrying
+    // the POST. A retryable not-sent result needs a fresh intent in a later
+    // implementation; this marker must not be reused for another submission.
+    readback = {
+      available: false,
+      visible: false,
+      verificationStatus: effectiveTransportOutcome === 'disabled' ? 'not-required' : 'unknown',
+      evidence: `submission-receipt-confirms-${effectiveTransportOutcome}`
+    };
+  } else {
+    readbackPerformed = true;
+    try {
+      const savedSubmission = submissionEvidence;
+      const submissionForReadback = savedSubmission && typeof savedSubmission === 'object'
+        ? {
+            ...savedSubmission,
+            submittedAt: savedSubmission.submittedAt ?? previousOutcome.recordedAt ?? null
+          }
+        : savedSubmission;
+      if (intent.kind === 'thread-participation' && ports.communityActions?.readback) {
+        // Older uncertain replies use the separately reserved recovery lane.
+        // This is GET-only reconciliation; it never resubmits the public action.
+        readback = await ports.communityActions.readback(intent, submissionForReadback, { recovery: true });
+      } else {
+        readback = await ports.platform.readPublic(intent.id, intent, submissionForReadback);
+      }
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      readback = null;
     }
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    readback = null;
   }
   readbackAt = timestamp(ports.clock.now());
 
   const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
-  const verificationConfirmed = commentAction
-    ? readback?.verificationStatus === 'verified'
-    : ['verified', 'not-required'].includes(readback?.verificationStatus);
-  const verified = readback?.visible === true && readback?.verified === true && verificationConfirmed;
-  const publicReadback = verified ? 'visible'
-    : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
-      : readback?.available === false ? 'unavailable' : 'not-visible');
-  const resolution = resolvePublicAction(intent, previousOutcome.transportOutcome, publicReadback);
+  const verificationConfirmed = readback?.verificationStatus === 'verified';
+  const postListingConfirmed = intent.kind !== 'post' || (
+    readback?.profileListed === true && readback?.renderedListed === true &&
+    ['anonymous-rendered-public-profile-posts-tab-and-api',
+      'rendered-public-profile-posts-tab-and-api'].includes(readback?.profileReadbackSource)
+  );
+  const commentListingConfirmed = !commentAction || readback?.threadListed === true ||
+    (readback?.profileListed === true && readback?.parentRelationConfirmed === true);
+  const renderedBadgeConfirmed = readback?.renderedVerificationStatus === 'verified' &&
+    ((readback?.renderedBadgeEvidence?.found === true && readback?.renderedBadgeEvidence?.verified === true) ||
+      (intent.kind === 'post' && readback?.profileListed === true &&
+        readback?.renderedListed === true && postListingConfirmed));
+  const commentBadgeMatches = !commentAction ||
+    (typeof readback?.remoteId === 'string' &&
+      readback.renderedBadgeEvidence?.commentId === readback.remoteId);
+  const verified = readback?.visible === true && readback?.verified === true &&
+    verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
+    postListingConfirmed && commentListingConfirmed;
+  const publicReadback = definitiveNoPublicResult ? 'not-visible'
+    : verified ? 'visible'
+      : (readback?.available === true && readback?.visible === true ? 'visible-unverified'
+        : readback?.available === false ? 'unavailable' : 'not-visible');
+  const resolution = resolvePublicAction(intent, effectiveTransportOutcome, publicReadback);
   const remoteId = typeof readback?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)
-    ? readback.remoteId : previousOutcome.submissionEvidence?.remoteId ?? null;
+    ? readback.remoteId : submissionEvidence?.remoteId ?? null;
+  const renderedBadgeEvidence = readback?.renderedBadgeEvidence &&
+    typeof readback.renderedBadgeEvidence === 'object'
+    ? {
+        source: typeof readback.renderedBadgeEvidence.source === 'string'
+          ? readback.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+        found: readback.renderedBadgeEvidence.found === true,
+        verified: readback.renderedBadgeEvidence.verified === true,
+        ...(typeof readback.renderedBadgeEvidence.commentId === 'string'
+          ? { commentId: readback.renderedBadgeEvidence.commentId.slice(0, 128) } : {}),
+        ...(typeof readback.renderedBadgeEvidence.evidence === 'string'
+          ? { evidence: readback.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+      }
+    : intent.kind === 'post' && readback?.profileListed === true &&
+        readback?.renderedListed === true && readback?.renderedVerificationStatus === 'verified'
+      ? {
+          source: typeof readback.profileReadbackSource === 'string'
+            ? readback.profileReadbackSource.slice(0, 80) : 'rendered-public-profile-posts-tab',
+          found: true,
+          verified: true,
+          evidence: 'rendered-public-profile-post-card-green-badge-confirmed'
+        }
+      : null;
+  // Preserve the rendered badge as a separate fact, but do not promote it
+  // to an overall verified public success when the exact listing/parent proof
+  // required for this action is missing.
+  const publicVerificationStatus = verified
+    ? 'verified'
+    : (commentAction || intent.kind === 'post') && readback?.verificationStatus === 'verified'
+      ? 'unverified'
+      : typeof readback?.verificationStatus === 'string' ? readback.verificationStatus : 'unknown';
   const publicReadbackEvidence = {
     available: readback?.available === true,
     visible: readback?.visible === true,
     remoteId,
-    verificationStatus: typeof readback?.verificationStatus === 'string'
-      ? readback.verificationStatus : 'unknown',
+    verificationStatus: publicVerificationStatus,
     ...(typeof readback?.profileListed === 'boolean' ? { profileListed: readback.profileListed } : {}),
     ...(typeof readback?.renderedListed === 'boolean' ? { renderedListed: readback.renderedListed } : {}),
+    ...(typeof readback?.parentRelationConfirmed === 'boolean'
+      ? { parentRelationConfirmed: readback.parentRelationConfirmed } : {}),
     ...(readback?.threadListed === true ? { threadListed: true } : {}),
     ...(typeof readback?.profileVerificationStatus === 'string'
       ? { profileVerificationStatus: readback.profileVerificationStatus } : {}),
@@ -416,6 +576,7 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
       ? { apiVerificationStatus: readback.apiVerificationStatus } : {}),
     ...(typeof readback?.renderedVerificationStatus === 'string'
       ? { renderedVerificationStatus: readback.renderedVerificationStatus } : {}),
+    ...(renderedBadgeEvidence ? { renderedBadgeEvidence } : {}),
     ...(typeof readback?.profileReadbackSource === 'string'
       ? { profileReadbackSource: readback.profileReadbackSource } : {}),
     ...(typeof readback?.readbackSource === 'string' ? { readbackSource: readback.readbackSource } : {}),
@@ -426,30 +587,41 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
 
   let outcomeSaved = false;
   try {
-    outcomeSaved = await ports.storage.recordOutcome({
-      actionId: intent.id,
-      idempotencyKey: intent.idempotencyKey,
-      transportOutcome: previousOutcome.transportOutcome,
-      publicReadback,
-      publicReadbackEvidence,
-      publicMetrics: readback?.metrics ?? previousOutcome.publicMetrics ?? {},
-      submissionEvidence: previousOutcome.submissionEvidence ?? null,
-      resolution
-    }) === true;
+    const persisted = await persistPublicActionOutcomeWorkUnit({
+      storage: ports.storage,
+      intent,
+      transportOutcome: effectiveTransportOutcome,
+      submissionResult: submissionEvidence,
+      readback: {
+        publicReadback,
+        publicMetrics: readback?.metrics ?? previousOutcome.publicMetrics ?? {},
+        publicReadbackEvidence,
+        readbackAt
+      },
+      resolution,
+      reservation: usageReservationId ? { id: usageReservationId } : null
+    });
+    outcomeSaved = persisted.saved === true || persisted.reused === true;
   } catch (error) {
     if (isD1DailyResourceLimitError(error)) throw error;
     outcomeSaved = false;
   }
-
-  const usageReservationId = previousOutcome.submissionEvidence?.usageReservationId;
   const recoveredUsageActual = ['visible', 'visible-unverified'].includes(publicReadback) ? 1
     : resolution.state === 'not-visible' ? 0 : null;
   if (outcomeSaved && typeof usageReservationId === 'string' &&
-      ['ordinary-comment', 'notification-reply'].includes(job.kind) && recoveredUsageActual !== null) {
-    if (typeof ports.storage.settleUsage === 'function') {
-      await ports.storage.settleUsage(usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
-    } else if (ports.ledger) {
-      settleUsage(ports.ledger, usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
+      ['ordinary-comment', 'notification-reply'].includes(job.kind)) {
+    if (recoveredUsageActual !== null) {
+      if (typeof ports.storage.settleUsage === 'function') {
+        await ports.storage.settleUsage(usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
+      } else if (ports.ledger) {
+        settleUsage(ports.ledger, usageReservationId, recoveredUsageActual, { usageSource: 'measured' });
+      }
+    } else if (resolution.state === 'uncertain') {
+      if (typeof ports.storage.markUsageUncertain === 'function') {
+        await ports.storage.markUsageUncertain(usageReservationId);
+      } else if (ports.ledger) {
+        holdUnknownUsage(ports.ledger, usageReservationId);
+      }
     }
   }
 
@@ -465,13 +637,18 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     ? new Date(nowMs + PUBLIC_READBACK_RECOVERY_INTERVAL_MS).toISOString()
     : null;
 
-  const submissionWasVerified = previousOutcome.submissionEvidence?.verified === true &&
-    previousOutcome.submissionEvidence?.verificationStatus === 'verified';
+  const submissionWasVerified = submissionEvidence?.verified === true &&
+    submissionEvidence?.verificationStatus === 'verified';
   let updated;
   if (outcomeSaved && resolution.state === 'visible' && writingQualityExampleSaved === false) {
     updated = deferWritingExampleCapture(running, nowMs);
   } else if (outcomeSaved && resolution.state === 'visible') {
     updated = transitionJob(running, 'completed', { reason: 'public-readback-confirmed-during-recovery' });
+  } else if (outcomeSaved && resolution.state === 'not-visible') {
+    const reason = resolution.retryable
+      ? 'public-action-not-sent-requires-new-intent'
+      : resolution.reason;
+    updated = transitionJob(running, 'held', { reason });
   } else if (outcomeSaved && hasMoreChecks) {
     // Readback is observation, never a gate on the next public contribution.
     // Whether the original POST was accepted or timed out, keep its idempotency
@@ -503,6 +680,11 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     });
   }
   await replaceAndSave(input, ports, running, updated);
+  if (outcomeSaved) {
+    await completePublicSubmissionMarker(
+      ports.storage, intent, resolution, readbackAt
+    );
+  }
 
   return {
     // A readback-only recovery pass is completed work even when the underlying
@@ -512,18 +694,20 @@ async function reconcileUncertainPublicAction(input, ports, job, intent, previou
     resolution: outcomeSaved ? resolution : {
       state: 'uncertain', retryable: false, reason: 'public-readback-outcome-save-not-confirmed'
     },
-    transportOutcome: previousOutcome.transportOutcome,
+    transportOutcome: effectiveTransportOutcome,
     publicReadback,
-    verificationRequired: previousOutcome.submissionEvidence?.verificationRequired === true,
-    verificationStatus: typeof previousOutcome.submissionEvidence?.verificationStatus === 'string'
-      ? previousOutcome.submissionEvidence.verificationStatus : 'unknown',
+    verificationRequired: submissionEvidence?.verificationRequired === true,
+    verificationStatus: typeof submissionEvidence?.verificationStatus === 'string'
+      ? submissionEvidence.verificationStatus : 'unknown',
     publicVerificationStatus: typeof readback?.verificationStatus === 'string'
       ? readback.verificationStatus : 'unknown',
-    verificationReason: typeof previousOutcome.submissionEvidence?.verificationReason === 'string'
-      ? previousOutcome.submissionEvidence.verificationReason : null,
+    verificationReason: typeof submissionEvidence?.verificationReason === 'string'
+      ? submissionEvidence.verificationReason : null,
     publicWrites: 0,
     ordinaryCommentsSent: 0,
+    publicReadbackEvidence,
     readbackOnlyRecovery: true,
+    readbackPerformed,
     ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved }),
     ...(updated.nextAttemptAt ? { nextAttemptAt: updated.nextAttemptAt } : {})
   };
@@ -787,7 +971,12 @@ async function runResearchCycleOnce(input, ports, now) {
   input.researchCycleAttemptedThisStep = true;
   input.researchProfileAttempted = workProfile;
   try {
-    const summary = await ports.research.runCycle({ now, workProfile, publicActionState: input.heartbeatState });
+    const summary = await ports.research.runCycle({
+      now,
+      workProfile,
+      publicActionState: input.heartbeatState,
+      workUnit: input.researchWorkUnit ?? null
+    });
     if (!summary || typeof summary !== 'object' || Array.isArray(summary)) throw new Error('research-cycle-returned-no-summary');
     input.researchSummary = summary;
     input.researchProfileStatus = summary.failed === true ? 'failed' :
@@ -801,38 +990,54 @@ async function runResearchCycleOnce(input, ports, now) {
   if (input.researchProfileStatus !== 'failed') input.researchProfileCompleted = workProfile;
 }
 
-async function finish(input, ports, now, status, details = {}) {
-  // Public work can consume enough time for a scheduled research task to
-  // become due. Use the live finish time for the research pass, rather than
-  // the timestamp captured before the write, so that due work gets this wake.
-  let finishedAt = now;
-  try {
-    const observedAt = timestamp(ports.clock.now());
-    if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    /* A clock refresh must not prevent safe heartbeat completion. */
+/**
+ * Run the heartbeat's research lane as an explicit phase.
+ *
+ * The legacy finish() path still calls this phase inline for now. The
+ * Workflow coordinator will call the same contract as a separate durable
+ * step once the research cycle itself has been decomposed into bounded units.
+ */
+export async function runHeartbeatResearchPhase(input, ports, now) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new TypeError('heartbeat research phase input is required');
+  }
+  const activeRun = input.heartbeatState?.activeRun;
+  if (!activeRun || activeRun.runId !== input.runId) {
+    throw new Error('heartbeat-research-phase-requires-active-lease');
+  }
+  const currentAt = typeof ports?.clock?.now === 'function'
+    ? timestamp(ports.clock.now()) : timestamp(now);
+  const leaseExpiryMs = Date.parse(activeRun.leaseExpiresAt ?? '');
+  if (Number.isFinite(leaseExpiryMs) && leaseExpiryMs <= Date.parse(currentAt)) {
+    throw new Error('heartbeat-research-phase-lease-expired');
   }
   const deadlineMs = Date.parse(input.deadlineAt ?? '');
-  const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
-  const skipResearch = details.skipResearch === true || deadlineReached;
-  if (!skipResearch) await runResearchCycleOnce(input, ports, finishedAt);
-  const finalStatus = deadlineReached ? 'safe-work-pending' : status;
-  const completionStatus = deadlineReached || finalStatus === 'partial' ? 'partial'
-    : finalStatus === 'failed' ? 'failed' : 'completed';
-  const completionReason = deadlineReached ? input.deadlineReason ?? 'logical-heartbeat-time-limit-reached' : details.reason ?? status;
-  if (typeof ports.storage.completeHeartbeat === 'function') {
-    await ports.storage.completeHeartbeat(input.runId, finishedAt, {
-      status: completionStatus,
-      reason: completionReason
-    }, input.heartbeatState.nextHeartbeatAt ?? null, input.heartbeatState);
+  if (Number.isFinite(deadlineMs) && Date.parse(currentAt) >= deadlineMs) {
+    input.researchPhaseInvokedThisStep = true;
+    input.researchProfileStatus = 'deferred';
+    input.researchSummary = { warnings: ['research-phase-skipped-after-logical-heartbeat-deadline'] };
+    return {
+      attempted: false,
+      profile: input.researchProfileAttempted ?? null,
+      completedProfile: input.researchProfileCompleted ?? null,
+      status: input.researchProfileStatus,
+      summary: input.researchSummary
+    };
   }
-  if (input.heartbeatState.activeRun?.runId === input.runId) {
-    completeHeartbeat(input.heartbeatState, input.runId, {
-      status: completionStatus,
-      reason: completionReason
-    }, finishedAt);
-  }
+  const phaseNow = timestamp(now ?? currentAt);
+  const alreadyAttempted = input.researchCycleAttemptedThisStep === true;
+  await runResearchCycleOnce(input, ports, phaseNow);
+  input.researchPhaseInvokedThisStep = true;
+  return {
+    attempted: !alreadyAttempted && input.researchCycleAttemptedThisStep === true,
+    profile: input.researchProfileAttempted ?? null,
+    completedProfile: input.researchProfileCompleted ?? null,
+    status: input.researchProfileStatus ?? null,
+    summary: input.researchSummary ?? null
+  };
+}
+
+function buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, completionReason, deadlineReached, extra = {}) {
   return {
     status: finalStatus,
     publicWrites: details.publicWrites ?? 0,
@@ -857,8 +1062,141 @@ async function finish(input, ports, now, status, details = {}) {
       heartbeatFinishedAt: finishedAt,
       deadlineAt: input.deadlineAt ?? null,
       reason: completionReason
-    } : {})
+    } : {}),
+    ...(input.pendingHeartbeatCompletion ? {
+      pendingHeartbeatCompletion: {
+        finishedAt: input.pendingHeartbeatCompletion.finishedAt,
+        finalStatus: input.pendingHeartbeatCompletion.finalStatus,
+        completionReason: input.pendingHeartbeatCompletion.completionReason,
+        deadlineReached: input.pendingHeartbeatCompletion.deadlineReached
+      }
+    } : {}),
+    ...extra
   };
+}
+
+async function finalizeHeartbeatAfterResearch(input, ports, pending, details) {
+  const observedAt = typeof ports?.clock?.now === 'function'
+    ? timestamp(ports.clock.now()) : pending.finishedAt;
+  const deadlineMs = Date.parse(input.deadlineAt ?? '');
+  const deadlineReached = pending.deadlineReached === true ||
+    (Number.isFinite(deadlineMs) && Date.parse(observedAt) >= deadlineMs);
+  const finishedAt = deadlineReached ? observedAt : pending.finishedAt;
+  const finalStatus = deadlineReached ? 'safe-work-pending' : pending.finalStatus;
+  const completionStatus = deadlineReached || finalStatus === 'partial' ? 'partial'
+    : finalStatus === 'failed' ? 'failed' : 'completed';
+  const completionReason = deadlineReached
+    ? input.deadlineReason ?? 'logical-heartbeat-time-limit-reached'
+    : pending.completionReason;
+  if (typeof ports.storage.completeHeartbeat === 'function') {
+    await ports.storage.completeHeartbeat(input.runId, finishedAt, {
+      status: completionStatus,
+      reason: completionReason
+    }, input.heartbeatState.nextHeartbeatAt ?? null, input.heartbeatState);
+  }
+  if (input.heartbeatState.activeRun?.runId === input.runId) {
+    completeHeartbeat(input.heartbeatState, input.runId, {
+      status: completionStatus,
+      reason: completionReason
+    }, finishedAt);
+  }
+  input.pendingHeartbeatCompletion = null;
+  return buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, completionReason, deadlineReached);
+}
+
+/**
+ * Complete a heartbeat whose public-work phase deferred its research lane.
+ * The Workflow coordinator calls this only after runHeartbeatResearchPhase()
+ * has returned and its mutated input has been durably checkpointed.
+ */
+export async function completeHeartbeatAfterResearch(input, ports, heartbeatResult) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new TypeError('heartbeat completion input is required');
+  }
+  const pending = input.pendingHeartbeatCompletion ??
+    heartbeatResult?.pendingHeartbeatCompletion ?? null;
+  if (!pending || typeof pending !== 'object' || Array.isArray(pending) ||
+      !Number.isFinite(Date.parse(pending.finishedAt ?? '')) ||
+      typeof pending.finalStatus !== 'string' ||
+      typeof pending.completionReason !== 'string' ||
+      typeof pending.deadlineReached !== 'boolean') {
+    throw new Error('heartbeat-research-completion-is-not-pending');
+  }
+  // The first durable Workflow step returns this compact completion contract.
+  // A fresh isolate can restore it without depending on the original input object.
+  input.pendingHeartbeatCompletion = Object.freeze({
+    finishedAt: new Date(Date.parse(pending.finishedAt)).toISOString(),
+    finalStatus: pending.finalStatus,
+    completionReason: pending.completionReason,
+    deadlineReached: pending.deadlineReached
+  });
+  const researchCheckpointed = input.researchPhaseInvokedThisStep === true;
+  const safeHoldCheckpointed = input.researchPhaseSkippedThisStep === true &&
+    pending.finalStatus === 'partial' &&
+    typeof input.researchPhaseSkipReason === 'string' && input.researchPhaseSkipReason.trim().length > 0;
+  if (!researchCheckpointed && !safeHoldCheckpointed) {
+    throw new Error('heartbeat-research-phase-has-not-been-checkpointed');
+  }
+  const activeRun = input.heartbeatState?.activeRun;
+  if (!activeRun || activeRun.runId !== input.runId) {
+    throw new Error('heartbeat-completion-requires-active-lease');
+  }
+  const currentAt = typeof ports?.clock?.now === 'function'
+    ? timestamp(ports.clock.now()) : pending.finishedAt;
+  const leaseExpiryMs = Date.parse(activeRun.leaseExpiresAt ?? '');
+  if (Number.isFinite(leaseExpiryMs) && leaseExpiryMs <= Date.parse(currentAt)) {
+    throw new Error('heartbeat-completion-lease-expired');
+  }
+  const {
+    status: ignoredStatus,
+    researchPhasePending: ignoredPending,
+    research: ignoredResearch,
+    researchProfileAttempted: ignoredProfileAttempted,
+    researchProfileCompleted: ignoredProfileCompleted,
+    researchProfileStatus: ignoredProfileStatus,
+    ...details
+  } = heartbeatResult && typeof heartbeatResult === 'object' ? heartbeatResult : {};
+  return finalizeHeartbeatAfterResearch(input, ports, pending, details);
+}
+
+async function finish(input, ports, now, status, details = {}) {
+  // Public work can consume enough time for a scheduled research task to
+  // become due. Use the live finish time for the research pass, rather than
+  // the timestamp captured before the write, so that due work gets this wake.
+  let finishedAt = now;
+  try {
+    const observedAt = timestamp(ports.clock.now());
+    if (Date.parse(observedAt) > Date.parse(finishedAt)) finishedAt = observedAt;
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    /* A clock refresh must not prevent safe heartbeat completion. */
+  }
+  const deadlineMs = Date.parse(input.deadlineAt ?? '');
+  const deadlineReached = Number.isFinite(deadlineMs) && Date.parse(finishedAt) >= deadlineMs;
+  const skipResearch = details.skipResearch === true || deadlineReached;
+  const finalStatus = deadlineReached ? 'safe-work-pending' : status;
+  const completionReason = deadlineReached
+    ? input.deadlineReason ?? 'logical-heartbeat-time-limit-reached'
+    : details.reason ?? status;
+  if (!skipResearch && input.deferResearchToCoordinator === true) {
+    if (input.pendingHeartbeatCompletion) throw new Error('heartbeat-research-completion-already-pending');
+    input.pendingHeartbeatCompletion = Object.freeze({
+      finishedAt,
+      finalStatus,
+      completionReason,
+      deadlineReached
+    });
+    return buildHeartbeatFinishResult(
+      input, 'research-pending', details, finishedAt, completionReason, false,
+      {
+        researchPhasePending: true,
+        pendingHeartbeatCompletion: input.pendingHeartbeatCompletion
+      }
+    );
+  }
+  if (!skipResearch) await runHeartbeatResearchPhase(input, ports, finishedAt);
+  const pending = { finishedAt, finalStatus, completionReason, deadlineReached };
+  return finalizeHeartbeatAfterResearch(input, ports, pending, details);
 }
 
 function heartbeatDeadlineReached(input, ports) {
@@ -880,6 +1218,436 @@ async function finishAtHeartbeatDeadline(input, ports) {
   });
 }
 
+/**
+ * Submit one already-reserved public action. This is deliberately separate
+ * from API readback so a durable Workflow can checkpoint the transport result
+ * before starting a GET-only observation step. The caller owns intent
+ * persistence, usage reservation and zero-retry Workflow semantics.
+ */
+export async function submitPublicActionWorkUnit({
+  platform,
+  intent,
+  storage = null,
+  reservation = null,
+  nowProvider = () => new Date().toISOString()
+} = {}) {
+  if (!platform || typeof platform.submit !== 'function' ||
+      !intent || typeof intent !== 'object' || Array.isArray(intent) ||
+      typeof intent.id !== 'string' || !intent.id.trim() ||
+      typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
+      typeof intent.kind !== 'string' || !intent.kind.trim() ||
+      typeof nowProvider !== 'function') {
+    throw new TypeError('public action submission requires a platform, saved intent and clock');
+  }
+  let markerStatus = 'not-supported';
+  const startedAt = timestamp(nowProvider());
+  let submissionStartedAt = startedAt;
+  const supportsPreparation = typeof storage?.savePublicActionPreparation === 'function';
+  const supportsSubmissionMarker = typeof storage?.beginPublicActionSubmission === 'function';
+  if (supportsPreparation !== supportsSubmissionMarker) {
+    throw new Error('public action preparation and submission markers must be available together');
+  }
+  if (supportsSubmissionMarker) {
+    // The legacy Cron path does not have a separate Workflow preparation
+    // step. Create the same durable prepared marker here before the atomic
+    // started transition, so stale recovery cannot race a direct started
+    // insert and authorise a POST after the owning job has been held.
+    const preparation = await storage.savePublicActionPreparation(
+      intent.id,
+      startedAt,
+      reservation?.id ?? null
+    );
+    if (!preparation || ![
+      'prepared', 'already-prepared', 'receipt-saved', 'readback-saved', 'already-started'
+    ].includes(preparation.status)) {
+      throw new Error('public action preparation was not authorised by its durable marker: ' +
+        String(preparation?.status ?? 'invalid-result'));
+    }
+    const begun = await storage.beginPublicActionSubmission(
+      intent.id,
+      startedAt,
+      reservation?.id ?? null
+    );
+    if (!begun || typeof begun.status !== 'string') {
+      throw new TypeError('public action submission marker returned an invalid result');
+    }
+    markerStatus = begun.status;
+    if (['receipt-saved', 'readback-saved'].includes(begun.status)) {
+      if (!begun.submission?.receipt) {
+        throw new Error('saved public action submission marker omitted its receipt');
+      }
+      return Object.freeze({
+        ...createPublicActionSubmissionReceipt(begun.submission.receipt),
+        submissionMarkerStatus: begun.status,
+        submissionStartedAt: begun.submission?.startedAt ?? null,
+        receiptSaved: true
+      });
+    }
+    if (begun.status === 'already-started') {
+      // Another execution owns the marker. Do not manufacture a timeout
+      // receipt: the owner may still be in flight and must be allowed to save
+      // its actual transport result. This execution may only reconcile by GET.
+      return Object.freeze({
+        ...createPublicActionSubmissionReceipt({
+          transportOutcome: 'unknown-before-recovery',
+          submissionResult: null
+        }),
+        submissionMarkerStatus: begun.status,
+        submissionStartedAt: begun.submission?.startedAt ?? null,
+        receiptSaved: false
+      });
+    }
+    if (begun.status !== 'started') {
+      throw new Error('public action submission was not authorised by its durable marker: ' + begun.status);
+    }
+  }
+
+  let transportOutcome;
+  let submissionResult = null;
+  try {
+    submissionResult = safePublicSubmissionResult(await platform.submit({
+      id: intent.id,
+      idempotencyKey: intent.idempotencyKey,
+      kind: intent.kind,
+      sourceId: intent.sourceId,
+      payload: intent.payload
+    }));
+    transportOutcome = submissionResult?.accepted === true ? 'accepted'
+      : submissionResult?.notSent === true ? 'not-sent' : 'rejected';
+  } catch (error) {
+    if (isD1DailyResourceLimitError(error)) throw error;
+    if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
+      transportOutcome = 'disabled';
+      submissionResult = { notSent: true, reason: 'public-actions-disabled' };
+    } else {
+      transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
+    }
+  }
+  const receipt = createPublicActionSubmissionReceipt({ transportOutcome, submissionResult });
+  let receiptSaved = false;
+  if (markerStatus === 'started' &&
+      typeof storage?.savePublicActionSubmissionReceipt === 'function') {
+    try {
+      receiptSaved = await storage.savePublicActionSubmissionReceipt(
+        intent.id, receipt, timestamp(nowProvider())
+      ) === true;
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      // The started marker prevents a replay from POSTing again. The heartbeat
+      // still persists its own outcome and the later GET-only step can recover.
+    }
+  }
+  return Object.freeze({
+    ...receipt,
+    submissionMarkerStatus: markerStatus,
+    submissionStartedAt,
+    receiptSaved
+  });
+}
+
+/**
+ * Perform one GET-only public readback for a previously submitted intent.
+ * This may inspect the public rendered item page for its Verified badge, but
+ * never submits or retries the public action. Its bounded result is safe to
+ * checkpoint independently from the submission step.
+ */
+export async function readPublicActionWorkUnit({
+  platform,
+  intent,
+  submissionResult = null,
+  transportOutcome,
+  nowProvider
+} = {}) {
+  if (!platform || typeof platform.readPublic !== 'function' ||
+      !intent || typeof intent !== 'object' || Array.isArray(intent) ||
+      typeof intent.id !== 'string' || !intent.id.trim() ||
+      !['accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery'].includes(transportOutcome) ||
+      typeof nowProvider !== 'function') {
+    throw new TypeError('public action readback requires a saved intent, transport result and clock');
+  }
+  let publicReadback = 'unavailable';
+  let publicMetrics = {};
+  let publicReadbackEvidence = {
+    available: false,
+    visible: false,
+    verificationStatus: 'unknown',
+    evidence: 'public-readback-not-completed'
+  };
+  if (['disabled', 'not-sent', 'rejected'].includes(transportOutcome)) {
+    publicReadback = 'not-visible';
+    const readbackAt = timestamp(nowProvider());
+    publicReadbackEvidence = {
+      available: false,
+      visible: false,
+      verificationStatus: transportOutcome === 'disabled' ? 'not-required' : 'unknown',
+      evidence: transportOutcome === 'disabled' ? 'public-actions-disabled-before-network'
+        : transportOutcome === 'not-sent' ? 'submission-receipt-confirms-not-sent'
+          : 'submission-receipt-confirms-platform-rejection',
+      readbackAt
+    };
+    return Object.freeze({
+      publicReadback,
+      publicMetrics,
+      publicReadbackEvidence: Object.freeze(publicReadbackEvidence),
+      readbackAt
+    });
+  } else {
+    let result = null;
+    try {
+      result = await platform.readPublic(intent.id, intent, submissionResult);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      const readbackAt = timestamp(nowProvider());
+      publicReadbackEvidence = {
+        available: false,
+        visible: false,
+        verificationStatus: 'unknown',
+        evidence: 'public-readback-threw-before-confirmation',
+        errorCode: typeof error?.code === 'string' ? error.code.slice(0, 80) : 'unknown',
+        readbackAt
+      };
+      return Object.freeze({
+        publicReadback: 'unavailable',
+        publicMetrics,
+        publicReadbackEvidence: Object.freeze(publicReadbackEvidence),
+        readbackAt
+      });
+    }
+    const readbackAt = timestamp(nowProvider());
+    const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
+    const verificationConfirmed = commentAction
+      ? result?.verificationStatus === 'verified'
+      : result?.verificationStatus === 'verified';
+    const renderedBadgeEvidence = result?.renderedBadgeEvidence &&
+      typeof result.renderedBadgeEvidence === 'object'
+      ? {
+          source: typeof result.renderedBadgeEvidence.source === 'string'
+            ? result.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
+          found: result.renderedBadgeEvidence.found === true,
+          verified: result.renderedBadgeEvidence.verified === true,
+          ...(typeof result.renderedBadgeEvidence.commentId === 'string'
+            ? { commentId: result.renderedBadgeEvidence.commentId.slice(0, 128) } : {}),
+          ...(typeof result.renderedBadgeEvidence.evidence === 'string'
+            ? { evidence: result.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
+        }
+      : null;
+    const renderedBadgeConfirmed = result?.renderedVerificationStatus === 'verified' &&
+      renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
+    const commentBadgeMatches = !commentAction ||
+      (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
+    const postListingConfirmed = intent.kind !== 'post' || (
+      result?.profileListed === true && result?.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(result?.profileReadbackSource)
+    );
+    const commentListingConfirmed = !commentAction || result?.threadListed === true ||
+      (result?.profileListed === true && result?.parentRelationConfirmed === true);
+    const verifiedPublicResult = result?.visible === true &&
+      result?.verified === true && verificationConfirmed &&
+      renderedBadgeConfirmed && commentBadgeMatches && postListingConfirmed && commentListingConfirmed;
+    const publicVerificationStatus = verifiedPublicResult
+      ? 'verified'
+      : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
+        ? 'unverified'
+        : typeof result?.verificationStatus === 'string' ? result.verificationStatus : 'unknown';
+    publicReadback = verifiedPublicResult ? 'visible'
+      : (result?.available === true && result?.visible === true ? 'visible-unverified'
+        : result?.available === false ? 'unavailable' : 'not-visible');
+    if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
+      publicMetrics = result.metrics;
+    }
+    const remoteId = typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId)
+      ? result.remoteId : null;
+    const threadPostId = intent.kind === 'post' ? remoteId
+      : (intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId);
+    const safeThreadPostId = typeof threadPostId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(threadPostId)
+      ? threadPostId : null;
+    const publicUrl = intent.kind === 'post' && remoteId
+      ? `https://www.moltbook.com/post/${encodeURIComponent(remoteId)}`
+      : intent.kind === 'thread-participation' && safeThreadPostId
+        ? `https://www.moltbook.com/post/${encodeURIComponent(safeThreadPostId)}`
+        : intent.kind === 'follow-agent' && typeof intent.payload?.agentName === 'string'
+          ? `https://www.moltbook.com/u/${encodeURIComponent(intent.payload.agentName)}`
+          : null;
+    publicReadbackEvidence = {
+      available: result?.available === true,
+      visible: result?.visible === true,
+      remoteId,
+      threadPostId: safeThreadPostId,
+      publicUrl,
+      verificationStatus: publicVerificationStatus,
+      ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
+      ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
+      ...(typeof result?.parentRelationConfirmed === 'boolean'
+        ? { parentRelationConfirmed: result.parentRelationConfirmed } : {}),
+      ...(result?.threadListed === true ? { threadListed: true } : {}),
+      ...(typeof result?.profileVerificationStatus === 'string'
+        ? { profileVerificationStatus: result.profileVerificationStatus } : {}),
+      ...(typeof result?.apiVerificationStatus === 'string'
+        ? { apiVerificationStatus: result.apiVerificationStatus } : {}),
+      ...(typeof result?.renderedVerificationStatus === 'string'
+        ? { renderedVerificationStatus: result.renderedVerificationStatus } : {}),
+      ...(renderedBadgeEvidence ? { renderedBadgeEvidence } : {}),
+      ...(typeof result?.profileReadbackSource === 'string'
+        ? { profileReadbackSource: result.profileReadbackSource } : {}),
+      ...(typeof result?.readbackSource === 'string' ? { readbackSource: result.readbackSource } : {}),
+      evidence: typeof result?.evidence === 'string'
+        ? result.evidence.slice(0, 240) : 'readback-evidence-not-provided',
+      readbackAt
+    };
+    return Object.freeze({
+      publicReadback,
+      publicMetrics,
+      publicReadbackEvidence: Object.freeze(publicReadbackEvidence),
+      readbackAt
+    });
+  }
+  const readbackAt = timestamp(nowProvider());
+  return Object.freeze({
+    publicReadback,
+    publicMetrics,
+    publicReadbackEvidence: Object.freeze(publicReadbackEvidence),
+    readbackAt
+  });
+}
+
+/**
+ * Persist the bounded transport and API-readback outcome after their separate
+ * durable steps. This operation performs no platform request and checks the
+ * current D1 outcome before appending, so a save/checkpoint crash cannot add
+ * duplicate history on replay.
+ */
+async function completePublicSubmissionMarker(storage, intent, resolution, completedAt) {
+  if (typeof storage?.completePublicActionSubmissionReadback !== 'function') {
+    return Object.freeze({ status: 'not-supported' });
+  }
+  const result = await storage.completePublicActionSubmissionReadback(
+    intent.id, resolution, completedAt
+  );
+  if (!result || !['not-found', 'pending', 'completed', 'already-completed'].includes(result.status)) {
+    throw new Error('public-action-submission-readback-marker-not-confirmed');
+  }
+  return result;
+}
+
+export async function persistPublicActionOutcomeWorkUnit({
+  storage,
+  intent,
+  transportOutcome,
+  submissionResult = null,
+  readback,
+  resolution,
+  reservation = null
+} = {}) {
+  if (!storage || typeof storage.recordOutcome !== 'function' ||
+      !intent || typeof intent !== 'object' || Array.isArray(intent) ||
+      typeof intent.id !== 'string' || !intent.id.trim() ||
+      typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
+      !['accepted', 'not-sent', 'rejected', 'timeout', 'disabled', 'unknown-before-recovery'].includes(transportOutcome) ||
+      !readback || typeof readback !== 'object' || Array.isArray(readback) ||
+      !['visible', 'visible-unverified', 'unavailable', 'not-visible'].includes(readback.publicReadback) ||
+      !resolution || typeof resolution !== 'object' || Array.isArray(resolution) ||
+      typeof resolution.state !== 'string') {
+    throw new TypeError('public action outcome persistence requires a saved intent and completed readback');
+  }
+  const safeSubmission = safePublicSubmissionResult(submissionResult);
+  const outcome = {
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome,
+    publicReadback: readback.publicReadback,
+    publicReadbackEvidence: readback.publicReadbackEvidence ?? {},
+    publicMetrics: readback.publicMetrics ?? {},
+    submissionEvidence: {
+      status: Number.isInteger(safeSubmission?.status) ? safeSubmission.status : null,
+      remoteId: safeSubmission?.remoteId ?? null,
+      submittedAt: safeSubmission?.submittedAt ?? null,
+      verificationRequired: safeSubmission?.verificationRequired === true,
+      verificationStatus: safeSubmission?.verificationStatus ?? 'unknown',
+      verified: safeSubmission?.verified === true,
+      verificationReason: safeSubmission?.verificationReason ?? null,
+      verificationAttemptCount: safeSubmission?.verificationAttemptCount ?? 0,
+      verificationAnswerWasSubmitted: safeSubmission?.answerSubmissionAttempted === true,
+      ...(reservation?.id ? { usageReservationId: reservation.id } : {}),
+      verificationFeedback: safeSubmission?.verificationFeedback ?? null,
+      verificationLearningRecordSaved: safeSubmission?.verificationLearningRecordSaved === true
+    },
+    resolution
+  };
+  if (typeof storage.getPublicOutcome !== 'function') {
+    throw new TypeError('public action outcome persistence requires an idempotent outcome reader');
+  }
+  const previous = await storage.getPublicOutcome(intent.id);
+  const sameOutcome = previous &&
+    ['transportOutcome', 'publicReadback', 'publicReadbackEvidence', 'publicMetrics',
+      'submissionEvidence', 'resolution'].every(key =>
+      JSON.stringify(previous[key] ?? null) === JSON.stringify(outcome[key] ?? null));
+  if (sameOutcome) {
+    return Object.freeze({
+      saved: false,
+      reused: true,
+      actionId: intent.id,
+      resolutionState: resolution.state
+    });
+  }
+  await storage.recordOutcome(outcome);
+  return Object.freeze({
+    saved: true,
+    reused: false,
+    actionId: intent.id,
+    resolutionState: resolution.state
+  });
+}
+
+/**
+ * Settle the existing usage reservation from the authoritative API readback.
+ * Ambiguous outcomes remain charged as uncertain and are never treated as a
+ * successful visible action.
+ */
+export async function settlePublicActionUsageWorkUnit({
+  storage,
+  ledger,
+  reservation = null,
+  publicReadback,
+  resolution
+} = {}) {
+  if (!['visible', 'visible-unverified', 'unavailable', 'not-visible'].includes(publicReadback) ||
+      !resolution || typeof resolution !== 'object' || typeof resolution.state !== 'string') {
+    throw new TypeError('public action usage settlement requires a readback and resolution');
+  }
+  if (!reservation) return Object.freeze({ settled: false, status: 'not-required' });
+  if (typeof reservation.id !== 'string' || !reservation.id.trim()) {
+    throw new TypeError('public action usage settlement requires a saved reservation ID');
+  }
+  if (publicReadback === 'visible' || publicReadback === 'visible-unverified') {
+    if (typeof storage?.settleUsage === 'function') {
+      await storage.settleUsage(reservation.id, 1, { usageSource: 'measured' });
+    } else {
+      if (!ledger) throw new TypeError('public action usage settlement requires durable storage or a ledger');
+      settleUsage(ledger, reservation.id, 1, { usageSource: 'measured' });
+    }
+    return Object.freeze({ settled: true, status: 'settled-visible', reservationId: reservation.id });
+  }
+  if (resolution.state === 'not-visible') {
+    if (typeof storage?.settleUsage === 'function') await storage.settleUsage(reservation.id, 0);
+    else {
+      if (!ledger) throw new TypeError('public action usage settlement requires durable storage or a ledger');
+      settleUsage(ledger, reservation.id, 0);
+    }
+    return Object.freeze({ settled: true, status: 'settled-not-visible', reservationId: reservation.id });
+  }
+  if (resolution.state === 'uncertain') {
+    if (typeof storage?.markUsageUncertain === 'function') {
+      await storage.markUsageUncertain(reservation.id);
+    } else {
+      if (!ledger) throw new TypeError('uncertain public action usage requires durable storage or a ledger');
+      holdUnknownUsage(ledger, reservation.id);
+    }
+    return Object.freeze({ settled: true, status: 'uncertain', reservationId: reservation.id });
+  }
+  return Object.freeze({ settled: false, status: 'unchanged', reservationId: reservation.id });
+}
+
 function safePlatformRejectionReason(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
   return value
@@ -896,6 +1664,60 @@ function nextMidnight(now) {
   return next.toISOString();
 }
 
+/**
+ * Select one eligible public action using the same priority and recovery order
+ * as the heartbeat runner. Eligibility remains caller-owned so the scheduled
+ * path and durable Workflow work units can share this ordering without
+ * duplicating their own budget, cooldown or readback gates.
+ */
+export function selectRunnablePublicActionJob({
+  jobs,
+  nowMs,
+  isRunnableNow,
+  isReadbackRecoveryJob
+} = {}) {
+  if (!Array.isArray(jobs) || !Number.isFinite(nowMs) ||
+      typeof isRunnableNow !== 'function' || typeof isReadbackRecoveryJob !== 'function') {
+    throw new TypeError('public action selection requires jobs, a timestamp and eligibility functions');
+  }
+  const runnable = jobs.filter(candidate => isRunnableNow(candidate) === true);
+  // Thread-participation readback recovery is handled in its own reserved
+  // lane and must never fall back into a public submission path.
+  const withoutThreadRecovery = runnable.filter(candidate =>
+    candidate.kind !== 'thread-participation' || !isReadbackRecoveryJob(candidate)
+  );
+  // Other saved-intent recovery remains behind fresh public work.
+  const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
+  const candidates = fresh.length ? fresh : withoutThreadRecovery;
+  const effectivePriority = candidate => {
+    // Preserve priority 1/2 work, but age a waiting notification reply into
+    // the ordinary-comment band after one official :15/:45 interval.
+    if (candidate.kind === 'notification-reply') {
+      const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
+      if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
+        return Math.min(candidate.priority, 2);
+      }
+    }
+    // Joined-thread work is still public commenting, but its continuous
+    // discovery stream must not permanently outrank the saved inbox queue.
+    if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
+    return candidate.priority;
+  };
+  return candidates.map((candidate, index) => ({
+    candidate,
+    index,
+    priority: effectivePriority(candidate),
+    // A fresh inbox reply remains behind joined-thread participation;
+    // once aged into priority 2 it naturally moves ahead of that lane.
+    kindOrder: candidate.kind === 'thread-participation' ? 0 :
+      candidate.kind === 'notification-reply' ? 1 : 0,
+    scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
+  })).sort((a, b) =>
+    a.priority - b.priority || a.kindOrder - b.kindOrder ||
+    a.scheduledAt - b.scheduledAt || a.index - b.index
+  )[0]?.candidate ?? null;
+}
+
 export async function runHeartbeat(input, ports) {
   if (!input || !Array.isArray(input.jobs) || !input.heartbeatState) {
     throw new TypeError('jobs and heartbeatState are required');
@@ -909,6 +1731,12 @@ export async function runHeartbeat(input, ports) {
       typeof ports.storage.updateJob !== 'function' || (!ports.ledger && typeof ports.storage.reserveUsage !== 'function')) {
     throw new TypeError('heartbeat ports are incomplete');
   }
+
+  // The Workflow supplies an explicit profile. The legacy scheduled fallback
+  // supplies only the natural Cron timestamp, so derive the same A/B split
+  // here before selecting any public action.
+  const effectiveWorkProfile = resolveEffectiveWorkProfile(input);
+  input.workProfile = effectiveWorkProfile;
 
   let now = timestamp(ports.clock.now());
   let nowMs = Date.parse(now);
@@ -1049,7 +1877,7 @@ export async function runHeartbeat(input, ports) {
   const refreshReadbackRecoveryIds = async () => {
     heldReadbackRecoveryIds.clear();
     const candidates = input.jobs.filter(candidate =>
-      ['queued', 'deferred', 'held', 'completed'].includes(candidate.state) &&
+      ['queued', 'deferred', 'running', 'held', 'completed'].includes(candidate.state) &&
       PUBLIC_ACTION_KINDS.has(candidate.kind) &&
       isDue({ ...candidate, state: 'queued' }, nowMs));
     const unchecked = candidates.filter(candidate => !readbackRecoveryCheckCache.has(candidate.id));
@@ -1147,7 +1975,10 @@ export async function runHeartbeat(input, ports) {
       input.readbackRecoveries.push({
         jobId: candidate.id,
         kind: candidate.kind,
+        jobState: typeof result.job?.state === 'string' ? result.job.state : 'unknown',
         publicReadback: result.publicReadback ?? 'unavailable',
+        publicVerificationStatus: result.publicVerificationStatus ??
+          result.publicReadbackEvidence?.verificationStatus ?? 'unknown',
         resolution: result.resolution ?? null,
         // Preserve bounded, sanitised readback diagnostics without a new request.
         publicReadbackEvidence: result.publicReadbackEvidence ?? null,
@@ -1162,7 +1993,11 @@ export async function runHeartbeat(input, ports) {
   };
   const isPublicJobRunnable = (candidate) => {
     if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
+    // Existing uncertain submissions retain their GET-only reconciliation
+    // path on Profile B. No new public action kind may enter the legacy
+    // scheduled fallback on that profile.
     if (isReadbackRecoveryJob(candidate)) return true;
+    if (effectiveWorkProfile === 'b' && PUBLIC_ACTION_KINDS.has(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
       canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind) &&
@@ -1469,46 +2304,12 @@ export async function runHeartbeat(input, ports) {
   };
 
   const selectRunnableJob = () => {
-    // Keep the shared public-work order: original posts, ordinary comments,
-    // notification replies, then joined-thread participation. If the notification
-    // daily cap is spent, bypass that held lane so it cannot consume every step
-    // while joined discussions wait.
-    const runnable = input.jobs.filter(isRunnableNow);
-    // Thread-participation readback recovery is handled in its own reserved
-    // lane above and must never fall back into a public submission path.
-    const withoutThreadRecovery = runnable.filter(candidate =>
-      candidate.kind !== 'thread-participation' || !isReadbackRecoveryJob(candidate)
-    );
-    // Other saved-intent recovery remains behind fresh public work.
-    const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
-    const candidates = fresh.length ? fresh : withoutThreadRecovery;
-    const effectivePriority = candidate => {
-      // Preserve priority 1/2 work, but age a waiting notification reply into
-      // the ordinary-comment band after one official :15/:45 interval.
-      if (candidate.kind === 'notification-reply') {
-        const createdAt = Date.parse(candidate.createdAt ?? candidate.scheduledAt ?? '');
-        if (Number.isFinite(createdAt) && nowMs - createdAt >= NOTIFICATION_REPLY_FAIRNESS_DELAY_MS) {
-          return Math.min(candidate.priority, 2);
-        }
-      }
-      // Joined-thread work is still public commenting, but its continuous
-      // discovery stream must not permanently outrank the saved inbox queue.
-      if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
-      return candidate.priority;
-    };
-    const selected = candidates.map((candidate, index) => ({
-      candidate,
-      index,
-      priority: effectivePriority(candidate),
-      // A fresh inbox reply remains behind joined-thread participation;
-      // once aged into priority 2 it naturally moves ahead of that lane.
-      kindOrder: candidate.kind === 'thread-participation' ? 0 :
-        candidate.kind === 'notification-reply' ? 1 : 0,
-      scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
-    })).sort((a, b) =>
-      a.priority - b.priority || a.kindOrder - b.kindOrder ||
-      a.scheduledAt - b.scheduledAt || a.index - b.index
-    )[0]?.candidate ?? null;
+    const selected = selectRunnablePublicActionJob({
+      jobs: input.jobs,
+      nowMs,
+      isRunnableNow,
+      isReadbackRecoveryJob
+    });
     // A persisted notification hold describes only that lane. Do not attach
     // its diagnostics to an unrelated thread-participation or ordinary-comment
     // step; those actions perform their own fresh combined-budget check.
@@ -1545,7 +2346,9 @@ export async function runHeartbeat(input, ports) {
     // Continue through the independent research lane before reporting the hold.
     // Inbox trouble only holds notification replies. It must never stop the
     // independent post, comment, RSS or discussion-discovery lanes.
-    await runResearchCycleOnce(input, ports, now);
+    if (input.deferResearchToCoordinator !== true) {
+      await runHeartbeatResearchPhase(input, ports, now);
+    }
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
     // Reload unconditionally: research may have queued work, and a previously
     // deferred job may have crossed its due time while the cycle was running.
@@ -1671,7 +2474,10 @@ export async function runHeartbeat(input, ports) {
 
   if (job.kind === 'follow-agent' || job.kind === 'thread-participation') {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
-    const communityResult = await executeCommunityActionJob({ job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs });
+    const communityResult = await executeCommunityActionJob({
+      job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs,
+      readbackOnly: effectiveWorkProfile === 'b' && isReadbackRecoveryJob(job)
+    });
     if (communityResult.conservativeWriteGapStartedAt) input.heartbeatState.lastPublicWriteAt = communityResult.conservativeWriteGapStartedAt;
     else if (communityResult.publicWrites > 0) input.heartbeatState.lastPublicWriteAt = now;
     if (job.kind === 'thread-participation' &&
@@ -2314,6 +3120,10 @@ export async function runHeartbeat(input, ports) {
     if (writingQualityExampleSaved === false) {
       const deferred = deferWritingExampleCapture(job, nowMs);
       await replaceAndSave(input, ports, job, deferred);
+      await completePublicSubmissionMarker(
+        ports.storage, intent, previousOutcome.resolution,
+        previousOutcome.publicReadbackEvidence?.readbackAt ?? now
+      );
       return finish(input, ports, now, deferred.state, {
         job: deferred, reason: deferred.reason, publicWrites: 0,
         writingQualityExampleSaved: false, nextAttemptAt: deferred.nextAttemptAt ?? null
@@ -2321,9 +3131,23 @@ export async function runHeartbeat(input, ports) {
     }
     const completed = transitionJob(job, 'completed', { reason: 'public-readback-already-confirmed' });
     await replaceAndSave(input, ports, job, completed);
+    await completePublicSubmissionMarker(
+      ports.storage, intent, previousOutcome.resolution,
+      previousOutcome.publicReadbackEvidence?.readbackAt ?? now
+    );
     return finish(input, ports, now, 'processed', {
       job: completed, resolution: previousOutcome.resolution, publicWrites: 0,
       ...(writingQualityExampleSaved === null ? {} : { writingQualityExampleSaved })
+    });
+  }
+
+  if (heldReadbackRecoveryIds.has(job.id) && input.deferPublicReadback === true) {
+    return finish(input, ports, now, 'deferred', {
+      job,
+      actionId: intent.id,
+      readbackOnlyRecovery: true,
+      publicWrites: 0,
+      reason: 'public-action-readback-deferred-to-workflow'
     });
   }
 
@@ -2492,150 +3316,74 @@ export async function runHeartbeat(input, ports) {
   const running = transitionJob(job, 'running', { reason: 'intent-saved; awaiting public result' });
   await replaceAndSave(input, ports, job, running);
 
-  let transportOutcome;
-  let submissionResult = null;
-  try {
-    if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
-    submissionResult = await ports.platform.submit({
-      id: intent.id,
-      idempotencyKey: intent.idempotencyKey,
-      kind: intent.kind,
-      sourceId: intent.sourceId,
-      payload: intent.payload
+  if (input.deferPublicReadback === true && input.deferResearchToCoordinator !== true) {
+    throw new TypeError('public readback may be deferred only to the durable Workflow coordinator');
+  }
+  if (input.deferPublicSubmissionToCoordinator === true &&
+      (input.deferPublicReadback !== true || input.deferResearchToCoordinator !== true)) {
+    throw new TypeError('public submission may be deferred only to the durable Workflow coordinator');
+  }
+  if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
+  if (input.deferPublicSubmissionToCoordinator === true) {
+    return finish(input, ports, now, 'public-action-prepared', {
+      job: running,
+      preparedPublicAction: Object.freeze({
+        actionId: intent.id,
+        reservationId: reservation?.id ?? null,
+        kind: job.kind,
+        utcDate: now.slice(0, 10)
+      }),
+      publicWrites: 0,
+      reason: 'public-action-prepared-for-durable-submission'
     });
-    transportOutcome = submissionResult?.accepted === true ? 'accepted'
-      : submissionResult?.notSent === true ? 'not-sent' : 'rejected';
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    if (error?.code === 'PUBLIC_ACTIONS_DISABLED') {
-      transportOutcome = 'disabled';
-      submissionResult = { notSent: true, reason: 'public-actions-disabled' };
-    } else {
-      transportOutcome = error?.notSent === true ? 'not-sent' : 'timeout';
-    }
   }
-
-  let publicReadback = 'unavailable';
-  let publicMetrics = {};
-  let publicReadbackEvidence = {
-    available: false,
-    visible: false,
-    verificationStatus: 'unknown',
-    evidence: 'public-readback-not-completed'
-  };
-  if (transportOutcome === 'disabled') {
-    // The environment gate proves the action was never sent. Do not perform a
-    // readback (which is also blocked in the isolated Worker) or classify a
-    // known no-send as an uncertain public outcome.
-    publicReadback = 'not-visible';
-    publicReadbackEvidence = {
-      available: false,
-      visible: false,
-      verificationStatus: 'not-required',
-      evidence: 'public-actions-disabled-before-network',
-      readbackAt: now
-    };
-  } else {
-    try {
-      const result = await ports.platform.readPublic(intent.id, intent, submissionResult);
-      refreshClock();
-      const commentAction = ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(intent.kind);
-      const verificationConfirmed = commentAction
-        ? result?.verificationStatus === 'verified'
-        : ['verified', 'not-required'].includes(result?.verificationStatus);
-      const verifiedPublicResult = result?.visible === true &&
-        result?.verified === true && verificationConfirmed;
-      publicReadback = verifiedPublicResult ? 'visible'
-        : (result?.available === true && result?.visible === true ? 'visible-unverified'
-          : result?.available === false ? 'unavailable' : 'not-visible');
-      if (result?.metrics && typeof result.metrics === 'object' && !Array.isArray(result.metrics)) {
-        publicMetrics = result.metrics;
-      }
-      const remoteId = typeof result?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(result.remoteId)
-        ? result.remoteId : null;
-      const threadPostId = intent.kind === 'post' ? remoteId
-        : (intent.payload?.postId ?? intent.payload?.post_id ?? intent.sourceId);
-      const safeThreadPostId = typeof threadPostId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(threadPostId)
-        ? threadPostId : null;
-      const publicUrl = intent.kind === 'post' && remoteId
-        ? `https://www.moltbook.com/post/${encodeURIComponent(remoteId)}`
-        : intent.kind === 'thread-participation' && safeThreadPostId
-          ? `https://www.moltbook.com/post/${encodeURIComponent(safeThreadPostId)}`
-          : intent.kind === 'follow-agent' && typeof intent.payload?.agentName === 'string'
-            ? `https://www.moltbook.com/u/${encodeURIComponent(intent.payload.agentName)}`
-            : null;
-      publicReadbackEvidence = {
-        available: result?.available === true,
-        visible: result?.visible === true,
-        remoteId,
-        threadPostId: safeThreadPostId,
-        publicUrl,
-        verificationStatus: typeof result?.verificationStatus === 'string'
-          ? result.verificationStatus : 'unknown',
-        ...(typeof result?.profileListed === 'boolean' ? { profileListed: result.profileListed } : {}),
-        ...(typeof result?.renderedListed === 'boolean' ? { renderedListed: result.renderedListed } : {}),
-        ...(result?.threadListed === true ? { threadListed: true } : {}),
-        ...(typeof result?.profileVerificationStatus === 'string'
-          ? { profileVerificationStatus: result.profileVerificationStatus } : {}),
-        ...(typeof result?.apiVerificationStatus === 'string'
-          ? { apiVerificationStatus: result.apiVerificationStatus } : {}),
-        ...(typeof result?.renderedVerificationStatus === 'string'
-          ? { renderedVerificationStatus: result.renderedVerificationStatus } : {}),
-        ...(typeof result?.profileReadbackSource === 'string'
-          ? { profileReadbackSource: result.profileReadbackSource } : {}),
-        ...(typeof result?.readbackSource === 'string' ? { readbackSource: result.readbackSource } : {}),
-        evidence: typeof result?.evidence === 'string' ? result.evidence.slice(0, 240) : 'readback-evidence-not-provided',
-        readbackAt: now
-      };
-    } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-      refreshClock();
-      publicReadback = 'unavailable';
-      publicReadbackEvidence = {
-        available: false,
-        visible: false,
-        verificationStatus: 'unknown',
-        evidence: 'public-readback-threw-before-confirmation',
-        errorCode: typeof error?.code === 'string' ? error.code.slice(0, 80) : 'unknown',
-        readbackAt: now
-      };
-    }
-  }
+  const submission = await submitPublicActionWorkUnit({
+    platform: ports.platform,
+    intent,
+    storage: ports.storage,
+    reservation,
+    nowProvider: refreshClock
+  });
+  const transportOutcome = submission.transportOutcome;
+  const submissionResult = submission.submissionResult;
+  const readback = input.deferPublicReadback === true
+    ? Object.freeze({
+        publicReadback: 'unavailable',
+        publicMetrics: Object.freeze({}),
+        publicReadbackEvidence: Object.freeze({
+          available: false,
+          visible: false,
+          verificationStatus: 'unknown',
+          evidence: 'public-readback-deferred-to-durable-workflow-step'
+        }),
+        readbackAt: timestamp(refreshClock())
+      })
+    : await readPublicActionWorkUnit({
+        platform: ports.platform,
+        intent,
+        submissionResult,
+        transportOutcome,
+        nowProvider: refreshClock
+      });
+  now = readback.readbackAt;
+  nowMs = Date.parse(now);
+  const publicReadback = readback.publicReadback;
+  const publicMetrics = readback.publicMetrics;
+  const publicReadbackEvidence = readback.publicReadbackEvidence;
 
   const acceptedAndVerified = transportOutcome === 'accepted' &&
     submissionResult?.accepted === true &&
     submissionResult?.verified === true &&
     submissionResult?.verificationStatus === 'verified';
   const resolution = resolvePublicAction(intent, transportOutcome, publicReadback);
-  await ports.storage.recordOutcome({
-    actionId: intent.id,
-    idempotencyKey: intent.idempotencyKey,
+  await persistPublicActionOutcomeWorkUnit({
+    storage: ports.storage,
+    intent,
     transportOutcome,
-    publicReadback,
-    publicReadbackEvidence,
-    publicMetrics,
-    submissionEvidence: {
-      status: Number.isInteger(submissionResult?.status) ? submissionResult.status : null,
-      remoteId: typeof submissionResult?.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(submissionResult.remoteId)
-        ? submissionResult.remoteId : null,
-      submittedAt: typeof submissionResult?.submittedAt === 'string'
-        ? submissionResult.submittedAt.slice(0, 40) : null,
-      verificationRequired: submissionResult?.verificationRequired === true,
-      verificationStatus: typeof submissionResult?.verificationStatus === 'string'
-        ? submissionResult.verificationStatus : 'unknown',
-      verified: submissionResult?.verified === true,
-      verificationReason: typeof submissionResult?.verificationReason === 'string'
-        ? submissionResult.verificationReason.slice(0, 160) : null,
-      verificationAttemptCount: Number.isInteger(submissionResult?.verificationAttemptCount)
-        ? submissionResult.verificationAttemptCount : 0,
-      verificationAnswerWasSubmitted: submissionResult?.answerSubmissionAttempted === true,
-      ...(reservation?.id ? { usageReservationId: reservation.id } : {}),
-      verificationFeedback: submissionResult?.verificationFeedback &&
-        typeof submissionResult.verificationFeedback === 'object'
-        ? submissionResult.verificationFeedback : null,
-      verificationLearningRecordSaved: submissionResult?.verificationLearningRecordSaved === true
-    },
-    resolution
+    submissionResult,
+    readback,
+    resolution,
+    reservation
   });
 
   const writingQualityExampleSaved = await persistVerifiedWritingExample(
@@ -2688,25 +3436,13 @@ export async function runHeartbeat(input, ports) {
 
   const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
   if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
-  if (reservation) {
-    const publiclyVisible = publicReadback === 'visible' || publicReadback === 'visible-unverified';
-    if (publiclyVisible) {
-      if (typeof ports.storage.settleUsage === 'function') {
-        await ports.storage.settleUsage(reservation.id, 1, { usageSource: 'measured' });
-      } else settleUsage(ports.ledger, reservation.id, 1, { usageSource: 'measured' });
-    } else if (resolution.state === 'not-visible') {
-      if (typeof ports.storage.settleUsage === 'function') await ports.storage.settleUsage(reservation.id, 0);
-      else settleUsage(ports.ledger, reservation.id, 0);
-    } else if (resolution.state === 'uncertain') {
-      // Keep ambiguous accepted writes charged as uncertain, not successful.
-      // The idempotent action is reconciled by GET-only readback; never resend it.
-      if (typeof ports.storage.markUsageUncertain === 'function') {
-        await ports.storage.markUsageUncertain(reservation.id);
-      } else {
-        holdUnknownUsage(ports.ledger, reservation.id);
-      }
-    }
-  }
+  await settlePublicActionUsageWorkUnit({
+    storage: ports.storage,
+    ledger: ports.ledger,
+    reservation,
+    publicReadback,
+    resolution
+  });
   if (attempted) input.heartbeatState.lastPublicWriteAt = now;
   if (job.kind === 'post' && attempted) {
     input.heartbeatState.lastPostAttemptAt = now;
@@ -2724,11 +3460,9 @@ export async function runHeartbeat(input, ports) {
     nextAttemptAt = captureDeferredJob.nextAttemptAt;
   } else if (resolution.state === 'visible') state = 'completed';
   else if (resolution.state === 'not-visible' && resolution.retryable) {
-    state = 'deferred';
-    const platformRetryMs = Number(submissionResult?.retryAfterSeconds) * 1000;
-    const retryDelayMs = Number.isFinite(platformRetryMs) && platformRetryMs > PUBLIC_ACTION_MIN_GAP_MS
-      ? platformRetryMs : PUBLIC_ACTION_MIN_GAP_MS;
-    nextAttemptAt = new Date(nowMs + retryDelayMs).toISOString();
+    // The durable submission marker is terminal for this intent. A safe retry
+    // needs a fresh intent/idempotency key; never defer and replay this marker.
+    state = 'held';
   } else if (resolution.state === 'uncertain') {
     // A readback outage or ambiguous transport must never hold up fresh comments.
     // Defer this one idempotent action to GET-only reconciliation; never resend it.
@@ -2737,11 +3471,14 @@ export async function runHeartbeat(input, ports) {
   }
   const updated = captureDeferredJob ?? transitionJob(running, state, {
     reason: captureDeferredJob ? captureDeferredJob.reason :
-      (state === 'deferred' && resolution.state === 'uncertain' && acceptedAndVerified
-        ? 'submission-accepted-verification-passed-readback-pending' : resolution.reason),
+      (resolution.state === 'not-visible' && resolution.retryable
+        ? 'public-action-not-sent-requires-new-intent'
+        : state === 'deferred' && resolution.state === 'uncertain' && acceptedAndVerified
+          ? 'submission-accepted-verification-passed-readback-pending' : resolution.reason),
     nextAttemptAt
   });
   await replaceAndSave(input, ports, running, updated);
+  await completePublicSubmissionMarker(ports.storage, intent, resolution, readback.readbackAt);
 
   const stepStatus = state === 'completed' ||
     (state === 'held' && resolution.state === 'uncertain')

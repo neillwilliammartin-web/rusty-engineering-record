@@ -2,6 +2,7 @@ import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { fetchMoltbookApi } from './moltbook-fetch.js';
 import { safeTransportErrorName, safeTransportErrorCode, safeTransportErrorMessageClass, safeTransportErrorFingerprint } from './moltbook-read-client.js';
 import { isMoltbookVerificationRequired } from './moltbook-verification.js';
+import { findPublicPostComment } from './moltbook-community-action-client.js';
 const API_ORIGIN = 'https://www.moltbook.com';
 const API_BASE = API_ORIGIN + '/api/v1';
 const DEFAULT_TIMEOUT_MS = 12_000;
@@ -195,7 +196,7 @@ export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
     const href = block.match(/href=["'](?:https:\/\/www\.moltbook\.com)?\/post\/([A-Za-z0-9_-]+)(?:[?#][^"']*)?["']/iu);
     if (href) {
       const titleMatch = block.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/iu);
-      const verifiedBadge = /<span\b[^>]*title=["']AI challenge passed["'][^>]*>\s*(?:✅|&#9989;)\s*Verified\s*<\/span>/iu.test(block);
+      const verifiedBadge = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(block);
       const postDateMatch = block.match(/(?:·|•)\s*([^<]{4,80})(?:<span|<\/div)/iu);
       const dateText = postDateMatch ? stripHtml(postDateMatch[1]) : null;
       const isoDate = dateText && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/u.test(dateText)
@@ -761,11 +762,14 @@ export function createMoltbookHeartbeatPlatform({
         const renderedVerified = kind === 'post' && renderedProfile
           ? renderedCard?.verificationStatus === 'verified' : null;
         const verificationPassed = publiclyListed && status === 'verified' &&
-          (kind !== 'post' || !renderedProfile || renderedVerified);
+          kind === 'post' && Boolean(renderedProfile) && renderedVerified === true;
+        const effectiveVerificationStatus = verificationPassed ? 'verified'
+          : status === 'pending' ? 'pending'
+            : publiclyListed ? 'unverified' : 'unknown';
         return {
           ...value,
           authorConfirmed,
-          verificationStatus: status,
+          verificationStatus: effectiveVerificationStatus,
           apiVerificationStatus: status,
           publiclyListed,
           renderedListed,
@@ -813,7 +817,7 @@ export function createMoltbookHeartbeatPlatform({
           posts,
           comments,
           postsWithVerifiedStatus: posts.filter(item => item.publiclyListed && item.verificationPassed).length,
-          commentsWithVerifiedStatus: comments.filter(item => item.publiclyListed && item.verificationStatus === 'verified').length,
+          commentsWithVerifiedStatus: comments.filter(item => item.profileListedAndVerified).length,
           postsVerifiedForRusty: posts.filter(item => item.profileListedAndVerified).length,
           commentsVerifiedForRusty: comments.filter(item => item.profileListedAndVerified).length,
           latestPostId: latestPost?.id ?? null,
@@ -901,7 +905,7 @@ export function createMoltbookHeartbeatPlatform({
       apiPosts: listRoot.posts
     };
   }
-  async function verifyProfilePost(postId, intent, submission = null) {
+  async function verifyProfilePost(postId, intent) {
     // The individual post endpoint is the authoritative readback when a
     // submission response supplied its remote ID. Profile tabs are bounded
     // and can lag; absence from that list must not turn a visible post into
@@ -952,25 +956,25 @@ export function createMoltbookHeartbeatPlatform({
     const corroboratingStatuses = [profileVerificationStatus, renderedVerificationStatus]
       .filter(status => status !== 'unknown');
     const statusEvidence = [...corroboratingStatuses, apiVerificationStatus];
-    const explicitNegativeStatus = statusEvidence.find(status => ['rejected', 'failed', 'invalid', 'blocked'].includes(status));
-    // Pending is more informative than a profile-list item's generic unverified flag.
+    const hardNegativeStatus = statusEvidence.find(status => ['quarantined', 'rejected', 'failed', 'invalid', 'blocked'].includes(status));
+    // A live pending challenge is more informative than the rendered card's
+    // generic absence of a green badge; preserve it as pending, not unverified.
     const pendingStatus = statusEvidence.includes('pending') ? 'pending' : null;
-    const conflictingStatus = explicitNegativeStatus ?? pendingStatus ??
+    const unverifiedStatus = statusEvidence.includes('unverified') ? 'unverified' : null;
+    const conflictingStatus = hardNegativeStatus ?? pendingStatus ?? unverifiedStatus ??
       corroboratingStatuses.find(status => status !== 'verified');
-    const challengeNotRequired = submission?.verificationRequired === false &&
-      submission?.verificationStatus === 'not-required';
-    // A direct item URL proves retrievability, not public-profile listing. Even
-    // where no challenge is required, public success needs the author's Posts list;
-    // if a rendered profile is available, its exact card must also be present.
-    const listingConfirmed = profileListed && (!profile?.rendered || renderedListed === true);
+    // API visibility is not a verified public success. The exact post must be
+    // listed on the visitor-rendered Posts tab and its rendered card must show
+    // Moltbook's green Verified badge; an app-shell/API-only fallback stays held.
+    const listingConfirmed = profileListed && profile?.rendered === true && renderedListed === true;
     const allVerificationSourcesGreen = listingConfirmed &&
       profileVerificationStatus === 'verified' &&
       apiVerificationStatus === 'verified' &&
-      (!profile?.rendered || renderedVerificationStatus === 'verified') &&
+      renderedVerificationStatus === 'verified' &&
       !conflictingStatus;
-    const verified = listingConfirmed && (challengeNotRequired || allVerificationSourcesGreen);
-    const verificationStatus = challengeNotRequired && listingConfirmed ? 'not-required'
-      : explicitNegativeStatus ?? pendingStatus ?? (allVerificationSourcesGreen ? 'verified' : 'unknown');
+    const verified = allVerificationSourcesGreen;
+    const verificationStatus = hardNegativeStatus ?? pendingStatus ?? unverifiedStatus ??
+      (allVerificationSourcesGreen ? 'verified' : 'unknown');
     return {
       available: true,
       visible: true,
@@ -980,6 +984,14 @@ export function createMoltbookHeartbeatPlatform({
       profileVerificationStatus,
       apiVerificationStatus,
       renderedVerificationStatus: renderedCard?.verificationStatus ?? null,
+      renderedBadgeEvidence: {
+        source: 'public-profile-posts-tab-html',
+        found: Boolean(renderedCard),
+        verified: renderedCard?.verificationStatus === 'verified',
+        evidence: renderedCard?.verificationStatus === 'verified'
+          ? 'exact-rendered-profile-post-card-green-badge-confirmed'
+          : 'exact-rendered-profile-post-card-green-badge-not-confirmed'
+      },
       profileListed,
       renderedListed,
       profileReadbackSource: profile?.source ?? 'public-profile-unavailable',
@@ -992,9 +1004,11 @@ export function createMoltbookHeartbeatPlatform({
           ? 'individual-post-visible-but-verification-pending'
           : (!profileListed
             ? 'individual-post-visible-but-not-profile-listed'
-            : (renderedListed === false
-              ? 'individual-post-visible-but-missing-from-rendered-profile'
-              : 'individual-post-visible-but-verification-not-confirmed')))
+            : (!profile?.rendered
+              ? 'individual-post-visible-but-rendered-profile-badge-not-confirmed'
+              : (renderedListed === false
+                ? 'individual-post-visible-but-missing-from-rendered-profile'
+                : 'individual-post-visible-but-rendered-green-badge-not-confirmed'))))
     };
   }
 
@@ -1030,6 +1044,29 @@ export function createMoltbookHeartbeatPlatform({
     }
     return verifyProfilePost(String(remoteId), intent);
   }
+  async function readRenderedCommentEvidence(postId, commentId, commentText) {
+    if (typeof readbackClient.getPublicPostPage !== 'function' || !canSpendOptionalRead(readbackClient)) {
+      return { available: false, found: false, verified: false,
+        evidence: 'rendered-public-post-page-read-unavailable' };
+    }
+    try {
+      const page = await readbackClient.getPublicPostPage(postId);
+      const match = findPublicPostComment(page?.html, commentText, expectedAgent, String(commentId ?? ''));
+      return {
+        available: true,
+        found: Boolean(match),
+        verified: match?.verified === true && match?.commentId === String(commentId ?? ''),
+        commentId: match?.commentId ?? null,
+        evidence: match?.evidence ?? 'rendered-comment-or-green-badge-not-found'
+      };
+    } catch (error) {
+      if (error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+          error?.failureCategory === 'worker_resource_limit') throw error;
+      return { available: false, found: false, verified: false,
+        evidence: 'rendered-public-post-page-read-failed' };
+    }
+  }
+
   async function readComment(intent, submission = null) {
     const expectedPostId = intent.payload?.postId ?? intent.payload?.post_id ?? intent.payload?.threadId ?? intent.sourceId;
     if (typeof expectedPostId !== 'string' || !/^[A-Za-z0-9_-]+$/u.test(expectedPostId)) {
@@ -1122,7 +1159,6 @@ export function createMoltbookHeartbeatPlatform({
                 item?.author_id ?? item?.agent_id ?? item?.author_name ?? item?.agent_name);
               return String(itemId ?? '') === String(expectedCommentId) &&
                 (!itemPostId || String(itemPostId) === String(expectedPostId)) &&
-                (!itemParent || !expectedParent || String(itemParent) === String(expectedParent)) &&
                 contentOf(item) === expectedText &&
                 (!hasAuthorEvidence || authorMatches(item)) &&
                 matchesTimestamp(item, timestampReference);
@@ -1130,17 +1166,42 @@ export function createMoltbookHeartbeatPlatform({
             if (profileMatch.length === 1) {
               const comment = profileMatch[0];
               const status = verificationStatusOf(comment);
-              const parentId = comment?.parent_id ?? comment?.parentId ?? comment?.parent?.id ?? null;
+              const parentValues = [];
+              for (const field of ['parent_id', 'parentId']) {
+                if (Object.hasOwn(comment, field)) {
+                  parentValues.push(comment[field] === null ? null : String(comment[field]));
+                }
+              }
+              if (Object.hasOwn(comment, 'parent')) {
+                parentValues.push(comment.parent === null
+                  ? null
+                  : comment.parent && typeof comment.parent === 'object' && Object.hasOwn(comment.parent, 'id')
+                    ? String(comment.parent.id) : undefined);
+              }
+              const parentMetadataComplete = parentValues.length > 0 &&
+                parentValues.every(value => value === parentValues[0]) &&
+                (parentValues[0] === null ||
+                  (typeof parentValues[0] === 'string' && parentValues[0].length > 0));
+              const parentId = parentMetadataComplete ? parentValues[0] : undefined;
+              const parentRelationConfirmed = parentMetadataComplete && (expectedParent
+                ? parentId === String(expectedParent)
+                : parentId === null);
+              const rendered = await readRenderedCommentEvidence(expectedPostId, idOf(comment), expectedText);
+              const statusConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status);
+              const verified = rendered.verified && rendered.commentId === String(idOf(comment)) && !statusConflict && parentRelationConfirmed;
               return {
                 available: true, authoritative: true, visible: true,
-                verified: status === 'verified', remoteId: String(idOf(comment)),
-                verificationStatus: status, threadListed: false,
+                verified, remoteId: String(idOf(comment)),
+                verificationStatus: verified ? 'verified' : (statusConflict ? status : 'unknown'),
+                renderedVerificationStatus: rendered.verified ? 'verified' : rendered.found ? 'unverified' : 'unknown',
+                renderedBadgeEvidence: { source: 'public-post-page-html', ...rendered },
+                threadListed: false,
                 profileListed: true,
-                parentRelationConfirmed: expectedParent ? String(parentId ?? '') === String(expectedParent) : true,
-                readbackSource: 'anonymous-public-agent-comments',
-                evidence: status === 'verified'
-                  ? 'anonymous-public-agent-comments-exact-id-content-post-author-and-green-badge-confirmed'
-                  : 'anonymous-public-agent-comments-exact-item-visible-but-green-badge-not-confirmed'
+                parentRelationConfirmed,
+                readbackSource: rendered.found ? 'anonymous-public-agent-comments+rendered-public-post-page' : 'anonymous-public-agent-comments',
+                evidence: verified
+                  ? 'anonymous-public-agent-comment-and-rendered-green-badge-confirmed'
+                  : 'anonymous-public-agent-comment-visible-but-rendered-green-badge-or-parent-not-confirmed'
               };
             }
           }
@@ -1167,13 +1228,18 @@ export function createMoltbookHeartbeatPlatform({
     const comment = matches[0];
     const remoteId = idOf(comment);
     const apiVerificationStatus = verificationStatusOf(comment);
-    const verified = apiVerificationStatus === 'verified';
+    const rendered = await readRenderedCommentEvidence(expectedPostId, remoteId, expectedText);
+    const statusConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(apiVerificationStatus);
+    const verified = rendered.verified && rendered.commentId === String(remoteId) && !statusConflict;
     return {
       available: true, visible: true, verified, remoteId: String(remoteId),
-      verificationStatus: apiVerificationStatus, threadListed: true,
-      readbackSource: 'anonymous-public-thread-comments',
-      evidence: verified ? 'anonymous-public-post-comment-and-green-verification-confirmed'
-        : 'anonymous-public-comment-visible-but-green-verification-not-confirmed',
+      verificationStatus: verified ? 'verified' : (statusConflict ? apiVerificationStatus : 'unknown'),
+      renderedVerificationStatus: rendered.verified ? 'verified' : rendered.found ? 'unverified' : 'unknown',
+      renderedBadgeEvidence: { source: 'public-post-page-html', ...rendered },
+      threadListed: true,
+      readbackSource: rendered.found ? 'anonymous-public-thread-comments+rendered-public-post-page' : 'anonymous-public-thread-comments',
+      evidence: verified ? 'anonymous-public-post-comment-and-rendered-green-badge-confirmed'
+        : 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed',
       pagesRead
     };
   }

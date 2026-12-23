@@ -237,8 +237,8 @@ export default {
         }, { status: 500 });
       }
     }
-    if (request.method !== 'GET' && !(url.pathname === '/d1-replay' && request.method === 'POST') &&
-        !(url.pathname === '/lease-concurrency-check' && request.method === 'POST')) {
+    if (request.method !== 'GET' &&
+        !['/d1-replay', '/lease-concurrency-check', '/workflow-start', '/workflow-continue'].includes(url.pathname)) {
       return new Response('Method not allowed', { status: 405 });
     }
     if (url.pathname === '/health') {
@@ -253,6 +253,185 @@ export default {
         deploymentMarker: env.RUSTY_ISOLATED_DEPLOYMENT_MARKER ?? null
       });
     }
+
+    if (url.pathname === '/workflow-start') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      if (!env.WORKFLOW_TEST || typeof env.WORKFLOW_TEST.create !== 'function') {
+        return Response.json({ ok: false, error: 'Local Workflow binding missing' }, { status: 500 });
+      }
+      let body;
+      try { body = await request.json(); } catch {
+        return Response.json({ ok: false, error: 'Invalid Workflow start payload' }, { status: 400 });
+      }
+      const instanceId = body?.instanceId;
+      const markerId = body?.markerId;
+      if (typeof instanceId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(instanceId) ||
+          typeof markerId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(markerId)) {
+        return Response.json({ ok: false, error: 'Invalid local Workflow proof identifiers' }, { status: 400 });
+      }
+      try {
+        const instance = await env.WORKFLOW_TEST.create({ id: instanceId, params: { markerId } });
+        return Response.json({ ok: true, instanceId: instance.id });
+      } catch (error) {
+        return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
+      }
+    }
+    if (url.pathname === '/workflow-wait') {
+      if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+      if (!env.WORKFLOW_TEST || typeof env.WORKFLOW_TEST.get !== 'function' ||
+          !env.DB || typeof env.DB.prepare !== 'function') {
+        return Response.json({ ok: false, error: 'Local Workflow or D1 binding missing' }, { status: 500 });
+      }
+      const instanceId = url.searchParams.get('instance_id');
+      const markerId = url.searchParams.get('marker_id');
+      if (!instanceId || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(instanceId) ||
+          !markerId || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(markerId)) {
+        return Response.json({ ok: false, error: 'Invalid local Workflow wait parameters' }, { status: 400 });
+      }
+      try {
+        const instance = await env.WORKFLOW_TEST.get(instanceId);
+        const [phaseOne, phaseOneError] = await Promise.all([
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+            .bind(markerId + ':phase-one').first(),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test_error' AND record_id=?")
+            .bind(markerId + ':phase-one-error').first()
+        ]);
+        const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
+        const phaseOneErrorPayload = phaseOneError?.payload_json ? JSON.parse(phaseOneError.payload_json) : null;
+        const phaseOneMarkerCount = phaseOnePayload?.continuationEnvelope ? 1 : 0;
+        // Workflow subscriptions replay retained events, so subscribing after
+        // the phase-one marker is race-safe even if waitForEvent has already fired.
+        const subscription = await instance.subscribe({
+          filter: ['wait_started', 'workflow_errored', 'workflow_completed', 'workflow_terminated']
+        });
+        let timeoutId;
+        let eventResult;
+        try {
+          eventResult = await Promise.race([
+            subscription.next(),
+            new Promise(resolve => {
+              timeoutId = setTimeout(() => resolve({ timedOut: true }), 30_000);
+            })
+          ]);
+        } finally {
+          if (timeoutId !== undefined) clearTimeout(timeoutId);
+          subscription[Symbol.dispose]?.();
+        }
+        const event = eventResult?.value ?? null;
+        const workflowStatus = await instance.status();
+        const eventType = event?.type ?? null;
+        const terminal = eventResult?.done === true ||
+          ['workflow_errored', 'workflow_completed', 'workflow_terminated'].includes(eventType);
+        if (phaseOneMarkerCount !== 1 || terminal || eventType !== 'wait_started') {
+          const workflowError = phaseOneErrorPayload ?? event?.error ?? workflowStatus?.error ?? null;
+          return Response.json({
+            ok: false,
+            error: 'Workflow did not emit its durable wait_started event before termination or timeout',
+            eventType,
+            timedOut: eventResult?.timedOut === true,
+            workflowStatus: workflowStatus?.status ?? 'unknown',
+            workflowError: workflowError ? {
+              name: typeof workflowError.name === 'string' ? workflowError.name.slice(0, 80) : null,
+              message: typeof workflowError.message === 'string' ? workflowError.message.slice(0, 300) : null
+            } : null,
+            phaseOneMarkerCount,
+            phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null
+          }, { status: 409 });
+        }
+        return Response.json({
+          ok: true,
+          eventType: 'wait_started',
+          workflowStatus: workflowStatus?.status ?? 'unknown',
+          phaseOneMarkerCount,
+          phaseOneEnvelope: phaseOnePayload.continuationEnvelope,
+          phaseOneStubbedReadRequests: phaseOnePayload?.stubbedReadRequests ?? 0,
+          phaseOnePublicWritesEnabled: phaseOnePayload?.publicWritesEnabled ?? null,
+          publicWritesEnabled: env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true',
+          externalFetchAttempts: blockedFetchCalls
+        });
+      } catch (error) {
+        return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
+      }
+    }
+
+    if (url.pathname === '/workflow-continue') {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      if (!env.WORKFLOW_TEST || typeof env.WORKFLOW_TEST.get !== 'function') {
+        return Response.json({ ok: false, error: 'Local Workflow binding missing' }, { status: 500 });
+      }
+      let body;
+      try { body = await request.json(); } catch {
+        return Response.json({ ok: false, error: 'Invalid Workflow continuation payload' }, { status: 400 });
+      }
+      const instanceId = body?.instanceId;
+      if (typeof instanceId !== 'string' || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(instanceId)) {
+        return Response.json({ ok: false, error: 'Invalid local Workflow continuation identifier' }, { status: 400 });
+      }
+      try {
+        const instance = await env.WORKFLOW_TEST.get(instanceId);
+        await instance.sendEvent({
+          type: 'continue-local-proof',
+          payload: { resumedAfterRestart: true }
+        });
+        return Response.json({ ok: true, instanceId });
+      } catch (error) {
+        return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 409 });
+      }
+    }
+    if (url.pathname === '/workflow-status') {
+      if (request.method !== 'GET') return new Response('Method not allowed', { status: 405 });
+      if (!env.DB || typeof env.DB.prepare !== 'function' ||
+          !env.WORKFLOW_TEST || typeof env.WORKFLOW_TEST.get !== 'function') {
+        return Response.json({ ok: false, error: 'Local Workflow or D1 binding missing' }, { status: 500 });
+      }
+      const instanceId = url.searchParams.get('instance_id');
+      const markerId = url.searchParams.get('marker_id');
+      if (!instanceId || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(instanceId) ||
+          !markerId || !/^local_workflow_[A-Za-z0-9_-]{1,80}$/u.test(markerId)) {
+        return Response.json({ ok: false, error: 'Invalid local Workflow status parameters' }, { status: 400 });
+      }
+      try {
+        const [instance, phaseOne, phaseTwo, phaseTwoError, waitMarker] = await Promise.all([
+          env.WORKFLOW_TEST.get(instanceId),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+            .bind(markerId + ':phase-one').first(),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+            .bind(markerId + ':phase-two').first(),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test_error' AND record_id=?")
+            .bind(markerId + ':phase-two-error').first(),
+          env.DB.prepare("SELECT payload_json FROM rusty_runtime_records WHERE record_type='isolated_workflow_test' AND record_id=?")
+            .bind(markerId + ':waiting').first()
+        ]);
+        const status = await instance.status();
+        const phaseOnePayload = phaseOne?.payload_json ? JSON.parse(phaseOne.payload_json) : null;
+        const phaseTwoPayload = phaseTwo?.payload_json ? JSON.parse(phaseTwo.payload_json) : null;
+        const phaseTwoErrorPayload = phaseTwoError?.payload_json ? JSON.parse(phaseTwoError.payload_json) : null;
+        const waitMarkerPayload = waitMarker?.payload_json ? JSON.parse(waitMarker.payload_json) : null;
+        return Response.json({
+          ok: true,
+          workflowStatus: status?.status ?? 'unknown',
+          workflowError: status?.error ? {
+            name: typeof status.error.name === 'string' ? status.error.name.slice(0, 80) : null,
+            message: typeof status.error.message === 'string' ? status.error.message.slice(0, 500) : null
+          } : null,
+          phaseOneMarkerCount: phaseOnePayload?.continuationEnvelope ? 1 : 0,
+          waitMarkerCount: waitMarkerPayload?.phase === 'waiting' ? 1 : 0,
+          phaseTwoMarkerCount: phaseTwoPayload?.continuationEnvelope ? 1 : 0,
+          phaseOneEnvelope: phaseOnePayload?.continuationEnvelope ?? null,
+          phaseTwoEnvelope: phaseTwoPayload?.continuationEnvelope ?? null,
+          phaseTwoError: phaseTwoErrorPayload ?? null,
+          phaseOneStubbedReadRequests: phaseOnePayload?.stubbedReadRequests ?? 0,
+          phaseTwoStubbedReadRequests: phaseTwoPayload?.stubbedReadRequests ?? 0,
+          phaseOnePublicWritesEnabled: phaseOnePayload?.publicWritesEnabled ?? null,
+          phaseTwoPublicWritesEnabled: phaseTwoPayload?.publicWritesEnabled ?? null,
+          publicWritesEnabled: env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true',
+          externalFetchAttempts: blockedFetchCalls
+        });
+      } catch (error) {
+        return Response.json({ ok: false, error: String(error?.message ?? error) }, { status: 404 });
+      }
+    }
+
     if (url.pathname === '/restart-check') {
       if (!env.DB || typeof env.DB.prepare !== 'function') {
         return Response.json({ ok: false, error: 'Isolated D1 binding missing' }, { status: 500 });
@@ -430,3 +609,4 @@ export default {
     return new Response('Not found', { status: 404 });
   }
 };
+

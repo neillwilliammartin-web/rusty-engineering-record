@@ -235,9 +235,14 @@ test('an online Moltbook error is recorded and the heartbeat resumes without goi
   });
   assert.equal(first.action, 'step-error-kept-online');
   assert.equal(first.operationMode, 'online');
+  assert.equal(first.failureStage, 'run-heartbeat-step');
+  assert.match(first.sourceErrorFrame, /heartbeat-scheduler\.test\.js:\d+:\d+$/u);
+  assert.doesNotMatch(first.sourceErrorFrame, /Profile check failed/u);
   assert.equal(store.state.mode, 'online');
   assert.equal(store.state.activeLogicalHeartbeat.mode, 'online');
   assert.match(store.events.at(-1).details.reason, /Profile check failed/);
+  assert.equal(store.events.at(-1).details.failureStage, 'run-heartbeat-step');
+  assert.match(store.events.at(-1).details.sourceErrorFrame, /heartbeat-scheduler\.test\.js:\d+:\d+$/u);
 
   const resumed = await runScheduledHeartbeatStep({
     repository: store, at: '2026-12-07T16:15:00.000Z', runId: 'worker-after-fix',
@@ -248,6 +253,51 @@ test('an online Moltbook error is recorded and the heartbeat resumes without goi
   });
   assert.equal(resumed.operationMode, 'online');
   assert.equal(resumed.result.received.logicalHeartbeatId, first.logicalHeartbeatId);
+});
+
+test('captures a safe application frame beyond shallow async stack wrappers', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const error = new Error('private provider failure text');
+  error.stack = [
+    'Error: private provider failure text',
+    ...Array.from({ length: 12 }, (_, index) =>
+      `    at async wrapper${index} (node:internal/process/task_queues:${index + 1}:1)`),
+    '    at async runHeartbeat (src/application/heartbeat-engine.mjs:123:45)',
+    '    at async scheduled (src/worker/scheduled-handler.js:67:89)'
+  ].join('\n');
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T16:00:00.000Z',
+    runStep: async () => { throw error; }
+  });
+  assert.equal(result.sourceErrorFrame, 'heartbeat-engine.mjs:123:45');
+  assert.equal(store.events.at(-1).details.sourceErrorFrame, 'heartbeat-engine.mjs:123:45');
+  assert.doesNotMatch(result.sourceErrorFrame, /private provider failure text/u);
+});
+test('captures a safe application frame from a nested cause beyond deep async wrappers', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T16:00:00.000Z'));
+  const cause = new Error('private nested provider failure');
+  cause.stack = [
+    'Error: private nested provider failure',
+    ...Array.from({ length: 40 }, (_, index) =>
+      `    at async nestedWrapper${index} (node:internal/process/task_queues:${index + 1}:1)`),
+    '    at async verifyEvidence (src/platform/moltbook-verification.js:222:33)'
+  ].join('\n');
+  const error = new Error('private outer wrapper failure');
+  error.stack = [
+    'Error: private outer wrapper failure',
+    '    at async scheduled (node:internal/process/task_queues:1:1)'
+  ].join('\n');
+  error.cause = cause;
+
+  const result = await runScheduledHeartbeatStep({
+    repository: store,
+    at: '2026-12-07T16:00:00.000Z',
+    runStep: async () => { throw error; }
+  });
+  assert.equal(result.sourceErrorFrame, 'moltbook-verification.js:222:33');
+  assert.equal(store.events.at(-1).details.sourceErrorFrame, 'moltbook-verification.js:222:33');
+  assert.doesNotMatch(result.sourceErrorFrame, /private (?:nested|outer) provider failure|wrapper failure/u);
 });
 
 test('an uncertain public action is held while Rusty remains online for the next slot', async () => {
@@ -350,6 +400,24 @@ test('confirmed D1 daily row-read exhaustion takes Rusty offline without another
   assert.equal(store.state.stopReason, 'allowance-exhausted');
   assert.equal(store.state.activeLogicalHeartbeat, null);
   assert.equal(modeReads, 1, 'the exhaustion path must not issue a second D1 read');
+});
+
+test('D1 daily row-write exhaustion while reading the initial state does not take the Worker offline', async () => {
+  const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
+  const exhaustedRepository = { ...store, async getOperationModeState() {
+    throw new Error("Your account has exceeded D1's free tier daily row write limit.");
+  }};
+  let runCalls = 0;
+  const result = await runScheduledHeartbeatStep({
+    repository: exhaustedRepository, at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => { runCalls += 1; return {}; }
+  });
+  assert.equal(runCalls, 0);
+  assert.equal(result.action, 'stop-current-wake');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatStatus, 'failed');
+  assert.equal(result.errorCode, 'RST-RES-004');
+  assert.equal(result.retryAt, undefined);
 });
 
 test('nested D1 daily row-read errors are recognised through multiple causes', async () => {
@@ -595,6 +663,8 @@ test('a normal heartbeat reaching its 30-minute slot boundary closes with holds 
   assert.equal(result.action, 'start-normal-heartbeat');
   assert.equal(result.ran, true);
   assert.equal(result.logicalHeartbeatClosed, true);
+  assert.equal(result.logicalHeartbeatCloseReason, 'logical-heartbeat-slot-window-ended');
+  assert.equal(result.closedLogicalHeartbeatId, oldHeartbeat.id);
   assert.equal(received.isContinuation, false);
   assert.notEqual(received.logicalHeartbeatId, oldHeartbeat.id);
   assert.equal(store.reports.find(report => report.heartbeatId === oldHeartbeat.id).status, 'completed-with-holds');
@@ -963,20 +1033,20 @@ test('both official research slots run without a mandatory-comment gate', async 
   }
 });
 
-test('confirmed D1 daily row-write exhaustion takes Rusty offline with a distinct code', async () => {
+test('D1 daily row-write exhaustion stops the current step and keeps the Worker online', async () => {
   const store = repository(startOnlineMode(createOperationModeState(), '2026-12-07T18:00:00.000Z'));
   const result = await runScheduledHeartbeatStep({
-    repository: store,
-    at: '2026-12-07T18:15:00.000Z',
-    runStep: async () => {
-      throw new Error("Your account has exceeded D1's free tier daily row write limit.");
-    }
+    repository: store, at: '2026-12-07T18:15:00.000Z',
+    runStep: async () => { throw new Error("Your account has exceeded D1's free tier daily row write limit."); }
   });
-  assert.equal(result.action, 'stay-off');
-  assert.equal(result.operationMode, 'offline');
+  assert.equal(result.action, 'step-error-kept-online');
+  assert.equal(result.operationMode, 'online');
+  assert.equal(result.heartbeatStatus, 'failed');
   assert.equal(result.errorCode, 'RST-RES-004');
   assert.match(result.errorDescription, /free database saves/);
-  assert.equal(result.state.resource, 'Cloudflare D1 daily row-write allowance');
+  assert.equal(store.state.mode, 'online');
+  assert.equal(store.state.activeLogicalHeartbeat.id, result.logicalHeartbeatId);
+  assert.equal(store.state.stopReason, null);
 });
 
 test('generic D1 error 7500 is recorded as a database fault and does not take Rusty offline', async () => {

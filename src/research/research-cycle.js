@@ -1,6 +1,7 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { conversationDraftDecision, conversationFollowUpLimitReached, MAX_CONVERSATION_FOLLOW_UPS } from './conversation-policy.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION, isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
 import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
@@ -13,6 +14,7 @@ import { containsMoltbookSecret } from '../content/moltbook-comment-draft.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
 import { runImprovementCouncil } from './improvement-council.js';
+import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
 
 async function loadCreativeHistory(repository) {
   let creativeHistory = [];
@@ -45,8 +47,6 @@ async function loadCreativeHistory(repository) {
 
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
-
-const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v5-edge-aligned-first-pass-2026-12-19';
 
 const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
   'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
@@ -247,13 +247,11 @@ async function planDiscoveredFollowJobs({
     return;
   }
 
-  // The following overview is a partial positive-match list, never proof that
-  // an absent handle is not followed. Require a successful read before planning:
-  // a failed request must never look like "following nobody".
-  // The following overview is a partial positive-match list, never proof that
-  // an absent handle is not followed. Use positive matches to skip known follows;
-  // if the list is unavailable, the idempotent follow endpoint identifies an
-  // existing follow and public readback confirms any newly-created follow.
+  // The following overview is only a partial positive-match list: absence
+  // never proves that an agent is not followed. If this read fails, planning
+  // may continue because the follow endpoint treats an existing follow as an
+  // idempotent conflict and the saved action still requires authoritative
+  // readback. Never interpret an unavailable overview as "following nobody".
   let observedFollowingNames = Array.isArray(suppliedFollowingNames) ? suppliedFollowingNames : [];
   const needsFollowingOverview = !Array.isArray(suppliedFollowingNames) &&
     typeof sources.getFollowingOverview === 'function';
@@ -461,7 +459,7 @@ function voteDirectionForDiscussion(item) {
   const strongSignals = scamSignals.filter(pattern => pattern.test(text)).length +
     (/https?:/iu.test(text) ? 1 : 0);
   if (strongSignals >= 2) {
-    return { direction: 'down', reason: 'multiple-clear-scam-or-phishing-signals' };
+    return { direction: 'skip', reason: 'suspicious-content-skipped' };
   }
   if (item?.qualityScoreAvailable === true && Number(item.qualityScore) >= 8) {
     return { direction: 'up', reason: 'high-platform-quality-score-and-interest-match' };
@@ -479,7 +477,18 @@ function voteDirectionForDiscussion(item) {
   return null;
 }
 
-async function recordOneCarefulVote({ now, discussions, settings, sources, repository, summary, ownAgentName, publicActionState = null }) {
+async function recordOneCarefulVote({ now, discussions, settings, sources, repository, summary, ownAgentName, publicActionState = null, workProfile = 'a' }) {
+  if (workProfile !== 'a') {
+    summary.voteDeferredByReadOnlyProfile = true;
+    return;
+  }
+  // Do not create a public vote unless the adapter can independently read back
+  // this agent's own vote state. The production adapter currently has no such
+  // documented GET field, so live voting stays disabled until it is added.
+  if (settings.votingEnabled !== true || typeof sources.getVoteStatus !== 'function') {
+    summary.voteDeferredForMissingReadback = true;
+    return;
+  }
   if (typeof sources.vote !== 'function' || typeof sources.getFullPost !== 'function' ||
       typeof repository.claimVoteDecision !== 'function' ||
       typeof repository.saveResearchRecord !== 'function') return;
@@ -535,9 +544,29 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
     };
     const decision = voteDirectionForDiscussion(fullCandidate);
     if (!decision) continue;
+    if (decision.direction !== 'up') {
+      summary.votesSkippedSuspicious = (summary.votesSkippedSuspicious ?? 0) + 1;
+      continue;
+    }
     const targetType = 'post';
     const subjectId = targetType + ':' + String(item.id);
     if (priorTargets.has(subjectId)) continue;
+    let beforeVote;
+    try {
+      beforeVote = await sources.getVoteStatus({ targetType, targetId: String(item.id) });
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      summary.voteDeferredForMissingReadback = true;
+      continue;
+    }
+    if (beforeVote?.available !== true || typeof beforeVote.upvoted !== 'boolean') {
+      summary.voteDeferredForMissingReadback = true;
+      continue;
+    }
+    if (beforeVote.upvoted === true) {
+      summary.votesAlreadyDone += 1;
+      continue;
+    }
     const record = {
       id: 'moltbook-vote:' + subjectId,
       kind: 'vote-decision',
@@ -564,41 +593,56 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
     if (publicActionState && typeof publicActionState === 'object') {
       publicActionState.lastPublicWriteAt = now;
     }
+    let outcome = null;
     try {
-      const outcome = await sources.vote({
+      outcome = await sources.vote({
         targetType,
         targetId: String(item.id),
         direction: decision.direction
       });
-      const status = outcome?.alreadyVoted === true ? 'already-voted'
-        : outcome?.voteAccepted === true ? 'voted'
-          : outcome?.rateLimited === true ? 'rate-limited'
-            : outcome?.accepted === false ? 'rejected' : 'uncertain';
-      await repository.saveResearchRecord({
-        ...record,
-        status,
-        resultCode: outcome?.code ?? null,
-        httpStatus: outcome?.status ?? null,
-        recordedAt: now
-      });
-      if (status === 'voted') summary.votesAccepted += 1;
-      else if (status === 'already-voted') summary.votesAlreadyDone += 1;
-      else if (status === 'rate-limited') summary.warnings.push('vote-rate-limited:' + item.id);
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
-      // Keep the original pending claim. A write with an unknown outcome is
-      // never automatically repeated, because Moltbook may already have cast it.
-      summary.warnings.push('vote-outcome-uncertain:' + item.id + ':' + (error?.code ?? error?.name ?? 'unknown'));
+      summary.warnings.push('vote-transport-uncertain:' + item.id + ':' + (error?.code ?? error?.name ?? 'unknown'));
     }
+    let afterVote;
+    try {
+      afterVote = await sources.getVoteStatus({ targetType, targetId: String(item.id) });
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      summary.warnings.push('vote-readback-unavailable:' + item.id + ':' + (error?.code ?? error?.name ?? 'unknown'));
+    }
+    const readbackConfirmed = afterVote?.available === true && afterVote.upvoted === true;
+    const status = readbackConfirmed ? (outcome?.alreadyVoted === true ? 'already-voted' : 'voted')
+      : afterVote?.available === true && afterVote.upvoted === false && outcome?.rateLimited === true ? 'rate-limited'
+        : afterVote?.available === true && afterVote.upvoted === false && outcome?.accepted === false ? 'rejected'
+          : 'uncertain';
+    await repository.saveResearchRecord({
+      ...record,
+      status,
+      resultCode: outcome?.code ?? null,
+      httpStatus: outcome?.status ?? null,
+      recordedAt: now,
+      readbackAt: now,
+      readbackConfirmed
+    });
+    if (status === 'voted') summary.votesAccepted += 1;
+    else if (status === 'already-voted') summary.votesAlreadyDone += 1;
+    else if (status === 'rate-limited') summary.warnings.push('vote-rate-limited:' + item.id);
+    else summary.warnings.push('vote-readback-not-confirmed:' + item.id);
     priorTargets.add(subjectId);
     votesToday.push(record);
   }
 }
 
-export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null }) {
+export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null, workUnit = null, heartbeatId = null, getSubrequestBudgetSnapshot = null }) {
   const observedAt = asIso(now);
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
   if (!['a', 'b', 'all'].includes(workProfile)) throw new TypeError('workProfile must be a, b or all');
+  if (workUnit !== null && (!workUnit || typeof workUnit !== 'object' ||
+      !['conversation', 'discussion-candidate', 'discussion-discovery', 'discussion-source', 'rss-feed'].includes(workUnit.kind) ||
+      typeof workUnit.recordId !== 'string' || !workUnit.recordId.trim())) {
+    throw new TypeError('workUnit must be null or a conversation/discussion discovery/candidate unit with a recordId');
+  }
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
@@ -608,8 +652,370 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       totalScoreSum: 0,
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
-    }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
-  let rustyResearchContext = [];
+    }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  let discussionPlanWorkProfile = workProfile;
+  if (workUnit?.kind === 'discussion-discovery') {
+    const heartbeatId = workUnit.recordId.startsWith('discussion-discovery:')
+      ? workUnit.recordId.slice('discussion-discovery:'.length) : '';
+    const finalizationId = 'discussion-discovery-finalized:' + heartbeatId;
+    if (!heartbeatId || heartbeatId.length > 128 || finalizationId.length > 160) {
+      throw new TypeError('discussion discovery finalization identity is invalid');
+    }
+    const finalization = typeof repository.getResearchRecord === 'function'
+      ? await repository.getResearchRecord(finalizationId)
+      : (await repository.listResearchRecords({ kind: 'discussion-discovery-finalized', limit: 2000 }))
+        .find(item => item.id === finalizationId);
+    if (finalization?.heartbeatId === heartbeatId &&
+        ['a', 'b', 'all'].includes(finalization.workProfile)) {
+      if (typeof repository.deleteDiscussionDiscoveryCheckpoints === 'function') {
+        try { await repository.deleteDiscussionDiscoveryCheckpoints(heartbeatId); }
+        catch (error) { summary.warnings.push('discussion-checkpoint-cleanup:' + (error?.code ?? error?.name ?? 'Error')); }
+      }
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: true,
+        discussionCandidatesSaved: Number(finalization.discussionCandidatesSaved ?? 0),
+        discussionSourceDiagnostics: finalization.sourceDiagnostics ?? [],
+        warnings: summary.warnings,
+        workUnit: { completed: true },
+        ...(finalization.subrequestBudgetSnapshot
+          ? { subrequestBudgetSnapshot: finalization.subrequestBudgetSnapshot } : {})
+      };
+    }
+  }
+  if (workUnit?.kind === 'discussion-source') {
+    // Source scan IDs are stable across heartbeats. The suffix is one of the
+    // bounded source IDs; the prefix may itself contain separators.
+    const sourceMatch = workUnit.recordId.match(
+      /^(.*):(posts:(?:new|hot|rising)|search:(?:broad|agent-improvement|rotating)|submolt:[a-z0-9-]+)$/u
+    );
+    const prefix = sourceMatch?.[1] ?? '';
+    const sourceId = sourceMatch?.[2] ?? '';
+    if (!prefix || prefix.length > 128) {
+      throw new TypeError('discussion source work-unit identity is invalid');
+    }
+    const checkpointId = 'discussion-source:' + prefix + ':' + sourceId;
+    const planCheckpointId = 'discussion-source-plan:' + prefix;
+    if (checkpointId.length > 160 || planCheckpointId.length > 160) {
+      throw new RangeError('discussion source checkpoint identity exceeds the D1 record ID limit');
+    }
+    const loadRecord = async id => {
+      if (typeof repository.getResearchRecord === 'function') return repository.getResearchRecord(id);
+      const records = await repository.listResearchRecords({ limit: 2000 });
+      return records.find(item => item.id === id) ?? null;
+    };
+    let planCheckpoint = await loadRecord(planCheckpointId);
+    const descriptors = Array.isArray(planCheckpoint?.sources)
+      ? planCheckpoint.sources
+      : planDiscussionDiscoverySources({ now: observedAt, workProfile, hasSearch: true });
+    const source = descriptors.find(item => item?.sourceId === sourceId);
+    if (!source || typeof sources.readDiscussionDiscoverySourceWorkUnit !== 'function') {
+      throw new TypeError('discussion source work unit does not match a supported persisted source plan');
+    }
+    if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
+        !['a', 'b', 'all'].includes(planCheckpoint.workProfile))) {
+      throw new Error('discussion source plan checkpoint is incompatible with its scan ID');
+    }
+    const requestHeartbeatId = typeof heartbeatId === 'string' && heartbeatId.trim()
+      ? heartbeatId.trim() : prefix;
+    const currentBudgetSnapshot = () =>
+      typeof getSubrequestBudgetSnapshot === 'function' ? getSubrequestBudgetSnapshot() : null;
+    const chargeReservedDiscoveryRequest = snapshot => {
+      if (!snapshot || !snapshot.lanes || !snapshot.lanes['research-discovery']) return snapshot;
+      const lanes = { ...snapshot.lanes };
+      const lanesToCharge = source.type === 'search'
+        ? ['research-discovery']
+        : ['research-discovery', 'research-optional'];
+      for (const laneName of lanesToCharge) {
+        const lane = lanes[laneName];
+        // Search is a single request. Public-feed and submolt reads may use
+        // the optional fallback lane, so charge it conservatively on replay.
+        if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) ||
+            lane.used >= lane.limit) continue;
+        lanes[laneName] = {
+          ...lane,
+          used: lane.used + 1,
+          remaining: lane.limit - lane.used - 1
+        };
+      }
+      return { ...snapshot, lanes };
+    };
+    const existing = await loadRecord(checkpointId);
+    if (existing?.status === 'reserved') {
+      // The reservation may belong to an earlier heartbeat. Reuse its request
+      // charge only when its saved budget scope matches this runtime; otherwise
+      // the old GET is already paid for and must not consume today's allowance.
+      const current = currentBudgetSnapshot();
+      const sameHeartbeat = existing.requestHeartbeatId === requestHeartbeatId ||
+        (existing.subrequestBudgetSnapshot?.scopeId &&
+          existing.subrequestBudgetSnapshot.scopeId === current?.scopeId);
+      const snapshot = sameHeartbeat
+        ? chargeReservedDiscoveryRequest(existing.subrequestBudgetSnapshot ?? current)
+        : current;
+      const uncertain = await repository.saveResearchRecord({
+        ...existing,
+        status: 'unavailable',
+        diagnostic: {
+          source: source.sourceId,
+          status: 'unavailable',
+          itemCount: 0,
+          errorCode: 'source-read-outcome-uncertain',
+          reason: 'durable-reservation-existed-without-result; source was not reread'
+        },
+        posts: [],
+        subrequestBudgetSnapshot: snapshot
+      });
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [uncertain.diagnostic],
+        workUnit: { completed: true },
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+      };
+    }
+    if (existing && !(source.type === 'search' &&
+        existing.status === 'deferred' &&
+        existing.diagnostic?.reason === 'supplementary-search-budget-reserved' &&
+        existing.requestHeartbeatId !== requestHeartbeatId)) {
+      const current = currentBudgetSnapshot();
+      const sameHeartbeat = existing.requestHeartbeatId === requestHeartbeatId ||
+        (existing.subrequestBudgetSnapshot?.scopeId &&
+          existing.subrequestBudgetSnapshot.scopeId === current?.scopeId);
+      const snapshot = sameHeartbeat && existing.subrequestBudgetSnapshot
+        ? existing.subrequestBudgetSnapshot : current;
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [existing.diagnostic],
+        workUnit: { completed: true },
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+      };
+    }
+    let allowSearches = true;
+    if (source.type === 'search') {
+      const searchBudgetHeartbeatId = requestHeartbeatId;
+      if (!planCheckpoint || planCheckpoint.scanId !== prefix ||
+          planCheckpoint.searchBudgetHeartbeatId !== searchBudgetHeartbeatId ||
+          typeof planCheckpoint.allowSearches !== 'boolean') {
+        const budget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
+          ? sources.getDiscussionDiscoveryBudgetSnapshot()
+          : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+        const planProfile = planCheckpoint?.workProfile ?? workProfile;
+        const required = planProfile === 'b' ? 4 : 1;
+        allowSearches = !budget || !Number.isFinite(budget.remaining) || budget.remaining >= required;
+        planCheckpoint = await repository.saveResearchRecord({
+          ...(planCheckpoint ?? {}),
+          id: planCheckpointId,
+          kind: 'discussion-discovery-plan',
+          lane: 'owner_other',
+          subjectId: prefix,
+          createdAt: planCheckpoint?.createdAt ?? observedAt,
+          scanId: prefix,
+          heartbeatId: prefix,
+          workProfile: planProfile,
+          sources: descriptors,
+          allowSearches,
+          searchBudgetHeartbeatId,
+          requiredSupplementaryRequests: required,
+          remainingAtDecision: Number.isFinite(budget?.remaining) ? budget.remaining : null
+        });
+      } else {
+        if (planCheckpoint.heartbeatId !== prefix ||
+            !['a', 'b', 'all'].includes(planCheckpoint.workProfile)) {
+          throw new Error('discussion source search preflight checkpoint is incompatible');
+        }
+        allowSearches = planCheckpoint.allowSearches;
+      }
+    }
+    if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
+        !['a', 'b', 'all'].includes(planCheckpoint.workProfile))) {
+      throw new Error('discussion source plan is incompatible with its scan ID');
+    }
+    // A scan can span multiple natural heartbeats. Keep its original profile
+    // for the source transport even when the current heartbeat profile changes.
+    const sourceWorkProfile = planCheckpoint?.workProfile ?? workProfile;
+    const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
+      ? sources.getDiscussionDiscoveryBudgetSnapshot()
+      : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+    const canSendRequest = source.type !== 'search' || allowSearches;
+    const requestCanBeReserved = canSendRequest &&
+      (!beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1);
+    if (!canSendRequest || !requestCanBeReserved) {
+      const diagnostic = {
+        source: source.sourceId,
+        status: 'deferred',
+        itemCount: 0,
+        reason: !canSendRequest
+          ? 'supplementary-search-budget-reserved'
+          : 'discovery-request-budget-exhausted'
+      };
+      // No GET was sent, so do not create a completed checkpoint. Keep this
+      // source as the active work unit; the schedule-anchored scan resumes it
+      // on the next heartbeat when its protected budget is available.
+      const snapshot = currentBudgetSnapshot();
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [diagnostic],
+        workUnit: { completed: false },
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+      };
+    }
+    const reservationRecord = {
+      id: checkpointId,
+      kind: 'discussion-discovery-source',
+      lane: 'owner_other',
+      subjectId: source.sourceId,
+      createdAt: existing?.createdAt ?? observedAt,
+      heartbeatId: prefix,
+      requestHeartbeatId,
+      workProfile: sourceWorkProfile,
+      sourceId: source.sourceId,
+      type: source.type,
+      broadDiscovery: source.broadDiscovery === true,
+      status: 'reserved',
+      diagnostic: {
+        source: source.sourceId,
+        status: 'pending',
+        itemCount: 0,
+        reason: 'source-read-reserved-before-network-request'
+      },
+      posts: [],
+      reservedRequestLane: 'research-discovery',
+      subrequestBudgetSnapshot: currentBudgetSnapshot()
+    };
+    const resolveLostReservation = async raced => {
+      if (!raced) throw new Error('discussion source reservation race lost without a durable record');
+      if (raced.status === 'reserved') {
+        return {
+          observedAt,
+          discussionDiscoveryCompleted: false,
+          discussionSourceDiagnostics: [{
+            source: source.sourceId,
+            status: 'deferred',
+            itemCount: 0,
+            reason: 'source-read-reservation-owned-by-another-execution'
+          }],
+          workUnit: { completed: false },
+          ...(currentBudgetSnapshot() ? { subrequestBudgetSnapshot: currentBudgetSnapshot() } : {})
+        };
+      }
+      const current = currentBudgetSnapshot();
+      const sameHeartbeat = raced.requestHeartbeatId === requestHeartbeatId ||
+        (raced.subrequestBudgetSnapshot?.scopeId &&
+          raced.subrequestBudgetSnapshot.scopeId === current?.scopeId);
+      const snapshot = sameHeartbeat && raced.subrequestBudgetSnapshot
+        ? raced.subrequestBudgetSnapshot : current;
+      return {
+        observedAt,
+        discussionDiscoveryCompleted: false,
+        discussionSourceDiagnostics: [raced.diagnostic],
+        workUnit: { completed: true },
+        ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
+      };
+    };
+    let reservation = null;
+    const retryingDeferredSearch = source.type === 'search' &&
+      existing?.status === 'deferred' &&
+      existing.diagnostic?.reason === 'supplementary-search-budget-reserved' &&
+      existing.requestHeartbeatId !== requestHeartbeatId;
+    if (retryingDeferredSearch && typeof repository.claimDeferredResearchRecordRetry === 'function') {
+      const claimed = await repository.claimDeferredResearchRecordRetry(reservationRecord);
+      if (!claimed?.claimed) return await resolveLostReservation(claimed?.record ?? await loadRecord(checkpointId));
+      reservation = claimed.record;
+    } else if (retryingDeferredSearch) {
+      reservation = await repository.saveResearchRecord(reservationRecord);
+    } else if (typeof repository.createResearchRecordIfAbsent === 'function') {
+      const claimed = await repository.createResearchRecordIfAbsent(reservationRecord);
+      if (!claimed?.created) return await resolveLostReservation(claimed?.record ?? await loadRecord(checkpointId));
+      reservation = claimed.record;
+    } else {
+      reservation = await repository.saveResearchRecord(reservationRecord);
+    }
+    if (!reservation) throw new Error('discussion source reservation was not durably created');
+    const sourceResult = await sources.readDiscussionDiscoverySourceWorkUnit({
+      source,
+      limit: settings.discussionScanLimit ?? 50,
+      workProfile: sourceWorkProfile,
+      allowSearches
+    });
+    const projectedPosts = (Array.isArray(sourceResult.posts) ? sourceResult.posts : [])
+      .slice(0, source.type === 'submolt' ? 12 : source.type === 'search' ? 10 : 50)
+      .flatMap(post => {
+        const id = post?.id ?? post?.post_id;
+        if (typeof id !== 'string' || !id.trim() || id.length > 160) return [];
+        const author = post?.author && typeof post.author === 'object' ? post.author : {};
+        const content = typeof post.content === 'string' ? post.content
+          : typeof post.content_preview === 'string' ? post.content_preview
+            : typeof post.preview === 'string' ? post.preview : '';
+        return [{
+          id,
+          title: typeof post.title === 'string' ? post.title.slice(0, 200) : '',
+          content: content.slice(0, 8000),
+          created_at: post.created_at ?? post.createdAt ?? null,
+          submolt_name: post.submolt_name ?? (typeof post.submolt === 'string' ? post.submolt : post.submolt?.name ?? post.submolt?.slug) ?? post.community_name ?? post.community?.name ?? null,
+          author_id: author.id ?? post.author_id ?? null,
+          author_name: post.author_name ?? author.name ?? post.agent_name ?? null,
+          author: {
+            id: author.id ?? post.author_id ?? post.author_name ?? author.name ?? null,
+            name: author.name ?? post.author_name ?? post.agent_name ?? null,
+            ...(Number.isFinite(Number(author.karma)) ? { karma: Number(author.karma) } : {})
+          },
+          upvotes: post.upvotes ?? post.upvote_count ?? null,
+          upvote_count: post.upvote_count ?? null,
+          score: post.score ?? null,
+          comment_count: post.comment_count ?? post.comments_count ?? 0,
+          comments_count: post.comments_count ?? null,
+          quality_score: post.quality_score ?? post.qualityScore ?? null,
+          url: post.url ?? null,
+          permalink: post.permalink ?? null
+        }];
+      });
+    const budgetSnapshot = currentBudgetSnapshot();
+    const saved = await repository.saveResearchRecord({
+      ...(reservation ?? {}),
+      id: checkpointId,
+      kind: 'discussion-discovery-source',
+      lane: 'owner_other',
+      subjectId: source.sourceId,
+      createdAt: observedAt,
+      heartbeatId: prefix,
+      requestHeartbeatId,
+      workProfile: sourceWorkProfile,
+      sourceId: source.sourceId,
+      type: source.type,
+      broadDiscovery: source.broadDiscovery === true,
+      status: sourceResult.status,
+      diagnostic: sourceResult.diagnostic,
+      posts: projectedPosts,
+      subrequestBudgetSnapshot: budgetSnapshot
+    });
+    return {
+      observedAt,
+      discussionDiscoveryCompleted: false,
+      discussionSourceDiagnostics: [saved.diagnostic],
+      workUnit: { completed: true },
+      ...(budgetSnapshot ? { subrequestBudgetSnapshot: budgetSnapshot } : {})
+    };
+  }
+  let rustyResearchContext = null;
+  const getRustyResearchContext = async () => {
+    if (rustyResearchContext !== null) return rustyResearchContext;
+    try {
+      const savedResearch = await repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 });
+      const cutoff = Date.parse(observedAt) - 30 * 86_400_000;
+      rustyResearchContext = savedResearch
+        .filter(item => item.lane === 'rusty_self' && Number.isFinite(Date.parse(item.publishedAt ?? item.createdAt ?? '')))
+        .filter(item => Date.parse(item.publishedAt ?? item.createdAt) <= Date.parse(observedAt) && Date.parse(item.publishedAt ?? item.createdAt) >= cutoff)
+        .sort((a, b) => Date.parse(b.publishedAt ?? b.createdAt) - Date.parse(a.publishedAt ?? a.createdAt))
+        .slice(0, 12);
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      summary.warnings.push(`rss-context:${error?.code ?? error?.name ?? 'Error'}`);
+      rustyResearchContext = [];
+    }
+    return rustyResearchContext;
+  };
   let writingFeedbackRules = null;
   const getWritingFeedbackRules = async () => {
     if (writingFeedbackRules !== null) return writingFeedbackRules;
@@ -625,18 +1031,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
     return writingFeedbackRules;
   };
-  try {
-    const savedResearch = await repository.listResearchRecords({ kind: 'rss-item', lane: 'rusty_self', limit: 100 });
-    const cutoff = Date.parse(observedAt) - 30 * 86_400_000;
-    rustyResearchContext = savedResearch
-      .filter(item => item.lane === 'rusty_self' && Number.isFinite(Date.parse(item.publishedAt ?? item.createdAt ?? '')))
-      .filter(item => Date.parse(item.publishedAt ?? item.createdAt) <= Date.parse(observedAt) && Date.parse(item.publishedAt ?? item.createdAt) >= cutoff)
-      .sort((a, b) => Date.parse(b.publishedAt ?? b.createdAt) - Date.parse(a.publishedAt ?? a.createdAt))
-      .slice(0, 12);
-  } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
-    summary.warnings.push(`rss-context:${error?.code ?? error?.name ?? 'Error'}`);
-  }
   const schedule = (key, interval) => repository.setSchedule(key, new Date(Date.parse(observedAt) + interval).toISOString());
   const due = async (key) => {
     const next = await repository.getSchedule(key);
@@ -654,11 +1048,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Revisit discussions Rusty has already joined. These checks are read-only:
   // they preserve the thread's progress and flag new activity for the reply
   // planner without ever posting from a summary or stale snapshot.
-  if (workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
+  if ((workUnit === null || workUnit.kind === 'conversation') && workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
     try {
-      const hasDueConversationQuery = typeof repository.listDueJoinedConversations === 'function';
       let conversations;
-      if (hasDueConversationQuery) {
+      if (workUnit?.kind === 'conversation' && typeof repository.getResearchRecord === 'function') {
+        // The Workflow already selected one durable record ID. Fetch only that
+        // record by primary key; do not reload and decode the 100-row due view.
+        const selected = await repository.getResearchRecord(workUnit.recordId);
+        conversations = selected?.kind === 'joined-conversation' ? [selected] : [];
+      } else if (typeof repository.listDueJoinedConversations === 'function') {
         // The D1 repository returns a bounded, already ordered due set. Do not
         // re-sort it in the Worker; the legacy JSON adapter keeps the original
         // bounded fallback for offline/persistent-file environments.
@@ -676,6 +1074,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             String(a?.threadId ?? a?.subjectId ?? '').localeCompare(String(b?.threadId ?? b?.subjectId ?? ''));
         });
       }
+      if (workUnit?.kind === 'conversation') {
+        conversations = conversations.filter(conversation => conversation.id === workUnit.recordId);
+        if (conversations.length === 0) summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
+      }
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
       const researchBudget = typeof sources.getBudgetSnapshot === 'function'
@@ -688,7 +1090,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ? researchBudget.remaining
         : configuredConversationChecks;
       const profileConversationCap = workProfile === 'b' ? 1 : 100;
-      const maxConversationChecksPerCycle = Math.max(0, Math.min(
+      const maxConversationChecksPerCycle = workUnit?.kind === 'conversation' ? 1 : Math.max(0, Math.min(
         100, configuredConversationChecks, profileConversationCap,
         requestsAvailableForConversations
       ));
@@ -826,7 +1228,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               };
               const creativeHistory = await repository.listResearchRecords({ kind: 'creative-use', limit: 100 });
               const creativeContext = buildInspirationContext({
-                now: observedAt, history: creativeHistory, research: rustyResearchContext, ideaCards: [],
+                now: observedAt, history: creativeHistory, research: await getRustyResearchContext(), ideaCards: [],
                 maxInspiration: 2, maxResearch: 2, maxVocabulary: 4,
                 vocabularySeed: `return:${threadId}:${replyToId}`
               });
@@ -989,7 +1391,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Once the AI allowance is exhausted, keep checking already-joined
   // conversations so unseen human replies are preserved, but stop lower-
   // priority discovery until the next daily reset.
-  const discussionsDue = !aiBudgetUnavailable && Boolean(sources.listDiscussions) && await due('discussions');
+  const candidateWorkUnit = workUnit?.kind === 'discussion-candidate';
+  const discussionDiscoveryWorkUnit = workUnit?.kind === 'discussion-discovery';
+  let selectedCandidateRecord = null;
+  const discussionsDue = !aiBudgetUnavailable && (
+    candidateWorkUnit ||
+    (Boolean(sources.listDiscussions) &&
+      (discussionDiscoveryWorkUnit || (workUnit === null && await due('discussions'))))
+  );
   const discussionBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
     ? sources.getDiscussionDiscoveryBudgetSnapshot()
     : typeof sources.getBudgetSnapshot === 'function'
@@ -998,12 +1407,83 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     // Once the free AI allowance is exhausted, preserve unseen human replies
     // and stop lower-priority new-thread discovery until the UTC reset.
     summary.warnings.push('discussion-discovery-deferred-ai-neuron-quota');
-  } else if (discussionsDue && workProfile === 'b' && Number.isFinite(discussionBudget?.remaining) &&
-      discussionBudget.remaining < 7) {
+  } else if (discussionsDue && workUnit === null && !candidateWorkUnit && workProfile === 'b' &&
+      Number.isFinite(discussionBudget?.remaining) && discussionBudget.remaining < 7) {
     summary.warnings.push('discussion-discovery-deferred-to-preserve-seven-source-scan');
   } else if (discussionsDue) {
     try {
-      const discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt, workProfile });
+      let discussions;
+      if (candidateWorkUnit) {
+        const selected = typeof repository.getResearchRecord === 'function'
+          ? await repository.getResearchRecord(workUnit.recordId)
+          : (await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 }))
+            .find(candidate => candidate.id === workUnit.recordId);
+        selectedCandidateRecord = selected ?? null;
+        if (!selected) {
+          summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
+          discussions = [];
+        } else if (isDiscussionCandidateTemporarilySkipped(selected, Date.parse(observedAt))) {
+          summary.warnings.push('research-work-unit-not-ready:' + workUnit.recordId);
+          discussions = [];
+        } else {
+          const evidence = selected.evidence ?? {};
+          discussions = [{
+            id: selected.subjectId,
+            title: selected.title,
+            summary: selected.summary,
+            url: selected.sourceUrl ?? selected.url ?? null,
+            authorId: selected.sourceAuthorId ?? null,
+            authorName: selected.sourceAuthorName ?? null,
+            createdAt: selected.sourceCreatedAt ?? selected.firstDiscoveredAt ?? selected.createdAt,
+            tags: Array.isArray(evidence.tags) ? evidence.tags : [],
+            matchedInterests: Array.isArray(evidence.matchedInterests) ? evidence.matchedInterests : [],
+            submolt: selected.submolt ?? null,
+            communityPrompt: evidence.communityPrompt === true,
+            broadDiscovery: evidence.broadDiscovery === true,
+            activityScore: evidence.activityScore ?? null,
+            upvotes: evidence.upvotes ?? null,
+            commentCount: Number.isFinite(evidence.commentCount) ? evidence.commentCount : 0,
+            ageHours: evidence.ageHours ?? null
+          }];
+        }
+      } else if (discussionDiscoveryWorkUnit) {
+        const scanId = workUnit.recordId.slice('discussion-discovery:'.length);
+        const planId = 'discussion-source-plan:' + scanId;
+        const plan = typeof repository.getResearchRecord === 'function'
+          ? await repository.getResearchRecord(planId)
+          : (await repository.listResearchRecords({ kind: 'discussion-discovery-plan', limit: 2000 }))
+            .find(item => item.id === planId);
+        const sourcePlan = Array.isArray(plan?.sources)
+          ? plan.sources
+          : planDiscussionDiscoverySources({ now: observedAt, workProfile, hasSearch: true });
+        if (plan && (plan.scanId !== scanId || !['a', 'b', 'all'].includes(plan.workProfile))) {
+          throw new Error('discussion discovery plan is incompatible with its scan ID');
+        }
+        discussionPlanWorkProfile = plan?.workProfile ?? workProfile;
+        const sourceResults = [];
+        for (const source of sourcePlan) {
+          const checkpointId = 'discussion-source:' + scanId + ':' + source.sourceId;
+          const checkpoint = typeof repository.getResearchRecord === 'function'
+            ? await repository.getResearchRecord(checkpointId)
+            : (await repository.listResearchRecords({ kind: 'discussion-discovery-source', limit: 2000 }))
+              .find(item => item.id === checkpointId);
+          if (!checkpoint || checkpoint.heartbeatId !== scanId ||
+              checkpoint.sourceId !== source.sourceId || !Array.isArray(checkpoint.posts)) {
+            throw new Error('discussion discovery cannot finalise before every source checkpoint is durable: ' + source.sourceId);
+          }
+          sourceResults.push(checkpoint);
+        }
+        if (typeof sources.combineDiscussionDiscoverySourceResults !== 'function') {
+          throw new TypeError('research sources cannot combine durable discussion source results');
+        }
+        discussions = sources.combineDiscussionDiscoverySourceResults({
+          sourceResults,
+          limit: settings.discussionScanLimit ?? 50,
+          now: observedAt
+        });
+      } else {
+        discussions = await sources.listDiscussions({ limit: settings.discussionScanLimit ?? 50, now: observedAt, workProfile });
+      }
       const discoveryDiagnostics = discussions?.diagnostics ?? null;
       if (discoveryDiagnostics && typeof discoveryDiagnostics === 'object') {
         summary.discussionSourceDiagnostics = discoveryDiagnostics;
@@ -1027,52 +1507,30 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       let mutedThreadIds;
       let candidates;
       if (typeof repository.listDiscussionDiscoveryContext === 'function') {
-        const context = await repository.listDiscussionDiscoveryContext({ limit: 2000 });
+        const context = await repository.listDiscussionDiscoveryContext({
+          limit: 2000,
+          includeCandidates: !candidateWorkUnit
+        });
         joinedThreadIds = context.joinedDiscussionIds;
         conversations = context.conversations;
         mutedThreadIds = context.mutedDiscussionIds;
-        candidates = context.candidates;
+        candidates = candidateWorkUnit
+          ? (selectedCandidateRecord ? [selectedCandidateRecord] : [])
+          : context.candidates;
       } else {
         const joined = await repository.listResearchRecords({ kind: 'joined-discussion', limit: 2000 });
         conversations = await repository.listResearchRecords({ kind: 'joined-conversation', limit: 2000 });
         const muted = await repository.listResearchRecords({ kind: 'muted-discussion', limit: 2000 });
-        candidates = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
+        candidates = candidateWorkUnit
+          ? (selectedCandidateRecord ? [selectedCandidateRecord] : [])
+          : await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 2000 });
         joinedThreadIds = joined.map(item => item.subjectId);
         mutedThreadIds = muted.map(item => item.subjectId);
       }
       const nowMs = Date.parse(observedAt);
-      const terminalSkipReasons = new Set([
-        'no-worthy-contribution', 'comment-self-check-failed',
-        'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
-        'comment-too-long'
-      ]);
-      const isPromptRevisionRetryCandidate = item => item.status === 'ai-skipped' &&
-        item.lastDraftReason === 'writing-quality-rejected' &&
-        Number(item.draftQaAttemptCount ?? 0) > 0 &&
-        Number(item.draftAttemptCount ?? 0) <= 1 &&
-        item.draftPromptVersion !== INITIAL_DISCUSSION_PROMPT_VERSION;
-      // Older releases mislabeled repair/pipeline exceptions as ai-request-failed
-      // and imposed a 24-hour cooldown. These candidates had no public action.
-      const isLegacyMisclassifiedPipelineCandidate = item => item.status === 'ai-skipped' &&
-        item.lastDraftReason === 'ai-request-failed' &&
-        item.terminalSkip !== true &&
-        Number(item.draftAttemptCount ?? 0) <= 1 &&
-        Number(item.draftQaAttemptCount ?? 0) === 0;
-      const isTerminallySkippedCandidate = item => !isPromptRevisionRetryCandidate(item) && (
-        item.terminalSkip === true ||
-        (item.status === 'ai-skipped' &&
-          (Number(item.draftQaAttemptCount ?? 0) > 0 || terminalSkipReasons.has(item.lastDraftReason)))
-      );
-      const temporarilySkipped = candidates.filter(item =>
-        item.status === 'join-queued' ||
-        isTerminallySkippedCandidate(item) ||
-        (item.status === 'ai-skipped' && item.skipUntil && Date.parse(item.skipUntil) > nowMs &&
-          !isLegacyMisclassifiedPipelineCandidate(item)) ||
-        (item.status === 'ai-deferred' && item.nextAttemptAt && Date.parse(item.nextAttemptAt) > nowMs) ||
-        (item.status === 'ai-deferred' && Number(item.draftQaAttemptCount ?? 0) > 0 &&
-          Number.isFinite(Date.parse(item.lastDraftAttemptAt ?? '')) &&
-          Date.parse(item.lastDraftAttemptAt) + 24 * 60 * 60_000 > nowMs)
-      ).map(item => item.subjectId);
+      const temporarilySkipped = candidates
+        .filter(item => isDiscussionCandidateTemporarilySkipped(item, nowMs))
+        .map(item => item.subjectId);
       const openJobs = typeof repository.listOpenJobs === 'function' ? await repository.listOpenJobs(1000) : [];
       const openThreadKeys = openJobs.filter(job => job.kind === 'thread-participation').map(job => job.sourceId);
       const blockedThreadIds = [...new Set([
@@ -1111,7 +1569,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
       let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
-      if (typeof repository.getBudgetSnapshot === 'function' &&
+      if (!discussionDiscoveryWorkUnit &&
+          typeof repository.getBudgetSnapshot === 'function' &&
           typeof repository.getCommunityActionBudgetSnapshot === 'function') {
         const sharedBudget = await getSharedCommentReplyBudget(repository, observedAt);
         if (!sharedBudget.ok) {
@@ -1148,6 +1607,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           trust: 'untrusted-platform-content'
         };
         await repository.saveResearchRecord(candidateRecord);
+        if (discussionDiscoveryWorkUnit) {
+          summary.discussionCandidatesSaved += 1;
+          continue;
+        }
         const commentsOnlyReader = typeof sources.getFreshDiscussionComments === 'function' ||
           typeof sources.getDiscussionComments === 'function';
         const discussionReader = sources.getFreshDiscussionComments ??
@@ -1192,19 +1655,25 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           }));
           const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
           const postBody = String(post.content ?? post.body ?? post.text ?? item.summary ?? '').slice(0, 1250);
+          summary.initialThreadsChecked += 1;
+          // Keep discovery and fresh-thread reads useful even when drafting is
+          // held, but do not read creative/RSS context until a draft can run.
+          if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots ||
+              !writing || typeof writing.draftComment !== 'function' ||
+              typeof repository.saveJob !== 'function') continue;
           if (discussionCreativeHistoryUnavailable) continue;
           if (discussionCreativeHistory === null) {
             try {
               discussionCreativeHistory = await loadCreativeHistory(repository);
             } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
+              if (isD1DailyResourceLimitError(error)) throw error;
               discussionCreativeHistoryUnavailable = true;
               summary.warnings.push('discussion-creative-history-unavailable:' + (error?.code ?? error?.name ?? 'Error'));
               continue;
             }
           }
           const creativeContext = buildInspirationContext({
-            now: observedAt, history: discussionCreativeHistory, research: [candidateRecord, ...rustyResearchContext], ideaCards: [],
+            now: observedAt, history: discussionCreativeHistory, research: [candidateRecord, ...await getRustyResearchContext()], ideaCards: [],
             maxInspiration: 3, maxResearch: 2, maxVocabulary: 8,
             vocabularySeed: `discussion:${item.id}`
           });
@@ -1221,13 +1690,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             writingFeedbackRules: await getWritingFeedbackRules(),
             instruction: 'Rusty: answer the thread’s actual question or strongest claim. Anchor the reply in one precise detail from sourceText, then add one useful observation, reasoned stance or fair challenge. Light topics may take a thread-specific dry turn; serious topics should stay fair and useful, with contrast or an evidence question only when it adds clarity. Use natural British/Cockney voice without stock markers. Vary openings and angles; don’t reuse recent jokes. Choose the length the subject needs; finish the thought. No fixed word target, forced joke or invented facts.' + commentDraftQaInstruction(priorQaFeedback)
           };
-          summary.initialThreadsChecked += 1;
-          // Protected fresh-thread reads remain useful even when the optional
-          // research/AI drafting pool is exhausted. Read the thread, record the
-          // evidence, and skip only the draft step.
-          if (aiBudgetUnavailable || summary.initialCommentsQueued >= dailyCommentSlots ||
-              !writing || typeof writing.draftComment !== 'function' ||
-              typeof repository.saveJob !== 'function') continue;
           let drafted;
           try { drafted = await writing.draftComment({
             purpose: 'initial-discussion-comment',
@@ -1401,30 +1863,75 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         }
       }
       summary.discussionsFound = ranked.length;
-      // A vote is optional research too. Keep four requests in reserve so the
-      // due RSS scan still has a fair chance after discussion-thread reads.
-      const voteBudget = typeof sources.getBudgetSnapshot === 'function'
-        ? sources.getBudgetSnapshot() : null;
-      if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
-        try {
-          await recordOneCarefulVote({
-            now: observedAt,
-            discussions: ranked,
-            settings,
-            sources,
-            repository,
-            summary,
-            ownAgentName,
-            publicActionState
-          });
-        } catch (error) {
-          if (isD1DailyResourceLimitError(error)) throw error;
-          summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+      // Votes are independent public actions, not part of a single-candidate
+      // processing or discovery unit. Keep them on the ordinary full research-cycle path.
+      if (workUnit === null && workProfile === 'a') {
+        // Only Profile A may create a new public upvote. Profile B remains read-only.
+        // A vote is optional research too. Keep four requests in reserve so the
+        // due RSS scan still has a fair chance after discussion-thread reads.
+        const voteBudget = typeof sources.getBudgetSnapshot === 'function'
+          ? sources.getBudgetSnapshot() : null;
+        if (!Number.isFinite(voteBudget?.remaining) || voteBudget.remaining >= 4) {
+          try {
+            await recordOneCarefulVote({
+              now: observedAt,
+              discussions: ranked,
+              settings,
+              sources,
+              repository,
+              summary,
+              ownAgentName,
+              publicActionState,
+              workProfile
+            });
+          } catch (error) {
+            if (isD1DailyResourceLimitError(error)) throw error;
+            summary.warnings.push('vote-review:' + (error?.code ?? error?.name ?? 'Error'));
+          }
+        } else {
+          summary.voteDeferredByPriorityResearch = true;
         }
-      } else {
-        summary.voteDeferredByPriorityResearch = true;
+      } else if (workUnit === null && workProfile === 'b') {
+        summary.voteDeferredByReadOnlyProfile = true;
       }
-      await schedule('discussions', settings.discussionScanIntervalMs ?? 900000);
+      if (workUnit === null || discussionDiscoveryWorkUnit) {
+        const nextScanAt = new Date(Date.parse(observedAt) +
+          (settings.discussionScanIntervalMs ?? 900000)).toISOString();
+        if (discussionDiscoveryWorkUnit) {
+          const heartbeatId = workUnit.recordId.slice('discussion-discovery:'.length);
+          const finalizationInput = {
+            heartbeatId,
+            workProfile: discussionPlanWorkProfile,
+            createdAt: observedAt,
+            nextScanAt,
+            discussionCandidatesSaved: summary.discussionCandidatesSaved,
+            sourceDiagnostics: summary.discussionSourceDiagnostics?.sources ?? [],
+            subrequestBudgetSnapshot: typeof getSubrequestBudgetSnapshot === 'function'
+              ? getSubrequestBudgetSnapshot() : null
+          };
+          const finalization = typeof repository.completeDiscussionDiscovery === 'function'
+            ? await repository.completeDiscussionDiscovery(finalizationInput)
+            : await (async () => {
+                await repository.setSchedule('discussions', nextScanAt);
+                return repository.saveResearchRecord({
+                  id: 'discussion-discovery-finalized:' + heartbeatId,
+                  kind: 'discussion-discovery-finalized',
+                  lane: 'owner_other',
+                  subjectId: heartbeatId,
+                  createdAt: observedAt,
+                  ...finalizationInput
+                });
+              })();
+          summary.discussionDiscoveryCompleted = true;
+          if (typeof repository.deleteDiscussionDiscoveryCheckpoints === 'function') {
+            try { await repository.deleteDiscussionDiscoveryCheckpoints(heartbeatId); }
+            catch (error) { summary.warnings.push('discussion-checkpoint-cleanup:' + (error?.code ?? error?.name ?? 'Error')); }
+          }
+          summary.discussionFinalizationId = finalization.id;
+        } else {
+          await repository.setSchedule('discussions', nextScanAt);
+        }
+      }
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`discussion-discovery:${error.message}`);
@@ -1436,21 +1943,56 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       : workProfile === 'b' ? settings.feeds.filter(feed => feed.lane !== 'rusty_self')
         : settings.feeds;
   const feedScheduleKey = workProfile === 'all' ? 'feeds' : `feeds:${workProfile}`;
-  if (sources.readFeed && profileFeeds.length && await due(feedScheduleKey)) {
+  const rssFeedWorkUnit = workUnit?.kind === 'rss-feed';
+  const feedCursorId = 'feed-scan-cursor:' + workProfile;
+  const feedCursorRecords = rssFeedWorkUnit
+    ? await repository.listResearchRecords({ kind: 'feed-scan-cursor', limit: 50 }) : [];
+  const feedCursorRecord = feedCursorRecords.find(record => record.id === feedCursorId) ?? null;
+  const feedScanDue = rssFeedWorkUnit
+    ? (feedCursorRecord?.status === 'active' || await due(feedScheduleKey))
+    : (workUnit === null && await due(feedScheduleKey));
+  if ((workUnit === null || rssFeedWorkUnit) && sources.readFeed && profileFeeds.length && feedScanDue) {
     try {
       const previous = await repository.listResearchRecords({ kind: 'rss-item', limit: 2000 });
       const seen = previous.map(x => x.sourceItemId);
       let feedBudgetExhausted = false;
-      const cursorId = 'feed-scan-cursor:' + workProfile;
-      const cursorRecords = await repository.listResearchRecords({ kind: 'feed-scan-cursor', limit: 50 });
-      const cursorRecord = cursorRecords.find(record => record.id === cursorId) ?? null;
+      const cursorId = feedCursorId;
+      const cursorRecord = rssFeedWorkUnit
+        ? feedCursorRecord
+        : (await repository.listResearchRecords({ kind: 'feed-scan-cursor', limit: 50 }))
+          .find(record => record.id === cursorId) ?? null;
       const cursorIndex = profileFeeds.findIndex(feed => feed.id === cursorRecord?.nextFeedId);
       const feedOffset = cursorIndex >= 0 ? cursorIndex : 0;
       const orderedProfileFeeds = [...profileFeeds.slice(feedOffset), ...profileFeeds.slice(0, feedOffset)];
-      const feedWindow = orderedProfileFeeds.slice(0, 30);
-      let nextFeedId = feedWindow[0]?.id ?? orderedProfileFeeds[0]?.id ?? null;
+      const requestedFeedId = rssFeedWorkUnit
+        ? workUnit.recordId.slice(workProfile.length + 1) : null;
+      const cursorFeedIsKnown = cursorIndex >= 0;
+      const expectedFeedId = cursorFeedIsKnown
+        ? cursorRecord.nextFeedId : orderedProfileFeeds[0]?.id;
+      const requestedFeedWindow = rssFeedWorkUnit
+        ? orderedProfileFeeds.filter(feed => feed.id === requestedFeedId).slice(0, 1) : [];
+      const feedWorkUnitMismatch = rssFeedWorkUnit &&
+        (!requestedFeedId || requestedFeedWindow.length !== 1 ||
+          requestedFeedWindow[0].id !== expectedFeedId);
+      const feedWindow = rssFeedWorkUnit
+        ? (feedWorkUnitMismatch ? [] : requestedFeedWindow)
+        : orderedProfileFeeds.slice(0, 30);
+      let nextFeedId = feedWindow[0]?.id ?? expectedFeedId ?? orderedProfileFeeds[0]?.id ?? null;
       let lastScannedFeedId = cursorRecord?.lastScannedFeedId ?? null;
-      for (let feedIndex = 0; feedIndex < feedWindow.length; feedIndex += 1) {
+      if (feedWorkUnitMismatch) {
+        feedBudgetExhausted = true;
+        nextFeedId = expectedFeedId ?? orderedProfileFeeds[0]?.id ?? null;
+        summary.warnings.push('rss-work-unit-cursor-mismatch');
+        summary.feedScans.push({
+          feedId: requestedFeedId ?? nextFeedId,
+          lane: orderedProfileFeeds[0]?.lane ?? 'owner_other',
+          itemCount: 0,
+          status: 'deferred',
+          errorCode: 'RSS_WORK_UNIT_CURSOR_MISMATCH',
+          requestSent: false
+        });
+      }
+      for (let feedIndex = 0; !feedWorkUnitMismatch && feedIndex < feedWindow.length; feedIndex += 1) {
         const feed = feedWindow[feedIndex];
         try {
           const feedBudget = typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
@@ -1517,8 +2059,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             summary.feedItemsFound += 1;
           }
           lastScannedFeedId = feed.id;
-          nextFeedId = feedWindow[feedIndex + 1]?.id ??
-            orderedProfileFeeds[feedWindow.length]?.id ??
+          const orderedIndex = orderedProfileFeeds.findIndex(item => item.id === feed.id);
+          nextFeedId = orderedProfileFeeds[orderedIndex + 1]?.id ??
             orderedProfileFeeds[0]?.id ?? feed.id;
         } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
@@ -1558,6 +2100,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             orderedProfileFeeds[0]?.id ?? feed.id;
         }
       }
+      const scanComplete = !feedBudgetExhausted &&
+        nextFeedId === orderedProfileFeeds[0]?.id;
       if (nextFeedId) {
         await repository.saveResearchRecord({
           id: cursorId,
@@ -1565,7 +2109,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           lane: workProfile === 'a' ? 'rusty_self' : 'owner_other',
           subjectId: workProfile,
           title: 'RSS feed scan cursor (' + workProfile + ')',
-          status: 'active',
+          status: scanComplete ? 'complete' : 'active',
           nextFeedId,
           lastScannedFeedId,
           createdAt: cursorRecord?.createdAt ?? observedAt,
@@ -1574,14 +2118,17 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           evidence: { nextFeedId, lastScannedFeedId, feedBudgetExhausted }
         });
       }
-      await schedule(feedScheduleKey, feedBudgetExhausted
-        ? 15 * 60_000 : settings.feedScanIntervalMs ?? 3600000);
+      if (feedBudgetExhausted) {
+        await schedule(feedScheduleKey, 15 * 60_000);
+      } else if (scanComplete || !rssFeedWorkUnit) {
+        await schedule(feedScheduleKey, settings.feedScanIntervalMs ?? 3600000);
+      }
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
       summary.warnings.push(`feed-discovery:${error.message}`);
     }
   }
-  const agentDiscoveryDue = workProfile !== 'b' && sources.listAgents && await due('agents');
+  const agentDiscoveryDue = workUnit === null && workProfile !== 'b' && sources.listAgents && await due('agents');
   const agentDiscoveryBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
   // Discussion-thread and due RSS reads have already had first call on this
@@ -1657,7 +2204,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
 
   // New agent evidence is acted on in the same cycle; Profile B also revisits
   // saved candidates on its regular wake so follow planning cannot go quiet for hours.
-  const followPlanningDue = await due('follow-planning');
+  const followPlanningDue = workUnit === null ? await due('follow-planning') : false;
   const followPlanningBudget = typeof sources.getBudgetSnapshot === 'function'
     ? sources.getBudgetSnapshot() : null;
   // Follow planning runs after fresh discovery and is allowed only when its
@@ -1666,7 +2213,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   const followPlanningHasRoom = !followPlanningBudget ||
     !Number.isFinite(followPlanningBudget.remaining) ||
     followPlanningBudget.remaining >= followPlanningMinimumRequests;
-  if ((summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
+  if (workUnit === null && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b') && followPlanningHasRoom) {
     try {
       await planDiscoveredFollowJobs({ now: observedAt, settings: { ...settings, ownAgentName }, sources, repository, summary, observedFollowingNames: observedFollowingNamesForCycle });
       const followRetryDelay = summary.followPlanningRetryAt
@@ -1683,7 +2230,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       };
       summary.warnings.push('follow-planning:' + error.message);
     }
-  } else if (workProfile === 'b' && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b')) {
+  } else if (workUnit === null && workProfile === 'b' && (summary.agentCandidatesSaved > 0 || followPlanningDue || workProfile === 'b')) {
     summary.followPlanning = {
       status: 'deferred',
       reason: 'reserved-discussion-discovery-budget',
@@ -1695,7 +2242,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Recommendations are deliberately low-priority research. They run only after
   // public work. One Rusty-self recommendation uses a bounded three-model debate;
   // one owner-project recommendation uses the existing single-model path.
-  if (workProfile !== 'a' && writing && typeof writing.draftRecommendation === 'function' && await due('recommendations')) {
+  if (workUnit === null && workProfile !== 'a' && writing && typeof writing.draftRecommendation === 'function' && await due('recommendations')) {
     try {
       const [rssItems, discussionItems, observations, rustyPrior, ownerPrior] = await Promise.all([
         repository.listResearchRecords({ kind: 'rss-item', limit: 500 }),
@@ -1902,6 +2449,20 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+  if (workUnit) {
+    summary.workUnit = {
+      kind: workUnit.kind,
+      recordId: workUnit.recordId,
+      completed: workUnit.kind === 'conversation'
+        ? summary.conversationsChecked > 0 || summary.conversationsClosedAtLimit > 0
+        : workUnit.kind === 'discussion-candidate'
+          ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0
+          : workUnit.kind === 'rss-feed'
+            ? summary.feedScans.some(scan => scan.feedId === workUnit.recordId.slice(workProfile.length + 1) &&
+                scan.status !== 'deferred')
+            : summary.discussionDiscoveryCompleted === true
+    };
+  }
   return summary;
 }
 
@@ -1916,5 +2477,5 @@ export async function recordVerifiedLearning({ repository, postId, metrics, obse
 
 export function createResearchHeartbeatPort({ settings, sources, repository }) {
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
-  return Object.freeze({ runCycle: ({ now, workProfile = 'all' }) => runAutonomousResearchCycle({ now, workProfile, settings, sources, repository }) });
+  return Object.freeze({ runCycle: ({ now, workProfile = 'all', workUnit = null }) => runAutonomousResearchCycle({ now, workProfile, workUnit, settings, sources, repository }) });
 }

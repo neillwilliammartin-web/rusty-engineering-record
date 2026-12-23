@@ -67,7 +67,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     // Discovery only needs IDs and a small set of fields from these histories.
     // Aggregate compact projections in D1 instead of parsing thousands of full
     // JSON records in the Worker on every stateless scheduled wake.
-    async listDiscussionDiscoveryContext({ limit = 2000 } = {}) {
+    async listDiscussionDiscoveryContext({ limit = 2000, includeCandidates = true } = {}) {
       const bounded = Math.max(0, Math.min(2000, Math.floor(Number(limit) || 0)));
       if (bounded === 0) {
         return { joinedDiscussionIds: [], conversations: [], mutedDiscussionIds: [], candidates: [] };
@@ -97,9 +97,9 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
          discussion_candidate_window AS (
            SELECT id, created_at, subject_id, payload_json
            FROM rusty_research_records
-           WHERE kind = 'discussion-candidate'
+           WHERE kind = 'discussion-candidate' ${includeCandidates ? '' : 'AND 0'}
            ORDER BY created_at DESC, id DESC
-           LIMIT ?
+           ${includeCandidates ? 'LIMIT ?' : ''}
          )
          SELECT
            COALESCE((
@@ -153,7 +153,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         bounded,
         bounded,
         bounded,
-        bounded
+        ...(includeCandidates ? [bounded] : [])
       );
       const parseArray = (value, field) => {
         let parsed;
@@ -243,6 +243,371 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         boundedLimit
       );
       return rows.map(decode).filter(Boolean);
+    },
+    async getNextJoinedConversationWorkUnit({ now, completedWorkUnitKeys = [], maxFollowUps = 3 } = {}) {
+      const nowMs = Date.parse(now ?? '');
+      if (!Number.isFinite(nowMs)) throw new TypeError('conversation selection requires a valid timestamp');
+      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45) {
+        throw new TypeError('completed conversation work-unit keys must be an array of at most 45 entries');
+      }
+      const followUpLimit = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
+      const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
+      const nowIso = new Date(nowMs).toISOString();
+      const row = await first(
+        `WITH recent_joined AS (
+           SELECT id, created_at, payload_json
+           FROM rusty_research_records
+           WHERE kind = 'joined-conversation'
+           ORDER BY created_at DESC, id DESC
+           LIMIT 2000
+         ),
+         due_joined AS (
+           SELECT
+             id,
+             payload_json,
+             CASE
+               WHEN json_type(payload_json, '$.followUpCount') IN ('integer', 'real')
+                 AND CAST(json_extract(payload_json, '$.followUpCount') AS REAL) =
+                     CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+                 THEN CAST(json_extract(payload_json, '$.followUpCount') AS INTEGER)
+               ELSE 0
+             END AS follow_up_count,
+             CASE
+               WHEN json_extract(payload_json, '$.nextCheckAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.nextCheckAt')), 0)
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS due_sort,
+             CASE
+               WHEN json_extract(payload_json, '$.lastCheckedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.lastCheckedAt')), 0)
+               WHEN json_extract(payload_json, '$.joinedAt') IS NOT NULL
+                 THEN COALESCE(julianday(json_extract(payload_json, '$.joinedAt')), 0)
+               ELSE COALESCE(julianday(json_extract(payload_json, '$.createdAt')), 0)
+             END AS last_activity_sort,
+             COALESCE(
+               json_extract(payload_json, '$.threadId'),
+               json_extract(payload_json, '$.subjectId'),
+               ''
+             ) AS thread_key
+           FROM recent_joined
+           WHERE COALESCE(json_extract(payload_json, '$.status'), 'active') NOT IN ('closed', 'muted')
+         )
+         SELECT id,
+           json_extract(payload_json, '$.status') AS status,
+           follow_up_count,
+           json_extract(payload_json, '$.nextCheckAt') AS next_check_at,
+           json_extract(payload_json, '$.lastCheckedAt') AS last_checked_at,
+           json_extract(payload_json, '$.joinedAt') AS joined_at,
+           json_extract(payload_json, '$.createdAt') AS created_at
+         FROM due_joined
+         WHERE (
+           follow_up_count >= ?
+           OR (
+             follow_up_count < ?
+             AND (
+               json_extract(payload_json, '$.nextCheckAt') IS NULL
+               OR julianday(json_extract(payload_json, '$.nextCheckAt')) IS NULL
+               OR julianday(json_extract(payload_json, '$.nextCheckAt')) <= julianday(?)
+             )
+           )
+         )
+           AND id NOT IN (
+             SELECT substr(value, length('conversation:') + 1)
+             FROM json_each(?)
+             WHERE substr(value, 1, length('conversation:')) = 'conversation:'
+           )
+         ORDER BY due_sort ASC, last_activity_sort ASC, thread_key COLLATE BINARY ASC
+         LIMIT 1`,
+        followUpLimit, followUpLimit, nowIso, completedKeysJson
+      );
+      if (!row) return null;
+      return {
+        id: row.id,
+        kind: 'joined-conversation',
+        status: row.status ?? 'active',
+        followUpCount: row.follow_up_count,
+        nextCheckAt: row.next_check_at,
+        lastCheckedAt: row.last_checked_at,
+        joinedAt: row.joined_at,
+        createdAt: row.created_at
+      };
+    },
+    async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [] } = {}) {
+      const nowMs = Date.parse(now ?? '');
+      if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
+      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45) {
+        throw new TypeError('completed candidate work-unit keys must be an array of at most 45 entries');
+      }
+      const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
+      const nowIso = new Date(nowMs).toISOString();
+      const row = await first(
+        `SELECT id,
+           json_extract(payload_json, '$.score') AS score,
+           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
+           json_extract(payload_json, '$.status') AS status,
+           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
+           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
+           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
+           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
+           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
+           json_extract(payload_json, '$.skipUntil') AS skip_until,
+           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
+           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
+           created_at
+         FROM rusty_research_records
+         WHERE kind = 'discussion-candidate'
+           AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
+           AND NOT COALESCE(
+             (
+               (
+                 COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)
+                 OR COALESCE(
+                   json_extract(payload_json, '$.status') = 'ai-skipped'
+                   AND (
+                     COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                     OR json_extract(payload_json, '$.lastDraftReason') IN (
+                       'no-worthy-contribution', 'comment-self-check-failed',
+                       'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
+                       'comment-too-long'
+                     )
+                   ),
+                   0
+                 )
+               )
+               AND NOT COALESCE(
+                 json_extract(payload_json, '$.status') = 'ai-skipped'
+                 AND json_extract(payload_json, '$.lastDraftReason') = 'writing-quality-rejected'
+                 AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+                 AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+                 AND COALESCE(json_extract(payload_json, '$.draftPromptVersion'), '') != ?,
+                 0
+               )
+             ),
+             0
+           )
+           AND NOT COALESCE(
+             json_extract(payload_json, '$.status') = 'ai-skipped'
+             AND julianday(json_extract(payload_json, '$.skipUntil')) > julianday(?)
+             AND NOT COALESCE(
+               json_extract(payload_json, '$.lastDraftReason') = 'ai-request-failed'
+               AND json_type(payload_json, '$.terminalSkip') IS NOT 'true'
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftAttemptCount') AS REAL), 0) <= 1
+               AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) = 0,
+               0
+             ),
+             0
+           )
+           AND (
+             json_extract(payload_json, '$.nextAttemptAt') IS NULL
+             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) IS NULL
+             OR julianday(json_extract(payload_json, '$.nextAttemptAt')) <= julianday(?)
+           )
+           AND NOT COALESCE(
+             json_extract(payload_json, '$.status') = 'ai-deferred'
+             AND COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) IS NOT NULL
+             AND julianday(json_extract(payload_json, '$.lastDraftAttemptAt')) + 1 > julianday(?),
+             0
+           )
+           AND id NOT IN (
+             SELECT substr(value, length('discussion-candidate:') + 1)
+             FROM json_each(?)
+             WHERE substr(value, 1, length('discussion-candidate:')) = 'discussion-candidate:'
+           )
+         ORDER BY
+           CASE WHEN json_type(payload_json, '$.score') IN ('integer', 'real')
+             THEN CAST(json_extract(payload_json, '$.score') AS REAL) ELSE 0 END DESC,
+           CASE WHEN json_extract(payload_json, '$.firstDiscoveredAt') IS NOT NULL
+             THEN COALESCE(julianday(json_extract(payload_json, '$.firstDiscoveredAt')), 0)
+             ELSE COALESCE(julianday(created_at), 0) END ASC,
+           id COLLATE BINARY ASC
+         LIMIT 1`,
+        'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+        nowIso, nowIso, nowIso, completedKeysJson
+      );
+      if (!row) return null;
+      return {
+        id: row.id, kind: 'discussion-candidate', score: row.score,
+        firstDiscoveredAt: row.first_discovered_at, createdAt: row.created_at,
+        status: row.status, lastDraftReason: row.last_draft_reason,
+        draftQaAttemptCount: row.draft_qa_attempt_count,
+        draftAttemptCount: row.draft_attempt_count,
+        draftPromptVersion: row.draft_prompt_version,
+        terminalSkip: row.terminal_skip === 1,
+        skipUntil: row.skip_until, nextAttemptAt: row.next_attempt_at,
+        lastDraftAttemptAt: row.last_draft_attempt_at
+      };
+    },
+    async listDiscussionCandidateWorkUnits({ limit = 2000 } = {}) {
+      const bounded = Math.max(0, Math.min(2000, Math.floor(Number(limit) || 0)));
+      if (bounded === 0) return [];
+      const rows = await all(
+        `SELECT
+           id,
+           json_extract(payload_json, '$.score') AS score,
+           json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
+           json_extract(payload_json, '$.status') AS status,
+           json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
+           json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
+           json_extract(payload_json, '$.draftAttemptCount') AS draft_attempt_count,
+           json_extract(payload_json, '$.draftPromptVersion') AS draft_prompt_version,
+           CASE WHEN json_type(payload_json, '$.terminalSkip') = 'true' THEN 1 ELSE 0 END AS terminal_skip,
+           json_extract(payload_json, '$.skipUntil') AS skip_until,
+           json_extract(payload_json, '$.nextAttemptAt') AS next_attempt_at,
+           json_extract(payload_json, '$.lastDraftAttemptAt') AS last_draft_attempt_at,
+           created_at
+         FROM rusty_research_records
+         WHERE kind = 'discussion-candidate'
+         ORDER BY created_at DESC, id DESC
+         LIMIT ?`,
+        bounded
+      );
+      return rows.map(row => ({
+        id: row.id,
+        kind: 'discussion-candidate',
+        score: row.score,
+        firstDiscoveredAt: row.first_discovered_at,
+        createdAt: row.created_at,
+        status: row.status,
+        lastDraftReason: row.last_draft_reason,
+        draftQaAttemptCount: row.draft_qa_attempt_count,
+        draftAttemptCount: row.draft_attempt_count,
+        draftPromptVersion: row.draft_prompt_version,
+        terminalSkip: row.terminal_skip === 1,
+        skipUntil: row.skip_until,
+        nextAttemptAt: row.next_attempt_at,
+        lastDraftAttemptAt: row.last_draft_attempt_at
+      }));
+    },
+    async completeDiscussionDiscovery({
+      heartbeatId, workProfile, createdAt, nextScanAt,
+      discussionCandidatesSaved = 0, sourceDiagnostics = [],
+      subrequestBudgetSnapshot = null
+    } = {}) {
+      if (typeof heartbeatId !== 'string' || !heartbeatId.trim() || heartbeatId.length > 128 ||
+          /[\u0000-\u001f]/u.test(heartbeatId) ||
+          !['a', 'b', 'all'].includes(workProfile) ||
+          !Number.isFinite(Date.parse(createdAt)) || !Number.isFinite(Date.parse(nextScanAt)) ||
+          !Number.isInteger(discussionCandidatesSaved) || discussionCandidatesSaved < 0 ||
+          !Array.isArray(sourceDiagnostics)) {
+        throw new TypeError('valid completed discussion discovery details are required');
+      }
+      if (typeof db.batch !== 'function') {
+        throw new TypeError('D1 atomic batch support is required to complete discussion discovery');
+      }
+      const id = 'discussion-discovery-finalized:' + heartbeatId.trim();
+      if (id.length > 160) throw new RangeError('discussion discovery finalization ID exceeds the D1 record ID limit');
+      const value = new Date(nextScanAt).toISOString();
+      const updatedAt = clock();
+      const record = {
+        id,
+        kind: 'discussion-discovery-finalized',
+        lane: 'owner_other',
+        subjectId: heartbeatId.trim(),
+        createdAt: new Date(createdAt).toISOString(),
+        updatedAt,
+        heartbeatId: heartbeatId.trim(),
+        workProfile,
+        discussionCandidatesSaved,
+        sourceDiagnostics,
+        subrequestBudgetSnapshot
+      };
+      const recordStatement = db.prepare(
+        'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, lane=excluded.lane, subject_id=excluded.subject_id, updated_at=excluded.updated_at, payload_json=excluded.payload_json'
+      ).bind(
+        id, record.kind, record.lane, record.subjectId, record.createdAt,
+        updatedAt, JSON.stringify(record)
+      );
+      const scheduleStatement = db.prepare(
+        'INSERT INTO rusty_research_schedules (name, next_at) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET next_at=excluded.next_at'
+      ).bind('discussions', value);
+      const sourcePrefix = 'discussion-source:' + heartbeatId.trim() + ':';
+      const planId = 'discussion-source-plan:' + heartbeatId.trim();
+      const cleanupStatement = db.prepare(
+        "DELETE FROM rusty_research_records WHERE (kind = 'discussion-discovery-source' AND substr(id, 1, ?) = ?) OR (kind = 'discussion-discovery-plan' AND id = ?)"
+      ).bind(sourcePrefix.length, sourcePrefix, planId);
+      await db.batch([recordStatement, scheduleStatement, cleanupStatement]);
+      invalidateRecordCache();
+      updateRecordCache(record);
+      return record;
+    },
+    async deleteDiscussionDiscoveryCheckpoints(heartbeatId) {
+      if (typeof heartbeatId !== 'string' || !heartbeatId.trim() ||
+          heartbeatId.length > 128 || /[\u0000-\u001f]/u.test(heartbeatId)) {
+        throw new TypeError('valid discussion discovery heartbeat ID is required');
+      }
+      const prefix = 'discussion-source:' + heartbeatId.trim() + ':';
+      const planId = 'discussion-source-plan:' + heartbeatId.trim();
+      const result = await run(
+        "DELETE FROM rusty_research_records WHERE (kind = 'discussion-discovery-source' AND substr(id, 1, ?) = ?) OR (kind = 'discussion-discovery-plan' AND id = ?)",
+        prefix.length, prefix, planId
+      );
+      invalidateRecordCache();
+      return result?.meta?.changes ?? result?.changes ?? 0;
+    },
+    async getResearchRecord(id) {
+      if (typeof id !== 'string' || !id.trim() || id.length > 160 || /[\u0000-\u001f]/u.test(id)) {
+        throw new TypeError('valid research record ID is required');
+      }
+      const row = await first(
+        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
+        id
+      );
+      return decode(row);
+    },
+    async createResearchRecordIfAbsent(record) {
+      if (!record?.id || !record?.kind || !record?.createdAt) {
+        throw new TypeError('research record id, kind and createdAt are required');
+      }
+      if (typeof record.id !== 'string' || record.id.length > 160 ||
+          /[\u0000-\u001f]/u.test(record.id)) {
+        throw new TypeError('research record id must be a bounded safe string');
+      }
+      const updatedAt = clock();
+      const saved = { ...record, updatedAt };
+      const result = await run(
+        'INSERT INTO rusty_research_records (id, kind, lane, subject_id, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
+        record.id, record.kind, record.lane ?? 'owner_other', record.subjectId ?? null,
+        record.createdAt, updatedAt, JSON.stringify(saved)
+      );
+      const created = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      if (created) updateRecordCache(saved);
+      const current = created ? saved : await first(
+        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
+        record.id
+      );
+      return Object.freeze({
+        created,
+        record: created ? saved : decode(current)
+      });
+    },
+    async claimDeferredResearchRecordRetry(record) {
+      if (!record?.id || !record?.kind || !record?.createdAt ||
+          typeof record.requestHeartbeatId !== 'string' || !record.requestHeartbeatId.trim()) {
+        throw new TypeError('a deferred research retry requires a durable record and heartbeat ID');
+      }
+      if (typeof record.id !== 'string' || record.id.length > 160 ||
+          /[\u0000-\u001f]/u.test(record.id)) {
+        throw new TypeError('research record id must be a bounded safe string');
+      }
+      const updatedAt = clock();
+      const saved = { ...record, updatedAt };
+      const result = await run(
+        "UPDATE rusty_research_records SET updated_at = ?, payload_json = ? WHERE id = ? AND json_extract(payload_json, '$.status') = 'deferred' AND COALESCE(json_extract(payload_json, '$.requestHeartbeatId'), '') <> ?",
+        updatedAt, JSON.stringify(saved), record.id, record.requestHeartbeatId
+      );
+      const claimed = (result?.meta?.changes ?? result?.changes ?? 0) === 1;
+      const current = claimed ? saved : await first(
+        'SELECT payload_json FROM rusty_research_records WHERE id = ? LIMIT 1',
+        record.id
+      );
+      const resolved = claimed ? saved : decode(current);
+      if (resolved) updateRecordCache(resolved);
+      return Object.freeze({ claimed, record: resolved });
     },
     async saveResearchRecord(record) {
       if (!record?.id || !record?.kind || !record?.createdAt) throw new TypeError('research record id, kind and createdAt are required');

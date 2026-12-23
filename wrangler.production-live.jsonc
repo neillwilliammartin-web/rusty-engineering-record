@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rusty-moltbook-live",
-  "main": "src/worker/index.js",
+  "main": "src/worker/workflow/index.js",
   "compatibility_date": "2026-12-08",
   "compatibility_flags": [
     "nodejs_compat"
@@ -14,6 +14,13 @@
       "15,45 * * * *"
     ]
   },
+  "workflows": [
+    {
+      "name": "rusty-research-workflow",
+      "binding": "RUSTY_RESEARCH_WORKFLOW",
+      "class_name": "RustyResearchWorkflow"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -30,6 +37,7 @@
     "MOLTBOOK_DEFAULT_SUBMOLT": "general",
     "RUSTY_LIVE_TEST_MODE": "false",
     "RUSTY_PUBLIC_ACTIONS_ENABLED": "true",
+    "RUSTY_WORKFLOW_REQUIRED": "true",
     "MOLTBOOK_AGENT_ID": "b682038d-a0c4-4db3-bda4-79bb7a103918"
   },
   "observability": {

@@ -145,7 +145,14 @@ test('community executor passes submission verification into readback and persis
         verified: submission?.verified === true,
         remoteId: 'comment-123',
         commentId: 'comment-123',
+        threadListed: true,
         verificationStatus: submission?.verificationStatus ?? 'unknown',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'comment-123',
+          found: true, verified: true, evidence: 'green-verified-badge-confirmed'
+        },
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
         evidence: 'matching-public-comment-and-no-challenge-required-confirmed'
       };
     }
@@ -457,6 +464,53 @@ test('an attempted thread comment with unavailable public readback is not counte
   assert.equal(result.submittedCommentId, 'comment-accounting-123');
   assert.equal(result.job.state, 'held');
   assert.equal(updatedJobs.at(-1).state, 'held');
+});
+
+test('a rendered green badge without exact thread or profile-parent listing remains unverified', async () => {
+  const { result, updatedJobs } = await runThreadActionWithReadback({
+    available: true,
+    authoritative: true,
+    visible: true,
+    verified: true,
+    verificationStatus: 'verified',
+    renderedVerificationStatus: 'verified',
+    remoteId: 'comment-accounting-123',
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html',
+      commentId: 'comment-accounting-123',
+      found: true,
+      verified: true
+    },
+    readbackSource: 'public-agent-profile-comments+rendered-public-post-page'
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.ordinaryCommentsSent, 1);
+  assert.equal(result.job.state, 'held');
+  assert.equal(updatedJobs.at(-1).state, 'held');
+});
+
+test('a badge for a different comment ID cannot verify a joined discussion reply', async () => {
+  const { result } = await runThreadActionWithReadback({
+    available: true,
+    authoritative: true,
+    visible: true,
+    verified: true,
+    verificationStatus: 'verified',
+    threadListed: true,
+    renderedVerificationStatus: 'verified',
+    remoteId: 'comment-accounting-123',
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html',
+      commentId: 'different-comment-id',
+      found: true,
+      verified: true
+    },
+    readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page'
+  });
+  assert.equal(result.status, 'held');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.job.state, 'held');
 });
 
 test('a visible but unverified thread comment counts as sent but remains held for verification', async () => {

@@ -103,16 +103,86 @@ async function verifyWorkerBundleOnce({
   return actualSha256;
 }
 
+export async function verifyWorkflowBinding({ accountId, apiToken, workerName, fetchImpl = fetch }) {
+  if (!accountId || !apiToken || !workerName) {
+    throw new TypeError('Cloudflare account, token and Worker name are required for Workflow binding verification');
+  }
+  const root = `https://api.cloudflare.com/client/v4/accounts/${accountId}`;
+  const headers = { Authorization: `Bearer ${apiToken}` };
+  const settingsUrl = `${root}/workers/scripts/${encodeURIComponent(workerName)}/settings`;
+  const workflowUrl = `${root}/workflows/rusty-research-workflow`;
+
+  let lastError;
+  for (let attempt = 1; attempt <= 6; attempt += 1) {
+    try {
+      const settingsResponse = await fetchImpl(settingsUrl, { method: 'GET', headers });
+      if (!settingsResponse.ok) {
+        if (settingsResponse.status === 404 && attempt < 6) throw new Error('Cloudflare Worker settings read failed with HTTP 404');
+        throw new Error(`Cloudflare Worker settings read failed with HTTP ${settingsResponse.status}`);
+      }
+      const settings = await settingsResponse.json();
+      if (settings?.success !== true || !Array.isArray(settings?.result?.bindings)) {
+        throw new Error('Cloudflare Worker settings response is incomplete; Workflow binding cannot be verified');
+      }
+      const workflowBinding = settings.result.bindings.some(binding =>
+        binding?.type === 'workflow' &&
+        binding?.name === 'RUSTY_RESEARCH_WORKFLOW' &&
+        binding?.workflow_name === 'rusty-research-workflow'
+      );
+      const requiredFlag = settings.result.bindings.some(binding =>
+        binding?.type === 'plain_text' &&
+        binding?.name === 'RUSTY_WORKFLOW_REQUIRED' &&
+        binding?.text === 'true'
+      );
+      if (!workflowBinding || !requiredFlag) {
+        throw new Error('Deployed Worker is missing the required Rusty Workflow binding or fail-closed launcher flag');
+      }
+
+      const workflowResponse = await fetchImpl(workflowUrl, { method: 'GET', headers });
+      if (!workflowResponse.ok) {
+        if (workflowResponse.status === 404 && attempt < 6) throw new Error('Cloudflare Rusty Workflow resource read failed with HTTP 404');
+        throw new Error(`Cloudflare Rusty Workflow resource read failed with HTTP ${workflowResponse.status}`);
+      }
+      const workflow = await workflowResponse.json();
+      if (workflow?.success !== true || workflow?.result?.name !== 'rusty-research-workflow' ||
+          workflow?.result?.script_name !== workerName ||
+          workflow?.result?.class_name !== 'RustyResearchWorkflow' ||
+          workflow?.result?.script_deleted === true ||
+          (Array.isArray(workflow?.result?.schedules) && workflow.result.schedules.length !== 0)) {
+        throw new Error('Deployed Rusty Workflow resource is missing, misbound, or has a duplicate native schedule');
+      }
+      return Object.freeze({
+        workerName,
+        workflowName: workflow.result.name,
+        className: workflow.result.class_name,
+        workflowBinding: 'RUSTY_RESEARCH_WORKFLOW',
+        workerCronRemainsAuthoritative: true
+      });
+    } catch (error) {
+      lastError = error;
+      const message = String(error?.message || error);
+      const retryable = /HTTP 404/.test(message);
+      if (!retryable || attempt === 6) throw error;
+      await new Promise(resolve => setTimeout(resolve, Math.min(1000 * (2 ** (attempt - 1)), 16_000)));
+    }
+  }
+  throw lastError;
+}
+
 async function main() {
-  const actual = await verifyWorkerBundle({
+  const options = {
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
     apiToken: process.env.CLOUDFLARE_API_TOKEN,
     workerName: process.env.RUSTY_WORKER_NAME,
     expectedSha256: process.env.EXPECTED_WORKER_SHA256
-  });
+  };
+  const actual = await verifyWorkerBundle(options);
+  const workflow = await verifyWorkflowBinding(options);
   process.stdout.write(`Verified deployed Worker index.js SHA-256: ${actual}\n`);
+  process.stdout.write(`Verified deployed Workflow ${workflow.workflowName} (${workflow.className}) through ${workflow.workflowBinding}.\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   await main();
 }
+

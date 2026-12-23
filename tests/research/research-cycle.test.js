@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJsonResearchRepository } from '../../src/research/research-repository.js';
 import { COMMENT_DRAFT_QA_GUIDANCE, runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
+import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-policy.js';
+// Regression coverage: the Workflow lane must close capped conversations without another thread read.
 
 test('research-cycle comment QA leaves response length and paragraph structure to the subject', () => {
   const guidance = Object.values(COMMENT_DRAFT_QA_GUIDANCE).join(' ');
@@ -21,6 +23,33 @@ async function temporaryRepository(t, name = 'research.json') {
   t.after(() => rm(dir, { recursive: true, force: true }));
   return { dir, repository: createJsonResearchRepository({ filePath: join(dir, name) }) };
 }
+
+test('research cycle skips Rusty RSS writing context when no draft is needed', async t => {
+  const { repository } = await temporaryRepository(t);
+  let rssContextReads = 0;
+  const originalList = repository.listResearchRecords.bind(repository);
+  const countedRepository = {
+    ...repository,
+    async listResearchRecords(query) {
+      if (query?.kind === 'rss-item' && query?.lane === 'rusty_self') rssContextReads += 1;
+      return originalList(query);
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T04:00:00Z',
+    settings: { interests: [], feeds: [] },
+    sources: {
+      async listAgents() { return []; },
+      async listDiscussions() { return []; },
+      async readFeed() { return []; }
+    },
+    repository: countedRepository,
+    workProfile: 'a'
+  });
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(result.initialCommentsDraftFailures, 0);
+  assert.equal(rssContextReads, 0);
+});
 
 test('research history and learning survive reopening the persistent repository', async t => {
   const { dir, repository } = await temporaryRepository(t);
@@ -136,6 +165,404 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
   assert.equal(conversationReads, 1, 'Profile B checks only one old conversation before fresh discovery');
   assert.equal(discussionReads, 1, 'fresh discovery still runs with its full seven-request reserve');
   assert.equal(result.conversationsChecked, 1);
+});
+
+test('conversation research work units process one durable record and skip unrelated research phases', async t => {
+  const { repository } = await temporaryRepository(t);
+  const now = '2026-12-21T20:00:00.000Z';
+  for (const [recordId, threadId] of [
+    ['conversation:selected', 'selected-thread'],
+    ['conversation:other', 'other-thread']
+  ]) {
+    await repository.saveResearchRecord({
+      id: recordId, kind: 'joined-conversation', lane: 'moltbook',
+      subjectId: threadId, threadId,
+      joinedAt: '2026-12-21T18:00:00.000Z',
+      createdAt: '2026-12-21T18:00:00.000Z',
+      lastCheckedAt: '2026-12-21T18:00:00.000Z',
+      lastCommentCount: 0, lastCommentIds: [],
+      status: 'active', nextCheckAt: '2026-12-21T19:00:00.000Z'
+    });
+  }
+  let selectedRecordReads = 0;
+  const getResearchRecord = repository.getResearchRecord.bind(repository);
+  const selectedRecordRepository = Object.freeze({
+    ...repository,
+    async getResearchRecord(id) {
+      selectedRecordReads += 1;
+      return getResearchRecord(id);
+    },
+    async listDueJoinedConversations() {
+      throw new Error('a selected conversation must be loaded by primary key');
+    }
+  });
+  const threadReads = [];
+  let discoveryReads = 0;
+  let feedReads = 0;
+  let agentReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: {
+      interests: ['AI'],
+      feeds: [{ id: 'must-not-run', lane: 'owner_factory', url: 'https://example.invalid/feed' }]
+    },
+    sources: {
+      async getDiscussionThread(id) {
+        threadReads.push(id);
+        return { available: true, post: { id }, comments: [] };
+      },
+      async listDiscussions() { discoveryReads += 1; throw new Error('discovery must be a separate work unit'); },
+      async readFeed() { feedReads += 1; throw new Error('feed scanning must be a separate work unit'); },
+      async listAgents() { agentReads += 1; throw new Error('agent discovery must be a separate work unit'); }
+    },
+    repository: selectedRecordRepository,
+    workUnit: { kind: 'conversation', recordId: 'conversation:selected' }
+  });
+
+  assert.deepEqual(threadReads, ['selected-thread']);
+  assert.equal(selectedRecordReads, 1, 'load only the selected conversation record');
+  assert.equal(result.conversationsChecked, 1);
+  assert.deepEqual(result.workUnit, {
+    kind: 'conversation', recordId: 'conversation:selected', completed: true
+  });
+  assert.equal(discoveryReads, 0);
+  assert.equal(feedReads, 0);
+  assert.equal(agentReads, 0);
+  const selected = (await repository.listResearchRecords({ kind: 'joined-conversation' }))
+    .find(record => record.id === 'conversation:selected');
+  const untouched = (await repository.listResearchRecords({ kind: 'joined-conversation' }))
+    .find(record => record.id === 'conversation:other');
+  assert.equal(selected.lastCheckedAt, now);
+  assert.equal(untouched.lastCheckedAt, '2026-12-21T18:00:00.000Z');
+});
+
+test('discussion-discovery work units persist ranked candidates without reading or drafting them', async t => {
+  const { repository: store } = await temporaryRepository(t);
+  const queued = [];
+  const repository = { ...store, async saveJob(job) { queued.push(job); return job; } };
+  const now = '2026-12-21T21:00:00.000Z';
+  const heartbeatId = 'rusty-online-20261221210000000';
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  for (const source of sourcePlan) {
+    await repository.saveResearchRecord({
+      id: 'discussion-source:' + heartbeatId + ':' + source.sourceId,
+      kind: 'discussion-discovery-source', lane: 'owner_other', createdAt: now,
+      heartbeatId, sourceId: source.sourceId, type: source.type,
+      broadDiscovery: source.broadDiscovery === true, status: 'available', posts: [],
+      diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 }
+    });
+  }
+  const discussions = [
+    {
+      id: 'discovery-unit-thread-a',
+      title: 'Why agent memory needs a return visit',
+      summary: 'A detailed discussion about autonomous agents retaining the right context and returning to useful conversations after a restart.',
+      tags: ['AI', 'agents'],
+      activityScore: 9,
+      createdAt: '2026-12-21T20:30:00.000Z',
+      commentCount: 2,
+      url: 'https://www.moltbook.com/post/discovery-unit-thread-a',
+      authorId: 'human-a',
+      authorName: 'HumanA',
+      submolt: 'technology'
+    },
+    {
+      id: 'discovery-unit-thread-b',
+      title: 'How should agents handle old conversations?',
+      summary: 'A practical discussion about preserving useful context without repeating old replies or losing the latest human contribution.',
+      tags: ['AI', 'agents'],
+      activityScore: 8,
+      createdAt: '2026-12-21T20:25:00.000Z',
+      commentCount: 1,
+      url: 'https://www.moltbook.com/post/discovery-unit-thread-b',
+      authorId: 'human-b',
+      authorName: 'HumanB',
+      submolt: 'agents'
+    }
+  ];
+  let discoveryReads = 0;
+  let freshThreadReads = 0;
+  let draftCalls = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: { interests: ['AI', 'agents'], discussionCandidatesPerCycle: 5 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot() {
+        return { name: 'research-discovery', limit: 7, used: 0, remaining: 7 };
+      },
+      async listDiscussions() {
+        throw new Error('durable discovery finalization must not reread the aggregate feed path');
+      },
+      combineDiscussionDiscoverySourceResults({ sourceResults }) {
+        discoveryReads += 1;
+        assert.equal(sourceResults.length, 7);
+        return discussions;
+      },
+      async getFreshDiscussionComments() {
+        freshThreadReads += 1;
+        throw new Error('discovery must not fetch candidate comments');
+      }
+    },
+    writing: {
+      async draftComment() {
+        draftCalls += 1;
+        throw new Error('discovery must not invoke the writer');
+      }
+    },
+    repository,
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
+  });
+
+  assert.equal(discoveryReads, 1);
+  assert.equal(freshThreadReads, 0);
+  assert.equal(draftCalls, 0);
+  assert.equal(queued.length, 0);
+  assert.equal(result.discussionsFound, 2);
+  assert.equal(result.discussionCandidatesSaved, 2);
+  assert.equal(result.initialThreadsChecked, 0);
+  assert.deepEqual(result.workUnit, {
+    kind: 'discussion-discovery',
+    recordId: 'discussion-discovery:' + heartbeatId,
+    completed: true
+  });
+  const saved = await repository.listResearchRecords({ kind: 'discussion-candidate' });
+  assert.equal(saved.length, 2);
+  assert.ok(saved.every(candidate => candidate.status === 'discovered'));
+  assert.equal(saved.find(candidate => candidate.subjectId === 'discovery-unit-thread-a').submolt, 'technology');
+});
+
+test('discussion-candidate work units resume one saved candidate without repeating discovery', async t => {
+  const { repository: store } = await temporaryRepository(t);
+  const queued = [];
+  let fullPostReads = 0;
+  let voteWrites = 0;
+  let selectedCandidateLookups = 0;
+  let allowPostCycleInspection = false;
+  const repository = {
+    ...store,
+    async getResearchRecord(id) {
+      selectedCandidateLookups += 1;
+      return store.getResearchRecord(id);
+    },
+    async listResearchRecords(options = {}) {
+      if (options.kind === 'discussion-candidate' && !allowPostCycleInspection) {
+        throw new Error('candidate work units must use a primary-key lookup, not reload the candidate inventory');
+      }
+      return store.listResearchRecords(options);
+    },
+    async saveJob(job) { queued.push(job); return job; },
+    async claimVoteDecision(record) { return record; }
+  };
+  const now = '2026-12-21T20:30:00.000Z';
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:resumable-thread',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'resumable-thread',
+    title: 'A practical argument about agent memory',
+    summary: 'A detailed discussion about how autonomous agents should preserve context and return to conversations with useful new information.',
+    sourceUrl: 'https://www.moltbook.com/post/resumable-thread',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-21T20:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
+    createdAt: '2026-12-21T20:00:00.000Z',
+    status: 'discovered',
+    evidence: {
+      tags: ['AI', 'agents'],
+      matchedInterests: ['AI', 'agents'],
+      activityScore: 9,
+      upvotes: 8,
+      commentCount: 2,
+      ageHours: 0.5
+    }
+  });
+  const freshReads = [];
+  let discoveryReads = 0;
+  let feedReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot() {
+        return { name: 'research-discovery', limit: 7, used: 7, remaining: 0 };
+      },
+      getDiscussionThreadBudgetSnapshot() {
+        return { name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 };
+      },
+      async listDiscussions() {
+        discoveryReads += 1;
+        throw new Error('candidate continuation must not repeat broad discovery');
+      },
+      async getFullPost(id) {
+        fullPostReads += 1;
+        return { post: { id, author_id: 'human-agent', content: 'Guaranteed risk-free profit for everyone. Read more at https://example.invalid/offer. This offer doubles your money with no downside and is the only sensible choice for anyone.' } };
+      },
+      async vote() { voteWrites += 1; return { success: true }; },
+      async getFreshDiscussionComments(id) {
+        freshReads.push(id);
+        return {
+          available: true,
+          post: {
+            id,
+            title: 'A practical argument about agent memory',
+            content: 'A detailed discussion about how autonomous agents should preserve context and return to conversations with useful new information.',
+            author_id: 'human-agent',
+            author_name: 'HumanAgent'
+          },
+          comments: [{ id: 'human-comment-1', author_name: 'HumanAgent', content: 'The difficult part is deciding which context should survive a restart.' }]
+        };
+      },
+      async readFeed() {
+        feedReads += 1;
+        throw new Error('feed scanning must remain a separate work unit');
+      }
+    },
+    writing: {
+      async draftComment() {
+        return {
+          accepted: true,
+          text: 'The useful distinction is between storing everything and preserving the one detail that changes the next decision. Otherwise memory becomes an attic with a search box.',
+          aiWriting: {
+            provider: 'cloudflare-workers-ai',
+            model: '@cf/google/gemma-4-26b-a4b-it',
+            neurons: 12,
+            reservationId: 'candidate-work-unit-proof',
+            usageVerified: true
+          }
+        };
+      }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:resumable-thread' }
+  });
+  allowPostCycleInspection = true;
+
+  assert.deepEqual(freshReads, ['resumable-thread'], JSON.stringify({ warnings: result.warnings, initialThreadsChecked: result.initialThreadsChecked, workUnit: result.workUnit }));
+  assert.equal(selectedCandidateLookups, 1, 'the saved candidate is fetched by ID without reloading the full inventory');
+  assert.equal(discoveryReads, 0);
+  assert.equal(feedReads, 0);
+  assert.equal(fullPostReads, 0, 'candidate work units must not start the separate public-vote workflow');
+  assert.equal(voteWrites, 0, 'candidate work units must not create public vote actions');
+  assert.equal(result.initialThreadsChecked, 1);
+  assert.equal(result.initialCommentsQueued, 1);
+  assert.deepEqual(result.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:resumable-thread',
+    completed: true
+  });
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].payload.threadUrl, 'https://www.moltbook.com/post/resumable-thread');
+  const saved = await repository.getResearchRecord('discussion-candidate:resumable-thread');
+  assert.equal(saved.status, 'join-queued');
+  assert.equal(saved.joinJobId, queued[0].id);
+});
+
+test('candidate work units remain incomplete when a fresh read succeeds but no draft can run', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:waiting-for-writer',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'waiting-for-writer',
+    title: 'A useful discussion about durable context',
+    summary: 'A practical discussion about preserving only the information that changes an agent’s next decision.',
+    sourceUrl: 'https://www.moltbook.com/post/waiting-for-writer',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-21T20:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:00:00.000Z',
+    createdAt: '2026-12-21T20:00:00.000Z',
+    status: 'discovered',
+    evidence: { tags: ['AI', 'agents'], matchedInterests: ['AI'], activityScore: 8, commentCount: 1, ageHours: 0.5 }
+  });
+  let freshReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:30:00.000Z',
+    workProfile: 'b',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-thread-reads', limit: 3, used: 0, remaining: 3 }),
+      async getFreshDiscussionComments(id) {
+        freshReads += 1;
+        return {
+          available: true,
+          post: {
+            id,
+            title: 'A useful discussion about durable context',
+            content: 'A practical discussion about preserving only the information that changes an agent’s next decision.',
+            author_id: 'human-agent',
+            author_name: 'HumanAgent'
+          },
+          comments: []
+        };
+      },
+      async listDiscussions() { throw new Error('candidate continuation must not repeat discovery'); }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:waiting-for-writer' }
+  });
+
+  assert.equal(freshReads, 1);
+  assert.equal(result.initialThreadsChecked, 1);
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(result.initialCommentsSkipped, 0);
+  assert.deepEqual(result.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:waiting-for-writer',
+    completed: false
+  });
+  const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.equal(saved.status, 'discovered',
+    'a read-only pass without a draft must remain resumable instead of being marked complete');
+});
+
+test('missing discussion-candidate work units remain incomplete and do not fall through to discovery', async t => {
+  const { repository } = await temporaryRepository(t);
+  let sourceReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:30:00.000Z',
+    workProfile: 'b',
+    settings: { interests: [] },
+    sources: {
+      async listDiscussions() { sourceReads += 1; throw new Error('discovery must not run'); }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:missing' }
+  });
+  assert.equal(sourceReads, 0);
+  assert.deepEqual(result.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:missing',
+    completed: false
+  });
+  assert.ok(result.warnings.includes('research-work-unit-not-found:discussion-candidate:missing'));
+});
+
+test('missing conversation work units remain incomplete and do not fall through to discovery', async t => {
+  const { repository } = await temporaryRepository(t);
+  let sourceReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:00:00.000Z',
+    workProfile: 'b',
+    settings: { interests: [] },
+    sources: {
+      async getDiscussionThread() { sourceReads += 1; throw new Error('no conversation should be read'); },
+      async listDiscussions() { sourceReads += 1; throw new Error('discovery must not run'); }
+    },
+    repository,
+    workUnit: { kind: 'conversation', recordId: 'conversation:missing' }
+  });
+  assert.equal(sourceReads, 0);
+  assert.deepEqual(result.workUnit, {
+    kind: 'conversation', recordId: 'conversation:missing', completed: false
+  });
+  assert.ok(result.warnings.includes('research-work-unit-not-found:conversation:missing'));
 });
 
 test('Profile A reads a promising thread and one due RSS feed before optional agent/follow work', async t => {
@@ -1643,6 +2070,7 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     }
   };
   const voteCalls = [];
+  let highQualityVoteReadbacks = 0;
   const discussions = [
     {
       id: 'high-quality-agent-post',
@@ -1684,13 +2112,21 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
         row.subjectId === 'post:' + input.targetId)), true, 'D1 vote decision must be saved before a public vote');
       voteCalls.push(input);
       return { accepted: true, voteAccepted: true, status: 200 };
+    },
+    async getVoteStatus({ targetId }) {
+      if (targetId === 'high-quality-agent-post') {
+        highQualityVoteReadbacks += 1;
+        return { available: true, upvoted: highQualityVoteReadbacks > 1 };
+      }
+      return { available: true, upvoted: false };
     }
   };
   const settings = {
     interests: ['AI'],
     discussionsPerScan: 5,
     maxInitialCommentsPerCycle: 2,
-    maxVotesPerDay: 3
+    maxVotesPerDay: 3,
+    votingEnabled: true
   };
   const publicActionState = { lastPublicWriteAt: '2026-12-09T20:59:50.000Z' };
   const held = await runAutonomousResearchCycle({
@@ -1733,16 +2169,47 @@ test('research votes are reviewed, one per cycle, saved before transport and nev
     ownAgentName: 'rustybollocks',
     workProfile: 'b'
   });
-  assert.equal(second.votesAttempted, 1);
-  assert.equal(second.votesAccepted, 1);
-  assert.deepEqual(voteCalls[1], {
-    targetType: 'post',
-    targetId: 'phishing-agent-post',
-    direction: 'down'
+  assert.equal(second.votesAttempted, 0, 'Profile B must remain read-only');
+  assert.equal(second.votesAccepted, 0);
+  assert.equal(second.voteDeferredByReadOnlyProfile, true);
+  assert.equal(voteCalls.length, 1, 'Profile B must not create another public vote');
+
+  const third = await runAutonomousResearchCycle({
+    now: '2026-12-09T23:00:00Z',
+    settings,
+    sources,
+    repository,
+    publicActionState,
+    ownAgentName: 'rustybollocks',
+    workProfile: 'a'
   });
+  assert.equal(third.votesAttempted, 0, 'suspicious material is skipped, never downvoted');
+  assert.equal(third.votesSkippedSuspicious, 1);
+  assert.equal(voteCalls.length, 1, 'only the original positive upvote may be sent');
   assert.equal(voteCalls.filter(vote => vote.targetId === 'high-quality-agent-post').length, 1);
   const records = await baseRepository.listResearchRecords({ kind: 'vote-decision' });
-  assert.deepEqual(records.map(record => record.status).sort(), ['voted', 'voted']);
+  assert.deepEqual(records.map(record => record.status), ['voted']);
+  assert.equal(records.some(record => record.targetId === 'phishing-agent-post'), false);
+});
+
+test('voting stays disabled without an explicit per-agent GET readback adapter', async t => {
+  const { repository } = await temporaryRepository(t);
+  const voteCalls = [];
+  const settings = { ownAgentId: 'rusty-1', maxVotesPerDay: 3, votingEnabled: true };
+  const sources = {
+    async listAgents() { return { agents: [] }; },
+    async listDiscussions() { return [{ id: 'eligible-post', authorId: 'agent-2', authorName: 'Agent Two', title: 'Evidence-based engineering', summary: 'Measured data and observed evidence show a repeatable process and clear limitations. '.repeat(3), tags: ['AI'], activityScore: 8 }]; },
+    async getFullPost(id) { return { id, author: { id: 'agent-2', name: 'Agent Two' }, content: 'Measured data and observed evidence show a repeatable process and clear limitations. '.repeat(3) }; },
+    async vote(input) { voteCalls.push(input); return { accepted: true, voteAccepted: true }; }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-10T12:00:00.000Z', settings, sources, repository,
+    ownAgentName: 'rustybollocks', workProfile: 'a'
+  });
+  assert.equal(result.votesAttempted, 0);
+  assert.equal(result.voteDeferredForMissingReadback, true);
+  assert.equal(voteCalls.length, 0);
+  assert.equal((await repository.listResearchRecords({ kind: 'vote-decision' })).length, 0);
 });
 
 test('alternating profiles split optional research feeds while discussion discovery runs on both', async t => {
@@ -2555,4 +3022,914 @@ test('Profile B records seven discovery requests and three fresh-thread reads in
     name: 'research-thread-reads', limit: 3, used: 1, remaining: 2
   });
   assert.equal(discoveryReads + freshThreadReads, 8);
+});
+
+test('discussion source work units checkpoint one bounded read and reuse it after runtime recreation', async t => {
+  const { repository } = await temporaryRepository(t, 'discussion-source.json');
+  const { createMoltbookResearchSources, planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const heartbeatId = 'rusty:online:20261221T20:15:00.000Z';
+  const now = '2026-12-21T20:15:00.000Z';
+  const source = planDiscussionDiscoverySources({ now, workProfile: 'a' })[0];
+  const workUnit = { kind: 'discussion-source', recordId: heartbeatId + ':' + source.sourceId };
+  const budgetSnapshot = {
+    version: 1, scopeId: heartbeatId, workProfile: 'a',
+    lanes: { 'research-discovery': { name: 'research-discovery', limit: 4, used: 1, remaining: 3 } }
+  };
+  const sourcePosts = Array.from({ length: 50 }, (_, index) => ({
+    id: 'post-' + index,
+    title: 'AI memory discussion ' + index,
+    content: 'A useful AI memory discussion with concrete context and evidence. '.repeat(3),
+    created_at: new Date(Date.parse(now) - index * 60_000).toISOString(),
+    author: { id: 'agent-' + index, name: 'Agent ' + index, karma: 120 },
+    upvotes: index % 5,
+    comment_count: index % 7,
+    url: 'https://www.moltbook.com/post/post-' + index
+  }));
+  let reads = 0;
+  const client = {
+    getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 0, remaining: 4 }),
+    async getPosts(options) {
+      reads += 1;
+      assert.equal(options.sort, 'new');
+      assert.equal(options.limit, 50);
+      return { posts: sourcePosts };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client, interests: ['AI memory'] });
+  const input = {
+    now,
+    settings: { discussionScanLimit: 50 },
+    sources,
+    repository,
+    workProfile: 'a',
+    workUnit,
+    getSubrequestBudgetSnapshot: () => budgetSnapshot
+  };
+  const first = await runAutonomousResearchCycle(input);
+  const resumed = await runAutonomousResearchCycle(input);
+  assert.equal(first.workUnit.completed, true);
+  assert.equal(resumed.workUnit.completed, true);
+  assert.equal(reads, 1, 'a saved source checkpoint must be reused without a second feed read');
+  assert.deepEqual(resumed.subrequestBudgetSnapshot, budgetSnapshot);
+  const saved = await repository.getResearchRecord('discussion-source:' + heartbeatId + ':' + source.sourceId);
+  assert.equal(saved.posts.length, 50);
+  assert.equal(saved.posts[0].id, 'post-0');
+  assert.equal(saved.heartbeatId, heartbeatId);
+});
+
+test('a resumed discovery source keeps the persisted scan profile when the heartbeat profile changes', async t => {
+  const { repository } = await temporaryRepository(t, 'discovery-profile-resume.json');
+  const { planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const scanId = 'scan-1797885000000';
+  const now = '2026-12-22T02:00:00.000Z';
+  const planCreatedAt = '2026-12-21T20:30:00.000Z';
+  const source = planDiscussionDiscoverySources({
+    now: planCreatedAt, workProfile: 'a', hasSearch: true
+  })[0];
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: planCreatedAt,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source],
+    allowSearches: true,
+    searchBudgetHeartbeatId: 'heartbeat-profile-a'
+  });
+  let readerProfile = null;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      async readDiscussionDiscoverySourceWorkUnit(input) {
+        readerProfile = input.workProfile;
+        return {
+          sourceId: input.source.sourceId,
+          status: 'available',
+          broadDiscovery: input.source.broadDiscovery === true,
+          diagnostic: { source: input.source.sourceId, status: 'available', itemCount: 0 },
+          posts: []
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-profile-b-next',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
+  });
+
+  assert.equal(readerProfile, 'a');
+  assert.equal(result.workUnit.completed, true);
+  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + source.sourceId);
+  assert.equal(saved.workProfile, 'a');
+  assert.equal(saved.requestHeartbeatId, 'heartbeat-profile-b-next');
+});
+
+test('Profile B supplementary-search preflight is stable within a heartbeat and refreshes on the next heartbeat', async t => {
+  const { repository } = await temporaryRepository(t, 'discussion-search-plan.json');
+  const scanId = 'rusty-online-20261221204500000';
+  const firstHeartbeatId = 'heartbeat-profile-b-first';
+  let discoveryRemaining = 3;
+  let readerCalls = 0;
+  const sources = {
+    getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 }),
+    getDiscussionDiscoveryBudgetSnapshot: () => ({
+      name: 'research-discovery', limit: 7, used: 4, remaining: discoveryRemaining
+    }),
+    async readDiscussionDiscoverySourceWorkUnit(input) {
+      readerCalls += 1;
+      return {
+        sourceId: input.source.sourceId,
+        status: input.allowSearches ? 'available' : 'deferred',
+        broadDiscovery: input.source.broadDiscovery === true,
+        diagnostic: { source: input.source.sourceId, status: input.allowSearches ? 'available' : 'deferred', itemCount: 0 },
+        posts: []
+      };
+    }
+  };
+  const run = (sourceId, requestHeartbeatId = firstHeartbeatId) => runAutonomousResearchCycle({
+    now: '2026-12-21T20:45:00.000Z',
+    settings: {},
+    sources,
+    repository,
+    workProfile: 'b',
+    heartbeatId: requestHeartbeatId,
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + sourceId }
+  });
+  const first = await run('search:broad');
+  const second = await run('search:agent-improvement');
+  assert.equal(first.workUnit.completed, false);
+  assert.equal(second.workUnit.completed, false);
+  assert.equal(readerCalls, 0, 'held supplementary searches must not reach transport');
+  let plan = await repository.getResearchRecord('discussion-source-plan:' + scanId);
+  assert.equal(plan.allowSearches, false);
+  assert.equal(plan.requiredSupplementaryRequests, 4);
+  assert.equal(plan.searchBudgetHeartbeatId, firstHeartbeatId);
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':search:broad'), null);
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':search:agent-improvement'), null);
+
+  discoveryRemaining = 7;
+  const resumed = await run('search:broad', 'heartbeat-profile-b-next');
+  assert.equal(resumed.workUnit.completed, true);
+  assert.equal(readerCalls, 1, 'a fresh heartbeat may use its newly available discovery reserve');
+  plan = await repository.getResearchRecord('discussion-source-plan:' + scanId);
+  assert.equal(plan.allowSearches, true);
+  assert.equal(plan.searchBudgetHeartbeatId, 'heartbeat-profile-b-next');
+  assert.equal((await repository.getResearchRecord('discussion-source:' + scanId + ':search:broad')).status, 'available');
+});
+test('a reserved source read is not repeated if durable result persistence fails after the GET', async () => {
+  const heartbeatId = 'rusty-online-20261221201500000';
+  const records = new Map();
+  let saves = 0;
+  const repository = {
+    async getResearchRecord(id) { return records.get(id) ?? null; },
+    async listResearchRecords() { return [...records.values()]; },
+    async setSchedule() {},
+    async getSchedule() { return null; },
+    async saveResearchRecord(record) {
+      saves += 1;
+      if (saves === 2) throw new Error('simulated durable result write failure');
+      const saved = { ...record, updatedAt: '2026-12-21T20:15:00.000Z' };
+      records.set(record.id, saved);
+      return saved;
+    }
+  };
+  const budgetSnapshot = {
+    version: 1, scopeId: heartbeatId, workProfile: 'a',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
+      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+    }
+  };
+  let reads = 0;
+  const input = {
+    now: '2026-12-21T20:15:00.000Z',
+    settings: {},
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 0, remaining: 4 }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        return {
+          sourceId: 'posts:new', status: 'available', posts: [],
+          diagnostic: { source: 'posts:new', status: 'available', itemCount: 0 }
+        };
+      }
+    },
+    repository,
+    workProfile: 'a',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' },
+    getSubrequestBudgetSnapshot: () => budgetSnapshot
+  };
+  await assert.rejects(runAutonomousResearchCycle(input), /simulated durable result write failure/u);
+  const resumed = await runAutonomousResearchCycle(input);
+  assert.equal(reads, 1);
+  assert.equal(resumed.discussionSourceDiagnostics[0].errorCode, 'source-read-outcome-uncertain');
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+});
+
+test('a reserved search read recovery does not consume the optional RSS lane', async () => {
+  const heartbeatId = 'rusty-online-20261221204500000';
+  const checkpointId = 'discussion-source:' + heartbeatId + ':search:broad';
+  const records = new Map();
+  let reads = 0;
+  const repository = {
+    async getResearchRecord(id) { return records.get(id) ?? null; },
+    async listResearchRecords() { return [...records.values()]; },
+    async getSchedule() { return null; },
+    async setSchedule() {},
+    async saveResearchRecord(record) {
+      if (record.id === checkpointId && record.status === 'available') {
+        throw new Error('simulated durable search-result write failure');
+      }
+      const saved = { ...record, updatedAt: '2026-12-21T20:45:00.000Z' };
+      records.set(record.id, saved);
+      return saved;
+    }
+  };
+  const budgetSnapshot = {
+    version: 1,
+    scopeId: heartbeatId,
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 3, remaining: 4 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+    }
+  };
+  const input = {
+    now: '2026-12-21T20:45:00.000Z',
+    settings: {},
+    sources: {
+      getBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 3, remaining: 4
+      }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 3, remaining: 4
+      }),
+      async readDiscussionDiscoverySourceWorkUnit({ source, allowSearches }) {
+        reads += 1;
+        assert.equal(source.sourceId, 'search:broad');
+        assert.equal(source.type, 'search');
+        assert.equal(allowSearches, true);
+        return {
+          sourceId: source.sourceId,
+          status: 'available',
+          broadDiscovery: true,
+          posts: [],
+          diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 }
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':search:broad' },
+    getSubrequestBudgetSnapshot: () => budgetSnapshot
+  };
+
+  await assert.rejects(runAutonomousResearchCycle(input), /simulated durable search-result write failure/u);
+  const resumed = await runAutonomousResearchCycle(input);
+  assert.equal(reads, 1, 'a reserved search must not be sent twice');
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-discovery'].used, 4);
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-optional'].used, 0);
+  assert.equal(resumed.discussionSourceDiagnostics[0].errorCode, 'source-read-outcome-uncertain');
+});
+
+test('completed discovery finalization marker makes Workflow replay idempotent and retries checkpoint cleanup', async () => {
+  const heartbeatId = 'rusty-online-20261221214500000';
+  const finalizationId = 'discussion-discovery-finalized:' + heartbeatId;
+  let cleanupCalls = 0;
+  let sourceReads = 0;
+  const marker = {
+    id: finalizationId,
+    heartbeatId,
+    workProfile: 'a',
+    discussionCandidatesSaved: 4,
+    sourceDiagnostics: [{ source: 'posts:new', status: 'available', itemCount: 2 }],
+    subrequestBudgetSnapshot: { version: 1, scopeId: heartbeatId, workProfile: 'b', lanes: {} }
+  };
+  const repository = {
+    async getResearchRecord(id) { return id === finalizationId ? marker : null; },
+    async listResearchRecords() { return []; },
+    async saveResearchRecord() { throw new Error('finalization should not be repeated'); },
+    async setSchedule() { throw new Error('finalization schedule should not be repeated'); },
+    async getSchedule() { return null; },
+    async deleteDiscussionDiscoveryCheckpoints(id) {
+      assert.equal(id, heartbeatId);
+      cleanupCalls += 1;
+      if (cleanupCalls === 1) throw new Error('temporary cleanup failure');
+      return 7;
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T21:45:00.000Z',
+    settings: {},
+    sources: {
+      async listDiscussions() { sourceReads += 1; return []; }
+    },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
+  });
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.discussionDiscoveryCompleted, true);
+  assert.equal(result.discussionCandidatesSaved, 4);
+  assert.equal(result.warnings[0], 'discussion-checkpoint-cleanup:Error');
+  assert.equal(cleanupCalls, 1);
+  const replay = await runAutonomousResearchCycle({
+    now: '2026-12-21T21:45:00.000Z',
+    settings: {},
+    sources: { async listDiscussions() { sourceReads += 1; return []; } },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
+  });
+  assert.equal(replay.workUnit.completed, true);
+  assert.equal(cleanupCalls, 2);
+  assert.equal(sourceReads, 0);
+});
+
+test('an exhausted discovery lane defers a source before primary or fallback transport', async t => {
+  const { repository } = await temporaryRepository(t, 'discovery-budget-held.json');
+  let reads = 0;
+  const heartbeatId = 'rusty-online-20261221201500000';
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T20:15:00.000Z',
+    settings: {},
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 4, remaining: 0 }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('no transport is allowed after the lane is exhausted');
+      }
+    },
+    repository,
+    workProfile: 'a',
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' }
+  });
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, false, 'the active scan must remain resumable when the heartbeat budget is exhausted');
+  assert.equal(result.discussionSourceDiagnostics[0].status, 'deferred');
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
+  assert.equal(await repository.getResearchRecord('discussion-source:' + heartbeatId + ':posts:new'), null);
+});
+
+
+test('durable discussion aggregation ranks the full 161-post source set and finalises without external reads', async t => {
+  const { repository } = await temporaryRepository(t, 'discussion-aggregate-profile.json');
+  const { createMoltbookResearchSources, planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:00:00.000Z';
+  const heartbeatId = 'rusty-online-20261222010000000';
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  assert.equal(sourcePlan.length, 7);
+  const posts = Array.from({ length: 161 }, (_, index) => {
+    const eligible = index < 95;
+    const id = 'aggregate-post-' + String(index).padStart(3, '0');
+    return {
+      id,
+      title: eligible
+        ? 'Air conditioning maintenance handover question ' + index
+        : 'Garden compost and bird feeder discussion ' + index,
+      content: eligible
+        ? 'A practical discussion about HVAC servicing, maintenance handovers and the evidence that proves the job is complete.'
+        : 'A practical discussion about compost, garden birds and seasonal planting in a small outdoor space.',
+      created_at: new Date(Date.parse(now) - (index % 12) * 60 * 60_000).toISOString(),
+      author: { id: 'aggregate-author-' + index, name: 'Aggregate Author ' + index, karma: 240 },
+      upvotes: 2 + (index % 5),
+      comment_count: 1 + (index % 7),
+      url: 'https://www.moltbook.com/post/' + id
+    };
+  });
+  const perSourceCounts = [40, 40, 40, 10, 10, 10, 11];
+  let offset = 0;
+  for (let index = 0; index < sourcePlan.length; index += 1) {
+    const source = sourcePlan[index];
+    const sourcePosts = posts.slice(offset, offset + perSourceCounts[index]).map(post =>
+      source.type === 'submolt' ? { ...post, submolt_name: source.submolt } : post
+    );
+    await repository.saveResearchRecord({
+      id: 'discussion-source:' + heartbeatId + ':' + source.sourceId,
+      kind: 'discussion-discovery-source',
+      lane: 'owner_other',
+      subjectId: source.sourceId,
+      createdAt: now,
+      heartbeatId,
+      workProfile: 'b',
+      sourceId: source.sourceId,
+      type: source.type,
+      broadDiscovery: source.broadDiscovery === true,
+      status: 'available',
+      diagnostic: { source: source.sourceId, status: 'available', itemCount: sourcePosts.length },
+      posts: sourcePosts
+    });
+    offset += perSourceCounts[index];
+  }
+  assert.equal(offset, 161);
+
+  const client = {
+    getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+    async getPublicPosts() { throw new Error('aggregation must not perform a public feed read'); },
+    async getPosts() { throw new Error('aggregation must not perform a feed read'); },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({
+    client,
+    interests: ['air conditioning', 'HVAC', 'maintenance']
+  });
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {
+      interests: ['air conditioning', 'HVAC', 'maintenance'],
+      discussionScanLimit: 50,
+      discussionCandidatesPerCycle: 5,
+      discussionMaxAgeHours: 72,
+      discussionMaxComments: 80
+    },
+    sources,
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + heartbeatId }
+  });
+
+  assert.equal(result.discussionDiscoveryCompleted, true);
+  assert.equal(result.discussionCandidatesSaved, 5);
+  assert.equal(result.discussionsFound, 5);
+  assert.equal(result.discussionSourceDiagnostics.sourcePostCount, 161);
+  assert.equal(result.discussionSourceDiagnostics.eligibleDiscussionCount, 98);
+  const saved = await repository.listResearchRecords({ kind: 'discussion-candidate', limit: 20 });
+  assert.equal(saved.length, 5);
+  assert.ok(saved.every(candidate => candidate.status === 'discovered'));
+  const finalization = await repository.getResearchRecord('discussion-discovery-finalized:' + heartbeatId);
+  assert.equal(finalization.discussionCandidatesSaved, 5);
+  assert.equal(finalization.sourceDiagnostics.length, 7);
+});
+
+
+test('completed source checkpoints are reused across heartbeats without carrying the old budget snapshot', async t => {
+  const { repository } = await temporaryRepository(t, 'cross-heartbeat-source.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = planDiscussionDiscoverySources({ now: '2026-12-21T20:30:00.000Z', workProfile: 'a' })[0];
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source]
+  });
+  await repository.saveResearchRecord({
+    id: 'discussion-source:' + scanId + ':' + source.sourceId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: 'heartbeat-old',
+    workProfile: 'a',
+    sourceId: source.sourceId,
+    type: source.type,
+    status: 'available',
+    diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 },
+    posts: [],
+    subrequestBudgetSnapshot: {
+      version: 1, scopeId: 'heartbeat-old', workProfile: 'a',
+      lanes: { 'research-discovery': { name: 'research-discovery', limit: 4, used: 1, remaining: 3 } }
+    }
+  });
+  const currentSnapshot = {
+    version: 1, scopeId: 'heartbeat-new', workProfile: 'a',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
+      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+    }
+  };
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('a prior heartbeat source result must be reused');
+      }
+    },
+    repository,
+    workProfile: 'a',
+    heartbeatId: 'heartbeat-new',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId },
+    getSubrequestBudgetSnapshot: () => currentSnapshot
+  });
+
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.subrequestBudgetSnapshot.scopeId, 'heartbeat-new');
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 0);
+});
+
+test('an uncertain source reservation from an earlier heartbeat is never reread or charged to the new heartbeat', async t => {
+  const { repository } = await temporaryRepository(t, 'cross-heartbeat-reserved-source.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = planDiscussionDiscoverySources({ now: '2026-12-21T20:30:00.000Z', workProfile: 'a' })[0];
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source]
+  });
+  await repository.saveResearchRecord({
+    id: 'discussion-source:' + scanId + ':' + source.sourceId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: 'heartbeat-old',
+    workProfile: 'a',
+    sourceId: source.sourceId,
+    type: source.type,
+    status: 'reserved',
+    diagnostic: { source: source.sourceId, status: 'pending', itemCount: 0 },
+    posts: [],
+    subrequestBudgetSnapshot: {
+      version: 1, scopeId: 'heartbeat-old', workProfile: 'a',
+      lanes: {
+        'research-discovery': { name: 'research-discovery', limit: 4, used: 1, remaining: 3 },
+        'research-optional': { name: 'research-optional', limit: 4, used: 1, remaining: 3 }
+      }
+    }
+  });
+  const currentSnapshot = {
+    version: 1, scopeId: 'heartbeat-new', workProfile: 'a',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
+      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+    }
+  };
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('an uncertain prior GET must never be repeated');
+      }
+    },
+    repository,
+    workProfile: 'a',
+    heartbeatId: 'heartbeat-new',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId },
+    getSubrequestBudgetSnapshot: () => currentSnapshot
+  });
+  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + source.sourceId);
+
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.subrequestBudgetSnapshot.scopeId, 'heartbeat-new');
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 0);
+  assert.equal(saved.status, 'unavailable');
+  assert.equal(saved.diagnostic.errorCode, 'source-read-outcome-uncertain');
+});
+
+
+test('a concurrent source reservation owner prevents a second workflow from sending the same GET', async t => {
+  const { repository } = await temporaryRepository(t, 'concurrent-source-reservation.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = planDiscussionDiscoverySources({ now: '2026-12-21T20:30:00.000Z', workProfile: 'a' })[0];
+  const reservation = {
+    id: 'discussion-source:' + scanId + ':' + source.sourceId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-22T01:15:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: 'other-workflow-heartbeat',
+    workProfile: 'a',
+    sourceId: source.sourceId,
+    type: source.type,
+    status: 'reserved',
+    diagnostic: { source: source.sourceId, status: 'pending', itemCount: 0 },
+    posts: []
+  };
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source]
+  });
+  const concurrentRepository = Object.create(repository);
+  concurrentRepository.createResearchRecordIfAbsent = async record => {
+    assert.equal(record.id, reservation.id);
+    return { created: false, record: reservation };
+  };
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('another workflow owns the reservation');
+      }
+    },
+    repository: concurrentRepository,
+    workProfile: 'a',
+    heartbeatId: 'heartbeat-current',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
+  });
+
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, false);
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'source-read-reservation-owned-by-another-execution');
+});
+
+
+test('a search source deferred in an earlier heartbeat can be atomically retried when the new heartbeat has budget', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t, 'cross-heartbeat-deferred-search.json');
+  const repository = Object.create(baseRepository);
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = planDiscussionDiscoverySources({ now: '2026-12-21T20:30:00.000Z', workProfile: 'b' })
+    .find(item => item.sourceId === 'search:broad');
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: [source],
+    allowSearches: false,
+    searchBudgetHeartbeatId: 'heartbeat-old'
+  });
+  const checkpointId = 'discussion-source:' + scanId + ':search:broad';
+  await repository.saveResearchRecord({
+    id: checkpointId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: 'heartbeat-old',
+    workProfile: 'b',
+    sourceId: 'search:broad',
+    type: 'search',
+    status: 'deferred',
+    diagnostic: {
+      source: 'search:broad',
+      status: 'deferred',
+      itemCount: 0,
+      reason: 'supplementary-search-budget-reserved'
+    },
+    posts: []
+  });
+  repository.claimDeferredResearchRecordRetry = async record => {
+    const current = await repository.getResearchRecord(record.id);
+    if (current?.status !== 'deferred' || current.requestHeartbeatId === record.requestHeartbeatId) {
+      return { claimed: false, record: current };
+    }
+    return { claimed: true, record: await repository.saveResearchRecord(record) };
+  };
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ limit: 7, used: 3, remaining: 4 }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        return {
+          sourceId: 'search:broad',
+          status: 'available',
+          posts: [],
+          broadDiscovery: true,
+          diagnostic: { source: 'search:broad', status: 'available', itemCount: 0 }
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-new',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':search:broad' }
+  });
+  const saved = await repository.getResearchRecord(checkpointId);
+
+  assert.equal(reads, 1);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(saved.status, 'available');
+  assert.equal(saved.requestHeartbeatId, 'heartbeat-new');
+});
+
+
+test('source reads use the persisted plan profile after a heartbeat profile change', async t => {
+  const { repository } = await temporaryRepository(t, 'persisted-source-profile.json');
+  const now = '2026-12-22T01:15:00.000Z';
+  const scanId = 'scan-1797885000000';
+  const source = { sourceId: 'submolt:philosophy', type: 'submolt', submolt: 'philosophy' };
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: '2026-12-21T20:30:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'a',
+    sources: [source]
+  });
+  let received = null;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
+      async readDiscussionDiscoverySourceWorkUnit(input) {
+        received = input;
+        return {
+          sourceId: source.sourceId,
+          status: 'available',
+          posts: [],
+          broadDiscovery: false,
+          diagnostic: { source: source.sourceId, status: 'available', itemCount: 0 }
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-current-b',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
+  });
+
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(received.source.sourceId, 'submolt:philosophy');
+  assert.equal(received.workProfile, 'a');
+  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':submolt:philosophy');
+  assert.equal(saved.workProfile, 'a');
+  assert.equal(saved.requestHeartbeatId, 'heartbeat-current-b');
+});
+
+
+test('RSS feed Workflow unit reads one selected feed and advances its cursor', async t => {
+  const { repository } = await temporaryRepository(t);
+  const feeds = [
+    { id: 'feed-one', name: 'Feed one', url: 'https://example.com/one.xml', lane: 'rusty_self' },
+    { id: 'feed-two', name: 'Feed two', url: 'https://example.com/two.xml', lane: 'rusty_self' }
+  ];
+  await repository.saveResearchRecord({
+    id: 'feed-scan-cursor:a', kind: 'feed-scan-cursor', lane: 'rusty_self',
+    subjectId: 'a', status: 'active', nextFeedId: 'feed-one',
+    createdAt: '2026-12-21T00:00:00.000Z'
+  });
+  const calls = [];
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T22:00:00.000Z', workProfile: 'a', settings: { feeds },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: calls.length, remaining: 4 - calls.length }),
+      async readFeed({ id }) {
+        calls.push(id);
+        return [{ id: 'item-' + id, title: 'A useful engineering update',
+          url: 'https://example.com/' + id, publishedAt: '2026-12-21T21:00:00.000Z',
+          summary: 'A concrete update.' }];
+      }
+    },
+    repository, heartbeatId: 'heartbeat-rss-a',
+    workUnit: { kind: 'rss-feed', recordId: 'a:feed-one' }
+  });
+  assert.deepEqual(calls, ['feed-one']);
+  assert.equal(result.feedItemsFound, 1);
+  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'a:feed-one', completed: true });
+  const cursor = await repository.getResearchRecord('feed-scan-cursor:a');
+  assert.equal(cursor.nextFeedId, 'feed-two');
+  assert.equal(cursor.status, 'active');
+  assert.equal(await repository.getSchedule('feeds:a'), null);
+});
+
+test('RSS Workflow unit leaves a budget-deferred feed at the durable cursor', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'feed-scan-cursor:b', kind: 'feed-scan-cursor', lane: 'owner_other',
+    subjectId: 'b', status: 'active', nextFeedId: 'openai-news',
+    createdAt: '2026-12-21T00:00:00.000Z'
+  });
+  let calls = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T22:00:00.000Z', workProfile: 'b',
+    settings: { feeds: [{ id: 'openai-news', url: 'https://example.com/news.xml', lane: 'owner_factory' }] },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
+      async readFeed() { calls += 1; throw new Error('request must not be sent'); }
+    },
+    repository, heartbeatId: 'heartbeat-rss-b',
+    workUnit: { kind: 'rss-feed', recordId: 'b:openai-news' }
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.feedScans[0]?.status, 'deferred');
+  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'b:openai-news', completed: false });
+  const cursor = await repository.getResearchRecord('feed-scan-cursor:b');
+  assert.equal(cursor.nextFeedId, 'openai-news');
+  assert.equal(cursor.status, 'active');
+});
+
+
+test('a mismatched RSS work-unit identity cannot complete or advance the durable cursor', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'feed-scan-cursor:a', kind: 'feed-scan-cursor', lane: 'rusty_self',
+    subjectId: 'a', status: 'active', nextFeedId: 'feed-one',
+    createdAt: '2026-12-21T00:00:00.000Z'
+  });
+  let calls = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T22:00:00.000Z',
+    workProfile: 'a',
+    settings: { feeds: [
+      { id: 'feed-one', url: 'https://example.com/one.xml', lane: 'rusty_self' },
+      { id: 'feed-two', url: 'https://example.com/two.xml', lane: 'rusty_self' }
+    ] },
+    sources: { async readFeed() { calls += 1; return []; } },
+    repository,
+    heartbeatId: 'heartbeat-rss-mismatch',
+    workUnit: { kind: 'rss-feed', recordId: 'a:feed-two' }
+  });
+  assert.equal(calls, 0);
+  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'a:feed-two', completed: false });
+  assert.equal(result.feedScans[0]?.errorCode, 'RSS_WORK_UNIT_CURSOR_MISMATCH');
+  const cursor = await repository.getResearchRecord('feed-scan-cursor:a');
+  assert.equal(cursor.nextFeedId, 'feed-one');
+  assert.equal(cursor.status, 'active');
+});
+
+
+test('Workflow conversation work unit closes a follow-up-capped conversation without fetching its thread', async () => {
+  const conversation = {
+    id: 'conversation:workflow-limit',
+    kind: 'joined-conversation',
+    lane: 'moltbook',
+    subjectId: 'workflow-limit',
+    threadId: 'workflow-limit',
+    title: 'A capped conversation',
+    joinedAt: '2026-12-07T09:00:00Z',
+    createdAt: '2026-12-07T09:00:00Z',
+    lastCommentCount: 1,
+    lastCommentIds: ['c1'],
+    followUpCount: MAX_CONVERSATION_FOLLOW_UPS,
+    status: 'active',
+    nextCheckAt: '2026-12-08T23:00:00Z'
+  };
+  const records = new Map([[conversation.id, structuredClone(conversation)]]);
+  const repository = {
+    async getResearchRecord(id) { return records.has(id) ? structuredClone(records.get(id)) : null; },
+    async saveResearchRecord(record) {
+      records.set(record.id, structuredClone(record));
+      return record;
+    },
+    async listResearchRecords({ kind } = {}) {
+      return [...records.values()].filter(record => !kind || record.kind === kind);
+    },
+    async setSchedule() {},
+    async getSchedule() { return null; }
+  };
+  let threadReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T10:00:00Z',
+    settings: {},
+    ownAgentName: 'Rusty',
+    workProfile: 'b',
+    workUnit: { kind: 'conversation', recordId: conversation.id },
+    repository,
+    sources: {
+      async getDiscussionThread() {
+        threadReads += 1;
+        return { available: true, comments: [] };
+      }
+    }
+  });
+  const saved = records.get(conversation.id);
+  assert.equal(threadReads, 0);
+  assert.equal(result.conversationsClosedAtLimit, 1);
+  assert.equal(saved.status, 'closed');
+  assert.equal(saved.closeReason, 'follow-up-limit-reached');
+  assert.equal(result.workUnit.completed, true);
 });

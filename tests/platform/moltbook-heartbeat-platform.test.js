@@ -31,13 +31,13 @@ function renderProfilePage(name, posts) {
   });
   const cards = rustysPosts.map(post =>
     '<div class="relative block bg-card"><a href="/post/' + post.id + '">' +
-    (post.verification_status === 'verified' ? '<span title="AI challenge passed">✅ Verified</span>' : '') +
+    (post.verification_status === 'verified' ? '<span class="text-green-400" title="AI challenge passed">✅ Verified</span>' : '') +
     (post.title ? '<h3>' + post.title + '</h3>' : '') +
     '<div>· ' + (post.created_at ?? post.createdAt ?? '') + '</div>' +
     '</a></div>'
   ).join('');
-  return '<main><h1>u/' + name + '</h1><button>Posts (' + rustysPosts.length +
-    ')</button><div class="space-y-4">' + cards + '</div></main>';
+  return '<main><h1>u/' + name + '</h1><button>Posts<span>(' + rustysPosts.length +
+    ')</span></button><div class="space-y-4">' + cards + '</div></main>';
 }
 
 function publicProfileShell(name = 'rustybollocks') {
@@ -124,7 +124,7 @@ test('public profile snapshot never treats missing verification or a foreign aut
     readClient: client, fetchImpl: async () => { throw new Error('not used'); }
   });
   const result = await platform.checkPublicProfile();
-  assert.equal(result.publicFeed.posts[0].verificationStatus, 'unknown');
+  assert.equal(result.publicFeed.posts[0].verificationStatus, 'unverified');
   assert.equal(result.publicFeed.posts[0].profileListedAndVerified, false);
   assert.equal(result.publicFeed.posts[1].authorConfirmed, false);
   assert.equal(result.publicFeed.posts[1].profileListedAndVerified, false);
@@ -225,12 +225,13 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
   });
   assert.equal(publicCheck.publicFeed.comments[0].text, 'An older public reply.');
   assert.equal(publicCheck.publicFeed.comments[0].publicUrl, 'https://www.moltbook.com/post/post-parent-1');
-  assert.equal(publicCheck.publicFeed.comments[0].profileListedAndVerified, true);
+  assert.equal(publicCheck.publicFeed.comments[0].profileListedAndVerified, false,
+    'profile API comments are visible, but the Posts-tab badge cannot verify the Comments tab');
   assert.equal(publicCheck.publicFeed.comments[1].parentCommentId, 'parent-comment');
   assert.equal(publicCheck.publicFeed.comments[1].verificationStatus, 'pending');
   assert.equal(publicCheck.publicFeed.comments[1].profileListedAndVerified, false);
   assert.equal(publicCheck.publicFeed.postsVerifiedForRusty, 1);
-  assert.equal(publicCheck.publicFeed.commentsVerifiedForRusty, 1);
+  assert.equal(publicCheck.publicFeed.commentsVerifiedForRusty, 0, 'the Posts tab cannot prove a badge on comments');
 
   const wrong = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', defaultSubmolt: 'general',
@@ -464,7 +465,14 @@ test('post readback only confirms exact content, Rusty author and matching time'
   assert.deepEqual(await platform.readPublic(action.id, action, { remoteId: 'post-99' }), {
     available: true, visible: true, verified: true, remoteId: 'post-99', verificationStatus: 'verified',
     profileVerificationStatus: 'verified', apiVerificationStatus: 'verified',
-    renderedVerificationStatus: 'verified', profileListed: true, renderedListed: true,
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: {
+      source: 'public-profile-posts-tab-html',
+      found: true,
+      verified: true,
+      evidence: 'exact-rendered-profile-post-card-green-badge-confirmed'
+    },
+    profileListed: true, renderedListed: true,
     profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
     readbackSource: 'anonymous-public-individual-post-api',
     evidence: 'individual-post-public-profile-list-and-rendered-card-confirmed'
@@ -483,6 +491,10 @@ test('comment readback confirms the exact Rusty comment and required parent', as
       },
       async getPostComments() {
         return { success: true, data: { comments: [{ id: 'reply-99', content: 'The exact reply.', parent_id: 'parent-5', author: { name: 'Rusty' }, verification_status: 'verified', created_at: '2026-12-07T12:02:00.000Z' }] } };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post-22');
+        return { html: '<main><div data-comment-id="reply-99"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact reply.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -496,10 +508,12 @@ test('comment readback confirms the exact Rusty comment and required parent', as
   assert.equal(result.remoteId, 'reply-99');
   assert.equal(result.threadListed, true,
     'the exact comment was found in the saved target thread');
-  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
+  assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
-test('deeply nested replies can be verified from the anonymous agent-comments list when the thread endpoint omits them', async () => {
+test('deeply nested replies remain unverified when the public profile list omits their parent relation', async () => {
   const comment = {
     id: 'deep-profile-reply', post_id: 'post-deep',
     content: 'The exact deeply nested reply.',
@@ -533,12 +547,98 @@ test('deeply nested replies can be verified from the anonymous agent-comments li
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
-  assert.equal(result.verified, true);
-  assert.equal(result.verificationStatus, 'verified');
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'unknown');
   assert.equal(result.profileListed, true);
   assert.equal(result.threadListed, false);
   assert.equal(result.parentRelationConfirmed, false);
   assert.equal(result.readbackSource, 'anonymous-public-agent-comments');
+  assert.equal(result.evidence, 'anonymous-public-agent-comment-visible-but-rendered-green-badge-or-parent-not-confirmed');
+});
+
+
+test('top-level comment readback marks a profile fallback item with a parent visible but unverified', async () => {
+  const comment = {
+    id: 'unexpected-nested-comment', post_id: 'post-top-level',
+    parent_id: 'unexpected-parent',
+    content: 'The exact intended top-level comment.',
+    verification_status: 'verified',
+    created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPublicPostComments(postId) {
+        assert.equal(postId, 'post-top-level');
+        return { success: true, post_id: postId, comments: [] };
+      },
+      async getPublicAgentComments(name, options) {
+        assert.equal(name, 'rustybollocks');
+        assert.equal(options.limit, 100);
+        return { success: true, comments: [comment] };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post-top-level');
+        return { html: '<main><div data-comment-id="unexpected-nested-comment"><a href="/u/rustybollocks">rustybollocks</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact intended top-level comment.</p></div></main>' };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('ordinary-comment', 'post-top-level', {
+    text: 'The exact intended top-level comment.', postId: 'post-top-level'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'unexpected-nested-comment', submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true,
+    'the exact public comment is visible, but its unexpected parent must prevent verification');
+  assert.equal(result.verified, false);
+  assert.equal(result.parentRelationConfirmed, false);
+  assert.equal(result.evidence, 'anonymous-public-agent-comment-visible-but-rendered-green-badge-or-parent-not-confirmed');
+});
+
+
+test('top-level profile fallback without explicit parent metadata remains visible but unverified', async () => {
+  const comment = {
+    id: 'missing-parent-top-level-comment',
+    post_id: 'post-missing-parent',
+    content: 'The exact intended top-level comment.',
+    verification_status: 'verified',
+    created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPublicPostComments(postId) {
+        assert.equal(postId, 'post-missing-parent');
+        return { success: true, post_id: postId, comments: [] };
+      },
+      async getPublicAgentComments(name, options) {
+        assert.equal(name, 'rustybollocks');
+        assert.equal(options.limit, 100);
+        return { success: true, comments: [comment] };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post-missing-parent');
+        return { html: '<main><div data-comment-id="missing-parent-top-level-comment"><a href="/u/rustybollocks">rustybollocks</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact intended top-level comment.</p></div></main>' };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('ordinary-comment', 'post-missing-parent', {
+    text: 'The exact intended top-level comment.', postId: 'post-missing-parent'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'missing-parent-top-level-comment',
+    submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.profileListed, true);
+  assert.equal(result.parentRelationConfirmed, false);
+  assert.equal(result.renderedVerificationStatus, 'verified');
+  assert.equal(result.verified, false);
 });
 
 test('thread-participation readback matches the exact public comment using its saved thread and comment text', async () => {
@@ -610,6 +710,10 @@ test('comment readback accepts the recentComments shape from the anonymous publi
       },
       async getPublicPostComments() {
         return { success: true, data: { recentComments: [comment] } };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post-recent-auth');
+        return { html: '<main><div data-comment-id="comment-recent-auth"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact recent comment.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -624,7 +728,8 @@ test('comment readback accepts the recentComments shape from the anonymous publi
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
-  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
+  assert.equal(result.renderedBadgeEvidence.verified, true);
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
 test('comment readback accepts nested agent.recentComments from the anonymous public thread endpoint', async () => {
@@ -706,6 +811,10 @@ test('anonymous public comment readback follows cursors to find a newly publishe
         calls.push({ postId, cursor: options.cursor ?? null });
         if (!options.cursor) return { success: true, data: { comments: [], next_cursor: 'page-two', has_more: true } };
         return { success: true, data: { comments: [target], has_more: false } };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post-paginated');
+        return { html: '<main><div data-comment-id="comment-page-two"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact reply on page two.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -721,8 +830,9 @@ test('anonymous public comment readback follows cursors to find a newly publishe
   assert.equal(calls[1].cursor, 'page-two');
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.pagesRead, 2);
-  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
 test('anonymous public profile snapshot does not borrow authenticated verification state', async () => {
@@ -937,6 +1047,12 @@ test('rendered public Posts tab requires the exact card and the visible green ve
   assert.equal(parsed.posts.length, 2);
   assert.equal(parsed.posts[0].id, 'verified-one');
   assert.equal(parsed.posts[0].verificationStatus, 'verified');
+  const nonGreenHtml = renderProfilePage('rustybollocks', [
+    { id: 'gray-badge', title: 'Gray badge', created_at: '12/9/2026, 5:00:00 PM', verification_status: 'verified' }
+  ]).replace('text-green-400', 'text-gray-400');
+  const nonGreenParsed = parseMoltbookPublicProfilePosts(nonGreenHtml, 'rustybollocks');
+  assert.equal(nonGreenParsed.posts[0].verificationStatus, 'unverified',
+    'a tooltip and Verified label without green styling are not a green Verified badge');
   assert.equal(parsed.posts[1].id, 'pending-two');
   assert.equal(parsed.posts[1].verificationStatus, 'unverified');
 });
@@ -950,7 +1066,7 @@ test('rendered profile read rejects wrong identity and a missing Posts tab', () 
   assert.equal(noPosts.reason, 'rendered-profile-posts-tab-missing');
 });
 
-test('app-shell fallback verifies an exact post only when the author-filtered public Posts API lists it', async () => {
+test('app-shell fallback never verifies a post from API-only profile evidence', async () => {
   const action = intent('post', 'slot-api-only', {
     text: 'The exact API-only profile fallback post.',
     title: 'API-only profile fallback'
@@ -985,11 +1101,12 @@ test('app-shell fallback verifies an exact post only when the author-filtered pu
   });
   const result = await platform.readPublic(action.id, action, { remoteId: item.id });
   assert.equal(result.visible, true);
-  assert.equal(result.verified, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'unknown');
   assert.equal(result.profileListed, true);
   assert.equal(result.renderedListed, null);
   assert.equal(result.profileReadbackSource, 'anonymous-public-profile-api-only');
-  assert.equal(result.evidence, 'individual-post-and-public-profile-api-list-confirmed');
+  assert.equal(result.evidence, 'individual-post-visible-but-rendered-profile-badge-not-confirmed');
 });
 
 test('a matching public API item is not fully verified when an available rendered Posts tab omits its card', async () => {
@@ -1063,7 +1180,7 @@ test('post readback confirms an exact direct-link post when the public profile l
   assert.equal(result.evidence, 'individual-post-visible-but-not-profile-listed');
 });
 
-test('a visible post with an explicit no-challenge result completes without needing a green badge', async () => {
+test('a no-challenge post remains unverified unless its rendered card shows the green badge', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
     readClient: readClient({
@@ -1085,8 +1202,9 @@ test('a visible post with an explicit no-challenge result completes without need
     remoteId: 'post-no-challenge', verificationRequired: false, verificationStatus: 'not-required'
   });
   assert.equal(result.visible, true);
-  assert.equal(result.verified, true);
-  assert.equal(result.verificationStatus, 'not-required');
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'unverified');
+  assert.equal(result.evidence, 'individual-post-visible-but-rendered-green-badge-not-confirmed');
 });
 
 test('a no-challenge submission hint cannot override pending public comment verification', async () => {
@@ -1111,7 +1229,7 @@ test('a no-challenge submission hint cannot override pending public comment veri
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed');
 });
 
 test('post readback confirms owner visibility while retaining a pending challenge status', async () => {
@@ -1237,7 +1355,7 @@ test('pending individual comment is visible but not verified', async () => {
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.remoteId, 'reply-pending');
-  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed');
 });
 
 
@@ -1432,6 +1550,11 @@ test('delayed comment verification records public visibility separately from the
           created_at: action.createdAt, post_id: 'delayed-comment-post', parent_id: 'parent-comment',
           verification_status: readCount === 1 ? 'pending' : 'verified'
         }] } };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'delayed-comment-post');
+        return { html: '<main><div data-comment-id="delayed-comment-id"><a href="/u/Rusty">Rusty</a>' +
+          '<span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact delayed comment text.</p></div></main>' };
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -1493,7 +1616,8 @@ test('public profile snapshots bound repeated feed content without losing identi
   assert.equal(result.publicFeed.comments[0].id, 'comment-0');
   assert.equal(result.publicFeed.comments[0].text.length, 4_000);
   assert.equal(result.publicFeed.comments[0].textTruncated, true);
-  assert.equal(result.publicFeed.comments[0].profileListedAndVerified, true);
+  assert.equal(result.publicFeed.comments[0].profileListedAndVerified, false,
+    'the profile Posts-tab badge parser does not infer verification for comments');
 });
 
 
@@ -1548,7 +1672,7 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   assert.equal(health.available, true);
   assert.equal(health.publicFeed.source, 'anonymous-public-profile-api-posts-and-comments');
   assert.equal(health.publicFeed.posts[0].publiclyListed, true);
-  assert.equal(health.publicFeed.posts[0].profileListedAndVerified, true);
+  assert.equal(health.publicFeed.posts[0].profileListedAndVerified, false);
   assert.equal(health.publicFeed.postsReturnedByRenderedProfile, null);
 
   const action = intent('post', 'post-slot', {
@@ -1559,8 +1683,8 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   });
   assert.equal(readback.available, true);
   assert.equal(readback.visible, true);
-  assert.equal(readback.verified, true);
-  assert.equal(readback.evidence, 'individual-post-and-public-profile-api-list-confirmed');
+  assert.equal(readback.verified, false);
+  assert.equal(readback.evidence, 'individual-post-visible-but-rendered-profile-badge-not-confirmed');
   assert.equal(readback.profileListed, true);
   assert.equal(readback.renderedListed, null);
   assert.equal(readback.profileReadbackSource, 'anonymous-public-profile-api-only');
@@ -1656,7 +1780,7 @@ test('comment readback uses accepted submission time rather than the stale origi
   assert.equal(result.verified, false);
   assert.equal(result.remoteId, 'comment-current-submission');
   assert.equal(result.verificationStatus, 'pending');
-  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-green-verification-not-confirmed');
+  assert.equal(result.evidence, 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed');
 });
 
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMoltbookCommunityActionClient, MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES } from '../../src/platform/moltbook-community-action-client.js';
+import { createMoltbookCommunityActionClient, findPublicPostComment, MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES } from '../../src/platform/moltbook-community-action-client.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 
 function response(data, { status = 200 } = {}) {
@@ -34,6 +34,88 @@ function readClient(overrides = {}) {
     ...overrides
   };
 }
+
+function renderedPublicPostPage(content, commentId, author = 'Rusty') {
+  return {
+    html: `<main><div data-comment-id="${commentId}"><a href="/u/${author}">${author}</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>${content}</p></div></main>`
+  };
+}
+
+test('rendered comment verification requires the exact comment ID inside the matching card', () => {
+  const positive = '<main><div data-comment-id="target-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
+  const verified = findPublicPostComment(positive, 'Same rendered text.', 'Rusty', 'target-comment');
+  assert.equal(verified?.commentId, 'target-comment');
+  assert.equal(verified?.verified, true);
+
+  const nonGreen = positive.replace('text-green-400', 'text-gray-400');
+  const nonGreenBadge = findPublicPostComment(nonGreen, 'Same rendered text.', 'Rusty', 'target-comment');
+  assert.equal(nonGreenBadge?.verified, false, 'a tooltip and Verified label without green styling are not a green Verified badge');
+
+  const duplicate = '<main><div data-comment-id="other-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div>' +
+    '<div data-comment-id="target-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<p>Same rendered text.</p></div></main>';
+  const exactButUnverified = findPublicPostComment(duplicate, 'Same rendered text.', 'Rusty', 'target-comment');
+  assert.equal(exactButUnverified?.commentId, 'target-comment');
+  assert.equal(exactButUnverified?.verified, false);
+
+  const titleOnly = '<main><div data-comment-id="target-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<span title="AI challenge passed"></span><p>Same rendered text.</p></div></main>';
+  const titleWithoutVisibleBadge = findPublicPostComment(titleOnly, 'Same rendered text.', 'Rusty', 'target-comment');
+  assert.equal(titleWithoutVisibleBadge?.verified, false);
+
+  const wrongCardOnly = '<main><div data-comment-id="other-comment"><a href="/u/Rusty">Rusty</a>' +
+    '<span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>Same rendered text.</p></div></main>';
+  assert.equal(findPublicPostComment(wrongCardOnly, 'Same rendered text.', 'Rusty', 'target-comment'), null);
+});
+
+test('correlates an exact API comment ID to one unique rendered card when Moltbook HTML omits comment IDs', () => {
+  const card = (author, text, badge = true) =>
+    '<div class=""><div class="py-2"><div class="flex items-center gap-2 text-xs text-[#818384] mb-1">' +
+    '<a class="text-[#d7dadc] font-medium hover:underline" href="https://www.moltbook.com/u/' + author + '">' +
+    author + '</a><span>•</span><span>1h ago</span>' +
+    (badge ? '<span class="text-green-400" title="AI challenge passed">✅ Verified</span>' : '') +
+    '</div><div class="text-sm mb-2"><div class="prose"><p>' + text +
+    '</p></div></div></div></div>';
+  const commentsPage = body =>
+    '<main><h2 class="text-lg font-bold">Comments (2)</h2><div class="bg-[#1a1a1b]">' +
+    body + '</div><h2>Continue Reading</h2></main>';
+  const text = 'A uniquely worded reply that appears once on this post.';
+  const page = commentsPage(card('rustybollocks', text));
+
+  const match = findPublicPostComment(page, text, 'rustybollocks', 'api-comment-123');
+  assert.deepEqual(match, {
+    commentId: 'api-comment-123',
+    verified: true,
+    evidence: 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
+  });
+
+  const actualPostLayout = commentsPage(card('rustybollocks', text))
+    .replace('<h2>Continue Reading</h2>', '<h3>More from m/noah</h3>');
+  const actualLayoutMatch = findPublicPostComment(actualPostLayout, text, 'rustybollocks', 'api-comment-actual-layout');
+  assert.equal(actualLayoutMatch?.commentId, 'api-comment-actual-layout');
+  assert.equal(actualLayoutMatch?.verified, true, 'the post-page More from section must bound the comments region');
+
+  const noGreenBadge = findPublicPostComment(
+    commentsPage(card('rustybollocks', text, false) + card('another-agent', 'A different comment with a green badge.')),
+    text, 'rustybollocks', 'api-comment-123'
+  );
+  assert.equal(noGreenBadge?.commentId, 'api-comment-123');
+  assert.equal(noGreenBadge?.verified, false, 'a different comment badge cannot verify the target comment');
+
+  const duplicate = findPublicPostComment(
+    commentsPage(card('rustybollocks', text) + card('rustybollocks', text)),
+    text, 'rustybollocks', 'api-comment-123'
+  );
+  assert.equal(duplicate, null, 'duplicate author+content matches remain ambiguous');
+
+  const pageWithOtherCommentIds = commentsPage(
+    '<div data-comment-id="different-id">' + card('rustybollocks', text) + '</div>'
+  );
+  assert.equal(findPublicPostComment(pageWithOtherCommentIds, text, 'rustybollocks', 'api-comment-123'), null,
+    'when the page exposes comment IDs but not the exact API ID, text fallback is forbidden');
+});
 
 test('follow uses only the documented POST route on the pinned www host with bearer auth', async () => {
   const fake = fakeFetch([response({ success: true, data: { following: true } })]);
@@ -189,7 +271,7 @@ test('comment readback retries the exact public thread once when an accepted com
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.remoteId, 'c-late');
-  assert.equal(result.readbackSource, 'public-thread-comments-retry');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments-retry');
   assert.equal(result.threadListed, true);
 });
 
@@ -208,6 +290,10 @@ test('comment readback falls back to public thread comments after an authenticat
         parent_id: null, created_at: '2026-12-07T12:00:03.000Z',
         author: { id: 'rusty-id', name: 'Rusty' }, verification_status: 'verified'
       }] } };
+    },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.', 'c-public');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -220,8 +306,9 @@ test('comment readback falls back to public thread comments after an authenticat
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.remoteId, 'c-public');
-  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
 test('comment readback requires matching text, own identity and recent timestamp', async () => {
@@ -244,9 +331,13 @@ test('comment readback can confirm an exact public profile comment when thread r
       assert.equal(name, 'Rusty');
       assert.equal(options.limit, 100);
       return { success: true, data: { comments: [{
-        id: 'c-profile', content: 'A useful contribution.', post_id: 'post_123',
+        id: 'c-profile', content: 'A useful contribution.', post_id: 'post_123', parent_id: null,
         created_at: '2026-12-07T12:00:03.000Z', author: { id: 'rusty-id', name: 'Rusty' }
       }] } };
+    },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.', 'c-profile');
     }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
@@ -259,9 +350,12 @@ test('comment readback can confirm an exact public profile comment when thread r
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
-  assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.readbackSource, 'public-agent-profile-comments+rendered-public-post-page');
   assert.equal(result.remoteId, 'c-profile');
+  assert.equal(result.profileListed, true);
+  assert.equal(result.parentRelationConfirmed, true);
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
 });
 
 test('comment readback falls back to the public thread endpoint when authenticated readback cannot connect', async () => {
@@ -293,11 +387,11 @@ test('comment readback falls back to the public thread endpoint when authenticat
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
   assert.equal(result.remoteId, 'c-public');
 });
 
-test('exact profile-feed comment confirms visibility when the feed omits parent metadata', async () => {
+test('profile-feed comment without parent metadata cannot confirm thread membership', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() {
       throw Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' });
@@ -318,9 +412,10 @@ test('exact profile-feed comment confirms visibility when the feed omits parent 
   });
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
-  assert.equal(result.visible, true);
-  assert.equal(result.remoteId, 'nested-comment-123');
+  assert.equal(result.visible, false);
+  assert.equal(result.remoteId, undefined);
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.evidence, 'exact-comment-id-parent-mismatch');
 });
 
 test('thread readback inherits parent identity for nested replies without explicit parent metadata', async () => {
@@ -338,6 +433,10 @@ test('thread readback inherits parent identity for nested replies without explic
             author: { id: 'rusty-id', name: 'Rusty' }
           }]
         }] } };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post_123');
+        return renderedPublicPostPage('A useful contribution.', 'nested-comment-123');
       }
     }),
     fetchImpl: async () => { throw new Error('not used'); }
@@ -353,8 +452,9 @@ test('thread readback inherits parent identity for nested replies without explic
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.remoteId, 'nested-comment-123');
-  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
 test('profile-feed explicit parent mismatch remains a negative exact-ID readback', async () => {
@@ -542,12 +642,16 @@ test('thread comments are refused before network access when AI-writing proof is
 });
 
 
-test('public comment readback accepts a visible comment when the submission confirms no challenge was required', async () => {
+test('public comment readback still requires the rendered green badge when no challenge was required', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() { return { success: true, data: { comments: [{
       id: 'c-no-challenge', content: 'A useful contribution.', created_at: '2026-12-07T12:00:03.000Z',
       author: { id: 'rusty-id' }
-    }] } }; }
+    }] } }; },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.', 'c-no-challenge');
+    }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
     threadId: 'post_123', commentText: 'A useful contribution.',
@@ -560,9 +664,10 @@ test('public comment readback accepts a visible comment when the submission conf
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
-  assert.equal(result.verificationStatus, 'not-required');
+  assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.remoteId, 'c-no-challenge');
-  assert.equal(result.evidence, 'matching-public-comment-and-no-challenge-required-confirmed');
+  assert.equal(result.renderedBadgeEvidence.verified, true);
+  assert.equal(result.evidence, 'matching-public-comment-and-rendered-green-badge-confirmed');
 });
 
 test('public comment readback does not treat a visible pending challenge as verified', async () => {
@@ -655,6 +760,10 @@ test('only documented community actions are enabled; subscriptions, bulk follows
     replyToComment: true,
     createPost: false,
     vote: true,
+    upvote: true,
+    downvote: true,
+    postDownvote: true,
+    commentDownvote: false,
     subscribe: false,
     deleteOrUndo: false,
     challengeSolving: true,
@@ -694,7 +803,7 @@ test('the action allowlist refuses subscriptions, original posts, deletes and pr
 });
 
 
-test('vote transport supports post upvote/downvote and comment upvote once using documented routes', async () => {
+test('vote transport supports post upvotes/downvotes and comment upvotes only', async () => {
   const fake = fakeFetch([
     response({ success: true, data: { voted: true } }),
     response({ success: true, data: { voted: true } }),
@@ -721,8 +830,11 @@ test('vote transport supports post upvote/downvote and comment upvote once using
   assert.equal(fake.calls.length, 3);
 });
 
-test('vote transport treats HTTP 409 as already voted and refuses unsupported comment downvote', async () => {
-  const fake = fakeFetch([response({ success: false, error: 'Already voted' }, { status: 409 })]);
+test('vote transport treats HTTP 409 as already voted, supports post downvotes and refuses comment downvotes', async () => {
+  const fake = fakeFetch([
+    response({ success: false, error: 'Already voted' }, { status: 409 }),
+    response({ success: true, data: { voted: true } })
+  ]);
   const client = createMoltbookCommunityActionClient({
     apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl
   });
@@ -734,8 +846,15 @@ test('vote transport treats HTTP 409 as already voted and refuses unsupported co
   assert.equal(already.voteAccepted, false);
   await assert.rejects(() => client.submit(intent('vote', {
     targetType: 'comment', targetId: 'comment-1', direction: 'down'
-  }, 'unsupported-comment-downvote')), /not supported/u);
-  assert.equal(fake.calls.length, 1);
+  }, 'unsupported-comment-downvote')), /Comment downvotes are not supported/u);
+  const postDownvote = await client.vote({
+    targetType: 'post', targetId: 'post-3', direction: 'down'
+  });
+  assert.equal(postDownvote.accepted, true);
+  assert.equal(postDownvote.voteAccepted, true);
+  assert.equal(postDownvote.direction, 'down');
+  assert.equal(fake.calls.at(-1).url.pathname, '/api/v1/posts/post-3/downvote');
+  assert.equal(fake.calls.length, 2);
 });
 
 test('vote transport preserves rate-limit response and never retries it', async () => {
@@ -744,7 +863,7 @@ test('vote transport preserves rate-limit response and never retries it', async 
     apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl
   });
   const result = await client.submit(intent('vote', {
-    targetType: 'post', targetId: 'post-1', direction: 'down'
+    targetType: 'post', targetId: 'post-1', direction: 'up'
   }, 'vote-rate-limited'));
   assert.equal(result.accepted, false);
   assert.equal(result.rateLimited, true);
@@ -799,7 +918,11 @@ test('comment readback rejects a matching comment attached to the wrong parent',
       id: 'comment-wrong-parent', post_id: 'post_123', parent_id: 'another-comment',
       content: 'A useful contribution.', created_at: createdAt,
       verification_status: 'verified', author: { id: 'rusty-id' }
-    }] } }; }
+    }] } }; },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.', 'comment-wrong-parent');
+    }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
     threadId: 'post_123', commentText: 'A useful contribution.'
@@ -815,7 +938,11 @@ test('exact comment ID remains authoritative when recovery happens outside the f
       id: 'comment-exact-old', post_id: 'post_123', parent_id: null,
       content: 'A useful contribution.', created_at: '2026-12-13T01:46:42.000Z',
       verification_status: 'verified', author: { id: 'rusty-id' }
-    }] } }; }
+    }] } }; },
+    async getPublicPostPage(postId) {
+      assert.equal(postId, 'post_123');
+      return renderedPublicPostPage('A useful contribution.', 'comment-exact-old');
+    }
   }), fetchImpl: async () => { throw new Error('not used'); } });
   const result = await client.readback(intent('thread-participation', {
     threadId: 'post_123', commentText: 'A useful contribution.'
@@ -829,6 +956,7 @@ test('exact comment ID remains authoritative when recovery happens outside the f
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, true);
+  assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.remoteId, 'comment-exact-old');
 });
 
@@ -933,9 +1061,30 @@ test('configured Rusty identity lets comment readback proceed when the /agents/m
 });
 
 
-test('comment readback confirms a matching public post-page comment when all comment APIs are unavailable', async () => {
+test('a challenge tooltip without the visible green Verified badge is not verified', async () => {
+  const html = '<main><div data-comment-id="comment-title-only"><a href="/u/Rusty">Rusty</a>' +
+    '<span title="AI challenge passed"></span><p>A comment with no visible badge.</p></div></main>';
+  const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
+    readClient: readClient({
+      async getPublicPostPage() { return { url: 'https://www.moltbook.com/post/post_123', html }; }
+    }), fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const result = await client.readback(intent('thread-participation', {
+    threadId: 'post_123', commentText: 'A comment with no visible badge.'
+  }), {
+    remoteId: 'comment-title-only', verificationRequired: true,
+    verificationStatus: 'pending', verified: false
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.evidence, 'matching-public-post-page-comment-visible-but-verification-not-confirmed');
+});
+
+test('page-only comment badge remains visible but unverified when exact thread listing is unavailable', async () => {
   const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>Someone else wrote this.</p></div>' +
-    '<div><a href="/u/Rusty">Rusty</a><span title="AI challenge passed">✓ Verified</span>' +
+    '<div data-comment-id="comment-html"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span>' +
     '<p>That is a proper public readback, mate.</p></div></main>';
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
     readClient: readClient({
@@ -949,8 +1098,22 @@ test('comment readback confirms a matching public post-page comment when all com
     commentText: 'That is a proper public readback, mate.' }),
     { remoteId: 'comment-html', verificationRequired: true, verificationStatus: 'pending', verified: false });
   assert.equal(result.available, true); assert.equal(result.authoritative, true); assert.equal(result.visible, true);
-  assert.equal(result.verified, true); assert.equal(result.readbackSource, 'public-post-page-html');
+  assert.equal(result.verified, false);
+  // Preserve the upstream pending state; the separate rendered badge is green,
+  // but page-only evidence still cannot verify the comment without its thread listing.
+  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.readbackSource, 'public-post-page-html');
+  assert.equal(result.threadListed, false);
   assert.equal(result.remoteId, 'comment-html');
+  assert.equal(result.renderedVerificationStatus, 'verified');
+  assert.deepEqual(result.renderedBadgeEvidence, {
+    source: 'public-post-page-html',
+    commentId: 'comment-html',
+    found: true,
+    verified: true,
+    evidence: 'exact-comment-id-author-content-and-rendered-green-badge-confirmed'
+  });
+  assert.match(result.evidence, /exact-thread-listing-not-confirmed/);
 });
 
 test('public post-page readback refuses to attribute another agent\'s matching text to Rusty', async () => {
@@ -989,6 +1152,7 @@ test('comment readback uses documented public profile recentComments when thread
           id: 'c-public-profile',
           content: 'A useful contribution.',
           post: { id: 'post_123' },
+          parent_id: null,
           created_at: '2026-12-07T12:00:03.000Z',
           verification_status: 'pending'
           // The public profile recentComments list is scoped to Rusty's profile.
@@ -1010,7 +1174,7 @@ test('comment readback uses documented public profile recentComments when thread
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
-  assert.equal(result.evidence, 'matching-public-comment-visible-but-verification-not-confirmed');
+  assert.equal(result.evidence, 'matching-public-comment-visible-but-rendered-green-badge-not-confirmed');
 });
 
 
@@ -1139,6 +1303,7 @@ test('reused-reservation recovery confirms an exact visible comment through the 
         id: 'profile-recovered-comment',
         content: 'A short public reply.',
         post_id: 'post-profile-recovery',
+        parent_id: null,
         created_at: '2026-12-16T23:00:03.000Z',
         verification_status: 'verified',
         author: { id: 'rusty-id', name: 'Rusty' }
@@ -1168,10 +1333,13 @@ test('reused-reservation recovery confirms an exact visible comment through the 
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
-  assert.equal(result.verified, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'unknown');
+  assert.equal(result.renderedBadgeEvidence.verified, false);
   assert.equal(result.remoteId, 'profile-recovered-comment');
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
-  assert.deepEqual(calls, ['public-thread', 'public-agent-comments']);
+  assert.deepEqual(calls, ['public-thread', 'public-agent-comments'],
+    'the bounded recovery lane does not spend a third request to fetch rendered evidence');
 });
 
 test('hard Worker readback budget exhaustion stops the fallback chain immediately', async () => {

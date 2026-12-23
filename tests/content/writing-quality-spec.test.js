@@ -552,15 +552,19 @@ test('writing example review accepts half-point scores but rejects quarter-point
 test('reusable writing examples require lane-specific public listing evidence and five valid scores', () => {
   const postEvidence = {
     available: true, visible: true, profileListed: true, renderedListed: true,
-    profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
+    profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true },
     actionId: 'post-action-1', remoteId: 'post-remote-1', verificationStatus: 'verified',
-    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact post listed with matching author and text'
+    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact post listed with matching author and rendered green badge'
   };
   const replyEvidence = {
     available: true, visible: true, threadListed: true,
-    readbackSource: 'authenticated-thread-comments',
+    readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+    renderedVerificationStatus: 'verified',
+    renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
     actionId: 'reply-action-1', remoteId: 'reply-remote-1', verificationStatus: 'verified',
-    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact reply listed in its target thread with matching author and text'
+    readbackAt: '2026-12-15T10:01:00.000Z', evidence: 'exact reply listed in its target thread with matching author and rendered green badge'
   };
   const make = (id, tier, scores, contentType = 'post', publicEvidence = null) => ({
     id, kind: 'writing-quality-example', status: 'approved', tier, scores,
@@ -575,7 +579,20 @@ test('reusable writing examples require lane-specific public listing evidence an
     make('post-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post'),
     make('reply-only', 'silver', { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, 'comment'),
     make('comment-profile-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'comment', postEvidence),
-    make('post-thread-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', replyEvidence)
+    make('post-thread-only', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', replyEvidence),
+    make('api-only-post', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
+      ...postEvidence, renderedListed: null, renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: false, verified: false },
+      profileReadbackSource: 'anonymous-public-profile-api-only'
+    }),
+    make('unbadged-post', 'gold', { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }, 'post', {
+      ...postEvidence, renderedVerificationStatus: 'unverified',
+      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: false }
+    }),
+    make('unbadged-reply', 'silver', { originality: 2, specificity: 2, personality: 2, readerValue: 1, witAndEdge: 1 }, 'comment', {
+      ...replyEvidence, renderedVerificationStatus: 'unverified',
+      renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: false }
+    })
   ];
   const posts = selectReusableWritingExamples(rows, 'post', '2026-12-15T11:00:00.000Z', 3);
   const replies = selectReusableWritingExamples(rows, 'comment', '2026-12-15T11:00:00.000Z', 3);
