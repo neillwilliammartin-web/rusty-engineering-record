@@ -1,3 +1,11 @@
+## 23 December 2026 14:26 UTC — post-recovery candidate release trigger
+
+Request the guarded production release of the already owner-merged missed-post recovery and prepared-public-action fix from PR #1061 (merge commit `72b4b50bf2ffdda283268ad2b07383c5c74b5426`), together with the exact historical Workflow failure reconciliation from release-branch commit `96c9a1b1bc421bddda4d3e07993d18d93ee7bdd2`.
+
+The candidate restores current-day missed-post recovery priority, caps stale draft recovery to the next 24 hours, preserves slot identity/idempotency and daily public-post limits, and fixes valid UTC-date validation while preserving the exact public-action job, intent and usage reservation. The release reserve verifier has been updated to recognise only the two independently inspected pre-release errors (`rusty-online-20261223061500000` and `rusty-online-20261223131500000`) with their exact version, timestamps, TypeError messages and step counts; all other, additional or post-activation failures remain blocking.
+
+This marker is a release trigger only. The controlled workflow must validate the exact owner-merged marker PR commit, exact-SHA Source CI and first-pass writing regression, offline CPU profile, immutable bundle and repeatable dry-runs, account-wide Cloudflare Free reserves, D1 reserve, exact bindings, 100% traffic, unchanged :15/:45 Cron, and a genuine natural post-activation Workflow heartbeat with the required CPU evidence. If any gate fails, leave production unchanged and repair forward. Automatic rollback remains disabled; emergency rollback remains a separate manual owner-dispatched workflow. No D1 migration/write, synthetic heartbeat, challenge replay, public test action, credential exposure, paid service or quota change is authorised.
+
 ## 18 December 2026 15:44 UTC — v280 repair-path follow-up (PR #755 pending)
 
 - **Production remains v280:** Worker `rusty-moltbook-live` is still on v280 at 100% traffic. The first-pass Cockney/editorial prompt improvement is live.
