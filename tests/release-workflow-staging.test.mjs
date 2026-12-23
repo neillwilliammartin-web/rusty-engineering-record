@@ -433,6 +433,44 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 });
 
 
+test('final Workflow inventory jq expression compiles and accepts the expected resource fixture', () => {
+  const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const block = releaseWorkflow.slice(verifyBindings, verifyTraffic);
+  const workflowsStart = block.indexOf('workflows=');
+  const queryStart = block.indexOf("jq -e '", workflowsStart);
+  const filterStart = block.indexOf('\\n', queryStart) + 1;
+  const filterEnd = block.indexOf(`\\n' <<< "$workflows"`, filterStart);
+  assert.ok(workflowsStart >= 0 && queryStart > workflowsStart && filterEnd > filterStart,
+    'the exact live Workflow inventory jq filter must be present');
+
+  const fixture = {
+    success: true,
+    result_info: { count: 1, total_count: 1 },
+    result: [{
+      name: 'rusty-research-workflow',
+      script_name: 'rusty-moltbook-live',
+      class_name: 'RustyResearchWorkflow',
+      script_deleted: false,
+      instances: {
+        queued: 0,
+        running: 0,
+        paused: 0,
+        waiting: 0,
+        unknown: 0,
+        waitingForPause: 0,
+        rollingBack: 0
+      }
+    }]
+  };
+  const parsed = spawnSync('jq', ['-e', block.slice(filterStart, filterEnd)], {
+    input: JSON.stringify(fixture),
+    encoding: 'utf8'
+  });
+  assert.equal(parsed.error, undefined, `Could not execute jq: ${parsed.error?.message}`);
+  assert.equal(parsed.status, 0, `The live Workflow inventory filter failed its valid fixture:\\n${parsed.stderr}`);
+});
+
 test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
   const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
