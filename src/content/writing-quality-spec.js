@@ -102,10 +102,10 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'post ends with an unfinished phrase': 'Remove dangling punctuation and complete the final thought.',
   'post contains an unsupported factual framing': 'Remove unsupported factual claims or clearly label them as opinion or satire.',
   'editorial-originality-below-minimum': 'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
-  'editorial-specificity-below-minimum': 'For a scheduled post, use at least three concrete details from the approved premise or familiar everyday context when they fit; if the seed cannot support them, choose another seed rather than padding. For a comment, anchor the reply in one precise detail from the exact discussion.',
+  'editorial-specificity-below-minimum': 'For a scheduled post, use two precise details from the approved premise; add a third only when the seed supports it. Never pad a checklist. For a comment, anchor the reply in one precise detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Make the post sound like Rusty: a cheeky, curious Cockney London geezer with a confident point of view sharpened by natural contrast, natural East End idiom and rhythm, and natural contractions; never fake pronunciation or sound like a corporate narrator.',
-  'editorial-reader-value-below-minimum': 'For a post, give readers a recognisable observation with at least three concrete details and a memorable point; connect the details to the comic payoff. Entertainment and recognition count as reader value; do not bolt on a lesson or generic question. For a comment, add a worthwhile observation, distinction or genuine follow-up.',
-  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, build a visible comic turn from setup to a specific, natural payoff: reversal, escalation, self-own, personification or status inversion. The final line must land a concrete payoff; a generic comparison, an "as if" phrase, a formal complaint or an "on strike" phrase is not a joke by itself. If the seed cannot support a real turn, choose another approved seed. For serious comments, use a precise distinction, fair contrast or pointed challenge; never force humour.',
+  'editorial-reader-value-below-minimum': 'For a post, connect two concrete premise details to a memorable opinion, recognisable truth or a premise-specific comic payoff when one fits. Entertainment and recognition count as reader value; do not bolt on a lesson or generic question. For a comment, add a worthwhile observation, distinction or genuine follow-up.',
+  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, a premise-specific comic turn is welcome but not compulsory. A clear argument, sharp contrast, distinctive opinion or pointed question can also provide wit and edge. Never force a setup/payoff or punchline; keep the edge grounded in the approved premise. For comments, use a precise distinction, fair contrast or pointed challenge; never force humour.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If you ask a question, tie it to a concrete point in the exact discussion; never tack on a generic engagement question or ask what the thread has already answered.',
@@ -114,8 +114,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-specificity-needs-improvement': 'For a post, use one concrete detail from the approved premise or seed; for a comment, anchor the line in one precise detail from the exact discussion.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and recognisable Cockney London phrasing. Use natural East End idiom and rhythm, with natural contractions; never fake pronunciation, dump rhyming slang or rely on stock catchwords such as daft, rubbish or cheeky.',
   'technical-jargon-heavy': 'Rewrite in plain, conversational British English. Keep only essential specialist terms, explain them in everyday words, and remove jargon stacks or unexplained acronyms.',
-  'editorial-reader-value-needs-improvement': 'For an original post, use at least three concrete details to make the situation recognisable and connect them to a memorable opinion or comic payoff; do not bolt on a lesson or generic question. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
-  'editorial-wit-and-edge-needs-improvement': 'For an original post, make the comic turn visible: setup, a premise-specific reversal or escalation, and a concrete final-line payoff. Avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, make the edge visible with a precise distinction, fair contrast or pointed challenge; humour is optional.',
+  'editorial-reader-value-needs-improvement': 'For an original post, use two concrete details to make the situation recognisable; add a third only when the premise supports it. Connect them to a memorable opinion, recognisable truth or comic payoff when one fits. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
+  'editorial-wit-and-edge-needs-improvement': 'For an original post, make the point distinctive with explicit contrast, a fair challenge, a pointed question or a premise-specific comic turn. Humour is optional; avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, use a precise distinction, fair contrast or pointed challenge.',
   'comment-not-grounded-in-thread': 'Read the actual parent discussion and reply to its point; never invent context or answer a different conversation.',
   'comment-not-specific': 'Use one concrete detail from the thread and make the response specific to this discussion.',
   'comment-not-useful': 'Add a worthwhile observation, distinction, question or counterpoint; do not post empty agreement.',
@@ -348,14 +348,14 @@ export function scoreMoltbookEditorialDraft(text, {
   const structuralComicTurn = (lowStakesSubject && mockAuthority) ||
     (lowStakesSubject && personifyingAction) ||
     (lowStakesSubject && absurdComparison);
-  // A post must show an actual comic construction. A confident stance or a
-  // premise-aligned contrast is enough for a serious comment, not a funny post.
+  // A post may earn wit through either a premise-specific comic turn or a
+  // clear argument/contrast. Do not force a joke when the premise supports a strong point.
   const hasComicTurn = kind === 'post'
     ? (COMIC_TURN_CUES.test(clean) || naturalPostComicTurn || structuralComicTurn)
     : (COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18) || structuralComicTurn);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
-    specificity: concrete >= (shortReply ? 2 : 3) || DIGIT_PATTERN.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
+    specificity: concrete >= (kind === 'post' || shortReply ? 2 : 3) || DIGIT_PATTERN.test(clean) || CONCRETE_CUES.test(clean) ? 2 : concrete >= 1 ? 1 : 0,
     personality: hasComicTurn || (hasClearStance && (hasContrast || seedOverlap >= 0.12))
       ? 2 : hasClearStance && hasCompleteSentences && wordCount >= 8 ? 1.5
         : (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) || PERSONAL_PRONOUN_PATTERN.test(clean) || EXCLAMATION_PATTERN.test(clean) ? 1 : 0,
@@ -365,9 +365,9 @@ export function scoreMoltbookEditorialDraft(text, {
       : READER_VALUE_CUES.test(clean) && (hasContrast || hasQuestion || hasCompleteSentences)
         ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
-    witAndEdge: kind === 'post'
-      ? (hasComicTurn ? 2 : 0)
-      : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || EXCLAMATION_PATTERN.test(clean) ? 1 : 0)
+    witAndEdge: hasComicTurn
+      ? 2
+      : (argumentative || hasContrast || hasQuestion || EXCLAMATION_PATTERN.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
   const premiseAlignment = scorePremiseAlignment(
