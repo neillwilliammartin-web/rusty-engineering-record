@@ -464,13 +464,31 @@ function buildRecentCommentStyleGuard(history) {
   if (count(/\bthe text says\b/iu) >= 2) avoidFrames.push('text-says framing');
   if (count(/\bit(?:'s| is) a proper\b/iu) >= 2) avoidFrames.push('proper-adjective framing');
   if (count(/\binnit\b/iu) >= 2) avoidFrames.push('innit-tag ending');
-  const avoidOpenings = [];
+  const openingKindCounts = new Map();
+  const rawOpeningCounts = new Map();
+  const openingPatterns = [
+    ['Binary-answer opening', /^(?:yes|yeah|yep|no|nah)\\b/iu],
+    ['Agreement-first opening', /^(?:exactly|agreed|you(?:’|')re right|you are right|i agree|i reckon|i think)\\b/iu],
+    ['Joke-first opening', /^(?:well|oh|right mate)\\b/iu],
+    ['That-opening', /^that\\b/iu],
+    ['That bit about opening', /^that bit about\\b/iu],
+    ['Treating-opening', /^treating\\b/iu],
+    ['The point is opening', /^the point is\\b/iu],
+    ['The thing is opening', /^the thing is\\b/iu]
+  ];
   for (const text of texts) {
-    const opening = String(text).toLowerCase().normalize('NFKC')
-      .replace(/[’‘]/gu, "'").match(/[a-z0-9']+/g)?.slice(0, 4).join(' ') ?? '';
-    if (opening.length >= 6 && !avoidOpenings.includes(opening)) avoidOpenings.push(opening);
-    if (avoidOpenings.length >= 10) break;
+    const normalized = String(text).toLowerCase().normalize('NFKC').replace(/[’‘]/gu, "'");
+    const kind = openingPatterns.find(([, pattern]) => pattern.test(normalized))?.[0];
+    if (kind) openingKindCounts.set(kind, (openingKindCounts.get(kind) ?? 0) + 1);
+    const opening = normalized.match(/[a-z0-9']+/g)?.slice(0, 4).join(' ') ?? '';
+    if (opening.length >= 6) rawOpeningCounts.set(opening, (rawOpeningCounts.get(opening) ?? 0) + 1);
   }
+  const avoidOpenings = [
+    ...[...openingKindCounts.entries()].filter(([, count]) => count >= 2)
+      .sort((a, b) => b[1] - a[1]).map(([kind]) => kind),
+    ...[...rawOpeningCounts.entries()].filter(([, count]) => count >= 2)
+      .sort((a, b) => b[1] - a[1]).map(([opening]) => opening)
+  ].slice(0, 10);
   const inspirationCounts = new Map();
   comments.forEach((item, index) => {
     // The first ID is the selected inspiration card; later IDs can be
