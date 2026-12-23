@@ -804,7 +804,7 @@ test('saved public outcomes are trusted only with exact rendered green badge evi
     assert.equal(result.publicWrites, 0, scenario.name);
     if (scenario.expectedReadbacks === 0) {
       assert.equal(result.job.state, 'completed', scenario.name);
-      assert.equal(result.reason, 'public-readback-already-confirmed', scenario.name);
+      assert.equal(result.job.reason, 'public-readback-already-confirmed', scenario.name);
     } else {
       assert.notEqual(result.job.state, 'completed', scenario.name);
       assert.equal(result.publicReadback, 'unavailable', scenario.name);
