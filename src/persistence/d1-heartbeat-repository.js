@@ -21,6 +21,7 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'public-readback-confirmed-verification-pending',
   'ai-post-ai-provider-error',
   'ai-post-ai-response-output-limited',
+  'ai-post-writing-quality-rejected',
   'scheduled-post-slot-expired'
 ]);
 export const READBACK_RECOVERY_HELD_JOB_REASONS = Object.freeze([
