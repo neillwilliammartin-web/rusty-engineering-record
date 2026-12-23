@@ -378,38 +378,7 @@ async function runResearchWorkflowWork({
           persistedPageCursor: null
         });
     workflowEnvelope = pageCursorOutcome.envelope;
-    if (workflowEnvelope.workUnit !== null ||
-        ['step-ceiling', 'failed'].includes(pageCursorOutcome.status)) {
-      deferNotificationLane(workflowEnvelope, pageCursorOutcome.reason ?? `notification-cursor-${pageCursorOutcome.status}`);
-      pageCursorOutcome = Object.freeze({
-        ...pageCursorOutcome,
-        status: 'held',
-        reason: notificationLaneDeferredReason,
-        envelope: workflowEnvelope,
-        persistedPageCursor: null
-      });
-    }
-  }
 
-  workflowEnvelope = pageCursorOutcome.envelope;      notificationStatus: pageCursorOutcome.status,
-      postQueueStatus: postQueueOutcome.status,
-      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-      replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
-      notificationReplyStatus: replyOutcome.status,
-      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-      notificationReplyJobId: replyOutcome.jobId ?? null,
-      notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
-      notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
-      homeActivityStatus: 'deferred',
-      homeActivityPostsAvailable: 0,
-      heartbeatId: payload.heartbeatId,
-      workProfile: payload.workProfile,
-      executedSteps: pageCursorOutcome.envelope.stepCount - envelope.stepCount,
-      envelope: pageCursorOutcome.envelope
-    });
-  }
-
-  let workflowEnvelope = pageCursorOutcome.envelope;
   let publicActionOutcome = null;
   let publicReadbackOutcome = null;
 
