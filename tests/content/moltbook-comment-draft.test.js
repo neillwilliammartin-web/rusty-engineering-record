@@ -124,6 +124,21 @@ test('allows a different contribution shape when recent comments were binary ans
   assert.equal(result.valid, true);
 });
 
+test('enforces repeated phrase, frame and opening cooldowns from recent public comments', () => {
+  const result = inspectMoltbookWritingQuality('No, the text says it is a proper fix, innit.', {
+    kind: 'comment',
+    recentStyleGuard: {
+      avoidTerms: ['innit', 'proper'],
+      avoidFrames: ['text-says framing', 'proper-adjective framing', 'innit-tag ending'],
+      avoidOpenings: ['Binary-answer opening']
+    }
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('repeated-comment-term-pattern'));
+  assert.ok(result.reasons.includes('repeated-comment-frame-pattern'));
+  assert.ok(result.reasons.includes('repeated-comment-opening-pattern'));
+});
+
 test('a complete one-word observation is not rejected by a minimum word-count rule', () => {
   assert.equal(isCompleteMoltbookCommentDraft('Agreed.'), true);
   assert.equal(isCompleteMoltbookNotificationReplyDraft('Agreed.'), true);
