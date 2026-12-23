@@ -881,7 +881,7 @@ test('Profile B submolt discovery borrows one unused optional request only after
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b', limit: 12
+    workProfile: 'b', limit: 12, allowBudgetFallback: true
   });
 
   assert.equal(primaryCalls, 1, 'the primary lane guard is consulted, but no HTTP request is sent');

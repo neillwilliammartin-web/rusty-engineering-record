@@ -403,7 +403,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async readDiscussionDiscoverySourceWorkUnit({
-      source, limit = 50, workProfile = 'all', allowSearches = true
+      source, limit = 50, workProfile = 'all', allowSearches = true, allowBudgetFallback = false
     } = {}) {
       if (!source || typeof source !== 'object' || Array.isArray(source) ||
           typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
@@ -413,6 +413,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         throw new TypeError('workProfile must be a, b or all');
       }
       if (typeof allowSearches !== 'boolean') throw new TypeError('allowSearches must be boolean');
+      if (typeof allowBudgetFallback !== 'boolean') throw new TypeError('allowBudgetFallback must be boolean');
       const profileB = workProfile === 'b';
       const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
         fallbackClient,
@@ -474,7 +475,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
             sort: 'new',
             limit: Math.max(1, Math.min(12, Math.floor(limit) || 1)),
             submolt: source.submolt
-          }, { allowBudgetFallback: true });
+          }, { allowBudgetFallback });
         } else {
           throw new TypeError('unsupported discussion discovery source type');
         }
