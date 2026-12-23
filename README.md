@@ -11,7 +11,7 @@
 - **Paperwork:** PR #1077 refreshed the README/plain-English guide; PR #1079 added the current handover; PR #1083 closed the PR-state loop; PR #1085 completed the final consistency pass, merging to `main` as `49acc56d90a12751c3931c2d7bdab9a3803874aa`. No open PRs or runtime/code candidates remain at the 19:38 UTC check.
 - **Safety:** £0 / Cloudflare Free / Gemma 4 26B; no production D1 writes/migrations, synthetic heartbeat, manual public action, challenge replay, Worker restart/pause, paid service or separate observer job.
 
-The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) is the authoritative next-step record. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
+The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) is the authoritative next-step record; its top addendum is current and its 19:25 release narrative is historical. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
 
 ---
 
