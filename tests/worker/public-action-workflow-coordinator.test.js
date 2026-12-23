@@ -1308,6 +1308,9 @@ test('readback rejects a submission marker whose job identity conflicts with the
   const runtime = {
     repository: {
       async getPublicActionSubmission(id) { assert.equal(id, actionId); return wrongMarker; },
+      async completePublicActionSubmissionReadback() {
+        throw new Error('identity mismatch must be rejected before marker completion');
+      },
       async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
       async getPublicOutcome(id) { assert.equal(id, actionId); return null; },
       async getJob(id) { assert.equal(id, wrongMarker.jobId); return { ...job, id }; },
