@@ -3,10 +3,11 @@ import { runCloudflareFreeReserveCheck } from './verify-rusty-d1-free-reserve.mj
 
 export function withWorkflowResourceVerification(result, workflowActivatedOn = null) {
   const workflowResourceVerified = result?.expectedWorkflowPresent === true;
+  const workflowActivationPhase = workflowActivatedOn ? 'post-activation' : 'pre-activation';
   if (workflowActivatedOn && !workflowResourceVerified) {
     throw new Error('Post-activation Cloudflare Free reserve readback did not verify the exact Rusty Workflow resource.');
   }
-  return { ...result, workflowResourceVerified };
+  return { ...result, workflowResourceVerified, workflowActivationPhase };
 }
 
 async function main() {
@@ -20,12 +21,12 @@ async function main() {
     withWorkflowResourceVerification(result, workflowActivatedOn),
     null,
     2
-  ) + '\\n');
+  ) + '\n');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => {
-    process.stderr.write(error.message + '\\n');
+    process.stderr.write(error.message + '\n');
     process.exitCode = 1;
   });
 }
