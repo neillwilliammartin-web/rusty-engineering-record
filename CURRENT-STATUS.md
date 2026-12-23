@@ -1,3 +1,13 @@
+## 23 December 2026 18:14 UTC — one code candidate; documentation reconciliation underway
+
+- PR #1071, `Separate deployment release status from post-release monitoring`, is the **sole open code candidate** on `candidate/separate-release-monitor-lock-20261223`, targeting `rusty-production-release-20261211`. Current PR head: `b2ab735a62ff59dc15ad2cd30f599aa1ebf3ced2`; base head: `fcf9cf310e55f730cd3366e0133699108cfc5308`.
+- PR #1071 changes only release workflow/test files. Its first-pass-writing check passed; fast feedback was still running at 18:14. The exact-head `test-and-dry-run` gate failed because the protected-workflow parity check detected a change to `.github/workflows/deploy-live-release.yml` and requires separate owner review. Do not bypass that gate; resolve the owner-review requirement and rerun exact-head checks before merge.
+- PR #1072, `docs: reconcile main operator records to Worker v346`, is a separate **documentation-only** PR targeting `main` (nine Markdown files). It does not change production source or trigger deployment. Mergeability is true; no status checks were configured at the audit. Keep it distinct from the single code candidate.
+- The 17:45 Profile B discovery-preflight hold remains an outstanding runtime fix to add to the same consolidated code candidate after the 18:15 report; do not open a second code PR.
+- Current production remains v346 RELEASED at 100%; run #51396229073 monitoring is separate. The 18:15 natural Profile A heartbeat is due next. No production change was made during this documentation audit.
+
+---
+
 ## Current verified position — 23 December 2026, 18:05 UTC
 
 **Production release status: RELEASED. Operational validation: PENDING.** This snapshot supersedes older current-position entries below; retain them as historical audit evidence.
