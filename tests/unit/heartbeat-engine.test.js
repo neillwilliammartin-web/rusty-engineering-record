@@ -4929,7 +4929,7 @@ test('same-day scheduled-post recovery expires a missed slot after the six-hour 
   assert.equal(h.storage.intents.length, 0);
 });
 
-test('previous-day held quality and provider failures recover once within the daily post cap', async () => {
+test('previous-day editorial rejection gets one fresh draft within the daily post cap', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -4950,7 +4950,9 @@ test('previous-day held quality and provider failures recover once within the da
     createdAt: scheduledAt
   });
   const quality = makeHeld('previous-day-quality-post', previousSlots[0], 'ai-post-writing-quality-rejected', {
-    postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0
+    postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0,
+    postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v3-2026-12-18',
+    postDraftQaFeedback: { errors: ['editorial-wit-and-edge-below-minimum'] }
   });
   const provider = makeHeld('previous-day-provider-post', previousSlots[1], 'ai-post-ai-provider-error', {
     postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 1
@@ -4958,7 +4960,7 @@ test('previous-day held quality and provider failures recover once within the da
   const over24Hours = makeHeld('over-24-hour-quality-post', previousSlots[0], 'ai-post-writing-quality-rejected', {
     postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0
   }, '2026-12-15T00:00:00.000Z');
-  const h = createHarness({ now, visibleIds: [provider.id] });
+  const h = createHarness({ now, visibleIds: [quality.id] });
   h.storage.listHeldJobs = async () => [quality, provider, over24Hours];
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
@@ -4985,15 +4987,21 @@ test('previous-day held quality and provider failures recover once within the da
   } });
 
   assert.equal(result.status, 'processed', JSON.stringify(result));
+  assert.equal(result.job.id, quality.id, 'the editorially rejected original slot receives the bounded fresh draft');
   assert.equal(draftCalls, 1, 'only one recovered post is drafted in this heartbeat');
-  assert.equal(writingInput.repairAttempt, 0, 'next-day recovery starts with a fresh first draft');
+  assert.equal(writingInput.repairAttempt, 0, 'recovery starts a fresh first draft using the current Gemma prompt');
+  assert.equal(writingInput.writingBrief.instruction.includes('A joke is optional, not a mandatory format.'), true);
+  assert.equal(writingInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('A joke is optional, not a mandatory format.')), true,
+    'the saved editorial rejection feeds into the new draft without weakening the 7/10 gate');
   assert.equal(result.job.priority, 2, 'previous-day recovery is below today’s due original posts in the work queue');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');
-  assert.equal(quality.state, 'held', 'an editorially rejected slot remains held and is not eligible for next-day regeneration');
-  assert.equal(h.storage.intents.some(intent => intent.id === quality.id), false, 'the rejected editorial slot creates no public intent');
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the technical failure remains eligible for one bounded recovery');
+  assert.equal(h.storage.intents.some(intent => intent.id === quality.id), true, 'the recovered editorial slot creates exactly one public intent');
+  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1 &&
+    job.payload.postDraftRecoveryPreviousAttemptCount === 1), true, 'the quality-rejected slot records one fresh recovery attempt');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'held'), true,
+    'the ordinary daily post cap prevents an additional recovery from exceeding five posts');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
 
