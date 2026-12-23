@@ -361,20 +361,16 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation success text confirms complete unsampled per-step CPU is mandatory', () => {
-  assert.ok(releaseWorkflow.includes(
-    'Cron launcher CPU p95/max, Workflow failure outcomes, and complete unsampled STEP_SUCCESS CPU evidence for every step are mandatory'
-  ));
-  assert.ok(releaseWorkflow.includes(
-    'fails closed if per-step evidence is missing, incomplete, sampled'
-  ));
+test('post-activation success text treats absent per-step CPU telemetry as NOT AVAILABLE', () => {
+  assert.ok(releaseWorkflow.includes('workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS)'));
+  assert.ok(releaseWorkflow.includes('does not by itself roll back the candidate'));
+  assert.ok(releaseWorkflow.includes('Cron CPU p95/max'));
+  assert.equal(releaseWorkflow.includes('fails closed if per-step evidence is missing'), false);
+  assert.equal(d1ReserveCli.includes('workflowStepCpuEvidenceStatus === \'complete-unsampled-step-success\''), false);
   assert.equal(releaseWorkflow.includes('Workflow-step p95/p99.9'), false);
-  assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'/,
-    'the invoked reserve evaluator must fail closed if per-step evidence is missing');
-  assert.match(d1ReserveCli, /workflowStepCpuTargetMet === true/);
 });
 
-test('post-activation gate requires complete unsampled STEP_SUCCESS evidence and never substitutes aggregate CPU', () => {
+test('post-activation gate enforces exact per-step CPU samples when exposed and never substitutes aggregate CPU', () => {
   assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
   assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
   assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
@@ -384,9 +380,9 @@ test('post-activation gate requires complete unsampled STEP_SUCCESS evidence and
   assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
   assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile\(allPerStepSamples, 0\.95\)/);
   assert.match(d1ReserveCli, /perStepCpuMaxMs = Math\.max/);
-  assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'/);
-  assert.match(d1ReserveCli, /workflowStepCpuTargetMet === true/);
-  assert.match(d1ReserveCli, /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  assert.match(d1ReserveCli, /requireCondition\(perStepCpuTargetMet/);
+  assert.equal(d1ReserveCli.includes('workflowStepCpuEvidenceStatus === \'complete-unsampled-step-success\''), false);
+  assert.equal(d1ReserveCli.includes('per-step Workflow CPU evidence is missing, incomplete or sampled'), false);
   assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
     'aggregate CPU averages must never be treated as per-step CPU measurements');
 });
