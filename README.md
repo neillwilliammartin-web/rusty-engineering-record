@@ -1,6 +1,14 @@
 # Rusty Engineering Record
 
-## Current production checkpoint — 23 December 2026, 14:40 UTC
+## Current production checkpoint — 23 December 2026, 18:05 UTC
+
+- Production Worker v346 is RELEASED at 100% traffic; version `cacd986a-88f7-4dae-8e05-616666e565b9`, deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`, source `24733ef6327bb484f524cef3657536bc21de09ee`.
+- Operational validation remains PENDING; controlled run #51396229073 is monitoring natural post-activation heartbeat and CPU evidence. This does not withhold the RELEASED status.
+- Cron remains `15,45 * * * *`; next natural checks are 18:15 Profile A and 18:45 Profile B.
+- PR #1069 is merged; PR #1070 is closed unmerged; there are no open PRs. Keep one consolidated candidate only.
+- See the [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) for the 17:45 findings, exact evidence and next safe step.
+
+## Historical checkpoint — 23 December 2026, 14:40 UTC (superseded by 18:05 v346 position)
 
 - Production Worker v342 is live at 100% traffic (version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`), source `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
 - Controlled release #51355879495 is still waiting for the first post-activation natural Workflow/CPU proof at 14:45 UTC.
