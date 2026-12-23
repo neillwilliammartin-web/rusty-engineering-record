@@ -419,7 +419,10 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ""'));
   assert.ok(traffic < released);
   assert.doesNotMatch(releaseWorkflow, /RUSTY_WORKFLOW_ACTIVATED_AT:\s*\$\{\{\s*steps\.promote_candidate\.outputs\.promoted_at/);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+  const monitorStart = releaseWorkflow.indexOf('  post-release-monitor:');
+  assert.ok(monitorStart > released);
+  assert.match(releaseWorkflow.slice(monitorStart), /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+  assert.match(releaseWorkflow.slice(monitorStart), /CANDIDATE_VERSION_ID: \$\{\{ needs\.validate-and-deploy\.outputs\.candidate_version_id \}\}/);
 });
 
 test('final Workflow inventory jq filter parses and rejects active instances', () => {
