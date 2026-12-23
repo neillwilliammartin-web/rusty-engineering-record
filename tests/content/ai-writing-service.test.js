@@ -1262,8 +1262,8 @@ for (const scenario of [
       assert.match(firstPrompt, /Make reader value explicit with (?:a )?useful reason/i);
       assert.match(firstPrompt, /Make reader value explicit with (?:a )?useful reason/i);
       assert.match(firstPrompt, /Dry humour only when it fits/i);
-      assert.match(firstPrompt, /Clear point of view; first-person optional/i);
-      assert.match(firstPrompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
+      assert.match(firstPrompt, /Do not (?:mechanically )?default to yes\/no/i);
+      assert.match(firstPrompt, /Dry humour only when it fits/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
@@ -1388,22 +1388,22 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\[/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /because\/which-means explanations/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
   assert.doesNotMatch(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast.*A thread-specific dry turn or fair cheeky challenge can work when the thread supports it/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
   assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
 });
 
 test('compact initial-discussion prompts retain several carried-forward editorial lessons', async () => {
@@ -2133,22 +2133,22 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Brief.finalDirectQuestion.*exact final question/i);
   assert.match(prompt, /recentStyleGuard.avoidOpenings.*banned recent opening/i);
   assert.match(prompt, /(?:Use|Respect) recentHistory and recentStyleGuard/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /Dry humour only when it fits/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /Clear point of view; first-person optional/i);
+  assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
   assert.match(prompt, /Never manufacture agreement or disagreement/i);
   assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a reason/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
-  assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
+  assert.match(prompt, /Dry humour only when it fits/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
@@ -2638,7 +2638,7 @@ test('compact notification and follow-up prompts preserve source context inside 
     const userPrompt = requests[0].messages[1].content;
     if (scenario.purpose === 'notification-reply') {
       const promptText = systemPrompt + '\\n' + userPrompt;
-      assert.match(promptText, /Clear point of view; first-person optional/i);
+      assert.match(promptText, /Do not (?:mechanically )?default to yes\/no/i);
       assert.match(promptText, /Serious topics need an evidence-led edge, not forced humour/i);
       assert.match(promptText, /Choose length from the subject: one line or several sentences\/paragraphs|Choose the length the thread needs/i);
       assert.doesNotMatch(promptText, /8–18|4–25|25 words|one complete sentence/i);
