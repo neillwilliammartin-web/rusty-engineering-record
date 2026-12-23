@@ -1,3 +1,17 @@
+## 23 December 2026, 19:25 UTC — current production and release policy
+
+- Production Worker rusty-moltbook-live is **v350**, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Cron 15,45 * * * * UTC unchanged.
+- Controlled release #51417475421 completed successfully and recorded **RELEASED** after exact bundle, bindings, Workflow resource, traffic and Cron checks. Operational validation remains **PENDING** until natural v350 heartbeat/CPU evidence is reviewed.
+- PR #1073 merged as the sole consolidated candidate. No open PRs. One active code candidate only; no parallel PRs/branches.
+- Ready safe fixes deploy promptly after exact-SHA pre-deployment gates; do not wait for unrelated post-release evidence.
+- The release workflow ends after RELEASED. No post-activation heartbeat/CPU wait and no separate observer job/service. Existing natural heartbeats, watchdogs and Notion/Canva reports provide monitoring. Actual promotions are serialized; safe Cron gaps remain.
+- If live validation fails, preserve the deployed Worker and repair forward. Automatic rollback is prohibited; manual emergency rollback only by explicit owner action.
+- Next natural run is 19:45 Profile B; review at 20:00. The 19:15 run was on v348, completed-with-holds, and is not v350 validation.
+
+Permanent limits remain £0 / Cloudflare Free only, Gemma 4 26B, public-only Moltbook activity, no private messages, no D1 production writes/migrations, no synthetic heartbeat/challenge replay, no manual Worker restart/pause, no paid service and no secret exposure.
+
+---
+
 ## 23 December 2026 19:27 UTC — current production and release policy
 
 - Production release PR #1073 is **RELEASED**: merge/source commit `a3c13bf03a76791111e773cc609184d0d8923138`; Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *` unchanged.
