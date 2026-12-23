@@ -253,7 +253,7 @@ export async function runNotificationPostQueueSelectionStep({
         }
         const pendingNotificationCount = post.pendingNotificationCount ?? notified.length;
         if (!Number.isInteger(pendingNotificationCount) ||
-            pendingNotificationCount < notified.length || pendingNotificationCount > 500) {
+            pendingNotificationCount < 0 || pendingNotificationCount > 500) {
           throw new TypeError('notification post queue contains an invalid saved comment count');
         }
         return Object.freeze({
@@ -265,8 +265,7 @@ export async function runNotificationPostQueueSelectionStep({
           pageCursor,
           pendingNotificationCount,
           isPrioritizedRetry: post.isPrioritizedRetry === true,
-          pendingNotificationsTruncated: post.pendingNotificationsTruncated === true ||
-            pendingNotificationCount > notified.length
+          pendingNotificationsTruncated: post.pendingNotificationsTruncated === true
         });
       });
       const nextScanCursor = result.nextScanCursor ?? null;
@@ -407,11 +406,10 @@ export async function runNotificationCommentWorkUnitStep({
   const eventType = postContext.eventType ?? state.eventType ?? null;
   const pendingNotifications = postContext.pendingNotifications ?? null;
   if (!Number.isInteger(state.ordinal) || state.ordinal < 0 || state.ordinal >= 45 ||
-      ((state.pageCursor ?? null) !== null && (typeof state.pageCursor !== 'string' ||
-        state.pageCursor.length > 512 || /[\u0000-\u001f]/u.test(state.pageCursor))) ||
+      ((state.pageCursor ?? null) !== null && !validCommentPageCursor(state.pageCursor)) ||
       !Array.isArray(postNotifiedCommentIds) || postNotifiedCommentIds.length > 200 ||
-      postNotifiedCommentIds.some(id => typeof id !== 'string' || !id.trim() ||
-        id.length > 160 || /[\u0000-\u001f]/u.test(id)) ||
+      postNotifiedCommentIds.some(id => typeof id !== 'string' ||
+        !/^[A-Za-z0-9_-]{1,160}$/u.test(id)) ||
       !Number.isInteger(homeReportedCount) || homeReportedCount < 0 || homeReportedCount > 200 ||
       (homeLatestAt !== null && !Number.isFinite(Date.parse(homeLatestAt))) ||
       (eventType !== null && (typeof eventType !== 'string' || eventType.length > 80)) ||
