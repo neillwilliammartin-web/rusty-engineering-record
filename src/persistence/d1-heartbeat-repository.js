@@ -1,6 +1,7 @@
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { REPOSITORY_METHODS, assertRepositoryContract } from '../ports/repository.js';
+import { isD1DailyResourceLimitError } from './d1-resource-errors.js';
 
 export const RECOVERABLE_HELD_JOB_KINDS = Object.freeze([
   'follow-agent', 'thread-participation', 'post', 'ordinary-comment', 'notification-reply'
@@ -20,6 +21,7 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'public-readback-confirmed-verification-pending',
   'ai-post-ai-provider-error',
   'ai-post-ai-response-output-limited',
+  'ai-post-writing-quality-rejected',
   'scheduled-post-slot-expired'
 ]);
 export const READBACK_RECOVERY_HELD_JOB_REASONS = Object.freeze([
@@ -41,6 +43,19 @@ function iso(value, field) {
   const ms = Date.parse(value);
   if (!Number.isFinite(ms)) throw new TypeError(`${field} must be a valid date`);
   return new Date(ms).toISOString();
+}
+
+function naturalHeartbeatSlotAt(value) {
+  const date = new Date(Date.parse(value));
+  if (!Number.isFinite(date.getTime())) throw new TypeError('heartbeat slot time must be valid');
+  const minute = date.getUTCMinutes();
+  if (minute >= 45) date.setUTCMinutes(45, 0, 0);
+  else if (minute >= 15) date.setUTCMinutes(15, 0, 0);
+  else {
+    date.setUTCHours(date.getUTCHours() - 1);
+    date.setUTCMinutes(45, 0, 0);
+  }
+  return date.toISOString();
 }
 function parse(row) {
   if (!row) return null;
@@ -90,6 +105,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
   // active lease. Cache a bounded readback so each continuation step does not
   // re-read and re-parse the same event history from D1.
   const heartbeatEventCache = new Map();
+  const postCountReadbackCache = new Map();
   function compareHeartbeatEvents(a, b) {
     return Date.parse(a.at) - Date.parse(b.at) || String(a.id).localeCompare(String(b.id));
   }
@@ -368,9 +384,135 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return result.map(parse);
     },
     async getHeartbeatState() {
-      return (await get('heartbeat_state','singleton')) ?? {
+      const state = (await get('heartbeat_state','singleton')) ?? {
         activeRun:null,recoveryAlarm:null,nextHeartbeatAt:null,lastRun:null,holds:[]
       };
+      const readbackAt = now();
+      const utcDate = readbackAt.slice(0, 10);
+      const slotAt = naturalHeartbeatSlotAt(readbackAt);
+      const readbackSlots = { ...(state.postCountReadbackSlotAtByUtcDate ?? {}) };
+      const statuses = { ...(state.postCountReadbackStatusByUtcDate ?? {}) };
+      const cacheKey = utcDate + ':' + slotAt;
+      const cached = postCountReadbackCache.get(cacheKey);
+      if (cached) {
+        statuses[utcDate] = cached.status;
+        const counts = { ...(state.postCountByUtcDate ?? {}) };
+        if (cached.status === 'available' && Number.isSafeInteger(cached.count) && cached.count >= 0) {
+          const previous = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
+            ? counts[utcDate] : 0;
+          counts[utcDate] = Math.max(previous, cached.count);
+        }
+        if (cached.nextUtcDate && ['available', 'unavailable'].includes(cached.nextStatus)) {
+          statuses[cached.nextUtcDate] = cached.nextStatus;
+          if (cached.nextStatus === 'available' &&
+              Number.isSafeInteger(cached.nextCount) && cached.nextCount >= 0) {
+            const previousNext = Number.isSafeInteger(counts[cached.nextUtcDate]) &&
+              counts[cached.nextUtcDate] >= 0 ? counts[cached.nextUtcDate] : 0;
+            counts[cached.nextUtcDate] = Math.max(previousNext, cached.nextCount);
+          }
+          readbackSlots[cached.nextUtcDate] = slotAt;
+        }
+        state.postCountByUtcDate = counts;
+        state.postCountReadbackSlotAtByUtcDate = { ...readbackSlots, [utcDate]: slotAt };
+        state.postCountReadbackStatusByUtcDate = statuses;
+        return state;
+      }
+      if (readbackSlots[utcDate] === slotAt) {
+        if (!['available', 'unavailable'].includes(statuses[utcDate])) {
+          statuses[utcDate] = 'unavailable';
+        }
+        state.postCountReadbackStatusByUtcDate = statuses;
+        return state;
+      }
+      readbackSlots[utcDate] = slotAt;
+      const start = utcDate + 'T00:00:00.000Z';
+      const nextUtcDate = new Date(Date.parse(start) + 24 * 60 * 60_000).toISOString().slice(0, 10);
+      const afterNextDay = new Date(Date.parse(start) + 48 * 60 * 60_000).toISOString().slice(0, 10);
+      const afterNextDayStart = afterNextDay + 'T00:00:00.000Z';
+      let cachedNextCount = null;
+      let cachedNextStatus = 'unavailable';
+      try {
+        const row = await first(
+          "SELECT COUNT(*) AS submitted_count, " +
+            "COALESCE(SUM(CASE WHEN " +
+              "COALESCE(json_type(submission.payload_json,'$.startedAt'),'missing') <> 'text' " +
+              "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) IS NULL " +
+              "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) <> " +
+                "json_extract(submission.payload_json,'$.startedAt') " +
+              "OR substr(submission.created_at,1,10) <> " +
+                "substr(json_extract(submission.payload_json,'$.startedAt'),1,10) " +
+              "OR (submission.day_utc IS NOT NULL AND submission.day_utc <> " +
+                "substr(json_extract(submission.payload_json,'$.startedAt'),1,10)) " +
+              "THEN 1 ELSE 0 END),0) AS invalid_started_at_count, " +
+            "COALESCE(SUM(CASE WHEN " +
+              "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
+                "json_extract(submission.payload_json,'$.startedAt') " +
+              "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
+              "THEN 1 ELSE 0 END),0) AS utc_day_count, " +
+            "COALESCE(SUM(CASE WHEN " +
+              "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
+                "json_extract(submission.payload_json,'$.startedAt') " +
+              "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
+              "THEN 1 ELSE 0 END),0) AS next_utc_day_count " +
+          "FROM (" +
+            "SELECT * FROM rusty_runtime_records " +
+              "WHERE record_type='action_submission' AND day_utc IN (?,?) " +
+                "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved') " +
+            "UNION ALL " +
+            "SELECT * FROM rusty_runtime_records " +
+              "WHERE record_type='action_submission' AND day_utc IS NULL " +
+                "AND created_at >= ? AND created_at < ? " +
+                "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved')" +
+          ") AS submission " +
+          "JOIN rusty_runtime_records AS intent " +
+            "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
+          "WHERE json_extract(intent.payload_json,'$.intent.kind')='post'",
+          utcDate, nextUtcDate, utcDate, nextUtcDate, start, afterNextDayStart
+        );
+        const submitted = Number(row?.submitted_count ?? 0);
+        const invalidStartedAt = Number(row?.invalid_started_at_count ?? 0);
+        const submittedToday = Number(row?.utc_day_count ?? 0);
+        const submittedNextDay = Number(row?.next_utc_day_count ?? 0);
+        if (![submitted, invalidStartedAt, submittedToday, submittedNextDay].every(Number.isSafeInteger) ||
+            submitted < 0 || invalidStartedAt < 0 || submittedToday < 0 || submittedNextDay < 0) {
+          throw new Error('submitted-post-attempt-count-readback-invalid');
+        }
+        if (invalidStartedAt > 0) {
+          statuses[utcDate] = 'unavailable';
+          statuses[nextUtcDate] = 'unavailable';
+        } else {
+          const counts = { ...(state.postCountByUtcDate ?? {}) };
+          const previousToday = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
+            ? counts[utcDate] : 0;
+          const previousNextDay = Number.isSafeInteger(counts[nextUtcDate]) && counts[nextUtcDate] >= 0
+            ? counts[nextUtcDate] : 0;
+          const todayCount = Math.max(previousToday, submittedToday);
+          cachedNextCount = Math.max(previousNextDay, submittedNextDay);
+          if (todayCount > 0 || Object.hasOwn(counts, utcDate)) counts[utcDate] = todayCount;
+          if (cachedNextCount > 0 || Object.hasOwn(counts, nextUtcDate)) counts[nextUtcDate] = cachedNextCount;
+          state.postCountByUtcDate = counts;
+          statuses[utcDate] = 'available';
+          statuses[nextUtcDate] = 'available';
+          cachedNextStatus = 'available';
+        }
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        statuses[utcDate] = 'unavailable';
+        statuses[nextUtcDate] = 'unavailable';
+      }
+      const cachedCount = statuses[utcDate] === 'available'
+        ? state.postCountByUtcDate?.[utcDate] : null;
+      postCountReadbackCache.set(cacheKey, {
+        status: statuses[utcDate],
+        ...(Number.isSafeInteger(cachedCount) && cachedCount >= 0 ? { count: cachedCount } : {}),
+        nextUtcDate,
+        nextStatus: cachedNextStatus,
+        ...(Number.isSafeInteger(cachedNextCount) && cachedNextCount >= 0 ? { nextCount: cachedNextCount } : {})
+      });
+      readbackSlots[nextUtcDate] = slotAt;
+      state.postCountReadbackSlotAtByUtcDate = { ...readbackSlots, [utcDate]: slotAt };
+      state.postCountReadbackStatusByUtcDate = statuses;
+      return state;
     },
     async inspectStaleRun(at) {
       const timestamp=iso(at??now(),'now');
@@ -881,8 +1023,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         idempotencyKey: record.idempotencyKey,
         parentId: record.jobId,
         state,
-        createdAt: record.startedAt,
-        dayUtc: record.startedAt.slice(0, 10)
+        createdAt: record.startedAt
       });
       if (inserted === 1) return { status: state === 'receipt-saved' ? 'receipt-saved' : 'started', submission: clone(record) };
       const winner = await get('action_submission', id);
@@ -961,9 +1102,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getSubmittedPostAttemptCountForUtcDate(utcDate) {
       const day = text(utcDate, 'utcDate');
-      if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) {
-        throw new TypeError('utcDate must be a YYYY-MM-DD UTC date');
-      }
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) throw new TypeError('utcDate must be a YYYY-MM-DD UTC date');
       const dayMs = Date.parse(day + 'T00:00:00.000Z');
       if (!Number.isFinite(dayMs) || new Date(dayMs).toISOString().slice(0, 10) !== day) {
         throw new TypeError('utcDate must be a real calendar date');
@@ -1018,18 +1157,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         throw new Error('submitted-post-attempt-count-readback-invalid');
       }
       if (invalidStartedAtCount > 0) {
-        return {
-          status: 'unavailable',
-          count: null,
-          submittedCount,
-          invalidStartedAtCount,
-          reason: 'submitted-post-started-at-invalid'
-        };
+        return { status: 'unavailable', count: null, submittedCount, invalidStartedAtCount,
+          reason: 'submitted-post-started-at-invalid' };
       }
-      return {
-        status: 'available', count, submittedCount, invalidStartedAtCount: 0,
-        nextUtcDate: nextDay, nextUtcDateCount
-      };
+      return { status: 'available', count, submittedCount, invalidStartedAtCount: 0,
+        nextUtcDate: nextDay, nextUtcDateCount };
     },
     async listPendingPublicActionSubmissions(limit = 9, at = now()) {
       const bounded = positive(limit, 'limit', 50);
@@ -2230,7 +2362,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const day = timestamp.slice(0, 10);
       // Read both durable ledgers in one D1 statement. Separate snapshots can
       // straddle a reservation settlement and produce contradictory 35/55
-      // versus 55/55 reports for the same heartbeat.
+      // versus 50/50 reports for the same heartbeat.
       const row = await first(`SELECT
         COALESCE((
           SELECT SUM(CASE WHEN status = 'settled' THEN actual

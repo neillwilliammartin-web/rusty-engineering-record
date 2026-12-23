@@ -24,7 +24,6 @@ function createD1() {
     'migrations/0006_error_event_classifications.sql'
   ]) database.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'));
   return {
-    database,
     prepare(sql) {
       let values = [];
       return {
@@ -43,9 +42,9 @@ function limits() {
   return createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
 }
 
@@ -386,8 +385,8 @@ test('partial remaining budget that cannot fit one action defers until UTC reset
   const clock = createFakeClock('2026-12-07T23:50:00.000Z');
   const platform = createFakePlatform();
   const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform });
-  const used = await runtime.repository.reserveUsage('ordinaryComments', 55, 'prior-day-work', clock.now());
-  await runtime.repository.settleUsage(used.reservation.id, 54.5);
+  const used = await runtime.repository.reserveUsage('ordinaryComments', 50, 'prior-day-work', clock.now());
+  await runtime.repository.settleUsage(used.reservation.id, 49.5);
   const queued = createJob({
     id: 'last-comment', idempotencyKey: 'last-comment-key', priority: 2,
     reason: 'one more comment', kind: 'ordinary-comment',
@@ -1042,7 +1041,7 @@ test('persistent learning history accepts only verified public-post observations
   assert.equal(records[0].metrics.likes, 4);
 });
 
-test('persistent thread replies use ordinary-comment budget, not notification reserve', async () => {
+test('persistent thread replies use the shared ordinary-comment budget', async () => {
   const clock = createFakeClock('2026-12-07T15:00:00.000Z');
   const calls = [];
   const communityActions = {
@@ -1073,113 +1072,39 @@ test('persistent thread replies use ordinary-comment budget, not notification re
   assert.equal((await runtime.repository.getBudgetSnapshot('notificationReplies', clock.now())).used, 0);
 });
 
-test('notification daily-cap hold survives a D1 runtime restart and leaves joined discussions runnable', async () => {
+test('15 prior notification replies do not trigger a separate daily sublimit', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-19T20:15:00.000Z');
   const platform = createFakePlatform();
-  const options = { db, limits: limits(), clock, platform };
-  const firstRuntime = createD1HeartbeatRuntime(options);
+  const runtime = createD1HeartbeatRuntime({ db, limits: limits(), clock, platform });
 
   for (let index = 0; index < 15; index += 1) {
-    const reservation = await firstRuntime.repository.reserveUsage(
+    const reservation = await runtime.repository.reserveUsage(
       'notificationReplies', 1, `prior-notification-${index}`, clock.now()
     );
     assert.equal(reservation.ok, true);
-    await firstRuntime.repository.settleUsage(reservation.reservation.id, 1);
+    await runtime.repository.settleUsage(reservation.reservation.id, 1);
   }
 
-  const firstNotification = createJob({
-    id: 'persisted-cap-notification', idempotencyKey: 'persisted-cap-notification',
+  const notification = createJob({
+    id: 'notification-after-former-subcap', idempotencyKey: 'notification-after-former-subcap',
     priority: 3, reason: 'reply to a notification', kind: 'notification-reply',
     sourceId: 'notification-post-1',
-    payload: { text: 'A complete reply to the first notification.' },
+    payload: { text: 'A complete reply that remains within the combined daily allowance.' },
     createdAt: clock.now(), scheduledAt: clock.now()
   });
-  await firstRuntime.repository.saveJob(firstNotification);
+  await runtime.repository.saveJob(notification);
+  platform.readbacks.push(notification.id);
 
-  const first = await firstRuntime.run({ runId: 'persist-cap-first-run', leaseMs: 60000 });
-  assert.equal(first.job.reason, 'notification-reply-daily-limit');
-  assert.equal(first.job.state, 'deferred');
-
-  const savedState = await firstRuntime.repository.getHeartbeatState();
-  assert.equal(savedState.notificationReplyDailyLimitHold.snapshot.status, 'exhausted');
-  assert.equal(savedState.notificationReplyDailyLimitHold.snapshot.committed, 15);
-  assert.equal(savedState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
-
-  // Simulate a persisted notification hold written under the former 45/day
-  // shared cap. The new runtime must refresh its diagnostic snapshot to 55/day
-  // without releasing the still-exhausted 15/day notification sub-limit.
-  savedState.notificationReplyDailyLimitHold.sharedBudget = {
-    status: 'available',
-    parentStatus: 'available',
-    parentReason: null,
-    parentRetryAt: null,
-    committed: 35,
-    sharedLedgerCommitted: 15,
-    joinedDiscussionCommitted: 20,
-    dailyLimit: 45,
-    workingLimit: 45,
-    remaining: 10,
-    dayUtc: '2026-12-19'
-  };
-  await db.prepare(
-    'UPDATE rusty_runtime_records SET payload_json=? WHERE record_type=? AND record_id=?'
-  ).bind(JSON.stringify(savedState), 'heartbeat_state', 'singleton').run();
-
-  clock.advanceBy(30 * 60_000);
-  const communityWrites = [];
-  const restartedRuntime = createD1HeartbeatRuntime({
-    ...options,
-    communityActions: {
-      async submit(intent) {
-        communityWrites.push(intent.kind);
-        return { accepted: true, status: 201, remoteId: 'joined-thread-reply' };
-      },
-      async readback(intent, submission) {
-        const remoteId = submission?.remoteId ?? intent.id;
-        return {
-          available: true, authoritative: true, visible: true, verified: true, remoteId,
-          threadListed: true, renderedVerificationStatus: 'verified',
-          renderedBadgeEvidence: { source: 'test-rendered-public-post-page', commentId: remoteId, found: true, verified: true }
-        };
-      }
-    }
-  });
-  const waitingNotification = createJob({
-    id: 'persisted-cap-backlog-notification', idempotencyKey: 'persisted-cap-backlog-notification',
-    priority: 3, reason: 'reply to an older notification', kind: 'notification-reply',
-    sourceId: 'notification-post-2',
-    payload: { text: 'A complete reply to the next notification.' },
-    createdAt: clock.now(), scheduledAt: clock.now()
-  });
-  const joinedDiscussion = createJob({
-    id: 'persisted-cap-joined-discussion', idempotencyKey: 'persisted-cap-joined-discussion',
-    priority: 2, reason: 'join a relevant discussion', kind: 'thread-participation',
-    sourceId: 'joined-thread-1',
-    payload: { text: 'A specific reply that adds a useful point to this discussion.' },
-    createdAt: clock.now(), scheduledAt: clock.now()
-  });
-  await restartedRuntime.repository.saveJob(waitingNotification);
-  await restartedRuntime.repository.saveJob(joinedDiscussion);
-
-  const second = await restartedRuntime.run({ runId: 'persist-cap-after-restart', leaseMs: 60000 });
-  assert.equal(second.job.kind, 'thread-participation');
-  assert.equal(second.job.state, 'completed');
-  assert.equal(second.resourceBudgetDiagnostics, undefined,
-    'the notification hold is not the budget result for the joined-discussion action');
-  assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null,
-    'a persisted notification-only hold must not carry a stale combined-budget snapshot');
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.dailyLimit, 15);
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.workingLimit, 15);
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
-  assert.deepEqual(second.notificationReplyBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
-  const refreshedHold = await restartedRuntime.repository.getHeartbeatState();
-  assert.equal(refreshedHold.notificationReplyDailyLimitHold.sharedBudget, null);
-  assert.deepEqual(communityWrites, ['thread-participation']);
-  assert.equal((await restartedRuntime.repository.getJob(waitingNotification.id)).state, 'queued');
-  assert.equal((await restartedRuntime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.resetAt,
-    '2026-12-20T00:00:00.000Z');
-  assert.equal(platform.writes.length, 0);
+  const result = await runtime.run({ runId: 'notification-after-former-subcap-run', leaseMs: 60000 });
+  assert.equal(result.job.kind, 'notification-reply');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.notificationReplyBudgetDiagnostics, undefined);
+  assert.equal((await runtime.repository.getHeartbeatState()).notificationReplyDailyLimitHold, undefined);
+  const snapshot = await runtime.repository.getBudgetSnapshot('notificationReplies', clock.now());
+  assert.equal(snapshot.used, 16);
+  assert.equal(snapshot.dailyLimit, 50);
+  assert.equal(platform.writes.length, 1);
 });
 
 test('runtime composes the autonomous research cycle with persistent D1 research history', async () => {
@@ -3310,9 +3235,9 @@ test('an exhausted shared AI pool holds AI-dependent work without switching off 
   const runtimeLimits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -3397,9 +3322,9 @@ test('an exhausted verification budget holds verification-dependent work without
   const runtimeLimits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -3824,12 +3749,12 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   const report = await runtime.repository.getHeartbeatReport('heartbeat-report-joined-discussion-use');
   assert.equal(report.dailyActivity.joinedDiscussionComments.used, 0,
     'a reservation is not successful use until public readback confirms visibility');
-  assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 55);
-  assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 54);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 50);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 49);
   assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.used, 0);
-  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 55);
-  assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 54);
+  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 50);
+  assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 49);
   assert.equal(report.dailyActivity.combinedCommentReplies.heldOrInvisible, 1);
 });
 
@@ -4063,58 +3988,4 @@ test('heartbeat queue loads completed uncertain joined-discussion jobs for publi
   assert.equal((await runtime.repository.getJob(id)).state, 'completed');
   assert.equal((await runtime.repository.getPublicOutcome(id)).resolution.state, 'visible');
   assert.equal((await communityBudget.getCommunityActionReservation(communityReservationKey)).status, 'settled');
-});
-
-test('scheduled runtime reconciles its UTC original-post count from durable submitted post actions', async () => {
-  const db = createD1();
-  const now = '2026-12-23T22:15:00.000Z';
-  const seed = (id, state, startedAt) => {
-    const intent = JSON.stringify({ intent: { id, kind: 'post' }, jobId: 'job-' + id, attemptNumber: 1 });
-    const submission = JSON.stringify({ actionId: id, startedAt });
-    for (const [recordType, recordState, payload] of [
-      ['action_intent', 'prepared', intent],
-      ['action_submission', state, submission]
-    ]) {
-      db.database.prepare(
-        'INSERT INTO rusty_runtime_records (record_type, record_id, state, day_utc, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      ).run(recordType, id, recordState,
-        recordType === 'action_submission' ? startedAt.slice(0, 10) : null,
-        startedAt, startedAt, payload);
-    }
-  };
-  seed('durable-post-one', 'started', '2026-12-23T20:16:24.000Z');
-  seed('durable-post-two', 'readback-saved', '2026-12-23T21:16:30.000Z');
-
-  const runtime = createD1HeartbeatRuntime({
-    db,
-    limits: limits(),
-    clock: createFakeClock(now),
-    platform: createFakePlatform(),
-    notifications: {
-      async sync() {
-        return {
-          available: true, notificationsSeen: 0, replyJobsCreated: 0, pendingWork: [],
-          notificationInboxReadFailed: false, notificationInboxReadDeferredForBudget: false,
-          unreadNotificationCount: 0, notificationPagesRead: 0, notificationPagesRemaining: false,
-          postsAvailableInPage: 0, postsSelected: 0, postsRemainingInPage: false,
-          postsChecked: 0, commentsChecked: 0, pendingNotificationRecordsLoaded: 0,
-          pendingNotificationReplyJobs: 0, outstandingNotificationReplyJobs: 0,
-          maxPendingNotificationReplyJobs: 0, maxOutstandingNotificationReplyJobs: 15,
-          notificationReplyDraftBudget: 0, notificationReplyQueueChecked: true,
-          draftingPausedByBacklog: false
-        };
-      }
-    }
-  });
-
-  const result = await runtime.runScheduledStep({
-    runId: 'daily-post-count-reconciliation',
-    scheduledTime: Date.parse(now)
-  });
-  const state = await runtime.repository.getHeartbeatState();
-  const report = await runtime.repository.getHeartbeatReport(result.logicalHeartbeatId);
-  assert.equal(result.ran, true);
-  assert.ok(state.postCountByUtcDate['2026-12-23'] >= 2);
-  assert.equal(report.dailyActivity.originalPosts.status, 'available');
-  assert.equal(report.dailyActivity.originalPosts.used, state.postCountByUtcDate['2026-12-23']);
 });

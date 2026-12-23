@@ -1194,21 +1194,19 @@ export function createD1HeartbeatRuntime({
         };
       };
       const utcDay = finishedAt.slice(0, 10);
-      const postCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDay];
-      const postCount = postCountStatus?.count;
-      const postCountAvailable = postCountStatus?.status === 'available' &&
-        Number.isSafeInteger(postCount) && postCount >= 0;
+      const postCountUnavailable = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDay] === 'unavailable';
+      const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
       const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
       const dailyActivity = {
-        originalPosts: postCountAvailable
-          ? { used: postCount, limit: 5, status: 'available' }
-          : { used: null, limit: 5, remaining: null, status: 'unavailable' },
-        communityComments: activityCounter(resources.ordinaryComments, 55),
-        joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
-        notificationReplies: activityCounter(resources.notificationReplies, 15),
+        originalPosts: postCountUnavailable
+          ? { used: null, limit: 5, remaining: null, status: 'unavailable' }
+          : { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
+        communityComments: activityCounter(resources.ordinaryComments, 50),
+        joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 50, { settledIsVisible: true }),
+        notificationReplies: activityCounter(resources.notificationReplies, 50),
         combinedCommentReplies: (() => {
-          const shared = activityCounter(resources.commentReplyAttempts, 55);
-          const joined = activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
+          const shared = activityCounter(resources.commentReplyAttempts, 50);
+          const joined = activityCounter(joinedDiscussionSnapshot, 50, { settledIsVisible: true });
           if (!shared || !joined) return null;
           const committed = shared.committed + joined.committed;
           return {

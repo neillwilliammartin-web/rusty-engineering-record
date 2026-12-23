@@ -30,7 +30,7 @@ export function canAttemptCommentAction(state, heartbeatId, kind) {
   return commentActionsUsed(state, heartbeatId) < MAX_COMMENT_ACTIONS_PER_HEARTBEAT;
 }
 
-export function recordCommentActionAttempt(state, heartbeatId, kind) {
+export function recordCommentActionAttempt(state, heartbeatId, kind, at = null) {
   if (!state || typeof state !== 'object') throw new TypeError('heartbeat state is required');
   if (!COMMENT_ACTION_KINDS.has(kind)) return commentActionsUsed(state, heartbeatId);
   if (typeof heartbeatId !== 'string' || !heartbeatId) throw new TypeError('heartbeatId is required');
@@ -46,6 +46,15 @@ export function recordCommentActionAttempt(state, heartbeatId, kind) {
     state.commentActionsByHeartbeat = {
       heartbeatId,
       count: Math.min(MAX_COMMENT_ACTIONS_PER_HEARTBEAT - notificationCount, communityCount + 1)
+    };
+  }
+  const atMs = typeof at === 'string' ? Date.parse(at) : Number.NaN;
+  if (Number.isFinite(atMs)) {
+    const timestamp = new Date(atMs).toISOString();
+    state.lastCommentLane = {
+      dayUtc: timestamp.slice(0, 10),
+      lane: kind === 'notification-reply' ? 'notification' : 'discussion',
+      at: timestamp
     };
   }
   return commentActionsUsed(state, heartbeatId);

@@ -505,7 +505,8 @@ test('shared public action selector preserves notification fairness and cross-la
     jobs: [agedNotification, thread],
     nowMs: now,
     isRunnableNow: eligible,
-    isReadbackRecoveryJob: noRecovery
+    isReadbackRecoveryJob: noRecovery,
+    lastServedLane: 'discussion'
   }).id, 'aged-notification');
 
   assert.equal(engine.selectRunnablePublicActionJob({
@@ -514,6 +515,25 @@ test('shared public action selector preserves notification fairness and cross-la
     isRunnableNow: eligible,
     isReadbackRecoveryJob: noRecovery
   }).id, 'ordinary-comment');
+});
+
+test('shared public action selector alternates notification and discussion lanes', () => {
+  const now = Date.parse('2026-12-23T12:00:00.000Z');
+  const notification = job('alternate-notification', 'notification-reply', 2, '2026-12-23T11:45:00.000Z');
+  const discussion = job('alternate-discussion', 'ordinary-comment', 2, '2026-12-23T11:45:00.000Z');
+  const eligible = () => true;
+  const noRecovery = () => false;
+
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [notification, discussion], nowMs: now,
+    isRunnableNow: eligible, isReadbackRecoveryJob: noRecovery,
+    lastServedLane: 'discussion'
+  }).id, notification.id);
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [notification, discussion], nowMs: now,
+    isRunnableNow: eligible, isReadbackRecoveryJob: noRecovery,
+    lastServedLane: 'notification'
+  }).id, discussion.id);
 });
 
 test('shared public action selector keeps fresh work ahead of readback recovery and excludes thread recovery', () => {
@@ -1758,6 +1778,42 @@ test('saves the action intent before attempting a resource reservation', async (
   assert.equal(reserved.size, 1);
 });
 
+test('an unavailable durable post count blocks posts but does not block when readback becomes available', async () => {
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-count-recovered'] });
+  const post = job('post-count-recovered', 'post', 1, now, now);
+  await h.storage.saveJob(post);
+  h.heartbeatState.postCountReadbackStatusByUtcDate = { '2026-12-07': 'unavailable' };
+
+  const blocked = await engine.runHeartbeat({
+    runId: 'post-count-unavailable',
+    logicalHeartbeatId: 'post-count-unavailable-hb',
+    leaseMs: 60_000,
+    jobs: [post],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+  assert.equal(blocked.status, 'idle');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal((await h.storage.getJob(post.id)).state, 'queued');
+  assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-07'], undefined);
+
+  h.clock.set('2026-12-07T09:45:00.000Z');
+  h.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-07'] = 'available';
+  h.heartbeatState.postCountByUtcDate = { '2026-12-07': 2 };
+  const resumed = await engine.runHeartbeat({
+    runId: 'post-count-available',
+    logicalHeartbeatId: 'post-count-available-hb',
+    leaseMs: 60_000,
+    jobs: [await h.storage.getJob(post.id)],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 2
+  }, h.ports);
+  assert.equal(resumed.job.state, 'completed');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 3);
+});
+
 test('post heartbeat automatically publishes its saved, self-checked draft without owner approval', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
@@ -1771,8 +1827,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftQaFeedback: { errors: ['editorial-score-below-threshold'] } }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 55 }
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const draftHistoryLimits = [];
@@ -1877,9 +1933,9 @@ test('post heartbeat holds a legacy saved AI draft below the current editorial g
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const selected = await reserveIdeaForPost(ideaRepository, ideaCards, {
@@ -1949,9 +2005,9 @@ test('post heartbeat holds safely when no fresh theme-matched idea exists', asyn
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 },
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 },
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const result = await engine.runHeartbeat({
@@ -1982,9 +2038,9 @@ test('failed idea learning storage never repeats an already visible public post'
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 },
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 },
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const selected = await reserveIdeaForPost(ideaRepository, ideaCards, { theme: slot.name, postSlotKey: slot.key, selectedAt: now });
@@ -2210,8 +2266,8 @@ test('scheduled post is held rather than publishing a deterministic draft when t
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 55 }
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const result = await engine.runHeartbeat({ runId: 'run-post-no-ai-writer', leaseMs: 60_000, jobs: [post], heartbeatState: h.heartbeatState, utcDateCount: 0 },
@@ -2288,44 +2344,10 @@ test('notification replies cannot exceed the shared three-comment heartbeat cap'
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
-test('notification daily action exhaustion is identified as Rusty internal budget, not Cloudflare quota', async () => {
+test('the combined 50-per-day comment ceiling is identified as Rusty internal policy', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now });
-  for (let index = 0; index < 15; index += 1) {
-    const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
-    assert.equal(reservation.ok, true);
-    settleUsage(h.ledger, reservation.reservation.id, 1);
-  }
-
-  const notification = job('notification-at-daily-cap', 'notification-reply', 3, now);
-  const result = await engine.runHeartbeat({
-    runId: 'notification-daily-cap-diagnostics',
-    logicalHeartbeatId: 'notification-daily-cap-heartbeat',
-    leaseMs: 60_000,
-    jobs: [notification],
-    heartbeatState: h.heartbeatState
-  }, h.ports);
-
-  assert.equal(result.job.reason, 'notification-reply-daily-limit');
-  assert.equal(result.job.state, 'deferred');
-  assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
-  assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
-  assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
-  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
-  assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 15);
-  assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 40);
-  assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
-  assert.equal(h.platform.writes.length, 0);
-});
-
-test('shared 55-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
-  const now = '2026-12-19T20:15:00.000Z';
-  const h = createHarness({ now });
-  for (let index = 0; index < 55; index += 1) {
+  for (let index = 0; index < 50; index += 1) {
     const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'prior-ordinary-' + index, now);
     assert.equal(reservation.ok, true);
     settleUsage(h.ledger, reservation.reservation.id, 1);
@@ -2349,151 +2371,74 @@ test('shared 55-per-day exhaustion is identified as Rusty internal policy with i
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
   assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
   assert.equal(result.resourceBudgetDiagnostics.actionBudget, null);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 50);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('an exhausted notification daily cap is remembered and cannot starve joined discussions', async () => {
+test('15 prior notification replies do not trigger a sub-cap and fair lane rotation still permits replies', async () => {
   const now = '2026-12-19T20:15:00.000Z';
-  const h = createHarness({ now });
+  const h = createHarness({ now, visibleIds: ['notification-after-15'] });
   for (let index = 0; index < 15; index += 1) {
     const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
     assert.equal(reservation.ok, true);
     settleUsage(h.ledger, reservation.reservation.id, 1);
   }
-  h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
-
-  const firstNotification = createJob({
-    id: 'first-notification-at-cap', idempotencyKey: 'first-notification-at-cap',
-    priority: 3, reason: 'reply to an older notification', kind: 'notification-reply',
-    sourceId: 'post-notification-1', createdAt: now, scheduledAt: now,
-    payload: { text: 'A complete reply to the first notification.' }
-  });
-  const first = await engine.runHeartbeat({
-    runId: 'first-notification-cap-detection',
-    logicalHeartbeatId: 'first-notification-cap-detection-hb',
-    leaseMs: 60_000,
-    jobs: [firstNotification],
-    heartbeatState: h.heartbeatState
-  }, h.ports);
-
-  assert.equal(first.job.reason, 'notification-reply-daily-limit');
-  assert.equal(first.job.state, 'deferred');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'exhausted');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
-
-  h.clock.set('2026-12-19T20:45:00.000Z');
-  h.storage.getCommunityActionReservation = async () => null;
-  h.storage.reserveCommunityAction = async ({ idempotencyKey, actionType }) => ({
-    ok: true, reservation: { idempotencyKey, actionType, status: 'reserved' }
-  });
-  h.storage.settleCommunityAction = async () => true;
-  h.storage.markCommunityActionUncertain = async () => true;
-  h.storage.releaseCommunityAction = async () => true;
-  h.storage.saveResearchRecord = async () => true;
-  const communityWrites = [];
-  h.ports.communityActions = {
-    async submit(intent) {
-      communityWrites.push(intent);
-      return {
-        accepted: true, status: 201, actionId: intent.id, remoteId: 'remote-thread-1',
-        submittedAt: h.clock.now(), verificationRequired: true,
-        verificationStatus: 'verified', verified: true
-      };
-    },
-    async readback() {
-      return {
-        available: true, authoritative: true, visible: true, verified: true,
-        verificationStatus: 'verified', remoteId: 'remote-thread-1',
-        threadListed: true,
-        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
-        renderedVerificationStatus: 'verified',
-        renderedBadgeEvidence: {
-          source: 'public-post-page-html', commentId: 'remote-thread-1',
-          found: true, verified: true
-        }
-      };
-    }
+  h.heartbeatState.lastCommentLane = {
+    dayUtc: '2026-12-19', lane: 'discussion', at: '2026-12-19T20:00:00.000Z'
   };
+  const notification = job('notification-after-15', 'notification-reply', 3, now);
+  const discussion = job('discussion-after-15', 'ordinary-comment', 3, now);
 
-  const waitingNotification = createJob({
-    id: 'second-aged-notification', idempotencyKey: 'second-aged-notification',
-    priority: 3, reason: 'reply to another older notification', kind: 'notification-reply',
-    sourceId: 'post-notification-2', createdAt: '2026-12-19T19:00:00.000Z',
-    scheduledAt: '2026-12-19T19:00:00.000Z',
-    payload: { text: 'A complete reply to the second notification.' }
-  });
-  const thread = createJob({
-    id: 'queued-joined-discussion', idempotencyKey: 'queued-joined-discussion',
-    priority: 2, reason: 'join a relevant discussion', kind: 'thread-participation',
-    sourceId: 'thread-1', createdAt: '2026-12-19T19:00:00.000Z',
-    scheduledAt: '2026-12-19T19:00:00.000Z',
-    payload: {
-      threadId: 'thread-1',
-      commentText: 'A specific reply that adds a useful point to this discussion.',
-      aiWriting: createAiWritingProof({
-        model: '@cf/google/gemma-4-26b-it', neurons: 12,
-        reservationId: 'thread-ai-reservation', usageVerified: true
-      }),
-      threadTitle: 'A useful discussion',
-      threadAuthorId: 'author-1',
-      threadAuthorName: 'Author One',
-      threadUrl: 'https://www.moltbook.com/post/thread-1',
-      joinedAt: h.clock.now(),
-      submolt: 'general',
-      budgetClass: 'ordinary-comment',
-      relevanceScore: 5
-    }
-  });
-  const second = await engine.runHeartbeat({
-    runId: 'second-notification-cap-heartbeat',
-    logicalHeartbeatId: 'second-notification-cap-heartbeat-id',
+  const result = await engine.runHeartbeat({
+    runId: 'notification-after-old-subcap',
+    logicalHeartbeatId: 'notification-after-old-subcap-hb',
     leaseMs: 60_000,
-    jobs: [waitingNotification, thread],
+    jobs: [notification, discussion],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(communityWrites.length, 1);
-  assert.equal(communityWrites[0].kind, 'thread-participation');
-  assert.equal(second.job.kind, 'thread-participation');
-  assert.equal(second.job.state, 'completed');
-  assert.equal(waitingNotification.state, 'queued', 'the capped notification stays queued for the next UTC day');
-  assert.equal(second.resourceBudgetDiagnostics, undefined,
-    'a notification-reply cap must not be attached to the unrelated joined-discussion action');
-  assert.equal(second.notificationReplyBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionKind, 'notification-reply');
-  assert.equal(second.notificationReplyBudgetDiagnostics.reservationBucket, 'notificationReplies');
-  assert.deepEqual(second.notificationReplyBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null);
-  assert.equal(second.notificationReplyBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
-
-  h.clock.set('2026-12-20T00:15:00.000Z');
-  const afterMidnight = createJob({
-    id: 'notification-after-midnight', idempotencyKey: 'notification-after-midnight',
-    priority: 3, reason: 'reply after daily cap reset', kind: 'notification-reply',
-    sourceId: 'post-notification-next-day', createdAt: '2026-12-20T00:15:00.000Z',
-    scheduledAt: '2026-12-20T00:15:00.000Z',
-    payload: { text: 'A reply after the UTC daily budget reset.' }
-  });
-  h.platform.readbacks.push('notification-after-midnight');
-  const third = await engine.runHeartbeat({
-    runId: 'notification-cap-after-midnight-reset',
-    logicalHeartbeatId: 'notification-cap-after-midnight-reset-hb',
-    leaseMs: 60_000,
-    jobs: [afterMidnight],
-    heartbeatState: h.heartbeatState
-  }, h.ports);
+  assert.equal(result.job.kind, 'notification-reply');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.resourceBudgetDiagnostics, undefined);
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
-  assert.equal(third.notificationReplyBudgetDiagnostics, undefined);
-  assert.equal(third.job.state, 'completed');
-  assert.equal(third.publicWrites, 1);
+  assert.equal(h.platform.writes.length, 1);
+});
+
+test('combined comment pacing defers early excess and releases it as the UTC-day allowance grows', async () => {
+  const now = '2026-12-19T12:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['paced-comment'] });
+  for (let index = 0; index < 30; index += 1) {
+    const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'early-comment-' + index, now);
+    assert.equal(reservation.ok, true);
+    settleUsage(h.ledger, reservation.reservation.id, 1);
+  }
+  const waiting = job('paced-comment', 'ordinary-comment', 2, now);
+  const first = await engine.runHeartbeat({
+    runId: 'paced-comment-noon',
+    logicalHeartbeatId: 'paced-comment-noon-hb',
+    leaseMs: 60_000,
+    jobs: [waiting],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(first.status, 'idle');
+  assert.equal((await h.storage.getJob(waiting.id)).reason, 'comment-daily-pacing');
+  assert.equal((await h.storage.getJob(waiting.id)).nextAttemptAt, '2026-12-19T14:45:00.000Z');
+  assert.equal(h.platform.writes.length, 0);
+
+  h.clock.set('2026-12-19T18:00:00.000Z');
+  const second = await engine.runHeartbeat({
+    runId: 'paced-comment-evening',
+    logicalHeartbeatId: 'paced-comment-evening-hb',
+    leaseMs: 60_000,
+    jobs: [await h.storage.getJob(waiting.id)],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(second.job.state, 'completed');
+  assert.equal(h.platform.writes.length, 1);
 });
 
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
@@ -3065,8 +3010,8 @@ test('daily AI quota exhaustion defers post drafting to midnight without spendin
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 55 }
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -3117,8 +3062,8 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 55 }
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -3178,8 +3123,8 @@ test('scheduled post prompt selects the three newest approved writing examples',
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits: createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 55 }
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   }) });
   const publicEvidence = (id, verificationStatus = 'verified') => ({
     available: true,
@@ -3325,8 +3270,8 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
     payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 55 }
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -3508,9 +3453,9 @@ test('scheduled post quality allows one bounded repair across the AI writer and 
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
 
   async function runPost(job, generated) {
@@ -3660,9 +3605,9 @@ test('a due deferred post can be retried and deferred again without an invalid s
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 4_058, emergencyReserve: 5_942 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -3715,9 +3660,9 @@ test('technical empty AI post response is persisted and deferred without editori
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -4566,9 +4511,9 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     const limits = createLimitTable({
       aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
       aiCalls: { dailyLimit: null },
-      ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-      notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-      commentReplyAttempts: { dailyLimit: 55 }
+      ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+      notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+      commentReplyAttempts: { dailyLimit: 50 }
     });
     const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
     const records = [];
@@ -4656,9 +4601,9 @@ test('a new Gemma 4 recovery version allows one extra no-draft output-limit atte
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
@@ -4718,7 +4663,7 @@ test('a new Gemma 4 recovery version allows one extra no-draft output-limit atte
   assert.equal(h.storage.intents.length, 0);
 });
  
-test('same-day held scheduled-post recovery fails closed when a draft, public intent or two prior recoveries exist', async () => {
+test('same-day held scheduled-post recovery fails closed when a draft, public intent or 48 prior recoveries exist', async () => {
   const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
   const now = '2026-12-16T09:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
@@ -4737,7 +4682,7 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
   });
   const withIntent = makeHeld('held-post-with-intent', {});
   const withDraft = makeHeld('held-post-with-draft', { postDraftId: 'saved-draft-123' });
-  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 2, postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION });
+  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 48, postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION });
   const h = createHarness({ now });
   h.storage.intents.push(createPublicActionIntent({
     id: withIntent.id,
@@ -4874,9 +4819,9 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   let draftCalls = 0;
@@ -4903,8 +4848,11 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the recovered slot completes after public readback');
 });
 
-test('same-day scheduled-post recovery expires a missed slot after the six-hour window', async () => {
+test('same-day editorially rejected post remains recoverable beyond the former six-hour window', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
   const now = '2026-12-16T15:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
   const held = createJob({
@@ -4912,29 +4860,71 @@ test('same-day scheduled-post recovery expires a missed slot after the six-hour 
     idempotencyKey: 'post-slot:' + slot.key,
     priority: 1,
     state: 'held',
-    reason: 'ai-post-ai-response-output-limited',
+    reason: 'ai-post-writing-quality-rejected',
     nextAttemptAt: '2026-12-16T09:45:00.000Z',
     kind: 'post',
     sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 1, postSlotRecoveryAttemptCount: 0 },
+    payload: {
+      postSlotName: slot.name, postSlotKey: slot.key,
+      postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0,
+      postSlotRecoveryAttemptCount: 0,
+      postDraftQaFeedback: { errors: ['editorial-score-below-threshold'] }
+    },
     scheduledAt: slot.scheduledAtUtc,
     createdAt: slot.scheduledAtUtc
   });
   const h = createHarness({ now });
   h.storage.listHeldJobs = async () => [held];
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
   let draftCalls = 0;
-  const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'A harmless post.' }; } };
-  await engine.runHeartbeat({
-    runId: 'same-day-post-recovery-window-expired',
+  const writing = { async draftPost() {
+    draftCalls += 1;
+    return {
+      accepted: false,
+      reason: 'writing-quality-rejected',
+      repairAttempts: 1,
+      draftDiagnostics: { reasons: ['editorial-score-below-threshold'] },
+      responseDiagnostics: {
+        failureClass: 'content-candidate',
+        responseShape: 'text',
+        completionState: 'complete',
+        textCharacters: 120
+      }
+    };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-day-post-recovery-beyond-six-hours',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
+    scheduledPostRecoveryJobs: [held],
     utcDateCount: 0
-  }, { ...h.ports, writing });
+  }, {
+    ...h.ports,
+    ideaRepository,
+    ideaCards,
+    writing,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
 
-  assert.equal(draftCalls, 0, 'an expired slot must never be published late');
-  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'held' && job.reason === 'scheduled-post-slot-expired'), true);
-  assert.equal(h.platform.writes.length, 0);
+  assert.equal(draftCalls, 1, 'the slot receives a fresh Gemma draft after the former six-hour cutoff');
+  assert.equal(result.job.id, held.id);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'ai-post-writing-quality-rejected');
+  assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1);
+  assert.notEqual(result.job.reason, 'scheduled-post-slot-expired');
+  assert.equal(h.platform.writes.length, 0, 'the failed quality gate never reaches the public writer');
   assert.equal(h.storage.intents.length, 0);
 });
 
@@ -4974,8 +4964,8 @@ test('previous-day editorial rejection gets one fresh draft within the daily pos
   await Promise.all([quality, provider, over24Hours].map(item => h.ports.storage.saveJob(item)));
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
-    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 55 }
+    aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   let draftCalls = 0;
@@ -5060,9 +5050,9 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits: createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_766, emergencyReserve: 3_234 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   }) });
   const records = [];
   let postDraftCalls = 0;
@@ -5121,7 +5111,7 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   assert.equal(h.platform.writes.some(action => action.id === post.id), false);
 });
 
-test('parent comment-reply temporary hold stays separate from the notification-only sublimit', async () => {
+test('parent comment-reply temporary hold remains separate from the shared daily cap', async () => {
   const { setTemporaryBudgetHold } = await import('../../src/domain/resource-ledger.js');
   const now = '2026-12-19T20:15:00.000Z';
   const retryAt = '2026-12-19T20:30:00.000Z';
@@ -5131,18 +5121,18 @@ test('parent comment-reply temporary hold stays separate from the notification-o
     ? {
       status: 'temporarily-held', reason: 'parent-storage-contention', retryAt,
       used: 0, pending: 0, uncertain: 0, committed: 0,
-      dailyLimit: 55, workingLimit: 55, remaining: 55
+      dailyLimit: 50, workingLimit: 50, remaining: 50
     }
     : {
       status: 'available', used: 0, pending: 0, uncertain: 0, committed: 0,
-      dailyLimit: 15, workingLimit: 15, remaining: 15
+      dailyLimit: 50, workingLimit: 50, remaining: 50
     };
   h.ports.storage.getCommunityActionBudgetSnapshot = async () => ({
     status: 'available', available: true,
     buckets: {
       ordinary_comment: {
         used: 0, pending: 0, uncertain: 0, committed: 0,
-        dailyLimit: 45, workingLimit: 45, remaining: 45
+        dailyLimit: 50, workingLimit: 50, remaining: 50
       }
     }
   });
@@ -5209,10 +5199,10 @@ test('a shared comment budget snapshot is not attached to an unrelated original-
     actionBudget: null,
     sharedBudget: {
       status: 'exhausted',
-      committed: 55,
-      sharedLedgerCommitted: 35,
+      committed: 50,
+      sharedLedgerCommitted: 30,
       joinedDiscussionCommitted: 20,
-      dailyLimit: 55,
+      dailyLimit: 50,
       remaining: 0
     }
   };
@@ -5765,117 +5755,4 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
   assert.equal(h.heartbeatState.activeRun, null, 'the safe hold releases the lease rather than stranding the next natural heartbeat');
   assert.equal(h.heartbeatState.lastRun?.status, 'partial');
   assert.equal(h.heartbeatState.lastRun?.reason, 'workflow-research-phase-not-checkpointed');
-});
-
-test('an unavailable submitted-post count blocks original posts but leaves ordinary comments runnable', async () => {
-  const now = '2026-12-23T22:15:00.000Z';
-  const h = createHarness({ now });
-  h.storage.getSubmittedPostAttemptCountForUtcDate = async () => {
-    throw new Error('temporary D1 readback failure');
-  };
-  const post = job('unknown-count-post', 'post', 1, now, now);
-  const comment = job('known-count-comment', 'ordinary-comment', 2, now, now);
-  h.platform.readbacks.push(comment.id);
-
-  const result = await engine.runHeartbeat({
-    runId: 'unknown-daily-post-count',
-    logicalHeartbeatId: 'unknown-daily-post-count',
-    scheduledTime: Date.parse(now),
-    leaseMs: 60_000,
-    jobs: [post, comment],
-    heartbeatState: h.heartbeatState,
-    isContinuation: true,
-    profileCheckSummary: { available: true }
-  }, h.ports);
-
-  assert.equal(result.publicWrites, 1);
-  assert.deepEqual(h.platform.writes.map(write => write.kind), ['ordinary-comment']);
-  assert.equal(post.state, 'queued');
-  assert.equal(h.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-23'].status, 'unavailable');
-});
-
-test('daily submitted-post reconciliation never lowers a persisted count and propagates D1 exhaustion', async () => {
-  const now = '2026-12-23T22:15:00.000Z';
-  const heartbeatState = { postCountByUtcDate: { '2026-12-23': 4 } };
-  const readback = await engine.reconcileDailyPostCountReadback({
-    heartbeatState,
-    storage: {
-      async getSubmittedPostAttemptCountForUtcDate() {
-        return { status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0 };
-      }
-    },
-    at: now,
-    heartbeatId: 'post-count-max-merge'
-  });
-  assert.equal(readback.count, 4);
-  assert.equal(heartbeatState.postCountByUtcDate['2026-12-23'], 4);
-
-  const exhausted = Object.assign(
-    new Error("Your account has exceeded D1's free tier daily row read limit."),
-    { code: 7500 }
-  );
-  await assert.rejects(() => engine.reconcileDailyPostCountReadback({
-    heartbeatState: {},
-    storage: { async getSubmittedPostAttemptCountForUtcDate() { throw exhausted; } },
-    at: now,
-    heartbeatId: 'post-count-d1-exhausted'
-  }), error => error === exhausted);
-});
-
-test('daily post-count aggregate also covers the following UTC date for a midnight-crossing Workflow', async () => {
-  const heartbeatState = {};
-  const status = await engine.reconcileDailyPostCountReadback({
-    heartbeatState,
-    storage: {
-      async getSubmittedPostAttemptCountForUtcDate() {
-        return {
-          status: 'available',
-          count: 3,
-          submittedCount: 3,
-          invalidStartedAtCount: 0,
-          nextUtcDate: '2026-12-24',
-          nextUtcDateCount: 1
-        };
-      }
-    },
-    at: '2026-12-23T23:45:00.000Z',
-    heartbeatId: 'midnight-crossing-heartbeat'
-  });
-  assert.equal(status.count, 3);
-  assert.equal(heartbeatState.postCountByUtcDate['2026-12-23'], 3);
-  assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 1);
-  assert.equal(heartbeatState.postCountReadbackStatusByUtcDate['2026-12-24'].status, 'available');
-});
-
-test('daily post-count reconciliation reuses next-day coverage when one heartbeat crosses UTC midnight', async () => {
-  const heartbeatState = {
-    postCountByUtcDate: { '2026-12-23': 2, '2026-12-24': 1 },
-    postCountReadbackStatusByUtcDate: {
-      '2026-12-23': {
-        status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0,
-        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'midnight-crossing-heartbeat',
-        nextUtcDate: '2026-12-24'
-      },
-      '2026-12-24': {
-        status: 'available', count: 1, submittedCount: 1, invalidStartedAtCount: 0,
-        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'midnight-crossing-heartbeat',
-        nextUtcDate: null
-      }
-    }
-  };
-  let reads = 0;
-  const status = await engine.reconcileDailyPostCountReadback({
-    heartbeatState,
-    storage: {
-      async getSubmittedPostAttemptCountForUtcDate() {
-        reads += 1;
-        throw new Error('the adjacent-day snapshot is already covered by this heartbeat');
-      }
-    },
-    at: '2026-12-24T00:15:00.000Z',
-    heartbeatId: 'midnight-crossing-heartbeat'
-  });
-  assert.equal(reads, 0);
-  assert.equal(status.count, 1);
-  assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 1);
 });

@@ -63,9 +63,6 @@ function createHeartbeatReportRepository() {
       return { saved: true, report: structuredClone(report) };
     },
     async getHeartbeatState() { return null; },
-    async getSubmittedPostAttemptCountForUtcDate() {
-      return { status: 'available', count: 0, submittedCount: 0, invalidStartedAtCount: 0 };
-    },
     async getBudgetSnapshots() { return {}; },
     async getAiUsageReport() { return null; },
     async getCommunityActionBudgetSnapshot() { return null; }
@@ -988,16 +985,16 @@ test('continues protected research while the post queue has more work without ad
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
   assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
   assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
-  assert.equal(events.includes('reply-acknowledgement-selection'), false);
-  assert.equal(events.includes('reply-selection'), false);
-  assert.equal(events.includes('reply-draft'), false);
+  assert.equal(events.includes('reply-acknowledgement-selection'), true);
+  assert.equal(events.includes('reply-selection'), true);
+  assert.equal(events.includes('reply-draft'), true);
   assert.equal(outcome.notificationPageCursorStatus, 'held');
   assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
   assert.equal(events.includes('inbox-page-cursor-commit'), false);
   assert.ok(events.indexOf('research-selection') < events.indexOf('post-scan-cursor-commit'));
-  assert.equal(outcome.notificationLaneDeferredReason, 'notification-post-more-pending');
+  assert.equal(outcome.notificationLaneDeferredReason, null);
   assert.deepEqual(outcome.notificationDeferredWorkUnits, []);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
@@ -1481,13 +1478,14 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
   };
 }
 
-test('Workflow heartbeat report preserves durable public-action counters and actual completion time', async () => {
+test('Workflow heartbeat report preserves durable counters and separates completion from report-update time', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const runId = 'rusty-online-20261221201500000';
   const slot = '2026-12-21T20:15:00.000Z';
   const publicWriteAt = '2026-12-21T20:15:10.000Z';
   const actualWorkflowFinish = '2026-12-21T20:15:12.000Z';
+  const reportUpdatedAt = '2026-12-21T20:16:30.000Z';
   const state = {
     activeRun: {
       runId,
@@ -1520,7 +1518,9 @@ test('Workflow heartbeat report preserves durable public-action counters and act
   runtime.repository.updateJob = async () => true;
   const factory = (_env, options) => {
     const instance = runtime.factory(_env, options);
-    instance.ports.clock = { now: () => actualWorkflowFinish };
+    instance.ports.clock = {
+      now: () => state.lastRun?.finishedAt ? reportUpdatedAt : actualWorkflowFinish
+    };
     instance.ports.storage = {
       async beginPublicActionSubmission() { return { status: 'started' }; },
       async savePublicActionSubmissionReceipt() { return true; },
@@ -1634,8 +1634,10 @@ test('Workflow heartbeat report preserves durable public-action counters and act
 
   const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(state.lastRun.finishedAt, actualWorkflowFinish);
-  assert.equal(reportEvent.at, actualWorkflowFinish);
-  assert.equal(runtime.repository.reports[0].finishedAt, actualWorkflowFinish);
+  assert.equal(reportEvent.at, slot,
+    'the logical heartbeat event retains its scheduled-slot timestamp for idempotency');
+  assert.equal(runtime.repository.reports[0].updatedAt, reportUpdatedAt);
+  assert.equal(runtime.repository.reports[0].finishedAt, reportUpdatedAt);
   assert.equal(state.postCountByUtcDate['2026-12-21'], 1,
     'the durable post submission must survive heartbeat finalization');
   assert.equal(state.lastPostAttemptAt, publicWriteAt);
@@ -1735,33 +1737,4 @@ test('a public-action readback lease outage does not starve independent research
     'readback evidence must be folded into the existing report write, not a second D1 event write');
   assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks.length, 1);
   assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks[0].actionId, 'held-thread-action');
-});
-
-test('Workflow heartbeat report reads the durable original-post count once when no public action is due', async () => {
-  const { factory, repository } = runtimeFactoryCalls();
-  let reads = 0;
-  repository.getSubmittedPostAttemptCountForUtcDate = async utcDate => {
-    reads += 1;
-    assert.equal(utcDate, '2026-12-23');
-    return { status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0 };
-  };
-  const heartbeat = 'rusty-online-20261223221500000';
-  await runResearchWorkflowInstance({
-    event: {
-      payload: {
-        heartbeatId: heartbeat,
-        scheduledAt: '2026-12-23T22:15:00.000Z',
-        workProfile: 'a',
-        budgetSnapshot: budgetSnapshot('workflow-post-count-no-action', 'a')
-      }
-    },
-    step: durableStepStore(),
-    env: {},
-    runtimeFactory: factory
-  });
-
-  assert.equal(reads, 1);
-  assert.equal(repository.reports.length, 1);
-  assert.equal(repository.reports[0].dailyActivity.originalPosts.used, 2);
-  assert.equal(repository.reports[0].dailyActivity.originalPosts.status, 'available');
 });

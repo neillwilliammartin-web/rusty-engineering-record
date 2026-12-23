@@ -55,12 +55,12 @@ function normalizeDailyActivity(value, updatedAt) {
   const normalize = (item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
     const limit = Number(item.limit ?? item.dailyLimit);
-    if (item.status === 'unavailable') {
-      if (!Number.isFinite(limit) || limit <= 0) return null;
-      return { status: 'unavailable', used: null, limit: Math.floor(limit), remaining: null };
+    if (!Number.isFinite(limit) || limit <= 0) return null;
+    if (item.status === 'unavailable' || item.used === null || item.committed === null) {
+      return { used: null, limit: Math.floor(limit), remaining: null, status: 'unavailable' };
     }
     const used = Number(item.used ?? item.committed);
-    if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return null;
+    if (!Number.isFinite(used) || used < 0) return null;
     const wholeUsed = Math.floor(used);
     const wholeLimit = Math.floor(limit);
     const remainingValue = item.remaining;
@@ -77,7 +77,6 @@ function normalizeDailyActivity(value, updatedAt) {
     const heldOrInvisible = heldOrInvisibleValue !== undefined && heldOrInvisibleValue !== null &&
       Number.isFinite(Number(heldOrInvisibleValue)) ? Math.max(0, Math.floor(Number(heldOrInvisibleValue))) : 0;
     return {
-      ...(item.status === 'available' ? { status: 'available' } : {}),
       used: wholeUsed,
       limit: wholeLimit,
       remaining,
@@ -154,10 +153,8 @@ function dailyActivityLines(report) {
     lines.push(`The shared daily ceiling of ${activity.combinedCommentReplies.limit} comment/reply actions across ordinary comments, joined discussions and notification replies has been reached.`);
   }
   for (const [label, item] of entries) {
-    if (item.status === 'unavailable') {
-      lines.push(label === 'Original post slots'
-        ? '- Original posts: NOT AVAILABLE (submitted-post count readback could not be verified).'
-        : '- ' + label + ': NOT AVAILABLE.');
+    if (item.status === 'unavailable' || item.used === null) {
+      lines.push(`- ${label}: NOT AVAILABLE; the durable daily count could not be read safely.`);
       continue;
     }
     if (item.publiclyVisible !== undefined || item.unverified > 0 || item.heldOrInvisible > 0) {
@@ -917,6 +914,25 @@ export function buildHeartbeatReport({
   } : null;
   const activitySnapshot = normalizeDailyActivity(dailyActivity, updated);
   const dailyCommentCapacity = summarizeDailyCommentCapacity(activitySnapshot);
+  const dailyPostCountUnavailable = activitySnapshot?.originalPosts?.status === 'unavailable' ||
+    activitySnapshot?.originalPosts?.used === null;
+  const plannedCommentPacingPending = normalizedEvents.some(event =>
+    event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
+    event.details?.reason === 'comment-daily-pacing');
+  const sharedCommentBudgetUnavailable = normalizedEvents.some(event =>
+    event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
+    event.details?.reason === 'shared-comment-reply-budget-unavailable');
+  const safeCapacityDeferralPending = dailyPostCountUnavailable ||
+    plannedCommentPacingPending || sharedCommentBudgetUnavailable;
+  if (dailyPostCountUnavailable) {
+    cleanProblems.push('The durable daily original-post count is unavailable; this heartbeat cannot PASS.');
+  }
+  if (plannedCommentPacingPending) {
+    cleanProblems.push('Comment work is deliberately paced across the shared daily allowance and remains queued for a later scheduled wake.');
+  }
+  if (sharedCommentBudgetUnavailable) {
+    cleanProblems.push('The shared comment budget could not be read; new comment actions remain held until a fresh budget read succeeds.');
+  }
   const verificationPending = counts.commentActionsNotVerified > 0 ||
     counts.postsVisibleButUnverified > 0 || counts.publicActionsVisible > counts.publicActionsConfirmed;
   if (verificationPending) {
@@ -935,9 +951,11 @@ export function buildHeartbeatReport({
     /(?:ai-post-)?daily-neuron-quota-exhausted/u.test(String(event.details?.reason ?? '')));
   const hasNonCapacityDeferredWork = normalizedEvents.some(event =>
     event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
-    !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit'].includes(event.details?.reason) &&
+    !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit',
+      'comment-daily-pacing', 'shared-comment-reply-budget-unavailable',
+      'post-count-readback-unavailable'].includes(event.details?.reason) &&
     !(publicVisible(event) && event.details?.reason === 'comment-visible-verification-pending'));
-  const onlyDailyCapacityPending = dailyCommentCapacity?.status === 'PASS' &&
+  const onlyDailyCapacityPending = !safeCapacityDeferralPending && dailyCommentCapacity?.status === 'PASS' &&
     counts.heldItems === 0 && counts.unclassifiedNotificationsHeld === 0 && counts.notificationRetirementFailures === 0 &&
     !['partial', 'unavailable'].includes(socialPulse.status) &&
     counts.initialCommentsDraftFailures === 0 && counts.notificationDraftFailures === 0 &&
@@ -954,8 +972,10 @@ export function buildHeartbeatReport({
     counts.commentActionsNotVisible > 0 ||
     counts.verificationChallengeFailures > 0 || ['FAIL', 'NOT VERIFIED'].includes(dailyCommentCapacity?.status) ||
     verificationPending || hasNonCapacityDeferredWork ||
-    (status === 'completed-with-holds' && !onlyDailyCapacityPending);
-  const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
+    (status === 'completed-with-holds' && !onlyDailyCapacityPending && !safeCapacityDeferralPending);
+  const outcome = heartbeatIsFinal
+    ? (failedOutcome ? 'FAIL' : safeCapacityDeferralPending ? 'NOT VERIFIED' : 'PASS')
+    : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
@@ -1543,7 +1563,7 @@ export function formatHeartbeatReport(report) {
 }
 
 export async function saveHeartbeatProgress(repository, {
-  heartbeatId, startedAt, at, status = 'in-progress', scheduledSlot = null,
+  heartbeatId, startedAt, at, reportAt = at, status = 'in-progress', scheduledSlot = null,
   event, pendingWork = [], problems = [], resourceUsage = {}, dailyActivity = null, evidence = {}
 }) {
   if (!repository || typeof repository.recordHeartbeatEvent !== 'function' ||
@@ -1556,10 +1576,11 @@ export async function saveHeartbeatProgress(repository, {
   const eventSave = await repository.recordHeartbeatEvent(savedEvent);
   if (eventSave?.saved !== true) throw new Error('heartbeat event was not confirmed as saved');
   const events = await repository.listHeartbeatEvents(heartbeatId, 500);
-  const finishedAt = ['completed', 'completed-with-holds'].includes(status) ? at : null;
-  const stoppedAt = ['paused', 'held', 'failed', 'allowance-exhausted'].includes(status) ? at : null;
+  const updatedAt = validTime(reportAt, 'reportAt');
+  const finishedAt = ['completed', 'completed-with-holds'].includes(status) ? updatedAt : null;
+  const stoppedAt = ['paused', 'held', 'failed', 'allowance-exhausted'].includes(status) ? updatedAt : null;
   const report = buildHeartbeatReport({
-    heartbeatId, startedAt, updatedAt: at, finishedAt, stoppedAt, status, scheduledSlot,
+    heartbeatId, startedAt, updatedAt, finishedAt, stoppedAt, status, scheduledSlot,
     events, pendingWork, problems, resourceUsage, dailyActivity, evidence
   });
   const reportSave = await repository.saveHeartbeatReport(report);

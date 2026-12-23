@@ -57,9 +57,9 @@ function fixture() {
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
   return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
@@ -280,11 +280,12 @@ test('intent-conflict holds are loaded for readback-only recovery, not public re
     'held-job diagnostics remain broad; the heartbeat engine must enforce the saved-intent and uncertain-outcome gate before readback or submission');
 });
 
-test('recoverable held listing includes technical scheduled-post retries but excludes editorial rejection', async () => {
+test('recoverable held listing includes editorial and technical scheduled-post retries but excludes future slots', async () => {
   const { repository } = fixture();
   const reasons = [
     'ai-post-ai-provider-error',
     'ai-post-ai-response-output-limited',
+    'ai-post-writing-quality-rejected',
     'scheduled-post-slot-expired'
   ];
   const technical = reasons.map((reason, index) => createJob({
@@ -309,8 +310,8 @@ test('recoverable held listing includes technical scheduled-post retries but exc
   for (const item of [...technical, editorial, future]) await repository.saveJob(item);
 
   const listed = await repository.listRecoverableHeldJobs(20, '2026-12-07T12:00:00.000Z');
-  assert.deepEqual(listed.map(item => item.id).sort(), technical.map(item => item.id).sort());
-  assert.equal(RECOVERABLE_HELD_JOB_REASONS.includes('ai-post-writing-quality-rejected'), false);
+  assert.deepEqual(listed.map(item => item.id).sort(), [...technical, editorial].map(item => item.id).sort());
+  assert.equal(RECOVERABLE_HELD_JOB_REASONS.includes('ai-post-writing-quality-rejected'), true);
 });
 
 test('open jobs schedule fresh same-priority work before readback-only recovery', async () => {
@@ -1064,7 +1065,7 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   const { repository } = fixture();
   const a = await repository.reserveUsage('ordinaryComments', 30, 'comment-job-1', '2026-12-07T12:00:00.000Z');
   assert.equal(a.ok, true);
-  const b = await repository.reserveUsage('notificationReplies', 16, 'notification-job', '2026-12-07T12:00:01.000Z');
+  const b = await repository.reserveUsage('notificationReplies', 21, 'notification-job', '2026-12-07T12:00:01.000Z');
   assert.deepEqual(b, { ok: false, reason: 'exhausted' });
   const snapshot = await repository.getBudgetSnapshot('commentReplyAttempts', '2026-12-07T12:00:02.000Z');
   assert.equal(snapshot.pending, 30);
@@ -1086,9 +1087,9 @@ test('resource reservations enforce parent buckets and settle once', async () =>
 test('combined comment budget snapshot reads uncertain joined actions and notification use consistently', async () => {
   const db = sqliteD1();
   const limits = createLimitTable({
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const repository = createD1HeartbeatRepository(db, {
     limits, clock: () => '2026-12-20T22:45:00.000Z'
@@ -1118,9 +1119,9 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
   assert.equal(snapshot.joinedUsed, 0,
     'uncertain joined comments consume capacity but are not successful public comments');
   assert.equal(snapshot.joinedUncertain, 24);
-  assert.equal(snapshot.remaining, 16);
+  assert.equal(snapshot.remaining, 11);
 
-  for (let index = 24; index < 40; index += 1) {
+  for (let index = 24; index < 35; index += 1) {
     const reserved = await repository.reserveCommunityAction({
       idempotencyKey: 'pending-joined-comment-' + index,
       actionType: 'thread-participation', now: at
@@ -1128,10 +1129,10 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
     assert.equal(reserved.ok, true);
   }
   snapshot = await repository.getSharedCommentReplyBudgetSnapshot(at);
-  assert.equal(snapshot.committed, 55);
+  assert.equal(snapshot.committed, 50);
   assert.equal(snapshot.remaining, 0);
   assert.equal(snapshot.joinedUncertain, 24);
-  assert.equal(snapshot.joinedPending, 16);
+  assert.equal(snapshot.joinedPending, 11);
   assert.equal(snapshot.joinedUsed, 0);
 });
 
@@ -2162,7 +2163,7 @@ test('budget snapshots separate measured public visibility from legacy settled u
   assert.equal(snapshot.used, 1);
   assert.equal(snapshot.publiclyVisible, 0);
   assert.equal(snapshot.unverified, 1);
-  assert.equal(snapshot.remaining, 14);
+  assert.equal(snapshot.remaining, 49);
 });
 
 
@@ -2382,50 +2383,157 @@ test('prepared submission claim refuses stale job, terminal outcome and mismatch
   assert.equal((await f.repository.getPublicActionSubmission(secondIntent.id)).state, 'prepared');
 });
 
-test('submitted original-post count includes only started post submissions and fails closed on invalid startedAt', async () => {
-  const { db, repository } = fixture();
-  const insertRecord = (recordType, id, state, createdAt, payload) => {
-    db.database.prepare(
-      'INSERT INTO rusty_runtime_records (record_type, record_id, state, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run(recordType, id, state, createdAt, createdAt, JSON.stringify(payload));
-  };
-  const seed = ({ id, kind = 'post', state = 'started', startedAt, includeStartedAt = true }) => {
-    const createdAt = startedAt ?? '2026-12-23T12:00:00.000Z';
-    insertRecord('action_intent', id, 'prepared', createdAt, {
-      intent: { id, kind }, jobId: 'job-' + id, attemptNumber: 1
+
+test('daily original-post count reconciles only durable post submissions for the requested UTC date', async () => {
+  const f = fixture();
+  const at = '2026-12-23T12:00:00.000Z';
+  f.setNow(at);
+  const createSubmitted = async (id, kind, startedAt, receipt = false, readback = false) => {
+    const owner = createJob({
+      ...job(id, kind, 1),
+      state: 'running',
+      createdAt: startedAt,
+      scheduledAt: startedAt,
+      payload: { text: 'Durable action payload.' }
     });
-    const submission = { actionId: id };
-    if (includeStartedAt) submission.startedAt = startedAt;
-    insertRecord('action_submission', id, state, createdAt, submission);
+    await f.repository.saveJob(owner);
+    const intent = createPublicActionIntent({
+      id: owner.id,
+      idempotencyKey: owner.idempotencyKey,
+      kind,
+      sourceId: owner.sourceId,
+      payload: owner.payload,
+      createdAt: startedAt
+    });
+    await f.repository.savePublicActionIntent(intent, owner.id, 1);
+    await f.repository.beginPublicActionSubmission(intent.id, startedAt);
+    if (receipt) {
+      await f.repository.savePublicActionSubmissionReceipt(intent.id, {
+        transportOutcome: 'accepted',
+        submissionResult: { accepted: true, status: 201, remoteId: 'remote-' + id }
+      }, new Date(Date.parse(startedAt) + 1000).toISOString());
+    }
+    if (readback) {
+      await f.repository.recordOutcome({
+        actionId: intent.id,
+        idempotencyKey: intent.idempotencyKey,
+        transportOutcome: 'accepted',
+        publicReadback: 'visible',
+        resolution: { state: 'visible', retryable: false }
+      });
+      await f.repository.completePublicActionSubmissionReadback(
+        intent.id, { state: 'visible' }, new Date(Date.parse(startedAt) + 2000).toISOString()
+      );
+    }
+    return owner;
   };
 
-  seed({ id: 'post-started', state: 'started', startedAt: '2026-12-23T01:00:00.000Z' });
-  seed({ id: 'post-receipt', state: 'receipt-saved', startedAt: '2026-12-23T02:00:00.000Z' });
-  seed({ id: 'post-readback', state: 'readback-saved', startedAt: '2026-12-23T03:00:00.000Z' });
-  seed({ id: 'post-prepared', state: 'prepared', startedAt: '2026-12-23T04:00:00.000Z' });
-  seed({ id: 'comment-started', kind: 'ordinary-comment', state: 'started', startedAt: '2026-12-23T05:00:00.000Z' });
-  seed({ id: 'post-prior-day', state: 'started', startedAt: '2026-12-22T23:59:59.000Z' });
-  seed({ id: 'post-next-day', state: 'started', startedAt: '2026-12-24T00:00:00.000Z' });
-
-  seed({ id: 'post-invalid-prior-day', state: 'started', startedAt: 'not-a-date' });
-  const valid = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-23');
-  assert.deepEqual(valid, {
-    status: 'available', count: 3, submittedCount: 4, invalidStartedAtCount: 0,
-    nextUtcDate: '2026-12-24', nextUtcDateCount: 1
+  await createSubmitted('post-started-today', 'post', '2026-12-23T08:00:00.000Z');
+  await createSubmitted('post-receipt-today', 'post', '2026-12-23T09:00:00.000Z', true);
+  await createSubmitted('post-readback-today', 'post', '2026-12-23T09:30:00.000Z', true, true);
+  await createSubmitted('post-tomorrow', 'post', '2026-12-24T00:10:00.000Z');
+  await createSubmitted('comment-started-today', 'ordinary-comment', '2026-12-23T10:00:00.000Z');
+  await createSubmitted('post-yesterday', 'post', '2026-12-22T23:59:00.000Z');
+  const queuedPost = createJob({
+    ...job('post-queued-today', 'post', 1),
+    createdAt: '2026-12-23T11:00:00.000Z',
+    scheduledAt: '2026-12-23T11:00:00.000Z'
   });
+  await f.repository.saveJob(queuedPost);
 
-  seed({ id: 'post-missing-started-at', state: 'started', includeStartedAt: false });
-  const missing = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-23');
-  assert.equal(missing.status, 'unavailable');
-  assert.equal(missing.count, null);
-  assert.equal(missing.invalidStartedAtCount, 1);
+  let countQueries = 0;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('COUNT(*) AS submitted_count')) countQueries += 1;
+    return originalPrepare(sql);
+  };
+  const state = await f.repository.getHeartbeatState();
+  const repeatedState = await f.repository.getHeartbeatState();
+  assert.equal(state.postCountByUtcDate['2026-12-23'], 3);
+  assert.equal(state.postCountByUtcDate['2026-12-24'], 1);
+  assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'available');
+  assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-24'], 'available');
+  assert.equal(state.postCountByUtcDate['2026-12-22'], undefined);
+  assert.equal(repeatedState.postCountByUtcDate['2026-12-23'], 3);
+  assert.equal(repeatedState.postCountByUtcDate['2026-12-24'], 1);
+  assert.equal(repeatedState.postCountReadbackStatusByUtcDate['2026-12-24'], 'available');
+  assert.equal(countQueries, 1, 'one authoritative count read is reused within the same natural heartbeat slot');
+});
 
-  seed({ id: 'post-invalid-started-at', state: 'started', startedAt: '2026-12-23T25:00:00.000Z' });
-  const invalid = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-23');
-  assert.equal(invalid.status, 'unavailable');
-  assert.equal(invalid.count, null);
-  assert.equal(invalid.invalidStartedAtCount, 2);
-  const nextDay = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-24');
-  assert.equal(nextDay.status, 'available');
-  assert.equal(nextDay.count, 1);
+test('a submitted post with a missing or invalid startedAt makes both bounded UTC-day counts unavailable', async () => {
+  for (const [id, invalidStartedAt] of [
+    ['post-missing-started-at', null],
+    ['post-invalid-started-at', 'not-a-utc-timestamp']
+  ]) {
+    const f = fixture();
+    const at = '2026-12-23T12:00:00.000Z';
+    f.setNow(at);
+    const owner = createJob({
+      ...job(id, 'post', 1), state: 'running', createdAt: at, scheduledAt: at,
+      payload: { text: 'Submitted post.' }
+    });
+    await f.repository.saveJob(owner);
+    const intent = createPublicActionIntent({
+      id: owner.id, idempotencyKey: owner.idempotencyKey, kind: 'post',
+      sourceId: owner.sourceId, payload: owner.payload, createdAt: at
+    });
+    await f.repository.savePublicActionIntent(intent, owner.id, 1);
+    await f.repository.beginPublicActionSubmission(intent.id, at);
+    const stored = f.database.prepare(
+      "SELECT payload_json FROM rusty_runtime_records WHERE record_type='action_submission' AND record_id=?"
+    ).get(id);
+    const payload = JSON.parse(stored.payload_json);
+    if (invalidStartedAt === null) delete payload.startedAt;
+    else payload.startedAt = invalidStartedAt;
+    f.database.prepare(
+      "UPDATE rusty_runtime_records SET payload_json=? WHERE record_type='action_submission' AND record_id=?"
+    ).run(JSON.stringify(payload), id);
+
+    const state = await f.repository.getHeartbeatState();
+    assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
+    assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-24'], 'unavailable');
+    assert.equal(state.postCountByUtcDate?.['2026-12-23'], undefined);
+    assert.equal(state.postCountByUtcDate?.['2026-12-24'], undefined);
+  }
+});
+
+test('a transient submitted-post count read failure is marked unavailable, never zero', async () => {
+  const f = fixture();
+  f.setNow('2026-12-23T12:00:00.000Z');
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return {
+      bind(...args) { statement.bind(...args); return this; },
+      async first() {
+        if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
+        return statement.first();
+      },
+      async all() { return statement.all(); },
+      async run() { return statement.run(); }
+    };
+  };
+
+  let countQueries = 0;
+  const failedPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('COUNT(*) AS submitted_count')) countQueries += 1;
+    const statement = failedPrepare(sql);
+    return {
+      bind(...args) { statement.bind(...args); return this; },
+      async first() {
+        if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
+        return statement.first();
+      },
+      async all() { return statement.all(); },
+      async run() { return statement.run(); }
+    };
+  };
+
+  const state = await f.repository.getHeartbeatState();
+  const repeatedState = await f.repository.getHeartbeatState();
+  assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
+  assert.equal(state.postCountByUtcDate?.['2026-12-23'], undefined);
+  assert.equal(repeatedState.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
+  assert.equal(countQueries, 1, 'a failed count read is not retried repeatedly inside the same heartbeat');
 });
