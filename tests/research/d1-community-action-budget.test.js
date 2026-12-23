@@ -86,30 +86,30 @@ test('D1 adapter reserves capacity with one conditional INSERT statement', async
   assert.match(insert.sql, /RETURNING \*/u);
 });
 
-test('D1 adapter allows up to 55 joined discussion reservations', async () => {
+test('D1 adapter allows up to 50 joined discussion reservations', async () => {
   const repository = createD1CommunityActionBudgetRepository(fakeD1());
-  for (let i = 0; i < 55; i++) {
+  for (let i = 0; i < 50; i++) {
     const result = await repository.reserveCommunityAction({ idempotencyKey: 'joined-' + i, actionType: 'thread-participation', now });
     assert.equal(result.ok, true);
   }
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'joined-overflow', actionType: 'thread-participation', now });
   assert.equal(blocked.ok, false);
-  assert.equal(blocked.limit, 55);
+  assert.equal(blocked.limit, 50);
 });
 
 
-test('D1 adapter enforces 55 across 15 notification replies and 40 joined comments', async () => {
+test('D1 adapter enforces 50 across 25 notification replies and 25 joined comments', async () => {
   const db = fakeD1();
-  db.setSharedCommitted(15);
+  db.setSharedCommitted(25);
   const repository = createD1CommunityActionBudgetRepository(db);
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 25; i++) {
     const reserved = await repository.reserveCommunityAction({ idempotencyKey: 'mixed-' + i, actionType: 'thread-participation', now });
     assert.equal(reserved.ok, true);
   }
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'mixed-overflow', actionType: 'thread-participation', now });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.limit, 55);
-  assert.equal(blocked.committed, 55);
+  assert.equal(blocked.committed, 50);
   assert.equal(blocked.remaining, 0);
 });
 
