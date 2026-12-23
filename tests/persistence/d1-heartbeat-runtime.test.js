@@ -4076,8 +4076,10 @@ test('scheduled runtime reconciles its UTC original-post count from durable subm
       ['action_submission', state, submission]
     ]) {
       db.database.prepare(
-        'INSERT INTO rusty_runtime_records (record_type, record_id, state, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?)'
-      ).run(recordType, id, recordState, startedAt, startedAt, payload);
+        'INSERT INTO rusty_runtime_records (record_type, record_id, state, day_utc, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).run(recordType, id, recordState,
+        recordType === 'action_submission' ? startedAt.slice(0, 10) : null,
+        startedAt, startedAt, payload);
     }
   };
   seed('durable-post-one', 'started', '2026-12-23T20:16:24.000Z');

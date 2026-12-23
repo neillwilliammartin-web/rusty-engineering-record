@@ -881,7 +881,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         idempotencyKey: record.idempotencyKey,
         parentId: record.jobId,
         state,
-        createdAt: record.startedAt
+        createdAt: record.startedAt,
+        dayUtc: record.startedAt.slice(0, 10)
       });
       if (inserted === 1) return { status: state === 'receipt-saved' ? 'receipt-saved' : 'started', submission: clone(record) };
       const winner = await get('action_submission', id);
@@ -991,13 +992,19 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
               "json_extract(submission.payload_json,'$.startedAt') " +
             "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
             "THEN 1 ELSE 0 END),0) AS next_utc_day_count " +
-        "FROM rusty_runtime_records AS submission " +
+        "FROM (" +
+          "SELECT * FROM rusty_runtime_records " +
+            "WHERE record_type='action_submission' AND day_utc IN (?,?) " +
+              "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved') " +
+          "UNION ALL " +
+          "SELECT * FROM rusty_runtime_records " +
+            "WHERE record_type='action_submission' AND day_utc IS NULL " +
+              "AND created_at >= ? AND created_at < ? " +
+              "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved')" +
+        ") AS submission " +
         "JOIN rusty_runtime_records AS intent " +
           "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
-        "WHERE submission.record_type='action_submission' " +
-          "AND submission.created_at >= ? AND submission.created_at < ? " +
-          "AND submission.state IN ('started','receipt-saved','readback-saved') " +
-          "AND json_extract(intent.payload_json,'$.intent.kind')='post'",
+        "WHERE json_extract(intent.payload_json,'$.intent.kind')='post'",
         day, nextDay, dayStart, afterNextDayStart
       );
       const submittedCount = Number(row?.submitted_count ?? 0);
