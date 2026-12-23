@@ -43,6 +43,7 @@ function workflowStepGroups({
   workflowCpuMs = 45,
   workflowSampleInterval = 1,
   includePerStepCpu = false,
+  workflowStepSampleInterval = 1,
   workflowStepCpuMs = 2,
   workflowStepOutlierMs = null,
   workflowFailureSlot = false
@@ -99,7 +100,7 @@ function workflowStepGroups({
             eventType: 'STEP_SUCCESS',
             instanceId,
             stepCount: 1,
-            sampleInterval: 1,
+            sampleInterval: workflowStepSampleInterval,
             workflowName: 'rusty-research-workflow'
           }))
         : [];
@@ -124,6 +125,7 @@ function fixture({
   workflowCpuMs = 45,
   workflowSampleInterval = 1,
   includePerStepCpu = false,
+  workflowStepSampleInterval = 1,
   workflowStepCpuMs = 2,
   workflowStepOutlierMs = null,
   workflowFailureSlot = false
@@ -156,6 +158,7 @@ function fixture({
               workflowCpuMs,
               workflowSampleInterval,
               includePerStepCpu,
+              workflowStepSampleInterval,
               workflowStepCpuMs,
               workflowStepOutlierMs,
               workflowFailureSlot
@@ -223,41 +226,34 @@ test('post-activation acceptance requires a successful summary for every natural
     /missing the successful Workflow summary/);
 });
 
-test('post-activation CPU evidence follows observed WORKFLOW_RUNNING rows without inventing per-step percentiles', () => {
-  const result = evaluate({ workflowPresent: true, workflowCpuMs: 45 });
-  assert.equal(result.scheduledCpuBaselineOnly, false);
-  assert.equal(result.scheduledCpuTargetMet, true);
-  assert.equal(result.workerInvocationCpuBaselineOnly, false);
-  assert.equal(result.workflowCpuAggregateSampleCount, 24);
-  assert.equal(result.workflowCpuInstanceCount, 12);
-  assert.equal(result.workflowCpuAggregateTotalMs, 12 * 45);
-  assert.equal(result.workflowStepCountTotal, 12 * 46);
-  assert.equal(result.workflowCpuAverageMsPerStep, 45 / 46);
-  assert.equal(result.workflowCpuAggregateExact, true);
-  assert.equal(result.workflowCpuSampleIntervalMax, 1);
-  assert.equal(result.workflowStepCpuSampleCount, 0);
-  assert.equal(result.workflowStepCpuP95Ms, null);
-  assert.equal(result.workflowStepCpuMaxMs, null);
-  assert.equal(result.workflowStepCpuTargetMet, null);
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
-  assert.equal(result.workflowStepHeadroomPerDay, 792);
-  assert.equal(result.workflowWorkingHeadroomPerDay, 192);
-  assert.equal(result.projectedWorkflowStepHeadroom, 192);
+test('post-activation reserve fails closed when Workflow-level CPU exists but direct per-step evidence is missing', () => {
+  assert.throws(() => evaluate({ workflowPresent: true, workflowCpuMs: 45 }),
+    /per-step Workflow CPU evidence is missing, incomplete or sampled/);
 });
 
-test('sampled Workflow aggregate CPU remains diagnostic and is not presented as exact per-step evidence', () => {
-  const result = evaluate({ workflowPresent: true, workflowSampleInterval: 2 });
+test('sampled Workflow aggregate CPU remains diagnostic when complete unsampled per-step evidence exists', () => {
+  const result = evaluate({
+    workflowPresent: true, workflowSampleInterval: 2, includePerStepCpu: true
+  });
   assert.equal(result.workflowCpuAggregateExact, false);
   assert.equal(result.workflowCpuAggregateTotalMs, null);
   assert.equal(result.workflowCpuAverageMsPerStep, null);
   assert.equal(result.workflowCpuSampleIntervalMax, 2);
-  assert.equal(result.workflowStepCpuP95Ms, null);
-  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
 test('a failed natural Workflow event blocks post-activation acceptance', () => {
   assert.throws(() => evaluate({ workflowPresent: true, workflowFailureSlot: true }),
     /recorded failed Workflow event WORKFLOW_FAILURE/);
+});
+
+test('sampled or incomplete STEP_SUCCESS rows fail closed after Workflow activation', () => {
+  assert.throws(() => evaluate({
+    workflowPresent: true,
+    includePerStepCpu: true,
+    workflowStepSampleInterval: 2
+  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
 });
 
 test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actually supplies it', () => {
