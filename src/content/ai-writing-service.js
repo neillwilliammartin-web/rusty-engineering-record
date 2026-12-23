@@ -1684,7 +1684,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               inspiration: repairAttempt > 0 ? [] : Array.isArray(brief.inspiration) ? brief.inspiration.slice(0, 1) : [],
               research: Array.isArray(brief.research) ? brief.research.slice(0, 1) : [],
                successfulExamples: repairAttempt > 0 ? [] : compactVerifiedWritingExamples(brief.successfulExamples, 1, 72).map(item => ({ ...item, text: briefText(item.text, 56), instruction: 'Craft only; never copy.' })),
-               creativeContext: briefText(brief.creativeContext, 80)
+               creativeContext: briefText(brief.creativeContext, 80),
               cockneyVocabulary: Array.isArray(brief.cockneyVocabulary) ? brief.cockneyVocabulary.slice(0, 1) : [],
               ideaPromptPool: repairAttempt > 0 ? [] : Array.isArray(brief.ideaPromptPool) ? brief.ideaPromptPool.slice(0, 1) : [],
               recentHistory: repairAttempt > 0 ? [] : selectRecentWritingHistory(brief.recentHistory, 1).map(item => ({
