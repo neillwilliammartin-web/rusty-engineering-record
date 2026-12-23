@@ -113,6 +113,14 @@ const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'TypeError',
     errorMessage: 'notification reply acknowledgement must follow completed post processing',
     stepCount: 35
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261223131500000',
+    versionId: 'f4995221-5d16-4885-899d-3ade5a728e14',
+    scheduledAt: '2026-12-23T13:15:00.000Z',
+    errorName: 'TypeError',
+    errorMessage: 'prepared public action did not preserve its exact job, intent and reservation',
+    stepCount: 21
   })
 ]);
 export const FREE_PLAN_LIMITS = Object.freeze({
