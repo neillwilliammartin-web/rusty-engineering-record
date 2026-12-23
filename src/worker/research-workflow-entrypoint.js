@@ -1,5 +1,4 @@
 import { runResearchWorkflowInstance } from './research-workflow-instance.js';
-import { createPostHogHeartbeatReporter } from './posthog-telemetry.js';
 import { getHeartbeatWorkflowStepOptions } from './workflow-envelope.js';
 
 /**
@@ -10,11 +9,26 @@ import { getHeartbeatWorkflowStepOptions } from './workflow-envelope.js';
 export function createRustyResearchWorkflowClass(
   WorkflowEntrypoint,
   runInstance = runResearchWorkflowInstance,
-  reporter = createPostHogHeartbeatReporter()
+  reporter = null
 ) {
-  if (typeof WorkflowEntrypoint !== 'function' || typeof runInstance !== 'function' || typeof reporter !== 'function') {
+  if (typeof WorkflowEntrypoint !== 'function' || typeof runInstance !== 'function' ||
+      (reporter !== null && reporter !== undefined && typeof reporter !== 'function')) {
     throw new TypeError('Cloudflare WorkflowEntrypoint base class is required');
   }
+
+  let defaultReporterPromise = null;
+  const reportHeartbeat = async input => {
+    try {
+      if (typeof reporter === 'function') return await reporter(input);
+      defaultReporterPromise ??= import('./posthog-telemetry.js')
+        .then(({ createPostHogHeartbeatReporter }) => createPostHogHeartbeatReporter());
+      const defaultReporter = await defaultReporterPromise;
+      return await defaultReporter(input);
+    } catch {
+      // Telemetry is best-effort and must never affect Rusty's work.
+      return false;
+    }
+  };
 
   return class RustyResearchWorkflow extends WorkflowEntrypoint {
     async run(event, step) {
@@ -44,7 +58,7 @@ export function createRustyResearchWorkflowClass(
       const reportName = 'rusty-research:' + encodeURIComponent(heartbeatId ?? 'unknown') + ':posthog-summary';
       if (step && typeof step.do === 'function') {
         await step.do(reportName, getHeartbeatWorkflowStepOptions(), async () => {
-          await reporter({
+          await reportHeartbeat({
             env: this.env,
             result: workflowResult,
             error: failure,
@@ -53,7 +67,7 @@ export function createRustyResearchWorkflowClass(
           return { reported: true };
         });
       } else {
-        await reporter({
+        await reportHeartbeat({
           env: this.env,
           result: workflowResult,
           error: failure,
