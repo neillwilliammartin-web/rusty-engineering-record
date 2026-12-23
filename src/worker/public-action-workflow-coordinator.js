@@ -805,7 +805,7 @@ export async function runPublicActionSubmissionStep({
     const attempted = !['not-sent', 'disabled'].includes(transportOutcome);
     const submittedAt = validNow(submission.submissionStartedAt ?? marker.startedAt ?? now);
     if (attempted) {
-      recordCommentActionAttempt(heartbeatState, current.heartbeatId, job.kind);
+      recordCommentActionAttempt(heartbeatState, current.heartbeatId, job.kind, submittedAt);
       const previousWriteAt = Date.parse(heartbeatState.lastPublicWriteAt ?? '');
       if (!Number.isFinite(previousWriteAt) || Date.parse(submittedAt) > previousWriteAt) {
         heartbeatState.lastPublicWriteAt = submittedAt;
