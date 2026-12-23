@@ -928,7 +928,7 @@ jobs:
             "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
             "$since" "$until"
           node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Post-activation account-wide Free reserve and Cron CPU p95/max checks passed on genuine natural Workflow instances. Workflow failure outcomes and any complete, unsampled STEP_SUCCESS CPU samples are enforced against the existing 5 ms p95 / 10 ms max targets. If Cloudflare does not expose per-step samples, workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS) and does not by itself roll back the candidate; keep monitoring genuine heartbeats."
+          echo "Post-activation account-wide Free reserve and Cron CPU p95/max checks passed on genuine natural Workflow instances. Workflow failure outcomes and any complete, unsampled STEP_SUCCESS CPU samples are enforced against the existing 5 ms p95 / 10 ms max targets. If Cloudflare does not expose per-step samples, workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS) and is recorded for continued monitoring. Failed post-deploy checks leave the deployed candidate live for repair; automatic rollback, Workflow termination and Workflow deletion are disabled."
 
       - name: Record failed post-promotion verification without changing production state
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
