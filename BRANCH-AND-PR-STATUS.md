@@ -1,4 +1,16 @@
-## 23 December 2026 14:40 UTC — current release and PR position
+## 23 December 2026 18:05 UTC — current branches and PR position
+
+- Production source branch: `rusty-production-release-20261211`; current docs-only head `fcf9cf310e55f730cd3366e0133699108cfc5308`; deployed source commit remains `24733ef6327bb484f524cef3657536bc21de09ee`.
+- Live Cloudflare Worker v346 / version `cacd986a-88f7-4dae-8e05-616666e565b9` / deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`, 100% traffic.
+- Main is the documentation/coordination branch and is intentionally diverged from the production source branch. Never merge, rebase, cherry-pick or reset the two branches as housekeeping.
+- PR #1069 merged; PR #1070 closed unmerged; **zero open PRs** at audit. This documentation reconciliation is one docs-only PR; it is not a Worker candidate and must not trigger production release.
+- Controlled run #51396229073 is post-activation monitoring only. v346 is already RELEASED; validation is PENDING. Next natural slots 18:15 Profile A and 18:45 Profile B.
+- One consolidated code candidate only for all next fixes. No parallel code PRs/branches. Keep branch inventory/recovery references; do not delete branches based on age or names.
+- Both key branches report `protected:false`; rulesets endpoint previously returned empty and classic protection details were not accessible. Do not change protection settings without authorized review.
+
+---
+
+## Historical checkpoint — 23 December 2026 14:40 UTC (superseded by 18:05 v346 branch/PR position)
 
 - Production release branch head: `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`; deployed Worker v342 / version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3` / deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`, 100% traffic.
 - Controlled release #51355879495 has passed all pre-promotion gates and promoted v342, but post-activation Workflow/CPU acceptance remains in progress at step 33, awaiting the 14:45 natural Profile B heartbeat.
