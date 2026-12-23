@@ -794,9 +794,6 @@ export async function runPublicActionReadbackStep({
     }
     const marker = typeof repository.getPublicActionSubmission === 'function'
       ? await repository.getPublicActionSubmission(actionId) : null;
-    if (marker && typeof repository.completePublicActionSubmissionReadback !== 'function') {
-      throw new TypeError('public-action submission marker cannot be closed by this repository');
-    }
     const jobId = marker?.jobId ?? actionId;
     const job = await repository.getJob(jobId);
     const intent = await repository.getPublicActionIntent(actionId);
@@ -818,6 +815,11 @@ export async function runPublicActionReadbackStep({
         marker.idempotencyKey !== intent.idempotencyKey ||
         !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(marker.state))) {
       throw new Error('public-action readback submission marker conflicts with its exact job and intent');
+    }
+    // Validate marker-close support only after identity checks, so a mismatched
+    // marker is rejected before any unrelated repository capability is required.
+    if (marker && typeof repository.completePublicActionSubmissionReadback !== 'function') {
+      throw new TypeError('public-action submission marker cannot be closed by this repository');
     }
 
     const now = validNow(runtime.ports.clock.now());
