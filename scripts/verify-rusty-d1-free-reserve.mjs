@@ -774,6 +774,9 @@ export function evaluateCloudflareFreeReserve({
   requireCondition(workerRequests < FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     `Account-wide Workers request usage ${workerRequests} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersRequestsWorkingLimit} requests/day.`);
   if (workflow.expectedWorkflowPresent) {
+    requireCondition(workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success' &&
+      workflowStepCpuTargetMet === true,
+    'Cloudflare per-step Workflow CPU evidence is missing, incomplete or sampled; release fails closed until every natural step has an exact unsampled STEP_SUCCESS CPU sample.');
     requireCondition(workflowInstancesResponse !== null,
       'Cloudflare omitted current-day Rusty Workflow instances; reserve check fails closed.');
   } else {
