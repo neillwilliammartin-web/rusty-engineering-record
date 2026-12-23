@@ -4056,3 +4056,126 @@ test('joined-conversation read errors are safely deferred and expose only a boun
   assert.equal(saved.lastCommentCount, conversation.lastCommentCount);
   assert.deepEqual(saved.lastCommentIds, conversation.lastCommentIds);
 });
+
+test('Profile B routes only its final protected submolt read through one unused optional request', async t => {
+  const { repository } = await temporaryRepository(t, 'final-protected-optional-lane.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-23T21:45:00.000Z';
+  const heartbeatId = 'rusty-online-20261223214500000';
+  const sourcesPlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const finalSource = sourcesPlan.at(-1);
+  assert.equal(finalSource.type, 'submolt');
+  let optionalUsed = 0;
+  const calls = [];
+  const sources = {
+    getDiscussionDiscoveryBudgetSnapshot: () => ({
+      name: 'research-discovery', limit: 7, used: 7, remaining: 0
+    }),
+    async readDiscussionDiscoverySourceWorkUnit(input) {
+      calls.push(input);
+      optionalUsed += input.requestLane === 'research-optional' ? 1 : 0;
+      return {
+        sourceId: input.source.sourceId,
+        status: 'available',
+        posts: [],
+        diagnostic: {
+          source: input.source.sourceId, status: 'available', itemCount: 0,
+          requestLane: input.requestLane
+        }
+      };
+    }
+  };
+  const getSubrequestBudgetSnapshot = () => ({
+    version: 1,
+    scopeId: heartbeatId,
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }
+    }
+  });
+  const result = await runAutonomousResearchCycle({
+    now, settings: { discussionScanLimit: 12 }, sources, repository,
+    workProfile: 'b', heartbeatId,
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':' + finalSource.sourceId },
+    getSubrequestBudgetSnapshot
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].requestLane, 'research-optional');
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.discussionSourceDiagnostics[0].status, 'available');
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+  const saved = await repository.getResearchRecord(
+    'discussion-source:' + heartbeatId + ':' + finalSource.sourceId
+  );
+  assert.equal(saved.reservedRequestLane, 'research-optional');
+});
+
+test('Profile B does not spend the optional request on an earlier protected source', async t => {
+  const { repository } = await temporaryRepository(t, 'earlier-source-optional-lane.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-23T21:45:00.000Z';
+  const heartbeatId = 'rusty-online-20261223214500000';
+  const sourcesPlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const earlierSource = sourcesPlan.at(-2);
+  let reads = 0;
+  const sources = {
+    getDiscussionDiscoveryBudgetSnapshot: () => ({
+      name: 'research-discovery', limit: 7, used: 7, remaining: 0
+    }),
+    async readDiscussionDiscoverySourceWorkUnit() {
+      reads += 1;
+      return { sourceId: earlierSource.sourceId, status: 'available', posts: [], diagnostic: { status: 'available' } };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now, settings: {}, sources, repository, workProfile: 'b', heartbeatId,
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':' + earlierSource.sourceId },
+    getSubrequestBudgetSnapshot: () => ({
+      version: 1, scopeId: heartbeatId, workProfile: 'b',
+      lanes: {
+        'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+        'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+      }
+    })
+  });
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, false);
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
+  assert.equal(await repository.getResearchRecord(
+    'discussion-source:' + heartbeatId + ':' + earlierSource.sourceId
+  ), null);
+});
+
+test('a reserved optional-lane source read replays its charge only against the optional lane', async t => {
+  const { repository } = await temporaryRepository(t, 'optional-lane-reservation-replay.json');
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-23T21:45:00.000Z';
+  const heartbeatId = 'rusty-online-20261223214500000';
+  const finalSource = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true }).at(-1);
+  const checkpointId = 'discussion-source:' + heartbeatId + ':' + finalSource.sourceId;
+  const savedSnapshot = {
+    version: 1, scopeId: heartbeatId, workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+    }
+  };
+  await repository.saveResearchRecord({
+    id: checkpointId, kind: 'discussion-discovery-source', lane: 'owner_other',
+    subjectId: finalSource.sourceId, createdAt: now, heartbeatId,
+    requestHeartbeatId: heartbeatId, workProfile: 'b', sourceId: finalSource.sourceId,
+    type: finalSource.type, status: 'reserved', reservedRequestLane: 'research-optional',
+    subrequestBudgetSnapshot: savedSnapshot, diagnostic: { status: 'pending' }, posts: []
+  });
+  const result = await runAutonomousResearchCycle({
+    now, settings: {}, repository, workProfile: 'b', heartbeatId,
+    workUnit: { kind: 'discussion-source', recordId: heartbeatId + ':' + finalSource.sourceId },
+    sources: { getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }) },
+    getSubrequestBudgetSnapshot: () => savedSnapshot
+  });
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+});

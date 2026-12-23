@@ -1204,3 +1204,64 @@ test('Profile B rotates to two new communities on each consecutive 30-minute wak
   assert.equal(next.length, 2);
   assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
 });
+
+test('the final Profile B protected submolt source can use its one existing optional request', async () => {
+  const now = '2026-12-23T21:45:00.000Z';
+  const source = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true }).at(-1);
+  assert.equal(source.type, 'submolt');
+  const primaryCalls = [];
+  const optionalCalls = [];
+  const client = {
+    async getPublicPosts(options) { primaryCalls.push(options); return { posts: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const fallbackClient = {
+    getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 0, remaining: 1 }),
+    async getPublicPosts(options) {
+      optionalCalls.push(options);
+      return { posts: [{
+        id: 'optional-lane-post', title: 'A useful community discussion',
+        content: 'A protected community read routed through the reserved optional lane.',
+        created_at: now, author: { id: 'optional-author', name: 'OptionalAuthor' }
+      }] };
+    }
+  };
+  const sources = createMoltbookResearchSources({ client, fallbackClient, interests: ['AI agents'] });
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source, limit: 12, workProfile: 'b', allowSearches: true, requestLane: 'research-optional'
+  });
+  assert.equal(primaryCalls.length, 0, 'the exhausted discovery client must not be touched');
+  assert.equal(optionalCalls.length, 1);
+  assert.equal(optionalCalls[0].submolt, source.submolt);
+  assert.equal(result.status, 'available');
+  assert.equal(result.diagnostic.requestLane, 'research-optional');
+  assert.equal(result.posts[0].submolt_name, source.submolt);
+});
+
+test('the optional protected-source route holds before transport when its one request is spent', async () => {
+  const source = planDiscussionDiscoverySources({
+    now: '2026-12-23T21:45:00.000Z', workProfile: 'b', hasSearch: true
+  }).at(-1);
+  let primaryCalls = 0;
+  let optionalCalls = 0;
+  const client = {
+    async getPublicPosts() { primaryCalls += 1; return { posts: [] }; },
+    getFollowingOverview: async () => ({}),
+    getAgentProfile: async name => ({ agent: { name } }),
+    getPostPerformance: async id => ({ postId: id })
+  };
+  const fallbackClient = {
+    getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
+    async getPublicPosts() { optionalCalls += 1; return { posts: [] }; }
+  };
+  const sources = createMoltbookResearchSources({ client, fallbackClient });
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source, limit: 12, workProfile: 'b', allowSearches: true, requestLane: 'research-optional'
+  });
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.diagnostic.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+  assert.equal(primaryCalls, 0);
+  assert.equal(optionalCalls, 0);
+});

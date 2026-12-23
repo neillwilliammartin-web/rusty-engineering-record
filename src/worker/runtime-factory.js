@@ -364,8 +364,9 @@ export function createRustyWorkerRuntime(env, {
   });
   // Profile B's seven discovery sources and three thread-comment reads have
   // separate protected pools. Its optional conversation-post/RSS/follow pool
-  // is capped at one; Profile A retains four optional, four discovery and three
-  // thread-comment requests. Neither profile can borrow from another lane.
+  // stays capped at one. Only the final protected Profile B submolt read may
+  // use that existing slot when discovery is exhausted; no lane limit increases.
+  // Profile A retains four optional, four discovery and three thread-comment requests.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,

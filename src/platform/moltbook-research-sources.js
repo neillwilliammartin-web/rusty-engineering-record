@@ -384,7 +384,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async readDiscussionDiscoverySourceWorkUnit({
-      source, limit = 50, workProfile = 'all', allowSearches = true
+      source, limit = 50, workProfile = 'all', allowSearches = true,
+      requestLane = 'research-discovery'
     } = {}) {
       if (!source || typeof source !== 'object' || Array.isArray(source) ||
           typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
@@ -394,16 +395,38 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         throw new TypeError('workProfile must be a, b or all');
       }
       if (typeof allowSearches !== 'boolean') throw new TypeError('allowSearches must be boolean');
+      if (!['research-discovery', 'research-optional'].includes(requestLane)) {
+        throw new TypeError('discussion discovery request lane is invalid');
+      }
       const profileB = workProfile === 'b';
-      const readPosts = options => readPublicPostsWithFallback(client, options, {
-        fallbackClient,
-        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
-      });
+      const readPosts = options => {
+        if (requestLane === 'research-optional') {
+          if (!profileB || source.type !== 'submolt' || fallbackClient === client ||
+              typeof fallbackClient?.getPublicPosts !== 'function') {
+            throw new TypeError('optional request lane is restricted to final Profile B submolt sources');
+          }
+          const optionalBudget = typeof fallbackClient.getBudgetSnapshot === 'function'
+            ? fallbackClient.getBudgetSnapshot() : null;
+          if (!optionalBudget || optionalBudget.name !== 'research-optional' ||
+              !Number.isInteger(optionalBudget.remaining) || optionalBudget.remaining < 1) {
+            const error = new Error('optional research request lane is exhausted');
+            error.code = 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED';
+            error.notSent = true;
+            throw error;
+          }
+          return fallbackClient.getPublicPosts(options);
+        }
+        return readPublicPostsWithFallback(client, options, {
+          fallbackClient,
+          primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
+        });
+      };
       let response;
       const diagnosticForError = error => ({
         source: source.sourceId,
         status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
         itemCount: 0,
+        requestLane,
         errorCode: error?.code ?? error?.name ?? 'read-failed',
         ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
         ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
@@ -458,7 +481,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         }
       } catch (error) {
         if (error instanceof TypeError &&
-            /identity is invalid|unsupported discussion discovery source type/u.test(error.message)) throw error;
+            /identity is invalid|unsupported discussion discovery source type|request lane is invalid|optional request lane is restricted/u.test(error.message)) throw error;
         return Object.freeze({
           sourceId: source.sourceId,
           status: diagnosticForError(error).status,
@@ -480,6 +503,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           source: source.sourceId,
           status: 'available',
           itemCount: posts.length,
+          requestLane,
           ...(fallback ? {
             fallbackUsed: true,
             fallbackErrorCode: fallback.errorCode
