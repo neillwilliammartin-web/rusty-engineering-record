@@ -39,7 +39,7 @@ export async function draftCommentWithOneRepair(draft, input, { feedbackRules = 
       'This is one controlled repair attempt. Return only the finished reply.'
     ],
     instruction: [input.writingBrief?.instruction, ...feedback, fallback,
-      'For a public comment, use exactly one complete sentence of 4–25 words with terminal punctuation.']
+      'For a public comment, choose the length and structure the subject needs; use complete sentences and terminal punctuation, without filler or padding.']
       .filter(value => typeof value === 'string' && value.trim()).join(' ')
   };
   const retryLimit = input.purpose === 'notification-reply' ? 80 : 144;
