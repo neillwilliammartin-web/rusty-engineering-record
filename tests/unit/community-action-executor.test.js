@@ -295,12 +295,12 @@ test('readback-only thread recovery fails closed when its original reservation i
 test('joined discussions borrow unused notification capacity but cannot exceed 55 combined actions', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, { visible: ['community-shared-cap'] });
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 25; i++) {
     const key = 'joined-existing-' + i;
     await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now });
     await repository.settleCommunityAction(key, { now, verifiedVisible: true });
   }
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 25; i++) {
     const reserved = reserveUsage(h.ledger, 'notificationReplies', 1, 'notification-existing-' + i, now);
     assert.equal(reserved.ok, true);
     settleUsage(h.ledger, reserved.reservation.id, 1);
@@ -315,20 +315,21 @@ test('joined discussions borrow unused notification capacity but cannot exceed 5
   assert.equal(result.resourceBudgetDiagnostics.actionKind, 'thread-participation');
   assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'joinedDiscussionComments');
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 40);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 25);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 25);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
   assert.equal(calls.submits.length, 0);
 });
 
-test('joined discussions can continue beyond 30 when the notification reserve is unused', async () => {
-  const h = createHarness({ now });
+test('joined discussions can continue beyond 30 while paced shared capacity remains available', async () => {
+  const later = '2026-12-07T18:00:00.000Z';
+  const h = createHarness({ now: later });
   const { ports, repository, calls } = communityPorts(h, { visible: ['community-borrowed-capacity'] });
   for (let i = 0; i < 30; i++) {
     const key = 'joined-borrowed-' + i;
-    await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now });
-    await repository.settleCommunityAction(key, { now, verifiedVisible: true });
+    await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now: later });
+    await repository.settleCommunityAction(key, { now: later, verifiedVisible: true });
   }
   const result = await runHeartbeat({
     runId: 'joined-borrowed-capacity', leaseMs: 60_000,
@@ -337,7 +338,7 @@ test('joined discussions can continue beyond 30 when the notification reserve is
   }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(calls.submits.length, 1);
-  const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
+  const snapshot = await repository.getCommunityActionBudgetSnapshot(later);
   assert.equal(snapshot.buckets.ordinary_comment.committed, 31);
 });
 
@@ -402,7 +403,7 @@ test('publicly visible comments remain held until platform verification is green
   assert.equal(snapshot.buckets.ordinary_comment.used, 1,
     'a public-visible comment consumes the daily allowance even while its challenge is pending');
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 54);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 49);
 });
 
 test('a comment response that says already following records the author as followed', async () => {
@@ -604,7 +605,7 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   });
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 49);
 });
 
 test('reused uncertain action stays held when public readback finds it visible but verification-pending', async () => {
@@ -655,7 +656,7 @@ test('reused uncertain action stays held when public readback finds it visible b
   assert.equal(budget.buckets.ordinary_comment.used, 1,
     'reconciled public visibility settles the allowance without changing the pending verification state');
   assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 49);
 });
 
 
@@ -781,7 +782,7 @@ test('ambiguous or non-authoritative readback leaves the reservation charged and
   assert.equal(calls.submits.length, 1);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 54);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 49);
 });
 
 test('no community action is attempted when the persistent budget store or action port is missing', async () => {
