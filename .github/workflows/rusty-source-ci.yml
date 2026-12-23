@@ -26,6 +26,7 @@ on:
       - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/deploy-live-release.yml"
       - ".github/workflows/manual-emergency-rollback.yml"
+      - ".github/workflows/manual-emergency-rollback.yml"
       - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
@@ -48,6 +49,7 @@ on:
       - ".github/workflows/first-pass-writing-regression.yml"
       - ".github/workflows/rusty-public-activity-watchdog.yml"
       - ".github/workflows/deploy-live-release.yml"
+      - ".github/workflows/manual-emergency-rollback.yml"
       - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
@@ -348,7 +350,7 @@ jobs:
               positions[bundle_verify_step] < positions[workflow_verification_step] < positions[traffic_step] <
               positions[post_activation_step] < positions[repair_step_name]
           ):
-              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify live CPU, and retain rollback last.")
+              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify live CPU, and record repair-forward state last.")
 
           upload_scripts = {
               stage_upload_step: ("wrangler.production-stage.jsonc", '"$RELEASE_SHA-stage"'),
