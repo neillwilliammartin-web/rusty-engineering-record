@@ -8,7 +8,6 @@
 - GitHub open-PR audit at 19:40 UTC: **0 open PRs**. No runtime/code candidate is open.
 - The two branch lines are intentionally diverged. Never merge, rebase, cherry-pick, reset or sync them as routine housekeeping. No branch deletion or rewrite is authorised; retain historical branches pending individual ancestry/PR/release-value review.
 
-
 ## One-candidate operating rule
 
 One active code candidate only. All related runtime fixes discovered during reports are consolidated into that candidate. No parallel fix branches or PRs; no separate patches left waiting for deployment. Once exact-SHA pre-deployment gates pass, deploy independently ready safe changes promptly. Do not wait for unrelated post-release monitoring. Actual production promotions remain serialized. If a live validation fails, repair forward without automatic rollback.
