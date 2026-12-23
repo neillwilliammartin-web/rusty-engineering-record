@@ -116,6 +116,8 @@ jobs:
           # remains checked, but no percentage reduction may block pre-deployment.
           for benchmark_name in (
               "scripts/benchmark-writing-quality.mjs",
+              "scripts/benchmark-idea-bank-normalisation.mjs",
+              "scripts/benchmark-london-time.mjs",
           ):
               benchmark_source = Path(benchmark_name).read_text(encoding="utf-8")
               if "MINIMUM_REDUCTION_PERCENT" in benchmark_source or "if (!passed) process.exitCode = 1;" in benchmark_source:
