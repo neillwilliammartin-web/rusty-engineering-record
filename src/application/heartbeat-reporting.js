@@ -1540,7 +1540,7 @@ export function formatHeartbeatReport(report) {
 }
 
 export async function saveHeartbeatProgress(repository, {
-  heartbeatId, startedAt, at, status = 'in-progress', scheduledSlot = null,
+  heartbeatId, startedAt, at, reportAt = at, status = 'in-progress', scheduledSlot = null,
   event, pendingWork = [], problems = [], resourceUsage = {}, dailyActivity = null, evidence = {}
 }) {
   if (!repository || typeof repository.recordHeartbeatEvent !== 'function' ||
@@ -1553,10 +1553,11 @@ export async function saveHeartbeatProgress(repository, {
   const eventSave = await repository.recordHeartbeatEvent(savedEvent);
   if (eventSave?.saved !== true) throw new Error('heartbeat event was not confirmed as saved');
   const events = await repository.listHeartbeatEvents(heartbeatId, 500);
-  const finishedAt = ['completed', 'completed-with-holds'].includes(status) ? at : null;
-  const stoppedAt = ['paused', 'held', 'failed', 'allowance-exhausted'].includes(status) ? at : null;
+  const updatedAt = validTime(reportAt, 'reportAt');
+  const finishedAt = ['completed', 'completed-with-holds'].includes(status) ? updatedAt : null;
+  const stoppedAt = ['paused', 'held', 'failed', 'allowance-exhausted'].includes(status) ? updatedAt : null;
   const report = buildHeartbeatReport({
-    heartbeatId, startedAt, updatedAt: at, finishedAt, stoppedAt, status, scheduledSlot,
+    heartbeatId, startedAt, updatedAt, finishedAt, stoppedAt, status, scheduledSlot,
     events, pendingWork, problems, resourceUsage, dailyActivity, evidence
   });
   const reportSave = await repository.saveHeartbeatReport(report);
