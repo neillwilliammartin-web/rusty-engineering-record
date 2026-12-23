@@ -1110,6 +1110,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           createdAt: intent.createdAt ?? saved.savedAt ?? row.intent_created_at,
           publicText: publicText.slice(0, 1000),
           sourceId: intent.sourceId ?? null,
+          submolt: typeof payload.submolt === 'string' ? payload.submolt.slice(0, 100) : null,
           inspirationIds: Array.isArray(payload.creativeInspirationIds)
             ? payload.creativeInspirationIds.filter(value => typeof value === 'string' && value.trim()).slice(0, 9)
             : [],
