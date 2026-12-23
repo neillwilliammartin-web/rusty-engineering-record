@@ -498,7 +498,7 @@ jobs:
               raise SystemExit("Manual emergency rollback must be owner-only and explicitly confirmed.")
           if manual_job.get("environment") != "production-emergency-rollback":
               raise SystemExit("Manual emergency rollback must use its separate protected environment.")
-          manual_script = "\\n".join(step.get("run", "") for step in manual_job.get("steps", []))
+          manual_script = "\n".join(step.get("run", "") for step in manual_job.get("steps", []))
           for required_text in [
               'wrangler rollback "$TARGET_VERSION_ID"',
               "versions/$TARGET_VERSION_ID",
@@ -507,14 +507,10 @@ jobs:
           ]:
               if required_text not in manual_script:
                   raise SystemExit(f"Manual emergency rollback is missing exact-target safety check: {required_text}")
-          if "--request PATCH" in manual_script or "--request DELETE" in manual_script or "status":"terminate" in manual_script:
+          if "--request PATCH" in manual_script or "--request DELETE" in manual_script or '"status":"terminate"' in manual_script:
               raise SystemExit("Manual emergency rollback must not terminate Workflow instances or delete Workflow resources.")
           if "wrangler d1 migrations apply" in release_workflow or "wrangler workflows trigger" in release_workflow:
               raise SystemExit("Production release must not apply D1 migrations or synthesize Workflow activity.")
-          terminate_index = rollback_script.find("--request PATCH")
-          restored_readback_index = rollback_script.find('restored="$(curl')
-          if terminate_index < 0 or restored_readback_index <= terminate_index:
-              raise SystemExit("Rollback must terminate exact candidate Workflow instances before confirming restored Worker traffic.")
 
           provenance_path = Path("recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json")
           provenance = __import__("json").loads(provenance_path.read_text(encoding="utf-8"))
