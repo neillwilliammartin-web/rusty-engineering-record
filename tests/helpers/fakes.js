@@ -74,7 +74,7 @@ export function createFakePlatform() {
           readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
           renderedVerificationStatus: 'verified',
           renderedBadgeEvidence: {
-            source: 'public-post-page-html', found: true, verified: true
+            source: 'public-post-page-html', commentId: actionId, found: true, verified: true
           }
         };
       }
