@@ -58,6 +58,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       });
       const recovered = createJob({
         ...queued,
+        priority: date === localDate ? held.priority : 2,
         payload: {
           ...held.payload,
           postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
@@ -65,7 +66,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           postDraftQaFeedback: null,
           postDraftTechnicalRetryCount: 0,
           postSlotRecoveryPending: true,
-          postSlotRecoveryAttemptCount: 0,
+          postSlotRecoveryAttemptCount: 1,
           postSlotRecoveryAttemptedAt: null,
           postSlotRecoveryStartedAt: null
         }
