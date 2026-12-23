@@ -817,7 +817,7 @@ jobs:
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact candidate version receives 100 percent traffic and the unchanged production Cron schedule."
 
-      - name: Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU
+      - name: Wait for a completed natural Workflow heartbeat and record post-activation CPU diagnostics
         id: post_activation_free_reserve
         shell: bash
         env:
@@ -928,7 +928,7 @@ jobs:
             "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
             "$since" "$until"
           node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Post-activation account-wide Free reserve passed on genuine natural Workflow instances. Cron launcher CPU p95/max, Workflow failure outcomes, and complete unsampled STEP_SUCCESS CPU evidence for every step are mandatory; the reserve script fails closed if per-step evidence is missing, incomplete, sampled, p95 is not below 5 ms, or max is not below 10 ms."
+          echo "Post-activation account-wide Free reserve passed on genuine natural Workflow instances. Cron CPU p50/p95/max, aggregate Workflow CPU, per-step CPU where available, and telemetry completeness are recorded as diagnostics only; CPU targets or missing/sampled per-step attribution do not automatically roll back. Genuine Worker/Workflow failures, exact natural Cron evidence, account-wide Free reserve limits, and all other release gates remain enforced."
 
       - name: Restore the previous Worker version if any post-upload stage left the candidate active
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
