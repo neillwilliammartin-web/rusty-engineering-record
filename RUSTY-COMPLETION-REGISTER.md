@@ -1,12 +1,15 @@
-## 23 December 2026 19:29 UTC — PR #1073 completed and deployed
+## 2026-12-23T19:26:10Z — completed: stale recovery scope and promotion-only release lifecycle deployed
 
-- PR #1073 merged as `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 completed successfully.
-- Production Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *` unchanged.
-- Exact-head checks passed: Source CI/full 2,290-test offline suite and exact-SHA acceptance proof; reproducible build; fast feedback; first-pass writing regression; offline CPU profile.
-- Stale-run recovery correction is live: current-run reservations and owner-job activity are included in the expired run's bounded recovery; historical held/terminal reservations remain intact and no longer pin the current stale lease. Recovery remains GET-only.
-- Release lifecycle correction is live: job-level promotion-only lock `rusty-controlled-production-promotion`; release completion is independent of subsequent natural heartbeat/CPU validation; existing reports remain the monitoring source.
-- **State: RELEASED / operational validation PENDING.** The 19:15 Profile A heartbeat predates this deployment. Next natural post-release slot is 19:45 Profile B, review 20:00 UTC. Do not accept legacy run #51411362580's later evidence as proof for this Worker version.
-- No production D1 write/migration, secret/model/quota/Cron change, manual heartbeat, synthetic public action, challenge replay, Worker restart/pause, paid service or separate observer job.
+- **PR #1071** — merged and deployed as the preceding v348 Worker release. Exact merge commit `30eefcca920c6f4835f2873d5f783159aba0cdd2`.
+- **PR #1073** — merged and deployed. Exact tested head `23dff9092e272c45b5359fb24f5b95f124dbc263`; squash merge commit `a3c13bf03a76791111e773cc609184d0d8923138`.
+- Stale recovery now scopes pending/unknown usage reservations and pending/uncertain community reservations to those created/updated during the expired run, owned by a job created/updated during that run, or owned by a currently running job. Historical held-owner reservations remain intact and no longer pin the expired run's bounded recovery set. Current-run unresolved reservations remain blockers.
+- Recovery remains GET-only. Regression coverage proves historical reservations are excluded, current-run reservations are reconciled conservatively, independent unresolved current-run reservations block release, and no public write occurs.
+- Offline CPU-profile path coverage includes the D1 heartbeat repository and runtime tests.
+- Release workflow now applies concurrency only to `validate-and-deploy` under `rusty-controlled-production-promotion`; no workflow-wide lock and no separate observer job. The workflow records RELEASED after exact 100% traffic and unchanged Cron verification. Existing heartbeat reports remain the live monitoring source.
+- Exact-head gates passed: Source CI/full offline suite, fast PR feedback, first-pass writing regression, offline CPU profile and protected-workflow parity.
+- Deployed version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic; release run #51417475421 SUCCESS, 36/36 deployment steps.
+- **Live acceptance is pending:** next qualifying natural heartbeat is 19:45 Profile B; review at 20:00. The old v348 monitor #51411362580 remains in progress, but evidence collected after the new version activation is superseded for v348.
+- No production D1 migration/write, secret value, binding, Cron, model or quota change. No manual/synthetic heartbeat or public test action.
 
 ---
 
