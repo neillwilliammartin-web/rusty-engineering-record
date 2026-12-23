@@ -1112,8 +1112,10 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
         const previous = Number.isSafeInteger(postCounts[utcDate]) && postCounts[utcDate] >= 0
           ? postCounts[utcDate] : 0;
         if (Number.isSafeInteger(candidateCount) && candidateCount >= 0) {
-          postCounts[utcDate] = Math.max(previous, candidateCount);
-          statuses[utcDate] = { ...candidate, count: postCounts[utcDate] };
+          if (candidateCount > 0 || Object.hasOwn(postCounts, utcDate)) {
+            postCounts[utcDate] = Math.max(previous, candidateCount);
+          }
+          statuses[utcDate] = { ...candidate, count: Math.max(previous, candidateCount) };
         } else {
           statuses[utcDate] = candidate;
         }

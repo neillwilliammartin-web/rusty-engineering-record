@@ -90,10 +90,15 @@ export async function reconcileDailyPostCountReadback({
       typeof heartbeatState.postCountByUtcDate === 'object' &&
       !Array.isArray(heartbeatState.postCountByUtcDate)
       ? heartbeatState.postCountByUtcDate : {};
-    const persistedCount = Number.isSafeInteger(storedCounts[utcDate]) && storedCounts[utcDate] >= 0
-      ? storedCounts[utcDate] : 0;
+    const persistedCount = Math.max(
+      Number.isSafeInteger(storedCounts[utcDate]) && storedCounts[utcDate] >= 0
+        ? storedCounts[utcDate] : 0,
+      Number.isSafeInteger(fallbackCount) && fallbackCount >= 0 ? fallbackCount : 0
+    );
     const count = Math.max(persistedCount, readback.count);
-    heartbeatState.postCountByUtcDate = { ...storedCounts, [utcDate]: count };
+    if (count > 0 || Object.hasOwn(storedCounts, utcDate)) {
+      heartbeatState.postCountByUtcDate = { ...storedCounts, [utcDate]: count };
+    }
     status = {
       status: 'available',
       count,
@@ -108,10 +113,12 @@ export async function reconcileDailyPostCountReadback({
       const nextPersistedCount = Number.isSafeInteger(storedCounts[nextUtcDate]) &&
         storedCounts[nextUtcDate] >= 0 ? storedCounts[nextUtcDate] : 0;
       const nextCount = Math.max(nextPersistedCount, readback.nextUtcDateCount);
-      heartbeatState.postCountByUtcDate = {
-        ...heartbeatState.postCountByUtcDate,
-        [nextUtcDate]: nextCount
-      };
+      if (nextCount > 0 || Object.hasOwn(storedCounts, nextUtcDate)) {
+        heartbeatState.postCountByUtcDate = {
+          ...(heartbeatState.postCountByUtcDate ?? storedCounts),
+          [nextUtcDate]: nextCount
+        };
+      }
       heartbeatState.postCountReadbackStatusByUtcDate = {
         ...(heartbeatState.postCountReadbackStatusByUtcDate ?? {}),
         [nextUtcDate]: {

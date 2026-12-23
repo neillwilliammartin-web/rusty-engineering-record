@@ -51,7 +51,9 @@ function mergeWorkflowPostCountReadbackState(persistedState, observedState, hear
       const persistedCount = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
         ? counts[utcDate] : 0;
       if (Number.isSafeInteger(observedCount) && observedCount >= 0) {
-        counts[utcDate] = Math.max(persistedCount, observedCount);
+        if (observedCount > 0 || Object.hasOwn(counts, utcDate)) {
+          counts[utcDate] = Math.max(persistedCount, observedCount);
+        }
       }
     }
   }

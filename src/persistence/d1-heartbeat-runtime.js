@@ -1195,7 +1195,7 @@ export function createD1HeartbeatRuntime({
       };
       const utcDay = finishedAt.slice(0, 10);
       const postCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDay];
-      const postCount = heartbeatState.postCountByUtcDate?.[utcDay];
+      const postCount = postCountStatus?.count;
       const postCountAvailable = postCountStatus?.status === 'available' &&
         Number.isSafeInteger(postCount) && postCount >= 0;
       const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
