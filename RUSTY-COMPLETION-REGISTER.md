@@ -19,7 +19,7 @@
 
 ---
 
-## 23 December 2026 19:27 UTC — PR #1073 completed and deployed
+## Historical snapshot — 23 December 2026 19:27 UTC (superseded) — PR #1073 completed and deployed
 
 - **PR #1073:** merged as `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 completed successfully.
 - **Production:** Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic, Cron unchanged at `15,45 * * * *`.
