@@ -32,7 +32,7 @@ jobs:
   validate-and-deploy:
     # Serialize only production promotion. Post-release monitoring stays in the existing heartbeat reports.
     concurrency:
-      group: rusty-controlled-production-promotion
+      group: rusty-controlled-production-release
       cancel-in-progress: false
     needs: offline-cpu-profile
 # Workflow-only maintenance does not trigger a production deployment.
