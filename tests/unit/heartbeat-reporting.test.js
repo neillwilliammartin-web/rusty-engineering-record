@@ -1248,6 +1248,75 @@ test('a rendered green badge without the required listing relation is not a veri
   assert.equal(report.outcome, 'FAIL');
 });
 
+test('rendered comment badges accept exact thread-retry and confirmed profile-parent listing evidence', () => {
+  const heartbeatId = 'hb-comment-readback-alternate-sources';
+  const events = [
+    createHeartbeatEvent({
+      id: heartbeatId + ':profile-parent',
+      heartbeatId,
+      at: '2026-12-23T02:10:00.000Z',
+      type: 'public-action-confirmed',
+      description: 'Profile comment listing confirms the exact parent relation and rendered badge.',
+      details: {
+        actionId: 'profile-parent-comment',
+        actionKind: 'ordinary-comment',
+        attempted: true,
+        publicReadbackStatus: 'visible',
+        publicReadbackVisible: true,
+        publicVerificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        profileListed: true,
+        parentRelationConfirmed: true,
+        readbackSource: 'public-agent-profile-comments+rendered-public-post-page',
+        remoteId: 'profile-parent-comment-id',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          commentId: 'profile-parent-comment-id',
+          found: true,
+          verified: true
+        },
+        verificationRequired: true
+      }
+    }),
+    createHeartbeatEvent({
+      id: heartbeatId + ':thread-retry',
+      heartbeatId,
+      at: '2026-12-23T02:10:01.000Z',
+      type: 'public-action-confirmed',
+      description: 'The delayed exact-thread read confirms the comment and rendered badge.',
+      details: {
+        actionId: 'thread-retry-comment',
+        actionKind: 'notification-reply',
+        attempted: true,
+        publicReadbackStatus: 'visible',
+        publicReadbackVisible: true,
+        publicVerificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page',
+        remoteId: 'thread-retry-comment-id',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          commentId: 'thread-retry-comment-id',
+          found: true,
+          verified: true
+        },
+        verificationRequired: true
+      }
+    })
+  ];
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-23T02:09:00.000Z',
+    updatedAt: '2026-12-23T02:10:02.000Z',
+    status: 'completed',
+    events
+  });
+  assert.equal(report.counts.publicActionsConfirmed, 2);
+  assert.equal(report.counts.commentsVerified, 2);
+  assert.equal(report.counts.commentActionsNotVerified, 0);
+});
+
 test('heartbeat report expands up to three per-action readbacks from one durable report event', () => {
   const heartbeatId = 'hb-multiple-public-readbacks';
   const report = buildHeartbeatReport({
