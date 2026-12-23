@@ -323,6 +323,9 @@ async function runResearchWorkflowWork({
   }
 
   if (!notificationLaneDeferredReason) {
+    if (workflowEnvelope.workUnit === null && workflowEnvelope.phase !== 'notification-page') {
+      workflowEnvelope = createHeartbeatWorkflowEnvelope({ ...workflowEnvelope, phase: 'notification-page' });
+    }
     replyAcknowledgementOutcome = await runNotificationReplyAcknowledgementStep({
       step,
       envelope: workflowEnvelope,
@@ -346,7 +349,8 @@ async function runResearchWorkflowWork({
       runtimeFactory
     });
     workflowEnvelope = replySelectionOutcome.envelope;
-    if (workflowEnvelope.workUnit !== null ||
+    const selectedReplyWorkUnitActive = workflowEnvelope.workUnit?.kind === 'notification-reply';
+    if ((workflowEnvelope.workUnit !== null && !selectedReplyWorkUnitActive) ||
         ['step-ceiling', 'held', 'deferred', 'failed'].includes(replySelectionOutcome.status)) {
       deferNotificationLane(workflowEnvelope, replySelectionOutcome.reason ?? `notification-reply-selection-${replySelectionOutcome.status}`);
     } else if (replySelectionOutcome.status === 'available') {
@@ -541,6 +545,8 @@ async function runResearchWorkflowWork({
     replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
     notificationReplyStatus: replyOutcome.status,
     notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+    notificationDeferredWorkUnits,
+    notificationLaneDeferredReason,
     notificationReplyJobId: replyOutcome.jobId ?? null,
     notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
     notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
