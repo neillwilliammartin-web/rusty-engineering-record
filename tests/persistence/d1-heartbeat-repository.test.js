@@ -1705,7 +1705,7 @@ test('D1 persists the complete notification comment checkpoint needed for cursor
     hasMoreSelected: false,
     hasMorePages: true,
     retry: true,
-    readFailed: false
+    readFailed: true
   };
   await first.repository.setNotificationCommentPageState('post-page-checkpoint', pageState);
 
@@ -1722,7 +1722,15 @@ test('D1 persists the complete notification comment checkpoint needed for cursor
   assert.equal(saved.hasMoreSelected, false);
   assert.equal(saved.hasMorePages, true);
   assert.equal(saved.retry, true);
-  assert.equal(saved.readFailed, false);
+  assert.equal(saved.readFailed, true);
+
+  const recovered = await reopened.setNotificationCommentPageState('post-page-checkpoint', {
+    readFailed: false,
+    retry: false
+  });
+  assert.equal(recovered.readFailed, false);
+  assert.equal(recovered.cursor, pageState.cursor);
+  assert.deepEqual(recovered.pendingCommentIds, pageState.pendingCommentIds);
 
   const committed = await commitNotificationPostCommentPageWorkUnit({
     repository: reopened,
