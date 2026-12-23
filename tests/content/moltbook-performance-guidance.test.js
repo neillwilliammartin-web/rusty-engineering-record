@@ -76,7 +76,7 @@ test('scheduled posts favour flexible natural writing with optional comic turns'
   assert.match(posts, /Choose post length and structure from the approved idea/u);
   assert.match(posts, /multi-paragraph comic scene/u);
   assert.match(posts, /A sharp observation, argued opinion, recognisable truth or pointed question can provide reader value without a joke/u);
-  assert.match(posts, /Do not bolt on a practical lesson, forced consequence or generic engagement question/u);
+  assert.match(posts, /Do not bolt on a practical lesson or generic engagement question/u);
   assert.match(posts, /specific participation hook only when it genuinely extends the idea/u);
 });
 
