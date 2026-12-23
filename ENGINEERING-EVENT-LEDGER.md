@@ -82,3 +82,11 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Seven Markdown files changed; documentation only. No runtime source, workflows, D1, secrets, bindings, Cron or production resources changed.
 - Post-merge read-back: `main` at `9792640258e644ef232eb9f926d9df299811fb92`; open PR list empty. Runtime branch remains at deployed SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
 - Record time: `2026-12-23T20:59:39Z`.
+
+
+### 2026-12-23T20:59:30Z — operator-documentation PR #1097 merged
+- PR #1097 (`docs: reconcile operator records to Worker v352`) merged to `main` at `2026-12-23T20:59:30Z`.
+- Exact PR head `85f58d1226b0e8d195ab552c738494c6541cc501`; merge commit `9792640258e644ef232eb9f926d9df299811fb92`.
+- Seven Markdown files updated: `BRANCH-AND-PR-STATUS.md`, `CURRENT-HANDOVER-2026-12-23-1925.md`, `CURRENT-STATUS.md`, `OPERATOR-HANDBOOK.md`, `README.md`, `RELEASE-RUNBOOK.md`, `RUSTY-COMPLETION-REGISTER.md`.
+- Documentation-only: no runtime source, workflow, D1, secret, binding, Cron or production resource change. No open PR remains; no runtime/code candidate is active.
+- Record written at `2026-12-23T20:59:44Z`. Operational validation of v352 remains pending until the natural 21:15 heartbeat is assessed at 21:30 UTC.
