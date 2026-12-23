@@ -4926,7 +4926,7 @@ test('same-day scheduled-post recovery expires a missed slot after the six-hour 
   assert.equal(h.storage.intents.length, 0);
 });
 
-test('previous-day held quality and provider failures recover once within the daily post cap', async () => {
+test('previous-day quality-rejected posts get one bounded recovery within the daily post cap', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -4955,7 +4955,7 @@ test('previous-day held quality and provider failures recover once within the da
   const over24Hours = makeHeld('over-24-hour-quality-post', previousSlots[0], 'ai-post-writing-quality-rejected', {
     postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0
   }, '2026-12-15T00:00:00.000Z');
-  const h = createHarness({ now, visibleIds: [provider.id] });
+  const h = createHarness({ now, visibleIds: [quality.id] });
   h.storage.listHeldJobs = async () => [quality, provider, over24Hours];
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
