@@ -2131,7 +2131,8 @@ test('profile-specific Worker lanes plus PostHog telemetry fit the Cloudflare Fr
   assert.equal(profileAReserved, 49);
   assert.equal(profileBReserved, 49);
   assert.equal(plan.telemetrySubrequests, 1);
-  assert.equal(reserved + plan.telemetrySubrequests, plan.cloudflareFreeLimit);
+  assert.equal(profileAReserved + plan.telemetrySubrequests, plan.cloudflareFreeLimit);
+  assert.equal(profileBReserved + plan.telemetrySubrequests, plan.cloudflareFreeLimit);
   assert.equal(plan.headroom, 0);
   assert.equal(plan.researchOptional, 4);
   assert.equal(plan.researchOptionalProfileB, 1);
