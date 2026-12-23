@@ -844,7 +844,7 @@ test('runtime wires due conversation returns through live thread reads and the N
         : callIndex === 3 ? '[SKIP]'
           : 'That is fair, but there is another side to it.';
     return { response, usage: { neurons: 18 } };
-  } } }), { fetchImpl: fakeFetch, clock: { now: () => now }, workProfile: 'b' });
+  } } }), { fetchImpl: fakeFetch, clock: { now: () => now }, workProfile: 'b', budgetScopeId: 'conversation-read-budget-test' });
   for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2001-01-03T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
@@ -867,8 +867,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     'D1 research storage must preserve the Rusty-self lane so its source enters the debate council');
   const summary = await runtime.ports.research.runCycle({
     now,
-    workProfile: 'b',
-    getSubrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot
+    workProfile: 'b'
   });
   assert.equal(summary.conversationsChecked, 1);
   assert.equal(fetchCalls.length, 2, 'one optional post snapshot and one protected comments read are used');
@@ -2339,7 +2338,7 @@ test('core profile check can complete all five required API reads within its pro
   ], 'the five core reads complete; the optional rendered profile fetch is deferred at the lane boundary');
 });
 
-test('optional conversation reads cannot consume the protected three fresh-thread reads', async () => {
+test('joined conversation reads split the full post and comments across their existing lanes', async () => {
   let capturedSources = null;
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
@@ -2368,15 +2367,15 @@ test('optional conversation reads cannot consume the protected three fresh-threa
   assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0);
 
   await capturedSources.getDiscussionThread('optional-thread');
-  assert.equal(capturedSources.getBudgetSnapshot().used, 2,
-    'optional joined-conversation reads must use the optional research pool');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0,
-    'optional reads must not consume the protected fresh-thread pool');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 1,
+    'the full joined-conversation post snapshot uses one optional request');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
+    'live joined-conversation comments use one protected thread-read request');
 
   await capturedSources.getFreshDiscussionComments('fresh-thread');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
-    'fresh candidate comment reads must consume the protected thread-read pool');
-  assert.equal(capturedSources.getBudgetSnapshot().used, 2);
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 2,
+    'fresh candidate comment reads also consume the protected thread-read pool');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 1);
   assert.deepEqual(requests, [
     '/api/v1/posts/optional-thread',
     '/api/v1/posts/optional-thread/comments',
