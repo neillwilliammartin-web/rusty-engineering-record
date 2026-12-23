@@ -704,7 +704,8 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidShapes: briefStrings(compact.recentStyleGuard.avoidShapes, 3, 24),
         avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 3 : 6, compactNotificationRepair ? 48 : 64),
         avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 6, 40),
-        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 6, 40)
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 6, 40),
+        avoidCommunities: briefStrings(compact.recentStyleGuard.avoidCommunities, 2, 24)
       };
     }
   }
@@ -714,9 +715,12 @@ function fitCompactWritingBrief(value, maxChars, {
       avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 12),
       avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 1, 16),
       avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 16),
+      avoidStances: briefStrings(compact.recentStyleGuard.avoidStances, 2, 16),
+      avoidShapes: briefStrings(compact.recentStyleGuard.avoidShapes, 2, 16),
       avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 36),
       avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 2, 18),
-      avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 18)
+      avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 18),
+      avoidCommunities: briefStrings(compact.recentStyleGuard.avoidCommunities, 2, 16)
     };
   }
   if (compactNotificationPrompt && maxChars > 300 && maxChars <= 640) {
