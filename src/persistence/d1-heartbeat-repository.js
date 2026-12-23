@@ -968,6 +968,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         throw new TypeError('utcDate must be a real calendar date');
       }
       const nextDay = new Date(dayMs + 86_400_000).toISOString().slice(0, 10);
+      const afterNextDay = new Date(dayMs + 172_800_000).toISOString().slice(0, 10);
+      const dayStart = day + 'T00:00:00.000Z';
+      const afterNextDayStart = afterNextDay + 'T00:00:00.000Z';
       const row = await first(
         "SELECT COUNT(*) AS submitted_count, " +
           "COALESCE(SUM(CASE WHEN " +
@@ -975,6 +978,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) IS NULL " +
             "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) <> " +
               "json_extract(submission.payload_json,'$.startedAt') " +
+            "OR substr(submission.created_at,1,10) <> " +
+              "substr(json_extract(submission.payload_json,'$.startedAt'),1,10) " +
             "THEN 1 ELSE 0 END),0) AS invalid_started_at_count, " +
           "COALESCE(SUM(CASE WHEN " +
             "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
@@ -990,9 +995,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         "JOIN rusty_runtime_records AS intent " +
           "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
         "WHERE submission.record_type='action_submission' " +
+          "AND submission.created_at >= ? AND submission.created_at < ? " +
           "AND submission.state IN ('started','receipt-saved','readback-saved') " +
           "AND json_extract(intent.payload_json,'$.intent.kind')='post'",
-        day, nextDay
+        day, nextDay, dayStart, afterNextDayStart
       );
       const submittedCount = Number(row?.submitted_count ?? 0);
       const invalidStartedAtCount = Number(row?.invalid_started_at_count ?? 0);

@@ -2407,9 +2407,10 @@ test('submitted original-post count includes only started post submissions and f
   seed({ id: 'post-prior-day', state: 'started', startedAt: '2026-12-22T23:59:59.000Z' });
   seed({ id: 'post-next-day', state: 'started', startedAt: '2026-12-24T00:00:00.000Z' });
 
+  seed({ id: 'post-invalid-prior-day', state: 'started', startedAt: 'not-a-date' });
   const valid = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-23');
   assert.deepEqual(valid, {
-    status: 'available', count: 3, submittedCount: 5, invalidStartedAtCount: 0,
+    status: 'available', count: 3, submittedCount: 4, invalidStartedAtCount: 0,
     nextUtcDate: '2026-12-24', nextUtcDateCount: 1
   });
 
@@ -2424,5 +2425,7 @@ test('submitted original-post count includes only started post submissions and f
   assert.equal(invalid.status, 'unavailable');
   assert.equal(invalid.count, null);
   assert.equal(invalid.invalidStartedAtCount, 2);
-  assert.equal((await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-24')).status, 'unavailable');
+  const nextDay = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-24');
+  assert.equal(nextDay.status, 'available');
+  assert.equal(nextDay.count, 1);
 });
