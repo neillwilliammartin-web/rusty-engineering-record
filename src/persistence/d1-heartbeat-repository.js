@@ -481,7 +481,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         pendingCommunityReservations:communityReservations,
         orphanedCommunityReservations,
         safeToReleaseLease:runningJobs.length===0 && unresolvedActions.length===0 &&
-          reservations.length===0 && orphanedCommunityReservations.length===0
+          reservations.length===0 &&
+          !communityReservations.some(reservation => reservation.status === 'pending') &&
+          orphanedCommunityReservations.length===0
       };
     },
     async releaseStaleLeaseAfterInspection(runId,at) {
