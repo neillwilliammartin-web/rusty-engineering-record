@@ -104,8 +104,10 @@ export function buildRecentStyleGuard(history = []) {
     }
     return [...counts.entries()].filter(([, count]) => count >= 2).map(([label]) => label);
   };
-  const avoidStances = countBy(commentStancePattern);
-  const avoidShapes = countBy(commentShapePattern);
+  const avoidStances = countBy(commentStancePattern)
+    .filter(label => label !== 'observation' || texts.filter(text => commentStancePattern(text) === label).length >= 6);
+  const avoidShapes = countBy(commentShapePattern)
+    .filter(label => label !== 'observation-led' || texts.filter(text => commentShapePattern(text) === label).length >= 6);
   return Object.freeze({
     window: 10,
     avoidTerms: Object.freeze(avoidTerms),
