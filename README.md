@@ -17,7 +17,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 ## Branch roles — important
 
 - `main` is the default branch for operator documentation, current handovers and coordination records.
-- `rusty-production-release-20261211` is the production release branch; its current head is the deployed v342 source commit `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`. Cloudflare version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3` is at 100% traffic. Post-activation natural Workflow/CPU acceptance is still pending in release run #51355879495; PR #1067 is the sole open repair-forward candidate and is not deployed.
+- `rusty-production-release-20261211` is the production release branch; its current head is the deployed source commit `24733ef6327bb484f524cef3657536bc21de09ee`. Cloudflare Worker v346 / version `cacd986a-88f7-4dae-8e05-616666e565b9` is at 100% traffic. Operational validation is pending in release run #51396229073; PR #1069 is merged and there are no open PRs.
 - GitHub confirms these branches are **diverged** and not interchangeable. Do not merge, rebase, cherry-pick or reset them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
 - **Branch inventory:** exactly 1,005 names; 971 unique head commits; 20 duplicate-head groups covering 54 refs. No branches were deleted. PR association search covers all 54 refs (46 with associations, eight no-result/unverified; 50 PR records: 12 merged, 38 closed unmerged). Unique-commit reachability, tags/artifacts and rollback-value review remains outstanding.
 - GitHub branch metadata reports `protected: false` for both branches; the repository rulesets endpoint returned an empty list, while classic branch-protection detail access returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. Do not change protection settings until an authorized review confirms a safe policy and workflow compatibility.
@@ -35,7 +35,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) — **single current handover** for v327, deployment evidence, open work and next safe checkpoint.
+1. [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) — **single current handover** for v346, deployment evidence, current findings and next safe checkpoint.
 2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current checkpoint at the top, followed by the chronological production audit.
 3. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological resume history, with the current checkpoint first.
 4. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — completed releases and evidence, newest entry first.
