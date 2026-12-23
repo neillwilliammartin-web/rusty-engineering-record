@@ -1091,3 +1091,50 @@ test('active RSS cursor resumes despite the ordinary schedule retry window', asy
   assert.equal(outcome.status, 'incomplete');
   assert.deepEqual(selected, { kind: 'rss-feed', recordId: 'a:huggingface-blog' });
 });
+
+test('durable Workflow checkpoints expose bounded conversation diagnostics without raw identifiers or error text', async () => {
+  const activeUnit = { kind: 'conversation', recordId: 'conversation:diagnostic' };
+  const initial = envelope({ phase: 'conversation', workUnit: activeUnit });
+  const persistedSteps = [];
+  const step = {
+    async do(_name, _options, callback) {
+      const persisted = await callback();
+      persistedSteps.push(persisted);
+      return persisted;
+    }
+  };
+  const runtime = fakeRuntime({
+    result: async () => ({
+      workUnit: { ...activeUnit, completed: false },
+      conversationsChecked: 0,
+      conversationsDeferred: 1,
+      warnings: [
+        'conversation-check-unavailable:thread-readback-shape-unavailable',
+        'conversation-check-error:worker_subrequest_budget_exhausted',
+        'conversation-check:private-thread-id:Bearer private-detail'
+      ],
+      subrequestBudgetSnapshot: initial.subrequestBudgetSnapshot
+    })
+  });
+  const outcome = await runResearchWorkflowLoop({
+    step,
+    envelope: initial,
+    env: {},
+    now,
+    runtimeFactory: runtime.factory,
+    maxSteps: 1
+  });
+  const expected = {
+    warnings: [
+      'conversation-check-unavailable:thread-readback-shape-unavailable',
+      'conversation-check-error:worker_subrequest_budget_exhausted',
+      'conversation-check-error'
+    ],
+    conversationsChecked: 0,
+    conversationsDeferred: 1
+  };
+  assert.deepEqual(persistedSteps[0].diagnostics, expected);
+  assert.deepEqual(outcome.outcomes[0].diagnostics, expected);
+  assert.doesNotMatch(JSON.stringify(persistedSteps[0].diagnostics), /private-thread-id|Bearer private-detail/u);
+  assert.equal(outcome.status, 'incomplete');
+});
