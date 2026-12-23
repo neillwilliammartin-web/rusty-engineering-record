@@ -370,17 +370,11 @@ async function runResearchWorkflowWork({
       runtimeFactory
     });
     workflowEnvelope = postQueueOutcome.envelope;
-    const postQueueHasPendingWork = ['more-pending', 'deferred', 'held', 'step-ceiling', 'failed']
-      .includes(postQueueOutcome.status) ||
-      postQueueOutcome.hasMore === true ||
-      (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
     if (workflowEnvelope.workUnit !== null) {
       deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? 'notification-post-work-pending');
-    } else if (postQueueHasPendingWork) {
-      // A bounded notification slice with more work is not a reason to spend
-      // the remaining Workflow steps on acknowledgement instead of research.
-      deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? `notification-post-${postQueueOutcome.status}`);
     }
+    // A remaining post-scan backlog must not starve saved notification replies.
+    // The inbox cursor stays held below until both queues have drained.
   }
 
   if (!notificationLaneDeferredReason) {

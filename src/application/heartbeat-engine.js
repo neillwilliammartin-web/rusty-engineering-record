@@ -18,13 +18,13 @@ import { EDITORIAL_SCORE_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingEx
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
-import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
+import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt, dailyCommentPacingAllowance, lastCommentCategoryForUtcDate } from '../domain/comment-heartbeat-limit.js';
 
 const POST_COOLDOWN_MS = 30 * 60_000;
 const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Allow one bounded catch-up after the technical retry cooldown. This must
 // include the 09:45 heartbeat for a 09:00 slot whose retry is scheduled then.
-const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
+const POST_RECOVERY_WINDOW_MS = 24 * 60 * 60_000;
 const SCHEDULED_POST_REPAIR_LIMIT = 1;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
@@ -1864,7 +1864,8 @@ export function selectRunnablePublicActionJob({
   jobs,
   nowMs,
   isRunnableNow,
-  isReadbackRecoveryJob
+  isReadbackRecoveryJob,
+  lastCommentCategory = null
 } = {}) {
   if (!Array.isArray(jobs) || !Number.isFinite(nowMs) ||
       typeof isRunnableNow !== 'function' || typeof isReadbackRecoveryJob !== 'function') {
@@ -1893,19 +1894,32 @@ export function selectRunnablePublicActionJob({
     if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
     return candidate.priority;
   };
-  return candidates.map((candidate, index) => ({
+  const ordered = rows => rows.map((candidate, index) => ({
     candidate,
     index,
     priority: effectivePriority(candidate),
-    // A fresh inbox reply remains behind joined-thread participation;
-    // once aged into priority 2 it naturally moves ahead of that lane.
     kindOrder: candidate.kind === 'thread-participation' ? 0 :
       candidate.kind === 'notification-reply' ? 1 : 0,
     scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
   })).sort((a, b) =>
     a.priority - b.priority || a.kindOrder - b.kindOrder ||
     a.scheduledAt - b.scheduledAt || a.index - b.index
-  )[0]?.candidate ?? null;
+  );
+  const categoryOf = candidate => candidate.kind === 'notification-reply' ? 'notification'
+    : ['ordinary-comment', 'thread-participation'].includes(candidate.kind) ? 'discussion' : null;
+  const notifications = candidates.filter(candidate => categoryOf(candidate) === 'notification');
+  const discussions = candidates.filter(candidate => categoryOf(candidate) === 'discussion');
+  const nonComments = candidates.filter(candidate => categoryOf(candidate) === null);
+  if (notifications.length && discussions.length) {
+    const bestCommentPriority = Math.min(...ordered([...notifications, ...discussions]).map(item => item.priority));
+    const bestNonCommentPriority = nonComments.length
+      ? Math.min(...ordered(nonComments).map(item => item.priority)) : Number.POSITIVE_INFINITY;
+    if (bestNonCommentPriority > bestCommentPriority) {
+      const preferred = lastCommentCategory === 'notification' ? discussions : notifications;
+      return ordered(preferred)[0]?.candidate ?? ordered(candidates)[0]?.candidate ?? null;
+    }
+  }
+  return ordered(candidates)[0]?.candidate ?? null;
 }
 
 export async function runHeartbeat(input, ports) {
@@ -2507,7 +2521,8 @@ export async function runHeartbeat(input, ports) {
       jobs: input.jobs,
       nowMs,
       isRunnableNow,
-      isReadbackRecoveryJob
+      isReadbackRecoveryJob,
+      lastCommentCategory: lastCommentCategoryForUtcDate(input.heartbeatState, now.slice(0, 10))
     });
     // A persisted notification hold describes only that lane. Do not attach
     // its diagnostics to an unrelated thread-participation or ordinary-comment
@@ -2694,7 +2709,7 @@ export async function runHeartbeat(input, ports) {
     else if (communityResult.publicWrites > 0) input.heartbeatState.lastPublicWriteAt = now;
     if (job.kind === 'thread-participation' &&
         (communityResult.publicWrites > 0 || communityResult.conservativeWriteGapStartedAt)) {
-      recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
+      recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind, utcDate);
     }
     let writingExampleSaved = null;
     if (job.kind === 'thread-participation' && communityResult.resolution?.state === 'visible') {
@@ -3416,6 +3431,43 @@ export async function runHeartbeat(input, ports) {
     }
   }
 
+  if (bucket && sharedCommentReplyBudget) {
+    const pacedAllowance = dailyCommentPacingAllowance(now, sharedCommentReplyBudget.limit);
+    if (sharedCommentReplyBudget.committed >= pacedAllowance) {
+      const nextAttemptAt = nextOfficialCronWake(nowMs);
+      const deferred = transitionJob(job, 'deferred', {
+        reason: 'shared-comment-reply-paced-budget',
+        nextAttemptAt
+      });
+      await replaceAndSave(input, ports, job, deferred);
+      return finish(input, ports, now, 'deferred', {
+        job: deferred,
+        reason: 'shared-comment-reply-paced-budget',
+        nextAttemptAt,
+        resourceBudgetDiagnostics: {
+          scope: 'rusty-internal-daily-action-budget',
+          resourceClass: 'application-policy',
+          actionKind: job.kind,
+          reservationBucket: bucket,
+          parentBucket: 'commentReplyAttempts',
+          reservationReason: 'daily-comment-pacing',
+          limitingBuckets: [],
+          attributionStatus: 'identified',
+          actionBudget: null,
+          sharedBudget: {
+            status: 'paced',
+            committed: sharedCommentReplyBudget.committed,
+            dailyLimit: sharedCommentReplyBudget.limit,
+            workingLimit: pacedAllowance,
+            remaining: Math.max(0, pacedAllowance - sharedCommentReplyBudget.committed),
+            dayUtc: now.slice(0, 10),
+            snapshotAt: sharedCommentReplyBudget.snapshotAt ?? null
+          }
+        }
+      });
+    }
+  }
+
   let saved = false;
   try {
     saved = await ports.storage.saveIntent(intent) === true;
@@ -3647,7 +3699,7 @@ export async function runHeartbeat(input, ports) {
   }
 
   const attempted = !['not-sent', 'disabled'].includes(transportOutcome) || resolution.state === 'visible';
-  if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind);
+  if (attempted) recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind, utcDate);
   await settlePublicActionUsageWorkUnit({
     storage: ports.storage,
     ledger: ports.ledger,

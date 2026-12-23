@@ -5,6 +5,7 @@ import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createJob, transitionJob } from '../domain/jobs.js';
 import { saveConfirmedConversationRecord } from '../application/conversation-record.js';
 import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_KINDS, RECOVERABLE_HELD_JOB_REASONS } from './d1-heartbeat-repository.js';
+import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { createD1ResearchRepository } from '../research/d1-research-repository.js';
 import { createD1CommunityActionBudgetRepository } from '../research/d1-community-action-budget.js';
 import { createDefaultResearchSettings } from '../research/default-feeds.js';
@@ -1203,11 +1204,11 @@ export function createD1HeartbeatRuntime({
         originalPosts: postCountAvailable
           ? { used: postCount, limit: 5, status: 'available' }
           : { used: null, limit: 5, remaining: null, status: 'unavailable' },
-        communityComments: activityCounter(resources.ordinaryComments, 55),
+        communityComments: activityCounter(resources.ordinaryComments, COMMENT_POLICY.ORDINARY_AND_JOINED_PER_DAY),
         joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
-        notificationReplies: activityCounter(resources.notificationReplies, 15),
+        notificationReplies: activityCounter(resources.notificationReplies, COMMENT_POLICY.NOTIFICATION_PER_DAY),
         combinedCommentReplies: (() => {
-          const shared = activityCounter(resources.commentReplyAttempts, 55);
+          const shared = activityCounter(resources.commentReplyAttempts, COMMENT_POLICY.PER_DAY);
           const joined = activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
           if (!shared || !joined) return null;
           const committed = shared.committed + joined.committed;

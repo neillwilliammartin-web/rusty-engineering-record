@@ -240,7 +240,7 @@ export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 2, maxInputChars: 3_280, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 25, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
