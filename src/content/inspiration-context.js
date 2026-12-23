@@ -81,6 +81,9 @@ export function buildRecentStyleGuard(history = []) {
   ].filter(([, pattern]) => countFrame(pattern) >= 2 || draftTexts.some(text => pattern.test(text)))
     .map(([label]) => label);
   const openingRules = [
+    ['Binary-answer opening', /^(?:yes|yeah|yep|no|nah)\b/u, 2],
+    ['Agreement-first opening', /^(?:exactly|agreed|you(?:’|')re right|you are right|i agree|i reckon|i think)\b/u, 2],
+    ['Joke-first opening', /^(?:well|oh|right mate)\b/u, 2],
     ['That-opening', /^that\b/u, 2],
     ['That bit about opening', /^that bit about\b/u, 1],
     ['Treating-opening', /^treating\b/u, 2],
