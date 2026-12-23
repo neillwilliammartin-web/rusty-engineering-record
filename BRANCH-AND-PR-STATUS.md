@@ -1,11 +1,11 @@
-# Branch and PR status — 23 December 2026, 19:25 UTC
+# Branch and PR status — 23 December 2026, 19:35 UTC
 
 ## Current verified position
 
-- Production release branch: rusty-production-release-20261211, head a3c13bf03a76791111e773cc609184d0d8923138. This is the exact merged source commit deployed as Worker v350.
-- Default branch: main, head dabec2400b74a0e5e50fed868ab9f9a4ddd10c51 after merged PR #1077; this PR's documentation branch is based on that exact head. Main is the operator-documentation/coordination branch; the production release branch is the runtime source branch. They are intentionally distinct and must not be merged, rebased, cherry-picked or reset as housekeeping.
-- PR #1073 is merged as a3c13bf03a76791111e773cc609184d0d8923138. It was the sole code candidate. PR #1079 is the only open PR and is documentation-only; there are zero open code candidates.
-- This documentation-only PR is not a release candidate and changes no runtime source, Worker workflow, D1, secrets, Cron or production resources. It targets main only; documentation changes do not trigger production deployment.
+- Production release branch: `rusty-production-release-20261211`, current branch head `861273acaff8c59c12b824f63108f68b6412a259` is documentation-only PR #1075. The deployed runtime source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`, Worker v350.
+- Default branch: `main`, head `480e5503bcda578d69f0bc8c9ad3060cbe9386ab` after merged docs-only PR #1079. Main is the operator-documentation/coordination branch; the production release branch is the runtime source branch. They are intentionally distinct and must not be merged, rebased, cherry-picked or reset as housekeeping.
+- PR #1073 is merged as `a3c13bf03a76791111e773cc609184d0d8923138`. It was the sole runtime/code candidate. PR #1079 is also merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; no open PRs or code candidates remain.
+- PR #1075 changed documentation only; it did not change runtime source, Worker workflow, D1, secrets, Cron or production resources. PR #1079 updated canonical operator paperwork on `main`; documentation changes do not trigger production deployment.
 - No branch deletion or rewrite is authorised by this update. Retain historical branches until their ancestry, PR association, release references and rollback value are individually reconciled.
 
 ## One-candidate operating rule
