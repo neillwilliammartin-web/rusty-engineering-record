@@ -1340,9 +1340,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       if (Array.isArray(safeRawBrief.writingFeedbackRules)) safeRawBrief.writingFeedbackRules = safeRawBrief.writingFeedbackRules.map(stripLegacyWritingLengthRules).filter(Boolean);
     }
     const retainedWritingFeedbackRules = (compactDiscussionPrompt || compactScheduledPostPrompt) && Array.isArray(safeRawBrief.writingFeedbackRules)
-      ? safeRawBrief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, compactScheduledPostPrompt ? 220 : compactDiscussionPrompt ? 60 : 110)).filter(Boolean)
+      ? safeRawBrief.writingFeedbackRules.slice(0, compactDiscussionPrompt ? (inputLimit <= 1_500 ? 1 : 2) : (inputLimit <= 3_000 ? 3 : 4))
+        .map(item => briefText(item, compactDiscussionPrompt ? (inputLimit <= 1_500 ? 28 : 40) : (inputLimit <= 3_000 ? 48 : 100))).filter(Boolean)
       : compactNotificationPrompt && Array.isArray(safeRawBrief.writingFeedbackRules)
-        ? safeRawBrief.writingFeedbackRules.slice(0, 2).map(item => briefText(item, 75)).filter(Boolean)
+        ? safeRawBrief.writingFeedbackRules.slice(0, inputLimit <= 1_500 ? 1 : 2).map(item => briefText(item, inputLimit <= 1_500 ? 28 : 40)).filter(Boolean)
         : [];
     const repairLessons = repairAttempt > 0 && (compactDiscussionPrompt || compactNotificationPrompt)
       ? retainedWritingFeedbackRules
@@ -1835,14 +1836,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       // reserved Neuron input lane without dropping the rolling cooldown.
       const boundedStyleGuard = {
         window: Math.max(0, Math.min(10, Number(recentCommentStyleGuard.window) || 0)),
-        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 4, 16),
-        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 4, 20),
-        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 4, 18),
-        avoidStances: briefStrings(recentCommentStyleGuard.avoidStances, compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 3, 16),
-        avoidShapes: briefStrings(recentCommentStyleGuard.avoidShapes, compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 3, 16),
-        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 1 : 4, 28),
-        avoidCategories: briefStrings(recentCommentStyleGuard.avoidCategories, compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 1 : 4, 20),
-        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 3, 20)
+        avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, inputLimit <= 1_500 ? 1 : compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 4, inputLimit <= 1_500 ? 12 : 16),
+        avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, inputLimit <= 1_500 ? 1 : compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 4, inputLimit <= 1_500 ? 14 : 20),
+        avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, inputLimit <= 1_500 ? 2 : compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 4, inputLimit <= 1_500 ? 16 : 18),
+        avoidStances: briefStrings(recentCommentStyleGuard.avoidStances, inputLimit <= 1_500 ? 1 : compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 3, inputLimit <= 1_500 ? 12 : 16),
+        avoidShapes: briefStrings(recentCommentStyleGuard.avoidShapes, inputLimit <= 1_500 ? 1 : compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 3, inputLimit <= 1_500 ? 12 : 16),
+        avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, inputLimit <= 1_500 ? 0 : compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 1 : 4, 28),
+        avoidCategories: briefStrings(recentCommentStyleGuard.avoidCategories, inputLimit <= 1_500 ? 0 : compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 1 : 4, 20),
+        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, inputLimit <= 1_500 ? 0 : compactDiscussionPrompt ? 2 : compactNotificationPrompt ? 2 : 3, 20)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
