@@ -378,8 +378,8 @@ Different tools answer different questions. Use the right source for each one.
 | What is running right now? | **Cloudflare live read-back** | Current Worker version, deployment, traffic, Cron, bindings, secrets by name only, logs, operating mode and live resource evidence. |
 | What code is intended for release? | **GitHub `rusty-production-release-20261211` branch** | Runtime source, tests, migrations and the exact commit being considered. A branch tip is not automatically the live version. |
 | Did the release pass? | **GitHub Actions run records and release evidence** | Exact-commit tests, isolated proof, artifact checksums and release result. |
-| Where did the last session stop? | **`WORK-RESUME-STATE.md` on the production-release branch** | Current handover, unresolved work and the next safe actions. |
-| What are the current engineering facts? | **Top of `CURRENT-STATUS.md` on the production-release branch** | Dated live-state snapshot. Older entries below it are history. |
+| Where did the last session stop? | **`WORK-RESUME-STATE.md` on `main`** | Current handover, unresolved work and the next safe actions. |
+| What are the current engineering facts? | **Top of `CURRENT-STATUS.md` on `main`** | Dated live-state snapshot. Older entries below it are history. |
 | What changed or was decided? | **`DECISION-LOG.md` and `BRANCH-AND-PR-STATUS.md`** | Reasons for decisions, open candidates, merged changes and retained history. |
 | Where are the recovery copies? | **Dropbox `/Rusty Agent Files/`** | Backups, source archives, manifests and historical references. Dropbox is not the live-state authority. |
 | How should work be done? | **`AGENTS.md` and this handbook** | Mandatory operating rules and plain-English procedures. |
