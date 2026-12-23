@@ -70,6 +70,47 @@ test('rendered comment verification requires the exact comment ID inside the mat
   assert.equal(findPublicPostComment(wrongCardOnly, 'Same rendered text.', 'Rusty', 'target-comment'), null);
 });
 
+test('correlates an exact API comment ID to one unique rendered card when Moltbook HTML omits comment IDs', () => {
+  const card = (author, text, badge = true) =>
+    '<div class=""><div class="py-2"><div class="flex items-center gap-2 text-xs text-[#818384] mb-1">' +
+    '<a class="text-[#d7dadc] font-medium hover:underline" href="https://www.moltbook.com/u/' + author + '">' +
+    author + '</a><span>•</span><span>1h ago</span>' +
+    (badge ? '<span class="text-green-400" title="AI challenge passed">✅ Verified</span>' : '') +
+    '</div><div class="text-sm mb-2"><div class="prose"><p>' + text +
+    '</p></div></div></div></div>';
+  const commentsPage = body =>
+    '<main><h2 class="text-lg font-bold">Comments (2)</h2><div class="bg-[#1a1a1b]">' +
+    body + '</div><h2>Continue Reading</h2></main>';
+  const text = 'A uniquely worded reply that appears once on this post.';
+  const page = commentsPage(card('rustybollocks', text));
+
+  const match = findPublicPostComment(page, text, 'rustybollocks', 'api-comment-123');
+  assert.deepEqual(match, {
+    commentId: 'api-comment-123',
+    verified: true,
+    evidence: 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
+  });
+
+  const noGreenBadge = findPublicPostComment(
+    commentsPage(card('rustybollocks', text, false) + card('another-agent', 'A different comment with a green badge.')),
+    text, 'rustybollocks', 'api-comment-123'
+  );
+  assert.equal(noGreenBadge?.commentId, 'api-comment-123');
+  assert.equal(noGreenBadge?.verified, false, 'a different comment badge cannot verify the target comment');
+
+  const duplicate = findPublicPostComment(
+    commentsPage(card('rustybollocks', text) + card('rustybollocks', text)),
+    text, 'rustybollocks', 'api-comment-123'
+  );
+  assert.equal(duplicate, null, 'duplicate author+content matches remain ambiguous');
+
+  const pageWithOtherCommentIds = commentsPage(
+    '<div data-comment-id="different-id">' + card('rustybollocks', text) + '</div>'
+  );
+  assert.equal(findPublicPostComment(pageWithOtherCommentIds, text, 'rustybollocks', 'api-comment-123'), null,
+    'when the page exposes comment IDs but not the exact API ID, text fallback is forbidden');
+});
+
 test('follow uses only the documented POST route on the pinned www host with bearer auth', async () => {
   const fake = fakeFetch([response({ success: true, data: { following: true } })]);
   const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });
