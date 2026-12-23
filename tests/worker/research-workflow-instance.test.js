@@ -986,7 +986,7 @@ test('continues protected research while the post queue has more work without ad
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('acknowledges only selected rendered-verified replies before selecting new reply work; continues Profile B protected discovery when a notification comment work unit is deferred', async () => {
+test('Profile B completes protected research before deferring notification comment work without advancing its cursors', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -1098,7 +1098,8 @@ test('acknowledges only selected rendered-verified replies before selecting new 
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
   assert.equal(events.includes('inbox-page-cursor-commit'), false);
-  assert.ok(events.indexOf('comment-work-unit') < events.indexOf('research-selection'));
+  assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'));
+  assert.ok(events.indexOf('research-selection') < events.indexOf('comment-work-unit'));
   assert.equal(outcome.notificationLaneDeferredReason, 'protected-request-budget-exhausted');
   assert.equal(outcome.notificationDeferredWorkUnits[0].kind, 'notification-comment');
   assert.equal(outcome.notificationDeferredWorkUnits[0].reason, 'protected-request-budget-exhausted');

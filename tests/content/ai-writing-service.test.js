@@ -1969,7 +1969,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /Reply to the exact notification.*Rusty’s natural (?:dry )?British\/Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /one exact detail/i);
   assert.match(inputs[0].messages[0].content, /useful implication|precise distinction/i);
-  assert.match(inputs[0].messages[0].content, /(?:obey recentStyleGuard and failed-category lessons|Respect recentStyleGuard and feedback)/i);
+  assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard; obey cooldowns and failed-category lessons/i);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Use one exact detail and add a useful implication, precise distinction, fair counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
