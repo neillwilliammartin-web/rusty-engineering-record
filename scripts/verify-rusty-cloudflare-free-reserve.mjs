@@ -1,9 +1,31 @@
+import { pathToFileURL } from 'node:url';
 import { runCloudflareFreeReserveCheck } from './verify-rusty-d1-free-reserve.mjs';
 
-const result = await runCloudflareFreeReserveCheck({
-  token: process.env.CLOUDFLARE_API_TOKEN,
-  accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
-  workflowActivatedOn: process.env.RUSTY_WORKFLOW_ACTIVATED_AT?.trim() || null
-});
+export function withWorkflowResourceVerification(result, workflowActivatedOn = null) {
+  const workflowResourceVerified = result?.expectedWorkflowPresent === true;
+  if (workflowActivatedOn && !workflowResourceVerified) {
+    throw new Error('Post-activation Cloudflare Free reserve readback did not verify the exact Rusty Workflow resource.');
+  }
+  return { ...result, workflowResourceVerified };
+}
 
-process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+async function main() {
+  const workflowActivatedOn = process.env.RUSTY_WORKFLOW_ACTIVATED_AT?.trim() || null;
+  const result = await runCloudflareFreeReserveCheck({
+    token: process.env.CLOUDFLARE_API_TOKEN,
+    accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
+    workflowActivatedOn
+  });
+  process.stdout.write(JSON.stringify(
+    withWorkflowResourceVerification(result, workflowActivatedOn),
+    null,
+    2
+  ) + '\\n');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => {
+    process.stderr.write(error.message + '\\n');
+    process.exitCode = 1;
+  });
+}

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
   runCloudflareFreeReserveCheck
@@ -1265,4 +1266,29 @@ test('does not make requests when required credentials are missing', async () =>
     now: new Date(until)
   }), /CLOUDFLARE_API_TOKEN is required/);
   assert.equal(calls, 0);
+});
+
+
+test('post-activation Free reserve report explicitly proves the Rusty Workflow resource is present', () => {
+  const result = withWorkflowResourceVerification({
+    expectedWorkflowPresent: true,
+    activeWorkflowCount: 1
+  }, '2026-12-23T03:00:00.000Z');
+  assert.equal(result.workflowResourceVerified, true);
+  assert.equal(result.activeWorkflowCount, 1);
+});
+
+test('post-activation Free reserve report fails closed when the Rusty Workflow resource is absent', () => {
+  assert.throws(() => withWorkflowResourceVerification({
+    expectedWorkflowPresent: false,
+    activeWorkflowCount: 0
+  }, '2026-12-23T03:00:00.000Z'), /did not verify the exact Rusty Workflow resource/);
+});
+
+test('pre-activation Free reserve report does not require a Workflow resource', () => {
+  const result = withWorkflowResourceVerification({
+    expectedWorkflowPresent: false,
+    activeWorkflowCount: 0
+  }, null);
+  assert.equal(result.workflowResourceVerified, false);
 });
