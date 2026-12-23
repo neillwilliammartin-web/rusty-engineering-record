@@ -1226,6 +1226,7 @@ async function runWorkflowHeartbeatReportStep({
     // Use the logical slot timestamp so a partially completed D1 report step
     // can replay idempotently without changing the event ID's timestamp.
     const at = pendingHeartbeatCompletion ? completionFinishedAt : current.scheduledAt;
+    const reportAt = validTimestamp(runtime.ports.clock.now());
     const publicActionEvidenceItems = [
       ...(result?.publicActionEvidence ? [result.publicActionEvidence] : []),
       ...(Array.isArray(result?.publicActionRecoveryEvidence)
@@ -1296,6 +1297,7 @@ async function runWorkflowHeartbeatReportStep({
       heartbeatId: current.heartbeatId,
       startedAt: current.scheduledAt,
       at,
+      reportAt,
       status: reportStatus,
       scheduledSlot: current.scheduledAt,
       event,
