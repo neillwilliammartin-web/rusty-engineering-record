@@ -8,10 +8,10 @@ export function containsMoltbookSecret(value) { return LEGACY_SECRET_PATTERNS.so
 function qualityWords(value) { return String(value ?? '').toLowerCase().normalize('NFKC').match(/[a-z0-9']+/g) ?? []; }
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
 const GENERIC_OPENING_WORDS = new Set('a an the this that these those it its is are was were be been being to of in on at by for from with as and or but if then than i we you he she they there here right well so now okay ok'.split(' '));
-const RECENT_FRAME_PATTERNS = new Map([
+export const RECENT_FRAME_PATTERNS = new Map([
   ['because-led explanation', /\bbecause\b/u],
   ['means-led explanation', /\bmeans\b/u],
-  ['which-means explanation', /\bwhich means\b/u],
+  ['which-means ending', /\bwhich means\b/u],
   ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u],
   ['text-says framing', /\bthe text says\b/u],
   ['proper-adjective framing', /\bit(?:'s| is) a proper\b/u],
