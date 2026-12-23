@@ -758,7 +758,9 @@ test('only documented community actions are enabled; subscriptions, bulk follows
     createPost: false,
     vote: true,
     upvote: true,
-    downvote: false,
+    downvote: true,
+    postDownvote: true,
+    commentDownvote: false,
     subscribe: false,
     deleteOrUndo: false,
     challengeSolving: true,
@@ -798,8 +800,9 @@ test('the action allowlist refuses subscriptions, original posts, deletes and pr
 });
 
 
-test('vote transport supports positive post and comment upvotes only', async () => {
+test('vote transport supports post upvotes/downvotes and comment upvotes only', async () => {
   const fake = fakeFetch([
+    response({ success: true, data: { voted: true } }),
     response({ success: true, data: { voted: true } }),
     response({ success: true, data: { voted: true } })
   ]);
@@ -808,6 +811,7 @@ test('vote transport supports positive post and comment upvotes only', async () 
   });
   const cases = [
     ['post', 'post-1', 'up', '/posts/post-1/upvote'],
+    ['post', 'post-2', 'down', '/posts/post-2/downvote'],
     ['comment', 'comment-3', 'up', '/comments/comment-3/upvote']
   ];
   for (const [targetType, targetId, direction, expectedPath] of cases) {
@@ -820,11 +824,15 @@ test('vote transport supports positive post and comment upvotes only', async () 
     assert.equal(fake.calls.at(-1).options.method, 'POST');
     assert.equal(fake.calls.at(-1).options.body, undefined);
   }
-  assert.equal(fake.calls.length, 2);
+  assert.equal(fake.calls.length, 3);
 });
 
-test('vote transport treats HTTP 409 as already voted and refuses all new downvotes', async () => {
-  const fake = fakeFetch([response({ success: false, error: 'Already voted' }, { status: 409 })]);
+test('vote transport treats HTTP 409 as already voted, supports post downvotes and refuses comment downvotes', async () => {
+  const fake = fakeFetch([
+    response({ success: false, error: 'Already voted' }, { status: 409 }),
+    response({ success: true, data: { voted: true } }),
+    response({ success: true, data: { voted: true } })
+  ]);
   const client = createMoltbookCommunityActionClient({
     apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl
   });
@@ -836,14 +844,15 @@ test('vote transport treats HTTP 409 as already voted and refuses all new downvo
   assert.equal(already.voteAccepted, false);
   await assert.rejects(() => client.submit(intent('vote', {
     targetType: 'comment', targetId: 'comment-1', direction: 'down'
-  }, 'unsupported-comment-downvote')), /downvotes are disabled/u);
-  await assert.rejects(() => client.submit(intent('vote', {
-    targetType: 'post', targetId: 'post-2', direction: 'down'
-  }, 'unsupported-post-downvote')), /downvotes are disabled/u);
-  await assert.rejects(() => client.vote({
+  }, 'unsupported-comment-downvote')), /Comment downvotes are not supported/u);
+  const postDownvote = await client.vote({
     targetType: 'post', targetId: 'post-3', direction: 'down'
-  }), /downvotes are disabled/u);
-  assert.equal(fake.calls.length, 1);
+  });
+  assert.equal(postDownvote.accepted, true);
+  assert.equal(postDownvote.voteAccepted, true);
+  assert.equal(postDownvote.direction, 'down');
+  assert.equal(fake.calls.at(-1).url.pathname, '/api/v1/posts/post-3/downvote');
+  assert.equal(fake.calls.length, 3);
 });
 
 test('vote transport preserves rate-limit response and never retries it', async () => {
