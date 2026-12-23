@@ -680,7 +680,14 @@ test('saved public outcomes are trusted only with exact rendered green badge evi
       name: 'rendered-post',
       kind: 'post',
       sourceId: 'post-slot-rendered',
-      payload: { text: 'The exact saved public post.' },
+      payload: {
+        text: 'The exact saved public post.',
+        postDraftId: 'AI-saved-rendered-public-post',
+        postDraftEditorialReview: {
+          passed: true, tier: 'gold',
+          scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 2 }
+        }
+      },
       remoteId: 'rendered-public-post',
       evidence: {
         available: true, visible: true, remoteId: 'rendered-public-post',
