@@ -1,5 +1,21 @@
 ## 2026-12-22T04:25Z — PR #963 validated candidate status
 
+## 2026-12-23T01:11:22.947Z — current candidate branch / PR status
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`.
+- Candidate branch: `candidate/rusty-release-clean-20261222`.
+- PR: #971, draft/open/unmerged.
+- Tested code head: `6638b13847c770d1ad7993aaeac9876f6b52ac40`.
+- Exact-SHA checks all pass: Source CI (2,213 tests), fast feedback, offline CPU profile, offline verification, first-pass writing.
+- Candidate build artifact: `17613154072`, SHA-256 `09717eaa6e35ea12fef5168cf4cdd33fa3364b4543e7c27472ca25ff4009b0a1`.
+- CPU artifact: `17612954448`, SHA-256 `fba0da7c7e62b617f9826c4fb7d526e096f8d8168a01244c42fcabafafeef1f2`.
+- Four release workflow files match `main` byte-for-byte.
+- Production release branch remains `rusty-production-release-20261211`; production Worker v331 remains 100% traffic and unchanged.
+- Remaining before merge/deploy: complete 101-file review; final staged-release/rollback review; fresh immediate Cloudflare Free and production preflight; confirm public rendered readback and acknowledgement boundary.
+- No merge or deployment authorization is exercised until those gates are complete. User's standing safe-deploy authorization remains subject to exact-SHA, review, £0 and evidence gates.
+
+
+
 - PR #963 remains open/draft; validated candidate SHA `810fbab564f38cb1396f28ab314eb69332616f11`; executable-source SHA `68b6102c336472e6de5864bffdf3c45d951ea119`.
 - All five exact-SHA gates passed on `810fbab564f38cb1396f28ab314eb69332616f11`: Source CI `50971394952` (**2,091/2,091 tests, zero failures**), first-pass writing `50971394818`, offline verification `50971394789`, fast PR feedback `50971394844`, offline CPU profile `50971395254`.
 - Source artifact `17510493658`; ZIP SHA-256 `03a048ad700904f857d688f62ca4d067e0366633d11bf97e9b5e0aa742385917`; bundle TAR SHA-256 `5b9c7acbc05c489932b0f9fba81de1bf52832fd606ab8cdc508bd4e054aa980d`. Offline CPU profile artifact `17510317538`, ZIP SHA-256 `6e07cf5437606232ce66af97d0bc39380a4f302e0e4f6be3948db145a52ccb57`: verification candidate median415.3ms vs baseline549.3ms (24.4% lower); `normalizeEvidenceUncached` self time44.6ms vs162.2ms (72.5% lower); `editDistanceWithin` self time48.8ms vs67.6ms (27.8% lower). Largest sampled single Workflow unit5.4ms.
