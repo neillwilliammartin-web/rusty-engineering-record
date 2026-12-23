@@ -157,6 +157,7 @@ test('the first deployed version contains the class but remains on the existing 
 });
 
 test('Workflow API registration occurs only after the deployed class is verified', () => {
+  const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const register = stepIndex('Create the approved production Workflow resource against the staged class');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const registration = releaseWorkflow.slice(register, uploadFinal);
@@ -216,7 +217,7 @@ test('final Workflow-enabled promotion follows resource readback and a second sa
   assert.match(promotionStep, /candidate_promotion_started_at=/);
   assert.ok(promotionStep.indexOf('candidate_promotion_started_at=') < promotionStep.indexOf('wrangler versions deploy'));
   assert.match(promotionStep, /promoted_at=\$\(date -u \+%Y-%m-%dT%H:%M:%S.%3NZ\)/);
-  assert.doesNotMatch(releaseWorkflow.slice(promoteStage, verifyResource), /stage_promotion_started_at/);
+  assert.doesNotMatch(finalBlock, /stage_promotion_started_at/);
   assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
 });
 
