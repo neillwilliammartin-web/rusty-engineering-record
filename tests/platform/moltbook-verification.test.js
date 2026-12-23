@@ -1095,7 +1095,39 @@ test('a definite failed challenge submission is recorded once and is never retri
   assert.equal(saved.at(-1).answerSubmissionAttempted, true);
   assert.equal(Object.hasOwn(saved.at(-1), 'answerSubmitted'), false);
   assert.equal(saved.at(-1).platformFeedback.statusCode, 400);
+  assert.equal(saved.at(-1).platformFeedback.requiredDecimalPlaces, null);
+  assert.equal(saved.at(-1).submittedDecimalPlaces, 2);
+  assert.equal(saved.at(-1).decimalPlacesMatch, null);
   assert.equal(submissions.length, 1, 'a rejected one-use challenge must not be blindly submitted again');
+});
+
+test('captures explicit decimal-place feedback without retaining the answer or raw numeric hint', async () => {
+  const submissions = [];
+  let saved = null;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => s,
+    fetchImpl: async (_url, options) => {
+      submissions.push(JSON.parse(options.body));
+      return response({
+        success: false,
+        error: 'incorrect verification answer',
+        hint: 'Your answer must be to 3 decimal places (e.g., "15.000").'
+      }, 400);
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } });
+  assert.equal(out.status, 'failed');
+  assert.equal(submissions.length, 1, 'a rejected one-use challenge must never be retried');
+  assert.equal(submissions[0].answer, '15.00');
+  assert.equal(saved.platformFeedback.requiredDecimalPlaces, 3);
+  assert.equal(saved.platformFeedback.hint, 'Your answer must be to [number] decimal places (e.g., "[number]").');
+  assert.equal(saved.submittedDecimalPlaces, 2);
+  assert.equal(saved.decimalPlacesMatch, false);
+  assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
+  assert.equal(JSON.stringify(saved).includes('"15.00"'), false, 'the numeric answer itself must not be persisted');
 });
 
 test('normalises compact solver aliases and accepts calibrated 0.95 confidence only after two matching evidence-checked parses', async () => {
