@@ -35,6 +35,7 @@ jobs:
           cache: npm
 
       - name: Validate the exact target version and current production allocation
+        id: validate
         shell: bash
         env:
           TARGET_VERSION_ID: ${{ inputs.target_version_id }}
@@ -87,6 +88,10 @@ jobs:
           deployments="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/deployments?per_page=5")"
           jq -e --arg id "$TARGET_VERSION_ID" '.success == true and (.result.deployments[0].versions | length) == 1 and .result.deployments[0].versions[0].version_id == $id and .result.deployments[0].versions[0].percentage == 100' <<< "$deployments" >/dev/null || {
             echo "::error::Manual rollback traffic verification failed."; exit 1;
+          }
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/schedules")"
+          jq -e '.success == true and (.result.schedules | length) == 1 and .result.schedules[0].cron == "15,45 * * * *"' <<< "$schedules" >/dev/null || {
+            echo "::error::The production Cron schedule changed unexpectedly during manual rollback."; exit 1;
           }
           workflow="$(curl --fail --silent --show-error -H "$auth" "$root/workflows/rusty-research-workflow")"
           jq -e '.success == true and .result.name == "rusty-research-workflow"' <<< "$workflow" >/dev/null || {
