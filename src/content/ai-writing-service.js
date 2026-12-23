@@ -2065,15 +2065,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         ...(guard ? {
           recentStyleGuard: {
             window: Math.max(0, Math.min(10, Number(guard.window) || 0)),
-            avoidTerms: briefStrings(guard.avoidTerms, smallFallback ? 1 : 2, 12),
-            avoidFrames: briefStrings(guard.avoidFrames, smallFallback ? 1 : 2, 18),
-            avoidOpenings: briefStrings(guard.avoidOpenings, smallFallback ? 1 : 2, 16),
-            avoidStances: briefStrings(guard.avoidStances, smallFallback ? 1 : 2, 16),
-            avoidShapes: briefStrings(guard.avoidShapes, smallFallback ? 1 : 2, 16),
-            ...(!smallFallback ? {
+            avoidTerms: briefStrings(guard.avoidTerms, compactDiscussionPrompt ? 2 : smallFallback ? 1 : 2, 12),
+            avoidFrames: briefStrings(guard.avoidFrames, compactDiscussionPrompt ? 3 : smallFallback ? 1 : 2, 18),
+            avoidOpenings: briefStrings(guard.avoidOpenings, compactDiscussionPrompt ? 5 : smallFallback ? 1 : 2, 16),
+            avoidStances: briefStrings(guard.avoidStances, compactDiscussionPrompt ? 3 : smallFallback ? 1 : 2, 16),
+            avoidShapes: briefStrings(guard.avoidShapes, compactDiscussionPrompt ? 3 : smallFallback ? 1 : 2, 16),
+            avoidMechanisms: briefStrings(guard.avoidMechanisms, compactDiscussionPrompt ? 2 : smallFallback ? 1 : 2, 16),
+            avoidCommunities: briefStrings(guard.avoidCommunities, compactDiscussionPrompt ? 3 : 0, 24),
+            ...(!smallFallback && !compactDiscussionPrompt ? {
               avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 2, 24),
-              avoidCategories: briefStrings(guard.avoidCategories, 2, 20),
-              avoidMechanisms: briefStrings(guard.avoidMechanisms, 2, 16)
+              avoidCategories: briefStrings(guard.avoidCategories, 2, 20)
             } : {})
           }
         } : {})
