@@ -1,3 +1,16 @@
+# Branch and PR status — correction recorded 2026-12-23T21:08:04Z
+
+## 2026-12-23T21:07:32Z — v354 documentation PR #1103 merged
+- PR [#1103](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1103), `docs: reconcile operator records to Worker v354`, merged to `main` at `2026-12-23T21:07:32Z`.
+- Exact PR head: `8160e76c91623187ed23d4389b4e2551f0cb5402`; merge commit: `b1df58ab9ba501767ce257f34e2a54ef530f6e1a`.
+- Five Markdown files updated: README, current handover, operator handbook, release runbook and completion register. Current status, resume state and event ledger already carried the v354 release evidence. No runtime source, workflow, D1, secret, binding, Cron or production resource changed.
+- PR #1101 was closed unmerged as superseded; PR #1102 was closed unmerged as a duplicate of #1103. **No open PR remains** and no competing runtime candidate exists.
+- Production remains Worker v354 at 100%, source SHA `8a843fed5f341a8e15a676c527802da776b2ef82`; operational acceptance remains PENDING for the natural 21:15 UTC Profile A heartbeat, reviewed at 21:30 UTC.
+- This correction supersedes the 21:06:57Z section below, which incorrectly described PR #1101 as still open. Preserve that section as history.
+- `event_at`: `2026-12-23T21:07:32Z`; `recorded_at`: `2026-12-23T21:08:04Z`.
+
+---
+
 # Branch and PR status — correction recorded 2026-12-23T21:06:57Z
 
 ## 2026-12-23T21:05:46Z — v354 documentation PR #1101 opened
