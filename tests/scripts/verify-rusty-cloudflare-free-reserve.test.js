@@ -178,8 +178,9 @@ test('sums STEP_START and STEP_SUCCESS counts across multiple analytics interval
     event.eventType !== 'STEP_SUCCESS' ||
     Date.parse(event.datetime) >= Date.parse(secondInterval)
   );
-  assert.throws(() => evaluateEvents(finalIntervalOnly),
-    /per-step Workflow CPU evidence is missing, incomplete or sampled/,
+  const partial = evaluateEvents(finalIntervalOnly);
+  assert.equal(partial.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  assert.equal(partial.workflowStepCpuTargetMet, null,
     'five final-interval samples must not be mistaken for the 46-step instance total');
 });
 
@@ -550,24 +551,26 @@ test('keeps legacy Worker invocation CPU as a baseline before Workflow activatio
   assert.equal(result.workerInvocationCpuP999MaxMs, 650);
 });
 
-test('Workflow success step totals cannot substitute for missing per-step CPU samples', () => {
+test('Workflow success totals without per-step CPU rows remain NOT AVAILABLE', () => {
   const workflowLevelEvents = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-21T20:30:00.000Z',
     cpuUntil: '2026-12-22T02:30:00.000Z',
     activationTimestamp: '2026-12-20T02:30:00.000Z'
   }).filter(event => event.eventType === 'WORKFLOW_SUCCESS');
-  assert.throws(() => evaluate({
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
       workflowCpuRequestsPerGroup: 1,
       workflowStepEvents: workflowLevelEvents
     })
-  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
-test('fails closed when Cloudflare exposes Workflow-level CPU but no per-step CPU rows', () => {
-  assert.throws(() => evaluate({
+test('Workflow-level CPU without per-step rows remains NOT AVAILABLE', () => {
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
@@ -579,7 +582,9 @@ test('fails closed when Cloudflare exposes Workflow-level CPU but no per-step CP
         includePerStepCpu: false
       })
     })
-  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
 test('measures Workflow CPU against only the natural slots since activation', () => {
