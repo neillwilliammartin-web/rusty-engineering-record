@@ -1559,22 +1559,44 @@ test('Workflow heartbeat report preserves durable public-action counters and act
     step,
     env: {},
     runtimeFactory: factory,
-    publicActionPreparationStep: async ({ envelope }) => ({
-      status: 'prepared',
-      actionId,
-      job: { id: actionId, kind: 'post', state: 'prepared' },
-      publicWrites: 1,
-      lastPublicWriteAt: publicWriteAt,
-      heartbeatState: submittedState,
-      pendingHeartbeatCompletion,
-      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+    publicActionPreparationStep: async ({ envelope }) => {
+      const publicActionEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'public-write',
+        workUnit: { kind: 'public-action', recordId: actionId },
+        publicWrites: envelope.publicWrites,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      });
+      const publicActionsLane = publicActionEnvelope.subrequestBudgetSnapshot.lanes['public-actions'];
+      const snapshotAfterWrite = {
+        ...publicActionEnvelope.subrequestBudgetSnapshot,
+        lanes: {
+          ...publicActionEnvelope.subrequestBudgetSnapshot.lanes,
+          'public-actions': {
+            ...publicActionsLane,
+            used: publicActionsLane.used + 1,
+            remaining: publicActionsLane.remaining - 1
+          }
+        }
+      };
+      const readbackEnvelope = advanceHeartbeatWorkflowEnvelope(publicActionEnvelope, {
         phase: 'public-readback',
         workUnit: { kind: 'public-readback', recordId: actionId },
-        publicWrites: 1,
+        completedWorkUnit: true,
+        publicWrites: publicActionEnvelope.publicWrites + 1,
         lastPublicWriteAt: publicWriteAt,
-        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
-      })
-    }),
+        subrequestBudgetSnapshot: snapshotAfterWrite
+      });
+      return {
+        status: 'prepared',
+        actionId,
+        job: { id: actionId, kind: 'post', state: 'prepared' },
+        publicWrites: readbackEnvelope.publicWrites,
+        lastPublicWriteAt: publicWriteAt,
+        heartbeatState: submittedState,
+        pendingHeartbeatCompletion,
+        envelope: readbackEnvelope
+      };
+    },
     publicActionReadbackStep: async ({ envelope, heartbeatState, pendingHeartbeatCompletion }) => ({
       status: 'processed',
       actionId,
