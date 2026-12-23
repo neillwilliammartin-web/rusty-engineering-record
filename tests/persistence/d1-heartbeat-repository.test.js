@@ -57,9 +57,9 @@ function fixture() {
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
   return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
@@ -1086,9 +1086,9 @@ test('resource reservations enforce parent buckets and settle once', async () =>
 test('combined comment budget snapshot reads uncertain joined actions and notification use consistently', async () => {
   const db = sqliteD1();
   const limits = createLimitTable({
-    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 55 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
   const repository = createD1HeartbeatRepository(db, {
     limits, clock: () => '2026-12-20T22:45:00.000Z'
