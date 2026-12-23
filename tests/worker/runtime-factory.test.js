@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, createReadbackSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS, WORKER_SUBREQUEST_BUDGET_PLAN } from '../../src/worker/runtime-factory.js';
+import { createRustyWorkerRuntime, createSubrequestBudgetFetch, createResearchSubrequestBudgetPools, createReadbackSubrequestBudgetPools, buildNotificationQualityFeedbackRules, calculateAiDailyBudget, AI_MODEL_ASSIGNMENTS, AI_DAILY_WORKLOAD, WORKER_SUBREQUEST_BUDGET_PLAN } from '../../src/worker/runtime-factory.js';
 import { createMoltbookCommentDraftAdapter } from '../../src/content/moltbook-performance-guidance.js';
+import { COMMENT_OUTPUT_TOKEN_LIMIT } from '../../src/content/ai-writing-service.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createDailyPostSlots } from '../../src/domain/post-slots.js';
 import { runHeartbeat } from '../../src/application/heartbeat-engine.js';
@@ -69,6 +70,30 @@ test('daily AI workload stays below the protected Cloudflare Free working ceilin
     `planned AI workload ${budget.workingLimit} must stay within the account-wide protected Free working ceiling`);
   assert.ok(budget.safetyReserve >= 3_179,
     `planned AI workload must preserve at least 3,179 of the 10,000 daily Neuron allowance; got ${budget.safetyReserve}`);
+});
+
+test('daily AI reservations match the actual production comment output cap', () => {
+  const commentLanes = new Set([
+    'communityComments',
+    'communityCommentRepairs',
+    'conversationFollowUps',
+    'conversationFollowUpRepairs',
+    'initialDiscussionComments',
+    'initialDiscussionCommentRepairs',
+    'notificationReplies',
+    'notificationReplyRepairs'
+  ]);
+  const rows = AI_DAILY_WORKLOAD.filter(item => commentLanes.has(item.modelLane));
+  assert.equal(rows.length, 8);
+  for (const row of rows) {
+    assert.equal(row.maxOutputTokens, COMMENT_OUTPUT_TOKEN_LIMIT,
+      `${row.modelLane} reservation must match the actual comment writer output cap`);
+  }
+  const budget = calculateAiDailyBudget();
+  assert.ok(budget.workingLimit <= 6_821,
+    `corrected workload ${budget.workingLimit} must stay within the protected Free working ceiling`);
+  assert.ok(budget.safetyReserve >= 3_179,
+    `corrected workload must preserve at least 3,179 Free-plan reserve; got ${budget.safetyReserve}`);
 });
 
 test('daily AI budget prices each specialist lane using its own assigned model', () => {

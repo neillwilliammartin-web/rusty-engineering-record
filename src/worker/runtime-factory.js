@@ -15,7 +15,7 @@ import { runAutonomousResearchCycle } from '../research/research-cycle.js';
 import { createRssFeedReader } from '../research/rss-reader.js';
 import { createMoltbookVerificationHandler, createWorkersAiChallengeSolver } from '../platform/moltbook-verification.js';
 import { createMoltbookCommentDraftAdapter } from '../content/moltbook-performance-guidance.js';
-import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL } from '../content/ai-writing-service.js';
+import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL, DEFAULT_VERIFICATION_MODEL, COMMENT_OUTPUT_TOKEN_LIMIT } from '../content/ai-writing-service.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
 import { EDITORIAL_SCORE_RULES, selectReusableWritingExamples } from '../content/writing-quality-spec.js';
 import { classifyWritingDraftOutcome } from '../content/writing-reliability.js';
@@ -229,17 +229,17 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
 
 // Price first drafts and repairs separately. Several repair attempts share the
 // same durable bucket as their first draft, but may use a different specialist.
-const AI_DAILY_WORKLOAD = Object.freeze([
+export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPosts', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPostRepairs', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
-  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: 128 },
-  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 18, maxInputChars: 1_800, maxOutputTokens: 128 },
-  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: 128 },
-  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 2, maxInputChars: 3_280, maxOutputTokens: 128 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: 128 },
-  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: 128 },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: 128 },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: 128 },
+  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 18, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 2, maxInputChars: 3_280, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
