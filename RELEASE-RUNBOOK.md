@@ -337,3 +337,16 @@ A separate read-only queue check after the heartbeat report confirmed `scheduled
 - The final candidate has not passed the isolated runtime deployment/restart-persistence gate and has not been promoted. Worker v249 remains production at 100% traffic. The first genuine 15:15 heartbeat is the first post-v249 evidence; wait for its real writing and public-readback results before deciding whether to promote PR #616.
 - An earlier automatic offline verification fixture workflow run (`50083689135`) was triggered by the runtime-factory test path and completed successfully; it was not manually rerun. The path filter was narrowed so unrelated runtime prompt-test changes no longer launch challenge-fixture checks. The final candidate commit did not trigger that workflow.
 - Superseded PRs #614 and #615 were closed unmerged. PR #613 and #609 were already closed unmerged. No production D1/KV data or Moltbook public content was changed by this candidate work.
+
+
+## Manual-only emergency rollback
+
+Automatic rollback is disabled. A failed post-activation verification leaves the currently active Worker version and all Cloudflare Workflow instances untouched. The normal response is to HOLD and repair forward.
+
+Rollback is retained only as a deliberate operator emergency action. Do not run it for an ordinary test failure, an unavailable telemetry sample, a missed research lane, or a recoverable Workflow defect.
+
+1. Confirm that forward repair is unsafe or impossible and that an emergency rollback is genuinely required.
+2. In the Cloudflare Dashboard, open Workers & Pages, select `rusty-moltbook-live`, and inspect its Deployments and version history. Copy the exact previous Worker version ID and confirm it was previously stable at 100 percent.
+3. Ensure no release is currently promoting a version.
+4. Use the dashboard's rollback action manually on that exact version only. Never attach this action to a release-verification failure or other automatic trigger.
+5. Verify the deployment record shows the requested version at 100 percent. Do not terminate Workflow instances, delete the Workflow resource, or clear D1/KV state as part of a Worker rollback.

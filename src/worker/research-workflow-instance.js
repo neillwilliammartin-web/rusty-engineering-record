@@ -154,6 +154,8 @@ function validateWorkflowPayload(event) {
  * through Workflow params. The first durable step creates the authoritative
  * zero-use budget snapshot; subsequent unit steps restore and carry it.
  */
+const PROFILE_B_RESEARCH_STEP_RESERVE = 14;
+
 async function runResearchWorkflowWork({
   event,
   step,
@@ -229,12 +231,71 @@ async function runResearchWorkflowWork({
     scopeId: payload.scopeId,
     workProfile: payload.workProfile
   });
-  // The release decision defers supplementary /home reads while the
-  // primary inbox is being drained. This Workflow uses only the saved inbox,
-  // current page IDs and durable comment retry markers for post selection.
+  // Profile B has already checkpointed its protected read-only research slice.
+  // The saved inbox and durable retry markers are then processed independently.
+  let profileBResearchOutcome = null;
+  let workflowStartEnvelope = envelope;
+  if (payload.workProfile === 'b') {
+    // Profile B's protected discovery and thread-read reserves are consumed first.
+    // Fourteen durable steps cover seven discovery requests and three thread reads
+    // plus bounded selection/checkpoint overhead, leaving the remainder for inbox work.
+    const researchStepAllowance = Math.max(
+      0,
+      HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - envelope.stepCount - 1
+    );
+    const researchStepBudget = Math.min(PROFILE_B_RESEARCH_STEP_RESERVE, researchStepAllowance);
+    if (researchStepBudget < 1) {
+      return Object.freeze({
+        status: 'step-ceiling',
+        notificationStatus: 'deferred-profile-b-research-priority',
+        postQueueStatus: 'not-run-profile-b-research-priority',
+        researchStatus: 'step-ceiling',
+        researchPhaseCheckpointed: false,
+        homeActivityStatus: 'deferred',
+        homeActivityPostsAvailable: 0,
+        heartbeatId: payload.heartbeatId,
+        workProfile: payload.workProfile,
+        executedSteps: 0,
+        envelope
+      });
+    }
+    profileBResearchOutcome = await runResearchWorkflowLoop({
+      step,
+      envelope,
+      env,
+      now: payload.scheduledAt,
+      runtimeFactory,
+      maxSteps: researchStepBudget
+    });
+    if (profileBResearchOutcome.envelope.workUnit !== null ||
+        profileBResearchOutcome.status === 'step-ceiling') {
+      return Object.freeze({
+        status: profileBResearchOutcome.status,
+        notificationStatus: 'deferred-profile-b-research-priority',
+        postQueueStatus: 'not-run-profile-b-research-priority',
+        researchStatus: profileBResearchOutcome.status,
+        researchPhaseCheckpointed: true,
+        homeActivityStatus: 'deferred',
+        homeActivityPostsAvailable: 0,
+        heartbeatId: payload.heartbeatId,
+        workProfile: payload.workProfile,
+        executedSteps: profileBResearchOutcome.envelope.stepCount - envelope.stepCount,
+        envelope: profileBResearchOutcome.envelope
+      });
+    }
+    // Re-open the same checkpointed envelope for the independent notification lane.
+    workflowStartEnvelope = createHeartbeatWorkflowEnvelope({
+      ...profileBResearchOutcome.envelope,
+      phase: 'preflight',
+      workUnit: null
+    });
+  }
+  const profileBResearchProgress = profileBResearchOutcome
+    ? { researchStatus: profileBResearchOutcome.status, researchPhaseCheckpointed: true }
+    : {};
   const notificationOutcome = await runNotificationInboxPageWorkflow({
     step,
-    envelope,
+    envelope: workflowStartEnvelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory,
@@ -244,8 +305,9 @@ async function runResearchWorkflowWork({
 
   // An unfinished notification unit (for example, an unclassified event whose
   // page cursor must remain open) is never handed to the research coordinator.
-  if (notificationOutcome.envelope.workUnit !== null) {
+  if (notificationOutcome.envelope.workUnit !== null || notificationOutcome.status === 'step-ceiling') {
     return Object.freeze({
+      ...profileBResearchProgress,
       status: notificationOutcome.status,
       notificationStatus: notificationOutcome.status,
       homeActivityStatus: 'deferred',
@@ -271,12 +333,18 @@ async function runResearchWorkflowWork({
   // checkpointed post-queue slice with more items does not: keep the inbox
   // cursor held below, but let the independent research lane use its reserve.
   if (postQueueOutcome.envelope.workUnit !== null ||
+      postQueueOutcome.envelope.phase !== 'notification-page' ||
       !['complete', 'reply-work-pending', 'more-pending'].includes(postQueueOutcome.status)) {
     return Object.freeze({
-      status: postQueueOutcome.status,
+      ...profileBResearchProgress,
+      status: postQueueOutcome.envelope.phase === 'notification-page' ? postQueueOutcome.status : 'deferred',
+      reason: postQueueOutcome.envelope.phase === 'notification-page'
+        ? postQueueOutcome.reason : 'notification-post-processing-not-checkpointed',
       notificationStatus: notificationOutcome.status,
       postQueueStatus: postQueueOutcome.status,
       postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+      notificationReplyAcknowledgementStatus: postQueueOutcome.envelope.phase === 'notification-page'
+        ? 'not-run' : 'deferred-post-processing-phase',
       homeActivityStatus: 'deferred',
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
@@ -295,6 +363,7 @@ async function runResearchWorkflowWork({
   });
   if (replyAcknowledgementOutcome.status === 'step-ceiling') {
     return Object.freeze({
+      ...profileBResearchProgress,
       status: replyAcknowledgementOutcome.status,
       notificationStatus: notificationOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -320,6 +389,7 @@ async function runResearchWorkflowWork({
       (replySelectionOutcome.status !== 'available' &&
        replySelectionOutcome.envelope.workUnit !== null)) {
     return Object.freeze({
+      ...profileBResearchProgress,
       status: replySelectionOutcome.status,
       notificationStatus: notificationOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -347,6 +417,7 @@ async function runResearchWorkflowWork({
     if (replyOutcome.envelope.workUnit !== null ||
         replyOutcome.status === 'step-ceiling') {
       return Object.freeze({
+      ...profileBResearchProgress,
         status: replyOutcome.status,
         notificationStatus: notificationOutcome.status,
         postQueueStatus: postQueueOutcome.status,
@@ -394,6 +465,7 @@ async function runResearchWorkflowWork({
       pageCursorOutcome.status === 'step-ceiling' ||
       pageCursorOutcome.status === 'failed') {
     return Object.freeze({
+      ...profileBResearchProgress,
       status: pageCursorOutcome.status,
       notificationStatus: pageCursorOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -422,6 +494,7 @@ async function runResearchWorkflowWork({
   // notification lane has consumed that allowance, defer public work safely.
   if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
+      ...profileBResearchProgress,
       status: 'step-ceiling',
       notificationStatus: pageCursorOutcome.status,
       postQueueStatus: postQueueOutcome.status,
@@ -490,44 +563,52 @@ async function runResearchWorkflowWork({
   const publicActionRecoveryEvidence = createWorkflowPublicActionRecoveryEvidence(
     publicActionOutcome?.readbackRecoveries
   );
-  const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
-  if (researchStepsAvailable <= 1) {
-    return Object.freeze({
-      status: 'step-ceiling',
-      notificationStatus: pageCursorOutcome.status,
-      postQueueStatus: postQueueOutcome.status,
-      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-      notificationReplyStatus: replyOutcome.status,
-      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-      notificationPageCursorStatus: pageCursorOutcome.status,
-      publicActionStatus: publicActionStatuses.publicActionStatus,
-      publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
-      publicActionEvidence,
-      publicActionRecoveryEvidence,
-      pendingHeartbeatCompletion: publicReadbackOutcome?.pendingHeartbeatCompletion ?? publicActionOutcome?.pendingHeartbeatCompletion ?? null,
-      heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
-      researchPhaseCheckpointed: false,
-      heartbeatId: payload.heartbeatId,
-      workProfile: payload.workProfile,
-      executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
-      envelope: workflowEnvelope
+  let outcome;
+  if (profileBResearchOutcome) {
+    outcome = Object.freeze({ ...profileBResearchOutcome, envelope: workflowEnvelope });
+  } else {
+    const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
+    if (researchStepsAvailable <= 1) {
+      return Object.freeze({
+        ...profileBResearchProgress,
+        status: 'step-ceiling',
+        notificationStatus: pageCursorOutcome.status,
+        postQueueStatus: postQueueOutcome.status,
+        postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+        notificationReplyStatus: replyOutcome.status,
+        notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+        notificationPageCursorStatus: pageCursorOutcome.status,
+        publicActionStatus: publicActionStatuses.publicActionStatus,
+        publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
+        publicActionEvidence,
+        publicActionRecoveryEvidence,
+        pendingHeartbeatCompletion: publicReadbackOutcome?.pendingHeartbeatCompletion ?? publicActionOutcome?.pendingHeartbeatCompletion ?? null,
+        heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
+        researchPhaseCheckpointed: false,
+        heartbeatId: payload.heartbeatId,
+        workProfile: payload.workProfile,
+        executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+        envelope: workflowEnvelope
+      });
+    }
+
+    outcome = await runResearchWorkflowLoop({
+      step,
+      envelope: workflowEnvelope,
+      env,
+      now: payload.scheduledAt,
+      runtimeFactory,
+      maxSteps: researchStepsAvailable - 1
     });
   }
-
-  const outcome = await runResearchWorkflowLoop({
-    step,
-    envelope: workflowEnvelope,
-    env,
-    now: payload.scheduledAt,
-    runtimeFactory,
-    maxSteps: researchStepsAvailable - 1
-  });
 
   const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
     publicActionOutcome?.pendingHeartbeatCompletion ?? null;
 
   return Object.freeze({
+      ...profileBResearchProgress,
     status: outcome.status,
+    researchStatus: outcome.status,
     notificationStatus: pageCursorOutcome.status === 'skipped'
       ? notificationOutcome.status : pageCursorOutcome.status,
     postQueueStatus: postQueueOutcome.status,
@@ -565,6 +646,7 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
     const awaitingReadback = ['submitted', 'readback-recovery-pending', 'sent']
       .includes(submissionStatus);
     return Object.freeze({
+      ...profileBResearchProgress,
       publicActionStatus: submissionStatus,
       publicActionReadbackStatus: awaitingReadback ? 'readback-pending' : 'not-required'
     });
@@ -592,6 +674,7 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   if (readbackOutcome.publicReadback === 'visible-unverified' ||
       (requiresBadge && visible && !badgeConfirmed)) {
     return Object.freeze({
+      ...profileBResearchProgress,
       publicActionStatus: 'visible-unverified',
       publicActionReadbackStatus: 'visible-unverified'
     });
@@ -646,6 +729,7 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     publicReadbackStatus === 'visible' && publicVerificationStatus !== 'verified'
     ? 'visible-unverified' : publicReadbackStatus;
   return Object.freeze({
+      ...profileBResearchProgress,
     actionId,
     jobId: typeof job.id === 'string' ? job.id : actionId,
     actionKind: job.kind,
@@ -714,6 +798,7 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const normalizedPublicReadbackStatus = visible && publicReadbackStatus === 'visible' &&
       !badgeConfirmed ? 'visible-unverified' : publicReadbackStatus;
     return Object.freeze({
+      ...profileBResearchProgress,
       actionId: item.jobId,
       jobId: item.jobId,
       actionKind: item.kind,

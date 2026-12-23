@@ -478,8 +478,10 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
-  assert.ok(step.calls[1].name.includes(':notification-page:'));
-  assert.ok(step.calls[2].name.includes(':notification-page:'));
+  const firstNotificationPageIndex = step.calls.findIndex((call) => call.name.includes(':notification-page:'));
+  assert.ok(firstNotificationPageIndex > 1, 'Profile B must dispatch its research slice before notification inbox reads');
+  assert.equal(outcome.researchStatus, 'complete');
+  assert.equal(outcome.researchPhaseCheckpointed, true);
   assert.equal(step.calls.some(call => call.name.includes(':notification-home:')), false);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });

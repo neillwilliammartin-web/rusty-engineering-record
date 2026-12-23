@@ -884,6 +884,15 @@ export async function runNotificationPostSelectionWorkflow({
         completedWorkUnit: true,
         subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
       });
+    } else if (current.phase === 'notification-comment' && current.workUnit === null) {
+      // The retry's own comment cursor is committed, but a prioritised retry
+      // must not advance the forward post scan cursor. Return to the page phase
+      // so the independent reply-acknowledgement lane can run safely.
+      current = createHeartbeatWorkflowEnvelope({
+        ...current,
+        phase: 'notification-page',
+        workUnit: null
+      });
     }
   }
 

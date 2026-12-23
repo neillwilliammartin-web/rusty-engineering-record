@@ -1499,6 +1499,73 @@ test('a later deferred prioritised retry does not undo an earlier normal post cu
   assert.equal(outcome.envelope.cursor.notificationComment.postId, 'post-prioritised-retry');
 });
 
+test('a completed prioritised retry returns to notification-page without advancing the forward scan cursor', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'prioritised-retry-phase-checkpoint',
+    scopeId: 'rusty-moltbook-live',
+    workProfile: 'a',
+    scheduledAt: '2026-12-23T06:15:00.000Z',
+    phase: 'notification-page',
+    stepCount: 1,
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const commentCursorCommits = [];
+  let scanCursorCommits = 0;
+  let selectionCount = 0;
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: '2026-12-23T06:15:00.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: { notifications: {
+          async selectPostQueueWorkUnit() {
+            selectionCount += 1;
+            if (selectionCount > 1) return { status: 'empty', posts: [], hasMore: false, remainingCount: 0 };
+            return {
+              status: 'available',
+              posts: [{
+                postId: 'post-prioritised-complete',
+                pageCursor: null,
+                processedCommentIds: [],
+                postNotifiedCommentIds: [],
+                homeReportedCount: 0,
+                pendingNotifications: [],
+                isPrioritizedRetry: true
+              }],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: null
+            };
+          },
+          async processCommentWorkUnit() {
+            return {
+              status: 'no-eligible-comment',
+              checkpoint: { cursor: null, nextCursor: null, hasMoreSelected: false, hasMorePages: false, limit: 50 }
+            };
+          },
+          async commitCommentPageWorkUnit(input) {
+            commentCursorCommits.push(input.postId);
+            return { status: 'committed', committed: true, cursor: null, hasMorePages: false };
+          },
+          async commitPostQueueWorkUnit() {
+            scanCursorCommits += 1;
+            return { status: 'committed', committed: true };
+          }
+        } }
+      };
+    }
+  });
+
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.deepEqual(commentCursorCommits, ['post-prioritised-complete']);
+  assert.equal(scanCursorCommits, 0, 'a prioritised retry never advances the forward post scan cursor');
+});
+
+
 test('reports saved reply work as pending so the inbox page cannot be committed early', async () => {
   const initial = createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221234500000',

@@ -263,7 +263,9 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /clear, varied stance/u);
   assert.match(prompt, /Make reader value explicit/u);
   assert.match(prompt, /visible edge/u);
-  assert.match(prompt, /Put the answer in the first sentence/i);
+  assert.match(prompt, /Lead with the most useful point in the natural form that fits the thread/i);
+  assert.match(prompt, /do not mechanically begin with yes\\/no or agreement/i);
+  assert.doesNotMatch(prompt, /say yes or no/i);
   assert.match(prompt, /say yes or no.*name the chosen option.*answer who\/what\/when\/where\/why\/how directly/i);
   assert.match(prompt, /clear paraphrases count, topic overlap alone does not/i);
   assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/u);
@@ -1155,10 +1157,10 @@ for (const scenario of [
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
       const text = index < 4
-        ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
+        ? `No, that bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up; it's a bit like a filing cabinet with legs.`
         : index < 8
-          ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
-          : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
+          ? `No, that bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again; it's a bit like a filing cabinet with legs.`
+          : `No, that bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle; it's a bit like a filing cabinet with legs.`;
       return {
         createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
         text,
@@ -1219,7 +1221,7 @@ for (const scenario of [
     assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
-      assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
+      assert.match(firstPrompt, /Vary the opening, reply move, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Reply to the exact notification.*Rusty’s natural dry British\/Cockney voice/i
@@ -1241,6 +1243,10 @@ for (const scenario of [
     assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('because-led')));
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('which-means')));
+    assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('analogy-led')));
+    assert.ok(brief.recentStyleGuard.avoidReplyMoves.includes('negative-answer-first'));
+    assert.ok(firstPrompt.includes('recentStyleGuard.avoidReplyMoves'));
+    assert.doesNotMatch(firstPrompt, /say yes or no/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(brief.recentStyleGuard.avoidOpenings.length > 0);
     }
