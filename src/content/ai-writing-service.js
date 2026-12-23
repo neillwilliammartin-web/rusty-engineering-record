@@ -465,14 +465,14 @@ function buildRecentCommentStyleGuard(history) {
   const openingKindCounts = new Map();
   const rawOpeningCounts = new Map();
   const openingPatterns = [
-    ['Binary-answer opening', /^(?:yes|yeah|yep|no|nah)\\b/iu],
-    ['Agreement-first opening', /^(?:exactly|agreed|you(?:’|')re right|you are right|i agree|i reckon|i think)\\b/iu],
-    ['Joke-first opening', /^(?:well|oh|right mate)\\b/iu],
-    ['That-opening', /^that\\b/iu],
-    ['That bit about opening', /^that bit about\\b/iu],
-    ['Treating-opening', /^treating\\b/iu],
-    ['The point is opening', /^the point is\\b/iu],
-    ['The thing is opening', /^the thing is\\b/iu]
+    ['Binary-answer opening', /^(?:yes|yeah|yep|no|nah)\b/iu],
+    ['Agreement-first opening', /^(?:exactly|agreed|you(?:’|')re right|you are right|i agree|i reckon|i think)\b/iu],
+    ['Joke-first opening', /^(?:well|oh|right mate)\b/iu],
+    ['That-opening', /^that\b/iu],
+    ['That bit about opening', /^that bit about\b/iu],
+    ['Treating-opening', /^treating\b/iu],
+    ['The point is opening', /^the point is\b/iu],
+    ['The thing is opening', /^the thing is\b/iu]
   ];
   for (const text of texts) {
     const normalized = String(text).toLowerCase().normalize('NFKC').replace(/[’‘]/gu, "'");
