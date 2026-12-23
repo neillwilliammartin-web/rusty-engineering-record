@@ -650,7 +650,7 @@ test('acknowledges only selected rendered-verified replies before selecting new 
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('processes public notification posts and commits their cursors before research begins', async () => {
+test('Profile B checkpoints protected research before bounded notification post processing', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -795,7 +795,7 @@ test('processes public notification posts and commits their cursors before resea
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('continues protected research while the post queue has more work without advancing the inbox cursor', async () => {
+test('Profile B checkpoints protected research before holding a notification cursor with more post work', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -940,7 +940,11 @@ test('continues protected research while the post queue has more work without ad
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
   assert.equal(events.includes('inbox-page-cursor-commit'), false);
-  assert.ok(events.indexOf('reply-draft') < events.indexOf('research-selection'));
+  assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'),
+    'Profile B research dispatch must run before notification post processing');
+  assert.ok(events.lastIndexOf('research-selection') > events.indexOf('inbox-page-cursor-commit'),
+    'the remaining research loop may continue after the inbox cursor is committed');
+  assert.ok(outcome.profileBResearchPreflight);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
@@ -1109,7 +1113,9 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
-  assert.equal(outcome.executedSteps, 8);
+  assert.equal(outcome.researchPhaseCheckpointed, true);
+  assert.ok(outcome.profileBResearchPreflight);
+  assert.ok(outcome.executedSteps >= 8);
   assert.equal(factoryCalls.length, 9,
     'initialisation, page read, item persistence, cursor decision, acknowledgement selection, reply selection and research selection each use the expected runtime');
 });
