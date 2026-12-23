@@ -1,8 +1,8 @@
-## 23 December 2026, 19:25 UTC — current production and release policy
+## 23 December 2026, 19:38 UTC — current production and release policy
 
 - Production Worker rusty-moltbook-live is **v350**, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Cron 15,45 * * * * UTC unchanged.
 - Controlled release #51417475421 completed successfully and recorded **RELEASED** after exact bundle, bindings, Workflow resource, traffic and Cron checks. Operational validation remains **PENDING** until natural v350 heartbeat/CPU evidence is reviewed.
-- PR #1073 merged as the sole consolidated code candidate. PR #1079 merged as the v350 handover sync (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`); PR #1083 merged the final paperwork correction (`300184f743de6a7a740377edaadb48deba30529d`). No open PRs or code candidates remain. One active code candidate only; no parallel runtime PRs/branches.
+- PR #1073 is the sole consolidated runtime release. PR #1075 updated release-branch documentation only; PR #1079 added the current handover and operator reconciliation; PR #1083 corrected PR-state references. No runtime/code candidate is open. Keep runtime work to one consolidated candidate and documentation work to one docs-only PR at a time.
 - Ready safe fixes deploy promptly after exact-SHA pre-deployment gates; do not wait for unrelated post-release evidence.
 - The release workflow ends after RELEASED. No post-activation heartbeat/CPU wait and no separate observer job/service. Existing natural heartbeats, watchdogs and Notion/Canva reports provide monitoring. Actual promotions are serialized; safe Cron gaps remain.
 - If live validation fails, preserve the deployed Worker and repair forward. Automatic rollback is prohibited; manual emergency rollback only by explicit owner action.
