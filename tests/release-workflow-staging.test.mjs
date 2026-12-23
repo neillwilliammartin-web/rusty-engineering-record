@@ -102,27 +102,38 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   const verifyBundle = stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
-  const released = stepIndex('Record production deployment as RELEASED; operational monitoring is separate');
-  assert.ok(capturePrevious < confirmCron); assert.ok(confirmCron < preflight);
-  assert.ok(preflight < uploadStage); assert.ok(uploadStage < waitStage);
-  assert.ok(waitStage < promoteStage); assert.ok(promoteStage < verifyStage);
-  assert.ok(verifyStage < register); assert.ok(register < verifyResource);
-  assert.ok(verifyResource < uploadFinal); assert.ok(uploadFinal < waitFinal);
-  assert.ok(waitFinal < promoteFinal); assert.ok(promoteFinal < verifyBundle);
-  assert.ok(verifyBundle < verifyBindings); assert.ok(verifyBindings < verifyTraffic);
-  assert.ok(verifyTraffic < released);
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+
+  assert.ok(capturePrevious < confirmCron);
+  assert.ok(confirmCron < preflight);
+  assert.ok(preflight < uploadStage);
+  assert.ok(uploadStage < waitStage);
+  assert.ok(waitStage < promoteStage);
+  assert.ok(promoteStage < verifyStage);
+  assert.ok(verifyStage < register);
+  assert.ok(register < verifyResource);
+  assert.ok(verifyResource < uploadFinal);
+  assert.ok(uploadFinal < waitFinal);
+  assert.ok(waitFinal < promoteFinal);
+  assert.ok(promoteFinal < verifyBundle);
+  assert.ok(verifyBundle < verifyBindings);
+  assert.ok(verifyBindings < verifyTraffic);
+  assert.ok(verifyTraffic < postActivation);
 });
 
-test('account-wide Cloudflare Free reserve is checked before staging, while post-release monitoring stays separate', () => {
+test('account-wide Cloudflare Free reserve is checked before staging and again after activation', () => {
   const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
-  assert.ok(accountReserve < uploadStage);
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
+
+  assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
   assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.match(releaseWorkflow.slice(postActivation, rollback), /verify-rusty-cloudflare-free-reserve\.mjs/);
   assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_API_TOKEN/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat/);
 });
 
 test('the first deployed version contains the class but remains on the existing legacy Cron path', () => {
@@ -244,31 +255,53 @@ test('manual emergency rollback is owner-triggered, explicit and targets one exa
   assert.doesNotMatch(manualRollbackWorkflow, /--request PATCH|--request DELETE|status.*terminate/i);
 });
 
-test('post-deployment natural heartbeat and CPU evidence do not gate RELEASED status', () => {
-  const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
-  const released = stepIndex('Record production deployment as RELEASED; operational monitoring is separate');
-  const failure = stepIndex('Record failed post-promotion verification without changing production state');
-  const deploymentTail = releaseWorkflow.slice(traffic, released);
-  const summary = releaseWorkflow.slice(released, failure);
-  assert.ok(traffic < released && released < failure);
-  assert.match(summary, /RELEASED — production deployment verified/);
-  assert.match(summary, /Operational heartbeat and CPU monitoring/);
-  assert.match(summary, /no later heartbeat or CPU result is required to call it RELEASED/);
-  assert.doesNotMatch(deploymentTail, /workflows\/rusty-research-workflow\/instances/);
-  assert.doesNotMatch(deploymentTail, /PROMOTED_AT|metrics_ready_at|max_wait_seconds/);
-  assert.doesNotMatch(deploymentTail, /verify-rusty-d1-free-reserve\.mjs|verify-rusty-cloudflare-free-reserve\.mjs/);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
-  assert.doesNotMatch(releaseWorkflow, /metrics_ready_at|max_wait_seconds=5400/);
-  assert.match(releaseWorkflow, /group: rusty-controlled-production-deploy/);
+test('post-activation CPU evidence must come from a Workflow instance created after exact promotion time', () => {
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
+  const block = releaseWorkflow.slice(postActivation, rollback);
+
+  assert.match(block, /PROMOTED_AT/);
+  assert.match(block, /promotion_epoch_ms=/);
+  assert.match(block, /promotion_day=.*PROMOTED_AT/);
+  assert.match(block, /date_start=\$\{promotion_day\}T00:00:00Z/);
+  assert.match(block, /created_epoch_ms=/);
+  assert.match(block, /created_epoch_ms > promotion_epoch_ms/);
+  assert.doesNotMatch(block, /promotion_epoch - 60/);
+  assert.doesNotMatch(block, /promotion_cutoff/);
+  assert.match(block, /trigger_source == "binding"/);
+  assert.match(block, /status != "complete"/);
+  assert.match(block, /max_wait_seconds=5400/);
+  assert.match(block, /profile_a_count/);
+  assert.match(block, /profile_b_count/);
+  assert.match(block, /profile_a_count > 0 && profile_b_count > 0/);
+  assert.match(block, /completion_detected_epoch="\$\(date -u \+%s\)"/);
+  assert.match(block, /metrics_ready_at=\$\(\(completion_detected_epoch \+ 15 \* 60\)\)/);
+  assert.doesNotMatch(block, /latest_created_epoch/);
+  assert.match(block, /d1\/insights\/databases/);
+  assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
+  assert.match(block, /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.match(block, /no heartbeat or public action is triggered/);
+  assert.ok(!block.includes('wrangler workflows trigger'));
 });
 
-test('deployment concurrency serializes promotions but ends after deployment read-back', () => {
-  assert.match(releaseWorkflow, /group: rusty-controlled-production-deploy/);
-  assert.match(releaseWorkflow, /cancel-in-progress: false/);
-  assert.match(releaseWorkflow, /Record production deployment as RELEASED; operational monitoring is separate/);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat/);
-  assert.doesNotMatch(releaseWorkflow, /metrics_ready_at/);
-  assert.doesNotMatch(releaseWorkflow, /workflows\/rusty-research-workflow\/instances/);
+test('the release waits for the natural Workflow instance and checks the post-activation Free CPU thresholds', () => {
+  const verified = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
+  const block = releaseWorkflow.slice(postActivation, rollback);
+
+  assert.ok(verified < postActivation);
+  assert.ok(postActivation < rollback);
+  assert.match(releaseWorkflow, /timeout-minutes: 180/);
+  assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT: \$\{\{ steps\.promote_candidate\.outputs\.promoted_at \}\}/);
+  assert.match(block, /max_wait_seconds=5400/);
+  assert.match(block, /metrics_ready_at/);
+  assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
+  assert.match(block, /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.ok(block.includes('15|16'));
+  assert.ok(block.includes('45|46'));
+  assert.match(block, /waiting for the other profile/);
+  assert.ok(!block.includes('wrangler workflows trigger'));
 });
 
 test('release preserves the Worker usage_model field without presenting it as account Free-plan proof', () => {
@@ -281,13 +314,13 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('CPU evidence remains measurable but is separate from deployment release status', () => {
-  assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus/);
-  assert.match(d1ReserveCli, /NOT AVAILABLE/);
-  assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile/);
-  assert.equal(releaseWorkflow.includes('workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS)'), false);
-  assert.equal(releaseWorkflow.includes('metrics_ready_at'), false);
-  assert.equal(releaseWorkflow.includes('Cron CPU p95/max'), false);
+test('post-activation success text treats absent per-step CPU telemetry as NOT AVAILABLE', () => {
+  assert.ok(releaseWorkflow.includes('workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS)'));
+  assert.ok(releaseWorkflow.includes('does not by itself roll back the candidate'));
+  assert.ok(releaseWorkflow.includes('Cron CPU p95/max'));
+  assert.equal(releaseWorkflow.includes('fails closed if per-step evidence is missing'), false);
+  assert.equal(d1ReserveCli.includes('workflowStepCpuEvidenceStatus === \'complete-unsampled-step-success\''), false);
+  assert.equal(releaseWorkflow.includes('Workflow-step p95/p99.9'), false);
 });
 
 test('post-activation gate enforces exact per-step CPU samples when exposed and never substitutes aggregate CPU', () => {
@@ -349,13 +382,18 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
 });
 
 
-test('pre-deployment reserve check uses only the legacy Cron CPU baseline', () => {
+test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
   const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
   const reserveBlock = releaseWorkflow.slice(reserve, authorised);
+  const postActivationBlock = releaseWorkflow.slice(postActivation, rollback);
+
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ""'));
-  assert.equal((releaseWorkflow.match(/RUSTY_WORKFLOW_ACTIVATED_AT:/g) ?? []).length, 1);
+  assert.ok(postActivationBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}'));
 });
+
 
 test('final Workflow inventory jq filter parses and rejects active instances', () => {
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
