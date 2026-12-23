@@ -891,7 +891,12 @@ test('prioritises a due original post and saves intent before submit and public 
 });
 
 
-test('closes a queued action with an already-confirmed public outcome without resubmitting', async () => {
+test('closes a queued action with an already-confirmed public outcome for each rendered comment source', async () => {
+  for (const readbackSource of [
+    'anonymous-public-thread-comments+rendered-public-post-page',
+    'anonymous-public-thread-comments-retry+rendered-public-post-page',
+    'public-agent-profile-comments+rendered-public-post-page'
+  ]) {
   const now = '2026-12-13T21:45:00.000Z';
   const h = createHarness({ now });
   const queued = job('old-notification-reply', 'notification-reply', 1, now);
@@ -910,7 +915,7 @@ test('closes a queued action with an already-confirmed public outcome without re
     publicReadback: 'visible',
     publicReadbackEvidence: {
       available: true, visible: true, threadListed: true,
-      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      readbackSource,
       verificationStatus: 'verified', remoteId: 'moltbook-comment-queued-reply',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
@@ -936,6 +941,7 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.events.includes('submit'), false);
   assert.equal(h.events.includes('readback'), false);
+  }
 });
 
 test('legacy API-only saved comment outcome is re-read and never accepted without rendered green badge', async () => {
