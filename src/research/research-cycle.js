@@ -743,8 +743,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           : ['research-discovery', 'research-optional'];
       for (const laneName of lanesToCharge) {
         const lane = lanes[laneName];
-        // Search is a single request. Public-feed and submolt reads may use
-        // the optional fallback lane, so charge it conservatively on replay.
+        // A known reservation charges its recorded lane. Legacy or ambiguous
+        // public-feed/submolt reservations charge both to avoid undercounting.
         if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) ||
             lane.used >= lane.limit) continue;
         lanes[laneName] = {

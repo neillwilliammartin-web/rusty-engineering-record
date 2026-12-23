@@ -4192,3 +4192,100 @@ test('a deferred optional-lane source read stays resumable and retries on the ne
   assert.equal(saved.reservedRequestLane, 'research-discovery');
   assert.equal(saved.requestHeartbeatId, 'heartbeat-profile-b-next');
 });
+
+
+test('Profile B keeps a submolt source safely held when both discovery and optional lanes are exhausted', async t => {
+  const { repository } = await temporaryRepository(t, 'discussion-source-no-budget.json');
+  const scanId = 'scan-202612232145-b';
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    subjectId: scanId,
+    createdAt: '2026-12-23T21:45:00.000Z',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: [{ sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' }]
+  });
+  let readerCalls = 0;
+  const sources = {
+    getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+    getDiscussionDiscoveryFallbackBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
+    async readDiscussionDiscoverySourceWorkUnit() { readerCalls += 1; throw new Error('must not send'); }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-23T21:45:00.000Z',
+    settings: {},
+    sources,
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-profile-b-no-budget',
+    getSubrequestBudgetSnapshot: () => ({
+      version: 1,
+      scopeId: 'profile-b-no-budget',
+      workProfile: 'b',
+      lanes: {
+        'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+        'research-optional': { name: 'research-optional', limit: 1, used: 1, remaining: 0 }
+      }
+    }),
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':submolt:builds' }
+  });
+  assert.equal(result.workUnit.completed, false);
+  assert.equal(readerCalls, 0);
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':submolt:builds'), null);
+});
+
+test('an uncertain optional-lane reservation charges only its recorded lane and is never reread', async t => {
+  const { repository } = await temporaryRepository(t, 'discussion-source-optional-reservation.json');
+  const scanId = 'scan-202612232145-b';
+  const heartbeatId = 'heartbeat-profile-b-reserved';
+  const sourceId = 'submolt:builds';
+  const budgetSnapshot = {
+    version: 1,
+    scopeId: heartbeatId,
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+    }
+  };
+  await repository.saveResearchRecord({
+    id: 'discussion-source:' + scanId + ':' + sourceId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    subjectId: sourceId,
+    createdAt: '2026-12-23T21:45:00.000Z',
+    heartbeatId: scanId,
+    requestHeartbeatId: heartbeatId,
+    workProfile: 'b',
+    sourceId,
+    type: 'submolt',
+    status: 'reserved',
+    reservedRequestLane: 'research-optional',
+    subrequestBudgetSnapshot: budgetSnapshot,
+    posts: []
+  });
+  let readerCalls = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-23T21:45:00.000Z',
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+      getDiscussionDiscoveryFallbackBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
+      async readDiscussionDiscoverySourceWorkUnit() { readerCalls += 1; throw new Error('must not reread'); }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId,
+    getSubrequestBudgetSnapshot: () => budgetSnapshot,
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + sourceId }
+  });
+  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + sourceId);
+  assert.equal(readerCalls, 0);
+  assert.equal(saved.status, 'unavailable');
+  assert.equal(saved.diagnostic.errorCode, 'source-read-outcome-uncertain');
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+});
