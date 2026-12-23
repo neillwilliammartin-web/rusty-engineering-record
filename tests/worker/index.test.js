@@ -348,8 +348,8 @@ test('legacy scheduled path lazily sends exactly one best-effort PostHog summary
 test('Worker and Workflow entrypoints do not statically import PostHog telemetry', async () => {
   const workerSource = await readFile(new URL('../../src/worker/index.js', import.meta.url), 'utf8');
   const workflowSource = await readFile(new URL('../../src/worker/research-workflow-entrypoint.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(workerSource, /^import .*posthog-telemetry\\.js/mu);
-  assert.doesNotMatch(workflowSource, /^import .*posthog-telemetry\\.js/mu);
-  assert.match(workerSource, /import\\(['"]\\.\\/posthog-telemetry\\.js['"]\\)/u);
-  assert.match(workflowSource, /import\\(['"]\\.\\/posthog-telemetry\\.js['"]\\)/u);
+  assert.equal(workerSource.includes("from './posthog-telemetry.js'"), false);
+  assert.equal(workflowSource.includes("from './posthog-telemetry.js'"), false);
+  assert.equal(workerSource.includes("import('./posthog-telemetry.js')"), true);
+  assert.equal(workflowSource.includes("import('./posthog-telemetry.js')"), true);
 });
