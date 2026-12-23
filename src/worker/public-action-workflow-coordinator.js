@@ -804,7 +804,8 @@ export async function runPublicActionSubmissionStep({
         const nextAttemptAt = postCountUnavailable
           ? nextNaturalHeartbeatAt(now)
           : new Date(Date.parse(utcDate + 'T00:00:00.000Z') + 24 * 60 * 60_000).toISOString();
-        const deferred = transitionJob(job, 'deferred', {
+        const base = job.state === 'deferred' ? transitionJob(job, 'queued') : job;
+        const deferred = transitionJob(base, 'deferred', {
           reason: postCountUnavailable ? 'post-count-readback-unavailable' : 'utc-daily-post-limit-reached',
           nextAttemptAt
         });
