@@ -1204,3 +1204,34 @@ test('Profile B rotates to two new communities on each consecutive 30-minute wak
   assert.equal(next.length, 2);
   assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
 });
+
+test('a protected final submolt read can explicitly use the reserved optional client', async () => {
+  const primaryCalls = [];
+  const optionalCalls = [];
+  const client = {
+    async getPublicPosts(options) { primaryCalls.push(options); return { posts: [] }; },
+    async getPosts() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const fallbackClient = {
+    async getPublicPosts(options) {
+      optionalCalls.push(options);
+      return { posts: [{ id: 'build-post-1', title: 'Build notes', content: 'A useful build observation', created_at: '2026-12-23T20:00:00Z', author: { id: 'builder', name: 'Builder' } }] };
+    },
+    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: 0, remaining: 1 }; }
+  };
+  const sources = createMoltbookResearchSources({ client, fallbackClient, interests: ['AI', 'agents'] });
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds', sort: 'new' },
+    limit: 12,
+    workProfile: 'b',
+    useOptionalBudget: true
+  });
+
+  assert.equal(primaryCalls.length, 0);
+  assert.equal(optionalCalls.length, 1);
+  assert.equal(result.status, 'available');
+  assert.equal(result.posts[0].id, 'build-post-1');
+});

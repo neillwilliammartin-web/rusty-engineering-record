@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJsonResearchRepository } from '../../src/research/research-repository.js';
 import { COMMENT_DRAFT_QA_GUIDANCE, runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
+import { planDiscussionDiscoverySources } from '../../src/platform/moltbook-research-sources.js';
 import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-policy.js';
 // Regression coverage: the Workflow lane must close capped conversations without another thread read.
 
@@ -4055,4 +4056,93 @@ test('joined-conversation read errors are safely deferred and expose only a boun
   assert.equal(saved.lastReadFailureCategory, 'worker_subrequest_budget_exhausted');
   assert.equal(saved.lastCommentCount, conversation.lastCommentCount);
   assert.deepEqual(saved.lastCommentIds, conversation.lastCommentIds);
+});
+
+test('Profile B uses its one reserved optional request for the final protected submolt source', async t => {
+  const { repository } = await temporaryRepository(t);
+  const now = '2026-12-23T21:45:00.000Z';
+  const heartbeatId = 'rusty-online-20261223214500000';
+  const scanId = 'scan-2026-12-23-2145-b';
+  const plan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const source = plan.at(-1);
+  assert.equal(source.type, 'submolt');
+
+  let optionalUsed = 0;
+  const calls = [];
+  const getBudgetSnapshot = () => ({
+    scopeId: heartbeatId,
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }
+    }
+  });
+  const sources = {
+    getDiscussionDiscoveryBudgetSnapshot() { return { name: 'research-discovery', limit: 7, used: 7, remaining: 0 }; },
+    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }; },
+    async readDiscussionDiscoverySourceWorkUnit({ source: requested, useOptionalBudget = false }) {
+      calls.push({ sourceId: requested.sourceId, useOptionalBudget });
+      if (useOptionalBudget) optionalUsed += 1;
+      return {
+        status: 'available',
+        posts: [],
+        diagnostic: { source: requested.sourceId, status: 'available', itemCount: 0 }
+      };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    heartbeatId,
+    workProfile: 'b',
+    settings: { interests: [], feeds: [] },
+    sources,
+    repository,
+    workUnit: { kind: 'discussion-source', recordId: 'discussion-source:' + scanId + ':' + source.sourceId },
+    getSubrequestBudgetSnapshot: getBudgetSnapshot
+  });
+  const recordId = 'discussion-source:' + scanId + ':' + source.sourceId;
+  const saved = typeof repository.getResearchRecord === 'function'
+    ? await repository.getResearchRecord(recordId)
+    : (await repository.listResearchRecords({ limit: 2000 })).find(item => item.id === recordId);
+
+  assert.deepEqual(calls, [{ sourceId: source.sourceId, useOptionalBudget: true }]);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(saved.reservedRequestLane, 'research-optional');
+  assert.equal(saved.status, 'available');
+  assert.equal(optionalUsed, 1);
+});
+
+test('Profile B keeps the final protected submolt source held when its optional request is already spent', async t => {
+  const { repository } = await temporaryRepository(t);
+  const now = '2026-12-23T21:45:00.000Z';
+  const heartbeatId = 'rusty-online-20261223214500000';
+  const scanId = 'scan-2026-12-23-2145-b';
+  const source = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true }).at(-1);
+  let calls = 0;
+  const sources = {
+    getDiscussionDiscoveryBudgetSnapshot() { return { name: 'research-discovery', limit: 7, used: 7, remaining: 0 }; },
+    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: 1, remaining: 0 }; },
+    async readDiscussionDiscoverySourceWorkUnit() { calls += 1; return { status: 'available', posts: [] }; }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    heartbeatId,
+    workProfile: 'b',
+    settings: { interests: [], feeds: [] },
+    sources,
+    repository,
+    workUnit: { kind: 'discussion-source', recordId: 'discussion-source:' + scanId + ':' + source.sourceId },
+    getSubrequestBudgetSnapshot: () => ({
+      scopeId: heartbeatId,
+      workProfile: 'b',
+      lanes: {
+        'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+        'research-optional': { name: 'research-optional', limit: 1, used: 1, remaining: 0 }
+      }
+    })
+  });
+
+  assert.equal(calls, 0);
+  assert.equal(result.workUnit.completed, false);
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
 });
