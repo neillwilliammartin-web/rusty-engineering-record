@@ -1,3 +1,49 @@
+# 2026-12-23T00:53:44.386Z — live deployment checklist checkpoint
+
+**Candidate source SHA:** `709d9e1a0ed794e58f65c10bd6fa44bcf31d350a` (PR #971, draft/open/unmerged). Later commits on this branch are documentation-only; no source changes after this code SHA. **Do not merge or deploy yet.**
+
+## Exact-head validation
+- [ ] Source CI rerun `51211769473` — running after main-only PR #1007 merged. Its previous attempt failed at workflow-parity before the full suite; application tests/build were skipped in that attempt.
+- [x] Fast PR feedback `51211769476` — PASS.
+- [x] Offline CPU profile `51211769481` — PASS (offline Node/V8 only).
+- [x] Offline verification `51211769556` — PASS.
+- [x] First-pass writing `51211769471` — PASS.
+- [x] Main-only PR #1007 merged; release workflow parity correction now on main. Duplicate PR #1005 closed unmerged.
+
+The source SHA includes the notification readback-source correction: unauthenticated public thread read labels now match the notification acknowledgement validator; legacy saved source labels remain accepted. Strict exact thread listing, rendered green Verified badge and matching comment ID are still required.
+
+## Owner-approved CPU deployment sequence
+Neill explicitly approved the production Workflow resource and said: “We won’t see cpu usage fall until we deploy the fixes that try and make them fall.” Do not require old production CPU or post-activation Workflow step samples before deploying the optimisation. Deploy through the controlled staged production release, allow genuine natural :15/:45 Workflows, then measure actual Cloudflare CPU and completion. Roll back to the exact prior Worker if post-activation evidence is missing/incomplete, an instance fails, or thresholds are exceeded.
+
+### Read-only production baseline (pre-fix, not a pre-deploy gate)
+Workers Observability telemetry query (`dry:true`, no saved query), `$workers.cpuTimeMs`, `sampleInterval=1`, Worker `rusty-moltbook-live`, scheduled invocations:
+- Last 48h: 96 invocations; median 579 ms, p95 1,313 ms, max 2,041 ms.
+- Last 6h: 12 invocations; median 420 ms, p95 1,041 ms, max 1,041 ms.
+- Last 6h outcome values: `ok`.
+These are old v331 baseline observations, not candidate Workflow results. Cloudflare documents 10 ms CPU per Free Cron Trigger; CPU limits are set at Worker-version upload time based on the account plan then. Use post-deploy candidate measurements for acceptance, not the old baseline alone.
+
+## Remaining pre-deployment gates
+- [ ] Source CI rerun passes on exact code SHA `709d9e1...` (full offline suite, exact-SHA proof, reproducible production build, isolated build checks).
+- [ ] Complete manual review of all 101 changed PR files and record reviewed paths/findings.
+- [ ] Review two-stage release carefully: the first "legacy-safe staging" version is a **100% live production Worker**, not an isolated test Worker. Same production D1/AI bindings, Cron and public-action enablement, Workflow-required=false/no Workflow binding; it can run genuine natural production work. Verify safe gap, exact settings and rollback.
+- [ ] Fresh read-only Cloudflare Free/D1/AI/request/storage reserve and Worker/version/bundle/bindings/Cron/Workflow snapshot immediately before release.
+- [ ] Confirm owner-merged PR SHA, immutable artifact/provenance and controlled release workflow eligibility.
+- [ ] Keep observer acknowledgement bridge separate; no unapproved observer, secret or D1-write bridge.
+
+## Post-deployment acceptance — after first natural Workflow
+- [ ] Only genuine natural :15/:45 heartbeats create Workflow instances.
+- [ ] Wait for first natural Workflow completion, then the configured 15-minute analytics ingestion buffer.
+- [ ] Require complete unsampled per-step `STEP_SUCCESS` CPU records and Cron launcher CPU; Workflow step p95 <5 ms / max <10 ms, Cron launcher p95 <5 ms / max <10 ms.
+- [ ] If evidence is missing/incomplete, an instance fails, or limits are exceeded, rollback to the exact previous Worker and verify restored bindings/Cron/traffic.
+- [ ] Verify public actions individually from rendered Moltbook pages and each item's green Verified badge. No synthetic actions or blind resend.
+
+## Unchanged production and hard constraints
+Production remains Worker v331, 100% traffic, Cron `15,45 * * * *`. £0 / Cloudflare Free only; Gemma 4 26B remains the brain. No migrations, unapproved D1/KV writes, secret changes, heartbeat replay, synthetic activity, manual Worker/Cron trigger, public test action, paid service, upgrade, overage or Barry Onions changes.
+
+**Next action:** monitor Source CI run `51211769473` to completion, then continue the 101-file review and pre-release reserve/rollback checks. No merge/deploy until all pre-deployment gates pass.
+
+---
+
 # 2026-12-23T00:52Z — parity now resolved; exact-head validation running
 
 **Owner's deployment decision reaffirmed:** deploy the candidate through the guarded staged release first, then measure genuine production improvement. Do not make post-activation CPU evidence a pre-deployment gate. v331 CPU remains the baseline; CPU thresholds and complete unsampled Workflow telemetry are post-activation acceptance/rollback checks.
