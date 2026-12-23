@@ -1,11 +1,11 @@
-# Branch and PR status — 23 December 2026, 19:25 UTC
+# Branch and PR status — 23 December 2026, 19:40 UTC
 
 ## Current verified position
 
 - Production release branch: `rusty-production-release-20261211`, current branch head `861273acaff8c59c12b824f63108f68b6412a259` is documentation-only PR #1075. The deployed runtime source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`, Worker v350.
-- Default branch: `main`, latest documentation PR #1085 merged as `49acc56d90a12751c3931c2d7bdab9a3803874aa`, following PR #1083 (`300184f743de6a7a740377edaadb48deba30529d`) and PR #1079 (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`). Main is the operator-documentation/coordination branch; `rusty-production-release-20261211` is the runtime source branch. They are intentionally distinct and must not be merged, rebased, cherry-picked or reset as housekeeping.
-- PR #1073 is merged as `a3c13bf03a76791111e773cc609184d0d8923138`; it was the sole runtime/code candidate. PRs #1079, #1083 and #1085 are merged documentation-only updates. No open PRs or code candidates remain.
-- PR #1075 changed documentation only on the production branch; PRs #1079, #1083 and #1085 changed operator paperwork on `main`. None changed runtime source, Worker workflow, D1, secrets, Cron or production resources; documentation changes do not trigger production deployment.
+- Default branch: `main`, latest documentation PR #1087 merged as `ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`, following PR #1085 (`49acc56d90a12751c3931c2d7bdab9a3803874aa`) and PR #1083 (`300184f743de6a7a740377edaadb48deba30529d`) and PR #1079 (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`). Main is the operator-documentation/coordination branch; `rusty-production-release-20261211` is the runtime source branch. They are intentionally distinct and must not be merged, rebased, cherry-picked or reset as housekeeping.
+- PR #1073 is merged as `a3c13bf03a76791111e773cc609184d0d8923138`; it was the sole runtime/code candidate. PRs #1079, #1083, #1085 and #1087 are merged documentation-only updates. No runtime/code candidate is open; check GitHub for the live documentation queue.
+- PR #1075 changed documentation only on the production branch; PRs #1079, #1083, #1085 and #1087 changed operator paperwork on `main`. None changed runtime source, Worker workflow, D1, secrets, Cron or production resources; documentation changes do not trigger production deployment.
 - No branch deletion or rewrite is authorised by this update. Retain historical branches until their ancestry, PR association, release references and rollback value are individually reconciled.
 
 ## One-candidate operating rule

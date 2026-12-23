@@ -1,9 +1,9 @@
-# Resume state — 23 December 2026, 19:25 UTC
+# Resume state — 23 December 2026, 19:40 UTC
 
 Resume from the exact live position below; do not repeat completed work.
 
 1. Production is Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Cron 15,45 * * * * UTC. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Release run #51417475421 completed successfully and recorded RELEASED. Operational validation remains PENDING.
-2. PR #1073 merged; PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; the v350 current handover and policy are now on `main`. No open PRs remain at this check; no runtime/code candidate is open. The single-candidate rule is active: one candidate only, no parallel fix PRs/branches. Add all related fixes to the single candidate; do not scatter work.
+2. PR #1073 is the deployed runtime release. PR #1075 added documentation-only changes to the release branch; PRs #1079, #1083, #1085 and #1087 reconciled operator paperwork and handover links on `main`. No runtime/code candidate is open. Keep one consolidated runtime candidate and one docs-only housekeeping PR at a time.
 3. Release policy: deploy independently ready safe fixes promptly after exact-SHA pre-deployment gates. Do not wait for a previous heartbeat/CPU result. RELEASED is confirmed by exact final version at 100% traffic and unchanged Cron; operational validation is separate. No separate observer job/service. Serialize actual promotions only.
 4. The old v348 monitor run #51411362580 remains in its historical workflow; it did not block v350 and is read-only.
 5. The 19:15 Profile A heartbeat was pre-v350 on v348. It completed-with-holds; the old 13:15 lease cleared through read-only recovery, no resubmission, zero public writes, three replies pending, notification cursor held. Scheduled CPU was a single 10 ms sample; Workflow CPU was 372 ms aggregate, not p95/per-step evidence.
@@ -112,7 +112,7 @@ Hard constraints: £0; Cloudflare Free only; Gemma 4 26B remains default; public
 - Controlled release [#51355879495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51355879495) is still **in progress**. All pre-promotion checks and deployment/bundle/binding/traffic/Cron checks passed. Final post-activation gate `validate-and-deploy` step 33 is waiting for a completed genuine natural 14:45 UTC Workflow heartbeat and complete post-activation CPU evidence. Do not call release acceptance complete yet.
 - The 14:15 natural Profile A Workflow completed on the pre-activation version; it is not post-deploy proof. Its public-action preparation skipped because stale `heartbeat_state.activeRun` was not recovered by the Workflow coordinator.
 - Open repair candidate: [PR #1067 — Recover stale heartbeat leases in the Workflow path](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1067), exact head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`, base `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`. Exact PR-head Source CI (2,272/2,272), fast feedback (2,272/2,272), first-pass writing regression and offline CPU profile are recorded green in the current handover. PR #1067 is **not deployed**.
-- **Do not merge #1067 or start another controlled release until #51355879495 is terminal.** No overlapping promotions. At the 14:37 UTC repository audit, #1067 was the only open PR.
+- **Historical only — 23 December 2026, 14:37 UTC; superseded by the v350 release:** at that time #1067 was the only open PR and release #51355879495 was still running. This is not a current release instruction; follow the current release policy at the top of this file.
 - Production Cron remains `15,45 * * * *` UTC. No production D1 migration/write was made by this release. Automatic rollback remains disabled; failed acceptance means repair forward with the promoted Worker left live.
 - £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's production brain/default. No paid services, quota increases, synthetic heartbeats, challenge replays, public test actions, manual Workflow manipulation or Barry Onions/Floot changes.
 

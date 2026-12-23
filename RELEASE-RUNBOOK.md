@@ -1,6 +1,8 @@
-# Current release policy and position — 23 December 2026, 19:25 UTC
+# Current release policy and position — 23 December 2026, 19:40 UTC
 
 **v350 is RELEASED; operational validation is PENDING.** Exact Worker version 010cd77c-3d33-4619-8328-3c1d4c5d86e2 and deployment 5a9a6c98-531f-456d-b713-e64fe9791436 are live at 100% traffic. Cron remains 15,45 * * * * UTC. Release run #51417475421 completed successfully from merged source a3c13bf03a76791111e773cc609184d0d8923138.
+
+**Branch/source distinction:** deployed Worker source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`. The release branch tip is later because docs-only PR #1075 (`861273acaff8c59c12b824f63108f68b6412a259`) updated paperwork; that commit is not the deployed Worker source. `main` is the operator-docs branch. Never sync the diverged branches as housekeeping.
 
 ## Current owner-approved release rules
 
@@ -97,7 +99,7 @@
 - Controlled release [#51355879495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51355879495) is still **in progress**. All pre-promotion checks and deployment/bundle/binding/traffic/Cron checks passed. Final post-activation gate `validate-and-deploy` step 33 is waiting for a completed genuine natural 14:45 UTC Workflow heartbeat and complete post-activation CPU evidence. Do not call release acceptance complete yet.
 - The 14:15 natural Profile A Workflow completed on the pre-activation version; it is not post-deploy proof. Its public-action preparation skipped because stale `heartbeat_state.activeRun` was not recovered by the Workflow coordinator.
 - Open repair candidate: [PR #1067 — Recover stale heartbeat leases in the Workflow path](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1067), exact head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`, base `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`. Exact PR-head Source CI (2,272/2,272), fast feedback (2,272/2,272), first-pass writing regression and offline CPU profile are recorded green in the current handover. PR #1067 is **not deployed**.
-- **Do not merge #1067 or start another controlled release until #51355879495 is terminal.** No overlapping promotions. At the 14:37 UTC repository audit, #1067 was the only open PR.
+- **Historical only — 23 December 2026, 14:37 UTC; superseded by the v350 release:** at that time #1067 was the only open PR and release #51355879495 was still running. This is not a current release instruction; follow the current release policy at the top of this file.
 - Production Cron remains `15,45 * * * *` UTC. No production D1 migration/write was made by this release. Automatic rollback remains disabled; failed acceptance means repair forward with the promoted Worker left live.
 - £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's production brain/default. No paid services, quota increases, synthetic heartbeats, challenge replays, public test actions, manual Workflow manipulation or Barry Onions/Floot changes.
 

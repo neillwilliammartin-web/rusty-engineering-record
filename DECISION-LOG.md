@@ -1,3 +1,14 @@
+## Decision — 23 December 2026, 19:40 UTC — one current handover and no duplicate paperwork PRs
+
+- `main` is the canonical operator-documentation/coordination branch; `rusty-production-release-20261211` remains the separate runtime source branch. Never merge, rebase, cherry-pick or reset these diverged branches as housekeeping.
+- README and operator handbook/runbook point to `CURRENT-HANDOVER-2026-12-23-1925.md`. Its top addendum is the current authority; the dated 19:25 deployment narrative and older snapshots remain historical audit evidence.
+- At most one docs-only housekeeping PR at a time. Create it from the latest `main` head, verify the exact base/head and changed files, and consolidate all related corrections before opening. Never start another paperwork PR while one is open or carry forward stale PR counts. Runtime changes remain one consolidated candidate only.
+- Keep the deployed runtime source SHA distinct from the release-branch tip when the latter includes documentation-only commits.
+- The release safety invariant remains: only `validate-and-deploy` owns the non-cancelling `rusty-controlled-production-promotion` lock; monitoring is outside it. Regression checks prohibit workflow-level concurrency and a separate observer job.
+- Documentation/process only. No Worker, D1, Cron, secrets, model, quotas or public Moltbook settings changed.
+
+---
+
 ## Decision — 23 December 2026 19:25 UTC — one candidate and prompt release
 
 Owner-approved operating decisions, reaffirmed and implemented in merged PR #1073:
@@ -60,7 +71,7 @@ The 13:15 failure left a stale heartbeat lease; 14:15 public-action preparation 
 - Controlled release [#51355879495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51355879495) is still **in progress**. All pre-promotion checks and deployment/bundle/binding/traffic/Cron checks passed. Final post-activation gate `validate-and-deploy` step 33 is waiting for a completed genuine natural 14:45 UTC Workflow heartbeat and complete post-activation CPU evidence. Do not call release acceptance complete yet.
 - The 14:15 natural Profile A Workflow completed on the pre-activation version; it is not post-deploy proof. Its public-action preparation skipped because stale `heartbeat_state.activeRun` was not recovered by the Workflow coordinator.
 - Open repair candidate: [PR #1067 — Recover stale heartbeat leases in the Workflow path](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1067), exact head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`, base `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`. Exact PR-head Source CI (2,272/2,272), fast feedback (2,272/2,272), first-pass writing regression and offline CPU profile are recorded green in the current handover. PR #1067 is **not deployed**.
-- **Do not merge #1067 or start another controlled release until #51355879495 is terminal.** No overlapping promotions. At the 14:37 UTC repository audit, #1067 was the only open PR.
+- **Historical only — 23 December 2026, 14:37 UTC; superseded by the v350 release:** at that time #1067 was the only open PR and release #51355879495 was still running. This is not a current release instruction; follow the current release policy at the top of this file.
 - Production Cron remains `15,45 * * * *` UTC. No production D1 migration/write was made by this release. Automatic rollback remains disabled; failed acceptance means repair forward with the promoted Worker left live.
 - £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's production brain/default. No paid services, quota increases, synthetic heartbeats, challenge replays, public test actions, manual Workflow manipulation or Barry Onions/Floot changes.
 
