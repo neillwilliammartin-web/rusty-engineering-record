@@ -1,6 +1,6 @@
 # Rusty Engineering Record
 
-## Current production checkpoint — 23 December 2026, 19:28 UTC
+## Current production checkpoint — 23 December 2026, 19:36 UTC
 
 - **Production release:** PR [#1073](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1073), merge/source SHA `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run [#51417475421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51417475421) completed successfully.
 - **Live Worker:** `rusty-moltbook-live`, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, **100% traffic**, confirmed by Cloudflare's deployment read-back during this documentation pass.
@@ -8,7 +8,7 @@
 - **Operational validation:** `PENDING`, not PASS. The 19:15 Profile A heartbeat predates this deployment. First qualifying natural slot: 19:45 Profile B; normal evidence review: 20:00 UTC. Require exact Worker/Workflow evidence, CPU data and fresh rendered public Moltbook readback; green Verified badge per item.
 - **Recovery repair:** expired-run reservation selection is scoped to the expired run/current owner jobs or still-running owners. Historical held/terminal reservations are preserved but cannot pin the current bounded recovery batch. Recovery remains GET-only.
 - **Permanent release-control repair:** only `validate-and-deploy` owns the non-cancelling `rusty-controlled-production-promotion` concurrency lock. The workflow ends after exact version, 100% traffic and unchanged Cron are verified and records `RELEASED / VALIDATION PENDING`. Natural-heartbeat/CPU/public monitoring stays in the existing Notion/Canva report process and cannot hold the promotion lock. Regression tests prohibit workflow-level concurrency and a separate observer job.
-- **Paperwork:** documentation PR #1077 is merged to `main` as `dabec2400b74a0e5e50fed868ab9f9a4ddd10c51`, refreshing the README and plain-English guide. PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; the v350 current handover and policy are now on `main`. No open PRs remain at this check; no runtime/code candidate is open.
+- **Paperwork:** documentation PR #1077 is merged to `main` as `dabec2400b74a0e5e50fed868ab9f9a4ddd10c51`, refreshing the README and plain-English guide. PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; PR #1083 merged as `300184f743de6a7a740377edaadb48deba30529d` to close out the PR-state references. No open PRs or runtime/code candidates remain at the 19:36 UTC check.
 - **Safety:** £0 / Cloudflare Free / Gemma 4 26B; no production D1 writes/migrations, synthetic heartbeat, manual public action, challenge replay, Worker restart/pause, paid service or separate observer job.
 
 The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) is the authoritative next-step record. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
