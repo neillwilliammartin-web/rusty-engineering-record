@@ -422,6 +422,12 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     activationTimestamp,
     expectedCronSlots: expectedWorkflowCpuCronSlots
   });
+  if (!allowLegacyCpuOverTarget) {
+    requireCondition(
+      workflowStepCpu?.perStepCpuEvidenceStatus === 'complete-unsampled-step-success',
+      'Cloudflare per-step Workflow CPU evidence is missing, incomplete or sampled; post-activation acceptance fails closed.'
+    );
+  }
   requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
     `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
