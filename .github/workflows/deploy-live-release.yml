@@ -817,7 +817,7 @@ jobs:
           ' <<< "$schedules" >/dev/null
           echo "Verified the exact candidate version receives 100 percent traffic and the unchanged production Cron schedule."
 
-      - name: Wait for a completed natural Workflow heartbeat and record post-activation CPU diagnostics
+      - name: Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU
         id: post_activation_free_reserve
         shell: bash
         env:
