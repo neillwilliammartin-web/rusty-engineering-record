@@ -30,7 +30,7 @@ function compareCandidates(a, b) {
 
 function normalizedCommunity(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
-  return value.trim().replace(/^m\\//iu, '').toLowerCase().slice(0, 80);
+  return value.trim().replace(/^m\//iu, '').toLowerCase().slice(0, 80);
 }
 
 function compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory) {
