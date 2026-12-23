@@ -6,7 +6,7 @@
 - Worker: `rusty-moltbook-live`, **v354**, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**.
 - Exact release/source SHA: `8a843fed5f341a8e15a676c527802da776b2ef82`, PR #1098 merge.
 - Controlled production release [run #51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed SUCCESS at `2026-12-23T21:04:27Z`; the offline CPU-profile job and all controlled release steps passed.
-- Cloudflare read-back at `2026-12-23T21:04:20.538447Z` independently confirms deployment `476ae41e-0762-428f-92d4-7845417cb386`, created `2026-12-23T21:04:20.538447Z`, with version 354 at 100%. The live settings confirm the existing Workflow binding/resource, `RUSTY_WORKFLOW_REQUIRED=true`, D1 and AI bindings. No secret values were read.
+- Cloudflare read-back at `2026-12-23T21:04:29Z` independently confirms deployment `476ae41e-0762-428f-92d4-7845417cb386`, created `2026-12-23T21:04:20.538447Z`, with version 354 at 100%. The live settings confirm the existing Workflow binding/resource, `RUSTY_WORKFLOW_REQUIRED=true`, D1 and AI bindings. No secret values were read.
 - Cron remains exactly `15,45 * * * *`. No production D1 migration/write or Cron change was part of this release.
 - Legacy-safe v353 staging preceded final Workflow-enabled v354 promotion. The safe-gap release workflow verified exact artifact/bundle hash, live bindings and Workflow resource before recording RELEASED.
 
