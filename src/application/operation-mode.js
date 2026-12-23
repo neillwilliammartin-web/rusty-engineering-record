@@ -82,6 +82,8 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
   // mode flag. Only confirmed account-wide D1 row-read exhaustion makes durable
   // state unreadable enough to stop the whole Worker. Row-write exhaustion keeps
   // Rusty ONLINE; it stops the current wake without creating a whole-Worker lock.
+  const legacyNonReadAllowanceLock = state.stopReason === 'allowance-exhausted' &&
+    !isAccountWideD1ReadLock(state.resource);
   const resourceLocked = state.stopReason === 'allowance-exhausted' &&
     isAccountWideD1ReadLock(state.resource) && Date.parse(resetAt) > nowMs;
   if (!['online', 'normal', 'observation', 'offline', 'off', 'paused'].includes(state.mode)) {
@@ -101,6 +103,10 @@ export function normalizeOperationModeState(state, at = new Date().toISOString()
     nextObservationAt: null
   };
   if (mode === 'online') {
+    // Legacy non-read allowance locks also wrote a whole-Worker restart time.
+    // Once normalized ONLINE, discard that stale gate so the next natural slot
+    // and safe non-AI work are not delayed until the following 00:15.
+    if (legacyNonReadAllowanceLock) next.firstOfficialHeartbeatAt = null;
     next.offUntil = null;
     next.stopReason = null;
     next.resource = null;

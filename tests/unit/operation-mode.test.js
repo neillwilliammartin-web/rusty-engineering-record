@@ -84,12 +84,15 @@ test('D1 daily row-write exhaustion cannot lock the whole Worker offline', () =>
     stopReason: 'allowance-exhausted',
     resource: 'Cloudflare D1 daily row-write allowance',
     stoppedAt: '2026-12-13T18:20:00.000Z',
-    offUntil: '2026-12-14T00:00:00.000Z'
+    offUntil: '2026-12-14T00:00:00.000Z',
+    firstOfficialHeartbeatAt: '2026-12-14T00:15:00.000Z'
   }, '2026-12-13T18:30:00.000Z');
   assert.equal(legacyWriteLock.mode, 'online');
   assert.equal(legacyWriteLock.stopReason, null);
   assert.equal(legacyWriteLock.resource, null);
   assert.equal(legacyWriteLock.offUntil, null);
+  assert.equal(legacyWriteLock.firstOfficialHeartbeatAt, null);
+  assert.equal(decideWorkerSchedule(legacyWriteLock, '2026-12-13T18:45:00.000Z').action, 'start-normal-heartbeat');
   const stopped = stopObservationMode(createOperationModeState(), '2026-12-13T18:20:00.000Z', 'allowance-exhausted', 'Cloudflare D1 daily row-write allowance');
   assert.equal(stopped.mode, 'online');
   assert.equal(stopped.offUntil, null);
@@ -141,11 +144,14 @@ test('legacy or Workers AI allowance locks cannot take the whole Worker offline'
     stopReason: 'allowance-exhausted',
     reason: 'ai-daily-neuron-quota-exhausted',
     stoppedAt: '2026-12-15T15:50:00.000Z',
-    offUntil: '2026-12-16T00:00:00.000Z'
+    offUntil: '2026-12-16T00:00:00.000Z',
+    firstOfficialHeartbeatAt: '2026-12-16T00:15:00.000Z'
   }, '2026-12-15T16:00:00.000Z');
   assert.equal(legacyAiLock.mode, 'online');
   assert.equal(legacyAiLock.resource, null);
   assert.equal(legacyAiLock.offUntil, null);
+  assert.equal(legacyAiLock.firstOfficialHeartbeatAt, null);
+  assert.equal(decideWorkerSchedule(legacyAiLock, '2026-12-15T16:15:00.000Z').action, 'start-normal-heartbeat');
 
   assert.throws(() => lockOperationModeUntilMidnight(
     createOperationModeState(),
