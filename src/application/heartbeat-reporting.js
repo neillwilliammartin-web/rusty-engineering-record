@@ -916,8 +916,22 @@ export function buildHeartbeatReport({
   const dailyCommentCapacity = summarizeDailyCommentCapacity(activitySnapshot);
   const dailyPostCountUnavailable = activitySnapshot?.originalPosts?.status === 'unavailable' ||
     activitySnapshot?.originalPosts?.used === null;
+  const plannedCommentPacingPending = normalizedEvents.some(event =>
+    event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
+    event.details?.reason === 'comment-daily-pacing');
+  const sharedCommentBudgetUnavailable = normalizedEvents.some(event =>
+    event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
+    event.details?.reason === 'shared-comment-reply-budget-unavailable');
+  const safeCapacityDeferralPending = dailyPostCountUnavailable ||
+    plannedCommentPacingPending || sharedCommentBudgetUnavailable;
   if (dailyPostCountUnavailable) {
     cleanProblems.push('The durable daily original-post count is unavailable; this heartbeat cannot PASS.');
+  }
+  if (plannedCommentPacingPending) {
+    cleanProblems.push('Comment work is deliberately paced across the shared daily allowance and remains queued for a later scheduled wake.');
+  }
+  if (sharedCommentBudgetUnavailable) {
+    cleanProblems.push('The shared comment budget could not be read; new comment actions remain held until a fresh budget read succeeds.');
   }
   const verificationPending = counts.commentActionsNotVerified > 0 ||
     counts.postsVisibleButUnverified > 0 || counts.publicActionsVisible > counts.publicActionsConfirmed;
@@ -937,9 +951,11 @@ export function buildHeartbeatReport({
     /(?:ai-post-)?daily-neuron-quota-exhausted/u.test(String(event.details?.reason ?? '')));
   const hasNonCapacityDeferredWork = normalizedEvents.some(event =>
     event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
-    !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit'].includes(event.details?.reason) &&
+    !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit',
+      'comment-daily-pacing', 'shared-comment-reply-budget-unavailable',
+      'post-count-readback-unavailable'].includes(event.details?.reason) &&
     !(publicVisible(event) && event.details?.reason === 'comment-visible-verification-pending'));
-  const onlyDailyCapacityPending = !dailyPostCountUnavailable && dailyCommentCapacity?.status === 'PASS' &&
+  const onlyDailyCapacityPending = !safeCapacityDeferralPending && dailyCommentCapacity?.status === 'PASS' &&
     counts.heldItems === 0 && counts.unclassifiedNotificationsHeld === 0 && counts.notificationRetirementFailures === 0 &&
     !['partial', 'unavailable'].includes(socialPulse.status) &&
     counts.initialCommentsDraftFailures === 0 && counts.notificationDraftFailures === 0 &&
@@ -956,9 +972,9 @@ export function buildHeartbeatReport({
     counts.commentActionsNotVisible > 0 ||
     counts.verificationChallengeFailures > 0 || ['FAIL', 'NOT VERIFIED'].includes(dailyCommentCapacity?.status) ||
     verificationPending || hasNonCapacityDeferredWork ||
-    (status === 'completed-with-holds' && !onlyDailyCapacityPending && !dailyPostCountUnavailable);
+    (status === 'completed-with-holds' && !onlyDailyCapacityPending && !safeCapacityDeferralPending);
   const outcome = heartbeatIsFinal
-    ? (failedOutcome ? 'FAIL' : dailyPostCountUnavailable ? 'NOT VERIFIED' : 'PASS')
+    ? (failedOutcome ? 'FAIL' : safeCapacityDeferralPending ? 'NOT VERIFIED' : 'PASS')
     : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
