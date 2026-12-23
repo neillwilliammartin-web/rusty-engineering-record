@@ -250,6 +250,7 @@ test('missing per-step Workflow CPU telemetry remains NOT AVAILABLE without roll
     includePerStepCpu: false
   });
   assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCountTotal, null);
   assert.equal(result.workflowStepCpuSampleCount, 0);
   assert.equal(result.workflowStepCpuP95Ms, null);
   assert.equal(result.workflowStepCpuMaxMs, null);
