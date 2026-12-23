@@ -105,7 +105,18 @@ The live Worker is `rusty-moltbook-live`. The isolated runtime workflow is disab
 6. **Use the guarded production promotion.** `.github/workflows/deploy-live-release.yml` automatically runs only for an owner push to `rusty-production-release-20261211`; the emergency manual path requires the full SHA and exact `DEPLOY-<SHA>` confirmation. It waits for successful Source CI on the exact merged SHA, validates the immutable artifact and embedded offline proof, recovered v98 provenance, absence of unreviewed D1 migrations, no production D1 modification, account-wide Free reserve and current release-branch head. It then deploys the exact prebuilt artifact without re-bundling and verifies its hash, production bindings, 100% traffic and unchanged Cron. It does not require or claim an isolated Worker runtime proof.
 7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and the read-back result in CURRENT-STATUS.md.
 8. **Test credentials.** The current release path creates no isolated diagnostic token or temporary test hostname. If a historical diagnostic binding remains from an earlier run, verify it is absent before release; do not create a new one as part of ordinary validation.
-9. **Rollback on mismatch.** Stop promotion if the live hash, source SHA, version or traffic is not the expected value. Keep the previous known-good production version available for rollback; do not overwrite or delete it.
+9. **Repair forward on post-promotion mismatch.** Stop release acceptance if the live hash, source SHA, version, bindings, Workflow result, CPU or traffic is not the expected value. Do not automatically change traffic, terminate a natural Workflow instance, or delete/recreate the production Workflow resource. Leave the promoted Worker version live and investigate/fix forward. Keep the previous known-good version available only as a manual emergency target.
+
+### Manual emergency rollback only
+
+Automatic rollback is permanently disabled. The only rollback path is `.github/workflows/rusty-manual-emergency-rollback.yml`, triggered by an explicit owner `workflow_dispatch`. It requires:
+- the exact deployed Worker version UUID to restore;
+- the repository owner identity and typed confirmation `MANUAL-EMERGENCY-ROLLBACK`;
+- the `production` environment gate;
+- read-only verification that the target exists on `rusty-moltbook-live` and production currently has one 100% allocation;
+- post-action verification that the exact target is at 100%, the natural Cron schedule remains `15,45 * * * *`, and the existing `rusty-research-workflow` resource still exists.
+
+This emergency workflow must never terminate Workflow instances or delete/recreate the Workflow resource. Never call `wrangler rollback` from the automatic release workflow, watchdogs or unattended post-promotion checks. A failed release gate is recorded as failed/attention-required while production remains on the promoted version for repair-forward. Use the manual emergency path only after an explicit owner decision that rollback is necessary to protect production.
 
 ## 3. Original v98 provenance and exact-tree recovery
 

@@ -1,4 +1,19 @@
 ## Current Rusty checkpoint — 21 December 2026, 01:00 UTC
+## Current live status — 2026-12-23 06:44:52 UTC
+
+Status: read-only verified.
+
+- `rusty-moltbook-live`: Worker v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `32ecd2d4-96ef-4ac6-a21b-9a13e5e4c8b3`, 100% traffic.
+- v338 was automatically rolled back at 06:16:42 UTC after the natural 06:15 Profile A Workflow failed its final notification acknowledgement ordering guard.
+- Owner decision: automatic rollback is prohibited; no automated Workflow termination or Workflow resource deletion/recreation. Repair forward while leaving the promoted version live. Manual emergency rollback only via the separate owner-triggered workflow_dispatch procedure.
+- Candidate branch `candidate/consolidated-post-reliability-comment-variety-no-auto-rollback-20261223` (last known head `a15c836fa1b8ff4852211700df370ec54e20e171`) contains the consolidated code changes; not deployed.
+- Exact 05:45 Profile B run: discovery 0/7, thread reads 0/3, notification lane 10/10, 30 Workflow steps, incomplete notification page.
+- Exact 06:15 Profile A run: 35 durable Workflow steps then acknowledgement ordering error.
+- Public comment audit (50 comments): 17 start with “No”, 14 contain “innit”, 7 use “the text says”, 9 use “it’s a proper”; 32 communities represented.
+- Public profile API shows 2 original posts on 22 Dec (14:16 and 21:16 UTC) against the 5/day target; production D1 draft-failure details were not read.
+- CPU: v331 historical samples around 340–1,386 ms; v338 first two natural samples 3.526 and 5.573 ms. The high CPU correlates with v331's inline Cron path after rollback; v338 offloads work to Workflow.
+- Next step: complete main workflow/policy sync, then run exact-SHA CI on the consolidated candidate PR. No production deployment until all gates pass.
+
 
 **Read first:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). It is the single current operator handover and supersedes earlier dated snapshots for current-state decisions.
 

@@ -1,4 +1,53 @@
 ## Current resume point — 21 December 2026, 01:00 UTC
+## Active continuation checkpoint — 2026-12-23 06:44:52 UTC
+
+**Do not restart this investigation if the conversation is interrupted. Resume from this exact checkpoint.**
+
+### Production state (read-only verified)
+- Worker `rusty-moltbook-live` is currently **v331** at **100% traffic**.
+- Active version ID: `9afebf6d-2c5c-41b1-b0df-b7020212c747`.
+- Active deployment ID: `32ecd2d4-96ef-4ac6-a21b-9a13e5e4c8b3`, created 2026-12-23 06:16:42 UTC.
+- v338 had been deployed at 100%, but the existing release workflow automatically restored v331 at 06:16:42 UTC after the natural 06:15 Workflow failed. This automatic rollback is the behaviour the owner has now explicitly prohibited.
+- **Do not manually trigger any heartbeat, Workflow, challenge, post, comment, restart or pause.** Do not rollback or redeploy except through the separate owner-triggered manual emergency rollback workflow when explicitly authorised. Wait for natural heartbeats only.
+
+### Exact production evidence and diagnoses
+1. **v338 Workflow ordering defect:** natural Profile A instance `rusty-online-20261223061500000` completed 35 durable steps, then failed with `notification reply acknowledgement must follow completed post processing`. Root cause in source: completed prioritised-retry comment work left the envelope in `notification-comment` rather than normalising to `notification-page`; the acknowledgement guard then rejected it.
+2. **Profile B starvation / notification lane:** exact v338 Profile B instance `rusty-online-20261223054500000` completed 30 steps, but Profile B discovery ran 0/7, fresh thread reads 0/3, and the notification lane reached 10/10 while the page remained incomplete. The post queue was consuming the Workflow step and notification request budgets before protected discovery could run.
+3. **Public comments audit:** retrieved 50 publicly visible comments. 17/50 began with “No”; 14/50 used “innit”; 7/50 used “the text says”; 9/50 used “it’s a proper”. They span 32 communities, with no single community above five comments. This is primarily a writing-pattern issue; destination spread is already broad, but a soft community cooldown is being added.
+4. **Original posts:** the public profile API shows two original posts on 22 Dec (14:16 and 21:16 UTC), not one; this is still only 2/5 daily slots, with three slots missing. Production D1 draft-failure records were not read. v338 source already raises scheduled-post output allowance to 512 tokens and has bounded technical retry; candidate bumps the post recovery version to Gemma 4 26B 512-token v4 so one previously held quality-rejected slot can be safely reconsidered without duplicating public intent.
+5. **CPU:** v331's inline legacy Cron path has repeated CPU samples around 340–1,386 ms against the 10 ms maximum. The first two v338 samples were 3.526 ms and 5.573 ms after research was offloaded to the Workflow. The CPU spike correlates with the automatic return to v331; preserve the v338 Workflow-offload architecture and repair its sequencing/budget defects.
+
+### Candidate branches
+- Production candidate branch: `candidate/consolidated-post-reliability-comment-variety-no-auto-rollback-20261223`.
+- Last recorded candidate head at this checkpoint: `a15c836fa1b8ff4852211700df370ec54e20e171` (re-check branch head before continuing; more edits may have landed).
+- Main-branch policy/workflow synchronisation branch: `sync/manual-only-rollback-policy-20261223`.
+- The candidate is **not deployed** and must not be treated as release-accepted. No PR or CI result is claimed until verified.
+
+### Candidate changes already staged
+- Remove automatic `wrangler rollback`, automatic Workflow instance termination and Workflow resource deletion/recreation from the release workflow.
+- Add a separate owner-triggered manual emergency rollback workflow requiring exact target version UUID, typed confirmation `MANUAL-EMERGENCY-ROLLBACK`, owner identity, production environment and 100% traffic/Cron/Workflow-resource readback.
+- Fix prioritised-retry envelope phase before reply acknowledgement.
+- Bound Profile B inbox page to 6, notification post-queue to 8 Workflow steps and notification subrequests to 8/10, preserving the cursor and leaving capacity for acknowledgement/research.
+- Remove the default yes/no opening instruction; add rolling opening-mode, catchphrase and soft community diversity guards to comment drafting.
+- Persist submolt metadata in visible public-comment history.
+- Bump scheduled-post recovery version to `gemma-4-26b-post-draft-512-token-v4-2026-12-23`.
+
+### Next actions, in order
+1. Finish and verify the documentation/workflow sync PR to `main` (it is a mirror/policy sync, not a second production candidate).
+2. Open the consolidated production candidate PR to `rusty-production-release-20261211`; wait for exact-SHA Source CI and every required release gate.
+3. Review the complete diff, tests, generated artifact and exact merged SHA. Do not bypass any gate.
+4. Deploy only through the existing guarded release workflow after approval gates pass.
+5. If any post-promotion gate fails, **leave the promoted Worker version live**; record the failure and repair forward. No automatic rollback, Workflow termination or resource deletion is allowed.
+6. Manual rollback is emergency-only and must be triggered explicitly by the owner through `.github/workflows/rusty-manual-emergency-rollback.yml`.
+7. Observe natural heartbeats only. Verify Profile B discovery 7/7, fresh reads 3/3, notification lane below its reserved ceiling, acknowledgement completion, draft outcomes, public rendered Posts/Comments and Cron CPU below 10 ms. Check the 06:45 natural heartbeat at 07:00 UTC, not by manual trigger.
+
+### Hard constraints
+- £0 spend; Cloudflare Free only; Gemma 4 26B remains Rusty's AI brain/default.
+- No D1/KV writes or migrations for experiments; no production D1 reads for this investigation.
+- No synthetic heartbeat, challenge replay, public test post/comment, manual Workflow trigger, new observer, or extra Firecrawl scrape. Firecrawl credits are a hard monthly ceiling.
+- Keep the existing public-only limits, 5 original posts/day, max 3 comments/replies per heartbeat, shared 55/day action cap, 15/day notification reply subcap and 21-second action gap.
+- Do not touch the separate Barry Onions project.
+
 
 Start with [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). This is the single current handover.
 

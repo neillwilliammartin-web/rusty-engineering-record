@@ -31,6 +31,18 @@ Do not rely on a previous conversation, model memory, an old Dropbox manual, or 
 - Keep the handover current in `WORK-RESUME-STATE.md`; keep permanent decisions in `DECISION-LOG.md`.
 - Keep the Markdown handbook current. If a maintained Word copy is found in the repository or connected project files, update it after material changes; do not invent a missing copy or leave a known stale copy looking authoritative.
 
+## Production release failure policy — repair forward; rollback manual only
+
+This is a permanent production safety decision approved by the owner on 2026-12-23.
+
+- **Automatic rollback is prohibited.** A failed post-promotion gate must never automatically restore an earlier Worker version or change production traffic.
+- **Keep the promoted version live while repairing forward.** Mark the release run failed/attention-required, preserve the exact evidence, diagnose the failure and prepare one consolidated corrective candidate. Do not hide a failed gate or call it a pass.
+- **Never terminate natural Workflow instances automatically.** Do not call the Workflow instance terminate endpoint as part of release failure handling.
+- **Never delete or recreate the production Workflow resource automatically.** Preserve the existing resource and its instance history.
+- The only rollback path is the separate owner-triggered `.github/workflows/rusty-manual-emergency-rollback.yml` workflow. It requires an exact deployed version UUID, the typed confirmation `MANUAL-EMERGENCY-ROLLBACK`, the repository owner identity and the production environment. It is an emergency-only action, not routine recovery.
+- Never invoke `wrangler rollback` from the automatic release workflow, watchdogs, post-promotion checks or other unattended jobs. Keep previous known-good versions available as manual emergency targets.
+- This policy does not waive exact-SHA CI, release, CPU, Workflow or public-evidence gates. A failed gate means **release acceptance failed**, not that production should be automatically reverted.
+
 ## Current source and release boundary
 
 - Live Worker: `rusty-moltbook-live`.

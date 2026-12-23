@@ -1,4 +1,12 @@
 ## Branch protection follow-up — 21 December 2026, 00:49 UTC
+## 2026-12-23 06:44 UTC — candidate branches and PR state
+
+- Production candidate branch: `candidate/consolidated-post-reliability-comment-variety-no-auto-rollback-20261223`; last known head `a15c836fa1b8ff4852211700df370ec54e20e171`; not deployed.
+- Main policy/workflow synchronisation branch: `sync/manual-only-rollback-policy-20261223`; contains mirrored release workflow, manual emergency rollback workflow and durable operator-policy updates; no PR/merge claimed yet.
+- The main sync is a workflow/documentation parity prerequisite, not a second production candidate.
+- Next: open/validate main sync PR, merge only after checks; then open the consolidated candidate PR to `rusty-production-release-20261211`, run exact-SHA Source CI and all required gates.
+- Automatic rollback is disabled in the candidate release workflow; no automated Workflow termination or resource deletion. Manual emergency rollback only via separate owner workflow_dispatch.
+
 
 - GitHub branch metadata currently reports `protected: false` for both `main` and `rusty-production-release-20261211`.
 - The repository rulesets endpoint returned an empty list (`[]`). The integration was denied access (HTTP 403) to the classic branch-protection detail endpoint, so classic branch-protection details remain unverified. Taken together with `protected:false` on every branch, there is no positive evidence of active protection; treat both key branches as **unprotected pending owner-level confirmation**.

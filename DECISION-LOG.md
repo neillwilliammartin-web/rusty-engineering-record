@@ -1,4 +1,12 @@
 ## Decision 052 — v327 has not demonstrated a production CPU improvement
+## 2026-12-23 — Automatic rollback prohibited; repair forward is the default
+
+Owner decision: automatic rollback must never occur again. A failed post-promotion gate must leave the promoted Worker version live, record the release as failed/attention-required and trigger investigation plus a forward corrective candidate. No automated traffic change, natural Workflow instance termination, or Workflow resource deletion/recreation is permitted.
+
+Rollback remains available only as a manual emergency option through `.github/workflows/rusty-manual-emergency-rollback.yml`, requiring an explicit owner-triggered workflow_dispatch, exact deployed Worker version UUID, typed confirmation `MANUAL-EMERGENCY-ROLLBACK`, production environment and post-action verification of 100% traffic, Cron and the existing Workflow resource. It must not be called by unattended release or watchdog automation.
+
+Reason: the prior automatic rollback of v338 after the 06:15 Workflow acknowledgement failure restored v331, reintroduced the high-CPU inline Cron path and risked confusing/destroying progress. The correct response to a failed gate is repair forward while preserving live work. This decision does not waive exact-SHA CI or release acceptance gates.
+
 
 **Recorded:** 2026-12-21T00:56:00Z  
 **Scope:** Free-tier Cron CPU evidence and safe optimization.
