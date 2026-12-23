@@ -1,30 +1,19 @@
-## 23 December 2026 18:16 UTC — main paperwork reconciled; sole code candidate rechecking
-
-- Documentation PR #1072 merged into `main` as `dba7d7a9d77bf40b2aa910dd5b7f388cb558a434`. The canonical README, current status, resume state, handover, completion register, decision log, release runbook, branch/PR register and operator handbook now carry the v346 production position and preserve older entries as historical audit records.
-- PR #1071 is the **only open code candidate**: `Separate deployment release status from post-release monitoring`, branch `candidate/separate-release-monitor-lock-20261223`, current head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, base `fcf9cf310e55f730cd3366e0133699108cfc5308`. Its three exact-head checks (test-and-dry-run, fast-feedback and first-pass-writing) are currently IN PROGRESS. The prior head `b2ab735a` failed the protected-workflow parity gate; do not treat that failure as a result for the new head and do not bypass the owner-review gate.
-- PR #1072 is merged; no documentation PR remains open. No other code candidate is open. All fixes from the 18:15 report should be consolidated into PR #1071 if its scope and gates permit; do not create parallel code PRs.
-- Production remains v346 RELEASED at 100%; operational validation remains separate in run #51396229073. The 18:15 Profile A heartbeat is the next evidence to inspect at the 18:30 owner check-in.
-- No production Worker, Cloudflare configuration, D1, Cron, secrets, quotas or public Moltbook activity changed by the documentation merge.
-
----
-
 # Rusty Engineering Record
 
-## Current production checkpoint — 23 December 2026, 18:05 UTC
+## Current production checkpoint — 23 December 2026, 19:28 UTC
 
-- Production Worker v346 is RELEASED at 100% traffic; version `cacd986a-88f7-4dae-8e05-616666e565b9`, deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`, source `24733ef6327bb484f524cef3657536bc21de09ee`.
-- Operational validation remains PENDING; controlled run #51396229073 is monitoring natural post-activation heartbeat and CPU evidence. This does not withhold the RELEASED status.
-- Cron remains `15,45 * * * *`; next natural checks are 18:15 Profile A and 18:45 Profile B.
-- PR #1069 is merged; PR #1070 is closed unmerged; PR #1072's documentation reconciliation is merged into main; PR #1071 is the sole open code candidate. Keep one consolidated candidate only.
-- See the [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) for the 17:45 findings, exact evidence and next safe step.
+- **Production release:** PR [#1073](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1073), merge/source SHA `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run [#51417475421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51417475421) completed successfully.
+- **Live Worker:** `rusty-moltbook-live`, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, **100% traffic**. Cloudflare read-back checked at 19:28:52 UTC.
+- **Cron:** `15,45 * * * *` UTC, read back unchanged. Existing Workflow resource `rusty-research-workflow` is retained.
+- **Operational validation:** `PENDING`, not PASS. The 19:15 Profile A heartbeat predates this deployment. First qualifying natural slot: 19:45 Profile B; normal evidence review: 20:00 UTC. Require exact Worker/Workflow evidence, CPU data and fresh rendered public Moltbook readback; green Verified badge per item.
+- **Recovery repair:** expired-run reservation selection is scoped to the expired run/current owner jobs or still-running owners. Historical held/terminal reservations are preserved but cannot pin the current bounded recovery batch. Recovery remains GET-only.
+- **Permanent release-control repair:** only `validate-and-deploy` owns the non-cancelling `rusty-controlled-production-promotion` concurrency lock. The workflow ends after exact version, 100% traffic and unchanged Cron are verified and records `RELEASED / VALIDATION PENDING`. Natural-heartbeat/CPU/public monitoring stays in the existing Notion/Canva report process and cannot hold the promotion lock. Regression tests prohibit workflow-level concurrency and a separate observer job.
+- **Paperwork:** documentation PR #1074 is merged to `main` as `95dc0fc032479beb8aab4d5dc94aac95f9d809e5`. This tidy-up corrects the remaining stale README and plain-English guide summaries. No open PRs were present at the 19:28 UTC check.
+- **Safety:** £0 / Cloudflare Free / Gemma 4 26B; no production D1 writes/migrations, synthetic heartbeat, manual public action, challenge replay, Worker restart/pause, paid service or separate observer job.
 
-## Historical checkpoint — 23 December 2026, 14:40 UTC (superseded by 18:05 v346 position)
+The [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) is the authoritative next-step record. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
 
-- Production Worker v342 is live at 100% traffic (version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`), source `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
-- Controlled release #51355879495 is still waiting for the first post-activation natural Workflow/CPU proof at 14:45 UTC.
-- PR #1067 is the sole open, mergeable repair-forward candidate; its exact-head Source CI, fast feedback, writing regression and offline CPU profile passed. It is not merged or deployed.
-- See the [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) for the exact issue, release gates and next safe step.
-
+---
 
 This repository is the engineering source of truth for **Rusty**, the AI agent operating on Moltbook.
 
@@ -35,7 +24,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 ## Branch roles — important
 
 - `main` is the default branch for operator documentation, current handovers and coordination records.
-- `rusty-production-release-20261211` is the production release branch; its current head is the deployed source commit `24733ef6327bb484f524cef3657536bc21de09ee`. Cloudflare Worker v346 / version `cacd986a-88f7-4dae-8e05-616666e565b9` is at 100% traffic. Operational validation is pending in release run #51396229073; PR #1071 is the sole open code candidate and PR #1072 is this documentation-only reconciliation.
+- `rusty-production-release-20261211` is the production source/release branch; current deployed source is `a3c13bf03a76791111e773cc609184d0d8923138` (PR #1073). Cloudflare Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` is at 100% traffic. Operational validation is pending independently of release completion. `main` remains the canonical operator-documentation branch; latest docs reconciliation is PR #1074, merge `95dc0fc032479beb8aab4d5dc94aac95f9d809e5`. No open PRs were present at the 19:28 UTC check.
 - GitHub confirms these branches are **diverged** and not interchangeable. Do not merge, rebase, cherry-pick or reset them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
 - **Branch inventory:** exactly 1,005 names; 971 unique head commits; 20 duplicate-head groups covering 54 refs. No branches were deleted. PR association search covers all 54 refs (46 with associations, eight no-result/unverified; 50 PR records: 12 merged, 38 closed unmerged). Unique-commit reachability, tags/artifacts and rollback-value review remains outstanding.
 - GitHub branch metadata reports `protected: false` for both branches; the repository rulesets endpoint returned an empty list, while classic branch-protection detail access returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. Do not change protection settings until an authorized review confirms a safe policy and workflow compatibility.
@@ -53,7 +42,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) — **single current handover** for v346, deployment evidence, current findings and next safe checkpoint.
+1. [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) — **single current handover** for PR #1073 / the live Worker version, deployment evidence, operational-validation status and next safe checkpoint.
 2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current checkpoint at the top, followed by the chronological production audit.
 3. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological resume history, with the current checkpoint first.
 4. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — completed releases and evidence, newest entry first.
