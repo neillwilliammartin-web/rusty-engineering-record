@@ -3,6 +3,7 @@ import { runCloudflareFreeReserveCheck } from './verify-rusty-d1-free-reserve.mj
 
 export function withWorkflowResourceVerification(result, workflowActivatedOn = null) {
   const workflowResourceVerified = result?.expectedWorkflowPresent === true;
+  // Resource registration is only a preflight prerequisite; the exact Worker promotion timestamp is the sole activation boundary.
   const workflowActivationPhase = workflowActivatedOn ? 'post-activation' : 'pre-activation';
   if (workflowActivatedOn && !workflowResourceVerified) {
     throw new Error('Post-activation Cloudflare Free reserve readback did not verify the exact Rusty Workflow resource.');
