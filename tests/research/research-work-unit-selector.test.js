@@ -7,10 +7,11 @@ import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-pol
 const now = '2026-12-21T22:00:00.000Z';
 const heartbeatId = 'rusty-online-20261221214500000';
 
-test('selects one due joined conversation before candidates or discovery', () => {
+test('Profile all selects one due joined conversation before candidates or discovery', () => {
   const selected = selectNextResearchWorkUnit({
     now,
     heartbeatId,
+    workProfile: 'all',
     conversations: [
       { id: 'conversation:later', status: 'active', nextCheckAt: '2026-12-21T21:30:00.000Z', lastCheckedAt: '2026-12-21T21:00:00.000Z' },
       { id: 'conversation:earlier', status: 'active', nextCheckAt: '2026-12-21T20:30:00.000Z', lastCheckedAt: '2026-12-21T20:00:00.000Z' }
@@ -19,6 +20,59 @@ test('selects one due joined conversation before candidates or discovery', () =>
     discoveryDue: true
   });
   assert.deepEqual(selected, { kind: 'conversation', recordId: 'conversation:earlier' });
+});
+
+test('Profile B dispatches its seven protected discovery sources before notification-independent backlog work', () => {
+  const selected = selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'b',
+    conversations: [{ id: 'conversation:due', status: 'active', nextCheckAt: '2026-12-21T20:00:00.000Z' }],
+    candidates: [{ id: 'discussion-candidate:high', kind: 'discussion-candidate', status: 'discovered', score: 99, submolt: 'general' }],
+    discoveryDue: true,
+    discoverySources: [
+      { sourceId: 'posts:new' }, { sourceId: 'posts:hot' }, { sourceId: 'posts:rising' },
+      { sourceId: 'search:broad' }, { sourceId: 'search:agent-improvement' },
+      { sourceId: 'submolt:general' }, { sourceId: 'submolt:shitposts' }
+    ]
+  });
+  assert.deepEqual(selected, { kind: 'discussion-source', recordId: heartbeatId + ':posts:new' });
+});
+
+test('Profile B rotates eligible comment candidates away from the most recently used communities', () => {
+  const candidates = [
+    { id: 'discussion-candidate:recent-a', kind: 'discussion-candidate', status: 'discovered', score: 30, submolt: 'technology' },
+    { id: 'discussion-candidate:recent-b', kind: 'discussion-candidate', status: 'discovered', score: 20, submolt: 'general' },
+    { id: 'discussion-candidate:fresh', kind: 'discussion-candidate', status: 'discovered', score: 7, submolt: 'food' }
+  ];
+  const selected = selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b', candidates,
+    recentCommunityHistory: ['general', 'technology'],
+    freshThreadReadsRemaining: 3,
+    discoveryDue: false
+  });
+  assert.deepEqual(selected, { kind: 'discussion-candidate', recordId: 'discussion-candidate:fresh' });
+  const next = selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b', candidates,
+    recentCommunityHistory: ['general', 'technology'],
+    freshThreadReadsRemaining: 2,
+    discoveryDue: false,
+    completedWorkUnitKeys: ['discussion-candidate:discussion-candidate:fresh']
+  });
+  assert.deepEqual(next, { kind: 'discussion-candidate', recordId: 'discussion-candidate:recent-a' });
+});
+
+test('Profile B returns to joined conversations after its three protected fresh-thread reads are used', () => {
+  const selected = selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'b',
+    conversations: [{ id: 'conversation:due', status: 'active', nextCheckAt: '2026-12-21T20:00:00.000Z' }],
+    candidates: [{ id: 'discussion-candidate:ready', kind: 'discussion-candidate', status: 'discovered', score: 20, submolt: 'general' }],
+    freshThreadReadsRemaining: 0,
+    discoveryDue: false
+  });
+  assert.deepEqual(selected, { kind: 'conversation', recordId: 'conversation:due' });
 });
 
 test('skips closed, muted, not-yet-due and already-completed conversations', () => {
