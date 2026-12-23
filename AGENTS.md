@@ -51,6 +51,14 @@ Before declaring that a test, runtime proof or release gate is missing, or creat
 - Keep the handover current in `WORK-RESUME-STATE.md`; keep permanent decisions in `DECISION-LOG.md`.
 - Keep the Markdown handbook current, regenerate the Word copy after material updates, and do not leave an old copy looking authoritative.
 
+## Automatic rollback prohibition — non-negotiable
+
+- Automatic production rollback is prohibited. A failed post-promotion verification must leave the current 100%-traffic Worker version and live Workflow resources untouched; record a HOLD/incident, preserve evidence and repair forward.
+- Release automation must never execute `wrangler rollback`, terminate a live Workflow instance, delete/recreate the production Workflow, or change traffic as a response to a failed health check.
+- Rollback remains available only as a manual emergency action through `.github/workflows/rusty-manual-emergency-rollback.yml`, requiring an explicit `workflow_dispatch`, owner-authorised actor, typed confirmation and exact target version. It is not a routine recovery mechanism.
+- The default-branch release workflow and production-release branch copy must both enforce this rule. Add/retain exact tests proving that a failed post-promotion check is read-only and that the manual emergency workflow is the only rollback path.
+- Prefer keeping the current version live and fixing forward. Do not infer that a failed Workflow run means the Worker version is defective; separate Worker CPU/runtime health from Workflow orchestration status.
+
 ## Current source and release boundary
 
 - Live Worker: `rusty-moltbook-live`.
