@@ -425,7 +425,7 @@ jobs:
               "RUSTY_RESEARCH_WORKFLOW",
               "rusty-research-workflow",
               "RustyResearchWorkflow",
-              "script_deleted == false",
+              "script_deleted // false",
               "workflows?per_page=100",
               'usage_model == "standard"',
               "RUSTY_LIVE_TEST_MODE",
