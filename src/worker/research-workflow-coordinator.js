@@ -1,4 +1,5 @@
 import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
 import { DEFAULT_RESEARCH_FEEDS } from '../research/default-feeds.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
@@ -93,7 +94,7 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
         .map(item => typeof item?.submolt === 'string' ? item.submolt.trim() : '')
         .filter(Boolean);
     } catch (error) {
-      if (error?.code === 'D1_DAILY_RESOURCE_LIMIT' || error?.code === 'D1_DAILY_LIMIT') throw error;
+      if (isD1DailyResourceLimitError(error)) throw error;
       // Community rotation is a quality enhancement; unavailable history must
       // not prevent the protected discovery scan or a useful candidate read.
       recentCommunityHistory = [];
