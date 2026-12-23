@@ -354,7 +354,7 @@ export function scoreMoltbookEditorialDraft(text, {
   // A post may earn wit through either a premise-specific comic turn or a
   // clear argument/contrast. Do not force a joke when the premise supports a strong point.
   const hasComicTurn = kind === 'post'
-    ? (COMIC_TURN_CUES.test(clean) || naturalPostComicTurn || structuralComicTurn)
+    ? (naturalPostComicTurn || structuralComicTurn)
     : (COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18) || structuralComicTurn);
   const scores = {
     originality: repeated ? 0 : (premiseOverlap > 0.88 || seedOverlap > 0.92 ? 1 : 2),
