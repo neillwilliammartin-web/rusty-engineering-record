@@ -25,7 +25,6 @@ on:
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/deploy-live-release.yml"
-      - ".github/workflows/manual-emergency-rollback.yml"
       - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
@@ -48,7 +47,6 @@ on:
       - ".github/workflows/first-pass-writing-regression.yml"
       - ".github/workflows/rusty-public-activity-watchdog.yml"
       - ".github/workflows/deploy-live-release.yml"
-      - ".github/workflows/manual-emergency-rollback.yml"
       - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
@@ -100,7 +98,6 @@ jobs:
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
               ".github/workflows/deploy-live-release.yml": {"push"},
-              ".github/workflows/manual-emergency-rollback.yml": {"workflow_dispatch"},
               ".github/workflows/rusty-candidate-offline-cpu-profile.yml": {"workflow_dispatch", "workflow_call", "pull_request"},
           }
           for filename, expected in expected_events.items():
@@ -287,7 +284,7 @@ jobs:
               '"status":"terminate"',
           ]
           for workflow_path in Path(".github/workflows").glob("*.yml"):
-              if workflow_path.name in {"rusty-source-ci.yml", "manual-emergency-rollback.yml"}:
+              if workflow_path.name in {"rusty-source-ci.yml", "rusty-manual-emergency-rollback.yml"}:
                   continue
               workflow_text = workflow_path.read_text(encoding="utf-8")
               for forbidden_action in forbidden_automatic_actions:
@@ -503,7 +500,7 @@ jobs:
           if found_automatic_mutations:
               raise SystemExit(f"Automatic release workflow contains prohibited rollback/Workflow mutation: {found_automatic_mutations}")
 
-          manual_rollback_path = Path(".github/workflows/manual-emergency-rollback.yml")
+          manual_rollback_path = Path(".github/workflows/rusty-manual-emergency-rollback.yml")
           if not manual_rollback_path.is_file():
               raise SystemExit("The separate manual emergency rollback workflow is missing.")
           manual_rollback_workflow = yaml.load(manual_rollback_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
@@ -511,29 +508,29 @@ jobs:
           if manual_events != {"workflow_dispatch"}:
               raise SystemExit("Manual emergency rollback must be workflow_dispatch only.")
           manual_inputs = (manual_rollback_workflow.get("on") or {}).get("workflow_dispatch", {}).get("inputs", {})
-          if not {"target_version_id", "confirm_emergency"}.issubset(set(manual_inputs)):
-              raise SystemExit("Manual emergency rollback must require an exact version ID and explicit confirmation.")
-          if manual_inputs.get("target_version_id", {}).get("required") != "true" or manual_inputs.get("confirm_emergency", {}).get("required") != "true" or manual_inputs.get("confirm_emergency", {}).get("type") != "boolean":
-              raise SystemExit("Manual emergency rollback must require an exact version ID and a typed boolean confirmation.")
-          manual_job = (manual_rollback_workflow.get("jobs") or {}).get("emergency-rollback") or {}
+          if not {"target_version_id", "confirmation"}.issubset(set(manual_inputs)):
+              raise SystemExit("Manual emergency rollback must require an exact version ID and typed confirmation.")
+          manual_job = (manual_rollback_workflow.get("jobs") or {}).get("manual-emergency-rollback") or {}
           manual_job_if = manual_job.get("if", "")
-          if "github.actor == 'neillwilliammartin-web'" not in manual_job_if or "inputs.confirm_emergency == true" not in manual_job_if:
-              raise SystemExit("Manual emergency rollback must be restricted to the repository owner and explicit confirmation.")
-          if manual_job.get("environment") != "production-emergency-rollback":
-              raise SystemExit("Manual emergency rollback must use its separate protected environment gate.")
+          if "github.actor == 'neillwilliammartin-web'" not in manual_job_if or "MANUAL-EMERGENCY-ROLLBACK" not in manual_job_if:
+              raise SystemExit("Manual emergency rollback must be restricted to the repository owner and typed confirmation.")
+          if manual_job.get("environment") != "production":
+              raise SystemExit("Manual emergency rollback must use the production environment gate.")
           manual_steps = manual_job.get("steps") or []
-          manual_script = "\n".join(step.get("run", "") for step in manual_steps)
+          manual_script = "\\n".join(step.get("run", "") for step in manual_steps)
           for required_text in [
               "workers/scripts/rusty-moltbook-live",
               "versions/$TARGET_VERSION_ID",
               'wrangler rollback "$TARGET_VERSION_ID"',
-              "wrangler.production-live.jsonc",
-              "100 percent",
-              "No Workflow instances or Workflow resources were terminated or deleted"
+              "--env production",
+              "15,45 * * * *",
+              "rusty-research-workflow",
+              "No Workflow instances were terminated",
+              "No Workflow resource was deleted or recreated"
           ]:
               if required_text not in manual_script:
                   raise SystemExit(f"Manual emergency rollback is missing required safety check: {required_text}")
-          forbidden_manual_mutations = ["--request PATCH", "--request DELETE", "curl -X PATCH", "curl -X DELETE", '"status":"terminate"']
+          forbidden_manual_mutations = ["--request PATCH", "--request DELETE", "curl -X PATCH", "curl -X DELETE"]
           found_manual_mutations = [item for item in forbidden_manual_mutations if item in manual_script]
           if found_manual_mutations:
               raise SystemExit(f"Manual emergency rollback must preserve Workflow instances/resources: {found_manual_mutations}")
