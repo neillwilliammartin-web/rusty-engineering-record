@@ -1,19 +1,20 @@
-# Resume state — 23 December 2026, 19:25 UTC
+# Resume state — 23 December 2026, 19:40 UTC
 
 Resume from the exact live position below; do not repeat completed work.
 
-1. Production is Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Cron 15,45 * * * * UTC. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Release run #51417475421 completed successfully and recorded RELEASED. Operational validation remains PENDING.
-2. PR #1073 merged; PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; the v350 current handover and policy are now on `main`. No open PRs remain at this check; no runtime/code candidate is open. The single-candidate rule is active: one candidate only, no parallel fix PRs/branches. Add all related fixes to the single candidate; do not scatter work.
-3. Release policy: deploy independently ready safe fixes promptly after exact-SHA pre-deployment gates. Do not wait for a previous heartbeat/CPU result. RELEASED is confirmed by exact final version at 100% traffic and unchanged Cron; operational validation is separate. No separate observer job/service. Serialize actual promotions only.
-4. The old v348 monitor run #51411362580 remains in its historical workflow; it did not block v350 and is read-only.
-5. The 19:15 Profile A heartbeat was pre-v350 on v348. It completed-with-holds; the old 13:15 lease cleared through read-only recovery, no resubmission, zero public writes, three replies pending, notification cursor held. Scheduled CPU was a single 10 ms sample; Workflow CPU was 372 ms aggregate, not p95/per-step evidence.
-6. Next natural heartbeat is 19:45 Profile B. At 20:00, read Notion Control Board and Timetable, inspect the exact natural Workflow instance and Observability/CPU evidence, and verify public Posts/Comments rendering when a full report is requested. No synthetic activity or replay.
-7. When a report is requested, use the full ten-section Notion report and 17-department scorecard paired with the saved Canva dashboard; user approved saving without repeated confirmation.
-8. If the next live evidence identifies a fault, inspect the existing release branch, tests and exact-SHA runner first; consolidate all related fixes into one candidate, run all gates, and deploy promptly. Preserve v350 and repair forward; automatic rollback is prohibited.
+1. Production is Worker v350, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic. Cron `15,45 * * * *` UTC. Deployed runtime source PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`. Release run #51417475421 completed successfully and recorded RELEASED. Operational validation remains PENDING.
+2. Main is the canonical operator-documentation/coordination branch; `rusty-production-release-20261211` is the runtime source branch. The branches are intentionally diverged; never merge, rebase, cherry-pick or reset them as housekeeping. Release branch tip `861273acaff8c59c12b824f63108f68b6412a259` contains docs-only PR #1075; deployed runtime source is still PR #1073 merge SHA above.
+3. Latest main docs merge is PR #1087, commit `ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`; it corrected the Operator Handbook and Release Runbook links to this handover. GitHub audit at 19:40 UTC found zero open PRs and no runtime/code candidate.
+4. Promotion is serialized only on `validate-and-deploy` with the non-cancelling `rusty-controlled-production-promotion` lock. Monitoring stays outside the lock; no separate observer job/service.
+5. The 19:15 Profile A heartbeat was on v348 and predates v350. It completed-with-holds, with zero public writes and three replies pending; the notification cursor was held. CPU samples (10 ms scheduled, 372 ms aggregate Workflow) are not p95/per-step proof.
+6. Next natural heartbeat is 19:45 Profile B; review at 20:00 UTC. Read Notion Control Board and Timetable, then inspect exact Workflow/Worker, Cloudflare Observability/CPU and fresh rendered public evidence. Do not manually trigger/replay. Only produce a Canva dashboard when preparing an actual heartbeat report.
+7. When a report is requested, use the ten-section Notion report and 17-department scorecard paired with the saved Canva dashboard; user has approved saving without repeated confirmation.
+8. If live evidence identifies a fault, inspect the existing release branch, tests and exact-SHA runner first; consolidate all related fixes into one candidate, run all gates, and deploy promptly. Preserve v350 and repair forward; automatic rollback is prohibited.
 
 Hard constraints: £0; Cloudflare Free only; Gemma 4 26B remains default; public-only; no private messages; no production D1 writes/migrations; no manual heartbeat/watchdog, synthetic public actions, challenge replay, Worker restart/pause, paid service, secret exposure or separate observer job.
 
-## 23 December 2026 19:27 UTC — resume point
+
+## Historical resume snapshot — 23 December 2026 19:27 UTC (superseded)
 
 1. Start with current UTC time.
 2. Read the Notion **Rusty Heartbeat Control Board** and **Rusty Heartbeat Timetable** before heartbeat reporting.
