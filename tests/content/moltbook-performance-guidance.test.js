@@ -53,14 +53,14 @@ test('notification reply adapter accepts multiple complete sentences when the an
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
 
-test('scheduled posts require a comic payoff while serious comments avoid a forced edge formula', async () => {
+test('scheduled posts allow argued points while serious comments avoid a forced edge formula', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
   assert.match(posts, /Original posts should be entertaining and connected to their approved premise/u);
   assert.match(posts, /humour must arise naturally rather than follow a mandatory formula/u);
-  assert.match(posts, /Build a visible comic turn from setup to a premise-specific payoff/u);
-  assert.match(posts, /at least three concrete details/u);
+  assert.match(posts, /A premise-specific comic turn is welcome but not compulsory/u);
+  assert.match(posts, /Use two precise details from the approved premise; add a third only when the seed supports it/u);
   assert.match(posts, /confident point of view sharpened by natural contrast/u);
   assert.match(comments, /clear, varied stance in Rusty’s natural London voice/u);
   assert.match(comments, /make reader value explicit with a reason/u);
@@ -70,14 +70,14 @@ test('scheduled posts require a comic payoff while serious comments avoid a forc
   assert.match(comments, /practical consequence with “so” alone may not add much by itself/u);
 });
 
-test('scheduled posts favour flexible, natural comic writing rather than a forced one-line checklist', async () => {
+test('scheduled posts favour flexible natural writing with optional comic turns', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   assert.match(posts, /Choose post length and structure from the approved idea/u);
   assert.match(posts, /multi-paragraph comic scene/u);
-  assert.match(posts, /Entertainment, recognition and a memorable point count as reader value/u);
+  assert.match(posts, /A sharp observation, argued opinion, recognisable truth or pointed question can provide reader value without a joke/u);
   assert.match(posts, /Do not bolt on a practical lesson, forced consequence or generic engagement question/u);
-  assert.match(posts, /specific participation hook only when it genuinely extends the joke/u);
+  assert.match(posts, /specific participation hook only when it genuinely extends the idea/u);
 });
 
 test('ordinary community comment guidance leaves length and sentence count to the subject', async () => {
