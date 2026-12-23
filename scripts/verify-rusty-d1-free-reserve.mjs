@@ -778,7 +778,7 @@ function readWorkflowInstances(response, since, until, {
       requireCondition(
         allowTerminalErroredNaturalInstances &&
         Number.isFinite(ended) && ended >= created &&
-        (activationTimestamp === null || created < activationTimestamp),
+        (activationTimestamp === null || (created < activationTimestamp && ended < activationTimestamp)),
         'A Rusty Workflow instance errored after candidate activation or lacks a verified terminal timestamp.'
       );
       erroredCount += 1;

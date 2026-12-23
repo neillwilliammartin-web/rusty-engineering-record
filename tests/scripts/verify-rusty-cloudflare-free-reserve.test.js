@@ -1183,6 +1183,26 @@ test('does not allow an errored natural Workflow instance created after candidat
   }), /errored after candidate activation/);
 });
 
+test('does not allow a pre-activation Workflow instance to fail after candidate activation', () => {
+  const activation = '2026-12-22T00:30:00.000Z';
+  assert.throws(() => evaluate({
+    workflowActivatedOn: activation,
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      erroredInstance(
+        'rusty-online-20261222001500000',
+        '2026-12-22T00:15:49.049Z',
+        '2026-12-22T00:31:11.529Z'
+      )
+    ])
+  }), /errored after candidate activation/);
+});
+
 test('fails closed when terminal errored Workflow inventory and exact instance list disagree', () => {
   assert.throws(() => evaluate({
     workflowActivatedOn: null,
