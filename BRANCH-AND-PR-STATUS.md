@@ -1,3 +1,15 @@
+## 2026-12-23 consolidated reliability candidate
+
+- Candidate branch: `fix-rusty-consolidated-reliability-no-auto-rollback-20261223`
+- Base branch: `rusty-production-release-20261211`
+- Base SHA: `db4520c625524572857c57b808d858f034b08e59`
+- PR: not opened yet; open after test additions and final diff audit.
+- Production: unchanged, v331 Worker `9afebf6d-2c5c-41b1-b0df-b7020212c747` at 100%, deployment `32ecd2d4-f7ff-453b-ac17-548f46a9d330`.
+- Candidate scope: remove automated rollback; cap notification lane; fix acknowledgement phase transition; Profile B discovery and thread-read priority; rotate communities each 30 minutes; comment opening/contribution diversity; relax forced-joke/three-detail post prompt; bounded CPU caches.
+- CI state: not yet run on a PR. All tests/gates remain NOT VERIFIED until exact-SHA results exist.
+- Deployment: not started. No production upload, restart, synthetic heartbeat, migration or quota change.
+- Emergency rollback: manual only, explicit operator approval, exact previously stable version ID; never terminate genuine Workflow instances.
+
 ## 2026-12-21T13:39:40Z — PR #962 merged and v331 deployed
 
 - **Production branch:** `rusty-production-release-20261211`, merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Subsequent documentation-only checkpoint commits do not alter Worker source.
