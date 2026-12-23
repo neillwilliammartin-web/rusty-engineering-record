@@ -1628,6 +1628,59 @@ test('Profile B notification post queue stops at a durable page boundary and pre
   assert.ok(step.calls.every(call => call.options.retries.limit === 0));
 });
 
+test('Profile B notification post queue preserves two notification requests for acknowledgement', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot({ notificationUsed: 8 })
+  });
+  let commentWorkStarted = false;
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step: durableStep(), envelope: initial, env: {}, now: '2026-12-21T22:45:01.000Z',
+    maxSteps: 8, maxNotificationSubrequests: 8,
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 8 }),
+        ports: {
+          notifications: {
+            async selectPostQueueWorkUnit() {
+              return {
+                status: 'available',
+                posts: [{
+                  postId: 'post-reserved-notification-budget',
+                  postNotifiedCommentIds: [],
+                  homeReportedCount: 0,
+                  pageCursor: null,
+                  processedCommentIds: [],
+                  pendingNotifications: [],
+                  isPrioritizedRetry: false
+                }],
+                hasMore: true,
+                remainingCount: 1,
+                nextScanCursor: null
+              };
+            },
+            async processCommentWorkUnit() {
+              commentWorkStarted = true;
+              throw new Error('comment work must defer when the notification reserve is reached');
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'more-pending');
+  assert.equal(outcome.reason, 'notification-post-queue-request-reserve-reached');
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(commentWorkStarted, false);
+});
+
 test('reports saved reply work as pending so the inbox page cannot be committed early', async () => {
   const initial = createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221234500000',
