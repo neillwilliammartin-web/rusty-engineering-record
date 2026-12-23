@@ -123,17 +123,22 @@ export function isKnownHistoricalRustyWorkflowError(instance) {
 function validateKnownHistoricalErroredInstances(response, expectedCount) {
   requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
     'Cloudflare did not return a complete Rusty Workflow errored-instance inventory.');
+  const pageCount = safeAnalyticsInteger(
+    response.result_info.count ?? response.result.length,
+    'Rusty errored Workflow instance page'
+  );
   const count = safeAnalyticsInteger(
-    response.result_info.total_count ?? response.result_info.count,
+    response.result_info.total_count ?? pageCount,
     'Rusty errored Workflow instance'
   );
-  requireCondition(count === response.result.length && !response.result_info.cursor,
+  requireCondition(pageCount === response.result.length && count === response.result.length &&
+    !response.result_info.cursor,
     'Cloudflare Rusty errored Workflow instance inventory is incomplete or paginated.');
   requireCondition(count === expectedCount,
     'Cloudflare Rusty Workflow errored-instance count does not match its resource inventory.');
   if (count === 0) return 0;
   requireCondition(count === 1 && response.result.every(isKnownHistoricalRustyWorkflowError),
-    'An unexpected Rusty Workflow instance is errored; do not delete or terminate it to bypass the release gate.');
+    'Only the known terminal v338 Workflow error is allowlisted; any other errored instance blocks release. Preserve the failed instance for audit.');
   return count;
 }
 
