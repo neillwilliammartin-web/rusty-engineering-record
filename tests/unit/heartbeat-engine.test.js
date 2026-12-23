@@ -2400,7 +2400,14 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
     async readback() {
       return {
         available: true, authoritative: true, visible: true, verified: true,
-        verificationStatus: 'verified', remoteId: 'remote-thread-1'
+        verificationStatus: 'verified', remoteId: 'remote-thread-1',
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'remote-thread-1',
+          found: true, verified: true
+        }
       };
     }
   };
@@ -5273,7 +5280,12 @@ test('completed uncertain joined-discussion jobs are reconciled by public readba
         verificationStatus: 'verified',
         remoteId: 'remote-thread-comment',
         threadListed: true,
-        threadReadbackSource: 'public-thread-comments'
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'remote-thread-comment',
+          found: true, verified: true
+        }
       };
     }
   };
