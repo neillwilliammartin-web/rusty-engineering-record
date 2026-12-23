@@ -991,24 +991,40 @@ export async function processNotificationCommentWorkUnit({
   if (readFailed && pendingNotifications === null &&
       typeof repository.listPendingNotificationsWithJobs === 'function') {
     const checkedAtIso = iso(checkedAt) ?? new Date().toISOString();
-    const savedRecords = await repository.listPendingNotificationsWithJobs(500);
-    savedNotificationContext = (Array.isArray(savedRecords) ? savedRecords : [])
-      .filter(saved => saved?.source === 'moltbook-post-comment' &&
-        saved.postId === postId && !saved.acknowledgedAt && !saved.expiredAt &&
-        !saved.retiredAt && !isNotificationReplyExpired(saved.receivedAt, checkedAtIso) &&
-        typeof saved.commentId === 'string' && saved.commentId.trim() &&
-        typeof saved.authorName === 'string' && saved.authorName.trim() &&
-        typeof saved.content === 'string' && saved.content.trim() &&
-        iso(saved.receivedAt))
-      .slice(0, 100)
-      .map(saved => ({
-        commentId: saved.commentId,
-        authorName: saved.authorName,
-        content: saved.content,
-        receivedAt: saved.receivedAt,
-        parentCommentId: saved.parentCommentId ?? null,
-        eventType: saved.eventType ?? null
-      }));
+    const requestedCommentIds = new Set(
+      (Array.isArray(postNotifiedCommentIds) ? postNotifiedCommentIds : [])
+        .filter(value => typeof value === 'string' && value.trim())
+    );
+    if (requestedCommentIds.size > 0) {
+      const savedRecords = await repository.listPendingNotificationsWithJobs(500);
+      const eligibleSavedRecords = (Array.isArray(savedRecords) ? savedRecords : [])
+        .filter(saved => saved?.source === 'moltbook-post-comment' &&
+          saved.postId === postId && requestedCommentIds.has(String(saved.commentId ?? '')) &&
+          !saved.acknowledgedAt && !saved.expiredAt && !saved.retiredAt &&
+          !isNotificationReplyExpired(saved.receivedAt, checkedAtIso) &&
+          typeof saved.commentId === 'string' && saved.commentId.trim() &&
+          typeof saved.authorName === 'string' && saved.authorName.trim() &&
+          typeof saved.content === 'string' && saved.content.trim() &&
+          iso(saved.receivedAt));
+      // Re-check the linked reply-job state at recovery time. A completed job
+      // must never be reintroduced as a fresh comment merely because its
+      // notification acknowledgement has not yet been persisted.
+      const recoverableSavedRecords = await pendingNotificationsNeedingRecovery(
+        eligibleSavedRecords,
+        repository,
+        checkedAtIso
+      );
+      savedNotificationContext = recoverableSavedRecords
+        .slice(0, 100)
+        .map(saved => ({
+          commentId: saved.commentId,
+          authorName: saved.authorName,
+          content: saved.content,
+          receivedAt: saved.receivedAt,
+          parentCommentId: saved.parentCommentId ?? null,
+          eventType: saved.eventType ?? null
+        }));
+    }
   }
   if (readFailed) {
     const savedComments = savedNotificationContext.filter(saved =>
