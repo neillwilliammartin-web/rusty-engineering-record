@@ -963,7 +963,8 @@ test('a deferred Profile B search skips finalization for this wake and allows ot
 
   assert.equal(outcome.status, 'completed');
   assert.equal(outcome.nextWorkUnit.kind, 'discussion-candidate',
-    'the remaining departments are selectable after a deferred search');
+    'the remaining departments are selectable after a deferred search: ' +
+    JSON.stringify({ nextWorkUnit: outcome.nextWorkUnit, completedWorkUnitKeys: outcome.envelope.completedWorkUnitKeys }));
   assert.ok(outcome.envelope.completedWorkUnitKeys.includes(
     'discussion-discovery:discussion-discovery:' + scanId
   ), 'discovery finalization is skipped only in this heartbeat envelope');
