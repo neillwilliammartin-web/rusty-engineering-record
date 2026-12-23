@@ -1,8 +1,8 @@
 const ENVELOPE_VERSION = 1;
 // Workers Free permits 1,024 steps per Workflow instance and 3,000 Workflow steps per day.
-// Forty-eight natural half-hourly heartbeats at 50 steps each cap scheduled use at 2,400/day,
-// leaving 600 steps for other account workloads, bounded retries and operational variation.
-// Two steps remain reserved per heartbeat for the final report and the single best-effort summary.
+// The 48-step envelope cap plus one PostHog summary step yields at most 2,352 steps/day
+// across 48 natural half-hourly heartbeats, leaving 648 for other account workloads,
+// bounded retries and operational variation. The final report is included in the envelope cap.
 const MAX_WORKFLOW_STEPS = 50;
 const MAX_WORK_STEPS = 48;
 const MAX_SUBREQUESTS = 50;
