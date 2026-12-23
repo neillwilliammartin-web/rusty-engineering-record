@@ -262,7 +262,9 @@ function readWorkflowStepCpu(groups, {
     `Cloudflare Workflow CPU event ${index} does not belong to an expected natural Rusty heartbeat instance.`);
 
     const instance = instances.get(event.instanceId) ?? {
-      expectedStepCount: null,
+      workflowSucceeded: false,
+      stepIntervals: new Map(),
+      stepCountsExact: true,
       cpuMs: 0,
       cpuSampleCount: 0,
       cpuSamplesExact: true,
@@ -281,12 +283,13 @@ function readWorkflowStepCpu(groups, {
     instance.cpuSampleIntervalMax = Math.max(instance.cpuSampleIntervalMax, sampleInterval);
 
     if (event.eventType === 'WORKFLOW_SUCCESS') {
-      requireCondition(instance.expectedStepCount === null,
+      requireCondition(instance.workflowSucceeded !== true,
         `Cloudflare returned duplicate Workflow success events for natural instance ${event.instanceId}.`);
-      const totalSteps = safeAnalyticsInteger(event.stepCount, 'completed Workflow step');
-      requireCondition(totalSteps > 0 && totalSteps <= FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
-        `Cloudflare Workflow success event for ${event.instanceId} has an out-of-range total step count.`);
-      instance.expectedStepCount = totalSteps;
+      instance.workflowSucceeded = true;
+      // Raw stepCount is interval-local, not an instance total. The completion
+      // interval may contain only the final step (or none); do not use this
+      // row to infer how many steps the whole Workflow executed.
+      if (sampleInterval !== 1) instance.perStepEvidenceComplete = false;
     } else if (event.eventType === 'WORKFLOW_RUNNING') {
       // The live account's raw workflowsAdaptive data reports CPU on
       // WORKFLOW_RUNNING rows. stepCount is interval-level work, not a
@@ -296,15 +299,31 @@ function readWorkflowStepCpu(groups, {
       instance.cpuSampleCount += 1;
       if (sampleInterval !== 1) instance.cpuSamplesExact = false;
     } else if (event.eventType === 'STEP_SUCCESS') {
-      // Keep support for genuine step-level rows if Cloudflare emits them in
-      // future. They count as per-step evidence only when each row represents
-      // exactly one unsampled step.
+      // stepCount is the number of step.do operations in this timestamp
+      // interval, not a Workflow-wide total. Sum distinct STEP_SUCCESS
+      // intervals below; repeated rows for one interval cannot be treated as
+      // independent per-step CPU samples.
       const operationsInSample = safeAnalyticsInteger(event.stepCount, 'Workflow step operation count');
+      requireCondition(operationsInSample > 0,
+        `Cloudflare STEP_SUCCESS event for ${event.instanceId} reported no step.do operations.`);
+      const intervalKey = event.datetime;
       const cpuMs = safeAnalyticsNumber(event.cpuTime, 'Workflow step CPU milliseconds');
-      if (sampleInterval === 1 && operationsInSample === 1) {
-        instance.perStepCpuSamples.push(cpuMs);
-      } else {
+      if (sampleInterval !== 1) {
+        instance.stepCountsExact = false;
         instance.perStepEvidenceComplete = false;
+      } else if (instance.stepIntervals.has(intervalKey)) {
+        const previous = instance.stepIntervals.get(intervalKey);
+        requireCondition(previous.stepCount === operationsInSample,
+          `Cloudflare returned inconsistent step.do counts for one timestamp interval in ${event.instanceId}.`);
+        previous.duplicate = true;
+        instance.perStepEvidenceComplete = false;
+      } else {
+        instance.stepIntervals.set(intervalKey, {
+          stepCount: operationsInSample,
+          cpuMs,
+          duplicate: false
+        });
+        if (operationsInSample !== 1) instance.perStepEvidenceComplete = false;
       }
     }
     instances.set(event.instanceId, instance);
@@ -316,11 +335,24 @@ function readWorkflowStepCpu(groups, {
   let aggregateCpuExact = true;
   let aggregateCpuSampleCount = 0;
   let aggregateCpuSampleIntervalMax = 1;
+  let totalStepCountExact = true;
   for (const instanceId of expectedInstanceIds) {
     const instance = instances.get(instanceId);
-    requireCondition(Number.isInteger(instance?.expectedStepCount) && instance.expectedStepCount > 0,
-      `Cloudflare Workflows analytics is missing the successful Workflow summary for natural instance ${instanceId}.`);
-    totalStepCount += instance.expectedStepCount;
+    requireCondition(instance?.workflowSucceeded === true,
+      `Cloudflare Workflows analytics is missing the successful Workflow event for natural instance ${instanceId}.`);
+    const stepIntervals = [...instance.stepIntervals.values()];
+    instance.expectedStepCount = instance.stepCountsExact && stepIntervals.length > 0
+      ? stepIntervals.reduce((total, interval) => total + interval.stepCount, 0)
+      : null;
+    if (instance.expectedStepCount === null || instance.expectedStepCount < 1) {
+      totalStepCountExact = false;
+      instance.perStepEvidenceComplete = false;
+    } else {
+      totalStepCount += instance.expectedStepCount;
+    }
+    instance.perStepCpuSamples = stepIntervals
+      .filter(interval => interval.stepCount === 1 && !interval.duplicate)
+      .map(interval => interval.cpuMs);
     totalCpuMs += instance.cpuMs;
     aggregateCpuSampleCount += instance.cpuSampleCount;
     aggregateCpuSampleIntervalMax = Math.max(aggregateCpuSampleIntervalMax, instance.cpuSampleIntervalMax);
@@ -333,9 +365,10 @@ function readWorkflowStepCpu(groups, {
     }
   }
 
-  const hasCompletePerStepEvidence = [...expectedInstanceIds].every(instanceId => {
+  const hasCompletePerStepEvidence = totalStepCountExact && [...expectedInstanceIds].every(instanceId => {
     const instance = instances.get(instanceId);
-    return instance.perStepEvidenceComplete &&
+    return instance.workflowSucceeded === true &&
+      instance.perStepEvidenceComplete &&
       instance.perStepCpuSamples.length === instance.expectedStepCount;
   });
   let perStepCpuP95Ms = null;
@@ -343,7 +376,7 @@ function readWorkflowStepCpu(groups, {
   let perStepCpuTargetMet = null;
   const hasAnyPerStepEvidence = [...expectedInstanceIds].some(instanceId => {
     const instance = instances.get(instanceId);
-    return instance.perStepCpuSamples.length > 0 || !instance.perStepEvidenceComplete;
+    return instance.stepIntervals.size > 0 || !instance.perStepEvidenceComplete;
   });
   let perStepCpuEvidenceStatus = hasAnyPerStepEvidence
     ? 'partial-or-sampled-step-cpu-evidence' : 'not-exposed-by-cloudflare-workflows-analytics';
@@ -362,8 +395,8 @@ function readWorkflowStepCpu(groups, {
     sampleCount: aggregateCpuSampleCount,
     instanceCount: expectedInstanceIds.size,
     workflowCpuTotalMs: aggregateCpuExact ? totalCpuMs : null,
-    workflowStepCountTotal: totalStepCount,
-    workflowCpuAverageMsPerStep: aggregateCpuExact && totalStepCount > 0
+    workflowStepCountTotal: totalStepCountExact ? totalStepCount : null,
+    workflowCpuAverageMsPerStep: aggregateCpuExact && totalStepCountExact && totalStepCount > 0
       ? totalCpuMs / totalStepCount : null,
     workflowCpuAggregateExact: aggregateCpuExact,
     workflowCpuSampleIntervalMax: aggregateCpuSampleIntervalMax,
