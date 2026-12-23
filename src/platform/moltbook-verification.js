@@ -2786,13 +2786,34 @@ function sanitisedFeedbackText(value, limit) {
   return safeText(value, limit)?.replace(/\b\d+(?:\.\d+)?\b/gu, '[number]') ?? null;
 }
 
+function decimalPlacesInAnswer(value) {
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(/^[+-]?\d+(?:\.(\d+))?$/u);
+  return match ? (match[1]?.length ?? 0) : null;
+}
+
+function requiredDecimalPlacesFromFeedback(values) {
+  const matches = [];
+  const pattern = /\banswers?\s+must\s+be\s+to\s+(\d{1,2})\s+decimal\s+places?\b/giu;
+  for (const value of values) {
+    if (typeof value !== 'string') continue;
+    for (const match of value.matchAll(pattern)) {
+      const count = Number(match[1]);
+      if (Number.isInteger(count) && count >= 0 && count <= 12) matches.push(count);
+    }
+  }
+  const unique = [...new Set(matches)];
+  return unique.length === 1 ? unique[0] : null;
+}
+
 function summarizePlatformFeedback(body, statusCode) {
   const data = obj(body) ?? {};
   return {
     statusCode,
     error: sanitisedFeedbackText(data.error ?? data.code, 160),
     hint: sanitisedFeedbackText(data.hint, 240),
-    message: sanitisedFeedbackText(data.message, 160)
+    message: sanitisedFeedbackText(data.message, 160),
+    requiredDecimalPlaces: requiredDecimalPlacesFromFeedback([data.hint, data.message, data.error])
   };
 }
 
@@ -3460,6 +3481,10 @@ export function createMoltbookVerificationHandler({
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
           answerSubmissionAttempted: typeof answerSubmitted === 'string' && answerSubmitted.length > 0,
+          submittedDecimalPlaces: decimalPlacesInAnswer(answerSubmitted),
+          decimalPlacesMatch: Number.isInteger(platformFeedback?.requiredDecimalPlaces) &&
+            Number.isInteger(decimalPlacesInAnswer(answerSubmitted))
+            ? platformFeedback.requiredDecimalPlaces === decimalPlacesInAnswer(answerSubmitted) : null,
           challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
           solverAttempts: verificationAttempts.map(sanitiseLearningAttempt),
           ...(result.status === 'verified' && verifiedInterpretation ? { verifiedInterpretation } : {}),
@@ -3467,7 +3492,8 @@ export function createMoltbookVerificationHandler({
             statusCode: platformFeedback.statusCode,
             error: platformFeedback.error,
             hint: platformFeedback.hint,
-            message: platformFeedback.message
+            message: platformFeedback.message,
+            requiredDecimalPlaces: platformFeedback.requiredDecimalPlaces
           } : null,
           learningEventId: 'final',
           recordedAt: new Date(clock()).toISOString()
