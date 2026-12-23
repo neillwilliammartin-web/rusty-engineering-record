@@ -488,7 +488,10 @@ test('measures Workflow CPU against only the natural slots since activation', ()
       workflowCpuStart,
       workflowCpuSamples: [{ p95: 1_000, p999: 1_000 }],
       workflowCpuRequestsPerGroup: 1,
-      workflowCpuEventType: 'worker_rpc'
+      workflowCpuEventType: 'worker_rpc',
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart, cpuUntil, activationTimestamp: workflowCpuStart
+      })
     })
   });
 
@@ -613,7 +616,10 @@ test('uses promotion time rather than earlier Workflow resource creation for CPU
       workflowCpuStart: promotedAt,
       workflowCpuSamples: [{ p95: 1_000, p999: 1_000 }],
       workflowCpuRequestsPerGroup: 1,
-      workflowCpuEventType: 'worker_rpc'
+      workflowCpuEventType: 'worker_rpc',
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: promotedAt, cpuUntil, activationTimestamp: promotedAt
+      })
     })
   });
   assert.equal(result.scheduledCpuActivationTime, promotedAt);
@@ -638,7 +644,11 @@ test('does not count unrelated non-Cron Worker events as Workflow steps', () => 
     ]),
     graphqlResponse: graphqlResponse({
       workflowCpuRequestsPerGroup: 45,
-      workflowStepEvents: [],
+      workflowStepEvents: buildWorkflowStepEvents({
+        workflowCpuStart: '2026-12-21T20:30:00.000Z',
+        cpuUntil: '2026-12-22T02:30:00.000Z',
+        activationTimestamp: '2026-12-20T02:30:00.000Z'
+      }),
       workflowCpuEventType: 'fetch'
     })
   }), /does not include Workflow execution events/);
