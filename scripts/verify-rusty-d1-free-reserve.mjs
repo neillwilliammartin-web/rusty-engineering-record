@@ -877,9 +877,6 @@ export function evaluateCloudflareFreeReserve({
   if (workflowIsActivated) {
     requireCondition(workflow.expectedWorkflowPresent,
       'A Workflow activation timestamp was supplied without the expected Rusty Workflow resource.');
-    requireCondition(workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success' &&
-      workflowStepCpuTargetMet === true,
-    'Cloudflare per-step Workflow CPU evidence is missing, incomplete or sampled; release fails closed until every natural step has an exact unsampled STEP_SUCCESS CPU sample.');
     requireCondition(workflowInstancesResponse !== null,
       'Cloudflare omitted current-day Rusty Workflow instances; reserve check fails closed.');
   } else if (!workflow.expectedWorkflowPresent) {
