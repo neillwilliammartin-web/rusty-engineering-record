@@ -649,7 +649,10 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   };
 }
 
-function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = false } = {}) {
+function readWorkflowInventory(response, {
+  allowExpectedRustyActiveInstances = false,
+  allowExpectedRustyTerminalErrors = true
+} = {}) {
   requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
     'Cloudflare did not return a complete account Workflow list.');
   const total = safeAnalyticsInteger(response.result_info.total_count, 'Workflow resource');
@@ -678,6 +681,7 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
   // queued/running/waiting instances of this exact resource in that mode; the
   // current-day instance list independently verifies their identity.
   let expectedWorkflowActiveInstanceCount = 0;
+  let expectedWorkflowErroredInstanceCount = 0;
   for (const workflow of response.result) {
     const instances = workflow.instances;
     requireCondition(instances && typeof instances === 'object',
@@ -691,14 +695,16 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
     }, 0);
     const errored = safeAnalyticsInteger(instances.errored, 'Workflow errored instance');
     const mayBeNaturallyInFlight = expectedRustyWorkflow && allowExpectedRustyActiveInstances;
+    const mayRetainTerminalRustyErrors = expectedRustyWorkflow && allowExpectedRustyTerminalErrors;
     requireCondition(
-      errored === 0 &&
+      (errored === 0 || mayRetainTerminalRustyErrors) &&
       (mayBeNaturallyInFlight
         ? unsafeActiveCount === 0
         : normalActiveCount + unsafeActiveCount === 0),
-      'A Cloudflare Workflow has active or errored instances; wait for clean completion before release.'
+      'A Cloudflare Workflow has active, paused, terminated or otherwise unsafe instances; wait for safe completion before release.'
     );
     if (mayBeNaturallyInFlight) expectedWorkflowActiveInstanceCount = normalActiveCount;
+    if (mayRetainTerminalRustyErrors) expectedWorkflowErroredInstanceCount = errored;
     if (workflow.script_deleted === true) {
       const completedInstances = safeAnalyticsInteger(instances.complete, 'deleted Workflow completed instance');
       const terminatedInstances = safeAnalyticsInteger(instances.terminated, 'deleted Workflow terminated instance');
@@ -720,6 +726,7 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
     expectedWorkflowPresent: expectedWorkflow !== null,
     expectedWorkflowCreatedOn,
     expectedWorkflowActiveInstanceCount,
+    expectedWorkflowErroredInstanceCount,
     plannedStepsPerHeartbeat: FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
     plannedStepsPerDay,
     freeWorkflowStepsPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay,
@@ -733,7 +740,13 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
   };
 }
 
-function readWorkflowInstances(response, since, until, { allowInProgressNaturalInstances = false, expectedActiveCount = 0 } = {}) {
+function readWorkflowInstances(response, since, until, {
+  allowInProgressNaturalInstances = false,
+  expectedActiveCount = 0,
+  expectedErroredCount = 0,
+  allowTerminalErroredNaturalInstances = false,
+  workflowActivatedOn = null
+} = {}) {
   requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
     'Cloudflare did not return a complete current-day Workflow instance list.');
   const count = safeAnalyticsInteger(response.result_info.count, 'Workflow instance');
@@ -746,6 +759,8 @@ function readWorkflowInstances(response, since, until, { allowInProgressNaturalI
   const from = Date.parse(since);
   const to = Date.parse(until);
   let activeCount = 0;
+  let erroredCount = 0;
+  const activationTimestamp = workflowActivatedOn === null ? null : Date.parse(workflowActivatedOn);
   for (const instance of response.result) {
     requireCondition(typeof instance?.id === 'string' && /^rusty-online-[0-9]{17}$/u.test(instance.id),
       'Cloudflare returned a Workflow instance without the natural Rusty heartbeat ID format.');
@@ -757,15 +772,26 @@ function readWorkflowInstances(response, since, until, { allowInProgressNaturalI
     const createdMinute = new Date(created).getUTCMinutes();
     requireCondition([15, 16, 45, 46].includes(createdMinute),
       'A Rusty Workflow instance was not created on the natural :15/:45 UTC Cron schedule.');
-    if (instance.status !== 'complete') {
+    if (instance.status === 'errored') {
+      const ended = Date.parse(instance.ended_on ?? '');
+      requireCondition(
+        allowTerminalErroredNaturalInstances &&
+        Number.isFinite(ended) && ended >= created &&
+        (activationTimestamp === null || created < activationTimestamp),
+        'A Rusty Workflow instance errored after candidate activation or lacks a verified terminal timestamp.'
+      );
+      erroredCount += 1;
+    } else if (instance.status !== 'complete') {
       requireCondition(allowInProgressNaturalInstances &&
         ['queued', 'running', 'waiting'].includes(instance.status),
-      'A current-day Workflow instance is failed, paused, terminated or otherwise unsafe; release reserve check fails closed.');
+      'A current-day Workflow instance is paused, terminated or otherwise unsafe; release reserve check fails closed.');
       activeCount += 1;
     }
   }
   requireCondition(activeCount === expectedActiveCount,
     'Cloudflare active Rusty Workflow inventory counts do not match the verified natural instance list.');
+  requireCondition(erroredCount === expectedErroredCount,
+    'Cloudflare errored Rusty Workflow inventory counts do not match the verified terminal natural instance list.');
   // Count every instance at its full 46-step ceiling, including an instance
   // still in progress, to keep the daily Free-plan projection conservative.
   return response.result.length * FREE_PLAN_LIMITS.workflowStepsPerHeartbeat;
@@ -830,7 +856,8 @@ export function evaluateCloudflareFreeReserve({
     'Cloudflare Workflow invocation CPU lookback window is invalid.');
   const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse);
   const workflow = readWorkflowInventory(workflowResponse, {
-    allowExpectedRustyActiveInstances: workflowActivatedOn !== null
+    allowExpectedRustyActiveInstances: workflowActivatedOn !== null,
+    allowExpectedRustyTerminalErrors: true
   });
   if (workflowActivatedOn !== null) {
     requireCondition(workflow.expectedWorkflowPresent,
@@ -887,7 +914,10 @@ export function evaluateCloudflareFreeReserve({
   const workflowSteps = workflow.expectedWorkflowPresent
     ? readWorkflowInstances(workflowInstancesResponse, since, until, {
       allowInProgressNaturalInstances: workflowActivatedOn !== null,
-      expectedActiveCount: workflow.expectedWorkflowActiveInstanceCount
+      expectedActiveCount: workflow.expectedWorkflowActiveInstanceCount,
+      expectedErroredCount: workflow.expectedWorkflowErroredInstanceCount,
+      allowTerminalErroredNaturalInstances: true,
+      workflowActivatedOn
     }) : 0;
   const remainingHeartbeatsToday = countRemainingScheduledHeartbeats(until);
   const plannedRemainingStepsToday = remainingHeartbeatsToday * workflow.plannedStepsPerHeartbeat;

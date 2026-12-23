@@ -293,6 +293,20 @@ function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', ove
   };
 }
 
+function erroredInstance(
+  id = 'rusty-online-20261223061500000',
+  createdOn = '2026-12-23T06:15:49.049Z',
+  endedOn = '2026-12-23T06:16:11.529Z'
+) {
+  return {
+    id,
+    created_on: createdOn,
+    ended_on: endedOn,
+    status: 'errored',
+    trigger_source: 'binding'
+  };
+}
+
 function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
     id: 'rusty-workflow-resource-id',
@@ -974,7 +988,7 @@ test('fails closed on unfinished, errored, terminated or non-binding Workflow in
       workflowActivatedOn: null,
       workflowResponse: activeRustyWorkflow(),
       workflowInstancesResponse: workflowInstancesResponse([completeInstance(1, undefined, overrides)])
-    }), /not complete|not created through the scheduled Worker binding|failed, paused, terminated or otherwise unsafe/);
+    }), /not complete|not created through the scheduled Worker binding|errored Rusty Workflow inventory counts do not match|paused, terminated or otherwise unsafe/);
   }
 });
 
@@ -1102,7 +1116,7 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
       instances: { queued: 0, running: 1, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
     workflowInstancesResponse: workflowInstancesResponse([])
-  }), /active or errored instances/);
+  }), /active, paused, terminated or otherwise unsafe instances/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       id: 'rusty-workflow-resource-id',
@@ -1115,7 +1129,7 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
       instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 1, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }]),
     workflowInstancesResponse: workflowInstancesResponse([])
-  }), /active or errored instances/);
+  }), /errored Rusty Workflow inventory counts do not match/);
   assert.throws(() => evaluate({
     workflowResponse: workflowResponse([{
       id: 'rusty-workflow-resource-id',
@@ -1129,6 +1143,57 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
     }]),
     workflowInstancesResponse: workflowInstancesResponse([])
   }), /invalid Workflow errored instance count/);
+});
+
+test('counts a known terminal natural Workflow error conservatively without mutating or blocking repair-forward', () => {
+  const result = evaluate({
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([erroredInstance()])
+  });
+  assert.equal(result.expectedWorkflowErroredInstanceCount, 1);
+  assert.equal(result.accountWideWorkflowInstancesToday, 1);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 46,
+    'a failed instance is charged at the full per-heartbeat step ceiling');
+  assert.equal(result.projectedWorkflowStepsToday, result.plannedRemainingStepsToday + 46);
+});
+
+test('does not allow an errored natural Workflow instance created after candidate activation', () => {
+  const activation = '2026-12-23T06:30:00.000Z';
+  assert.throws(() => evaluate({
+    workflowActivatedOn: activation,
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      erroredInstance(
+        'rusty-online-20261223064500000',
+        '2026-12-23T06:45:49.049Z',
+        '2026-12-23T06:46:11.529Z'
+      )
+    ])
+  }), /errored after candidate activation/);
+});
+
+test('fails closed when terminal errored Workflow inventory and exact instance list disagree', () => {
+  assert.throws(() => evaluate({
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([])
+  }), /errored Rusty Workflow inventory counts do not match/);
 });
 
 test('allows a naturally scheduled next heartbeat to remain in progress during post-activation analytics ingestion', () => {
