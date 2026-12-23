@@ -1,3 +1,16 @@
+## 2026-12-23 — Preserve hard Cron CPU gates; treat missing per-step Workflow CPU as NOT AVAILABLE
+
+**Recorded:** 2026-12-23T05:21:22Z  
+**Scope:** Rusty production release acceptance and CPU evidence; no production deployment or configuration change in this decision record.
+
+- Keep exact natural Cron CPU samples mandatory. After activation, Cron p95 must remain below 5 ms and max below 10 ms; missing/invalid Cron CPU samples remain a hard verification failure.
+- Missing or partial Cloudflare per-step Workflow CPU samples are an evidence gap, not a measured regression. Report `NOT AVAILABLE`, never PASS, and do not roll back solely for this telemetry gap.
+- If complete unsampled per-step STEP_SUCCESS samples are available, enforce the existing p95 <5 ms and max <10 ms targets. Workflow failures, exact natural Cron completion, account-wide Free reserves, exact version/traffic/bindings and all other release safeguards remain hard gates.
+- PR #1041's Cron-CPU-diagnostic-only policy is not accepted as the release policy. Its merge did not deploy because exact-merge Source CI failed workflow parity and the controlled release stopped before upload/staging. PR #1047 restores the hard Cron CPU gate while retaining the narrow per-step telemetry exception.
+- Never treat aggregate Workflow CPU or an offline Node/V8 profile as a substitute for exact per-step CPU measurements. Do not claim a CPU PASS when per-step data is absent.
+
+---
+
 ## 2026-12-21 — Existing-test inventory is mandatory before declaring an evidence gap
 
 **Recorded:** 2026-12-21T02:49:19.362Z  
