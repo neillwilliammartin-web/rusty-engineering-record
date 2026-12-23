@@ -441,6 +441,6 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   const reserveBlock = releaseWorkflow.slice(reserve, authorised);
   const postActivationBlock = releaseWorkflow.slice(postActivation, rollback);
 
-  assert.match(reserveBlock, /RUSTY_WORKFLOW_ACTIVATED_AT:\\s*""/);
-  assert.match(postActivationBlock, /RUSTY_WORKFLOW_ACTIVATED_AT:\\s*\\$\\{\\{\\s*steps\\.promote_candidate\\.outputs\\.promoted_at\\s*\\}\\}/);
+  assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ""'));
+  assert.ok(postActivationBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}'));
 });
