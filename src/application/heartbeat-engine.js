@@ -799,11 +799,16 @@ async function expireStaleScheduledPosts(input, ports, now) {
     if (savedIntent) continue;
     if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs, savedIntent)) continue;
 
+    const expiredPayload = {
+      ...(candidate.payload ?? {}),
+      postDraftFailureReason: candidate.payload?.postDraftFailureReason ?? candidate.reason
+    };
     const expired = candidate.state === 'held'
-      ? createJob({ ...candidate, reason: 'scheduled-post-slot-expired', nextAttemptAt: null })
+      ? createJob({ ...candidate, reason: 'scheduled-post-slot-expired', nextAttemptAt: null, payload: expiredPayload })
       : transitionJob(candidate, 'held', {
         reason: 'scheduled-post-slot-expired',
-        nextAttemptAt: null
+        nextAttemptAt: null,
+        payload: expiredPayload
       });
     await replaceAndSave(input, ports, candidate, expired);
   }
@@ -827,10 +832,12 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     }
   }
   const todayLondon = getLondonDate(now);
-  // Recover technical failures only. Editorial and structural failures have
-  // already received their bounded repair; regenerating the same slot without
-  // new evidence just spends more Neurons on another weak draft.
+  // Technical failures get at most two bounded retries. An editorially rejected
+  // slot gets one fresh Gemma draft with its saved QA feedback and the new
+  // optional-comedy prompt. The normal 7/10 gate, daily cap and no-intent guard
+  // still apply; this recovers the slot, never a weak draft.
   const recoverableReasons = new Set([
+    'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
     'ai-post-ai-writing-pipeline-error',
     'ai-post-ai-response-empty',
@@ -843,9 +850,19 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     const draftAttempts = Number(payload.postDraftAttemptCount ?? 0);
     const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
     const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
+    const originalFailureReason = payload.postDraftFailureReason ?? candidate?.reason;
+    const editorialRecovery = originalFailureReason === 'ai-post-writing-quality-rejected';
+    const maxDraftAttempts = editorialRecovery
+      ? EDITORIAL_SCORE_RULES.rewriteLimit + 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
+    const recoveryLimitReached = editorialRecovery ? recoveryAttempts >= 1
+      : recoveryAttempts >= 2 && !(originalFailureReason === 'ai-post-ai-response-output-limited' &&
+        payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
+        draftAttempts === 0 && technicalRetries <= 1);
+    const editorialRecoveryVersionCurrent = editorialRecovery &&
+      payload.postDraftRecoveryVersion === POST_DRAFT_RECOVERY_VERSION;
     const hasDraftArtifact = typeof payload.postDraftId === 'string' ||
       typeof payload.text === 'string' || typeof payload.content === 'string';
-    const modelRevisionRecovery = candidate?.reason === 'ai-post-ai-response-output-limited' &&
+    const modelRevisionRecovery = originalFailureReason === 'ai-post-ai-response-output-limited' &&
       recoveryAttempts === 2 &&
       payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
       draftAttempts === 0 && technicalRetries <= 1;
@@ -853,9 +870,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         !recoverableReasons.has(candidate.reason) ||
         !payload.postSlotKey ||
         hasDraftArtifact ||
-        !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > EDITORIAL_SCORE_RULES.rewriteLimit ||
+        !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > maxDraftAttempts ||
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
-        !Number.isInteger(recoveryAttempts) || (recoveryAttempts >= (candidate.reason === 'ai-post-writing-quality-rejected' ? 1 : 2) && !modelRevisionRecovery) ||
+        !Number.isInteger(recoveryAttempts) || recoveryLimitReached || editorialRecoveryVersionCurrent ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
@@ -887,7 +904,11 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         ...candidate,
         state: 'held',
         reason: 'scheduled-post-slot-expired',
-        nextAttemptAt: null
+        nextAttemptAt: null,
+        payload: {
+          ...(candidate.payload ?? {}),
+          postDraftFailureReason: candidate.payload?.postDraftFailureReason ?? candidate.reason
+        }
       });
       await replaceAndSave(input, ports, candidate, expired);
       continue;
@@ -908,9 +929,11 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     if (savedIntent) continue;
 
     if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
-    const recoveryReason = candidate.reason === 'ai-post-ai-provider-error'
-      ? 'scheduled-post-provider-recovery-ready'
-      : 'scheduled-post-quality-recovery-ready';
+    const recoveryReason = editorialRecovery
+      ? 'scheduled-post-editorial-recovery-ready'
+      : originalFailureReason === 'ai-post-ai-provider-error'
+        ? 'scheduled-post-provider-recovery-ready'
+        : 'scheduled-post-quality-recovery-ready';
     const transitioned = transitionJob(candidate, 'queued', {
       reason: recoveryReason,
       nextAttemptAt: null
@@ -922,7 +945,11 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       // work tier so it cannot consume the two post-priority worker steps first.
       priority: nextDayRecovery ? 2 : candidate.priority,
       payload: {
-        ...payload,
+        ...Object.fromEntries(Object.entries(payload).filter(([key]) => key !== 'postDraftFailureReason')),
+        ...(editorialRecovery ? {
+          postDraftRecoveryPreviousAttemptCount: draftAttempts,
+          postDraftAttemptCount: 0
+        } : {}),
         postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
         postSlotRecoveryAttemptCount: recoveryAttempts + 1,
         postSlotRecoveryPending: true,
@@ -2711,7 +2738,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident stance sharpened by contrast. Give readers a recognisable point with three concrete premise details; never pad or invent facts. Build a comic turn—setup, reversal, escalation, self-own or personification—with a concrete final-line payoff. If the seed cannot support it, choose another or hold.' +
+        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident stance sharpened by contrast. Give readers a recognisable point with two precise premise details; use a third when the premise naturally supports it. Never pad or invent facts. Use a premise-specific comic turn when the seed naturally supports one; otherwise land a sharp, original opinion or recognisable observation with a clear contrast and memorable final point. A joke is optional, not a mandatory format. Do not hold a sound post solely because its premise does not support a punchline.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
