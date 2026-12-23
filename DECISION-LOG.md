@@ -1,14 +1,12 @@
-## Decision — 23 December 2026 19:29 UTC — promotion-only lock and separate operational validation
+## 2026-12-23T19:26:10Z — decision: serialize promotion only; keep monitoring out of the release lock
 
-Owner-approved decision implemented in PR #1073:
-
-- A release is **RELEASED** after exact Worker version, 100% traffic and unchanged Cron are verified. Natural heartbeat, public readback and CPU acceptance remain a separate PENDING / PASS / FAILED state.
-- Production promotions serialize only on job-level group `rusty-controlled-production-promotion` attached to `validate-and-deploy`, with `cancel-in-progress: false`. Do not put the lock at workflow level.
-- Existing Notion/Canva heartbeat reports remain the operational validation mechanism. Do not create a separate observer job/service and do not let monitoring block subsequent safe promotions.
-- Legacy workflow-level runs may still be monitoring under the retired group `rusty-controlled-production-release`. Once their promotion has completed, they must not block new promotions. Never attribute a later Worker version's heartbeat to the older release.
-- No automatic rollback; preserve deployed production and repair forward. No synthetic heartbeat, manual trigger, challenge replay, public test action or blind POST.
-- PR #1073 deployed stale-run reservation scoping: only reservations created/updated during the expired run, owned by jobs created/updated during that run, or owned by still-running jobs are included. Historical held/terminal reservations remain intact and excluded from current bounded recovery.
-- Production proof: run #51417475421; source/merge SHA `a3c13bf...`; Worker `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron unchanged. First post-release natural slot is 19:45 Profile B, reviewed 20:00 UTC.
+- The protected release workflow now places `rusty-controlled-production-promotion` concurrency on the `validate-and-deploy` job only, with `cancel-in-progress: false`. The workflow-wide lock was removed so a post-release monitor cannot hold the next promotion.
+- Do not add a separate observer job. Natural heartbeat and CPU evidence remains in the existing Notion/Canva heartbeat-report process.
+- Record **RELEASED** once the exact candidate is at 100% traffic and the existing Cron schedule is verified unchanged. Record operational validation separately as PENDING / PASS / FAILED.
+- A legacy release run may continue its historical post-activation monitor after a newer version is deployed. Its later heartbeat/CPU evidence is superseded and must not be used as proof for the older Worker version.
+- This protected-workflow change was explicitly owner-approved in PR #1073; Source CI protected-workflow parity passed. No parity guard was bypassed.
+- PR #1073 merge commit `a3c13bf03a76791111e773cc609184d0d8923138` deployed successfully as Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, 100% traffic, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`. Release run #51417475421 passed all 36 deployment steps.
+- £0 / Cloudflare Free, Gemma 4 26B, no migrations, no D1 writes, no manual heartbeat, no synthetic public activity, no paid service.
 
 ---
 
