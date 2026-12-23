@@ -902,9 +902,14 @@ test('closes a queued action with an already-confirmed public outcome without re
     publicReadback: 'visible',
     publicReadbackEvidence: {
       available: true, visible: true, threadListed: true,
-      readbackSource: 'authenticated-thread-comments',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       verificationStatus: 'verified', remoteId: 'moltbook-comment-queued-reply',
-      readbackAt: now, evidence: 'independent-thread-readback-confirmed'
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true,
+        commentId: 'moltbook-comment-queued-reply'
+      },
+      readbackAt: now, evidence: 'independent-thread-readback-and-rendered-green-badge-confirmed'
     },
     submissionEvidence: { status: 201, remoteId: 'moltbook-comment-queued-reply', submittedAt: now },
     resolution: { state: 'visible', retryable: false, reason: 'browser-public-readback-confirmed' }
@@ -923,6 +928,47 @@ test('closes a queued action with an already-confirmed public outcome without re
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.events.includes('submit'), false);
   assert.equal(h.events.includes('readback'), false);
+});
+
+test('legacy API-only saved comment outcome is re-read and never accepted without rendered green badge', async () => {
+  const now = '2026-12-13T21:45:00.000Z';
+  const id = 'legacy-api-only-comment-outcome';
+  const h = createHarness({ now, visibleIds: [id] });
+  const queued = job(id, 'notification-reply', 1, now);
+  const intent = createPublicActionIntent({
+    id: queued.id, idempotencyKey: queued.idempotencyKey, kind: 'notification-reply',
+    sourceId: queued.sourceId, payload: queued.payload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, threadListed: true,
+      readbackSource: 'authenticated-thread-comments',
+      verificationStatus: 'verified', remoteId: 'legacy-api-only-comment',
+      readbackAt: now, evidence: 'legacy API-only thread listing without rendered badge'
+    },
+    submissionEvidence: { status: 201, remoteId: 'legacy-api-only-comment', submittedAt: now },
+    resolution: { state: 'visible', retryable: false, reason: 'legacy-api-visible' }
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'recheck-legacy-api-only-comment',
+    leaseMs: 60_000,
+    jobs: [queued],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(result.publicReadback, 'visible');
+  assert.equal(h.events.includes('readback'), true,
+    'legacy API-only outcome must be freshly checked for rendered badge evidence');
+  assert.equal(h.events.includes('submit'), false,
+    'legacy recovery must never repeat the public submission');
+  assert.equal(h.platform.writes.length, 0);
 });
 
 test('failed verified-example storage resumes as a local learning task without another public write', async () => {
