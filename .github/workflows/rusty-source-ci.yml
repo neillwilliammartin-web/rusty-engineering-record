@@ -266,7 +266,7 @@ jobs:
               raise SystemExit("Workflow-only changes must not trigger a live Worker deployment.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           promotion_concurrency = release_job.get("concurrency") or {}
-          if promotion_concurrency.get("group") != "rusty-controlled-production-promotion" or promotion_concurrency.get("cancel-in-progress") is not False:
+          if promotion_concurrency.get("group") != "rusty-controlled-production-promotion" or promotion_concurrency.get("cancel-in-progress") != "false":
               raise SystemExit("Only the production promotion job may hold the non-cancelling promotion lock.")
           if "post-release-monitor" in release_workflow.get("jobs", {}):
               raise SystemExit("Do not create a separate post-release observer job; existing natural heartbeats and Notion/Canva reports provide monitoring.")
