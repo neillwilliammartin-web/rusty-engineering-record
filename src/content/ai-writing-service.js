@@ -458,7 +458,7 @@ function buildRecentCommentStyleGuard(history) {
   ].filter(([, pattern]) => count(pattern) >= 2).map(([term]) => term);
   const avoidFrames = [...RECENT_FRAME_PATTERNS.entries()]
     .map(([label, pattern], index) => ({ label, index, count: count(pattern) }))
-    .filter(({ label, total }) => total >= (['because-led explanation', 'means-led explanation'].includes(label) ? 3 : 2))
+    .filter(({ label, count }) => count >= (['because-led explanation', 'means-led explanation'].includes(label) ? 3 : 2))
     .sort((left, right) => right.count - left.count || left.index - right.index)
     .slice(0, 7)
     .map(({ label }) => label);
