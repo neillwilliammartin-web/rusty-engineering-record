@@ -747,27 +747,33 @@ test('stale recovery ignores historical reservations on held jobs but waits for 
   assert.equal(currentCommunity.ok, true);
   clock.advanceBy(120000);
 
-  const first = await runtime.recoverStaleRun(clock.now());
-  assert.equal(first.released, false, JSON.stringify(first));
-  assert.equal(first.reason, 'stale-run-has-unresolved-work');
-  assert.deepEqual(readbacks, [current.id],
-    'historical held-owner reservations must not consume the expired run recovery allowance');
-  assert.equal(first.inspection.pendingReservations.some(item => item.id === olderUsage.reservation.id), false);
-  assert.equal(first.inspection.pendingReservations.some(item => item.id === currentUsage.reservation.id), true);
-  assert.equal(first.inspection.pendingCommunityReservations.some(item =>
+  const blockedRelease = await runtime.repository.releaseStaleLeaseAfterInspection(
+    'expired-current-run', clock.now()
+  );
+  assert.equal(blockedRelease.released, false, JSON.stringify(blockedRelease));
+  assert.equal(blockedRelease.reason, 'stale-run-has-unresolved-work');
+  assert.deepEqual(readbacks, [], 'lease inspection must not perform a public readback');
+  assert.equal(blockedRelease.inspection.pendingReservations.some(item =>
+    item.id === olderUsage.reservation.id), false);
+  assert.equal(blockedRelease.inspection.pendingReservations.some(item =>
+    item.id === currentUsage.reservation.id), true);
+  assert.equal(blockedRelease.inspection.pendingCommunityReservations.some(item =>
     item.idempotency_key === olderCommunityKey), false);
-  assert.equal(first.inspection.pendingCommunityReservations.some(item =>
+  assert.equal(blockedRelease.inspection.pendingCommunityReservations.some(item =>
     item.idempotency_key === currentCommunityKey), true);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.deepEqual(readbacks, [current.id],
+    'only the expired run action is reconciled, with one GET and no blind resubmit');
   assert.equal((await runtime.repository.getJob(older.id)).state, 'held');
   assert.equal((await runtime.repository.getCommunityActionReservation(olderCommunityKey)).status, 'uncertain');
   assert.equal((await runtime.repository.getJob(current.id)).state, 'held');
   assert.equal((await runtime.repository.getCommunityActionReservation(currentCommunityKey)).status, 'uncertain');
-  assert.equal((await runtime.repository.getHeartbeatState()).activeRun.runId, 'expired-current-run');
-
-  await runtime.repository.settleUsage(currentUsage.reservation.id, 2, { usageSource: 'estimated' });
-  const second = await runtime.recoverStaleRun(clock.now());
-  assert.equal(second.released, true, JSON.stringify(second));
-  assert.deepEqual(readbacks, [current.id], 'recovery must not repeat a completed GET-only reconciliation');
+  assert.equal((await runtime.repository.getPendingUsageReservationForJob(current.id, 'aiNeurons')).status, 'not-found',
+    'the current-run usage reservation is settled as part of GET-only reconciliation');
+  assert.equal((await runtime.repository.getPendingUsageReservationForJob(older.id, 'aiNeurons')).status, 'found',
+    'the historical usage reservation remains untouched');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
   assert.equal(platform.writes.length, 0);
 });
