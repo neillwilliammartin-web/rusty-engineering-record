@@ -62,7 +62,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           ...held.payload,
           postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
           postDraftAttemptCount: 0,
-          postDraftQaFeedback: null,
+          postDraftQaFeedback: held.payload?.postDraftQaFeedback ?? null,
           postDraftTechnicalRetryCount: 0,
           postSlotRecoveryPending: true,
           postSlotRecoveryAttemptCount: 0,
