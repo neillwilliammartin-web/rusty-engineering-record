@@ -1309,6 +1309,7 @@ test('readback rejects a submission marker whose job identity conflicts with the
     repository: {
       async getPublicActionSubmission(id) { assert.equal(id, actionId); return wrongMarker; },
       async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+      async getPublicOutcome(id) { assert.equal(id, actionId); return null; },
       async getJob(id) { assert.equal(id, wrongMarker.jobId); return { ...job, id }; },
       async getHeartbeatState() { return heartbeatState(); }
     },
