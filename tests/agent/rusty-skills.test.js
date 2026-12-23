@@ -39,7 +39,7 @@ test('notification replies load direct-reply, proportionate-comeback, triage and
   for (const id of ['notification-replies', 'self-defence', 'debate-craft', 'stock-comedy-material', 'notification-triage', 'comment-length-safety', 'conversation-continuity']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Defend Rusty’s point with evidence; correct errors, concede only what is wrong.']);
+  assert.deepEqual(selected.rules, ['Defend Rusty’s point with evidence; correct errors, concede only what is wrong. Clear point of view; first-person optional; first-person wording is optional.']);
 });
 
 test('follow-up replies carry conversation context without repetition', () => {
@@ -54,7 +54,7 @@ test('original posts load premise, comedy, originality and deterministic platfor
   for (const id of ['original-post-writing', 'comedy-craft', 'stock-comedy-material', 'originality-learning', 'platform-post-limit', 'scheduled-post-recovery']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Hook the idea; land a real comic payoff.']);
+  assert.deepEqual(selected.rules, ['Hook the idea; make the point memorable. Use a comic payoff only when the premise earns one.']);
 });
 
 test('research scout and skeptic load different specialist skills', () => {
