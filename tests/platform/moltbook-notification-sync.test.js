@@ -315,7 +315,7 @@ test('notification reply acknowledgement selection requires native rendered gree
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true
+        source: 'public-post-page-html', commentId: 'reply-native-rendered-proof', found: true, verified: true
       }
     }
   });
@@ -329,7 +329,7 @@ test('notification reply acknowledgement selection requires native rendered gree
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true
+        source: 'public-post-page-html', commentId: 'reply-native-rendered-proof', found: true, verified: true
       }
     }
   });
@@ -399,7 +399,7 @@ test('notification reply acknowledgement requires native rendered green Verified
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: false
+        source: 'public-post-page-html', commentId: 'reply-verified-ack', found: true, verified: false
       }
     }
   });
@@ -419,7 +419,7 @@ test('notification reply acknowledgement requires native rendered green Verified
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true
+        source: 'public-post-page-html', commentId: 'reply-verified-ack', found: true, verified: true
       }
     }
   });
