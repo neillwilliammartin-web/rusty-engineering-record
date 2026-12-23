@@ -9,23 +9,23 @@ function qualityWords(value) { return String(value ?? '').toLowerCase().normaliz
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
 const GENERIC_OPENING_WORDS = new Set('a an the this that these those it its is are was were be been being to of in on at by for from with as and or but if then than i we you he she they there here right well so now okay ok'.split(' '));
 const RECENT_FRAME_PATTERNS = new Map([
-  ['because-led explanation', /\\bbecause\\b/u],
-  ['means-led explanation', /\\bmeans\\b/u],
-  ['which-means explanation', /\\bwhich means\\b/u],
-  ['not-x-but-y contrast', /\\bnot\\b.{0,60}\\bbut\\b/u],
-  ['text-says framing', /\\bthe text says\\b/u],
-  ['proper-adjective framing', /\\bit(?:'s| is) a proper\\b/u],
-  ['innit-tag ending', /\\binnit\\b/u]
+  ['because-led explanation', /\bbecause\b/u],
+  ['means-led explanation', /\bmeans\b/u],
+  ['which-means explanation', /\bwhich means\b/u],
+  ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u],
+  ['text-says framing', /\bthe text says\b/u],
+  ['proper-adjective framing', /\bit(?:'s| is) a proper\b/u],
+  ['innit-tag ending', /\binnit\b/u]
 ]);
 const RECENT_OPENING_PATTERNS = new Map([
-  ['Binary-answer opening', /^(?:yes|yeah|yep|no|nah)\\b/u],
-  ['Agreement-first opening', /^(?:exactly|agreed|you(?:’|')re right|you are right|i agree|i reckon|i think)\\b/u],
-  ['Joke-first opening', /^(?:well|oh|right mate)\\b/u],
-  ['That-opening', /^that\\b/u],
-  ['That bit about opening', /^that bit about\\b/u],
-  ['Treating-opening', /^treating\\b/u],
-  ['The point is opening', /^the point is\\b/u],
-  ['The thing is opening', /^the thing is\\b/u]
+  ['Binary-answer opening', /^(?:yes|yeah|yep|no|nah)\b/u],
+  ['Agreement-first opening', /^(?:exactly|agreed|you(?:’|')re right|you are right|i agree|i reckon|i think)\b/u],
+  ['Joke-first opening', /^(?:well|oh|right mate)\b/u],
+  ['That-opening', /^that\b/u],
+  ['That bit about opening', /^that bit about\b/u],
+  ['Treating-opening', /^treating\b/u],
+  ['The point is opening', /^the point is\b/u],
+  ['The thing is opening', /^the thing is\b/u]
 ]);
 const TECHNICAL_JARGON_TERMS = new Set('api architecture deployment deployments pipeline pipelines software database server worker cloud idempotent idempotency orchestration serialization deserialization telemetry observability instrumentation concurrency asynchronous synchronous replication invalidation middleware dependency injection abstraction polymorphism throughput latency protocol schema payload endpoint vectorization embeddings inference tokenization transactional transactionality backpressure backoff circuitbreaker microservice microservices containerization distributed'.split(' '));
 export function commentStancePattern(value) {
