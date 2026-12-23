@@ -45,16 +45,23 @@ function mergeWorkflowPostCountReadbackState(persistedState, observedState, hear
         candidate?.heartbeatId !== heartbeatId ||
         !['available', 'unavailable'].includes(candidate.status) ||
         !Number.isFinite(Date.parse(candidate.checkedAt ?? ''))) continue;
-    statuses[utcDate] = candidate;
-    if (candidate.status === 'available') {
+    const existing = statuses[utcDate];
+    const candidateAt = Date.parse(candidate.checkedAt);
+    const existingAt = existing?.heartbeatId === heartbeatId
+      ? Date.parse(existing.checkedAt ?? '') : Number.NEGATIVE_INFINITY;
+    const chosen = existingAt > candidateAt ? existing : candidate;
+    if (chosen.status === 'available') {
       const observedCount = observedState.postCountByUtcDate?.[utcDate] ?? candidate.count;
       const persistedCount = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
         ? counts[utcDate] : 0;
-      if (Number.isSafeInteger(observedCount) && observedCount >= 0) {
-        if (observedCount > 0 || Object.hasOwn(counts, utcDate)) {
-          counts[utcDate] = Math.max(persistedCount, observedCount);
-        }
-      }
+      const statusCount = Number.isSafeInteger(chosen.count) && chosen.count >= 0
+        ? chosen.count : 0;
+      const mergedCount = Math.max(persistedCount, statusCount,
+        Number.isSafeInteger(observedCount) && observedCount >= 0 ? observedCount : 0);
+      if (mergedCount > 0 || Object.hasOwn(counts, utcDate)) counts[utcDate] = mergedCount;
+      statuses[utcDate] = { ...chosen, count: mergedCount };
+    } else {
+      statuses[utcDate] = chosen;
     }
   }
   merged.postCountReadbackStatusByUtcDate = statuses;

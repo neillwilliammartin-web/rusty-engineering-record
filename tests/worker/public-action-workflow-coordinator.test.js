@@ -665,7 +665,9 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   });
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); },
+      async getHeartbeatState() {
+        return { ...heartbeatState(), postCountByUtcDate: { '2026-12-22': 4 } };
+      },
       async getJob(id) {
         calls.push(['get-job', id]);
         return job;
@@ -734,8 +736,8 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   });
 
   assert.equal(result.status, 'submitted');
-  assert.equal(result.heartbeatState.postCountByUtcDate['2026-12-22'], 2);
-  assert.equal(result.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-22'].count, 2);
+  assert.equal(result.heartbeatState.postCountByUtcDate['2026-12-22'], 4);
+  assert.equal(result.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-22'].count, 4);
   assert.equal(result.actionId, actionId);
   assert.equal(result.transportOutcome, 'accepted');
   assert.equal(result.submissionMarkerStatus, 'started');
