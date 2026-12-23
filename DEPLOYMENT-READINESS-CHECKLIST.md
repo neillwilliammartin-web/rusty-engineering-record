@@ -1,3 +1,24 @@
+# 2026-12-23T00:44:30.528Z — exact-head validation green; release still blocked
+
+**Decision: NO MERGE / NO DEPLOY.** PR #971 remains draft/open/unmerged. The production Worker and natural schedule are unchanged.
+
+- **Exact candidate code/test SHA:** `cf5ffed01f0597c0ceb7a0e57082653723b83d3b` on `candidate/rusty-release-clean-20261222`.
+- **Exact-SHA validation — all five required lanes PASS:**
+  - [x] Source CI run `51210558337`: **2,211 passed, 0 failed, 0 cancelled**. Exact-SHA proof, reproducible production build, exact prebuilt-artifact dry run, isolated build and isolated D1/KV runtime dry run passed.
+  - [x] Fast PR feedback run `51210558253`: actionlint, locked dependency install and affected-test selection passed.
+  - [x] Offline CPU profile run `51210558226`: 38 offline Node/V8 profiles; writing scorer median 0.1117 → 0.0353 ms/call (68.4% lower, identical output); London-time conversion 23.106 → 9.289 ms per 1,825 conversions (59.8% lower, all results identical).
+  - [x] Offline verification run `51210558225`.
+  - [x] First-pass writing regression run `51210558242`.
+- **Immutable artifacts:** Source artifact `17611043094`, ZIP SHA-256 `86959cec6c80a3e36ea1198dc532cb42d45d8f8c0ed19db0243f0f23d2604d1a`; deployable bundle TAR SHA-256 `bc1706d43f50632580bcf189ef426a4ceac4015ba1f1e535f6fb7cb715898743`. CPU artifact `17611072303`, ZIP SHA-256 `200efa5b4b8667454598f101240e92c117478438de8ddb59d92b1b0409aac3f7`. These are offline build/profile artifacts, not live Cloudflare CPU evidence.
+- **Focused manual review completed so far:** Workflow entrypoint/instance/coordinator, envelope validation and budgets, runtime subrequest pools and Gemma 4 26B assignments, D1 stale recovery and action receipts, heartbeat engine/scheduler/reporting, public action execution/readback and rendered badge matching, notification inbox sanitisation/classification, production/staging Wrangler configs, release workflow/rollback/cleanup sequence, and their principal regression suites. No confirmed production-code defect found in this reviewed subset. **The full 101-file review is not complete.**
+- **PR review status:** zero submitted reviews, zero inline review threads and zero PR discussion comments are recorded. This assistant's focused inspection is not a formal independent approval.
+- **Primary technical release blocker:** Cloudflare's current Workflows analytics does not provide complete, unsampled `STEP_SUCCESS` CPU rows for every step. The evaluator correctly fails closed; aggregate `WORKFLOW_RUNNING` CPU must not be divided by step count or represented as per-step proof. Offline CPU benchmarks do not establish the Cloudflare 10 ms per-step limit or resolve historical `RST-RUN-001`.
+- **Other release holds:** complete 101-file review; evidence-backed Workflow telemetry path; final staged registration/reuse and rollback/cleanup review; fresh read-only account-wide Cloudflare Free/D1/AI/request/storage reserve and production Worker/version/bundle/bindings/Cron/Workflow preflight; exact rendered Moltbook visibility and individual green Verified badge evidence; separate £0-safe observer acknowledgement bridge decision; keep historical `RST-RUN-001` unresolved until proven.
+- **Production boundary:** last documented production readback remains Worker v331 at 100% traffic, Cron `15,45 * * * *`; this was not refreshed in this continuation. No live deployment, Worker/Workflow mutation, D1/KV write or migration, secret read/change, heartbeat replay, synthetic challenge, public test action, Firecrawl capture, paid service, upgrade, overage or Barry Onions change occurred.
+- **Next:** continue the remaining file-by-file review and verify the precise Cloudflare telemetry contract/evidence path without activating production. Then update this checklist and the handover; perform fresh read-only preflight only when every engineering blocker is resolved. Do not merge or deploy while any hold remains.
+
+---
+
 # 2026-12-23T00:37:42.524Z — corrected exact-head release checkpoint
 
 **Decision: DO NOT MERGE OR DEPLOY.** This checkpoint supersedes the earlier 00:31 entry. Do not treat the prior validated SHA as the current candidate.
