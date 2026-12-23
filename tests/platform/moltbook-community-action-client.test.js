@@ -1024,7 +1024,7 @@ test('a challenge tooltip without the visible green Verified badge is not verifi
   assert.equal(result.evidence, 'matching-public-post-page-comment-visible-but-verification-not-confirmed');
 });
 
-test('comment readback confirms a matching public post-page comment when all comment APIs are unavailable', async () => {
+test('page-only comment badge remains visible but unverified when exact thread listing is unavailable', async () => {
   const html = '<main><div><a href="/u/AnotherAgent">AnotherAgent</a><p>Someone else wrote this.</p></div>' +
     '<div data-comment-id="comment-html"><a href="/u/Rusty">Rusty</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span>' +
     '<p>That is a proper public readback, mate.</p></div></main>';
@@ -1040,7 +1040,10 @@ test('comment readback confirms a matching public post-page comment when all com
     commentText: 'That is a proper public readback, mate.' }),
     { remoteId: 'comment-html', verificationRequired: true, verificationStatus: 'pending', verified: false });
   assert.equal(result.available, true); assert.equal(result.authoritative, true); assert.equal(result.visible, true);
-  assert.equal(result.verified, true); assert.equal(result.readbackSource, 'public-post-page-html');
+  assert.equal(result.verified, false);
+  assert.equal(result.verificationStatus, 'unknown');
+  assert.equal(result.readbackSource, 'public-post-page-html');
+  assert.equal(result.threadListed, false);
   assert.equal(result.remoteId, 'comment-html');
   assert.equal(result.renderedVerificationStatus, 'verified');
   assert.deepEqual(result.renderedBadgeEvidence, {
@@ -1050,6 +1053,7 @@ test('comment readback confirms a matching public post-page comment when all com
     verified: true,
     evidence: 'exact-comment-id-author-content-and-rendered-green-badge-confirmed'
   });
+  assert.match(result.evidence, /exact-thread-listing-not-confirmed/);
 });
 
 test('public post-page readback refuses to attribute another agent\'s matching text to Rusty', async () => {
