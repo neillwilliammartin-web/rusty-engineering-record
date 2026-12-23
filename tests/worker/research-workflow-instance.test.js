@@ -1733,3 +1733,32 @@ test('a public-action readback lease outage does not starve independent research
   assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks.length, 1);
   assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks[0].actionId, 'held-thread-action');
 });
+
+test('heartbeat report records actual Workflow completion time when no pending completion exists', async () => {
+  const scheduledAt = '2026-12-23T21:45:00.000Z';
+  const actualFinishedAt = '2026-12-23T21:46:07.931Z';
+  const heartbeatId = 'rusty-online-20261223214500000';
+  const { factory, repository } = runtimeFactoryCalls();
+  const runtimeFactory = (_env, options) => {
+    const runtime = factory(_env, options);
+    runtime.ports.clock = { now: () => actualFinishedAt };
+    return runtime;
+  };
+
+  await runResearchWorkflowInstance({
+    event: {
+      payload: {
+        heartbeatId,
+        scheduledAt,
+        workProfile: 'b',
+        budgetSnapshot: budgetSnapshot('workflow-finish-time-no-pending', 'b')
+      }
+    },
+    step: durableStepStore(),
+    env: {},
+    runtimeFactory
+  });
+
+  assert.equal(repository.reports.length, 1);
+  assert.equal(repository.reports[0].finishedAt, actualFinishedAt);
+});

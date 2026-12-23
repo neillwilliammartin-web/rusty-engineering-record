@@ -5766,3 +5766,27 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
   assert.equal(h.heartbeatState.lastRun?.status, 'partial');
   assert.equal(h.heartbeatState.lastRun?.reason, 'workflow-research-phase-not-checkpointed');
 });
+
+test('an unavailable UTC daily post count blocks posts but does not block ordinary comments', async () => {
+  const now = '2026-12-23T22:15:00.000Z';
+  const h = createHarness({ now });
+  const post = job('unknown-count-post', 'post', 1, now, now);
+  const comment = job('known-count-comment', 'ordinary-comment', 2, now, now);
+  h.platform.readbacks.push(comment.id);
+
+  const result = await engine.runHeartbeat({
+    runId: 'unknown-daily-post-count',
+    logicalHeartbeatId: 'unknown-daily-post-count',
+    scheduledTime: Date.parse(now),
+    leaseMs: 60_000,
+    jobs: [post, comment],
+    heartbeatState: h.heartbeatState,
+    utcDateCountStatus: 'unavailable',
+    isContinuation: true,
+    profileCheckSummary: { available: true }
+  }, h.ports);
+
+  assert.equal(result.publicWrites, 1);
+  assert.deepEqual(h.platform.writes.map(write => write.kind), ['ordinary-comment']);
+  assert.equal(post.state, 'queued');
+});

@@ -2523,3 +2523,19 @@ test('heartbeat evidence reports notification cursor and pending-work continuity
   assert.equal(report.proof.notificationContinuity[0].pageCursorPersisted, false);
   assert.match(formatHeartbeatReport(report), /Inbox checkpoint: 4 pending item\(s\).*page cursor persisted: no.*cursor advanced: no/u);
 });
+
+test('daily activity reports an unavailable original-post count as NOT AVAILABLE, never zero', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-post-count-unavailable',
+    startedAt: '2026-12-23T21:45:00.000Z',
+    updatedAt: '2026-12-23T21:46:07.931Z',
+    status: 'completed-with-holds',
+    dailyActivity: {
+      originalPosts: { used: null, limit: 5, remaining: null, status: 'unavailable' }
+    }
+  });
+
+  assert.equal(report.dailyActivity.originalPosts.status, 'unavailable');
+  assert.equal(report.dailyActivity.originalPosts.used, null);
+  assert.match(formatHeartbeatReport(report), /Original posts: NOT AVAILABLE/i);
+});

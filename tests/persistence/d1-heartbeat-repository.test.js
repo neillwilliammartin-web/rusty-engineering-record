@@ -2381,3 +2381,33 @@ test('prepared submission claim refuses stale job, terminal outcome and mismatch
   )).status, 'outcome-exists');
   assert.equal((await f.repository.getPublicActionSubmission(secondIntent.id)).state, 'prepared');
 });
+
+test('daily post attempt count is reconciled from submitted post intents for the exact UTC day', async () => {
+  const { db, repository } = fixture();
+  const insertRecord = (recordType, id, state, createdAt, payload) => {
+    db.database.prepare(
+      'INSERT INTO rusty_runtime_records (record_type, record_id, state, created_at, updated_at, payload_json) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(recordType, id, state, createdAt, createdAt, JSON.stringify(payload));
+  };
+  const seed = ({ id, kind = 'post', state = 'started', startedAt, includeStartedAt = true }) => {
+    const createdAt = startedAt ?? '2026-12-23T12:00:00.000Z';
+    insertRecord('action_intent', id, 'prepared', createdAt, {
+      intent: { id, kind }, jobId: 'job-' + id, attemptNumber: 1
+    });
+    const submission = { actionId: id };
+    if (includeStartedAt) submission.startedAt = startedAt;
+    insertRecord('action_submission', id, state, createdAt, submission);
+  };
+
+  seed({ id: 'post-started', state: 'started', startedAt: '2026-12-23T01:00:00.000Z' });
+  seed({ id: 'post-receipt', state: 'receipt-saved', startedAt: '2026-12-23T02:00:00.000Z' });
+  seed({ id: 'post-readback', state: 'readback-saved', startedAt: '2026-12-23T03:00:00.000Z' });
+  seed({ id: 'post-prepared', state: 'prepared', startedAt: '2026-12-23T04:00:00.000Z' });
+  seed({ id: 'comment-started', kind: 'ordinary-comment', state: 'started', startedAt: '2026-12-23T05:00:00.000Z' });
+  seed({ id: 'post-prior-day', state: 'started', startedAt: '2026-12-22T23:59:59.000Z' });
+  seed({ id: 'post-next-day', state: 'started', startedAt: '2026-12-24T00:00:00.000Z' });
+  seed({ id: 'post-missing-started-at', state: 'started', includeStartedAt: false });
+
+  assert.equal(await repository.countSubmittedPostAttemptsForUtcDate('2026-12-23'), 3);
+  assert.equal(await repository.countSubmittedPostAttemptsForUtcDate('2026-12-24'), 1);
+});
