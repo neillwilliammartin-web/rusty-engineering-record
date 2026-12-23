@@ -5528,6 +5528,40 @@ test('a previously saved unclassified new_follower is retired safely on the next
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });
 
+test('known no-reply event does not retire an existing record with a different event type', async () => {
+  const repository = makeRepository();
+  await repository.saveNotification({
+    id: 'moltbook-inbox-notification:event-id-collision',
+    receivedAt: '2026-12-23T20:17:04.970Z',
+    source: 'moltbook-inbox-event',
+    eventId: 'event-id-collision',
+    eventType: 'mention',
+    category: 'reply',
+    postId: 'post-existing',
+    commentId: 'comment-existing',
+    content: 'Existing public reply event'
+  });
+
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: {
+      id: 'event-id-collision',
+      type: 'new_follower',
+      created_at: '2026-12-23T20:17:04.970Z'
+    },
+    checkedAt: '2026-12-23T20:45:01.000Z'
+  });
+
+  assert.equal(result.status, 'persisted-unclassified');
+  assert.equal(result.category, 'unclassified');
+  assert.equal(result.reason, 'known-no-reply-notification-conflicts-with-existing-record');
+  const existing = await repository.getNotification('moltbook-inbox-notification:event-id-collision');
+  assert.equal(existing.eventType, 'mention');
+  assert.equal(existing.category, 'reply');
+  assert.equal(existing.state, 'pending');
+  assert.equal(existing.retiredAt, undefined);
+});
+
 test('inbox item persistence excludes private messages without storing their content', async () => {
   const repository = makeRepository();
   const result = await persistNotificationInboxItemWorkUnit({
