@@ -422,9 +422,13 @@ jobs:
               .result.script_name == "rusty-moltbook-live" and
               .result.class_name == "RustyResearchWorkflow" and
               .result.script_deleted == false and
-              ((.result.schedules // []) | length) == 0
+              ((.result.schedules // []) | length) == 0 and
+              (.result.instances | type == "object") and
+              ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+                .result.instances.waiting, .result.instances.unknown,
+                .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
             ' "$response_file" >/dev/null || {
-              echo "::error::An existing Workflow resource is not the expected Rusty resource; refusing to overwrite or delete it."
+              echo "::error::The existing Workflow resource is mismatched or has active/unknown instances; refusing to overlap releases or overwrite/delete it."
               exit 1
             }
             workflow_id="$(jq -er '.result.id // empty' "$response_file")"
