@@ -294,9 +294,9 @@ function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', ove
 }
 
 function erroredInstance(
-  id = 'rusty-online-20261223061500000',
-  createdOn = '2026-12-23T06:15:49.049Z',
-  endedOn = '2026-12-23T06:16:11.529Z'
+  id = 'rusty-online-20261222001500000',
+  createdOn = '2026-12-22T00:15:49.049Z',
+  endedOn = '2026-12-22T00:16:11.529Z'
 ) {
   return {
     id,
@@ -1164,7 +1164,7 @@ test('counts a known terminal natural Workflow error conservatively without muta
 });
 
 test('does not allow an errored natural Workflow instance created after candidate activation', () => {
-  const activation = '2026-12-23T06:30:00.000Z';
+  const activation = '2026-12-22T00:30:00.000Z';
   assert.throws(() => evaluate({
     workflowActivatedOn: activation,
     workflowResponse: activeRustyWorkflow({
@@ -1175,9 +1175,9 @@ test('does not allow an errored natural Workflow instance created after candidat
     }),
     workflowInstancesResponse: workflowInstancesResponse([
       erroredInstance(
-        'rusty-online-20261223064500000',
-        '2026-12-23T06:45:49.049Z',
-        '2026-12-23T06:46:11.529Z'
+        'rusty-online-20261222004500000',
+        '2026-12-22T00:45:49.049Z',
+        '2026-12-22T00:46:11.529Z'
       )
     ])
   }), /errored after candidate activation/);
