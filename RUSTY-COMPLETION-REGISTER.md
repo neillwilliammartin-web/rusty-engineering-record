@@ -8,7 +8,7 @@
 - After activation, collect genuine Worker invocation and complete Workflow step CPU telemetry, compare with the v331 baseline, and verify reliability plus rendered Moltbook posts/comments and individual green Verified badges.
 - **Post-deployment acceptance:** Cron launcher p95 <5 ms / max <10 ms; Workflow step CPU p95 <5 ms / max <10 ms, with complete unsampled evidence. If telemetry is absent/incomplete, Workflow execution fails, CPU thresholds are missed, or public work is not correctly verified, follow the release workflow's hold/rollback path and fix from evidence.
 - CPU improvement is a **post-deployment acceptance test**, not a pre-deployment proof requirement. This does not waive pre-deployment engineering, CI, Free-plan budget, staging, safety, or rollback gates.
-- Workflow parity correction PR #1006 is open: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1006. Keep PR #971 unmerged until all pre-deployment prerequisites and exact-head CI are satisfied.
+- Workflow parity correction PR #1006 is **merged**. The candidate and `main` release workflow files now match byte-for-byte (both blob SHA `a61fe9cb7045777086ac281c0cf5f72c0e27a8bb`). PR #971 remains unmerged until all pre-deployment prerequisites and exact-head CI are satisfied.
 
 ## 2026-12-22T19:20:34.898Z — release checkpoint (supersedes earlier candidate SHA)
 
