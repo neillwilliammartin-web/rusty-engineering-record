@@ -834,6 +834,7 @@ test('continues protected research while the post queue has more work without ad
           async selectPostQueueWorkUnit(input) {
             events.push('post-queue-selection');
             assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
+            assert.equal(input.limit, 2);
             return {
               status: 'available',
               posts: [{
@@ -932,15 +933,17 @@ test('continues protected research while the post queue has more work without ad
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
   assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
   assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
-  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('reply-acknowledgement-selection'));
-  assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
-  assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
+  assert.equal(events.includes('reply-acknowledgement-selection'), false);
+  assert.equal(events.includes('reply-selection'), false);
+  assert.equal(events.includes('reply-draft'), false);
   assert.equal(outcome.notificationPageCursorStatus, 'held');
   assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
   assert.equal(events.includes('inbox-page-cursor-commit'), false);
-  assert.ok(events.indexOf('reply-draft') < events.indexOf('research-selection'));
+  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('research-selection'));
+  assert.equal(outcome.notificationLaneDeferredReason, 'notification-post-more-pending');
+  assert.deepEqual(outcome.notificationDeferredWorkUnits, []);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
