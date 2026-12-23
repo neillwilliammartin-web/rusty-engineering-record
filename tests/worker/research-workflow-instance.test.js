@@ -944,6 +944,127 @@ test('continues protected research while the post queue has more work without ad
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
+test('continues Profile B protected discovery when a notification comment work unit is deferred', async () => {
+  const step = durableStepStore();
+  const events = [];
+  const researchRepository = {
+    async getNextJoinedConversationWorkUnit() { events.push('research-selection'); return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+  };
+  const runtimeFactory = (_env, options) => {
+    const currentSnapshot = options.subrequestBudgetSnapshot ??
+      budgetSnapshot(options.budgetScopeId, options.workProfile);
+    return {
+      repository: createHeartbeatReportRepository(),
+      researchRepository,
+      getSubrequestBudgetSnapshot: () => currentSnapshot,
+      ports: {
+        notifications: {
+          async getInboxPageCursorWorkUnit() { return null; },
+          async readInboxPageWorkUnit() {
+            return {
+              status: 'available',
+              page: {
+                publicItems: [{ id: 'inbox-event-1', type: 'comment_reply', post_id: 'post-queue-1' }],
+                nextCursor: 'saved-page-2',
+                hasMore: true
+              }
+            };
+          },
+          async persistInboxItemWorkUnit() {
+            return { status: 'persisted', category: 'comment_reply' };
+          },
+          async commitInboxPageWorkUnit() {
+            events.push('inbox-page-cursor-commit');
+            return { status: 'committed', pageCursorHasMore: false };
+          },
+          async selectPostQueueWorkUnit(input) {
+            events.push('post-queue-selection');
+            assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
+            assert.equal(input.limit, 2);
+            return {
+              status: 'available',
+              posts: [{
+                postId: 'post-queue-1',
+                postNotifiedCommentIds: [],
+                homeReportedCount: 0,
+                homeLatestAt: null,
+                eventType: null,
+                pageCursor: null,
+                processedCommentIds: [],
+                pendingNotifications: [],
+                pendingNotificationCount: 0,
+                pendingNotificationsTruncated: false,
+                isPrioritizedRetry: false
+              }],
+              hasMore: true,
+              remainingCount: 1,
+              nextScanCursor: 'post-queue-1'
+            };
+          },
+          async processCommentWorkUnit() {
+            events.push('comment-work-unit');
+            return {
+              status: 'deferred',
+              reason: 'protected-request-budget-exhausted',
+              checkpoint: {
+                cursor: null,
+                nextCursor: null,
+                hasMoreSelected: false,
+                hasMorePages: false,
+                limit: 50
+              }
+            };
+          },
+          async commitCommentPageWorkUnit() { throw new Error('deferred comment work must not advance its cursor'); },
+          async commitPostQueueWorkUnit() { throw new Error('deferred post work must not advance its scan cursor'); },
+          async selectReplyAcknowledgementWorkUnit() { throw new Error('deferred notification work must skip acknowledgement'); },
+          async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
+          async selectReplyWorkUnit() { throw new Error('deferred notification work must skip reply selection'); },
+          async draftReplyWorkUnit() { throw new Error('deferred notification work must skip reply drafting'); }
+        },
+        research: {
+          async runCycle() {
+            return {
+              workUnit: { completed: true },
+              subrequestBudgetSnapshot: currentSnapshot
+            };
+          }
+        }
+      }
+    };
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.postQueueStatus, 'deferred');
+  assert.equal(outcome.postQueuePostsProcessed, 0);
+  assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
+  assert.equal(events.includes('comment-cursor-commit'), false);
+  assert.equal(events.includes('post-scan-cursor-commit'), false);
+  assert.equal(events.includes('reply-acknowledgement-selection'), false);
+  assert.equal(events.includes('reply-selection'), false);
+  assert.equal(events.includes('reply-draft'), false);
+  assert.equal(outcome.notificationPageCursorStatus, 'held');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
+  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
+  assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
+  assert.equal(events.includes('inbox-page-cursor-commit'), false);
+  assert.ok(events.indexOf('comment-work-unit') < events.indexOf('research-selection'));
+  assert.equal(outcome.notificationLaneDeferredReason, 'protected-request-budget-exhausted');
+  assert.equal(outcome.notificationDeferredWorkUnits[0].kind, 'notification-comment');
+  assert.equal(outcome.notificationDeferredWorkUnits[0].reason, 'protected-request-budget-exhausted');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
+
 test('multiple saved replies keep the inbox cursor held after one durable reply draft', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
