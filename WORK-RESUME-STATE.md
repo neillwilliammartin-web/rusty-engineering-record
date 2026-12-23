@@ -812,3 +812,12 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 2. Keep uncertain public writes held. Do not manually replay, blindly retry, or treat an external browser read as permission to rewrite the internal action ledger.
 3. PR #507 is open for safe transport-error classification (including redacted write error name/code/class/fingerprint). It must pass exact CI before merge and then the normal isolated/controlled release gates.
 4. Recalculate live departmental SLOs from natural outcomes only. Keep the 10,000-Neuron Free ceiling, 3,234 protected reserve, 45/day public reply cap, 3/comment-per-heartbeat cap, 21-second action gap, and all verification safeguards intact.
+
+## 2026-12-23T20:43:53Z — controlled release wait checkpoint
+
+- Release run `51432694082`, exact SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`, remains `in_progress`. Active step: `Wait for a safe gap before activating the legacy-safe staging Worker`.
+- This is the deliberate :15/:45 Cron quiet-window gate, not a failed test. Workflow requires at least 10 minutes after the previous natural heartbeat and 10 minutes before the next. At this observation time it is waiting for the next valid window around 20:55–21:05 UTC. No manual heartbeat or schedule change.
+- Exact candidate bundle is staged but not live: Worker version **351**, ID `5c8ba8c5-a7a3-4838-bac0-158e86804c9f`, created `2026-12-23T20:39:12.022994Z`, tagged `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb-stage`.
+- Production remains Worker **v350**, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic. Keep it untouched until the workflow finishes and independent read-back confirms the new exact SHA/version and unchanged Cron.
+- A read-only check of the 20:15 post intent confirms actual model `@cf/google/gemma-4-26b-a4b-it`; the legacy `postDraftRecoveryVersion` string says `gpt-oss-low-reasoning-v3-2026-12-18` but is only a recovery-label field, not the model. Do not misclassify this as a model switch.
+- Next action: monitor only run 51432694082 through the safe-gap step; verify stage activation and final promotion via Cloudflare deployments and Worker version annotations. No competing runtime candidate/release.
