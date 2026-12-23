@@ -1218,16 +1218,16 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i
-      : /Use recentHistory and recentStyleGuard/i);
+      : /(?:Use|Respect) recentHistory and recentStyleGuard/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Rusty’s natural British\/Cockney voice|Cockney London voice/i);
+    assert.match(firstPrompt, /Rusty’s natural (?:dry )?British\/Cockney voice|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
-      ? /Reply to the exact notification.*Rusty’s natural British\/Cockney voice/i
-      : /Write as Rusty in a recognisable Cockney London voice/i);
+      ? /Reply to the exact notification.*Rusty’s natural (?:dry )?British\/Cockney voice/i
+      : /Write as Rusty in a (?:natural|recognisable) Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
@@ -1253,7 +1253,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
-      ? /Use recentHistory and recentStyleGuard/i
+      ? /(?:Use|Respect) recentHistory and recentStyleGuard/i
       : /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
@@ -1380,7 +1380,7 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
     }
   });
   assert.equal(result.accepted, true);
-  assert.match(prompt, /Use recentHistory and recentStyleGuard/i);
+  assert.match(prompt, /(?:Use|Respect) recentHistory and recentStyleGuard/i);
   assert.match(prompt, /"avoidTerms":\["daft","rubbish"\]/);
   for (const frame of ['because-led explanation', 'which-means ending', 'means-led explanation']) assert.ok(prompt.includes(frame));
   assert.match(prompt, /"avoidOpenings":\[/);
@@ -1964,7 +1964,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
-  assert.match(inputs[0].messages[0].content, /Reply to the exact notification.*Rusty’s natural British\/Cockney voice/i);
+  assert.match(inputs[0].messages[0].content, /Reply to the exact notification.*Rusty’s natural (?:dry )?British\/Cockney voice/i);
   assert.match(inputs[0].messages[0].content, /one exact detail/i);
   assert.match(inputs[0].messages[0].content, /useful implication|precise distinction/i);
   assert.match(inputs[0].messages[0].content, /(?:obey recentStyleGuard and failed-category lessons|Respect recentStyleGuard and feedback)/i);
@@ -2118,7 +2118,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.match(prompt, /(?:Rusty’s natural British\/Cockney voice|Write as Rusty in a recognisable Cockney London voice)/i);
+  assert.match(prompt, /(?:Rusty’s natural (?:dry )?British\/Cockney voice|Write as Rusty in a (?:natural|recognisable) Cockney London voice)/i);
   assert.match(prompt, /anchored in one precise detail/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /anchored in one precise detail/i);
@@ -2130,7 +2130,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Brief.finalDirectQuestion.*exact final question/i);
   assert.match(prompt, /recentStyleGuard.avoidOpenings.*banned recent opening/i);
-  assert.match(prompt, /Use recentHistory and recentStyleGuard/i);
+  assert.match(prompt, /(?:Use|Respect) recentHistory and recentStyleGuard/i);
   assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /Make reader value explicit/i);
@@ -2208,7 +2208,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; answer the exact point and final question/i);
+  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material; answer the exact point and final question/i);
   assert.match(systemPrompt, /anchored in one precise detail/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
   assert.match(systemPrompt, /Target 8\/10; every category at least one; 7\/10 floor/i);
