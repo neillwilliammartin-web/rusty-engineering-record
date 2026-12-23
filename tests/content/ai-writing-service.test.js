@@ -2971,7 +2971,7 @@ test('compact initial-discussion draft passes the 7/10 gate without unnecessary 
     'No, proper observability is not a dashboard full of green lights, it is knowing what failed, innit.',
     'Yes, the AI sector is moving quickly, but deployment evidence still matters more than the headline.',
     'Aye, but that rulebook is a map, not a substitute for checking the actual road.',
-    'The post says the service is reliable, but the missing recovery path tells a different story.',
+    'The post says the service is reliable, but the missing recovery path tells a different story, proper odd, innit.',
     'No, a repeated request is not a new result just because it arrived with a new ID.'
   ];
   const history = historyTexts.map((text, index) => ({
@@ -3030,6 +3030,11 @@ test('compact initial-discussion draft passes the 7/10 gate without unnecessary 
   assert.ok(firstPayloadText.includes('family:directive'));
   assert.ok(firstPayloadText.includes('family:yes'));
   assert.ok(firstPayloadText.includes('family:agree'));
+  assert.ok(firstPayloadText.includes('stance-first-cycle'));
+  assert.ok(firstPayloadText.includes('source-summary-lead'));
+  assert.ok(firstPayloadText.includes('canned-comparison'));
+  assert.ok(firstPayloadText.includes('innit'));
+  assert.ok(firstPayloadText.includes('proper'));
   assert.ok(firstPayload.sourceText.includes('malloc') && firstPayload.sourceText.includes('arraylist'),
     'the first draft must retain the source details that its repair will need');
   for (const repairCall of calls.slice(1)) {
