@@ -1,5 +1,30 @@
 # 2026-12-23T00:52Z — parity now resolved; exact-head validation running
 
+## 2026-12-23T01:11:22.947Z — verified candidate completion checkpoint
+
+**Tested code head:** `6638b13847c770d1ad7993aaeac9876f6b52ac40` on PR #971. This is candidate-only; production remains v331 and unchanged.
+
+### Completed and verified
+- Source CI: 2,213 tests passed, zero failures/cancellations/skips; exact-SHA proof, reproducible build, asset hash/archive and dry-run upload passed.
+- Fast PR feedback, offline verification and first-pass writing regression passed.
+- Offline CPU profiling: 41 profile files; writing-quality scorer 65.7% lower median; London-time conversion 56.9% lower median over 1,825 conversions; exact output equality. Not Cloudflare CPU proof.
+- Post-downvote transport compatibility restored; no automatic downvote path enabled, and comment downvotes remain unsupported.
+- Notification queue Workflow result compacted under a 512 KiB UTF-8 byte guard; saved public-comment context is reloaded from existing D1 only on read failure. No schema/database/migration change.
+- All four release workflow definitions match default branch.
+- Candidate build and CPU artifacts are retained with SHA-256 in the deployment checklist.
+
+### Not complete / not claimed
+- Manual review of all 101 changed files.
+- Final staged live Worker and Workflow registration/reuse, previous-version capture, rollback and cleanup review.
+- Immediate pre-release Cloudflare Free/account-wide reserve and production Worker/bindings/Cron/Workflow readback.
+- Live post-activation CPU acceptance; offline profiling is not a substitute.
+- Rendered public readback and green Verified badge evidence after genuine activity.
+- Historical `RST-RUN-001` root cause remains unresolved.
+
+**Release status: not merged and not deployed.** Keep £0 / Cloudflare Free, Gemma 4 26B, existing D1 only, natural :15/:45 schedule and all live production resources unchanged. No synthetic actions, manual triggers, new observer, secret change, D1/KV write, migration, paid service, Firecrawl spend or Barry Onions changes.
+
+
+
 **Owner's deployment decision reaffirmed:** deploy the candidate through the guarded staged release first, then measure genuine production improvement. Do not make post-activation CPU evidence a pre-deployment gate. v331 CPU remains the baseline; CPU thresholds and complete unsampled Workflow telemetry are post-activation acceptance/rollback checks.
 
 - **Exact-head rule:** use the live PR #971 branch tip and its own Actions checks as the source of truth. This checkpoint itself is documentation-only; every documentation commit changes the exact SHA and requires its own exact-head checks. Do not transfer green checks from a preceding SHA.
