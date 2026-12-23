@@ -3946,7 +3946,8 @@ export function createMoltbookNotificationSynchronizer({
             const completedState = {
               cursor: null,
               processedCommentIds: [...coveredCommentIds].slice(-500),
-              retry: false
+              retry: false,
+              readFailed: false
             };
             const saved = await repository.setNotificationCommentPageState(currentPostId, completedState);
             if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
