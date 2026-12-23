@@ -746,7 +746,7 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     readbackAt: typeof saved?.readbackAt === 'string' ? saved.readbackAt : null,
     resolution: readbackOutcome?.resolution?.state ??
       submissionOutcome?.resolution?.state ?? null,
-    verificationRequired: readbackOutcome?.verificationRequired === true ||
+    verificationRequired: badgeRequired || readbackOutcome?.verificationRequired === true ||
       submissionOutcome?.verificationRequired === true
   });
 }
@@ -1084,6 +1084,7 @@ async function runWorkflowHeartbeatReportStep({
 
     let completionStatus = pendingHeartbeatCompletion ? 'pending-research' : 'not-pending';
     let completionError = null;
+    let completionFinishedAt = pendingHeartbeatCompletion?.finishedAt ?? current.scheduledAt;
     if (pendingHeartbeatCompletion) {
       try {
         const persistedState = typeof repository.getHeartbeatState === 'function'
@@ -1093,6 +1094,7 @@ async function runWorkflowHeartbeatReportStep({
           // The previous attempt may have released the lease before a later
           // report write failed. Treat that exact completed run as idempotent.
           completionStatus = 'completed';
+          completionFinishedAt = persistedState.lastRun.finishedAt ?? completionFinishedAt;
         } else {
           if (persistedState?.activeRun?.runId !== current.heartbeatId) {
             throw new Error('heartbeat-completion-lease-unavailable');
@@ -1105,7 +1107,7 @@ async function runWorkflowHeartbeatReportStep({
               completionReason: 'workflow-research-phase-not-checkpointed',
               deadlineReached: false
             });
-          await completeHeartbeatAfterResearch({
+          const completionResult = await completeHeartbeatAfterResearch({
             runId: current.heartbeatId,
             heartbeatState: persistedState,
             pendingHeartbeatCompletion: completionPending,
@@ -1114,6 +1116,7 @@ async function runWorkflowHeartbeatReportStep({
             researchPhaseSkipReason: 'workflow-research-phase-not-checkpointed'
           }, runtime.ports, { pendingHeartbeatCompletion: completionPending });
           completionStatus = 'completed';
+          completionFinishedAt = completionResult.heartbeatFinishedAt ?? completionFinishedAt;
         }
       } catch (error) {
         completionStatus = 'failed';
@@ -1123,7 +1126,7 @@ async function runWorkflowHeartbeatReportStep({
 
     // Use the logical slot timestamp so a partially completed D1 report step
     // can replay idempotently without changing the event ID's timestamp.
-    const at = pendingHeartbeatCompletion?.finishedAt ?? current.scheduledAt;
+    const at = pendingHeartbeatCompletion ? completionFinishedAt : current.scheduledAt;
     const publicActionEvidenceItems = [
       ...(result?.publicActionEvidence ? [result.publicActionEvidence] : []),
       ...(Array.isArray(result?.publicActionRecoveryEvidence)
