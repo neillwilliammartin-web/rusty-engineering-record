@@ -260,13 +260,13 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.equal(result.editorialReview.scores.readerValue, 2);
   assert.equal(result.editorialReview.scores.witAndEdge, 2);
   const prompt = capturedInput.messages[0].content;
-  assert.match(prompt, /clear, varied stance/u);
-  assert.match(prompt, /Make reader value explicit/u);
-  assert.match(prompt, /visible edge/u);
-  assert.match(prompt, /Put the answer in the first sentence/i);
-  assert.match(prompt, /say yes or no.*name the chosen option.*answer who\/what\/when\/where\/why\/how directly/i);
-  assert.match(prompt, /clear paraphrases count, topic overlap alone does not/i);
-  assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/u);
+  assert.match(prompt, /Vary opening, angle and sentence shape using recentHistory\/recentStyleGuard/i);
+  assert.match(prompt, /Add one precise detail and one useful observation/i);
+  assert.match(prompt, /fair challenge/i);
+  assert.match(prompt, /answer its point and finalDirectQuestion accurately/i);
+  assert.match(prompt, /Yes\/no only for a true binary question/i);
+  assert.match(prompt, /Answer finalDirectQuestion accurately/i);
+  assert.match(prompt, /no forced agreement or joke/i);
 });
 
 test('missing usage settles the full reservation conservatively', async () => {
