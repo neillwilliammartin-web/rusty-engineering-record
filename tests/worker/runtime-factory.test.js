@@ -926,7 +926,7 @@ test('scheduled-post job-specific QA lessons survive the shared creative-context
       instruction: 'Write one original post in Rusty voice.',
       writingFeedbackRules: [
         'JOB_SPECIFIC_QA_LESSON: personality must come from a clear point of view, not stock slang.',
-        'JOB_SPECIFIC_QA_LESSON: finish with a premise-specific comic payoff.'
+        'JOB_SPECIFIC_QA_LESSON: finish on a memorable premise-specific point; a comic payoff is welcome when natural but not compulsory.'
       ],
       rules: []
     }
@@ -935,7 +935,7 @@ test('scheduled-post job-specific QA lessons survive the shared creative-context
   assert.equal(aiCalls.length, 1);
   const prompt = aiCalls[0].input.messages.map(message => message.content).join('\\n');
   assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: personality must come from a clear point of view/u);
-  assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: finish with a premise-specific comic payoff/u);
+  assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: finish on a memorable premise-specific point; a comic payoff is welcome when natural but not compulsory/u);
   assert.match(prompt, /SHARED_CONTEXT_LESSON: keep the observation grounded and fresh/u);
 });
 
@@ -1017,10 +1017,10 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /For an original post, use at least three concrete details to make the situation recognisable and connect them to a memorable opinion or comic payoff/);
-  assert.match(aiCalls[0].input.messages[0].content, /For an original post, make the comic turn visible: setup, a premise-specific reversal or escalation, and a concrete final-line payoff/);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, use three concrete premise details.*two precise details are enough for a genuinely narrow premise/s);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, use a premise-specific comic turn when it naturally fits; otherwise land a sharp, original opinion or recognisable observation with a memorable final point/);
   assert.match(aiCalls[0].input.messages[0].content, /personality comes from stance and rhythm, not catchphrases/u);
-  assert.match(aiCalls[0].input.messages[0].content, /final line must land a premise-specific reversal or event/u);
+  assert.match(aiCalls[0].input.messages[0].content, /a premise-specific reversal is welcome but not compulsory/u);
   assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
   assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 7\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
