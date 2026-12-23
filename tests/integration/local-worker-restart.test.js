@@ -238,7 +238,7 @@ test('local Wrangler Workflow state survives a two-process restart and resumes f
     assert.equal(waiting.phaseOneEnvelope.workProfile, 'b');
     assert.equal(waiting.phaseOneEnvelope.phase, 'discussion-discovery');
     assert.equal(waiting.phaseOneEnvelope.stepCount, 1);
-    const scanId = 'scan-' + Date.parse(waiting.phaseOneEnvelope.scheduledAt);
+    const scanId = 'scan-' + Date.parse(waiting.phaseOneEnvelope.scheduledAt) + '-b';
     assert.deepEqual(waiting.phaseOneEnvelope.workUnit, {
       kind: 'discussion-source',
       recordId: scanId + ':posts:hot'
