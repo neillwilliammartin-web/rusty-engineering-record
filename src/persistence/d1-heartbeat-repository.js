@@ -981,6 +981,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
               "json_extract(submission.payload_json,'$.startedAt') " +
             "OR substr(submission.created_at,1,10) <> " +
               "substr(json_extract(submission.payload_json,'$.startedAt'),1,10) " +
+            "OR (submission.day_utc IS NOT NULL AND submission.day_utc <> " +
+              "substr(json_extract(submission.payload_json,'$.startedAt'),1,10)) " +
             "THEN 1 ELSE 0 END),0) AS invalid_started_at_count, " +
           "COALESCE(SUM(CASE WHEN " +
             "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
