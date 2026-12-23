@@ -191,7 +191,29 @@ export async function runPublicActionPreparationStep({
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
     let heartbeatState = await runtime.repository.getHeartbeatState();
-    if (heartbeatState?.activeRun && typeof runtime.recoverStaleRun === 'function') {
+    if (heartbeatState?.activeRun && typeof runtime.recoverStaleRun !== 'function') {
+      return {
+        status: 'safe-work-pending',
+        reason: 'stale-run-recovery-unavailable',
+        detail: 'The previous heartbeat lease cannot be safely inspected by this runtime; no new public action was attempted.',
+        staleRunRecovery: {
+          released: false,
+          reason: 'recovery-unavailable',
+          reconciledActionCount: 0,
+          heldActionCount: 0
+        },
+        job: null,
+        actionId: null,
+        receipt: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: true,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
+    if (heartbeatState?.activeRun) {
       let recovery;
       try {
         recovery = await runtime.recoverStaleRun(now);
