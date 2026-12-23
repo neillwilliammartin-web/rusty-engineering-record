@@ -483,11 +483,13 @@ export function createMoltbookCommunityActionClient({
       const targetType = intent.payload?.targetType;
       const direction = intent.payload?.direction;
       const targetId = safeSegment(intent.payload?.targetId, 'targetId');
-      if (!['post', 'comment'].includes(targetType) || direction !== 'up') {
-        throw new TypeError('Only positive upvotes are supported; new downvotes are disabled');
+      if (!['post', 'comment'].includes(targetType) ||
+          !['up', 'down'].includes(direction) ||
+          (targetType === 'comment' && direction === 'down')) {
+        throw new TypeError('Comment downvotes are not supported; only post upvote/downvote and comment upvote are available');
       }
       const route = targetType === 'post'
-        ? '/posts/' + targetId + '/upvote'
+        ? '/posts/' + targetId + '/' + (direction === 'up' ? 'upvote' : 'downvote')
         : '/comments/' + targetId + '/upvote';
       response = await post(route);
       return {
@@ -542,11 +544,12 @@ export function createMoltbookCommunityActionClient({
 
   async function vote({ targetType, targetId, direction } = {}) {
     const id = safeSegment(targetId, 'targetId');
-    if (!['post', 'comment'].includes(targetType) || direction !== 'up') {
-      throw new TypeError('Only positive upvotes are supported; new downvotes are disabled');
+    if (!['post', 'comment'].includes(targetType) || !['up', 'down'].includes(direction) ||
+        (targetType === 'comment' && direction === 'down')) {
+      throw new TypeError('Comment downvotes are not supported; only post upvote/downvote and comment upvote are available');
     }
     const route = targetType === 'post'
-      ? '/posts/' + id + '/upvote'
+      ? '/posts/' + id + '/' + (direction === 'up' ? 'upvote' : 'downvote')
       : '/comments/' + id + '/upvote';
     const result = await post(route);
     return {
@@ -925,7 +928,9 @@ export const MOLTBOOK_COMMUNITY_ACTION_CAPABILITIES = Object.freeze({
   createPost: false,
   vote: true,
   upvote: true,
-  downvote: false,
+  downvote: true,
+  postDownvote: true,
+  commentDownvote: false,
   subscribe: false,
   deleteOrUndo: false,
   challengeSolving: true,
