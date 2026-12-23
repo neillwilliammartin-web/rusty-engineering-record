@@ -151,3 +151,11 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Main branch after merge: `9ff92bafba1eb1f86eb571327452b1621d5717c6`; open PR list empty at the recorded checkpoint.
 - `event_at`: `2026-12-23T21:10:20Z`; `recorded_at`: `2026-12-23T21:10:40Z`.
 
+
+
+### 2026-12-23T21:11:17Z — v354 release-count docs corrected and merged
+- PR #1109 merged at `21:11:17Z`; merge commit `5aaae99c48490f2d5053ab79e2af271a64811237`; exact PR head `accd0eefd4c65d4cb13edd9c99185a6b7e8f94de`.
+- OPERATOR-HANDBOOK and RELEASE-RUNBOOK now correctly state 33 `validate-and-deploy` steps (1–33) SUCCESS, failure-recording step 34 SKIPPED, post-job cleanup steps 67–69 SUCCESS. Offline CPU profile SUCCESS.
+- PR #1108 merged at `21:11:34Z`; merge commit `4e2cda1a23687ee499f2742c106df089458bd145`; it records the #1106 count correction and refreshes WORK-RESUME-STATE.
+- No runtime source or production configuration changed in either docs merge. Open PR list read back empty at `21:11:46Z`.
+- Record time `21:11:46Z`.
