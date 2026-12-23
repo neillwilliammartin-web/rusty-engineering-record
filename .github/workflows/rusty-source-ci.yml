@@ -268,18 +268,8 @@ jobs:
           promotion_concurrency = release_job.get("concurrency") or {}
           if promotion_concurrency.get("group") != "rusty-controlled-production-promotion" or promotion_concurrency.get("cancel-in-progress") is not False:
               raise SystemExit("Only the production promotion job may hold the non-cancelling promotion lock.")
-          release_outputs = release_job.get("outputs") or {}
-          if release_outputs.get("candidate_version_id") != "$" + "{{ steps.candidate_version.outputs.version_id }}":
-              raise SystemExit("The promotion job must expose its exact Worker version to the independent monitor.")
-          if release_outputs.get("promoted_at") != "$" + "{{ steps.promote_candidate.outputs.promoted_at }}":
-              raise SystemExit("The promotion job must expose its exact activation timestamp to the independent monitor.")
-          monitor_job = release_workflow["jobs"].get("post-release-monitor") or {}
-          if monitor_job.get("needs") != "validate-and-deploy" or monitor_job.get("environment") != "production":
-              raise SystemExit("Post-release monitoring must run after successful promotion with protected production credentials.")
-          if monitor_job.get("concurrency") is not None:
-              raise SystemExit("Post-release monitoring must not acquire or hold the production promotion lock.")
-          if monitor_job.get("timeout-minutes") != 120:
-              raise SystemExit("Post-release monitoring must have a bounded 120-minute timeout.")
+          if "post-release-monitor" in release_workflow.get("jobs", {}):
+              raise SystemExit("Do not create a separate post-release observer job; existing natural heartbeats and Notion/Canva reports provide monitoring.")
           if release_job.get("environment") != "production":
               raise SystemExit("Production release must retain the protected production environment.")
           release_condition = release_job.get("if", "")
@@ -481,46 +471,6 @@ jobs:
               raise SystemExit("The RELEASED status must identify the exact promoted Worker version.")
           if "Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU" in release_step_names:
               raise SystemExit("Post-deployment heartbeat/CPU evidence must not gate release completion.")
-
-          monitor_steps = monitor_job.get("steps") or []
-          monitor_step_names = [step.get("name", "") for step in monitor_steps]
-          monitor_step_name = "Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU"
-          if monitor_step_names.count(monitor_step_name) != 1:
-              raise SystemExit("The independent post-release monitor must contain exactly one natural-heartbeat and live-CPU validation step.")
-          monitor_step = next(step for step in monitor_steps if step.get("name", "") == monitor_step_name)
-          monitor_script = monitor_step.get("run", "")
-          monitor_env = monitor_step.get("env", {})
-          promoted_at_expression = "$" + "{{ needs.validate-and-deploy.outputs.promoted_at }}"
-          candidate_version_expression = "$" + "{{ needs.validate-and-deploy.outputs.candidate_version_id }}"
-          if monitor_env.get("PROMOTED_AT") != promoted_at_expression or monitor_env.get("RUSTY_WORKFLOW_ACTIVATED_AT") != promoted_at_expression:
-              raise SystemExit("Independent monitoring must use the exact promotion timestamp from the promotion job.")
-          if monitor_env.get("CANDIDATE_VERSION_ID") != candidate_version_expression:
-              raise SystemExit("Independent monitoring must identify the exact Worker version it is validating.")
-          required_monitor_fragments = [
-              "max_wait_seconds=5400",
-              'trigger_source == "binding"',
-              'status != "complete"',
-              "profile_a_count",
-              "profile_b_count",
-              "profile_a_count > 0 && profile_b_count > 0",
-              "15|16",
-              "45|46",
-              "waiting for the other profile",
-              "metrics_ready_at",
-              "d1/insights/databases",
-              "verify-rusty-d1-free-reserve.mjs",
-              "no heartbeat or public action is triggered",
-              "promotion_epoch_ms",
-              "assert_candidate_still_live",
-              "candidate_check_status == 2",
-              "validation_status=superseded",
-              "validation_status=pass",
-          ]
-          missing_monitor_fragments = [item for item in required_monitor_fragments if item not in monitor_script]
-          if missing_monitor_fragments:
-              raise SystemExit(f"Independent post-release monitoring is missing safeguards: {missing_monitor_fragments}")
-          if "wrangler workflows trigger" in monitor_script:
-              raise SystemExit("Post-release validation must use only natural Workflow instances and never synthesize a heartbeat.")
 
           failure_record_step = next((step for step in release_steps if step.get("name", "") == failure_record_step_name), None)
           failure_record_script = failure_record_step.get("run", "") if failure_record_step else ""
