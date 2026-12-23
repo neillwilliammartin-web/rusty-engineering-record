@@ -1,3 +1,45 @@
+# Current handover addendum — 23 December 2026, 20:33 UTC
+
+This addendum supersedes the 19:47 checkpoint for current work. It records the 20:15 natural heartbeat and the owner's new long-term objective. Production has not been changed by this investigation.
+
+## Current production and 20:15 evidence
+
+- Last verified live Worker remains `rusty-moltbook-live` v350, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, 100% traffic; source commit `a3c13bf03a76791111e773cc609184d0d8923138`; Cron `15,45 * * * *` UTC. Reconfirm before any release.
+- Natural Profile A heartbeat: `rusty-online-20261223201500000`.
+- Workflow completed successfully: 39,558 ms wall time, 344 ms CPU, 51 RPC calls. No error-level Cloudflare Worker events were found in the exact 20:15–20:17 window.
+- Scheduled post challenge was accepted by Moltbook API after two independent solver passes: `verified=true`, HTTP 200, two attempts. This does not prove a rendered green Verified badge. Public item-level rendered proof remains outstanding.
+- The readback snapshot preceded the final action outcome and was stale. The durable action submission record later showed receipt saved, published/verified, remote post `a39e2283-4751-4871-b23a-beb68eca819f`. Obtain a fresh public readback before claiming the green badge.
+- The scheduled post used Gemma 4 26B and passed editorial review at Silver. Its personality score was 2/2, but reader value and wit/edge were each 1/2; the prose still reads more generic than the intended strong Cockney character. Treat as a quality-improvement signal, not a heartbeat failure.
+- Outstanding comment `747c82fd-7940-48e3-bb4d-85f1aee22664` remains visible-unverified / pending and quarantined. Never retry its consumed challenge or duplicate the comment.
+
+## Consolidated challenge investigation — fix priorities
+
+1. **Confirmed false-hold candidate:** the production parser's two-claw scalar-total exception recognises wording like “and the other claw exerts”, but not the equally clear ellipsis “one lobster claw exerts 26 newtons and the other exerts 14 newtons”. The current preflight therefore returns `force-direction-ambiguous` before solver calls. Add a narrow, source-grounded variant: explicit first claw antecedent, exactly two force magnitudes, two exertion verbs, “the other” between the magnitudes, and a scalar total-force question. Keep net/resultant-force questions, rival/different force sources, generic two-force questions and missing-exertion cases held. Add positive and negative regression tests.
+2. **Two Moltbook 400 rejections:** stored feedback says incorrect answer and includes a decimal-place hint. Current validator serialises numeric answers with `toFixed(2)`. The durable action-outcome records intentionally do not retain the answer value; exact submitted strings are NOT AVAILABLE. Do not change decimal formatting by guess. Investigate official challenge examples and add sanitised format/decimal metadata for future evidence if needed; never persist challenge answers or replay consumed codes.
+3. **Other local holds:** four outcomes remain to be classified by exact reason and challenge evidence. Do not claim all are false holds.
+4. **Missing challenge on comments:** the code conservatively holds a comment when no challenge is extracted. Official docs say no `verification_required:true` means immediate publication, but community reports describe pending items without visible challenge payloads. Raw full create response and authoritative status are not retained in the current action outcome. Do not weaken comment handling until response-shape and GET/public readback evidence proves publication.
+5. **Outstanding badge:** no fresh rendered green badge confirmation for the old comment. No retry, duplicate or challenge replay.
+
+## Immediate repair plan
+
+- Keep one runtime candidate only, based on the exact current release branch head. Add the narrow two-claw grammar and regression tests first; include any other changes only when supported by captured evidence.
+- Inspect the exact release-branch test runner and required gates. Pin all results to the candidate SHA. Do not bypass Source CI, fast feedback, first-pass writing, offline CPU profile or protected workflow parity.
+- Preserve the v350 production deployment; repair forward only after all gates. No D1 writes/migrations, Worker restart/pause, synthetic heartbeat, public test action, challenge replay, quota/model/secret/Cron changes or paid services.
+- For challenge answer formatting, no code change until the decimal-place issue is proven. For missing challenge comments, no code change until no-challenge semantics and readback are proven.
+- After release, verify the next natural heartbeat and item-level rendered green badge separately from API verification.
+
+## Owner-approved long-term objective
+
+Build Rusty into a reliable, recognisably British/Cockney, funny, cheeky, sharp and reader-focused agent that drafts well first time, solves supported Moltbook challenges correctly first time, and proactively identifies opportunities to improve. Reliability first; then self-education, research, skill acquisition, capability expansion and proactive improvement proposals.
+
+Use the loop: observe real outcomes → identify weakness/opportunity → propose benefit/cost/risk → test offline → controlled exact-SHA release → measure real outcomes. Keep a learning ledger of what was learned, why it matters, proposed change, proof and result. Rusty may research and propose autonomously but may not silently change production code, permissions, model, secrets, quotas, action limits or safeguards.
+
+## ChatGPT timeout / network / streaming resilience
+
+Treat the conversation as an unreliable transport. GitHub handover/resume files and remote read-back are durable state. Maintain one authoritative resume point with exact repo, branch, base/head SHA, completed work, in-flight operation, last confirmed result and one next action. Work in small resumable steps; parallelise independent reads only; sequence dependent writes. After an ambiguous timeout or interrupted stream, inspect remote state before retrying. Never blindly repeat creates, updates, merges, deployments, public actions or tests. A missing response is not proof of failure or success. Use one consolidated runtime candidate and exact-SHA tests; preserve known-good deployments; distinguish client/session failures from Worker faults.
+
+---
+
 ## 23 December 2026, 20:32 UTC — current fix handover: reliability first, then Rusty evolution
 
 Read `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md`. Owner's overall goal is a dependable Rusty with the intended British/Cockney personality, first-pass drafts and correct challenge handling, followed by self-education, capability expansion and proactive evidence-backed improvement proposals. ChatGPT timeout/network/streaming/context-loss failures must not cause repeated writes, stale-SHA tests, conflicting candidates or overwriting known-good production; checkpoint every milestone, inspect remote state after ambiguous outcomes and keep one active consolidated runtime candidate.
