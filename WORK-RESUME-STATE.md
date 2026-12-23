@@ -8,7 +8,7 @@
 - Active version ID: `9afebf6d-2c5c-41b1-b0df-b7020212c747`.
 - Active deployment ID: `32ecd2d4-96ef-4ac6-a21b-9a13e5e4c8b3`, created 2026-12-23 06:16:42 UTC.
 - v338 had been deployed at 100%, but the existing release workflow automatically restored v331 at 06:16:42 UTC after the natural 06:15 Workflow failed. This automatic rollback is the behaviour the owner has now explicitly prohibited.
-- **Do not manually trigger any heartbeat, Workflow, challenge, post, comment, restart, pause, rollback or redeploy.** Wait for natural heartbeats only.
+- **Do not manually trigger any heartbeat, Workflow, challenge, post, comment, restart or pause.** Do not rollback or redeploy except through the separate owner-triggered manual emergency rollback workflow when explicitly authorised. Wait for natural heartbeats only.
 
 ### Exact production evidence and diagnoses
 1. **v338 Workflow ordering defect:** natural Profile A instance `rusty-online-20261223061500000` completed 35 durable steps, then failed with `notification reply acknowledgement must follow completed post processing`. Root cause in source: completed prioritised-retry comment work left the envelope in `notification-comment` rather than normalising to `notification-page`; the acknowledgement guard then rejected it.
