@@ -162,7 +162,9 @@ export class MoltbookReadError extends Error {
     responseBodyKind = null,
     responsePreview = null,
     retryAttempts = 0,
+    hostRetryAttempts = 0,
     fallbackHostTried = false,
+    requestHost = null,
     notSent = false,
     budgetName = null,
     budgetLimit = null,
@@ -183,8 +185,11 @@ export class MoltbookReadError extends Error {
     this.platformHint = platformHint;
     this.responseBodyKind = responseBodyKind;
     this.responsePreview = responsePreview;
-    this.retryAttempts = retryAttempts;
-    this.fallbackHostTried = fallbackHostTried;
+    this.retryAttempts = Number.isInteger(retryAttempts) ? Math.max(0, Math.min(7, retryAttempts)) : 0;
+    this.hostRetryAttempts = Number.isInteger(hostRetryAttempts) ? Math.max(0, Math.min(3, hostRetryAttempts)) : 0;
+    this.fallbackHostTried = fallbackHostTried === true;
+    this.requestHost = requestHost === 'www.moltbook.com' || requestHost === 'moltbook.com'
+      ? requestHost : null;
     // Preserve the local budget wrapper's proof that fetch was never sent.
     // A genuine Cloudflare invocation-ceiling error has no notSent marker.
     this.notSent = notSent === true;

@@ -312,6 +312,38 @@ test('successful public-host fallback exposes bounded retry metadata without ser
   assert.ok(fake.calls.every(call => call.options.headers.Authorization === undefined));
 });
 
+test('failed reads preserve bounded retry and fallback-host diagnostics without exposing credentials', async () => {
+  const fake = fakeFetch([
+    new TypeError('canonical connection failure one'),
+    new TypeError('canonical connection failure two'),
+    new TypeError('public-host connection failure one'),
+    new TypeError('public-host connection failure two')
+  ]);
+  const client = createMoltbookReadClient({
+    apiKey: 'secret-failed-fallback-test',
+    fetchImpl: fake.fetchImpl,
+    connectionRetries: 1,
+    retryDelayMs: 0
+  });
+
+  await assert.rejects(client.getPublicPosts({ sort: 'new', limit: 5 }), error => {
+    assert.equal(error.code, 'CONNECTION_FAILED');
+    assert.equal(error.retryAttempts, 3);
+    assert.equal(error.hostRetryAttempts, 1);
+    assert.equal(error.fallbackHostTried, true);
+    assert.equal(error.requestHost, 'moltbook.com');
+    assert.doesNotMatch(error.message, /secret-failed-fallback-test/u);
+    return true;
+  });
+  assert.deepEqual(fake.calls.map(call => call.url.origin), [
+    'https://www.moltbook.com',
+    'https://www.moltbook.com',
+    'https://moltbook.com',
+    'https://moltbook.com'
+  ]);
+  assert.ok(fake.calls.every(call => call.options.headers.Authorization === undefined));
+});
+
 test('network errors do not leak credentials or change the canonical hostname', async () => {
   const fake = fakeFetch([new Error('socket failed for secret-test-key')]);
   const client = createMoltbookReadClient({ apiKey: 'secret-test-key', fetchImpl: fake.fetchImpl, connectionRetries: 0 });
