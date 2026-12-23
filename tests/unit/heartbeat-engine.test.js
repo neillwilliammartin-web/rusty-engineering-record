@@ -2381,7 +2381,7 @@ test('the combined 50-per-day comment ceiling is identified as Rusty internal po
 
 test('15 prior notification replies do not trigger a sub-cap and fair lane rotation still permits replies', async () => {
   const now = '2026-12-19T20:15:00.000Z';
-  const h = createHarness({ now });
+  const h = createHarness({ now, visibleIds: ['notification-after-15'] });
   for (let index = 0; index < 15; index += 1) {
     const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
     assert.equal(reservation.ok, true);
@@ -2410,7 +2410,7 @@ test('15 prior notification replies do not trigger a sub-cap and fair lane rotat
 
 test('combined comment pacing defers early excess and releases it as the UTC-day allowance grows', async () => {
   const now = '2026-12-19T12:00:00.000Z';
-  const h = createHarness({ now });
+  const h = createHarness({ now, visibleIds: ['paced-comment'] });
   for (let index = 0; index < 30; index += 1) {
     const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'early-comment-' + index, now);
     assert.equal(reservation.ok, true);
