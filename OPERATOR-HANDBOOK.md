@@ -1,4 +1,18 @@
 ## Current operator checkpoint — 21 December 2026, 00:56 UTC
+## 2026-12-23 06:44 UTC — current incident and owner release-policy decision
+
+The owner has explicitly prohibited automatic production rollback. Failed post-promotion verification must leave the promoted Worker version live, mark release acceptance failed and repair forward. Automated release logic must not terminate natural Workflow instances or delete/recreate the production Workflow resource. The only rollback path is the separate owner-triggered manual emergency workflow_dispatch with an exact version UUID, typed confirmation and production environment.
+
+Current live state: Worker v331 at 100% traffic (version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `32ecd2d4-96ef-4ac6-a21b-9a13e5e4c8b3`). v338 was automatically rolled back at 06:16:42 UTC after its natural 06:15 Workflow failed with `notification reply acknowledgement must follow completed post processing`. Source inspection traced this to a prioritised-retry envelope left in the `notification-comment` phase before acknowledgement.
+
+The 05:45 Profile B v338 instance ran 30 steps but performed 0/7 protected discovery requests, 0/3 fresh thread reads and exhausted the notification lane at 10/10 with the page still incomplete. The candidate now caps Profile B's inbox page at six, its post-queue slice at eight Workflow steps and its notification subrequests at eight, preserving the cursor and reserving capacity for protected work.
+
+A 50-comment public audit confirmed repeated “No” openings (17/50), “innit” (14/50), “the text says” (7/50) and “it's a proper” (9/50). The comments nevertheless span 32 communities, so the primary problem is rhetorical repetition, not a lack of destination spread. The candidate removes the forced yes/no opening, adds a rolling opening/phrase guard and softly prefers another relevant community when the recent history is clustered.
+
+The public profile API shows two original posts on 22 December (14:16 and 21:16 UTC) against the five-post daily target; production D1 draft-failure records were not read. The v338 source already uses 512 output tokens and bounded technical retry; the candidate bumps the Gemma 4 26B post-recovery version to safely reconsider one held quality-rejected slot without duplicate public intent.
+
+CPU: v331 historical Cron samples were roughly 340–1,386 ms against the 10 ms maximum. The first two v338 samples were 3.526 and 5.573 ms; the high CPU correlates with the automatic restoration of v331's inline Cron path. Preserve Workflow offload and fix its ordering/budget defects rather than reverting.
+
 
 **Single source of current truth:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). The timestamp in that filename is the checkpoint's creation time; its documentation was reconciled after that. Historical snapshots below are audit records only.
 
