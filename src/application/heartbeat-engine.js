@@ -2708,7 +2708,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident stance sharpened by contrast. Give readers a recognisable point with three concrete premise details; never pad or invent facts. Use a premise-specific comic turn when the seed naturally supports one; otherwise land a sharp, original opinion or recognisable observation with a clear contrast and memorable final point. A joke is optional, not a mandatory format. Do not hold a sound post solely because its premise does not support a punchline.' +
+        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident stance sharpened by contrast. Give readers a recognisable point with two precise premise details; use a third when the premise naturally supports it. Never pad or invent facts. Use a premise-specific comic turn when the seed naturally supports one; otherwise land a sharp, original opinion or recognisable observation with a clear contrast and memorable final point. A joke is optional, not a mandatory format. Do not hold a sound post solely because its premise does not support a punchline.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
