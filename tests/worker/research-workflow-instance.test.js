@@ -1751,8 +1751,8 @@ test('Workflow heartbeat report reads the durable original-post count once when 
       payload: {
         heartbeatId: heartbeat,
         scheduledAt: '2026-12-23T22:15:00.000Z',
-        workProfile: 'b',
-        budgetSnapshot: budgetSnapshot('workflow-post-count-no-action', 'b')
+        workProfile: 'a',
+        budgetSnapshot: budgetSnapshot('workflow-post-count-no-action', 'a')
       }
     },
     step: durableStepStore(),
