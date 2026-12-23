@@ -16,6 +16,8 @@ test('comment drafting gets exactly one accounted repair after empty or rejected
   assert.equal(calls.length, 2);
   assert.equal(calls[1].maxOutputTokens, 144);
   assert.match(calls[1].writingBrief.instruction, /previous generation returned no usable text/u);
+  assert.match(calls[1].writingBrief.instruction, /choose the length and structure the subject needs/u);
+  assert.doesNotMatch(calls[1].writingBrief.instruction, /4–25 words|exactly one complete sentence/u);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempted, true);
 });
