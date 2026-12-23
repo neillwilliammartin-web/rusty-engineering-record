@@ -565,7 +565,6 @@ async function runResearchWorkflowWork({
       publicActionRecoveryEvidence,
       pendingHeartbeatCompletion: publicReadbackOutcome?.pendingHeartbeatCompletion ?? publicActionOutcome?.pendingHeartbeatCompletion ?? null,
       heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
-      researchPhaseCheckpointed: false,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
       profileBResearchPreflight: profileBResearchPreflightEvidence,
