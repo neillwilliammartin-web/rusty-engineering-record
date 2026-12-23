@@ -1,3 +1,5 @@
+import { commentStancePattern, commentShapePattern } from './moltbook-comment-draft.js';
+
 import { inspirationLibrary } from './inspiration-library.js';
 import { getCockneyVocabulary } from './cockney-vocabulary.js';
 import { britishComedyInspirationCards } from './british-comedy-library.js';
@@ -70,7 +72,7 @@ export function buildRecentStyleGuard(history = []) {
   const draftTexts = recent.filter(item => item?.category === 'initial-discussion-comment')
     .map(item => clean(item?.text).toLowerCase()).filter(Boolean);
   const countTerm = term => texts.filter(text => new RegExp('\\b' + term + '\\b', 'u').test(text)).length;
-  const avoidTerms = ['daft', 'rubbish', 'bloody', 'cheeky', 'mate', 'reckon', 'proper']
+  const avoidTerms = ['daft', 'rubbish', 'bloody', 'cheeky', 'mate', 'reckon', 'proper', 'innit']
     .filter(term => countTerm(term) >= 2 || draftTexts.some(text => new RegExp('\\b' + term + '\\b', 'u').test(text)));
   const countFrame = pattern => texts.filter(text => pattern.test(text)).length;
   const avoidFrames = [
@@ -94,11 +96,23 @@ export function buildRecentStyleGuard(history = []) {
     .filter(([, pattern, threshold]) => texts.filter(text => pattern.test(text)).length >= threshold
       || draftTexts.some(text => pattern.test(text)))
     .map(([label]) => label);
+  const countBy = classifier => {
+    const counts = new Map();
+    for (const text of texts) {
+      const label = classifier(text);
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts.entries()].filter(([, count]) => count >= 2).map(([label]) => label);
+  };
+  const avoidStances = countBy(commentStancePattern);
+  const avoidShapes = countBy(commentShapePattern);
   return Object.freeze({
     window: 10,
     avoidTerms: Object.freeze(avoidTerms),
     avoidFrames: Object.freeze(avoidFrames),
-    avoidOpenings: Object.freeze(avoidOpenings)
+    avoidOpenings: Object.freeze(avoidOpenings),
+    avoidStances: Object.freeze(avoidStances),
+    avoidShapes: Object.freeze(avoidShapes)
   });
 }
 
