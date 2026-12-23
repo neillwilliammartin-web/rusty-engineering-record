@@ -1,3 +1,24 @@
+# Current branch and PR position — 23 December 2026, 17:17 UTC
+
+## Production
+- Production branch `rusty-production-release-20261211`, release commit `831b28b9c8ea5b4ef628f7f0ecd83d71ca6c1aed`.
+- Worker v344 / version `45cd5c06-7aaa-410e-9371-304746ee4ad5`, deployment `6da56070-815e-46d7-97dd-9cb64df3fb03`, 100% traffic.
+- Release run #51373973367 deployed successfully but post-deployment CPU acceptance failed: p95 5.724 ms against <5 ms target; D1 reserve checks passed. No rollback; repair forward.
+
+## Sole active candidate
+- [PR #1069](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1069)
+- Branch `candidate/rusty-lazy-posthog-import-20261223`
+- Base `rusty-production-release-20261211` at `831b28b9c8ea5b4ef628f7f0ecd83d71ca6c1aed`.
+- Scope: defer PostHog reporter imports off the scheduled Worker startup path; preserve one-event behavior; add tests; include the Workflow-required launcher in offline CPU profiling.
+- Exact-head gates are pending. Refresh the branch head before assessing checks.
+
+## Candidate hygiene
+- PR #1067 is merged; no other Rusty candidate PR is open.
+- Do not create another candidate or parallel fix branch. Add all related changes to PR #1069.
+- No production promotion until PR #1069's exact-head gates pass. Once ready, release promptly; do not wait for unrelated prior heartbeat evidence.
+
+---
+
 ## 2026-12-23 consolidated reliability candidate
 
 - Candidate branch: `consolidated-repair-20261223`

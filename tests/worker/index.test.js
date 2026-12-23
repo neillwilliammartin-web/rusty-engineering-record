@@ -285,3 +285,37 @@ test('generic D1 error 7500 does not create a false resource lock', async () => 
   assert.equal(result.result.errorCode, 'RST-DB-002');
   assert.notEqual(result.result.heartbeatStatus, 'allowance-exhausted');
 });
+
+
+test('legacy scheduled path lazily sends exactly one best-effort PostHog summary', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return { ok: true };
+  };
+  try {
+    const app = createWorker({
+      createRuntime: async () => ({
+        async runScheduledStep() {
+          return { action: 'wait-for-normal-slot', ran: false, operationMode: 'online', heartbeatStatus: 'completed', publicWrites: 0 };
+        }
+      }),
+      logger: { info() {} }
+    });
+    const pending = [];
+    await app.scheduled({
+      cron: OFFICIAL_CRON,
+      scheduledTime: Date.parse('2026-12-23T17:15:00.000Z')
+    }, { POSTHOG_PROJECT_API_KEY: 'test-project-token' }, {
+      waitUntil(promise) { pending.push(promise); }
+    });
+    await Promise.all(pending);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, 'https://eu.i.posthog.com/capture/');
+    assert.equal(JSON.parse(requests[0].options.body).event, 'rusty_heartbeat_summary');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+

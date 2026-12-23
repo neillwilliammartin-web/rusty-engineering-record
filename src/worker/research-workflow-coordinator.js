@@ -26,6 +26,36 @@ function validNow(value) {
   return new Date(timestamp).toISOString();
 }
 
+function compactResearchStepDiagnostics(result) {
+  if (!result || typeof result !== 'object') return null;
+  const warnings = (Array.isArray(result.warnings) ? result.warnings : [])
+    .slice(0, 8)
+    .map(warning => {
+      if (typeof warning !== 'string') return null;
+      if (warning.startsWith('conversation-check-unavailable:')) {
+        const reason = warning.slice('conversation-check-unavailable:'.length).split(':', 1)[0];
+        return /^[a-z0-9_-]{1,64}$/u.test(reason)
+          ? 'conversation-check-unavailable:' + reason : 'conversation-check-unavailable';
+      }
+      if (warning.startsWith('conversation-check-error:')) {
+        const category = warning.slice('conversation-check-error:'.length).split(':', 1)[0];
+        return /^[a-z0-9_-]{1,64}$/u.test(category)
+          ? 'conversation-check-error:' + category : 'conversation-check-error';
+      }
+      if (warning.startsWith('conversation-check:')) return 'conversation-check-error';
+      if (warning.startsWith('conversation-list:')) return 'conversation-list-error';
+      if (warning.startsWith('research-work-unit-not-found:')) return 'research-work-unit-not-found';
+      const prefix = warning.split(':', 1)[0].toLowerCase().replace(/[^a-z0-9_-]/gu, '-').slice(0, 64);
+      return prefix || 'unclassified';
+    })
+    .filter(Boolean);
+  return Object.freeze({
+    warnings: Object.freeze(warnings),
+    conversationsChecked: Number.isInteger(result.conversationsChecked) ? result.conversationsChecked : 0,
+    conversationsDeferred: Number.isInteger(result.conversationsDeferred) ? result.conversationsDeferred : 0
+  });
+}
+
 async function loadResearchSelectionContext({ repository, envelope, now }) {
   for (const method of ['listResearchRecords', 'getSchedule']) {
     if (typeof repository?.[method] !== 'function') {
@@ -361,10 +391,10 @@ export async function runResearchWorkflowUnitStep({
 
 
 /**
- * Run a durable sequence of one-unit Workflow steps. Each step returns only a
- * compact status/envelope checkpoint; the research summary is not persisted as
- * Workflow output. An incomplete unit stops the loop so it is carried forward
- * rather than retried repeatedly in the same heartbeat.
+ * Run a durable sequence of one-unit Workflow steps. Each step returns a
+ * compact status/envelope checkpoint plus bounded, sanitised diagnostics; the
+ * full research summary stays out of Workflow output. An incomplete unit stops
+ * the loop so it is carried forward rather than retried in the same heartbeat.
  */
 export async function runResearchWorkflowLoop({
   step,
@@ -408,7 +438,8 @@ export async function runResearchWorkflowLoop({
         status: outcome.status,
         envelope: outcome.envelope,
         workUnit: outcome.workUnit,
-        nextWorkUnit: outcome.nextWorkUnit ?? null
+        nextWorkUnit: outcome.nextWorkUnit ?? null,
+        diagnostics: compactResearchStepDiagnostics(outcome.result)
       };
     });
     if (!persisted || typeof persisted !== 'object' ||
@@ -421,7 +452,8 @@ export async function runResearchWorkflowLoop({
       status: persisted.status,
       workUnitKind: persisted.workUnit?.kind ?? null,
       nextWorkUnitKind: persisted.nextWorkUnit?.kind ?? null,
-      stepCount: current.stepCount
+      stepCount: current.stepCount,
+      diagnostics: persisted.diagnostics ?? null
     }));
 
     if (persisted.status !== 'completed') {

@@ -1,3 +1,43 @@
+## 2026-12-23T17:17:23Z — current production and single-candidate checkpoint
+
+**Deployment is confirmed; post-deployment CPU acceptance failed; production remains live.** This checkpoint supersedes earlier current-state statements below. Older entries are retained as historical audit records.
+
+### Production position
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; production branch: `rusty-production-release-20261211`.
+- Worker `rusty-moltbook-live` v344, version `45cd5c06-7aaa-410e-9371-304746ee4ad5`, deployment `6da56070-815e-46d7-97dd-9cb64df3fb03`, **100% traffic**.
+- Production release commit: `831b28b9c8ea5b4ef628f7f0ecd83d71ca6c1aed`.
+- Workflow class version: `55bae53e-bcea-48b6-859a-790b6ac79181`; Cron remains `15,45 * * * *` UTC.
+- Controlled release run [#51373973367](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51373973367) completed with an acceptance failure at step 33: observed Cron CPU p95 **5.724 ms**, not below the protected **5 ms** target. Exact post-activation natural samples: 16:15 **5.724 ms**, 16:45 **4.492 ms**. The 10 ms maximum was not breached. Only two samples exist; do not claim a sustained trend or root cause.
+- Post-promotion D1 reserve checks passed: 811,111 rows read / 10,540 rows written against protected reserves of 1,250,000 / 25,000. Account storage and largest-database reserves passed. No migration or production D1 write occurred.
+- Automatic rollback is disabled. The release failure did not alter traffic: v344 remains live at 100%. Status is **DEPLOYED / RELEASED; CPU validation FAILED; repair forward**.
+
+### Natural heartbeat evidence
+- 16:45 Profile B: `rusty-online-20261223164500000`, completed with holds. Seven of seven protected discovery sources and discovery finalisation completed. One joined-conversation work unit remained incomplete; notifications and public actions were deferred; zero public writes; no Workflow step errors.
+- 16:15 Profile A: `rusty-online-20261223161500000`, completed with holds. Readback-only stale-run recovery found two unresolved held actions, reconciled zero, and did not release the old 13:15 lease. Three queued notification items remained pending; the notification cursor was held, not advanced past incomplete work.
+- Latest rendered public observer capture is 15:56:33 UTC and predates 16:45: 20/20 posts and 26/50 comments had visible green Verified badges; 24 comments had no visible badge. No 16:45 public writes occurred. Engagement deltas are NOT AVAILABLE.
+- 16:45 PostHog step returned `reported=true`; independent receipt is not checked. Firecrawl last confirmed 524 / 1,000 at 15:08; current balance NOT AVAILABLE. Cloudflare Free account-wide reserves beyond the D1 check and D1/KV/AI Neuron usage are NOT AVAILABLE.
+
+### Single active candidate
+- PR #1067 is merged as the production release commit above.
+- Sole active candidate: [PR #1069 — Reduce scheduled Worker startup CPU by lazy-loading PostHog](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1069), branch `candidate/rusty-lazy-posthog-import-20261223`, based on release branch commit `831b28b9c8ea5b4ef628f7f0ecd83d71ca6c1aed`.
+- Candidate changes remove eager PostHog telemetry imports from the scheduled Worker/Workflow adapter, lazy-load the single summary reporter only where needed, preserve legacy one-event reporting and Workflow completion reporting, add regression tests, and profile the actual Workflow-required scheduled launcher path offline.
+- Candidate exact-head gates are pending. Refresh the final PR head before interpreting any checks. No other Rusty PR or candidate is to be opened.
+
+### Next actions
+1. Run exact-head Source CI, fast feedback, first-pass writing, local Workflow restart/persistence, offline CPU profile (including the Workflow-required Cron launcher), and all required configuration / £0 reserve checks.
+2. Review the complete diff and confirm no extra PostHog request, retry, production write, secret change, Cron change or public action.
+3. Release promptly when this single candidate is ready; do not hold independently ready fixes for unrelated prior heartbeat evidence. Do not overlap production promotions.
+4. Use only natural :15 / :45 heartbeats for live verification. No manual heartbeat, challenge replay, synthetic public activity, Worker restart/pause or rollback.
+5. Keep the 5 ms target unchanged. Offline CPU profiles are not Cloudflare production CPU proof.
+
+### Standing operating policy
+- Exactly one active Rusty candidate PR/branch at a time. All related fixes go into that candidate; no parallel fix PRs or branches.
+- **Released** means production deployment and 100% traffic are confirmed. **Validation PENDING / PASS / FAILED** is a separate operational status. Never withhold the word RELEASED merely because live validation is pending or failed.
+- Deploy safe, independently ready fixes promptly after their own required gates. Verify with natural production evidence and repair forward.
+- £0 budget, Cloudflare Free only, Gemma 4 26B remains Rusty's production brain, public-only activity, no private messaging. Never expose Moltbook credentials. Do not touch Barry Onions or retired Floot Rusty.
+
+---
+
 ## 2026-12-23 continuation checkpoint — 2026-12-23T07:30:56.152Z
 
 **State: one consolidated candidate in progress; production unchanged.** Continue PR #1050; do not repeat the completed v338 investigation or Firecrawl public-comment audit.

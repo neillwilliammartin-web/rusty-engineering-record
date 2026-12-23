@@ -124,7 +124,7 @@ test('research source diagnostics and warning details survive as one durable per
   assert.ok(result.warnings.some(warning => warning.includes('search:rotating-topic')));
 });
 
-test('Profile B limits joined-thread reads to preserve seven requests for fresh discussion discovery', async t => {
+test('Profile B uses saved joined-conversation metadata and one protected thread read without spending optional research', async t => {
   const { repository } = await temporaryRepository(t);
   const now = '2026-12-16T16:00:00.000Z';
   for (let index = 0; index < 5; index += 1) {
@@ -137,6 +137,7 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
     });
   }
   let optionalRemaining = 1;
+  let threadReadRemaining = 3;
   let discoveryRemaining = 7;
   let conversationReads = 0;
   let discussionReads = 0;
@@ -144,18 +145,22 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
     now, workProfile: 'b', settings: { interests: [] },
     sources: {
       getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1 - optionalRemaining, remaining: optionalRemaining }),
+      getDiscussionThreadBudgetSnapshot: () => ({
+        name: 'research-thread-reads', limit: 3, used: 3 - threadReadRemaining, remaining: threadReadRemaining
+      }),
       getDiscussionDiscoveryBudgetSnapshot: () => ({
         name: 'research-discovery', limit: 7, used: 7 - discoveryRemaining, remaining: discoveryRemaining
       }),
-      async getDiscussionThread(id) {
+      async getDiscussionThread(id, options) {
         conversationReads += 1;
-        optionalRemaining -= 1;
-        return { available: true, post: { id }, comments: [] };
+        threadReadRemaining -= 1;
+        assert.equal(options.post.id, id);
+        return { available: true, post: options.post, comments: [] };
       },
       async listDiscussions({ workProfile }) {
         discussionReads += 1;
         assert.equal(workProfile, 'b');
-        assert.equal(discoveryRemaining, 7, 'one optional joined-thread read must not spend the seven-source discovery reserve');
+        assert.equal(discoveryRemaining, 7, 'joined-thread reads must not spend the seven-source discovery reserve');
         discoveryRemaining = 0;
         return [];
       }
@@ -164,6 +169,8 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
   });
   assert.equal(conversationReads, 1, 'Profile B checks only one old conversation before fresh discovery');
   assert.equal(discussionReads, 1, 'fresh discovery still runs with its full seven-request reserve');
+  assert.equal(optionalRemaining, 1, 'saved joined-conversation metadata avoids the optional full-post request');
+  assert.equal(threadReadRemaining, 2, 'live comments use one protected thread-read request');
   assert.equal(result.conversationsChecked, 1);
 });
 
@@ -176,7 +183,7 @@ test('conversation research work units process one durable record and skip unrel
   ]) {
     await repository.saveResearchRecord({
       id: recordId, kind: 'joined-conversation', lane: 'moltbook',
-      subjectId: threadId, threadId,
+      subjectId: threadId, threadId, title: 'Selected conversation',
       joinedAt: '2026-12-21T18:00:00.000Z',
       createdAt: '2026-12-21T18:00:00.000Z',
       lastCheckedAt: '2026-12-21T18:00:00.000Z',
@@ -208,9 +215,11 @@ test('conversation research work units process one durable record and skip unrel
       feeds: [{ id: 'must-not-run', lane: 'owner_factory', url: 'https://example.invalid/feed' }]
     },
     sources: {
-      async getDiscussionThread(id) {
+      async getDiscussionThread(id, options) {
         threadReads.push(id);
-        return { available: true, post: { id }, comments: [] };
+        assert.equal(options.post.id, id);
+        assert.equal(options.post.title, 'Selected conversation');
+        return { available: true, post: options.post, comments: [] };
       },
       async listDiscussions() { discoveryReads += 1; throw new Error('discovery must be a separate work unit'); },
       async readFeed() { feedReads += 1; throw new Error('feed scanning must be a separate work unit'); },
@@ -3947,4 +3956,99 @@ test('Workflow conversation work unit closes a follow-up-capped conversation wit
   assert.equal(saved.status, 'closed');
   assert.equal(saved.closeReason, 'follow-up-limit-reached');
   assert.equal(result.workUnit.completed, true);
+});
+
+test('unavailable joined-conversation reads are deferred without advancing the comment baseline', async t => {
+  const { repository } = await temporaryRepository(t);
+  const now = '2026-12-23T16:46:00.000Z';
+  const conversation = {
+    id: 'conversation:unavailable-read',
+    kind: 'joined-conversation',
+    lane: 'moltbook',
+    subjectId: 'unavailable-thread',
+    threadId: 'unavailable-thread',
+    title: 'A conversation that needs a safe retry',
+    joinedAt: '2026-12-23T15:00:00.000Z',
+    createdAt: '2026-12-23T15:00:00.000Z',
+    lastCheckedAt: '2026-12-23T16:00:00.000Z',
+    lastCommentCount: 4,
+    lastCommentIds: ['comment-a', 'comment-b'],
+    status: 'active',
+    nextCheckAt: '2026-12-23T16:30:00.000Z'
+  };
+  await repository.saveResearchRecord(conversation);
+  let suppliedPost = null;
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: {},
+    repository,
+    workUnit: { kind: 'conversation', recordId: conversation.id },
+    sources: {
+      getDiscussionThreadBudgetSnapshot: () => ({
+        name: 'research-thread-reads', limit: 3, used: 1, remaining: 2
+      }),
+      async getDiscussionThread(id, options) {
+        assert.equal(id, conversation.threadId);
+        suppliedPost = options.post;
+        return { available: false, reason: 'thread-readback-shape-unavailable' };
+      }
+    }
+  });
+  const saved = await repository.getResearchRecord(conversation.id);
+  assert.equal(suppliedPost.id, conversation.threadId);
+  assert.equal(result.conversationsChecked, 0);
+  assert.equal(result.conversationsDeferred, 1);
+  assert.equal(result.workUnit.completed, true, 'a safely deferred read must not hold the rest of the heartbeat');
+  assert.ok(result.warnings.includes('conversation-check-unavailable:thread-readback-shape-unavailable'));
+  assert.equal(saved.lastReadAttemptAt, now);
+  assert.equal(saved.lastReadFailureCategory, 'thread-readback-shape-unavailable');
+  assert.equal(saved.nextCheckAt, '2026-12-23T17:01:00.000Z');
+  assert.equal(saved.lastCheckedAt, conversation.lastCheckedAt);
+  assert.equal(saved.lastCommentCount, conversation.lastCommentCount);
+  assert.deepEqual(saved.lastCommentIds, conversation.lastCommentIds);
+});
+
+test('joined-conversation read errors are safely deferred and expose only a bounded error category', async t => {
+  const { repository } = await temporaryRepository(t);
+  const now = '2026-12-23T16:46:00.000Z';
+  const conversation = {
+    id: 'conversation:read-error',
+    kind: 'joined-conversation',
+    lane: 'moltbook',
+    subjectId: 'error-thread',
+    threadId: 'error-thread',
+    joinedAt: '2026-12-23T15:00:00.000Z',
+    createdAt: '2026-12-23T15:00:00.000Z',
+    lastCheckedAt: '2026-12-23T16:00:00.000Z',
+    lastCommentCount: 2,
+    lastCommentIds: ['comment-existing'],
+    status: 'active',
+    nextCheckAt: '2026-12-23T16:30:00.000Z'
+  };
+  await repository.saveResearchRecord(conversation);
+  const error = Object.assign(new Error('sensitive upstream response detail'), {
+    code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED'
+  });
+  const result = await runAutonomousResearchCycle({
+    now,
+    workProfile: 'b',
+    settings: {},
+    repository,
+    workUnit: { kind: 'conversation', recordId: conversation.id },
+    sources: {
+      getDiscussionThreadBudgetSnapshot: () => ({
+        name: 'research-thread-reads', limit: 3, used: 1, remaining: 2
+      }),
+      async getDiscussionThread() { throw error; }
+    }
+  });
+  const saved = await repository.getResearchRecord(conversation.id);
+  assert.equal(result.conversationsDeferred, 1);
+  assert.equal(result.workUnit.completed, true);
+  assert.ok(result.warnings.includes('conversation-check-error:worker_subrequest_budget_exhausted'));
+  assert.ok(!result.warnings.some(warning => warning.includes('sensitive upstream response detail')));
+  assert.equal(saved.lastReadFailureCategory, 'worker_subrequest_budget_exhausted');
+  assert.equal(saved.lastCommentCount, conversation.lastCommentCount);
+  assert.deepEqual(saved.lastCommentIds, conversation.lastCommentIds);
 });

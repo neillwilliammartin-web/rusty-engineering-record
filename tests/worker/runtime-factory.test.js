@@ -813,8 +813,10 @@ test('runtime verification challenge charges both AI parses to the shared daily 
 test('runtime wires due conversation returns through live thread reads and the Neuron-accounted AI writer', async () => {
   const now = '2001-01-02T02:00:00.000Z';
   const aiCalls = [];
+  const fetchCalls = [];
   const fakeFetch = async url => {
     const value = String(url);
+    fetchCalls.push(value);
     if (value.includes('/posts/runtime-thread/comments')) return new Response(JSON.stringify({ comments: [
       { id: 'old-comment', author_name: 'Rusty', content: 'My earlier point.' },
       { id: 'new-comment', author_name: 'AnotherAgent', content: 'I disagree because the evidence suggests a different conclusion.' }
@@ -842,7 +844,7 @@ test('runtime wires due conversation returns through live thread reads and the N
         : callIndex === 3 ? '[SKIP]'
           : 'That is fair, but there is another side to it.';
     return { response, usage: { neurons: 18 } };
-  } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
+  } } }), { fetchImpl: fakeFetch, clock: { now: () => now }, workProfile: 'b', budgetScopeId: 'conversation-read-budget-test' });
   for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2001-01-03T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
@@ -863,8 +865,19 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.ok(storedRssItems.some(item => item.id === 'rss-conversation-writing-proof'));
   assert.equal(storedRssItems.find(item => item.id === 'rss-conversation-writing-proof')?.lane, 'rusty_self',
     'D1 research storage must preserve the Rusty-self lane so its source enters the debate council');
-  const summary = await runtime.ports.research.runCycle({ now });
+  const summary = await runtime.ports.research.runCycle({
+    now,
+    workProfile: 'b'
+  });
   assert.equal(summary.conversationsChecked, 1);
+  assert.equal(fetchCalls.length, 2, 'one protected conversation comments read and one independent optional RSS read are expected');
+  assert.match(fetchCalls[0], /\/posts\/runtime-thread\/comments/u);
+  assert.match(fetchCalls[1], /openai\.com\/news\/rss\.xml/u);
+  const researchBudget = runtime.getSubrequestBudgetSnapshot();
+  assert.equal(researchBudget.lanes['research-optional'].used, 1,
+    'the independent RSS fetch uses the optional lane; the joined conversation does not refetch its saved post');
+  assert.equal(researchBudget.lanes['research-thread-reads'].used, 1,
+    'live conversation comments use one protected thread-read request');
   assert.equal(summary.conversationRepliesQueued, 1);
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
@@ -2325,7 +2338,7 @@ test('core profile check can complete all five required API reads within its pro
   ], 'the five core reads complete; the optional rendered profile fetch is deferred at the lane boundary');
 });
 
-test('optional conversation reads cannot consume the protected three fresh-thread reads', async () => {
+test('joined conversation reads split the full post and comments across their existing lanes', async () => {
   let capturedSources = null;
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
@@ -2354,15 +2367,15 @@ test('optional conversation reads cannot consume the protected three fresh-threa
   assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0);
 
   await capturedSources.getDiscussionThread('optional-thread');
-  assert.equal(capturedSources.getBudgetSnapshot().used, 2,
-    'optional joined-conversation reads must use the optional research pool');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0,
-    'optional reads must not consume the protected fresh-thread pool');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 1,
+    'the full joined-conversation post snapshot uses one optional request');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
+    'live joined-conversation comments use one protected thread-read request');
 
   await capturedSources.getFreshDiscussionComments('fresh-thread');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
-    'fresh candidate comment reads must consume the protected thread-read pool');
-  assert.equal(capturedSources.getBudgetSnapshot().used, 2);
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 2,
+    'fresh candidate comment reads also consume the protected thread-read pool');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 1);
   assert.deepEqual(requests, [
     '/api/v1/posts/optional-thread',
     '/api/v1/posts/optional-thread/comments',
@@ -2370,6 +2383,46 @@ test('optional conversation reads cannot consume the protected three fresh-threa
   ]);
 });
 
+
+test('Profile B joined conversations reuse saved post metadata and spend only one protected thread request', async () => {
+  let capturedSources = null;
+  const requests = [];
+  const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+    workProfile: 'b',
+    fetchImpl: async input => {
+      const url = typeof input === 'string' ? input : input.url;
+      requests.push(new URL(url).pathname);
+      return new Response(JSON.stringify({
+        success: true,
+        data: {
+          post: { id: 'saved-thread', title: 'Persisted joined conversation' },
+          comments: []
+        }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+    researchCycle: async ({ sources }) => {
+      capturedSources = sources;
+      return { status: 'completed', warnings: [] };
+    }
+  });
+
+  await runtime.ports.research.runCycle({
+    now: '2026-12-23T16:45:00.000Z',
+    workProfile: 'b'
+  });
+
+  assert.ok(capturedSources);
+  const snapshot = await capturedSources.getDiscussionThread('saved-thread', {
+    post: { id: 'saved-thread', title: 'Persisted joined conversation' }
+  });
+  assert.equal(snapshot.available, true);
+  assert.equal(snapshot.post.title, 'Persisted joined conversation');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 0,
+    'saved joined-conversation metadata must not spend the already-limited optional pool');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
+    'only the live comments request uses the protected thread-read pool');
+  assert.deepEqual(requests, ['/api/v1/posts/saved-thread/comments']);
+});
 
 test('subrequest budget counters restore across Workflow step runtime recreation without resetting lane allowance', async () => {
   const firstStepCalls = [];

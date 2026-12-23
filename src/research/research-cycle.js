@@ -49,6 +49,15 @@ async function loadCreativeHistory(repository) {
 const isAiBudgetUnavailable = reason =>
   ['neuron-budget-reservation-denied', 'exhausted', 'ai-daily-neuron-quota-exhausted'].includes(reason);
 
+function safeConversationReadCategory(value, fallback = 'unavailable') {
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return /^[a-z0-9_-]{1,64}$/u.test(normalized) ? normalized : fallback;
+}
+
+function conversationRetryAt(observedAt) {
+  return new Date(Date.parse(observedAt) + 15 * 60_000).toISOString();
+}
+
 const EDITORIAL_DIAGNOSTIC_CATEGORIES = Object.freeze([
   'originality', 'specificity', 'personality', 'readerValue', 'witAndEdge'
 ]);
@@ -653,7 +662,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       totalScoreSum: 0,
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
-    }, conversationsChecked: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+    }, conversationsChecked: 0, conversationsDeferred: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let discussionPlanWorkProfile = workProfile;
   if (workUnit?.kind === 'discussion-discovery') {
     const heartbeatId = workUnit.recordId.startsWith('discussion-discovery:')
@@ -1087,14 +1096,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
-      const researchBudget = typeof sources.getBudgetSnapshot === 'function'
-        ? sources.getBudgetSnapshot() : null;
-      // Profile B may check one joined thread from the optional research pool.
-      // Fresh discussion discovery has a separate seven-request client, so this
-      // optional work cannot spend or reduce its capacity.
-      const requestsAvailableForConversations = researchBudget &&
-        Number.isFinite(researchBudget.remaining)
-        ? researchBudget.remaining
+      const conversationBudget = typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
+        ? sources.getDiscussionThreadBudgetSnapshot()
+        : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+      // Joined-conversation reads use the protected thread-read lane. The
+      // optional pool is reserved for lower-priority RSS/follow research.
+      const requestsAvailableForConversations = conversationBudget &&
+        Number.isFinite(conversationBudget.remaining)
+        ? conversationBudget.remaining
         : configuredConversationChecks;
       const profileConversationCap = workProfile === 'b' ? 1 : 100;
       const maxConversationChecksPerCycle = workUnit?.kind === 'conversation' ? 1 : Math.max(0, Math.min(
@@ -1120,9 +1129,28 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         if (conversationChecksThisCycle >= maxConversationChecksPerCycle) continue;
         conversationChecksThisCycle += 1;
         try {
-          const snapshot = await sources.getDiscussionThread(conversation.threadId ?? conversation.subjectId);
+          const threadId = conversation.threadId ?? conversation.subjectId;
+          const suppliedPost = {
+            id: threadId,
+            ...(typeof conversation.title === 'string' ? { title: conversation.title } : {}),
+            ...(typeof conversation.content === 'string' ? { content: conversation.content } : {}),
+            ...(typeof conversation.body === 'string' ? { body: conversation.body } : {}),
+            ...(Array.isArray(conversation.comments) ? { comments: conversation.comments } : {})
+          };
+          const snapshot = await sources.getDiscussionThread(threadId, { post: suppliedPost });
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) {
-            summary.warnings.push(`conversation-check-unavailable:${conversation.threadId ?? conversation.subjectId}`);
+            const reason = safeConversationReadCategory(
+              snapshot?.reason,
+              'thread-readback-shape-unavailable'
+            );
+            await repository.saveResearchRecord({
+              ...conversation,
+              lastReadAttemptAt: observedAt,
+              lastReadFailureCategory: reason,
+              nextCheckAt: conversationRetryAt(observedAt)
+            });
+            summary.conversationsDeferred += 1;
+            summary.warnings.push(`conversation-check-unavailable:${reason}`);
             continue;
           }
           const comments = snapshot.comments;
@@ -1163,6 +1191,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             ...conversation,
             status: newActivity ? 'needs-response-review' : 'active',
             lastCheckedAt: observedAt,
+            lastReadAttemptAt: observedAt,
+            lastReadFailureCategory: null,
             lastCommentCount: comments.length,
             newCommentsSinceJoin: (conversation.newCommentsSinceJoin ?? 0) + newCommentCount,
             lastCommentIds: currentIds,
@@ -1385,8 +1415,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           summary.conversationsChecked += 1;
           if (newActivity) summary.conversationsWithNewActivity += 1;
         } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
-          summary.warnings.push(`conversation-check:${conversation.threadId ?? conversation.subjectId}:${error.message}`);
+          if (isD1DailyResourceLimitError(error)) throw error;
+          const category = safeConversationReadCategory(error?.code ?? error?.name, 'unclassified');
+          await repository.saveResearchRecord({
+            ...conversation,
+            lastReadAttemptAt: observedAt,
+            lastReadFailureCategory: category,
+            nextCheckAt: conversationRetryAt(observedAt)
+          });
+          summary.conversationsDeferred += 1;
+          summary.warnings.push(`conversation-check-error:${category}`);
         }
       }
     } catch (error) {
@@ -2462,7 +2500,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       kind: workUnit.kind,
       recordId: workUnit.recordId,
       completed: workUnit.kind === 'conversation'
-        ? summary.conversationsChecked > 0 || summary.conversationsClosedAtLimit > 0
+        ? summary.conversationsChecked > 0 || summary.conversationsDeferred > 0 || summary.conversationsClosedAtLimit > 0
         : workUnit.kind === 'discussion-candidate'
           ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0
           : workUnit.kind === 'rss-feed'
