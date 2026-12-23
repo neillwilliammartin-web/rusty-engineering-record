@@ -2444,7 +2444,7 @@ test('daily original-post count reconciles only durable post submissions for the
   let countQueries = 0;
   const originalPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
-    if (sql.includes('COUNT(*) AS count')) countQueries += 1;
+    if (sql.includes('COUNT(*) AS submitted_count')) countQueries += 1;
     return originalPrepare(sql);
   };
   const state = await f.repository.getHeartbeatState();
@@ -2506,7 +2506,7 @@ test('a transient submitted-post count read failure is marked unavailable, never
     return {
       bind(...args) { statement.bind(...args); return this; },
       async first() {
-        if (sql.includes('COUNT(*) AS count')) throw new Error('temporary D1 read failure');
+        if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
         return statement.first();
       },
       async all() { return statement.all(); },
@@ -2517,12 +2517,12 @@ test('a transient submitted-post count read failure is marked unavailable, never
   let countQueries = 0;
   const failedPrepare = f.db.prepare.bind(f.db);
   f.db.prepare = sql => {
-    if (sql.includes('COUNT(*) AS count')) countQueries += 1;
+    if (sql.includes('COUNT(*) AS submitted_count')) countQueries += 1;
     const statement = failedPrepare(sql);
     return {
       bind(...args) { statement.bind(...args); return this; },
       async first() {
-        if (sql.includes('COUNT(*) AS count')) throw new Error('temporary D1 read failure');
+        if (sql.includes('COUNT(*) AS submitted_count')) throw new Error('temporary D1 read failure');
         return statement.first();
       },
       async all() { return statement.all(); },
