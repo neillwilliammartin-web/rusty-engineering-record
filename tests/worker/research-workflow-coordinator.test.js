@@ -15,12 +15,12 @@ function snapshot({
   used = {}
 } = {}) {
   const profileLimits = {
-    a: { 'research-optional': 4, 'research-discovery': 4 },
-    b: { 'research-optional': 1, 'research-discovery': 7 },
-    all: { 'research-optional': 4, 'research-discovery': 4 }
+    a: { 'core-reads': 5, 'research-optional': 4, 'research-discovery': 4 },
+    b: { 'core-reads': 4, 'research-optional': 1, 'research-discovery': 8 },
+    all: { 'core-reads': 5, 'research-optional': 4, 'research-discovery': 4 }
   }[workProfile];
   const limits = {
-    'core-reads': 5,
+    'core-reads': profileLimits['core-reads'],
     notifications: 10,
     'research-optional': profileLimits['research-optional'],
     'research-discovery': profileLimits['research-discovery'],
@@ -634,7 +634,8 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
               assert.equal(scanId, expectedScanId, 'source unit retains the schedule-anchored scan identity');
               const source = sourcePlan.find(item => item.sourceId === sourceId);
               assert.ok(source, 'Workflow resumes the exact planned source descriptor');
-              const used = currentSnapshot.lanes['research-discovery'].used + 1;
+              const requestCost = sourceId === 'submolt:memory' ? 2 : 1;
+              const used = currentSnapshot.lanes['research-discovery'].used + requestCost;
               currentSnapshot = snapshot({
                 scopeId: 'heartbeat-scope',
                 used: { 'research-discovery': used }
@@ -727,7 +728,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
   assert.equal(resumed.envelope.phase, 'complete');
   assert.equal(resumed.envelope.stepCount, 9);
   assert.equal(resumed.envelope.workUnit, null);
-  assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 8);
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
   assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
     ...sourcePlan.map(source => 'discussion-source:scan-' + Date.parse(now) + '-b:' + source.sourceId),

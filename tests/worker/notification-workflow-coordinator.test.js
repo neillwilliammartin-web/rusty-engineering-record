@@ -21,10 +21,10 @@ import {
 
 function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0, coreUsed = 0 } = {}) {
   const limits = {
-    'core-reads': 5,
+    'core-reads': workProfile === 'b' ? 4 : 5,
     notifications: 10,
     'research-optional': workProfile === 'b' ? 1 : 4,
-    'research-discovery': workProfile === 'b' ? 7 : 4,
+    'research-discovery': workProfile === 'b' ? 8 : 4,
     'research-thread-reads': 3,
     'public-actions': 8,
     'authoritative-readback': 7,

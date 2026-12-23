@@ -9,10 +9,11 @@ const MIN_PUBLIC_WRITE_GAP_MS = 21_000;
 const MAX_COMPLETED_UNITS = 45;
 
 const LANE_LIMITS = Object.freeze({
-  'core-reads': 5,
+  // Profile B reallocates one observed-unused core-read slot to protected discovery retry headroom; total lane allocation stays fixed.
+  'core-reads': Object.freeze({ a: 5, b: 4, all: 5 }),
   notifications: 10,
   'research-optional': Object.freeze({ a: 4, b: 1, all: 4 }),
-  'research-discovery': Object.freeze({ a: 4, b: 7, all: 4 }),
+  'research-discovery': Object.freeze({ a: 4, b: 8, all: 4 }),
   'research-thread-reads': 3,
   'public-actions': 8,
   'authoritative-readback': 7,

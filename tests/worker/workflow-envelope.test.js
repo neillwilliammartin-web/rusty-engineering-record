@@ -12,8 +12,8 @@ import {
 const LANE_LIMITS = {
   'core-reads': 5,
   notifications: 10,
-  'research-optional': 1,
-  'research-discovery': 7,
+  'research-optional': 4,
+  'research-discovery': 4,
   'research-thread-reads': 3,
   'public-actions': 8,
   'authoritative-readback': 7,
@@ -27,8 +27,9 @@ function budgetSnapshot({
 } = {}) {
   const limits = {
     ...LANE_LIMITS,
+    'core-reads': profile === 'b' ? 4 : 5,
     'research-optional': profile === 'b' ? 1 : 4,
-    'research-discovery': profile === 'b' ? 7 : 4
+    'research-discovery': profile === 'b' ? 8 : 4
   };
   return {
     version: 1,
@@ -66,7 +67,7 @@ test('creates a versioned heartbeat-scoped envelope with a complete protected bu
   assert.equal(state.phase, 'conversation');
   assert.deepEqual(state.workUnit, { kind: 'conversation', recordId: 'joined:123' });
   assert.deepEqual(state.cursor, { afterId: 'joined:122', offset: 4 });
-  assert.equal(state.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
+  assert.equal(state.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 8);
   assert.equal(state.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);
   assert.equal(Object.isFrozen(state.cursor), true);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat, 45);
@@ -278,6 +279,7 @@ test('Profile A and Profile B envelopes retain their distinct discovery and opti
   const profileB = envelope();
   assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-discovery'].limit, 4);
   assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-optional'].limit, 4);
-  assert.equal(profileB.subrequestBudgetSnapshot.lanes['research-discovery'].limit, 7);
+  assert.equal(profileB.subrequestBudgetSnapshot.lanes['core-reads'].limit, 4);
+  assert.equal(profileB.subrequestBudgetSnapshot.lanes['research-discovery'].limit, 8);
   assert.equal(profileB.subrequestBudgetSnapshot.lanes['research-optional'].limit, 1);
 });

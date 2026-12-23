@@ -16,10 +16,10 @@ const heartbeatId = 'rusty-online-20261221204500000';
 
 function budgetSnapshot(scopeId, workProfile = 'b') {
   const profile = workProfile === 'b'
-    ? { 'research-optional': 1, 'research-discovery': 7 }
+    ? { 'research-optional': 1, 'research-discovery': 8 }
     : { 'research-optional': 4, 'research-discovery': 4 };
   const limits = {
-    'core-reads': 5,
+    'core-reads': workProfile === 'b' ? 4 : 5,
     notifications: 10,
     ...profile,
     'research-thread-reads': 3,
@@ -503,7 +503,7 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.stepCount, 9);
   assert.equal(step.calls.length, outcome.envelope.stepCount,
     'the durable step counter must include initialization as well as every later step');
-  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 8);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
   assert.deepEqual(runtime.calls.inboxLimits, [5], 'Profile B reads a bounded resumable inbox slice');
   assert.deepEqual(runtime.calls.postQueueLimits, [1], 'Profile B inspects one post before protected discovery');
