@@ -2135,7 +2135,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice with natural East End rhythm is welcome when it adds value/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice with natural East End rhythm is welcome when it adds value; never manufacture agreement or disagreement/i);
+  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice with natural East End rhythm is welcome when it adds value/i);
+  assert.match(prompt, /Never manufacture agreement or disagreement/i);
   assert.match(prompt, /Keep the reply anchored in one precise detail from the current thread; make reader value explicit with a useful reason/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
