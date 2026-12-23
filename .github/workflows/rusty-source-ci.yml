@@ -25,6 +25,7 @@ on:
       - ".github/workflows/deploy-isolated.yml"
       - ".github/workflows/deploy-isolated-runtime.yml"
       - ".github/workflows/deploy-live-release.yml"
+      - ".github/workflows/manual-emergency-rollback.yml"
       - ".github/workflows/rusty-candidate-offline-cpu-profile.yml"
       - "RELEASE-MARKER.txt"
       - "recovery-artifacts/v98/**"
@@ -98,6 +99,7 @@ jobs:
           expected_events = {
               ".github/workflows/deploy-isolated.yml": {"workflow_dispatch"},
               ".github/workflows/deploy-live-release.yml": {"push"},
+              ".github/workflows/manual-emergency-rollback.yml": {"workflow_dispatch"},
               ".github/workflows/rusty-candidate-offline-cpu-profile.yml": {"workflow_dispatch", "workflow_call", "pull_request"},
           }
           for filename, expected in expected_events.items():
@@ -519,7 +521,7 @@ jobs:
             echo "Workflow change PR targets the default branch; parity with main is checked after merge and on release-branch PRs."
           else
             git fetch --no-tags origin main --depth=1
-            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml .github/workflows/rusty-candidate-offline-cpu-profile.yml; do
+            for workflow in .github/workflows/rusty-source-ci.yml .github/workflows/deploy-isolated.yml .github/workflows/deploy-isolated-runtime.yml .github/workflows/deploy-live-release.yml .github/workflows/manual-emergency-rollback.yml .github/workflows/rusty-candidate-offline-cpu-profile.yml; do
               git show "origin/main:$workflow" > "$RUNNER_TEMP/default-branch-workflow.yml"
               if ! cmp -s "$workflow" "$RUNNER_TEMP/default-branch-workflow.yml"; then
                 echo "::error::$workflow differs from the default-branch release workflow. Synchronise it before release."
