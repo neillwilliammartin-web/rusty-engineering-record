@@ -199,3 +199,19 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - 19:45 and 20:45 Profile B instances had completed the 11-unit protected slice and checkpointed research; their notification lanes were then held for pending backlog. 21:45 is a distinct early stop caused by one extra subrequest consumed by an earlier source. The exact retry/transport cause is not persisted.
 - The one-request optional lane was unused. Proposed follow-up after PR #1112 release: conditionally let the final protected submolt read use that existing optional lane when discovery is exhausted; preserve all lane limits and global 50 external subrequest ceiling. If optional capacity is not available, retain the current hold. Add offline tests and per-source request-lane evidence.
 - `event_at`: `21:45:48.548Z`; `recorded_at`: `2026-12-23T21:53:34Z`.
+
+### 2026-12-23T21:55:19Z — PR #1112 released as Worker v358
+- Exact source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`; PR #1112 merged 21:38:19Z. Controlled release #51444143561 started 21:38:22Z, completed SUCCESS 21:55:19Z. Offline CPU profile SUCCESS; deploy steps 22–33 SUCCESS; failure recorder step 34 SKIPPED.
+- Legacy-safe v357 staging deployment `265951cd-b360-4d83-963d-323891ffbb66` created 21:55:05.434899Z at 100%; final v358 version `5d514653-c047-40de-bb8c-3f438cba5057` deployed at `2026-12-23T21:55:11.944969Z`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100%.
+- Cloudflare read-back confirms source annotation, exact bundle hash, Workflow binding/resource, D1/AI bindings and unchanged Cron `15,45 * * * *`. No secret values read.
+- No D1 write/migration, Cron/secret/model/quota change, paid service, public action, manual heartbeat, challenge replay, restart/pause or automatic rollback.
+- Operational acceptance PENDING until natural v358 heartbeat 22:15 Profile A, review 22:30.
+- `event_at`: `2026-12-23T21:55:19Z`; `recorded_at`: exact GitHub documentation commit timestamp.
+
+### 2026-12-23T21:56:30Z — Profile B request-budget code investigation
+- Exact source SHA inspected: `da5f0888265e606e213a19c8568d8d0cbc653cfb`; files: research-cycle, Moltbook research sources, Moltbook read client, runtime factory and offline tests.
+- Profile B uses separate 7-request discovery, 1-request optional and 3-request thread-read pools. Code explicitly prohibits borrowing across lanes.
+- Public GET can switch from `www.moltbook.com` to `moltbook.com` after a transport/5xx failure; persisted source diagnostics omit retry count and fallback-host flag. The 21:45 memory-source 5→7 request jump is not yet causally attributed.
+- Decision: no lane-policy change or optional borrowing on current hypothesis. Next candidate: bounded per-source retry/fallback diagnostics and offline tests proving lane accounting; preserve the 50-request ceiling and lane isolation.
+- `event_at`: investigation interval `21:56:16Z–21:56:56Z`; individual read timestamps unavailable, so interval recorded rather than invented.
+
