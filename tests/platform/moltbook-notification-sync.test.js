@@ -723,7 +723,7 @@ test('round-robin inbox persists a failed-comment retry marker before advancing 
   const first = await sync.sync();
   assert.equal(first.postsChecked, 0);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-one'), {
-    cursor: null, processedCommentIds: [], retry: true
+    cursor: null, processedCommentIds: [], retry: true, readFailed: true
   });
   assert.equal(cursor, 'post-one');
   assert.deepEqual(writes, ['retry-marker', 'scan-cursor']);
