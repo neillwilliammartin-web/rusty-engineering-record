@@ -7,6 +7,9 @@ import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 test('Workflow-required Cron path starts the Workflow without a second PostHog report', async () => {
   const created = [];
   const pending = [];
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (...args) => { requests.push(args); return { ok: true }; };
   const app = createWorker({
     createRuntime: async () => { throw new Error('Workflow mode must not construct the legacy runtime'); },
     logger: { info() {} }
@@ -26,7 +29,10 @@ test('Workflow-required Cron path starts the Workflow without a second PostHog r
 
   assert.equal(result.action, 'workflow-started');
   assert.equal(created.length, 1);
-  assert.equal(pending.length, 0);
+  assert.equal(pending.length, 1);
+  await Promise.all(pending);
+  assert.equal(requests.length, 0);
+  globalThis.fetch = originalFetch;
 });
 
 test('Worker and Workflow entrypoints do not statically import PostHog telemetry', async () => {
