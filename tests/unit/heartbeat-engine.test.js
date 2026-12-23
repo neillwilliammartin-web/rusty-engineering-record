@@ -758,6 +758,7 @@ test('saved public outcomes are trusted only with exact rendered green badge evi
 
   for (const scenario of scenarios) {
     const h = createHarness({ now });
+    h.ports.researchRepository = { saveResearchRecord: async () => true };
     const id = 'saved-outcome-' + scenario.name;
     const idempotencyKey = 'moltbook:' + id;
     const intent = createPublicActionIntent({
