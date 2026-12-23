@@ -10,7 +10,7 @@
 - 21:45 Profile B on v356: 6/7 sources, discovery 7/7, optional 0/1, `submolt:builds` held before send, zero public writes. Workflow ended 21:46:07.931Z but report finishedAt stayed 21:45:00Z. The timestamp and daily post-count issues remain unfixed.
 - £0 / Cloudflare Free / Gemma 4 26B / public-only; no D1 writes/migrations, secret/model/quota/Cron changes, manual heartbeat, challenge replay, synthetic public activity, Worker restart/pause, paid service or verification bypass.
 
-**recorded_at:** `2026-12-23T22:09:36Z`.
+**prepared_at:** `2026-12-23T22:09:36Z`; **persisted_in_commit_at:** `2026-12-23T22:11:26Z`.
 
 ---
 

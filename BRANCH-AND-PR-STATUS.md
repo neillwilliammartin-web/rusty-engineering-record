@@ -7,7 +7,7 @@
 - Open PR list empty at 22:09:08Z. No competing runtime candidate.
 - Next: natural 22:15 Profile A / review 22:30; safe gap 22:25–22:35; natural 22:45 Profile B / review 23:00.
 
-**recorded_at:** `2026-12-23T22:09:36Z`. Older entries below are historical.
+**prepared_at:** `2026-12-23T22:09:36Z`; **persisted_in_commit_at:** `2026-12-23T22:11:26Z`. Older entries below are historical.
 
 ---
 

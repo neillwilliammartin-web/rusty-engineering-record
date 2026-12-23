@@ -270,3 +270,8 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Next consolidated candidate after release: guarded optional final-submolt route + report updatedAt actual completion clock (logical finishedAt stable) + daily post count from durable submitted-action records only.
 - `recorded_at`: `2026-12-23T22:09:36Z`.
 
+
+### 2026-12-23T22:11:26Z — nine-file operator checkpoint committed
+- Commit `de8a7cf456da5aa6cc4afb4342bac37669bd128c` persisted the PR #1121/#1123–#1125 closure corrections and v358/v359 safe-gap resume point across nine Markdown files.
+- The source-state observation was prepared at `22:09:36Z`; the GitHub commit's authoritative author timestamp is `22:11:26Z`. The prior draft label `recorded_at=22:09:36Z` is corrected to `prepared_at=22:09:36Z` and `persisted_in_commit_at=22:11:26Z`.
+- Correction note prepared `22:11:43Z`; GitHub commit metadata is the authority for the correction commit's own timestamp.

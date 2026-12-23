@@ -28,7 +28,7 @@
 ## Hard constraints
 £0; Cloudflare Free; Gemma 4 26B; public-only; current limits and 50-request ceiling; no D1 writes/migrations; no secret/model/quota/Cron change; no manual heartbeat/challenge replay/synthetic activity; no Worker restart/pause; no paid services; no automatic rollback.
 
-**recorded_at:** `2026-12-23T22:09:36Z`.
+**prepared_at:** `2026-12-23T22:09:36Z`; **persisted_in_commit_at:** `2026-12-23T22:11:26Z`.
 
 ---
 
