@@ -262,6 +262,7 @@ test('comment badge evidence must match the exact remote comment ID in normal an
     }
   }]);
   assert.equal(recovery[0].publicActionStatus, 'visible-unverified');
+  assert.equal(recovery[0].publicVerificationStatus, 'unverified');
   assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: recovery[0] }).type, 'public-action-held');
 });
 
