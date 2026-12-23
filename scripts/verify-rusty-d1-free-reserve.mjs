@@ -105,6 +105,16 @@ export function evaluateD1FreeReserve({
 
 const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
 const EXPECTED_WORKFLOW_NAME = 'rusty-research-workflow';
+const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
+  Object.freeze({
+    id: 'rusty-online-20261223061500000',
+    versionId: 'f4995221-5d16-4885-899d-3ade5a728e14',
+    scheduledAt: '2026-12-23T06:15:00.000Z',
+    errorName: 'TypeError',
+    errorMessage: 'notification reply acknowledgement must follow completed post processing',
+    stepCount: 35
+  })
+]);
 export const FREE_PLAN_LIMITS = Object.freeze({
   workersAiNeuronsPerDay: 10_000,
   workersAiWorkingLimit: 6_821,
@@ -649,7 +659,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   };
 }
 
-function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = false } = {}) {
+function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = false, verifiedHistoricalErroredWorkflowInstanceIds = [] } = {}) {
   requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
     'Cloudflare did not return a complete account Workflow list.');
   const total = safeAnalyticsInteger(response.result_info.total_count, 'Workflow resource');
@@ -690,13 +700,21 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
       return sum + safeAnalyticsInteger(instances[key], `Workflow ${key} instance`);
     }, 0);
     const errored = safeAnalyticsInteger(instances.errored, 'Workflow errored instance');
+    const verifiedHistoricalIds = new Set(verifiedHistoricalErroredWorkflowInstanceIds);
+    const knownHistoricalIds = new Set(KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.map(item => item.id));
+    requireCondition(
+      verifiedHistoricalErroredWorkflowInstanceIds.length === verifiedHistoricalIds.size &&
+      verifiedHistoricalErroredWorkflowInstanceIds.every(id => knownHistoricalIds.has(id)),
+      'The historical errored Workflow allowlist contains a duplicate or unrecognised instance.'
+    );
+    const allowedHistoricalErrorCount = expectedRustyWorkflow ? verifiedHistoricalIds.size : 0;
     const mayBeNaturallyInFlight = expectedRustyWorkflow && allowExpectedRustyActiveInstances;
     requireCondition(
-      errored === 0 &&
+      errored === allowedHistoricalErrorCount &&
       (mayBeNaturallyInFlight
         ? unsafeActiveCount === 0
         : normalActiveCount + unsafeActiveCount === 0),
-      'A Cloudflare Workflow has active or errored instances; wait for clean completion before release.'
+      'A Cloudflare Workflow has active or errored instances; wait for clean completion or reconcile the exact historical failure before release.'
     );
     if (mayBeNaturallyInFlight) expectedWorkflowActiveInstanceCount = normalActiveCount;
     if (workflow.script_deleted === true) {
@@ -720,6 +738,7 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
     expectedWorkflowPresent: expectedWorkflow !== null,
     expectedWorkflowCreatedOn,
     expectedWorkflowActiveInstanceCount,
+    verifiedHistoricalErroredWorkflowInstanceIds: [...verifiedHistoricalErroredWorkflowInstanceIds],
     plannedStepsPerHeartbeat: FREE_PLAN_LIMITS.workflowStepsPerHeartbeat,
     plannedStepsPerDay,
     freeWorkflowStepsPerDay: FREE_PLAN_LIMITS.workflowStepsPerDay,
@@ -733,7 +752,7 @@ function readWorkflowInventory(response, { allowExpectedRustyActiveInstances = f
   };
 }
 
-function readWorkflowInstances(response, since, until, { allowInProgressNaturalInstances = false, expectedActiveCount = 0 } = {}) {
+function readWorkflowInstances(response, since, until, { allowInProgressNaturalInstances = false, expectedActiveCount = 0, verifiedHistoricalErroredWorkflowInstanceIds = [], activationTimestamp = null } = {}) {
   requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
     'Cloudflare did not return a complete current-day Workflow instance list.');
   const count = safeAnalyticsInteger(response.result_info.count, 'Workflow instance');
@@ -757,6 +776,19 @@ function readWorkflowInstances(response, since, until, { allowInProgressNaturalI
     const createdMinute = new Date(created).getUTCMinutes();
     requireCondition([15, 16, 45, 46].includes(createdMinute),
       'A Rusty Workflow instance was not created on the natural :15/:45 UTC Cron schedule.');
+    if (instance.status === 'errored') {
+      requireCondition(verifiedHistoricalErroredWorkflowInstanceIds.includes(instance.id),
+        'A current-day Workflow instance is failed, paused, terminated or otherwise unsafe; release reserve check fails closed.');
+      if (activationTimestamp !== null) {
+        requireCondition(created < activationTimestamp,
+          'A verified historical errored Workflow instance started after candidate activation.');
+      }
+      continue;
+    }
+    if (verifiedHistoricalErroredWorkflowInstanceIds.includes(instance.id)) {
+      requireCondition(instance.status === 'errored',
+        'Cloudflare Workflow instance status disagrees with its verified historical failure record.');
+    }
     if (instance.status !== 'complete') {
       requireCondition(allowInProgressNaturalInstances &&
         ['queued', 'running', 'waiting'].includes(instance.status),
@@ -813,7 +845,8 @@ function readRustyWorkerUsageModel(response) {
 export function evaluateCloudflareFreeReserve({
   graphqlResponse, workflowResponse, workflowInstancesResponse = null,
   workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
-  workflowActivatedOn = null
+  workflowActivatedOn = null,
+  verifiedHistoricalErroredWorkflowInstanceIds = []
 }) {
   const from = Date.parse(since);
   const to = Date.parse(until);
@@ -830,7 +863,8 @@ export function evaluateCloudflareFreeReserve({
     'Cloudflare Workflow invocation CPU lookback window is invalid.');
   const workerUsage = readRustyWorkerUsageModel(workerSettingsResponse);
   const workflow = readWorkflowInventory(workflowResponse, {
-    allowExpectedRustyActiveInstances: workflowActivatedOn !== null
+    allowExpectedRustyActiveInstances: workflowActivatedOn !== null,
+    verifiedHistoricalErroredWorkflowInstanceIds
   });
   if (workflowActivatedOn !== null) {
     requireCondition(workflow.expectedWorkflowPresent,
@@ -887,7 +921,9 @@ export function evaluateCloudflareFreeReserve({
   const workflowSteps = workflow.expectedWorkflowPresent
     ? readWorkflowInstances(workflowInstancesResponse, since, until, {
       allowInProgressNaturalInstances: workflowActivatedOn !== null,
-      expectedActiveCount: workflow.expectedWorkflowActiveInstanceCount
+      expectedActiveCount: workflow.expectedWorkflowActiveInstanceCount,
+      verifiedHistoricalErroredWorkflowInstanceIds,
+      activationTimestamp: workflowActivatedOn === null ? null : Date.parse(workflowActivatedOn)
     }) : 0;
   const remainingHeartbeatsToday = countRemainingScheduledHeartbeats(until);
   const plannedRemainingStepsToday = remainingHeartbeatsToday * workflow.plannedStepsPerHeartbeat;
@@ -1008,10 +1044,45 @@ export async function runCloudflareFreeReserveCheck({
       { method: 'GET', headers },
       'current-day Workflow instances')
     : null;
+  const expectedWorkflow = workflowResponse?.result?.find(workflow =>
+    workflow?.name === EXPECTED_WORKFLOW_NAME && workflow?.script_deleted !== true
+  ) ?? null;
+  const erroredCount = expectedWorkflow
+    ? safeAnalyticsInteger(expectedWorkflow.instances?.errored, 'Workflow errored instance')
+    : 0;
+  const verifiedHistoricalErroredWorkflowInstanceIds = [];
+  if (erroredCount > 0) {
+    requireCondition(erroredCount === KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.length,
+      'Cloudflare reports an unexplained errored Workflow instance; release reserve check fails closed.');
+    for (const expected of KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES) {
+      const detail = await requestCloudflareJson(fetchImpl,
+        CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+          '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances/' +
+          encodeURIComponent(expected.id),
+        { method: 'GET', headers },
+        'known historical errored Rusty Workflow instance');
+      const instance = detail?.result;
+      const endedAt = Date.parse(instance?.end ?? '');
+      requireCondition(
+        instance?.params?.heartbeatId === expected.id &&
+        instance?.params?.scheduledAt === expected.scheduledAt &&
+        instance?.trigger?.source === 'binding' &&
+        instance?.versionId === expected.versionId &&
+        instance?.status === 'errored' &&
+        instance?.success === false &&
+        instance?.error?.name === expected.errorName &&
+        instance?.error?.message === expected.errorMessage &&
+        instance?.step_count === expected.stepCount &&
+        Number.isFinite(endedAt) && endedAt <= Date.parse(until),
+        'Cloudflare historical Workflow failure does not match the exact previously investigated v338 acknowledgement-ordering failure.'
+      );
+      verifiedHistoricalErroredWorkflowInstanceIds.push(expected.id);
+    }
+  }
   return evaluateCloudflareFreeReserve({
     graphqlResponse, workflowResponse, workflowInstancesResponse,
     workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
-    workflowActivatedOn
+    workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
   });
 }
 
