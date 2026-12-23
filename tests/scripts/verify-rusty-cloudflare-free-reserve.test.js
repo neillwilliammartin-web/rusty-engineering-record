@@ -117,6 +117,70 @@ test('raw STEP_SUCCESS counts are interval-local; WORKFLOW_SUCCESS is not an ins
     'the success row reports only the final timestamp interval');
 });
 
+test('sums STEP_START and STEP_SUCCESS counts across multiple analytics intervals', () => {
+  const workflowCpuStart = '2026-12-22T02:15:00.000Z';
+  const cpuUntil = '2026-12-22T02:45:00.000Z';
+  const secondInterval = '2026-12-22T02:30:02.000Z';
+  const events = buildWorkflowStepEvents({
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: workflowCpuStart,
+    stepsPerInstance: 46
+  });
+  const stepStart = events.find(event => event.eventType === 'STEP_START');
+  stepStart.stepCount = 41;
+  const secondStepStart = {
+    ...stepStart,
+    datetime: secondInterval,
+    stepCount: 5
+  };
+  events.push(secondStepStart);
+
+  const stepSuccesses = events.filter(event => event.eventType === 'STEP_SUCCESS');
+  for (const [index, event] of stepSuccesses.entries()) {
+    event.datetime = index < 41
+      ? new Date(Date.parse('2026-12-22T02:15:03.000Z') + index * 1000).toISOString()
+      : new Date(Date.parse('2026-12-22T02:30:03.000Z') + (index - 41) * 1000).toISOString();
+  }
+  const workflowSuccess = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
+  workflowSuccess.datetime = '2026-12-22T02:30:09.000Z';
+  workflowSuccess.stepCount = 5;
+
+  const evaluateEvents = workflowStepEvents => evaluate({
+    cpuStart: '2026-12-20T02:45:00.000Z',
+    cpuUntil,
+    workflowCpuStart,
+    workflowResponse: activeRustyWorkflow({ created_on: workflowCpuStart }),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      cpuStart: '2026-12-20T02:45:00.000Z',
+      cpuUntil,
+      workflowCpuStart,
+      workflowCpuSamples: [{ p95: 1_000, p999: 1_000 }],
+      workflowCpuRequestsPerGroup: 1,
+      workflowCpuEventType: 'worker_rpc',
+      workflowStepEvents
+    })
+  });
+
+  const result = evaluateEvents(events);
+  assert.equal(result.workflowStepCountTotal, 46);
+  assert.equal(result.workflowStepCpuSampleCount, 46);
+  assert.equal(result.workflowStepCpuP95Ms, 1);
+  assert.equal(result.workflowStepCpuMaxMs, 1);
+  assert.equal(result.workflowStepCpuTargetMet, true);
+  assert.equal(workflowSuccess.stepCount, 5,
+    'the final interval contains five steps, while the instance contains 46');
+
+  const finalIntervalOnly = events.filter(event =>
+    event.eventType !== 'STEP_SUCCESS' ||
+    Date.parse(event.datetime) >= Date.parse(secondInterval)
+  );
+  assert.throws(() => evaluateEvents(finalIntervalOnly),
+    /per-step Workflow CPU evidence is missing, incomplete or sampled/,
+    'five final-interval samples must not be mistaken for the 46-step instance total');
+});
+
 function graphqlResponse({
   neurons = 250.4,
   requests = [95],
