@@ -1007,7 +1007,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         "JOIN rusty_runtime_records AS intent " +
           "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
         "WHERE json_extract(intent.payload_json,'$.intent.kind')='post'",
-        day, nextDay, dayStart, afterNextDayStart
+        day, nextDay, day, nextDay, dayStart, afterNextDayStart
       );
       const submittedCount = Number(row?.submitted_count ?? 0);
       const invalidStartedAtCount = Number(row?.invalid_started_at_count ?? 0);
