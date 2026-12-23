@@ -4607,7 +4607,7 @@ test('a new Gemma 4 recovery version allows one extra no-draft output-limit atte
   assert.equal(h.storage.intents.length, 0);
 });
  
-test('same-day held scheduled-post recovery fails closed when a draft, public intent or two prior recoveries exist', async () => {
+test('same-day held scheduled-post recovery fails closed when a draft, public intent or 48 prior recoveries exist', async () => {
   const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
   const now = '2026-12-16T09:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
@@ -4626,7 +4626,7 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
   });
   const withIntent = makeHeld('held-post-with-intent', {});
   const withDraft = makeHeld('held-post-with-draft', { postDraftId: 'saved-draft-123' });
-  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 2, postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION });
+  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 48, postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION });
   const h = createHarness({ now });
   h.storage.intents.push(createPublicActionIntent({
     id: withIntent.id,
@@ -4792,7 +4792,7 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the recovered slot completes after public readback');
 });
 
-test('same-day scheduled-post recovery expires a missed slot after the six-hour window', async () => {
+test('same-day scheduled-post recovery remains eligible beyond the former six-hour window', async () => {
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
   const now = '2026-12-16T15:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
@@ -4821,9 +4821,9 @@ test('same-day scheduled-post recovery expires a missed slot after the six-hour 
     utcDateCount: 0
   }, { ...h.ports, writing });
 
-  assert.equal(draftCalls, 0, 'an expired slot must never be published late');
-  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'held' && job.reason === 'scheduled-post-slot-expired'), true);
-  assert.equal(h.platform.writes.length, 0);
+  assert.equal(draftCalls, 1, 'the same-day slot remains eligible for a fresh draft after the former six-hour cutoff');
+  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.reason === 'scheduled-post-slot-expired'), false);
+  assert.equal(h.platform.writes.length, 0, 'a weak or incomplete recovery draft must never be published');
   assert.equal(h.storage.intents.length, 0);
 });
 
