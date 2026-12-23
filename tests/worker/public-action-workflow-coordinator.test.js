@@ -139,6 +139,64 @@ test('Profile B without pending submissions remains read-only when no community 
   assert.equal(step.calls.length, 1);
 });
 
+test('fresh public-action preparation accepts a valid UTC date and preserves its reservation', async () => {
+  const step = durableStep();
+  const reservationId = 'usage-reservation:fresh';
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [job];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return {
+            status: 'prepared',
+            submission: { actionId: id, jobId: id, usageReservationId }
+          };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.equal(input.deferPublicSubmissionToCoordinator, true);
+      return {
+        status: 'prepared',
+        job,
+        preparedPublicAction: {
+          actionId,
+          kind: 'notification-reply',
+          reservationId,
+          utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.preparedPublicAction.actionId, actionId);
+  assert.equal(result.preparedPublicAction.reservationId, reservationId);
+  assert.equal(result.preparedPublicAction.utcDate, '2026-12-22');
+  assert.deepEqual(calls, [
+    ['due-jobs', now, 500],
+    ['save-preparation', actionId, now, reservationId]
+  ]);
+});
+
 test('Profile B can reconcile an existing follow or joined-thread action using GET-only recovery', async () => {
   const step = durableStep();
   const follow = {
