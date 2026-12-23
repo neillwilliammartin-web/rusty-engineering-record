@@ -281,6 +281,64 @@ test('selects one saved discussion candidate without repeating discovery', async
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
 });
 
+test('Profile B discovery wins over due conversations and saved candidates, with public community history loaded', async () => {
+  const conversation = {
+    id: 'conversation:due',
+    status: 'active',
+    nextCheckAt: '2026-12-21T20:00:00.000Z'
+  };
+  const candidate = {
+    id: 'discussion-candidate:high',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 99,
+    submolt: 'general'
+  };
+  let candidateLoads = 0;
+  let historyLoads = 0;
+  let observedUnit;
+  const repository = {
+    async listDueJoinedConversations() { return [conversation]; },
+    async listDiscussionCandidateWorkUnits() { candidateLoads += 1; return [candidate]; },
+    async getNextDiscussionCandidateWorkUnit() {
+      throw new Error('Profile B must load the ranked candidate shortlist for community rotation');
+    },
+    async listRecentPublicComments(limit) {
+      historyLoads += 1;
+      assert.equal(limit, 10);
+      return [{ submolt: 'general', publicText: 'Visible public reply' }];
+    },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return null; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedUnit = input.workUnit;
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({
+          used: { 'research-discovery': 1 }
+        })
+      };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope(),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+  assert.deepEqual(observedUnit, {
+    kind: 'discussion-source',
+    recordId: 'rusty-online-20261221204500000:posts:new'
+  });
+  assert.ok(candidateLoads >= 1);
+  assert.ok(historyLoads >= 1);
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
+});
+
 test('selects a due discovery unit only after no conversation or saved candidate is eligible', async () => {
   const repository = {
     async listDueJoinedConversations() { return []; },
