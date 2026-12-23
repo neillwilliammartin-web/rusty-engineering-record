@@ -431,3 +431,16 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   assert.ok(verifyBindingsBlock.includes('.instances | type == "object"'));
   assert.doesNotMatch(releaseWorkflow, /(?:\\.result)?\\.script_deleted == false/);
 });
+
+
+test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
+  const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
+  const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const reserveBlock = releaseWorkflow.slice(reserve, authorised);
+  const postActivationBlock = releaseWorkflow.slice(postActivation, rollback);
+
+  assert.match(reserveBlock, /RUSTY_WORKFLOW_ACTIVATED_AT:\\s*""/);
+  assert.match(postActivationBlock, /RUSTY_WORKFLOW_ACTIVATED_AT:\\s*\\$\\{\\{\\s*steps\\.promote_candidate\\.outputs\\.promoted_at\\s*\\}\\}/);
+});

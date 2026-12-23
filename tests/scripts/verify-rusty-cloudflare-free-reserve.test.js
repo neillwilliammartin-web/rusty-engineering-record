@@ -1275,6 +1275,7 @@ test('post-activation Free reserve report explicitly proves the Rusty Workflow r
     activeWorkflowCount: 1
   }, '2026-12-23T03:00:00.000Z');
   assert.equal(result.workflowResourceVerified, true);
+  assert.equal(result.workflowActivationPhase, 'post-activation');
   assert.equal(result.activeWorkflowCount, 1);
 });
 
