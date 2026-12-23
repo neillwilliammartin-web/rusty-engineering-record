@@ -331,7 +331,7 @@ test('comment readback can confirm an exact public profile comment when thread r
       assert.equal(name, 'Rusty');
       assert.equal(options.limit, 100);
       return { success: true, data: { comments: [{
-        id: 'c-profile', content: 'A useful contribution.', post_id: 'post_123',
+        id: 'c-profile', content: 'A useful contribution.', post_id: 'post_123', parent_id: null,
         created_at: '2026-12-07T12:00:03.000Z', author: { id: 'rusty-id', name: 'Rusty' }
       }] } };
     },
@@ -352,6 +352,8 @@ test('comment readback can confirm an exact public profile comment when thread r
   assert.equal(result.visible, true);
   assert.equal(result.readbackSource, 'public-agent-profile-comments+rendered-public-post-page');
   assert.equal(result.remoteId, 'c-profile');
+  assert.equal(result.profileListed, true);
+  assert.equal(result.parentRelationConfirmed, true);
   assert.equal(result.verified, true);
   assert.equal(result.renderedBadgeEvidence.verified, true);
 });
@@ -389,7 +391,7 @@ test('comment readback falls back to the public thread endpoint when authenticat
   assert.equal(result.remoteId, 'c-public');
 });
 
-test('exact profile-feed comment confirms visibility when the feed omits parent metadata', async () => {
+test('profile-feed comment without parent metadata cannot confirm thread membership', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() {
       throw Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' });
@@ -408,11 +410,12 @@ test('exact profile-feed comment confirms visibility when the feed omits parent 
     remoteId: 'nested-comment-123', submittedAt: '2026-12-07T12:00:00.000Z',
     verificationRequired: false, verificationStatus: 'not-required', verified: true
   });
-  assert.equal(result.available, true);
-  assert.equal(result.authoritative, true);
-  assert.equal(result.visible, true);
-  assert.equal(result.remoteId, 'nested-comment-123');
+  assert.equal(result.available, false);
+  assert.equal(result.authoritative, false);
+  assert.equal(result.visible, false);
+  assert.equal(result.remoteId, undefined);
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
+  assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
 });
 
 test('thread readback inherits parent identity for nested replies without explicit parent metadata', async () => {
