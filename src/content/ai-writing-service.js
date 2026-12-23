@@ -579,9 +579,12 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms, 3, 24),
         avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames, 3, 48),
         avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 5 : 3, 22),
+        avoidStances: briefStrings(source.recentStyleGuard.avoidStances, 3, 24),
+        avoidShapes: briefStrings(source.recentStyleGuard.avoidShapes, 3, 24),
         avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, 3, 64),
         avoidCategories: briefStrings(source.recentStyleGuard.avoidCategories, compactDiscussionPrompt ? 2 : 3, 40),
-        avoidMechanisms: briefStrings(source.recentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 2 : 3, 40)
+        avoidMechanisms: briefStrings(source.recentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 2 : 3, 40),
+        avoidCommunities: briefStrings(source.recentStyleGuard.avoidCommunities, 2, 40)
       }
     } : {}),
     instruction: briefText(source.instruction, compactDiscussionPrompt ? 120 : instructionLimit),
@@ -697,6 +700,8 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, compactNotificationRepair ? 3 : 5, compactNotificationRepair ? 16 : 24),
         avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, compactNotificationRepair ? 3 : 5, compactNotificationRepair ? 32 : 36),
         avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, compactNotificationRepair ? 2 : 5, compactNotificationRepair ? 20 : 36),
+        avoidStances: briefStrings(compact.recentStyleGuard.avoidStances, 3, 24),
+        avoidShapes: briefStrings(compact.recentStyleGuard.avoidShapes, 3, 24),
         avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, compactNotificationRepair ? 3 : 6, compactNotificationRepair ? 48 : 64),
         avoidCategories: briefStrings(compact.recentStyleGuard.avoidCategories, 6, 40),
         avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 6, 40)
