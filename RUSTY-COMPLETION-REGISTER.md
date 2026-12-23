@@ -1,6 +1,6 @@
-## 23 December 2026, 19:25 UTC — v350 released; operational validation pending
+## 23 December 2026, 19:38 UTC — v350 released; operational validation pending
 
-- PR #1073 was the sole consolidated code candidate and merged as a3c13bf03a76791111e773cc609184d0d8923138. PR #1079 merged the v350 handover (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`) and PR #1083 completed the final paperwork correction (`300184f743de6a7a740377edaadb48deba30529d`). No open PRs or code candidates remain.
+- PR #1073 was the sole consolidated runtime candidate and is deployed. PR #1075 changed release-branch documentation only; PR #1079 added the current handover and operator-record reconciliation; PR #1083 corrected PR-state references. No runtime/code candidate is open.
 - Controlled release run #51417475421 completed successfully. Final Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic at 19:25:18 UTC.
 - Cron readback unchanged: 15,45 * * * * UTC. Exact bundle hash, bindings and Workflow-resource verification passed. No production D1 migration/write.
 - v350 contains the stale-reservation scope repair, GET-only recovery regression, D1 CPU-profile path coverage, and the release-lifecycle change. No separate post-release observer job is created.
