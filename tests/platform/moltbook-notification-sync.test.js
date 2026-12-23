@@ -4620,7 +4620,7 @@ test('failed comment reads persist a retry marker and preserve the existing comm
   assert.equal(saved.readFailed, true);
 });
 
-test('failed comment reads reload saved public notifications from D1 and retain a full-thread retry marker', async () => {
+test('failed comment reads reload only selected recoverable public notifications from D1 and retain a full-thread retry marker', async () => {
   const repository = makeRepository();
   await persistNotificationCommentWorkUnit({
     repository,
@@ -4639,7 +4639,46 @@ test('failed comment reads reload saved public notifications from D1 and retain 
   repository.listPendingNotificationsWithJobs = async limit => {
     pendingReads += 1;
     assert.equal(limit, 500);
-    return listPendingNotificationsWithJobs(limit);
+    const [valid] = await listPendingNotificationsWithJobs(limit);
+    return [
+      {
+        ...valid,
+        id: 'completed-notification',
+        commentId: 'completed-public-comment',
+        content: 'This reply job has already completed',
+        receivedAt: '2026-12-21T22:39:00.000Z',
+        replyJobId: 'reply-job-completed',
+        linkedReplyJob: { id: 'reply-job-completed', state: 'completed' }
+      },
+      valid,
+      {
+        ...valid,
+        id: 'private-notification',
+        commentId: 'private-message-comment',
+        source: 'moltbook-private-message',
+        content: 'Private messages must never enter public comment recovery'
+      },
+      {
+        ...valid,
+        id: 'expired-notification',
+        commentId: 'expired-public-comment',
+        receivedAt: '2026-01-01T00:00:00.000Z',
+        content: 'This notification is expired'
+      },
+      {
+        ...valid,
+        id: 'wrong-post-notification',
+        commentId: 'wrong-post-comment',
+        postId: 'another-post',
+        content: 'This notification belongs to another post'
+      },
+      {
+        ...valid,
+        id: 'unselected-notification',
+        commentId: 'unselected-public-comment',
+        content: 'This pending notification was not in the compact queue selection'
+      }
+    ];
   };
   const result = await processNotificationCommentWorkUnit({
     readClient: {
@@ -4652,13 +4691,20 @@ test('failed comment reads reload saved public notifications from D1 and retain 
     limit: 50,
     pendingNotifications: null,
     checkedAt: '2026-12-21T22:45:01.000Z',
-    postNotifiedCommentIds: ['saved-public-comment'],
+    postNotifiedCommentIds: [
+      'completed-public-comment',
+      'saved-public-comment',
+      'private-message-comment',
+      'expired-public-comment',
+      'wrong-post-comment'
+    ],
     homeReportedCount: 1,
     agentName: 'rustybollocks'
   });
   assert.equal(pendingReads, 1);
   assert.equal(result.status, 'processed');
   assert.equal(result.processed.commentId, 'saved-public-comment');
+  assert.notEqual(result.processed.commentId, 'completed-public-comment');
   assert.equal(result.checkpoint.readFailed, true);
   assert.equal(result.checkpoint.retry, true);
   assert.deepEqual(result.checkpoint.processedCommentIds, ['saved-public-comment']);
