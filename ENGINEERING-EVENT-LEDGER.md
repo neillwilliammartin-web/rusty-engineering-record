@@ -141,3 +141,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Five Markdown files reconciled; docs only. No runtime source, workflow, D1, secrets, bindings, Cron or production resource changed.
 - PR #1101 closed unmerged due base-branch conflicts; PR #1102 closed unmerged as superseded by #1103. Open PR list read back empty at `21:07:58Z`.
 - Record time `21:08:03Z`.
+
+### 2026-12-23T21:10:20Z — documentation correction PR #1106 merged
+- PR [#1106](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1106), `docs: correct v354 controlled release step count`, merged to `main` at `2026-12-23T21:10:20Z`.
+- Exact PR head `27ddb23213cfc9fcb714f9d9f2ecf2aad26f5050`; merge commit `9ff92bafba1eb1f86eb571327452b1621d5717c6`.
+- Files corrected: `README.md`, `CURRENT-HANDOVER-2026-12-23-1925.md`, `RUSTY-COMPLETION-REGISTER.md`.
+- Verified from release run #51437413495: `validate-and-deploy` steps 1–33 all SUCCESS; step 34 failure-recording branch SKIPPED; post-job cleanup steps 67–69 all SUCCESS. Offline CPU-profile job SUCCESS. The previous “36 controlled deployment steps passed” wording was inaccurate and is superseded.
+- Documentation-only. No runtime source, Worker, D1, secret, binding, Cron, model, quota or public-action setting changed.
+- Main branch after merge: `9ff92bafba1eb1f86eb571327452b1621d5717c6`; open PR list empty at the recorded checkpoint.
+- `event_at`: `2026-12-23T21:10:20Z`; `recorded_at`: `2026-12-23T21:10:40Z`.
+
