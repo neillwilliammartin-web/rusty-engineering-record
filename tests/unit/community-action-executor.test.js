@@ -563,6 +563,13 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   });
   ports.storage.getPublicOutcome = async actionId =>
     [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
+  ports.storage.listPublicActionStatesForJobs = async jobIds => Promise.all(
+    jobIds.map(async jobId => ({
+      jobId,
+      intent: await ports.storage.getPublicActionIntent(jobId),
+      outcome: await ports.storage.getPublicOutcome(jobId)
+    }))
+  );
 
   const result = await runHeartbeat({
     runId: 'accepted-action-readback-recovery',
