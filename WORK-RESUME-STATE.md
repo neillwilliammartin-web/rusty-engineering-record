@@ -1,9 +1,9 @@
-# Resume state — 23 December 2026, 19:25 UTC
+# Resume state — 23 December 2026, 19:34 UTC
 
 Resume from the exact live position below; do not repeat completed work.
 
 1. Production is Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Cron 15,45 * * * * UTC. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Release run #51417475421 completed successfully and recorded RELEASED. Operational validation remains PENDING.
-2. PR #1073 merged; PR #1079 is the only open PR and is documentation-only; no runtime/code candidate is open. The single-candidate rule is active: one candidate only, no parallel fix PRs/branches. Add all related fixes to the single candidate; do not scatter work.
+2. PR #1073 is the sole consolidated code release and is merged. PR #1079 is merged as documentation-only commit 480e5503bcda578d69f0bc8c9ad3060cbe9386ab. Repository audit at 19:34 UTC found no open PRs; no runtime/code candidate is open. The single-candidate rule is active: one candidate only, no parallel fix PRs/branches. Add all related fixes to the single candidate; do not scatter work.
 3. Release policy: deploy independently ready safe fixes promptly after exact-SHA pre-deployment gates. Do not wait for a previous heartbeat/CPU result. RELEASED is confirmed by exact final version at 100% traffic and unchanged Cron; operational validation is separate. No separate observer job/service. Serialize actual promotions only.
 4. The old v348 monitor run #51411362580 remains in its historical workflow; it did not block v350 and is read-only.
 5. The 19:15 Profile A heartbeat was pre-v350 on v348. It completed-with-holds; the old 13:15 lease cleared through read-only recovery, no resubmission, zero public writes, three replies pending, notification cursor held. Scheduled CPU was a single 10 ms sample; Workflow CPU was 372 ms aggregate, not p95/per-step evidence.
