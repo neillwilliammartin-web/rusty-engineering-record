@@ -367,10 +367,6 @@ async function runResearchWorkflowWork({
       runtimeFactory
     });
     workflowEnvelope = postQueueOutcome.envelope;
-    const postQueueHasPendingWork = ['more-pending', 'deferred', 'held', 'step-ceiling', 'failed']
-      .includes(postQueueOutcome.status) ||
-      postQueueOutcome.hasMore === true ||
-      (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
     if (workflowEnvelope.workUnit !== null) {
       deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? 'notification-post-work-pending');
     }
@@ -1032,8 +1028,8 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
   const postCountUnavailable = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate] === 'unavailable';
   const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDate] ?? 0);
   const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
-  const shared = workflowActivityCounter(resources.commentReplyAttempts, 55);
-  const joined = workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
+  const shared = workflowActivityCounter(resources.commentReplyAttempts, 50);
+  const joined = workflowActivityCounter(joinedDiscussionSnapshot, 50, { settledIsVisible: true });
   let combinedCommentReplies = null;
   if (shared && joined) {
     const committed = shared.committed + joined.committed;
@@ -1053,9 +1049,9 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
         used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0,
         limit: 5
       },
-    communityComments: workflowActivityCounter(resources.ordinaryComments, 55),
-    joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
-    notificationReplies: workflowActivityCounter(resources.notificationReplies, 15),
+    communityComments: workflowActivityCounter(resources.ordinaryComments, 50),
+    joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 50, { settledIsVisible: true }),
+    notificationReplies: workflowActivityCounter(resources.notificationReplies, 50),
     combinedCommentReplies
   };
 }
@@ -1110,7 +1106,7 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
   const candidateLaneAt = Date.parse(candidateLane?.at ?? '');
   const persistedLaneAt = Date.parse(persistedLane?.at ?? '');
   if (candidateLane && ['notification', 'discussion'].includes(candidateLane.lane) &&
-      typeof candidateLane.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(candidateLane.dayUtc) &&
+      typeof candidateLane.dayUtc === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(candidateLane.dayUtc) &&
       Number.isFinite(candidateLaneAt) &&
       (!Number.isFinite(persistedLaneAt) || candidateLaneAt >= persistedLaneAt)) {
     merged.lastCommentLane = {
