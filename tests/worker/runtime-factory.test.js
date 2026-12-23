@@ -2122,19 +2122,33 @@ test('profile-specific Worker lanes plus PostHog telemetry fit the Cloudflare Fr
   const plan = WORKER_SUBREQUEST_BUDGET_PLAN;
   const profileAResearch = plan.researchOptional + plan.researchDiscoveryProfileA + plan.researchThreadReads;
   const profileBResearch = plan.researchOptionalProfileB + plan.researchDiscovery + plan.researchThreadReads;
-  const reserved = plan.coreReads + plan.notifications + plan.researchProfileMax +
-    plan.publicActions + plan.authoritativeReadback + plan.readbackRecovery;
+  const shared = plan.notifications + plan.publicActions + plan.authoritativeReadback + plan.readbackRecovery;
+  const profileAReserved = plan.coreReads + shared + profileAResearch;
+  const profileBReserved = plan.coreReadsProfileB + shared + profileBResearch;
   assert.equal(profileAResearch, 11);
-  assert.equal(profileBResearch, 11);
-  assert.equal(reserved, 49);
+  assert.equal(profileBResearch, 12);
+  assert.equal(plan.researchProfileMax, 12);
+  assert.equal(profileAReserved, 49);
+  assert.equal(profileBReserved, 49);
   assert.equal(plan.telemetrySubrequests, 1);
   assert.equal(reserved + plan.telemetrySubrequests, plan.cloudflareFreeLimit);
   assert.equal(plan.headroom, 0);
   assert.equal(plan.researchOptional, 4);
   assert.equal(plan.researchOptionalProfileB, 1);
+  assert.equal(plan.coreReads, 5);
+  assert.equal(plan.coreReadsProfileB, 4);
   assert.equal(plan.researchDiscoveryProfileA, 4);
-  assert.equal(plan.researchDiscovery, 7);
+  assert.equal(plan.researchDiscovery, 8);
   assert.equal(plan.researchThreadReads, 3);
+});
+
+test('Profile B runtime snapshot matches the rebalanced lanes without exceeding the Free ceiling', () => {
+  const runtime = createTestRuntime(env(), { workProfile: 'b' });
+  const lanes = runtime.getSubrequestBudgetSnapshot().lanes;
+  assert.equal(lanes['core-reads'].limit, 4);
+  assert.equal(lanes['research-discovery'].limit, 8);
+  assert.equal(lanes['research-optional'].limit, 1);
+  assert.equal(Object.values(lanes).reduce((sum, lane) => sum + lane.limit, 0), 49);
 });
 
 test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
@@ -2160,7 +2174,7 @@ test('external subrequest budget refuses work before Cloudflare hard failure', a
 });
 
 
-test('Profile B reserves seven discovery sources and three fresh-thread reads while optional work stays separate', async () => {
+test('Profile B reserves seven discovery sources plus one retry slot and three fresh-thread reads', async () => {
   const sent = [];
   const pools = createResearchSubrequestBudgetPools(async url => {
     sent.push(url);
@@ -2172,7 +2186,7 @@ test('Profile B reserves seven discovery sources and three fresh-thread reads wh
     assert.equal(error.budgetName, 'research-optional');
     return true;
   });
-  for (let index = 0; index < 7; index += 1) await pools.discoveryFetch('https://example.com/discovery-' + index);
+  for (let index = 0; index < 8; index += 1) await pools.discoveryFetch('https://example.com/discovery-' + index);
   await assert.rejects(pools.discoveryFetch('https://example.com/discovery-overflow'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
     assert.equal(error.budgetName, 'research-discovery');
@@ -2184,9 +2198,9 @@ test('Profile B reserves seven discovery sources and three fresh-thread reads wh
     assert.equal(error.budgetName, 'research-thread-reads');
     return true;
   });
-  assert.equal(sent.length, 11);
+  assert.equal(sent.length, 12);
   assert.deepEqual(pools.optionalFetch.getBudgetSnapshot(), { name: 'research-optional', limit: 1, used: 1, remaining: 0 });
-  assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), { name: 'research-discovery', limit: 7, used: 7, remaining: 0 });
+  assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), { name: 'research-discovery', limit: 8, used: 8, remaining: 0 });
   assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), { name: 'research-thread-reads', limit: 3, used: 3, remaining: 0 });
   const profileA = createResearchSubrequestBudgetPools(async () => ({ ok: true }), { workProfile: 'a' });
   assert.equal(profileA.optionalFetch.getBudgetSnapshot().limit, 4);
@@ -2443,7 +2457,7 @@ test('subrequest budget counters restore across Workflow step runtime recreation
       'research-thread-reads': {
         name: 'research-thread-reads', limit: 3, used: 0, remaining: 3
       },
-      'core-reads': { name: 'core-reads', limit: 5, used: 0, remaining: 5 },
+      'core-reads': { name: 'core-reads', limit: 4, used: 0, remaining: 4 },
       notifications: { name: 'notifications', limit: 10, used: 0, remaining: 10 },
       'public-actions': { name: 'public-actions', limit: 8, used: 0, remaining: 8 },
       'authoritative-readback': { name: 'authoritative-readback', limit: 7, used: 0, remaining: 7 },
@@ -2457,15 +2471,15 @@ test('subrequest budget counters restore across Workflow step runtime recreation
   }, { workProfile: 'b', budgetSnapshot: snapshot });
 
   assert.equal(second.discoveryFetch.getBudgetSnapshot().used, 2);
-  assert.equal(second.discoveryFetch.getBudgetSnapshot().remaining, 5);
+  assert.equal(second.discoveryFetch.getBudgetSnapshot().remaining, 6);
   assert.equal(second.optionalFetch.getBudgetSnapshot().used, 1);
-  for (let index = 0; index < 5; index += 1) {
+  for (let index = 0; index < 6; index += 1) {
     await second.discoveryFetch('https://example.com/discovery-resume-' + index);
   }
   await assert.rejects(second.discoveryFetch('https://example.com/discovery-over-budget'), error => {
     assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
     assert.equal(error.notSent, true);
-    assert.equal(error.budgetUsed, 7);
+    assert.equal(error.budgetUsed, 8);
     return true;
   });
   await assert.rejects(second.optionalFetch('https://example.com/optional-over-budget'), error => {
@@ -2474,7 +2488,7 @@ test('subrequest budget counters restore across Workflow step runtime recreation
     return true;
   });
   assert.equal(firstStepCalls.length, 3);
-  assert.equal(secondStepCalls.length, 5);
+  assert.equal(secondStepCalls.length, 6);
 });
 
 test('subrequest budget restoration rejects mismatched profiles, limits and malformed counters instead of granting fresh allowance', async () => {
@@ -2484,7 +2498,7 @@ test('subrequest budget restoration rejects mismatched profiles, limits and malf
     workProfile: 'b',
     lanes: {
       'research-optional': { name: 'research-optional', limit: 1, used: 0 },
-      'research-discovery': { name: 'research-discovery', limit: 7, used: 2 },
+      'research-discovery': { name: 'research-discovery', limit: 8, used: 2 },
       'research-thread-reads': { name: 'research-thread-reads', limit: 3, used: 0 }
     }
   };
@@ -2497,7 +2511,7 @@ test('subrequest budget restoration rejects mismatched profiles, limits and malf
   }), /missing or incompatible/u);
   assert.throws(() => createResearchSubrequestBudgetPools(fetchImpl, {
     workProfile: 'b',
-    budgetSnapshot: { ...valid, lanes: { ...valid.lanes, 'research-discovery': { name: 'research-discovery', limit: 7, used: 8 } } }
+    budgetSnapshot: { ...valid, lanes: { ...valid.lanes, 'research-discovery': { name: 'research-discovery', limit: 8, used: 9 } } }
   }), /missing or incompatible/u);
   assert.throws(() => createSubrequestBudgetFetch(fetchImpl, {
     limit: 3, name: 'invalid-seed', initialUsed: 4

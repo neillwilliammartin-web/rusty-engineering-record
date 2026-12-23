@@ -133,23 +133,24 @@ function makeSubrequestBudgetSnapshot(workProfile, scopeId, lanes) {
 }
 
 // Cloudflare Workers Free permits 50 external subrequests per invocation.
-// Each scheduled profile has a maximum 11-request research allocation:
-// Profile A = 4 optional + 4 discovery + 3 fresh-thread reads;
-// Profile B = 1 optional + 7 discovery + 3 fresh-thread reads.
-// The profile-specific lanes are mutually exclusive in one scheduled wake,
-// leaving 49 budgeted work requests plus one no-retry PostHog summary request (50 total).
+// Profile A research uses 4 optional + 4 discovery + 3 thread reads = 11.
+// Profile B uses 1 optional + 8 discovery + 3 thread reads = 12; the eighth
+// discovery request is retry headroom for its seven protected source descriptors.
+// Profile B reallocates one observed-unused core-read slot (5 -> 4), so both
+// profiles retain 49 budgeted work requests plus one no-retry PostHog request.
 export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   cloudflareFreeLimit: 50,
   headroom: 0,
   telemetrySubrequests: 1,
   coreReads: 5,
+  coreReadsProfileB: 4,
   notifications: 10,
   researchOptional: 4,
   researchOptionalProfileB: 1,
-  researchDiscovery: 7,
+  researchDiscovery: 8,
   researchDiscoveryProfileA: 4,
   researchThreadReads: 3,
-  researchProfileMax: 11,
+  researchProfileMax: 12,
   publicActions: 8,
   authoritativeReadback: 7,
   readbackRecovery: 8
@@ -350,13 +351,14 @@ export function createRustyWorkerRuntime(env, {
         throw new Error('outbound-network-disabled-by-isolated-test-config');
       }
     : fetchImpl;
-  // The maximum per-profile research allocation is 11, so the full plan
-  // remains at 49 budgeted work requests; the single PostHog summary request uses
-  // the reserved 50th slot, leaving no spare subrequest headroom. Four recovery
-  // requests complete one held action's two-endpoint/two-host readback.
+  // Profile B moves one observed-unused core-read slot to protected discovery;
+  // Profile A and Profile B both remain within 49 work requests plus one telemetry slot.
+  const coreReadLimit = workProfile === 'b'
+    ? WORKER_SUBREQUEST_BUDGET_PLAN.coreReadsProfileB
+    : WORKER_SUBREQUEST_BUDGET_PLAN.coreReads;
   const coreReadFetch = createSubrequestBudgetFetch(runtimeFetch, {
-    limit: WORKER_SUBREQUEST_BUDGET_PLAN.coreReads, name: 'core-reads',
-    initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'core-reads', WORKER_SUBREQUEST_BUDGET_PLAN.coreReads)
+    limit: coreReadLimit, name: 'core-reads',
+    initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'core-reads', coreReadLimit)
   });
   const notificationFetch = createSubrequestBudgetFetch(runtimeFetch, {
     limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications',
@@ -410,8 +412,8 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchDiscoveryFetch,
-    // Profile B's seven-source discovery pool is protected from optional work.
-    // Earlier conversation/follow/RSS work cannot consume these requests.
+    // Profile B's seven-source discovery pool includes one transient-retry slot.
+    // Earlier conversation/follow/RSS work cannot consume these protected requests.
     connectionRetries: 0
   });
   const readbackClient = createMoltbookReadClient({
