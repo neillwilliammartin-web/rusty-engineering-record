@@ -1,7 +1,7 @@
 import { createScheduledHandler } from './scheduled-handler.js';
 import { createPostHogHeartbeatReporter, withPostHogHeartbeatReporting } from './posthog-telemetry.js';
 import { getD1DailyResource } from '../persistence/d1-resource-errors.js';
-import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ResourceLock } from '../application/operation-mode.js';
+import { D1_DAILY_ROW_READ_RESOURCE, D1_DAILY_ROW_WRITE_RESOURCE, isAccountWideD1ReadLock } from '../application/operation-mode.js';
 
 export async function createReleaseRuntime(env, { runtimeFactory, workProfile = 'all' } = {}) {
   const factory = runtimeFactory ??
@@ -17,7 +17,7 @@ function nextUtcMidnight(nowMs) {
 }
 
 function activeDailyAllowanceLock(state, nowMs) {
-  if (state?.stopReason !== 'allowance-exhausted' || !isAccountWideD1ResourceLock(state.resource)) return null;
+  if (state?.stopReason !== 'allowance-exhausted' || !isAccountWideD1ReadLock(state.resource)) return null;
   const resetMs = Date.parse(state.offUntil ?? '');
   const stoppedAtMs = [state.stoppedAt, state.pausedAt]
     .map(value => Date.parse(value ?? ''))
@@ -48,8 +48,27 @@ function activeDailyAllowanceLock(state, nowMs) {
 }
 
 function d1DailyLimitPreflight(nowMs, resource) {
-  const resetAt = nextUtcMidnight(nowMs);
   const rowWrite = resource === D1_DAILY_ROW_WRITE_RESOURCE;
+  if (rowWrite) {
+    return {
+      skip: true,
+      result: {
+        ran: false,
+        action: 'stop-current-wake',
+        operationMode: 'online',
+        heartbeatStatus: 'failed',
+        publicWrites: 0,
+        reason: 'Cloudflare D1 daily row-write allowance exhausted during operation-mode preflight',
+        errorCode: 'RST-RES-004',
+        errorDescription: "Rusty has used all of today's free database saves. This wake has stopped; Rusty remains online.",
+        errorCategory: 'resource',
+        severity: 'warning',
+        retryable: false,
+        resource
+      }
+    };
+  }
+  const resetAt = nextUtcMidnight(nowMs);
   return {
     skip: true,
     result: {
@@ -58,18 +77,14 @@ function d1DailyLimitPreflight(nowMs, resource) {
       operationMode: 'offline',
       heartbeatStatus: 'allowance-exhausted',
       publicWrites: 0,
-      reason: rowWrite
-        ? 'Cloudflare D1 daily row-write allowance exhausted'
-        : 'Cloudflare D1 daily row-read allowance exhausted',
-      errorCode: rowWrite ? 'RST-RES-004' : 'RST-RES-001',
-      errorDescription: rowWrite
-        ? "Rusty has used all of today's free database saves. He will come back after midnight."
-        : "Rusty has used all of today's free database reads. He will come back after midnight.",
+      reason: 'Cloudflare D1 daily row-read allowance exhausted',
+      errorCode: 'RST-RES-001',
+      errorDescription: "Rusty has used all of today's free database reads. He will come back after midnight.",
       errorCategory: 'resource',
       severity: 'warning',
       retryable: false,
       offUntil: resetAt,
-      resourceLock: { resource, resetAt }
+      resourceLock: { resource: D1_DAILY_ROW_READ_RESOURCE, resetAt }
     }
   };
 }
