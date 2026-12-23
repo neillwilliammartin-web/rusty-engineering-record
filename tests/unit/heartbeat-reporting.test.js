@@ -2573,3 +2573,31 @@ test('heartbeat report update time is distinct from its stable logical event tim
   assert.equal(savedReport.updatedAt, reportAt);
   assert.equal(savedReport.finishedAt, reportAt);
 });
+
+
+test('planned comment pacing is reported as not verified rather than a failure', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-comment-pacing',
+    startedAt: '2026-12-23T12:00:00.000Z',
+    updatedAt: '2026-12-23T12:01:00.000Z',
+    status: 'completed-with-holds',
+    dailyActivity: {
+      originalPosts: { used: 2, limit: 5 },
+      communityComments: { used: 10, limit: 50 },
+      joinedDiscussionComments: { used: 15, limit: 50 },
+      notificationReplies: { used: 10, limit: 50 },
+      combinedCommentReplies: { used: 35, limit: 50 }
+    },
+    events: [createHeartbeatEvent({
+      id: 'hb-comment-pacing:deferred',
+      heartbeatId: 'hb-comment-pacing',
+      at: '2026-12-23T12:00:30.000Z',
+      type: 'worker-step-finished',
+      description: 'Comment work was paced until the next available daily allowance slot.',
+      details: { status: 'deferred', reason: 'comment-daily-pacing' }
+    })]
+  });
+  assert.equal(report.outcome, 'NOT VERIFIED');
+  assert.match(report.plainEnglish, /deliberately paced across the shared daily allowance/u);
+  assert.doesNotMatch(report.plainEnglish, /Result: FAIL/u);
+});
