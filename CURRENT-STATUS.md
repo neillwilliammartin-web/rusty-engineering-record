@@ -15,8 +15,6 @@ The dated snapshots below are historical audit evidence; this top block is autho
 
 ---
 
----
-
 # Current production status — 23 December 2026, 20:55 UTC
 
 **Deployment: RELEASED. Operational acceptance: PENDING.**
