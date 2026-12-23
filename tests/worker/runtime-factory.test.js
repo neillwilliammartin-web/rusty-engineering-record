@@ -2384,6 +2384,43 @@ test('joined conversation reads split the full post and comments across their ex
 });
 
 
+test('Profile B joined conversations reuse saved post metadata and spend only one protected thread request', async () => {
+  let capturedSources = null;
+  const requests = [];
+  const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+    workProfile: 'b',
+    fetchImpl: async input => {
+      const url = typeof input === 'string' ? input : input.url;
+      requests.push(new URL(url).pathname);
+      return new Response(JSON.stringify({
+        success: true,
+        data: { comments: [] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+    researchCycle: async ({ sources }) => {
+      capturedSources = sources;
+      return { status: 'completed', warnings: [] };
+    }
+  });
+
+  await runtime.ports.research.runCycle({
+    now: '2026-12-23T16:45:00.000Z',
+    workProfile: 'b'
+  });
+
+  assert.ok(capturedSources);
+  const snapshot = await capturedSources.getDiscussionThread('saved-thread', {
+    post: { id: 'saved-thread', title: 'Persisted joined conversation' }
+  });
+  assert.equal(snapshot.available, true);
+  assert.equal(snapshot.post.title, 'Persisted joined conversation');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 0,
+    'saved joined-conversation metadata must not spend the already-limited optional pool');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
+    'only the live comments request uses the protected thread-read pool');
+  assert.deepEqual(requests, ['/api/v1/posts/saved-thread/comments']);
+});
+
 test('subrequest budget counters restore across Workflow step runtime recreation without resetting lane allowance', async () => {
   const firstStepCalls = [];
   const first = createResearchSubrequestBudgetPools(async url => {
