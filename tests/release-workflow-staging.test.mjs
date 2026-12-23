@@ -261,6 +261,9 @@ test('rollback terminates only non-terminal natural candidate Workflow instances
   assert.match(rollbackBlock, /--data '\{"status":"terminate","rollback":true\}'/);
   assert.match(rollbackBlock, /status == "rollingBack"/);
   assert.match(rollbackBlock, /All non-terminal natural Workflow instances created after the candidate promotion \(or its pre-deploy attempt cutoff\) were terminated/);
+  assert.match(rollbackBlock, /Could not read the current deployment allocation/);
+  assert.match(rollbackBlock, /active_stage=1/);
+  assert.match(rollbackBlock, /PROMOTED_AT.*CANDIDATE_PROMOTION_STARTED_AT/s);
   assert.match(rollbackBlock, /rollback_command_succeeded=false/);
   assert.match(rollbackBlock, /for attempt in \$\(seq 1 3\)/);
   assert.ok(restoreIndex >= 0 && restoreIndex < terminateIndex);
