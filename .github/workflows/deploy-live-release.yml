@@ -720,6 +720,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
+          candidate_promotion_started_at="$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)"
+          echo "candidate_promotion_started_at=$candidate_promotion_started_at" >> "$GITHUB_OUTPUT"
           npx wrangler versions deploy "${CANDIDATE_VERSION_ID}@100%" \
             --name rusty-moltbook-live \
             --yes \
@@ -915,7 +917,7 @@ jobs:
           PREVIOUS_VERSION_ID: ${{ steps.previous_version.outputs.version_id }}
           STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
           PROMOTED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}
-          STAGE_PROMOTION_STARTED_AT: ${{ steps.promote_stage.outputs.stage_promotion_started_at }}
+          CANDIDATE_PROMOTION_STARTED_AT: ${{ steps.promote_candidate.outputs.candidate_promotion_started_at }}
           CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
           WORKFLOW_PREEXISTING: ${{ steps.workflow_preflight.outputs.preexisting }}
           CREATED_WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
@@ -966,10 +968,10 @@ jobs:
           if [[ "$active_candidate" != "0" ]]; then
             candidate_instance_cutoff_at="$PROMOTED_AT"
             if [[ -z "$candidate_instance_cutoff_at" ]]; then
-              candidate_instance_cutoff_at="$STAGE_PROMOTION_STARTED_AT"
+              candidate_instance_cutoff_at="$CANDIDATE_PROMOTION_STARTED_AT"
             fi
             [[ -n "$candidate_instance_cutoff_at" ]] || {
-              echo "::error::Neither the candidate nor staging promotion timestamp is available; candidate Workflow instances cannot be identified safely."
+              echo "::error::Neither the candidate promotion result nor its pre-deploy attempt timestamp is available; candidate Workflow instances cannot be identified safely."
               exit 1
             }
             candidate_promotion_epoch_ms="$(date -u -d "$candidate_instance_cutoff_at" +%s%3N)"
