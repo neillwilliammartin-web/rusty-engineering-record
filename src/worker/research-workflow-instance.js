@@ -760,9 +760,10 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
     );
   const confirmed = visible && (!badgeRequired || renderedBadgeVerified);
   const attempted = evidence.attempted === true;
-  const type = !attempted ? 'public-action-readback-updated'
-    : confirmed ? 'public-action-confirmed'
-      : visible ? 'public-action-held'
+  const type = confirmed
+    ? attempted ? 'public-action-confirmed' : 'public-action-readback-updated'
+    : visible ? 'public-action-held'
+      : !attempted ? 'public-action-readback-updated'
         : ['not-visible', 'readback-pending', 'readback-unresolved', 'unavailable',
             'evidence-unavailable', 'readback-recovery-lease-unavailable']
           .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';
