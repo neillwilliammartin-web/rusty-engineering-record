@@ -64,7 +64,7 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
   // Profile B's protected discovery scan must not be delayed by even a due
   // conversation lookup. Defer that D1 read until the next selection cycle.
   let conversations = [];
-  if (envelope.workProfile !== 'a' && !(envelope.workProfile === 'b' && discoveryDue)) {
+  if (!(envelope.workProfile === 'b' && discoveryDue)) {
     if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
       const conversation = await repository.getNextJoinedConversationWorkUnit({
         now,
@@ -139,10 +139,17 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     }
   }
 
-  // Defer D1 community-history and candidate reads while a due conversation
-  // or protected discovery scan has priority. The refreshed projection loads
-  // rotation context immediately before candidate selection.
-  if (!conversation && !discoveryDue) {
+  const completedWorkUnitKeys = new Set(envelope.completedWorkUnitKeys ?? []);
+  const discoveryFinalizationKey = `discussion-discovery:discussion-discovery:${discoveryScanId}`;
+  const discoverySourcesPending = discoverySources.some(source =>
+    !completedWorkUnitKeys.has(`discussion-source:${discoveryScanId}:${source.sourceId}`));
+  const discoveryStillPending = discoveryDue && (
+    discoverySourcesPending || !completedWorkUnitKeys.has(discoveryFinalizationKey)
+  );
+
+  // Profile B defers candidate and community-history reads only while a
+  // protected discovery source/finalization unit is still outstanding.
+  if (!conversation && (envelope.workProfile !== 'b' || !discoveryStillPending)) {
     if (envelope.workProfile === 'b' && typeof repository.listRecentPublicComments === 'function') {
       try {
         const recentComments = await repository.listRecentPublicComments(10);
