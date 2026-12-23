@@ -126,8 +126,17 @@ export function selectNextResearchWorkUnit({
   const firstConversation = eligibleConversations.find(item =>
     !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
 
-  // Profile B's protected seven-source discovery scan is first, not a
-  // best-effort tail task after notifications or a backlog of saved candidates.
+  // Keep an already-due joined conversation responsive, but cap it at one
+  // ahead of Profile B's protected discovery scan so a conversation backlog
+  // cannot starve the seven-source discovery and three fresh-thread reads.
+  const completedConversationCount = [...completed].filter(key => key.startsWith('conversation:')).length;
+  if (workProfile === 'b' && firstConversation &&
+      (discoveryDue !== true || completedConversationCount === 0)) {
+    return Object.freeze({ kind: 'conversation', recordId: firstConversation.id });
+  }
+
+  // Profile B's protected seven-source discovery scan runs before fresh
+  // discussion candidates and before the bounded notification lane.
   if (workProfile === 'b' && discoveryDue === true) {
     const discoveryUnit = selectDiscoveryWorkUnit({
       heartbeatId, discoveryDue, discoverySources, discoveryScanId, completed
