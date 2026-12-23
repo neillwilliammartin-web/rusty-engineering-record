@@ -928,7 +928,7 @@ jobs:
             "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
             "$since" "$until"
           node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Post-activation account-wide Free reserve passed on genuine natural Workflow instances. Cron launcher CPU p95/max, Workflow failure outcomes, and complete unsampled STEP_SUCCESS CPU evidence for every step are mandatory; the reserve script fails closed if per-step evidence is missing, incomplete, sampled, p95 is not below 5 ms, or max is not below 10 ms."
+          echo "Post-activation account-wide Free reserve and Cron CPU p95/max checks passed on genuine natural Workflow instances. Workflow failure outcomes and any complete, unsampled STEP_SUCCESS CPU samples are enforced against the existing 5 ms p95 / 10 ms max targets. If Cloudflare does not expose per-step samples, workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS) and does not by itself roll back the candidate; keep monitoring genuine heartbeats."
 
       - name: Restore the previous Worker version if any post-upload stage left the candidate active
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
