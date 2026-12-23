@@ -28,7 +28,7 @@ function naturalCronSlots(from, until) {
 function buildWorkflowStepEvents({
   workflowCpuStart, cpuUntil, activationTimestamp,
   cpuMs = 45, stepCpuMs = 1, sampleInterval = 1, stepSampleInterval = 1,
-  omitLastSlot = false, stepsPerInstance = 46, includePerStepCpu = true
+  omitLastSlot = false, stepsPerInstance = 46, includePerStepCpu = true, includeStepStart = true
 } = {}) {
   const startMs = Math.max(Date.parse(workflowCpuStart ?? ''), Date.parse(activationTimestamp ?? ''));
   if (!Number.isFinite(startMs) || !Number.isFinite(Date.parse(cpuUntil))) return [];
@@ -54,7 +54,7 @@ function buildWorkflowStepEvents({
       sampleInterval,
       workflowName: 'rusty-research-workflow'
     };
-    const stepStartEvents = [{
+    const stepStartEvents = includeStepStart ? [{
       cpuTime: 0,
       datetime: new Date(slotMs + 2000).toISOString(),
       eventType: 'STEP_START',
@@ -62,7 +62,7 @@ function buildWorkflowStepEvents({
       stepCount: stepsPerInstance,
       sampleInterval: stepSampleInterval,
       workflowName: 'rusty-research-workflow'
-    }];
+    }] : [];
     const stepStart = {
       cpuTime: 0,
       datetime: new Date(slotMs + 1500).toISOString(),
@@ -178,8 +178,9 @@ test('sums STEP_START and STEP_SUCCESS counts across multiple analytics interval
     event.eventType !== 'STEP_SUCCESS' ||
     Date.parse(event.datetime) >= Date.parse(secondInterval)
   );
-  assert.throws(() => evaluateEvents(finalIntervalOnly),
-    /per-step Workflow CPU evidence is missing, incomplete or sampled/,
+  const partial = evaluateEvents(finalIntervalOnly);
+  assert.equal(partial.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  assert.equal(partial.workflowStepCpuTargetMet, null,
     'five final-interval samples must not be mistaken for the 46-step instance total');
 });
 
@@ -550,24 +551,26 @@ test('keeps legacy Worker invocation CPU as a baseline before Workflow activatio
   assert.equal(result.workerInvocationCpuP999MaxMs, 650);
 });
 
-test('Workflow success step totals cannot substitute for missing per-step CPU samples', () => {
+test('Workflow success totals without per-step CPU rows remain NOT AVAILABLE', () => {
   const workflowLevelEvents = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-21T20:30:00.000Z',
     cpuUntil: '2026-12-22T02:30:00.000Z',
     activationTimestamp: '2026-12-20T02:30:00.000Z'
   }).filter(event => event.eventType === 'WORKFLOW_SUCCESS');
-  assert.throws(() => evaluate({
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
       workflowCpuRequestsPerGroup: 1,
       workflowStepEvents: workflowLevelEvents
     })
-  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
-test('fails closed when Cloudflare exposes Workflow-level CPU but no per-step CPU rows', () => {
-  assert.throws(() => evaluate({
+test('Workflow-level CPU without per-step rows remains NOT AVAILABLE', () => {
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
@@ -576,10 +579,13 @@ test('fails closed when Cloudflare exposes Workflow-level CPU but no per-step CP
         workflowCpuStart: '2026-12-21T20:30:00.000Z',
         cpuUntil: '2026-12-22T02:30:00.000Z',
         activationTimestamp: '2026-12-20T02:30:00.000Z',
-        includePerStepCpu: false
+        includePerStepCpu: false,
+        includeStepStart: false
       })
     })
-  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
 test('measures Workflow CPU against only the natural slots since activation', () => {
@@ -639,33 +645,32 @@ test('matches the actual completed step count rather than assuming every heartbe
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('fails closed when a STEP_SUCCESS interval aggregates multiple operations', () => {
+test('aggregated STEP_SUCCESS intervals remain NOT AVAILABLE rather than rolling back', () => {
   const events = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-21T20:30:00.000Z',
     cpuUntil: '2026-12-22T02:30:00.000Z',
     activationTimestamp: '2026-12-20T02:30:00.000Z',
     stepsPerInstance: 12
   });
-  const stepStartEvents = events.filter(event => event.eventType === 'STEP_START');
   const stepEvents = events.filter(event => event.eventType === 'STEP_SUCCESS');
   const sharedInterval = stepEvents[0].datetime;
-  for (const intervalEvents of [stepEvents]) {
-    intervalEvents[0].stepCount = 2;
-    intervalEvents[1].datetime = sharedInterval;
-    intervalEvents[1].stepCount = 2;
-  }
+  stepEvents[0].stepCount = 2;
+  stepEvents[1].datetime = sharedInterval;
+  stepEvents[1].stepCount = 2;
   const success = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
   success.datetime = sharedInterval;
   success.stepCount = 2;
 
-  assert.throws(() => evaluate({
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({ workflowStepEvents: events })
-  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
-test('partial STEP_SUCCESS rows fail closed and never produce a successful reserve result', () => {
+test('partial STEP_SUCCESS rows remain NOT AVAILABLE and never produce a CPU PASS', () => {
   const events = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-21T20:30:00.000Z',
     cpuUntil: '2026-12-22T02:30:00.000Z',
@@ -674,11 +679,13 @@ test('partial STEP_SUCCESS rows fail closed and never produce a successful reser
   });
   const firstStepSample = events.find(event => event.eventType === 'STEP_SUCCESS');
   const incomplete = events.filter(event => event !== firstStepSample);
-  assert.throws(() => evaluate({
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({ workflowStepEvents: incomplete })
-  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
 test('sampled Workflow aggregate CPU remains diagnostic while unsampled per-step evidence is used', () => {
