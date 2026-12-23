@@ -64,28 +64,6 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     candidates: [],
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
-  let candidates = [];
-  if (!conversation || envelope.workProfile === 'b') {
-    if (envelope.workProfile === 'b' && typeof repository.listDiscussionCandidateWorkUnits === 'function') {
-      // Profile B needs the complete ranked shortlist so community cooldowns
-      // can rotate comments instead of repeatedly selecting the same submolt.
-      candidates = await repository.listDiscussionCandidateWorkUnits({ limit: 2000 });
-    } else if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
-      const candidate = await repository.getNextDiscussionCandidateWorkUnit({
-        now,
-        completedWorkUnitKeys: envelope.completedWorkUnitKeys
-      });
-      if (candidate) candidates = [candidate];
-    } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
-      candidates = await repository.listDiscussionCandidateWorkUnits({ limit: 2000 });
-    } else {
-      candidates = await repository.listResearchRecords({
-        kind: 'discussion-candidate',
-        limit: 2000
-      });
-    }
-  }
-
   let recentCommunityHistory = [];
   if (envelope.workProfile === 'b' && typeof repository.listRecentPublicComments === 'function') {
     try {
@@ -100,6 +78,28 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
       recentCommunityHistory = [];
     }
   }
+
+  let candidates = [];
+  if (!conversation || envelope.workProfile === 'b') {
+    if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
+      const candidate = await repository.getNextDiscussionCandidateWorkUnit({
+        now,
+        completedWorkUnitKeys: envelope.completedWorkUnitKeys,
+        recentCommunityHistory
+      });
+      if (candidate) candidates = [candidate];
+    } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
+      candidates = await repository.listDiscussionCandidateWorkUnits({
+        limit: envelope.workProfile === 'b' ? 24 : 2000
+      });
+    } else {
+      candidates = await repository.listResearchRecords({
+        kind: 'discussion-candidate',
+        limit: envelope.workProfile === 'b' ? 24 : 2000
+      });
+    }
+  }
+
   const threadReadLane = envelope.subrequestBudgetSnapshot?.lanes?.['research-thread-reads'];
   const freshThreadReadsRemaining = Number.isInteger(threadReadLane?.remaining)
     ? threadReadLane.remaining
