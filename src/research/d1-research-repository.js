@@ -336,15 +336,17 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         createdAt: row.created_at
       };
     },
-    async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [] } = {}) {
+    async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
       const nowMs = Date.parse(now ?? '');
       if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
-      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45) {
-        throw new TypeError('completed candidate work-unit keys must be an array of at most 45 entries');
+      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45 ||
+          !Array.isArray(recentCommunityHistory) || recentCommunityHistory.length > 10 ||
+          recentCommunityHistory.some(value => typeof value !== 'string' || value.length > 80)) {
+        throw new TypeError('completed candidate keys and recent community history must be bounded arrays');
       }
       const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
       const nowIso = new Date(nowMs).toISOString();
-      const row = await first(
+      const candidateRows = await all(
         `SELECT id,
            json_extract(payload_json, '$.score') AS score,
            json_extract(payload_json, '$.submolt') AS submolt,
@@ -430,9 +432,33 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
         nowIso, nowIso, nowIso, completedKeysJson
       );
-      if (!row) return null;
+      if (!candidateRows.length) return null;
+      const lastSeen = new Map();
+      recentCommunityHistory.forEach((community, index) => {
+        const key = community.trim().replace(/^m\\//iu, '').toLowerCase();
+        if (key && !lastSeen.has(key)) lastSeen.set(key, index);
+      });
+      const communityRank = row => {
+        const community = typeof row.submolt === 'string'
+          ? row.submolt.trim().replace(/^m\\//iu, '').toLowerCase() : '';
+        return community ? (lastSeen.has(community) ? lastSeen.get(community) : Number.POSITIVE_INFINITY) : null;
+      };
+      candidateRows.sort((a, b) => {
+        const rankA = communityRank(a), rankB = communityRank(b);
+        if (rankA !== null && rankB !== null && rankA !== rankB) {
+          if (rankA === Number.POSITIVE_INFINITY) return -1;
+          if (rankB === Number.POSITIVE_INFINITY) return 1;
+          return rankB - rankA;
+        }
+        return (Number(b.score) || 0) - (Number(a.score) || 0) ||
+          (Date.parse(a.first_discovered_at ?? a.created_at ?? '') || 0) -
+            (Date.parse(b.first_discovered_at ?? b.created_at ?? '') || 0) ||
+          String(a.id).localeCompare(String(b.id));
+      });
+      const row = candidateRows[0];
       return {
         id: row.id, kind: 'discussion-candidate', score: row.score,
+        submolt: row.submolt ?? null,
         firstDiscoveredAt: row.first_discovered_at, createdAt: row.created_at,
         status: row.status, lastDraftReason: row.last_draft_reason,
         draftQaAttemptCount: row.draft_qa_attempt_count,
