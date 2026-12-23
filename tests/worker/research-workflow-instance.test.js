@@ -1481,35 +1481,35 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
 test('Workflow heartbeat report uses the actual completion time after its durable work', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
+  const runId = 'rusty-online-20261221201500000';
+  const slot = '2026-12-21T20:15:00.000Z';
   const state = {
     activeRun: {
-      runId: heartbeatId,
-      startedAt: scheduledAt,
-      leaseExpiresAt: '2026-12-21T21:45:00.000Z'
+      runId,
+      startedAt: slot,
+      leaseExpiresAt: '2026-12-21T21:15:00.000Z'
     },
     nextHeartbeatAt: null
   };
-  const actualWorkflowFinish = '2026-12-21T20:45:12.000Z';
+  const actualWorkflowFinish = '2026-12-21T20:15:12.000Z';
   runtime.repository.getHeartbeatState = async () => state;
+  runtime.repository.listPendingPublicActionSubmissions = async () => [];
+  runtime.repository.listDueJobs = async () => [];
+  runtime.repository.getJob = async () => null;
+  runtime.repository.getPublicActionIntent = async () => null;
+  runtime.repository.getPublicActionSubmission = async () => null;
+  runtime.repository.updateJob = async () => true;
   const factory = (_env, options) => {
     const instance = runtime.factory(_env, options);
     instance.ports.clock = { now: () => actualWorkflowFinish };
     instance.ports.storage = {
-      async completeHeartbeat(runId, finishedAt, completion, nextHeartbeatAt, heartbeatState) {
-        heartbeatState.activeRun = null;
-        heartbeatState.lastRun = {
-          runId,
-          status: completion.status,
-          reason: completion.reason,
-          finishedAt
-        };
-        return true;
-      }
+      async beginPublicActionSubmission() { return { status: 'started' }; },
+      async completeHeartbeat() { return true; }
     };
     return instance;
   };
   const pendingHeartbeatCompletion = {
-    finishedAt: '2026-12-21T20:45:05.000Z',
+    finishedAt: '2026-12-21T20:15:05.000Z',
     finalStatus: 'idle',
     completionReason: 'idle',
     deadlineReached: false
@@ -1517,8 +1517,8 @@ test('Workflow heartbeat report uses the actual completion time after its durabl
   await runResearchWorkflowInstance({
     event: {
       payload: {
-        heartbeatId,
-        scheduledAt,
+        heartbeatId: runId,
+        scheduledAt: slot,
         workProfile: 'a'
       }
     },

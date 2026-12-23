@@ -1093,7 +1093,6 @@ function buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, com
     ...(input.notificationReplyBudgetDiagnostics && !details.notificationReplyBudgetDiagnostics
       ? { notificationReplyBudgetDiagnostics: input.notificationReplyBudgetDiagnostics } : {}),
     ...details,
-    heartbeatFinishedAt: finishedAt,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,
       deadlineAt: input.deadlineAt ?? null,
@@ -1138,7 +1137,10 @@ async function finalizeHeartbeatAfterResearch(input, ports, pending, details) {
     }, finishedAt);
   }
   input.pendingHeartbeatCompletion = null;
-  return buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, completionReason, deadlineReached);
+  return {
+    ...buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, completionReason, deadlineReached),
+    heartbeatFinishedAt: finishedAt
+  };
 }
 
 /**
