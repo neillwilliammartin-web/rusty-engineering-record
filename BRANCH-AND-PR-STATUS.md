@@ -1,11 +1,11 @@
-# Branch and PR status — 23 December 2026, post-PR #1089
+# Branch and PR status — 23 December 2026, 19:47 UTC
 
 ## Current verified position
 
 - Production release branch: `rusty-production-release-20261211`, current branch head `861273acaff8c59c12b824f63108f68b6412a259` is documentation-only PR #1075. The deployed runtime source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`, Worker v350.
-- Default branch: `main`, PR #1089 merged the final v350 operator-documentation consolidation as `57781dc1c7bd465a2724c823c66e958651c66438`, following PR #1087 (`ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`), #1085 (`49acc56d90a12751c3931c2d7bdab9a3803874aa`), #1083 (`300184f743de6a7a740377edaadb48deba30529d`) and #1079 (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`). Main is the operator-documentation/coordination branch; `rusty-production-release-20261211` is the runtime source branch. They are intentionally distinct and must not be merged, rebased, cherry-picked or reset as housekeeping.
-- PR #1073 is merged as `a3c13bf03a76791111e773cc609184d0d8923138`; it was the sole runtime/code candidate. PRs #1079, #1083, #1085, #1087 and #1089 are merged documentation-only updates. No runtime/code candidate is open; check GitHub for the live documentation queue.
-- PR #1075 changed documentation only on the production branch; PRs #1079, #1083, #1085, #1087 and #1089 changed operator paperwork on `main`. None changed runtime source, Worker workflow, D1, secrets, Cron or production resources; documentation changes do not trigger production deployment.
+- Default branch: `main`, PR #1089 merged the v350 operator-documentation consolidation as `57781dc1c7bd465a2724c823c66e958651c66438`, followed by PR #1090 (`cd33e98c7bcb8b5d6a334ab7c2095c2d28dcded4`) to align the handbook first-read references, following PR #1087 (`ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`), #1085 (`49acc56d90a12751c3931c2d7bdab9a3803874aa`), #1083 (`300184f743de6a7a740377edaadb48deba30529d`) and #1079 (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`). Main is the operator-documentation/coordination branch; `rusty-production-release-20261211` is the runtime source branch. They are intentionally distinct and must not be merged, rebased, cherry-picked or reset as housekeeping.
+- PR #1073 is merged as `a3c13bf03a76791111e773cc609184d0d8923138`; it was the sole runtime/code candidate. PRs #1079, #1083, #1085, #1087, #1089 and #1090 are merged documentation-only updates. No runtime/code candidate is open; check GitHub for the live documentation queue.
+- PR #1075 changed documentation only on the production branch; PRs #1079, #1083, #1085, #1087, #1089 and #1090 changed operator paperwork on `main`. None changed runtime source, Worker workflow, D1, secrets, Cron or production resources; documentation changes do not trigger production deployment.
 - No branch deletion or rewrite is authorised by this update. Retain historical branches until their ancestry, PR association, release references and rollback value are individually reconciled.
 
 ## One-candidate operating rule

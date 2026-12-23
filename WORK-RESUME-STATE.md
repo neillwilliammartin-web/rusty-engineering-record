@@ -1,9 +1,9 @@
-# Resume state — 23 December 2026, post-PR #1089
+# Resume state — 23 December 2026, 19:47 UTC
 
 Resume from the exact live position below; do not repeat completed work.
 
 1. Production is Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Cron 15,45 * * * * UTC. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Release run #51417475421 completed successfully and recorded RELEASED. Operational validation remains PENDING.
-2. PR #1073 is the deployed runtime release. PR #1075 added documentation-only changes to the release branch; PRs #1079, #1083, #1085 and #1087 reconciled operator paperwork and handover links; PR #1089 consolidated the final v350 handover and current operator instructions on `main`. No runtime/code candidate is open. Keep one consolidated runtime candidate and one docs-only housekeeping PR at a time.
+2. PR #1073 is the deployed runtime release. PR #1075 added documentation-only changes to the release branch; PRs #1079, #1083, #1085 and #1087 reconciled operator paperwork and handover links; PR #1089 consolidated the v350 handover and current operator instructions; PR #1090 aligned handbook first-read references with `main`. No runtime/code candidate is open. Keep one consolidated runtime candidate and one docs-only housekeeping PR at a time.
 3. Release policy: deploy independently ready safe fixes promptly after exact-SHA pre-deployment gates. Do not wait for a previous heartbeat/CPU result. RELEASED is confirmed by exact final version at 100% traffic and unchanged Cron; operational validation is separate. No separate observer job/service. Serialize actual promotions only.
 4. The old v348 monitor run #51411362580 remains in its historical workflow; it did not block v350 and is read-only.
 5. The 19:15 Profile A heartbeat was pre-v350 on v348. It completed-with-holds; the old 13:15 lease cleared through read-only recovery, no resubmission, zero public writes, three replies pending, notification cursor held. Scheduled CPU was a single 10 ms sample; Workflow CPU was 372 ms aggregate, not p95/per-step evidence.
