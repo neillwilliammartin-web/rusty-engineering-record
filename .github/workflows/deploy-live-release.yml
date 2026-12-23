@@ -944,31 +944,26 @@ jobs:
           ' <<< "$deployments")"
 
           if [[ "$active_stage" != "0" || "$active_candidate" != "0" ]]; then
-            npx wrangler rollback "$PREVIOUS_VERSION_ID" \
-              --name rusty-moltbook-live \
-              --message "Automatic rollback after failed Rusty release verification" \
-              --config wrangler.production-live.jsonc
+            rollback_command_succeeded=false
+            for attempt in $(seq 1 3); do
+              if npx wrangler rollback "$PREVIOUS_VERSION_ID" \
+                --name rusty-moltbook-live \
+                --message "Automatic rollback after failed Rusty release verification" \
+                --config wrangler.production-live.jsonc; then
+                rollback_command_succeeded=true
+                break
+              fi
+              sleep 5
+            done
+            if [[ "$rollback_command_succeeded" != "true" ]]; then
+              echo "::warning::Wrangler rollback did not return success after three attempts; continuing to terminate candidate Workflow instances and verify the actual traffic allocation."
+            fi
           elif [[ "$active_previous" == "100" ]]; then
             echo "Neither staging nor final candidate was promoted; the previous Worker version remains at 100 percent."
           else
             echo "::error::Neither the candidate nor the previous version has a known safe traffic allocation. Manual investigation is required."
             exit 1
           fi
-
-          restored="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
-          jq -e --arg previous "$PREVIOUS_VERSION_ID" '
-            .success == true and
-            (.result.deployments[0].versions | length) == 1 and
-            .result.deployments[0].versions[0].version_id == $previous and
-            .result.deployments[0].versions[0].percentage == 100
-          ' <<< "$restored" >/dev/null
-          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
-          jq -e '
-            .success == true and
-            (.result.schedules | length) == 1 and
-            .result.schedules[0].cron == "15,45 * * * *"
-          ' <<< "$schedules" >/dev/null
-          echo "Previous Worker version restored to 100 percent; production Cron remains unchanged."
 
           if [[ "$active_candidate" != "0" ]]; then
             candidate_instance_cutoff_at="$PROMOTED_AT"
@@ -1091,8 +1086,23 @@ jobs:
               printf '%s\n' "${remaining_candidate_ids[@]}"
               exit 1
             fi
-            echo "All non-terminal natural Workflow instances created after the candidate promotion (or safe staging fallback cutoff) were terminated and confirmed terminal after Worker rollback."
+            echo "All non-terminal natural Workflow instances created after the candidate promotion (or its pre-deploy attempt cutoff) were terminated and confirmed terminal after Worker rollback."
           fi
+
+          restored="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
+          jq -e --arg previous "$PREVIOUS_VERSION_ID" '
+            .success == true and
+            (.result.deployments[0].versions | length) == 1 and
+            .result.deployments[0].versions[0].version_id == $previous and
+            .result.deployments[0].versions[0].percentage == 100
+          ' <<< "$restored" >/dev/null
+          schedules="$(curl --fail --silent --show-error -H "$auth" "$root/schedules")"
+          jq -e '
+            .success == true and
+            (.result.schedules | length) == 1 and
+            .result.schedules[0].cron == "15,45 * * * *"
+          ' <<< "$schedules" >/dev/null
+          echo "Previous Worker version restored to 100 percent; production Cron remains unchanged."
 
           if [[ "$WORKFLOW_PREEXISTING" == "false" && -n "$CREATED_WORKFLOW_ID" ]]; then
             workflow_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
