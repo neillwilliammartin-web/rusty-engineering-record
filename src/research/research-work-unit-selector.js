@@ -126,12 +126,10 @@ export function selectNextResearchWorkUnit({
   const firstConversation = eligibleConversations.find(item =>
     !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
 
-  // Keep an already-due joined conversation responsive, but cap it at one
-  // ahead of Profile B's protected discovery scan so a conversation backlog
-  // cannot starve the seven-source discovery and three fresh-thread reads.
-  const completedConversationCount = [...completed].filter(key => key.startsWith('conversation:')).length;
-  if (workProfile === 'b' && firstConversation &&
-      (discoveryDue !== true || completedConversationCount === 0)) {
+  // When discovery is not due, keep joined conversations ahead of saved
+  // candidates. When Profile B discovery is due, its protected source scan
+  // remains first so conversations cannot starve the seven-source reserve.
+  if (workProfile === 'b' && discoveryDue !== true && firstConversation) {
     return Object.freeze({ kind: 'conversation', recordId: firstConversation.id });
   }
 
