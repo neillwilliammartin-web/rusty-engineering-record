@@ -320,8 +320,14 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
   completedWorkUnit: completedWorkUnitInput = false
 } = {}, options = {}) {
   const completedWorkUnit = options.completedWorkUnit ?? completedWorkUnitInput;
+  const additionalCompletedWorkUnitKeys = options.additionalCompletedWorkUnitKeys ?? [];
   if (typeof completedWorkUnit !== 'boolean') {
     throw new TypeError('completedWorkUnit must be a boolean');
+  }
+  if (!Array.isArray(additionalCompletedWorkUnitKeys) ||
+      additionalCompletedWorkUnitKeys.length > MAX_COMPLETED_UNITS ||
+      (!completedWorkUnit && additionalCompletedWorkUnitKeys.length > 0)) {
+    throw new TypeError('additional completed Workflow keys require a completed unit and a bounded array');
   }
   const current = validateEnvelopeShape(envelope);
   if (current.phase === 'complete') throw new TypeError('a completed Workflow envelope cannot advance');
@@ -339,6 +345,12 @@ export function advanceHeartbeatWorkflowEnvelope(envelope, {
   }
   const currentKey = workUnitKey(current.workUnit);
   const nextCompletedKeys = [...current.completedWorkUnitKeys];
+  for (const [index, key] of additionalCompletedWorkUnitKeys.entries()) {
+    const validatedKey = requireText(
+      key, 'additionalCompletedWorkUnitKeys[' + index + ']', 256
+    );
+    if (!nextCompletedKeys.includes(validatedKey)) nextCompletedKeys.push(validatedKey);
+  }
   if (completedWorkUnit) {
     if (!currentKey) throw new TypeError('cannot complete a missing Workflow work unit');
     if (nextCompletedKeys.includes(currentKey)) throw new TypeError('Workflow work unit was already completed');

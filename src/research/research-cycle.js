@@ -865,15 +865,20 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           ? 'supplementary-search-budget-reserved'
           : 'discovery-request-budget-exhausted'
       };
-      // No GET was sent, so do not create a completed checkpoint. Keep this
-      // source as the active work unit; the schedule-anchored scan resumes it
-      // on the next heartbeat when its protected budget is available.
+      // A search that cannot reserve its protected budget is skipped only for
+      // this heartbeat. Mark the discovery finalization key complete in the
+      // Workflow envelope so remaining sources and unrelated work can proceed.
+      // The schedule anchor and plan checkpoint stay due, so the search is
+      // retried on the next natural heartbeat without consuming a request.
       const snapshot = currentBudgetSnapshot();
+      const deferredSearch = source.type === 'search';
       return {
         observedAt,
         discussionDiscoveryCompleted: false,
         discussionSourceDiagnostics: [diagnostic],
-        workUnit: { completed: false },
+        workUnit: deferredSearch
+          ? { completed: true, deferredDiscoveryScanId: prefix }
+          : { completed: false },
         ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
       };
     }

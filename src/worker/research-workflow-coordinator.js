@@ -350,11 +350,28 @@ export async function runResearchWorkflowUnitStep({
   const completed = result.workUnit?.completed === true;
   let nextWorkUnit = workUnit;
   let nextPhase = phase;
+  const additionalCompletedWorkUnitKeys = [];
+  if (result.workUnit?.deferredDiscoveryScanId !== undefined) {
+    const deferredScanId = result.workUnit.deferredDiscoveryScanId;
+    if (!completed || workUnit.kind !== 'discussion-source' ||
+        typeof deferredScanId !== 'string' || !deferredScanId.trim() ||
+        deferredScanId.length > 128 || /[^A-Za-z0-9:_-]/u.test(deferredScanId) ||
+        !workUnit.recordId.startsWith(deferredScanId + ':')) {
+      throw new TypeError('deferred discovery scan marker must match a completed discussion source unit');
+    }
+    additionalCompletedWorkUnitKeys.push(
+      'discussion-discovery:discussion-discovery:' + deferredScanId
+    );
+  }
   if (completed) {
     const completedKey = workUnit.kind + ':' + workUnit.recordId;
     const selectionEnvelope = Object.freeze({
       ...current,
-      completedWorkUnitKeys: [...current.completedWorkUnitKeys, completedKey]
+      completedWorkUnitKeys: [...new Set([
+        ...current.completedWorkUnitKeys,
+        completedKey,
+        ...additionalCompletedWorkUnitKeys
+      ])]
     });
     // Reuse the selection projection for conversation/candidate completion.
     // Discovery can create new candidates, so only that unit requires a fresh
@@ -378,7 +395,7 @@ export async function runResearchWorkflowUnitStep({
     workUnit: completed ? nextWorkUnit : workUnit,
     completedWorkUnit: completed,
     subrequestBudgetSnapshot: budgetAfterExecution
-  });
+  }, { additionalCompletedWorkUnitKeys });
 
   return Object.freeze({
     status: completed ? 'completed' : 'incomplete',

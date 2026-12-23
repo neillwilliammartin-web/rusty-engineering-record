@@ -911,6 +911,67 @@ test('completed discovery source step advances to the next planned source with t
 });
 
 
+test('a deferred Profile B search skips finalization for this wake and allows other work', async () => {
+  const scanId = 'scan-1797885900000-b';
+  const discoverySources = planDiscussionDiscoverySources({
+    now, workProfile: 'b', hasSearch: true
+  });
+  const completedWorkUnitKeys = discoverySources
+    .filter(source => source.sourceId !== 'search:broad')
+    .map(source => 'discussion-source:' + scanId + ':' + source.sourceId);
+  const candidate = {
+    id: 'candidate-ready-after-deferred-search',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    createdAt: now,
+    firstDiscoveredAt: now,
+    score: 10,
+    submolt: 'philosophy'
+  };
+  const plan = {
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: discoverySources
+  };
+  const repository = {
+    async getSchedule(name) { return name === 'discussions' ? now : null; },
+    async getResearchRecord(id) { return id === plan.id ? plan : null; },
+    async listResearchRecords() { return []; },
+    async getNextDiscussionCandidateWorkUnit({ completedWorkUnitKeys: keys }) {
+      return keys.includes('discussion-candidate:' + candidate.id) ? null : candidate;
+    }
+  };
+  const current = envelope({
+    heartbeatId: 'heartbeat-profile-b-deferred-search',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':search:broad' },
+    completedWorkUnitKeys
+  });
+  const fake = fakeRuntime({
+    repository,
+    result: async input => ({
+      workUnit: { completed: true, deferredDiscoveryScanId: scanId },
+      subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+    })
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: current, env: {}, now, runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.nextWorkUnit.kind, 'discussion-candidate',
+    'the remaining departments are selectable after a deferred search');
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes(
+    'discussion-discovery:discussion-discovery:' + scanId
+  ), 'discovery finalization is skipped only in this heartbeat envelope');
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes(
+    'discussion-source:' + scanId + ':search:broad'
+  ));
+});
+
 test('discovery source selection reuses one schedule-anchored scan ID across heartbeat IDs', async () => {
   const records = new Map();
   const schedules = new Map();
