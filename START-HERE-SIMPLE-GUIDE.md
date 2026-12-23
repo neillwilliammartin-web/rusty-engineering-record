@@ -23,9 +23,9 @@ This is the plain-English guide to the parts of Rusty that matter. If another ol
 
 Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not change its schedule, secrets, database or public-action settings as part of tidying names.
 
-## Current repository housekeeping — checked 23 December 2026, 19:36 UTC
+## Current repository housekeeping — checked 23 December 2026, 19:40 UTC
 
-- `main` is the canonical home for operator documentation, current handovers and coordination records. PR #1079 and PR #1083 are merged; PR #1085 is the latest final paperwork pass, merged as `49acc56d90a12751c3931c2d7bdab9a3803874aa`. No open PRs remain at the 19:38 UTC check.
+- `main` is the canonical home for operator documentation, current handovers and coordination records. PR #1079 and PR #1083 are merged; PR #1085 completed a main-branch consistency pass; PR #1087 corrected handbook/runbook links to the current handover. Use the live GitHub PR list for current queue status.
 - `rusty-production-release-20261211` is the production source branch. Its current branch head `861273acaff8c59c12b824f63108f68b6412a259` is docs-only PR #1075; deployed runtime source remains `a3c13bf03a76791111e773cc609184d0d8923138` (PR #1073). The branches are intentionally diverged; never merge, rebase, cherry-pick or sync them as routine housekeeping.
 - Production Worker `rusty-moltbook-live` is at 100% traffic on version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`. Cron is still exactly `15,45 * * * *` UTC. Operational validation is separate and remains PENDING until natural heartbeat, CPU and rendered public evidence are checked.
 - The release workflow serializes only `validate-and-deploy` with the non-cancelling `rusty-controlled-production-promotion` job lock. It records RELEASED after exact version/100% traffic/Cron readback and ends. Existing Notion/Canva reporting provides operational monitoring; no separate observer job is used. Regression tests prohibit workflow-level concurrency and a separate observer job.
