@@ -1209,9 +1209,11 @@ async function runWorkflowHeartbeatReportStep({
       }
     }
 
-    // A partial research run still needs its real completion timestamp.
-    // The report event ID is stable by heartbeat, so replay remains idempotent.
-    const at = pendingHeartbeatCompletion ? completionFinishedAt : runtime.ports.clock.now();
+    // Keep the event anchored to its logical slot for idempotent replay,
+    // while storing the actual finish time separately on the report.
+    const at = pendingHeartbeatCompletion ? completionFinishedAt : current.scheduledAt;
+    const reportAt = validNow(runtime.ports.clock.now());
+    if (!reportAt) throw new TypeError('Workflow report clock returned an invalid timestamp');
     const publicActionEvidenceItems = [
       ...(result?.publicActionEvidence ? [result.publicActionEvidence] : []),
       ...(Array.isArray(result?.publicActionRecoveryEvidence)
@@ -1221,7 +1223,7 @@ async function runWorkflowHeartbeatReportStep({
       createWorkflowPublicActionEvent({ heartbeatId: current.heartbeatId, at, evidence })
     ).filter(Boolean);
     // Keep per-action evidence inside the existing report event; do not add a second D1 write.
-    const resources = await workflowHeartbeatResourceUsage(repository, at);
+    const resources = await workflowHeartbeatResourceUsage(repository, reportAt);
     let currentHeartbeatState = null;
     if (typeof repository.getHeartbeatState === 'function') {
       try {
@@ -1282,6 +1284,7 @@ async function runWorkflowHeartbeatReportStep({
       heartbeatId: current.heartbeatId,
       startedAt: current.scheduledAt,
       at,
+      reportAt,
       status: reportStatus,
       scheduledSlot: current.scheduledAt,
       event,

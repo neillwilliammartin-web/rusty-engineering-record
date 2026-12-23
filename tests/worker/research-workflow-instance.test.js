@@ -1761,4 +1761,7 @@ test('heartbeat report records actual Workflow completion time when no pending c
 
   assert.equal(repository.reports.length, 1);
   assert.equal(repository.reports[0].finishedAt, actualFinishedAt);
+  assert.equal(repository.reports[0].updatedAt, actualFinishedAt);
+  const reportEvent = repository.events.find(event => event.id === heartbeatId + ':workflow-report-updated');
+  assert.equal(reportEvent.at, scheduledAt);
 });
