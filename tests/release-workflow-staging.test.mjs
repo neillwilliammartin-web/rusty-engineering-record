@@ -71,8 +71,8 @@ test('both staged Worker versions retain existing secret bindings without exposi
   const stageReadback = releaseWorkflow.slice(stage, workflowRegistration);
   const finalReadback = releaseWorkflow.slice(final, traffic);
 
-  assert.match(stageReadback, /run:\\s*\\|\\n\\s*set -euo pipefail/);
-  assert.match(finalReadback, /run:\\s*\\|\\n\\s*set -euo pipefail/);
+  assert.match(stageReadback, /run: \|\n\s+set -euo pipefail/);
+  assert.match(finalReadback, /run: \|\n\s+set -euo pipefail/);
 
   for (const name of ['MOLTBOOK_API_KEY', 'POSTHOG_PROJECT_API_KEY']) {
     assert.ok(stageReadback.includes(`.type == "secret_text" and .name == "${name}"`));
@@ -94,6 +94,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const waitFinal = stepIndex('Wait for a safe gap between natural Cron heartbeats');
+  const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const promoteFinal = stepIndex('Promote the exact staged candidate version to 100 percent');
   const verifyBundle = stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
