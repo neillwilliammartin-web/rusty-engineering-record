@@ -1,3 +1,51 @@
+# 2026-12-23T00:50:39.102Z — latest release checkpoint: parity fix split out; full suite still blocked
+
+**Decision: NO MERGE / NO DEPLOY.** PR #971 remains draft/open/unmerged. Production Worker v331 and its natural :15/:45 schedule remain unchanged.
+
+## Exact candidate and current CI
+
+- **Current candidate head:** `709d9e1a0ed794e58f65c10bd6fa44bcf31d350a` on `candidate/rusty-release-clean-20261222`; PR #971 currently changes 101 files.
+- [ ] **Source CI** run `51211769473`: failed at the mandatory candidate-vs-`main` workflow parity check because `.github/workflows/deploy-live-release.yml` differs only in when the 15-minute Workflow analytics ingestion buffer begins. The YAML and release-approval fixture checks passed; full suite, proof and builds were skipped. This is not a test failure, but the current head has not passed full Source CI.
+- [x] Fast PR feedback `51211769476`: PASS.
+- [x] Offline CPU profile `51211769481`: PASS (offline Node/V8 only).
+- [x] Offline verification `51211769556`: PASS.
+- [x] First-pass writing `51211769471`: PASS.
+- The preceding code/test SHA `cf5ffed01f0597c0ceb7a0e57082653723b83d3b` passed 2,211 tests and all five lanes, but the current head adds changes in the public comment readback and notification-sync paths plus tests. **Do not transfer the earlier test result to this current head.**
+
+## Workflow-parity repair
+
+- Draft PR **#1005**: [sync the Workflow analytics ingestion buffer with main](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1005).
+- Head `9b7b49e36dd0c19b7602c59ede567ca8502ad829`; one file only, `.github/workflows/deploy-live-release.yml`.
+- Source CI run `51211919893` passed the workflow/YAML and release-approval checks. The default `main` baseline has no npm lockfile, so npm install and the full application suite were skipped; this is not a full application test result.
+- The correction starts the 15-minute analytics ingestion buffer when the natural Workflow completion is observed, not from `created_on`. A long-running instance may finish much later than it was created.
+- [ ] Owner review/merge of PR #1005 to `main` is required to synchronise the default workflow. Do not merge PR #971 yet. Once main is synchronised, rerun full Source CI on the exact current PR #971 head; require the full suite and build proofs to pass on that head.
+
+## Release-stage clarification — this is production traffic, not an isolated staging environment
+
+The first “legacy-safe staging” config deliberately uses the **same Worker name, production D1 binding, AI binding, Cron `15,45 * * * *`, and public-action enablement** as production. It has `RUSTY_WORKFLOW_REQUIRED=false` and no Workflow binding, so it runs the legacy Cron path. The release workflow promotes this version to 100% traffic before registering/reusing the Workflow resource, then uploads/promotes the Workflow-enabled version after a second natural-Cron safe window. This is a temporary **live production version**, not an isolated test Worker. Its natural Cron can run real production work. Treat the first promotion as a production rollout, verify its exact bundle/settings and rollback path, and never call it a harmless staging deployment.
+
+## Cloudflare Free CPU and resource gates
+
+- The latest recorded v331 readback in PR #971 shows 96/96 natural Cron records successful over 48 hours; CPU quantiles are high (217–2,041 ms; p95 1,362 ms; p99/max 2,041 ms). Cloudflare documents that CPU quantiles can exceed the configured limit without invocation errors because the runtime allows rollover CPU time. Therefore these quantiles are a high-CPU baseline, **not by themselves proof of a hard CPU-limit failure**. Confirm invocation outcomes for `exceededResources` / CPU-limit errors before declaring a production failure. Official docs: https://developers.cloudflare.com/workers/observability/metrics-and-analytics/ and https://developers.cloudflare.com/workers/platform/limits/.
+- Workflows Free allows 10 ms compute per step, 3,000 steps/day, and 50 subrequests per Workflow instance. Candidate projection is 46 steps × 48 natural heartbeats = 2,208/day (192 below the 2,400 protected working cap and 792 below the Free ceiling); planned subrequests are 50/instance. Official limits: https://developers.cloudflare.com/workflows/reference/limits/ and https://developers.cloudflare.com/workflows/reference/pricing/.
+- [ ] Keep the candidate's direct per-step CPU evaluator fail-closed. Only genuine natural candidate Workflow instances can provide post-activation `STEP_SUCCESS` evidence. The controlled release must wait for a natural instance, allow the completion-based ingestion buffer, require complete unsampled per-step rows, and roll back if evidence is absent/incomplete/sampled or the configured p95/max thresholds fail. No synthetic Workflow trigger or manual heartbeat.
+
+## Remaining deployment checklist
+
+- [ ] Complete manual review of all 101 changed PR files; targeted review is underway, not complete. Review the new comment HTML correlation, notification work-unit pagination/checkpoint logic, private-message exclusion, Workflow step budget and release shell path.
+- [ ] PR #1005 owner review/merge to main, then exact-head Source CI on PR #971 with the full suite and reproducible artifact checks.
+- [ ] Complete staged live-production-version, Workflow registration/reuse, second safe window, final promotion, exact bundle/bindings/traffic readback and rollback/cleanup review.
+- [ ] Fresh read-only account-wide Cloudflare Free/D1/AI/request/storage reserve and production Worker/version/bundle/bindings/Cron/Workflow preflight immediately before release.
+- [ ] Exact rendered Moltbook public evidence, including individual green Verified badges and exact thread/profile correlation for every counted item. API-only or page-only evidence is not a verified success.
+- [ ] Final audit for any unapproved observer, secret exposure, D1/KV write or migration. Historical `RST-RUN-001` root cause remains unresolved and must not be claimed fixed.
+- [ ] Record final exact SHA, all workflow IDs/artifact hashes, owner merge approval and independent post-deploy Cloudflare readback.
+
+**Production boundary:** £0 / Cloudflare Free only; `standard=Free` label remains owner-confirmed. Gemma 4 26B remains the AI brain. No manual heartbeat/watchdog/restart, synthetic activity, challenge replay, public test action, D1/KV migration/write, secret read/change, paid service, upgrade, overage, Firecrawl spend, or Barry Onions change.
+
+**Next:** get PR #1005 reviewed/merged to `main`, rerun the full exact-head checks on PR #971, and continue the 101-file review. Do not merge or deploy while any required gate remains open.
+
+---
+
 ## 2026-12-23 — owner decision reaffirmed — correct deployment sequence (supersedes contradictory pre-deploy CPU hold)
 
 **Owner's explicit decision:** deploy the candidate first through the existing controlled, staged release and rollback safeguards, then measure whether the fixes improve real production performance. Do not require post-activation Workflow CPU evidence before activation: it cannot exist until genuine natural candidate Workflows have run.
