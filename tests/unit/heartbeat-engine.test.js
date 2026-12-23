@@ -5010,7 +5010,7 @@ test('a failed scheduled-post first pass defers its one repair so a notification
   assert.equal(h.platform.writes.some(action => action.id === post.id), false);
 });
 
-test('parent comment-reply temporary hold stays separate from the notification-only sublimit', async () => {
+test('parent comment-reply temporary hold remains separate from the shared daily cap', async () => {
   const { setTemporaryBudgetHold } = await import('../../src/domain/resource-ledger.js');
   const now = '2026-12-19T20:15:00.000Z';
   const retryAt = '2026-12-19T20:30:00.000Z';
@@ -5020,18 +5020,18 @@ test('parent comment-reply temporary hold stays separate from the notification-o
     ? {
       status: 'temporarily-held', reason: 'parent-storage-contention', retryAt,
       used: 0, pending: 0, uncertain: 0, committed: 0,
-      dailyLimit: 55, workingLimit: 55, remaining: 55
+      dailyLimit: 50, workingLimit: 50, remaining: 50
     }
     : {
       status: 'available', used: 0, pending: 0, uncertain: 0, committed: 0,
-      dailyLimit: 15, workingLimit: 15, remaining: 15
+      dailyLimit: 50, workingLimit: 50, remaining: 50
     };
   h.ports.storage.getCommunityActionBudgetSnapshot = async () => ({
     status: 'available', available: true,
     buckets: {
       ordinary_comment: {
         used: 0, pending: 0, uncertain: 0, committed: 0,
-        dailyLimit: 45, workingLimit: 45, remaining: 45
+        dailyLimit: 50, workingLimit: 50, remaining: 50
       }
     }
   });
@@ -5098,10 +5098,10 @@ test('a shared comment budget snapshot is not attached to an unrelated original-
     actionBudget: null,
     sharedBudget: {
       status: 'exhausted',
-      committed: 55,
-      sharedLedgerCommitted: 35,
+      committed: 50,
+      sharedLedgerCommitted: 30,
       joinedDiscussionCommitted: 20,
-      dailyLimit: 55,
+      dailyLimit: 50,
       remaining: 0
     }
   };
