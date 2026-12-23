@@ -61,6 +61,10 @@ function safeStalePublicReadbackEvidence(readback) {
     visible: readback.visible === true,
     verified: readback.verified === true
   };
+  const readbackAtMs = Date.parse(readback.readbackAt ?? '');
+  if (Number.isFinite(readbackAtMs)) {
+    result.readbackAt = new Date(readbackAtMs).toISOString();
+  }
   for (const field of [
     'verificationStatus', 'renderedVerificationStatus', 'readbackSource',
     'profileReadbackSource', 'evidence'
