@@ -73,6 +73,7 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       calls.readbackOptions.push(structuredClone(options));
       if (readback) return readback(intent, submission, options);
       const isVisible = visibleIds.has(intent.id);
+      const remoteId = submission?.remoteId ?? intent.id;
       return {
         available: true,
         authoritative: true,
@@ -80,12 +81,12 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
         verified: isVisible,
         verificationStatus: isVisible ? 'verified' : 'unknown',
         actionId: intent.id,
-        ...(isVisible ? { remoteId: intent.id } : {}),
+        ...(isVisible ? { remoteId } : {}),
         ...(isVisible && intent.kind === 'thread-participation' ? {
           threadListed: true,
           renderedVerificationStatus: 'verified',
           renderedBadgeEvidence: {
-            source: 'test-rendered-public-post-page', commentId: intent.id, found: true, verified: true
+            source: 'test-rendered-public-post-page', commentId: remoteId, found: true, verified: true
           }
         } : {})
       };
@@ -511,7 +512,7 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   assert.equal(conversationRecords[0].pendingReplyJobId, null);
   assert.equal(conversationRecords[0].followUpCount, 2);
   assert.equal(conversationRecords[0].lastCommentCount, 5);
-  assert.deepEqual(conversationRecords[0].lastCommentIds, ['human-4']);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['human-4', 'comment-recovered']);
   assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.used, 1);
 });
 
@@ -851,7 +852,17 @@ test('a definitely unsent action releases its slot and can retry after 21 second
   let submits = 0;
   const { ports, repository } = communityPorts(h, {
     submit: async () => (++submits === 1 ? { notSent: true } : { accepted: true }),
-    readback: async () => ({ available: true, authoritative: true, visible: submits > 1 })
+    readback: async () => {
+      const visible = submits > 1;
+      const remoteId = 'comment-after-retry';
+      return {
+        available: true, authoritative: true, visible, verified: visible,
+        ...(visible ? {
+          remoteId, threadListed: true, renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: { source: 'test-rendered-public-post-page', commentId: remoteId, found: true, verified: true }
+        } : {})
+      };
+    }
   });
   const jobs = [makeJob()];
   let result = await runHeartbeat({ runId: 'retry-community-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
@@ -948,7 +959,7 @@ test('a verified follow-up preserves the original conversation and increments it
   assert.equal(conversationRecords[0].followUpCount, 2);
   assert.equal(conversationRecords[0].newCommentsSinceJoin, 7);
   assert.equal(conversationRecords[0].lastCommentCount, 9);
-  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2']);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2', 'conversation-reply-thread-1-comment-2']);
   assert.equal(conversationRecords[0].ourCommentText, 'A useful source-grounded reply with a clear next check.');
 });
 
