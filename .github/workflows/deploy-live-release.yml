@@ -852,8 +852,8 @@ jobs:
           echo "Repair-forward policy: do not change production traffic automatically."
           echo "Do not terminate natural Workflow instances."
           echo "Do not delete or recreate the production Workflow resource."
-          echo "Operational heartbeat/CPU monitoring is separate; this handler does not wait for it.
-          echo "Manual emergency rollback is available only through the separate workflow_dispatch procedure.""
+          echo "Operational heartbeat/CPU monitoring is separate; this handler does not wait for it."
+          echo "Manual emergency rollback is available only through the separate workflow_dispatch procedure."
           if deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")" && \
             jq -e '.success == true and (.result.deployments[0].versions | type == "array")' <<< "$deployments" >/dev/null; then
             echo "Current production allocation (read-only):"
