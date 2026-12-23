@@ -1166,10 +1166,26 @@ export function createMoltbookHeartbeatPlatform({
             if (profileMatch.length === 1) {
               const comment = profileMatch[0];
               const status = verificationStatusOf(comment);
-              const parentId = comment?.parent_id ?? comment?.parentId ?? comment?.parent?.id ?? null;
-              const parentRelationConfirmed = expectedParent
-                ? String(parentId ?? '') === String(expectedParent)
-                : parentId === null;
+              const parentValues = [];
+              for (const field of ['parent_id', 'parentId']) {
+                if (Object.hasOwn(comment, field)) {
+                  parentValues.push(comment[field] === null ? null : String(comment[field]));
+                }
+              }
+              if (Object.hasOwn(comment, 'parent')) {
+                parentValues.push(comment.parent === null
+                  ? null
+                  : comment.parent && typeof comment.parent === 'object' && Object.hasOwn(comment.parent, 'id')
+                    ? String(comment.parent.id) : undefined);
+              }
+              const parentMetadataComplete = parentValues.length > 0 &&
+                parentValues.every(value => value === parentValues[0]) &&
+                (parentValues[0] === null ||
+                  (typeof parentValues[0] === 'string' && parentValues[0].length > 0));
+              const parentId = parentMetadataComplete ? parentValues[0] : undefined;
+              const parentRelationConfirmed = parentMetadataComplete && (expectedParent
+                ? parentId === String(expectedParent)
+                : parentId === null);
               const rendered = await readRenderedCommentEvidence(expectedPostId, idOf(comment), expectedText);
               const statusConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status);
               const verified = rendered.verified && rendered.commentId === String(idOf(comment)) && !statusConflict && parentRelationConfirmed;

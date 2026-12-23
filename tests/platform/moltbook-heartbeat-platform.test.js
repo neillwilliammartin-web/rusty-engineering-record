@@ -599,6 +599,48 @@ test('top-level comment readback marks a profile fallback item with a parent vis
 });
 
 
+test('top-level profile fallback without explicit parent metadata remains visible but unverified', async () => {
+  const comment = {
+    id: 'missing-parent-top-level-comment',
+    post_id: 'post-missing-parent',
+    content: 'The exact intended top-level comment.',
+    verification_status: 'verified',
+    created_at: '2026-12-07T12:02:00.000Z'
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
+    readClient: readClient({
+      async getPublicPostComments(postId) {
+        assert.equal(postId, 'post-missing-parent');
+        return { success: true, post_id: postId, comments: [] };
+      },
+      async getPublicAgentComments(name, options) {
+        assert.equal(name, 'rustybollocks');
+        assert.equal(options.limit, 100);
+        return { success: true, comments: [comment] };
+      },
+      async getPublicPostPage(postId) {
+        assert.equal(postId, 'post-missing-parent');
+        return { html: '<main><div data-comment-id="missing-parent-top-level-comment"><a href="/u/rustybollocks">rustybollocks</a><span class="text-green-400" title="AI challenge passed">✓ Verified</span><p>The exact intended top-level comment.</p></div></main>' };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+  const action = intent('ordinary-comment', 'post-missing-parent', {
+    text: 'The exact intended top-level comment.', postId: 'post-missing-parent'
+  });
+  const result = await platform.readPublic(action.id, action, {
+    remoteId: 'missing-parent-top-level-comment',
+    submittedAt: '2026-12-07T12:02:00.000Z'
+  });
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.profileListed, true);
+  assert.equal(result.parentRelationConfirmed, false);
+  assert.equal(result.renderedVerificationStatus, 'verified');
+  assert.equal(result.verified, false);
+});
+
 test('thread-participation readback matches the exact public comment using its saved thread and comment text', async () => {
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'Rusty', agentId: 'rusty-1', defaultSubmolt: 'general',
