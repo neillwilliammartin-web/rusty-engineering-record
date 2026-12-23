@@ -8,6 +8,16 @@ import {
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 
+export const MAX_NOTIFICATION_POST_QUEUE_RESULT_BYTES = 512 * 1024;
+
+export function notificationPostQueueResultByteLength(value) {
+  const serialized = JSON.stringify(value);
+  if (typeof serialized !== 'string') {
+    throw new TypeError('notification post queue result must be JSON serializable');
+  }
+  return new TextEncoder().encode(serialized).byteLength;
+}
+
 function notificationPostId(item) {
   const value = item?.post_id ?? item?.post?.id ??
     item?.target_post_id ?? item?.target?.post_id;
@@ -214,22 +224,18 @@ export async function runNotificationPostQueueSelectionStep({
       if (result.status === 'available' && (!posts || posts.length > limit)) {
         throw new TypeError('notification post queue returned an invalid bounded inventory');
       }
-      let pendingNotificationContextRemaining = 30;
+      const validId = value => typeof value === 'string' &&
+        /^[A-Za-z0-9_-]{1,160}$/u.test(value);
       const safePosts = (posts ?? []).map(post => {
-        const validId = value => typeof value === 'string' && value.trim() &&
-          value.length <= 160 && !/[\u0000-\u001f]/u.test(value);
         if (!post || !validId(post.postId)) {
           throw new TypeError('notification post queue contains an invalid post ID');
         }
         const notified = post.postNotifiedCommentIds ?? [];
-        const processed = post.processedCommentIds ?? [];
-        if (!Array.isArray(notified) || notified.length > 200 || !notified.every(validId) ||
-            !Array.isArray(processed) || processed.length > 500 || !processed.every(validId)) {
+        if (!Array.isArray(notified) || notified.length > 200 || !notified.every(validId)) {
           throw new TypeError('notification post queue contains invalid comment checkpoint IDs');
         }
         const pageCursor = post.pageCursor ?? null;
-        if (pageCursor !== null && (typeof pageCursor !== 'string' ||
-            pageCursor.length > 512 || /[\u0000-\u001f]/u.test(pageCursor))) {
+        if (pageCursor !== null && !validCommentPageCursor(pageCursor)) {
           throw new TypeError('notification post queue contains an invalid comment cursor');
         }
         const homeLatestAt = post.homeLatestAt ?? null;
@@ -241,52 +247,13 @@ export async function runNotificationPostQueueSelectionStep({
           throw new TypeError('notification post queue contains an invalid home count');
         }
         const eventType = post.eventType ?? null;
-        if (eventType !== null && (typeof eventType !== 'string' || eventType.length > 80)) {
+        if (eventType !== null && (typeof eventType !== 'string' ||
+            !/^[A-Za-z0-9_-]{1,80}$/u.test(eventType))) {
           throw new TypeError('notification post queue contains an invalid event type');
         }
-        const pending = post.pendingNotifications ?? [];
-        if (!Array.isArray(pending) || pending.length > 100) {
-          throw new TypeError('notification post queue contains an invalid saved-comment inventory');
-        }
-        const selectedPending = pending.slice(0, pendingNotificationContextRemaining);
-        pendingNotificationContextRemaining -= selectedPending.length;
-        const pendingNotifications = selectedPending.map(saved => {
-          if (!saved || !validId(saved.commentId)) {
-            throw new TypeError('notification post queue contains an invalid saved comment ID');
-          }
-          const authorName = saved.authorName ?? null;
-          if (authorName !== null && (typeof authorName !== 'string' || authorName.length > 160)) {
-            throw new TypeError('notification post queue contains an invalid saved comment author');
-          }
-          const content = saved.content ?? null;
-          if (content !== null && (typeof content !== 'string' || content.length > 16_000)) {
-            throw new TypeError('notification post queue contains oversized or invalid saved comment content');
-          }
-          const receivedAt = saved.receivedAt ?? null;
-          if (receivedAt !== null && (typeof receivedAt !== 'string' || !Number.isFinite(Date.parse(receivedAt)))) {
-            throw new TypeError('notification post queue contains an invalid saved comment timestamp');
-          }
-          const parentCommentId = saved.parentCommentId ?? null;
-          if (parentCommentId !== null && !validId(parentCommentId)) {
-            throw new TypeError('notification post queue contains an invalid saved parent comment ID');
-          }
-          const savedEventType = saved.eventType ?? null;
-          if (savedEventType !== null &&
-              (typeof savedEventType !== 'string' || savedEventType.length > 80)) {
-            throw new TypeError('notification post queue contains an invalid saved comment event type');
-          }
-          return Object.freeze({
-            commentId: saved.commentId.trim(),
-            authorName,
-            content,
-            receivedAt,
-            parentCommentId,
-            eventType: savedEventType
-          });
-        });
-        const pendingNotificationCount = post.pendingNotificationCount ?? pending.length;
+        const pendingNotificationCount = post.pendingNotificationCount ?? notified.length;
         if (!Number.isInteger(pendingNotificationCount) ||
-            pendingNotificationCount < pendingNotifications.length || pendingNotificationCount > 500) {
+            pendingNotificationCount < notified.length || pendingNotificationCount > 500) {
           throw new TypeError('notification post queue contains an invalid saved comment count');
         }
         return Object.freeze({
@@ -296,12 +263,10 @@ export async function runNotificationPostQueueSelectionStep({
           homeLatestAt,
           eventType,
           pageCursor,
-          processedCommentIds: Object.freeze(processed.map(id => id.trim()).slice(-500)),
-          pendingNotifications: Object.freeze(pendingNotifications),
           pendingNotificationCount,
           isPrioritizedRetry: post.isPrioritizedRetry === true,
           pendingNotificationsTruncated: post.pendingNotificationsTruncated === true ||
-            pendingNotificationCount > pendingNotifications.length
+            pendingNotificationCount > notified.length
         });
       });
       const nextScanCursor = result.nextScanCursor ?? null;
@@ -313,9 +278,9 @@ export async function runNotificationPostQueueSelectionStep({
       if (!Number.isInteger(remainingCount) || remainingCount < 0) {
         throw new TypeError('notification post queue remaining count is invalid');
       }
-      return {
+      const durableResult = {
         status: result.status,
-        reason: result.reason ?? null,
+        reason: typeof result.reason === 'string' ? result.reason.slice(0, 160) : null,
         posts: safePosts,
         hasMore,
         remainingCount,
@@ -325,6 +290,19 @@ export async function runNotificationPostQueueSelectionStep({
         retryStatesLoaded: result.retryStatesLoaded ?? null,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
+      const resultBytes = notificationPostQueueResultByteLength(durableResult);
+      if (resultBytes > MAX_NOTIFICATION_POST_QUEUE_RESULT_BYTES) {
+        return {
+          ...durableResult,
+          status: 'deferred',
+          reason: 'notification-post-queue-result-exceeds-512-kib',
+          posts: [],
+          hasMore: true,
+          remainingCount: Math.max(1, remainingCount),
+          nextScanCursor
+        };
+      }
+      return durableResult;
     }
   );
 
@@ -355,8 +333,11 @@ export async function runNotificationPostQueueSelectionStep({
 }
 
 function validPostQueueCursor(value) {
-  return typeof value === 'string' && value.trim().length > 0 &&
-    value.length <= 160 && !/[\u0000-\u001f]/u.test(value);
+  return typeof value === 'string' && /^[\x21-\x7E]{1,160}$/u.test(value);
+}
+
+function validCommentPageCursor(value) {
+  return typeof value === 'string' && /^[\x21-\x7E]{1,512}$/u.test(value);
 }
 
 export function notificationCommentWorkUnitId(postId, cursor, ordinal) {
@@ -424,7 +405,7 @@ export async function runNotificationCommentWorkUnitStep({
   const homeReportedCount = postContext.homeReportedCount ?? state.homeReportedCount ?? 0;
   const homeLatestAt = postContext.homeLatestAt ?? state.homeLatestAt ?? null;
   const eventType = postContext.eventType ?? state.eventType ?? null;
-  const pendingNotifications = postContext.pendingNotifications ?? [];
+  const pendingNotifications = postContext.pendingNotifications ?? null;
   if (!Number.isInteger(state.ordinal) || state.ordinal < 0 || state.ordinal >= 45 ||
       ((state.pageCursor ?? null) !== null && (typeof state.pageCursor !== 'string' ||
         state.pageCursor.length > 512 || /[\u0000-\u001f]/u.test(state.pageCursor))) ||
@@ -434,11 +415,12 @@ export async function runNotificationCommentWorkUnitStep({
       !Number.isInteger(homeReportedCount) || homeReportedCount < 0 || homeReportedCount > 200 ||
       (homeLatestAt !== null && !Number.isFinite(Date.parse(homeLatestAt))) ||
       (eventType !== null && (typeof eventType !== 'string' || eventType.length > 80)) ||
-      !Array.isArray(pendingNotifications) || pendingNotifications.length > 100 ||
-      pendingNotifications.some(saved => !saved || typeof saved.commentId !== 'string' ||
-        !saved.commentId.trim() || saved.commentId.length > 160 ||
-        (saved.content !== null && saved.content !== undefined &&
-          (typeof saved.content !== 'string' || saved.content.length > 16_000)))) {
+      (pendingNotifications !== null && (!Array.isArray(pendingNotifications) ||
+        pendingNotifications.length > 100 ||
+        pendingNotifications.some(saved => !saved || typeof saved.commentId !== 'string' ||
+          !saved.commentId.trim() || saved.commentId.length > 160 ||
+          (saved.content !== null && saved.content !== undefined &&
+            (typeof saved.content !== 'string' || saved.content.length > 16_000)))))) {
     throw new TypeError('notification Workflow comment continuation state is invalid');
   }
   if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
@@ -464,7 +446,8 @@ export async function runNotificationCommentWorkUnitStep({
       homeReportedCount,
       pendingNotifications,
       homeLatestAt,
-      eventType
+      eventType,
+      checkedAt: observedAt
     });
     if (!result || typeof result.status !== 'string') {
       throw new TypeError('notification Workflow comment processor returned an invalid result');
