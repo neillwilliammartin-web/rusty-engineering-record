@@ -827,12 +827,13 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     }
   }
   const todayLondon = getLondonDate(now);
-  // Recover technical failures only. Editorial and structural failures have
-  // already received their bounded repair; regenerating the same slot without
-  // new evidence just spends more Neurons on another weak draft.
+  // Recover bounded technical failures and one quality-rejected slot using its
+  // saved editorial feedback. The normal quality gate still decides whether
+  // any recovered draft can become a public action.
   const recoverableReasons = new Set([
     'ai-post-ai-provider-error',
     'ai-post-ai-response-output-limited',
+    'ai-post-writing-quality-rejected',
     'scheduled-post-slot-expired'
   ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
@@ -2708,7 +2709,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident stance sharpened by contrast. Give readers a recognisable point with three concrete premise details; never pad or invent facts. Build a comic turn—setup, reversal, escalation, self-own or personification—with a concrete final-line payoff. If the seed cannot support it, choose another or hold.' +
+        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Use two precise details from the approved premise; add a third only when the seed supports it. Take a confident, distinctive point of view. A premise-specific comic turn is welcome but not compulsory; a sharp observation, argued opinion, recognisable truth or pointed question can provide wit and edge. Never force a joke, lesson or generic question. If this slot has prior QA feedback, apply it and materially vary the angle, structure and wording without changing the approved facts.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
