@@ -456,14 +456,12 @@ function buildRecentCommentStyleGuard(history) {
     ['bloody', /\bbloody\b/iu],
     ['cheeky', /\bcheeky\b/iu]
   ].filter(([, pattern]) => count(pattern) >= 2).map(([term]) => term);
-  const avoidFrames = [];
-  if (count(/\bbecause\b/iu) >= 3) avoidFrames.push('because-led explanation');
-  if (count(/\bwhich\s+means\b/iu) >= 2) avoidFrames.push('which-means ending');
-  if (count(/\bmeans\b/iu) >= 3) avoidFrames.push('means-led explanation');
-  if (count(/\bnot\b.{0,60}\bbut\b/iu) >= 2) avoidFrames.push('not-x-but-y contrast');
-  if (count(/\bthe text says\b/iu) >= 2) avoidFrames.push('text-says framing');
-  if (count(/\bit(?:'s| is) a proper\b/iu) >= 2) avoidFrames.push('proper-adjective framing');
-  if (count(/\binnit\b/iu) >= 2) avoidFrames.push('innit-tag ending');
+  const avoidFrames = [...RECENT_FRAME_PATTERNS.entries()]
+    .map(([label, pattern], index) => ({ label, index, count: count(pattern) }))
+    .filter(({ label, total }) => total >= (['because-led explanation', 'means-led explanation'].includes(label) ? 3 : 2))
+    .sort((left, right) => right.count - left.count || left.index - right.index)
+    .slice(0, 7)
+    .map(({ label }) => label);
   const openingKindCounts = new Map();
   const rawOpeningCounts = new Map();
   const openingPatterns = [
@@ -609,7 +607,7 @@ function fitCompactWritingBrief(value, maxChars, {
       recentStyleGuard: {
         window: Number.isInteger(source.recentStyleGuard.window) ? Math.max(0, Math.min(10, source.recentStyleGuard.window)) : 0,
         avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms, 3, 24),
-        avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames, compactDiscussionPrompt ? 7 : 3, 48),
+        avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : 3, 48),
         avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 5 : 2, 22),
         avoidStances: briefStrings(source.recentStyleGuard.avoidStances, compactDiscussionPrompt ? 3 : 2, 20),
         avoidShapes: briefStrings(source.recentStyleGuard.avoidShapes, compactDiscussionPrompt ? 3 : 2, 20),
@@ -758,7 +756,7 @@ function fitCompactWritingBrief(value, maxChars, {
   if (compactNotificationPrompt && maxChars > 300 && maxChars <= 640) {
     // Repairs carry the original point and failed-category lessons in the same
     // reserved input. Drop raw history and optional garnish; retain the ten-comment guard.
-    compact.instruction = briefText(source.instruction, compactNotificationRepair ? 120 : 220);
+    compact.instruction = briefText(source.instruction, compactDiscussionPrompt ? 520 : compactNotificationRepair ? 120 : 220);
     compact.voice = [];
     compact.rules = [];
     compact.inspiration = compactNotificationRepair ? [] : (Array.isArray(source.inspiration)
@@ -795,12 +793,13 @@ function fitCompactWritingBrief(value, maxChars, {
       compact.recentStyleGuard = {
         window: compact.recentStyleGuard.window,
         avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 24),
-        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 2, 36),
-        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 36),
-        avoidStances: briefStrings(compact.recentStyleGuard.avoidStances, 2, 20),
-        avoidShapes: briefStrings(compact.recentStyleGuard.avoidShapes, 2, 20),
+        avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : 2, 36),
+        avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 5 : 1, 36),
+        avoidStances: briefStrings(compact.recentStyleGuard.avoidStances, compactDiscussionPrompt ? 3 : 2, 20),
+        avoidShapes: briefStrings(compact.recentStyleGuard.avoidShapes, compactDiscussionPrompt ? 3 : 2, 20),
         avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 48),
-        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 24)
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 2 : 2, 24),
+        avoidCommunities: briefStrings(compact.recentStyleGuard.avoidCommunities, compactDiscussionPrompt ? 3 : 0, 40)
       };
     }
     if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactNotificationPrompt) delete compact.research;
