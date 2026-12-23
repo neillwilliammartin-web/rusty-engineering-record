@@ -1220,14 +1220,14 @@ for (const scenario of [
       ? /Obey recentStyleGuard; vary opening and stance/i
       : /Respect recentHistory and recentStyleGuard/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
-    assert.match(firstPrompt, /Cockney London geezer|Cockney London voice/i);
+    assert.match(firstPrompt, /Rusty’s natural British/Cockney voice|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /Vary (?:the )?opening, angle and sentence shape/i);
     }
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Reply to the exact notification.*Rusty’s natural dry British\/Cockney voice/i
-      : /Write as Rusty in a recognisable Cockney London voice: sharp, cheeky and dry/i);
+      : /Write as Rusty in a natural Cockney London voice/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(!firstPrompt.includes('RECENT_COMMENT_TEXT_10'), 'prior comment wording is not fed back as content');
       assert.doesNotMatch(firstPrompt, /UNRELATED_(?:RESEARCH|INSPIRATION|VOCABULARY|IDEA)_/);
@@ -1254,13 +1254,13 @@ for (const scenario of [
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
       ? /Respect recentHistory and recentStyleGuard/i
-      : /Respect recentStyleGuard and feedback; respect recentHistory; vary opening, stance and shape/i);
+      : /Obey recentStyleGuard; vary opening and stance/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
       assert.match(firstPrompt, /Make reader value explicit with a reason/i);
       assert.match(firstPrompt, /Make reader value explicit with a reason/i);
       assert.match(firstPrompt, /thread-specific dry turn/i);
-      assert.match(firstPrompt, /A clear, varied stance in Rusty’s natural Cockney London voice with natural East End rhythm is welcome when it adds value/i);
+      assert.match(firstPrompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
       assert.match(firstPrompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
@@ -2286,7 +2286,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ], 'comment');
-  assert.match(personalityReaderValueAndWit, /natural East End idiom and rhythm, with natural contractions/u);
+  assert.match(personalityReaderValueAndWit, /rhythm and phrasing recognisably Cockney, with natural contractions/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /scorer-recognised edge cue: explicit contrast/u);
   assert.match(personalityReaderValueAndWit, /7\/10/u);
