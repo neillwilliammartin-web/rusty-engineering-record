@@ -329,6 +329,11 @@ function evaluate(overrides = {}) {
     cpuStart: '2026-12-20T02:30:00.000Z',
     cpuUntil,
     workflowCpuStart,
+    workflowActivatedOn: Object.prototype.hasOwnProperty.call(overrides, 'workflowActivatedOn')
+      ? overrides.workflowActivatedOn
+      : workflowActive
+        ? workflowResponseValue.result.find(workflow => workflow?.name === 'rusty-research-workflow')?.created_on
+        : null,
     ...overrides
   });
 }
@@ -344,14 +349,20 @@ test('allows predeployment Free-reserve checks before a Workflow exists and step
   assert.equal(result.workflowStepCpuP95Ms, null);
 });
 
-test('does not use pre-activation Workflow step samples as post-activation CPU proof', () => {
-  const sampled = graphqlResponse({
-    workflowStepEvents: buildWorkflowStepEvents({ sampleInterval: 2 })
+test('a registered but unactivated Workflow resource does not trigger post-activation CPU acceptance', () => {
+  const result = evaluate({
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:15:00.000Z' }),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowStepEvents: buildWorkflowStepEvents({ sampleInterval: 2 })
+    })
   });
-  const result = evaluate({ graphqlResponse: sampled });
+  assert.equal(result.expectedWorkflowPresent, true);
   assert.equal(result.scheduledCpuBaselineOnly, true);
+  assert.equal(result.scheduledCpuActivationTime, null);
   assert.equal(result.workflowStepCpuTargetMet, null);
-  assert.equal(result.workflowCpuSampleIntervalMax, null);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-activated');
 });
 
 test("accepts Cloudflare's standard label as this owner's Free account", () => {
@@ -468,6 +479,7 @@ test('separates pre-activation Cron baseline from post-activation launcher CPU a
     ...Array.from({ length: 5 }, () => 1_000)
   ];
   const result = evaluate({
+    workflowActivatedOn: '2026-12-22T00:15:00.000Z',
     workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T00:15:00.000Z' }),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
@@ -489,6 +501,7 @@ test('separates pre-activation Cron baseline from post-activation launcher CPU a
 
 test('fails closed when no natural Cron CPU sample exists after Workflow activation', () => {
   assert.throws(() => evaluate({
+    workflowActivatedOn: '2026-12-22T02:30:00.000Z',
     workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:30:00.000Z' }),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
@@ -1254,6 +1267,9 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
   assert.match(calls[3].url, /date_end=2026-12-22/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 46);
+  assert.equal(result.scheduledCpuBaselineOnly, true);
+  assert.equal(result.scheduledCpuActivationTime, null);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-activated');
 });
 
 test('does not make requests when required credentials are missing', async () => {
