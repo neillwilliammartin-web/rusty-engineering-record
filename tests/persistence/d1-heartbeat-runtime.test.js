@@ -2663,6 +2663,94 @@ test('stale recovery rechecks legacy visible comments without rendered badge pro
   assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
 });
 
+test('stale recovery persists fresh rendered proof when a legacy visible comment is reverified', async () => {
+  const clock = createFakeClock('2026-12-07T22:00:00.000Z');
+  let readbackCalls = 0;
+  const communityActions = {
+    async readback() {
+      readbackCalls += 1;
+      return {
+        available: true,
+        authoritative: true,
+        visible: true,
+        verified: true,
+        verificationStatus: 'verified',
+        renderedVerificationStatus: 'verified',
+        remoteId: 'fresh-verified-comment-123',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          found: true,
+          verified: true,
+          commentId: 'fresh-verified-comment-123'
+        },
+        threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        evidence: 'fresh anonymous thread listing and rendered green badge confirmed'
+      };
+    },
+    async submit() {
+      throw new Error('stale recovery must never resubmit an interrupted action');
+    }
+  };
+  const runtime = createD1HeartbeatRuntime({
+    db: createD1(), limits: limits(), clock, platform: createFakePlatform(), communityActions
+  });
+  const job = createJob({
+    id: 'legacy-visible-comment-fresh-proof',
+    idempotencyKey: 'legacy-visible-comment-fresh-proof-key',
+    priority: 1,
+    reason: 'legacy visible outcome without saved rendered proof',
+    kind: 'thread-participation',
+    sourceId: 'thread-legacy-visible-fresh-proof',
+    payload: { threadId: 'thread-legacy-visible-fresh-proof', commentText: 'A previously visible reply.' },
+    createdAt: clock.now(),
+    scheduledAt: clock.now()
+  });
+  await runtime.repository.saveJob(job);
+  await runtime.repository.savePublicActionIntent({
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    kind: job.kind,
+    sourceId: job.sourceId,
+    payload: job.payload,
+    createdAt: clock.now(),
+    state: 'intent-saved'
+  }, job.id, 1);
+  const key = job.idempotencyKey + ':community:' + clock.now().slice(0, 10) + ':first-attempt';
+  const reserved = await runtime.repository.reserveCommunityAction({
+    idempotencyKey: key,
+    actionType: 'thread-participation',
+    now: clock.now()
+  });
+  assert.equal(reserved.ok, true);
+  await runtime.repository.markCommunityActionUncertain(key, clock.now());
+  await runtime.repository.recordPublicOutcome(job.id, {
+    transportOutcome: 'unknown-before-recovery',
+    publicReadback: 'visible',
+    resolution: { state: 'visible', retryable: false, reason: 'legacy-public-readback-confirmed' }
+  });
+  assert.equal(await runtime.repository.updateJob({ ...job, state: 'completed' }), true);
+  await runtime.repository.acquireHeartbeatLease('legacy-visible-comment-fresh-proof-run', clock.now(), 60000);
+  clock.advanceBy(120000);
+
+  const recovered = await runtime.recoverStaleRun(clock.now());
+  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  assert.deepEqual(recovered.reconciledActions, [job.id]);
+  assert.equal(readbackCalls, 1);
+  assert.equal((await runtime.repository.getCommunityActionReservation(key)).status, 'settled');
+  assert.equal((await runtime.repository.getJob(job.id)).state, 'completed');
+  const outcome = await runtime.repository.getPublicOutcome(job.id);
+  assert.equal(outcome.resolution.state, 'visible');
+  assert.equal(outcome.publicReadback, 'visible');
+  assert.equal(outcome.publicReadbackEvidence.remoteId, 'fresh-verified-comment-123');
+  assert.equal(outcome.publicReadbackEvidence.threadListed, true);
+  assert.equal(outcome.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
+  const conversation = (await runtime.researchRepository.listResearchRecords({ kind: 'joined-conversation' }))[0];
+  assert.equal(conversation.ourCommentId, 'fresh-verified-comment-123');
+  assert.deepEqual(conversation.lastCommentIds, ['fresh-verified-comment-123']);
+  assert.equal(runtime.ports.platform?.writes?.length ?? 0, 0);
+});
+
 test('stale recovery does not settle a page-only green badge without exact thread listing', async () => {
   const clock = createFakeClock('2026-12-07T22:00:00.000Z');
   let readbackCalls = 0;
