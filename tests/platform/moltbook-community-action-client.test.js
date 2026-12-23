@@ -410,12 +410,12 @@ test('profile-feed comment without parent metadata cannot confirm thread members
     remoteId: 'nested-comment-123', submittedAt: '2026-12-07T12:00:00.000Z',
     verificationRequired: false, verificationStatus: 'not-required', verified: true
   });
-  assert.equal(result.available, false);
-  assert.equal(result.authoritative, false);
+  assert.equal(result.available, true);
+  assert.equal(result.authoritative, true);
   assert.equal(result.visible, false);
   assert.equal(result.remoteId, undefined);
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
-  assert.equal(result.evidence, 'comment-not-observed-is-not-proof-of-absence');
+  assert.equal(result.evidence, 'exact-comment-id-parent-mismatch');
 });
 
 test('thread readback inherits parent identity for nested replies without explicit parent metadata', async () => {
@@ -1152,6 +1152,7 @@ test('comment readback uses documented public profile recentComments when thread
           id: 'c-public-profile',
           content: 'A useful contribution.',
           post: { id: 'post_123' },
+          parent_id: null,
           created_at: '2026-12-07T12:00:03.000Z',
           verification_status: 'pending'
           // The public profile recentComments list is scoped to Rusty's profile.
@@ -1302,6 +1303,7 @@ test('reused-reservation recovery confirms an exact visible comment through the 
         id: 'profile-recovered-comment',
         content: 'A short public reply.',
         post_id: 'post-profile-recovery',
+        parent_id: null,
         created_at: '2026-12-16T23:00:03.000Z',
         verification_status: 'verified',
         author: { id: 'rusty-id', name: 'Rusty' }

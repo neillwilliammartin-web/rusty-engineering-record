@@ -513,7 +513,7 @@ test('reused pending reservation is reconciled by authoritative readback and nev
   assert.equal(conversationRecords[0].pendingReplyJobId, null);
   assert.equal(conversationRecords[0].followUpCount, 2);
   assert.equal(conversationRecords[0].lastCommentCount, 5);
-  assert.deepEqual(conversationRecords[0].lastCommentIds, ['human-4']);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['human-4', 'comment-recovered']);
   assert.equal((await repository.getCommunityActionBudgetSnapshot(now)).buckets.ordinary_comment.used, 1);
 });
 
@@ -969,7 +969,7 @@ test('a verified follow-up preserves the original conversation and increments it
   assert.equal(conversationRecords[0].followUpCount, 2);
   assert.equal(conversationRecords[0].newCommentsSinceJoin, 7);
   assert.equal(conversationRecords[0].lastCommentCount, 9);
-  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2']);
+  assert.deepEqual(conversationRecords[0].lastCommentIds, ['comment-1', 'comment-2', 'community-comment-conversation-reply-thread-1-comment-2']);
   assert.equal(conversationRecords[0].ourCommentText, 'A useful source-grounded reply with a clear next check.');
 });
 

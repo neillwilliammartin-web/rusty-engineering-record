@@ -804,7 +804,18 @@ test('persistent thread replies use ordinary-comment budget, not notification re
   const calls = [];
   const communityActions = {
     async submit(intent) { calls.push(intent.kind); return { accepted: true }; },
-    async readback() { return { available: true, authoritative: true, visible: true }; }
+    async readback() {
+      return {
+        available: true, authoritative: true, visible: true, verified: true,
+        remoteId: 'thread-comment-1-remote', threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'thread-comment-1-remote',
+          found: true, verified: true
+        }
+      };
+    }
   };
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock,
@@ -888,8 +899,17 @@ test('notification daily-cap hold survives a D1 runtime restart and leaves joine
         communityWrites.push(intent.kind);
         return { accepted: true, status: 201, remoteId: 'joined-thread-reply' };
       },
-      async readback() {
-        return { available: true, authoritative: true, visible: true, verified: true };
+      async readback(_intent, submission) {
+        const remoteId = submission?.remoteId ?? 'joined-thread-reply';
+        return {
+          available: true, authoritative: true, visible: true, verified: true, remoteId,
+          threadListed: true,
+          readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+          renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: {
+            source: 'public-post-page-html', commentId: remoteId, found: true, verified: true
+          }
+        };
       }
     }
   });
@@ -2288,7 +2308,16 @@ test('uncertain community reply is rechecked after restart without a second publ
     async readback() {
       reads += 1;
       return visible
-        ? { available: true, authoritative: true, visible: true, remoteId: 'confirmed-comment-1' }
+        ? {
+            available: true, authoritative: true, visible: true, verified: true,
+            remoteId: 'confirmed-comment-1', threadListed: true,
+            readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+            renderedVerificationStatus: 'verified',
+            renderedBadgeEvidence: {
+              source: 'public-post-page-html', commentId: 'confirmed-comment-1',
+              found: true, verified: true
+            }
+          }
         : { available: false, authoritative: false, visible: false };
     }
   };
@@ -3762,7 +3791,13 @@ test('heartbeat queue loads completed uncertain joined-discussion jobs for publi
           verificationStatus: 'verified',
           remoteId: 'remote-thread-comment',
           threadListed: true,
-          threadReadbackSource: 'public-thread-comments'
+          threadReadbackSource: 'public-thread-comments',
+          readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+          renderedVerificationStatus: 'verified',
+          renderedBadgeEvidence: {
+            source: 'public-post-page-html', commentId: 'remote-thread-comment',
+            found: true, verified: true
+          }
         };
       }
     }
