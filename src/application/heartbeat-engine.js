@@ -1095,7 +1095,6 @@ function buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, com
     ...details,
     ...(deadlineReached ? {
       logicalHeartbeatDeadlineReached: true,
-      heartbeatFinishedAt: finishedAt,
       deadlineAt: input.deadlineAt ?? null,
       reason: completionReason
     } : {}),
@@ -1117,7 +1116,8 @@ async function finalizeHeartbeatAfterResearch(input, ports, pending, details) {
   const deadlineMs = Date.parse(input.deadlineAt ?? '');
   const deadlineReached = pending.deadlineReached === true ||
     (Number.isFinite(deadlineMs) && Date.parse(observedAt) >= deadlineMs);
-  const finishedAt = deadlineReached ? observedAt : pending.finishedAt;
+  const finishedAt = deadlineReached || Date.parse(observedAt) > Date.parse(pending.finishedAt)
+    ? observedAt : pending.finishedAt;
   const finalStatus = deadlineReached ? 'safe-work-pending' : pending.finalStatus;
   const completionStatus = deadlineReached || finalStatus === 'partial' ? 'partial'
     : finalStatus === 'failed' ? 'failed' : 'completed';
@@ -1137,7 +1137,10 @@ async function finalizeHeartbeatAfterResearch(input, ports, pending, details) {
     }, finishedAt);
   }
   input.pendingHeartbeatCompletion = null;
-  return buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, completionReason, deadlineReached);
+  return {
+    ...buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, completionReason, deadlineReached),
+    heartbeatFinishedAt: finishedAt
+  };
 }
 
 /**

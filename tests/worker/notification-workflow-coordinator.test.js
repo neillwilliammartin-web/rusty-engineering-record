@@ -6,6 +6,7 @@ import {
   runNotificationInboxItemStep,
   runNotificationInboxPageReadStep,
   runNotificationInboxPageWorkflow,
+  runNotificationInboxPageCursorCommitStep,
   runNotificationCommentWorkUnitStep,
   runNotificationCommentCursorCommitStep,
   runNotificationPostQueueSelectionStep,
@@ -687,6 +688,93 @@ test('unclassified inbox events remain durable and prevent the page cursor from 
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-1');
 });
 
+
+test('a confirmed new_follower item is retired before the inbox page cursor advances', async () => {
+  const step = durableStep();
+  const calls = pageCalls();
+  const pending = await runNotificationInboxPageWorkflow({
+    step,
+    envelope: pageFullWorkflowEnvelope(),
+    env: {},
+    now: '2026-12-23T20:45:01.000Z',
+    deferCursorCommit: true,
+    runtimeFactory(_env, options) {
+      const next = snapshot({
+        scopeId: options.budgetScopeId,
+        workProfile: options.workProfile,
+        notificationUsed: options.subrequestBudgetSnapshot.lanes.notifications.used + 1
+      });
+      return {
+        getSubrequestBudgetSnapshot: () => next,
+        ports: {
+          notifications: {
+            async readInboxPageWorkUnit() {
+              return {
+                status: 'available',
+                page: {
+                  publicItems: [{
+                    id: 'observed-follower-event',
+                    type: 'new_follower',
+                    created_at: '2026-12-23T20:17:04.970Z'
+                  }],
+                  nextCursor: 'page-2',
+                  hasMore: true
+                }
+              };
+            },
+            async persistInboxItemWorkUnit({ item }) {
+              calls.persisted.push(item.id);
+              return {
+                status: 'persisted-and-retired',
+                persisted: true,
+                notificationId: 'moltbook-inbox-notification:' + item.id,
+                category: 'follower',
+                retired: true
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(pending.status, 'pending-cursor-commit');
+  assert.deepEqual(calls.persisted, ['observed-follower-event']);
+  assert.equal(pending.pageCommit.pageFullyProcessed, true);
+
+  const committed = await runNotificationInboxPageCursorCommitStep({
+    step,
+    envelope: pending.envelope,
+    pageCommit: pending.pageCommit,
+    env: {},
+    runtimeFactory(_env, options) {
+      const next = snapshot({
+        scopeId: options.budgetScopeId,
+        workProfile: options.workProfile,
+        notificationUsed: options.subrequestBudgetSnapshot.lanes.notifications.used + 1
+      });
+      return {
+        getSubrequestBudgetSnapshot: () => next,
+        ports: {
+          notifications: {
+            async commitInboxPageWorkUnit(input) {
+              calls.commits.push(input);
+              return {
+                status: 'committed',
+                pageCursorPersisted: true,
+                pageCursorAdvanced: true,
+                pageCursorHasMore: true
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(calls.commits.length, 1);
+  assert.equal(calls.commits[0].pageFullyProcessed, true);
+  assert.equal(committed.envelope.cursor.notificationPageCursor, 'page-2');
+});
 
 test('an inbox item without confirmed persistence holds the page cursor', async () => {
   const step = durableStep();

@@ -1514,6 +1514,37 @@ test('saveNotification is idempotent and rejects conflicting content for an exis
 
 
 
+test('retiring a previously unclassified notification records its confirmed category', async () => {
+  const f = fixture();
+  await f.repository.saveNotification({
+    id: 'follower-record',
+    receivedAt: '2026-12-23T20:17:04.970Z',
+    source: 'moltbook-inbox-event',
+    eventId: 'follower-event',
+    eventType: 'new_follower',
+    category: 'unclassified',
+    postId: null,
+    commentId: null
+  });
+
+  const retired = await f.repository.retireNotification(
+    'follower-record',
+    '2026-12-23T20:45:01.000Z',
+    'no-reply-needed-follower',
+    'follower'
+  );
+  assert.equal(retired.state, 'retired');
+  assert.equal(retired.category, 'follower');
+  assert.equal(retired.retirementReason, 'no-reply-needed-follower');
+
+  const reopened = createD1HeartbeatRepository(f, {
+    limits: f.limits, clock: () => '2026-12-23T20:46:00.000Z'
+  });
+  const persisted = await reopened.getNotification('follower-record');
+  assert.equal(persisted.state, 'retired');
+  assert.equal(persisted.category, 'follower');
+});
+
 test('no-reply notifications can be durably retired without using reply acknowledgement', async () => {
   const f = fixture();
   await f.repository.saveNotification({

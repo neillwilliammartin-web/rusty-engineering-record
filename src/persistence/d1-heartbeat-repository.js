@@ -1456,10 +1456,15 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!saved?.expiredAt || saved.state !== 'expired') throw new Error('notification-expiry-save-not-confirmed');
       return clone(saved);
     },
-    async retireNotification(notificationId, at, reason = 'no-reply-needed') {
+    async retireNotification(notificationId, at, reason = 'no-reply-needed', category = null) {
       const id = text(notificationId, 'notificationId');
       const timestamp = iso(at ?? now(), 'retiredAt');
       const retirementReason = text(reason, 'retirementReason');
+      const notificationCategory = category === null || category === undefined
+        ? null : text(category, 'notification.category');
+      if (notificationCategory && !/^[a-z][a-z0-9_-]{0,31}$/u.test(notificationCategory)) {
+        throw new TypeError('notification.category is invalid');
+      }
       const existing = await get('notification', id);
       if (!existing) return null;
       if (existing.retiredAt) return clone(existing);
@@ -1468,6 +1473,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       const updated = {
         ...existing,
+        ...(notificationCategory ? { category: notificationCategory } : {}),
         state: 'retired',
         retiredAt: timestamp,
         retirementReason
@@ -1487,7 +1493,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       const saved = await get('notification', id);
       if (!saved?.retiredAt || saved.state !== 'retired' ||
-          saved.retirementReason !== retirementReason) {
+          saved.retirementReason !== retirementReason ||
+          (notificationCategory && saved.category !== notificationCategory)) {
         throw new Error('notification-retirement-save-not-confirmed');
       }
       return clone(saved);
