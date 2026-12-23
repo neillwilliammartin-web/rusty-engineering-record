@@ -293,6 +293,42 @@ function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', ove
   };
 }
 
+const knownHistoricalErroredInstanceId = 'rusty-online-20261223061500000';
+
+function historicalErroredInstance(overrides = {}) {
+  return {
+    id: knownHistoricalErroredInstanceId,
+    created_on: '2026-12-23T06:15:48.522Z',
+    status: 'errored',
+    trigger_source: 'binding',
+    ...overrides
+  };
+}
+
+function historicalErroredWorkflowDetails(overrides = {}) {
+  return {
+    result: {
+      params: {
+        heartbeatId: knownHistoricalErroredInstanceId,
+        scheduledAt: '2026-12-23T06:15:00.000Z',
+        workProfile: 'a'
+      },
+      trigger: { source: 'binding' },
+      versionId: 'f4995221-5d16-4885-899d-3ade5a728e14',
+      start: '2026-12-23T06:15:49.146Z',
+      end: '2026-12-23T06:16:11.529Z',
+      success: false,
+      status: 'errored',
+      step_count: 35,
+      error: {
+        name: 'TypeError',
+        message: 'notification reply acknowledgement must follow completed post processing'
+      },
+      ...overrides
+    }
+  };
+}
+
 function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
     id: 'rusty-workflow-resource-id',
@@ -1086,6 +1122,101 @@ test('fails closed when another active Workflow could consume account step allow
       instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }])
   }), /Another active Cloudflare Workflow exists/);
+});
+
+test('permits only the exact independently verified historical v338 acknowledgement-ordering failure', () => {
+  const result = evaluate({
+    since: '2026-12-23T00:00:00.000Z',
+    until: '2026-12-23T12:10:00.000Z',
+    workflowActivatedOn: null,
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([historicalErroredInstance()]),
+    verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
+  });
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [knownHistoricalErroredInstanceId]);
+  assert.equal(result.accountWideWorkflowInstancesToday, 1);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 46);
+});
+
+test('still blocks unknown, additional or post-activation errored Workflow instances', () => {
+  const workflowWithOneError = activeRustyWorkflow({
+    instances: {
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+      complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+    }
+  });
+  const currentDay = {
+    since: '2026-12-23T00:00:00.000Z',
+    until: '2026-12-23T12:10:00.000Z',
+    workflowActivatedOn: null,
+    workflowResponse: workflowWithOneError,
+    workflowInstancesResponse: workflowInstancesResponse([historicalErroredInstance()])
+  };
+  assert.throws(() => evaluate(currentDay), /active or errored instances/);
+  assert.throws(() => evaluate({
+    ...currentDay,
+    verifiedHistoricalErroredWorkflowInstanceIds: ['rusty-online-20261223070000000']
+  }), /unrecognised instance/);
+  assert.throws(() => evaluate({
+    ...currentDay,
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
+  }), /active or errored instances/);
+  assert.throws(() => evaluate({
+    ...currentDay,
+    workflowActivatedOn: '2026-12-23T06:00:00.000Z',
+    verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
+  }), /started after candidate activation/);
+});
+
+test('runCloudflareFreeReserveCheck verifies the exact historical failure through a read-only instance detail request', async () => {
+  const calls = [];
+  const now = new Date('2026-12-23T12:10:00.000Z');
+  const cpuUntil = '2026-12-23T12:00:00.000Z';
+  const cpuStart = '2026-12-21T12:00:00.000Z';
+  const workflowCpuStart = '2026-12-23T06:00:00.000Z';
+  const workflowWithOneError = activeRustyWorkflow({
+    instances: {
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+      complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+    }
+  });
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), method: options?.method });
+    const body = String(url).endsWith('/graphql')
+      ? graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart })
+      : String(url).endsWith('/settings')
+        ? workerSettingsResponse()
+        : String(url).includes('/instances?')
+          ? workflowInstancesResponse([historicalErroredInstance()])
+          : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
+            ? historicalErroredWorkflowDetails()
+            : workflowWithOneError;
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now
+  });
+  assert.ok(calls.some(call =>
+    call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + knownHistoricalErroredInstanceId)
+  ));
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [knownHistoricalErroredInstanceId]);
 });
 
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
