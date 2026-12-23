@@ -260,7 +260,7 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.equal(result.editorialReview.scores.readerValue, 2);
   assert.equal(result.editorialReview.scores.witAndEdge, 2);
   const prompt = capturedInput.messages[0].content;
-  assert.match(prompt, /Vary opening, angle and sentence shape using recentHistory\/recentStyleGuard/i);
+  assert.match(prompt, /Respect recentHistory and recentStyleGuard; vary the opening, angle and sentence shape/i);
   assert.match(prompt, /Add one precise detail and one useful observation/i);
   assert.match(prompt, /fair challenge/i);
   assert.match(prompt, /answer its point and finalDirectQuestion accurately/i);
@@ -1860,7 +1860,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -1900,7 +1900,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
-  assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
+  assert.ok(inputs[1].messages[0].content.includes('keep the original point; do not return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response;'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
@@ -2204,7 +2204,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/i);
   assert.match(systemPrompt, /anchored in one precise detail/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
-  assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
+  assert.match(systemPrompt, /Target 8\/10; 7\/10 floor; every category at least one/i);
   assert.match(systemPrompt, /thread-specific dry turn/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
