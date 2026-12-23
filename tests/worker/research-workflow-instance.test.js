@@ -814,7 +814,8 @@ test('continues protected research while the post queue has more work without ad
       ports: {
         notifications: {
           async getInboxPageCursorWorkUnit() { return null; },
-          async readInboxPageWorkUnit() {
+          async readInboxPageWorkUnit(input) {
+            events.push('inbox-limit:' + input.limit);
             return {
               status: 'available',
               page: {
@@ -927,6 +928,7 @@ test('continues protected research while the post queue has more work without ad
     runtimeFactory
   });
   assert.equal(outcome.status, 'complete');
+  assert.ok(events.includes('inbox-limit:6'), 'Profile B inbox page is bounded to preserve discovery and notification headroom');
   assert.equal(outcome.postQueueStatus, 'more-pending');
   assert.equal(outcome.postQueuePostsProcessed, 1);
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
