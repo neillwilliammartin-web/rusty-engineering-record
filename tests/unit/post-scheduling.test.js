@@ -127,7 +127,7 @@ test('a quality-rejected missed post is recovered once after a new writing versi
       postSlotName: slot.name, postSlotKey: slot.key,
       postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v2-2026-12-17',
       postDraftAttemptCount: 2, postDraftQaFeedback: { errors: ['editorial-wit-and-edge-below-minimum'] },
-      postSlotRecoveryAttemptCount: 1, postSlotRecoveryPending: false
+      postSlotRecoveryAttemptCount: 0, postSlotRecoveryPending: false
     },
     scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-18T00:15:00.000Z'
   });
@@ -146,7 +146,8 @@ test('a quality-rejected missed post is recovered once after a new writing versi
   assert.equal(recovered.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
   assert.equal(recovered.payload.postDraftAttemptCount, 0);
   assert.equal(recovered.payload.postSlotRecoveryPending, true);
-  assert.equal(recovered.payload.postSlotRecoveryAttemptCount, 0);
+  assert.equal(recovered.payload.postSlotRecoveryAttemptCount, 1);
+  assert.equal(recovered.priority, 2, 'a previous-day recovery must not outrank today's due posts');
   assert.equal(repository.slots.get(slot.key).state, 'queued');
   await ensureDailyPostJobs({
     repository, at: '2026-12-19T00:30:00.000Z',
