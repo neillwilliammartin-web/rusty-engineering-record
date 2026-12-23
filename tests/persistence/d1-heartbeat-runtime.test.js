@@ -2669,8 +2669,10 @@ test('stale recovery does not settle a page-only green badge without exact threa
         available: true, authoritative: true, visible: true, verified: true,
         verificationStatus: 'verified',
         renderedVerificationStatus: 'verified',
+        remoteId: 'exact-page-only-comment-123',
         renderedBadgeEvidence: {
-          source: 'public-post-page-html', found: true, verified: true
+          source: 'public-post-page-html', found: true, verified: true,
+          commentId: 'exact-page-only-comment-123'
         },
         readbackSource: 'public-post-page-html',
         threadListed: false,
@@ -2707,7 +2709,11 @@ test('stale recovery does not settle a page-only green badge without exact threa
     publicReadbackEvidence: {
       available: true, visible: true, verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+      remoteId: 'exact-page-only-comment-123',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true,
+        commentId: 'exact-page-only-comment-123'
+      },
       readbackSource: 'public-post-page-html',
       threadListed: false
     },
