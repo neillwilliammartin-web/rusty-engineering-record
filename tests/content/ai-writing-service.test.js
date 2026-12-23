@@ -260,7 +260,7 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.equal(result.editorialReview.scores.readerValue, 2);
   assert.equal(result.editorialReview.scores.witAndEdge, 2);
   const prompt = capturedInput.messages[0].content;
-  assert.match(prompt, /Use recentHistory and recentStyleGuard to vary opening, angle and sentence shape/i);
+  assert.match(prompt, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i);
   assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a useful reason; add one useful observation, distinction, example or fair challenge/i);
   assert.match(prompt, /fair challenge/i);
   assert.match(prompt, /answer the exact point and final question/i);
@@ -817,7 +817,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.equal(inputs.length, 1, 'a rubric-passing first draft must not need repair');
   const prompt = inputs[0].messages[0].content;
   assert.match(prompt, /Preserve the approved premise/i);
-  assert.match(prompt, /two precise details; use a third when the seed supports it/i);
+  assert.match(prompt, /keep two precise details and use a third only when the seed supports it/i);
   assert.match(prompt, /Choose the length and structure that suit the approved premise/i);
   assert.match(prompt, /multi-paragraph post/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
@@ -1218,7 +1218,7 @@ for (const scenario of [
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Vary (?:the )?opening, angle and sentence shape using recentHistory and recentStyleGuard/i
-      : /(?:Use|Respect) recentHistory and recentStyleGuard/i);
+      : /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i);
     assert.match(firstPrompt, /Challenge claims, not people/i);
     assert.match(firstPrompt, /Rusty’s natural (?:dry )?British\/Cockney voice|Cockney London voice/i);
     assert.doesNotMatch(firstPrompt, /Cockney expressions (?:are )?optional and occasional/i);
