@@ -294,14 +294,17 @@ test('Profile B discovery wins over due conversations and saved candidates, with
     score: 99,
     submolt: 'general'
   };
-  let candidateLoads = 0;
+  const candidateSelectionCalls = [];
   let historyLoads = 0;
   let observedUnit;
   const repository = {
     async listDueJoinedConversations() { return [conversation]; },
-    async listDiscussionCandidateWorkUnits() { candidateLoads += 1; return [candidate]; },
-    async getNextDiscussionCandidateWorkUnit() {
-      throw new Error('Profile B must load the ranked candidate shortlist for community rotation');
+    async getNextDiscussionCandidateWorkUnit(input) {
+      candidateSelectionCalls.push(input);
+      return candidate;
+    },
+    async listDiscussionCandidateWorkUnits() {
+      throw new Error('Profile B must use the bounded D1 candidate shortlist');
     },
     async listRecentPublicComments(limit) {
       historyLoads += 1;
@@ -333,7 +336,8 @@ test('Profile B discovery wins over due conversations and saved candidates, with
     kind: 'discussion-source',
     recordId: 'rusty-online-20261221204500000:posts:new'
   });
-  assert.ok(candidateLoads >= 1);
+  assert.ok(candidateSelectionCalls.length >= 1);
+  assert.deepEqual(candidateSelectionCalls[0].recentCommunityHistory, ['general']);
   assert.ok(historyLoads >= 1);
   assert.equal(outcome.status, 'completed');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
