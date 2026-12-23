@@ -502,8 +502,8 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
         expectedCronSlots: expectedWorkflowCpuCronSlots
       });
     } catch (error) {
-      // Only actual Workflow failure events are release blockers here.
-      // Missing, sampled or unsupported per-step analytics remain NOT AVAILABLE.
+      // Only recorded failed Workflow events are release blockers here.
+      // Analytics gaps, sampling, or schema changes are CPU telemetry gaps.
       if (/Cloudflare recorded failed Workflow event/.test(String(error?.message ?? error))) throw error;
       workflowStepCpu = {
         sampleCount: 0,
