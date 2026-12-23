@@ -361,38 +361,39 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation CPU telemetry is diagnostic-only and cannot automatically roll back a release', () => {
+test('release keeps Cron CPU and complete unsampled per-step targets hard while allowing missing per-step telemetry', () => {
   assert.ok(releaseWorkflow.includes(
-    'CPU targets or missing/sampled per-step attribution do not automatically roll back'
+    'Cron CPU p95/max checks passed on genuine natural Workflow instances'
   ));
   assert.ok(releaseWorkflow.includes(
-    'Genuine Worker/Workflow failures, exact natural Cron evidence, account-wide Free reserve limits'
+    'any complete, unsampled STEP_SUCCESS CPU samples are enforced against the existing 5 ms p95 / 10 ms max targets'
   ));
-  assert.equal(d1ReserveCli.includes("workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'"), false);
-  assert.equal(d1ReserveCli.includes('workflowStepCpuTargetMet === true'), false);
-  assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus/);
-  assert.match(d1ReserveCli, /workflowStepCpuTargetMet/);
+  assert.ok(releaseWorkflow.includes(
+    'workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS) and does not by itself roll back'
+  ));
+  assert.match(d1ReserveCli, /Rusty Cron CPU p95/);
+  assert.match(d1ReserveCli, /Rusty Cron CPU max/);
+  assert.match(d1ReserveCli, /workflowStepCpu\?\.perStepCpuEvidenceStatus === 'complete-unsampled-step-success'/);
+  assert.match(d1ReserveCli, /workflowStepCpu\.perStepCpuTargetMet === true/);
 });
 
-test('CPU telemetry retains separate aggregate and per-step diagnostics while genuine failures remain blockers', () => {
+test('CPU telemetry keeps aggregate and per-step evidence separate and treats missing per-step rows as unavailable', () => {
   assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
   assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
   assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
   assert.match(d1ReserveCli, /STEP_FAILURE/);
   assert.match(d1ReserveCli, /ROLLBACK_FAILED/);
-  assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep: aggregateCpuExact/);
+  assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep: workflowStepCpu\?\.workflowCpuAverageMsPerStep/);
   assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
   assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile/);
   assert.match(d1ReserveCli, /perStepCpuMaxMs = Math/);
-  assert.equal(d1ReserveCli.includes("workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'"), false);
-  assert.equal(d1ReserveCli.includes('workflowStepCpuTargetMet === true'), false);
-  assert.equal(d1ReserveCli.includes('per-step Workflow CPU evidence is missing, incomplete or sampled'), false);
+  assert.match(d1ReserveCli, /Analytics gaps, sampling, or schema changes are CPU telemetry gaps/);
+  assert.match(d1ReserveCli, /perStepCpuEvidenceStatus: 'telemetry-unavailable'/);
   assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
     'aggregate CPU averages must never be treated as per-step CPU measurements');
   assert.match(d1ReserveCli, /Cloudflare recorded failed Workflow event/);
   assert.equal(d1ReserveCli.includes('groups.length > 0'), false,
-    'an empty per-step analytics result must remain a diagnostic gap, not a release rollback trigger');
-  assert.match(d1ReserveCli, /Analytics may omit or sample Workflow event rows/);
+    'missing per-step analytics remain a telemetry gap, not a release rollback trigger');
 });
 
 test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
