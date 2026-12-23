@@ -271,7 +271,7 @@ test('comment readback retries the exact public thread once when an accepted com
   assert.equal(result.verified, false);
   assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.remoteId, 'c-late');
-  assert.equal(result.readbackSource, 'public-thread-comments-retry');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments-retry');
   assert.equal(result.threadListed, true);
 });
 
@@ -308,7 +308,7 @@ test('comment readback falls back to public thread comments after an authenticat
   assert.equal(result.verified, true);
   assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.remoteId, 'c-public');
-  assert.equal(result.readbackSource, 'public-thread-comments+rendered-public-post-page');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
 test('comment readback requires matching text, own identity and recent timestamp', async () => {
@@ -385,7 +385,7 @@ test('comment readback falls back to the public thread endpoint when authenticat
   assert.equal(result.authoritative, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.readbackSource, 'public-thread-comments');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments');
   assert.equal(result.remoteId, 'c-public');
 });
 
@@ -451,7 +451,7 @@ test('thread readback inherits parent identity for nested replies without explic
   assert.equal(result.verified, true);
   assert.equal(result.renderedBadgeEvidence.verified, true);
   assert.equal(result.remoteId, 'nested-comment-123');
-  assert.equal(result.readbackSource, 'public-thread-comments+rendered-public-post-page');
+  assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
 test('profile-feed explicit parent mismatch remains a negative exact-ID readback', async () => {
