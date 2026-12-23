@@ -2318,10 +2318,10 @@ test('notification replies respect the shared 50-action heartbeat ceiling', asyn
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
-test('notification daily action exhaustion is identified as Rusty internal budget, not Cloudflare quota', async () => {
+test('50 notification replies exhaust the shared daily ceiling rather than a separate 15-reply sublimit', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now });
-  for (let index = 0; index < 15; index += 1) {
+  for (let index = 0; index < 50; index += 1) {
     const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
     assert.equal(reservation.ok, true);
     settleUsage(h.ledger, reservation.reservation.id, 1);
@@ -2336,18 +2336,18 @@ test('notification daily action exhaustion is identified as Rusty internal budge
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.reason, 'notification-reply-daily-limit');
+  assert.equal(result.job.reason, 'shared-comment-reply-daily-limit');
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
   assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
-  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
-  assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 15);
-  assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
+  assert.equal(result.resourceBudgetDiagnostics.parentBucket, 'commentReplyAttempts');
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget, null);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 50);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 40);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
@@ -2387,10 +2387,10 @@ test('shared 50-per-day exhaustion is identified as Rusty internal policy with i
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('an exhausted notification daily cap is remembered and cannot starve joined discussions', async () => {
+test('25 notification replies leave the discussion allocation available and the lanes alternate fairly', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now });
-  for (let index = 0; index < 15; index += 1) {
+  for (let index = 0; index < 25; index += 1) {
     const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
     assert.equal(reservation.ok, true);
     settleUsage(h.ledger, reservation.reservation.id, 1);
@@ -2398,24 +2398,22 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   h.ports.notifications = { async sync() { return { available: true, pendingWork: [] }; } };
 
   const firstNotification = createJob({
-    id: 'first-notification-at-cap', idempotencyKey: 'first-notification-at-cap',
+    id: 'first-notification-at-half-allocation', idempotencyKey: 'first-notification-at-half-allocation',
     priority: 3, reason: 'reply to an older notification', kind: 'notification-reply',
     sourceId: 'post-notification-1', createdAt: now, scheduledAt: now,
     payload: { text: 'A complete reply to the first notification.' }
   });
   const first = await engine.runHeartbeat({
-    runId: 'first-notification-cap-detection',
-    logicalHeartbeatId: 'first-notification-cap-detection-hb',
+    runId: 'first-notification-half-allocation',
+    logicalHeartbeatId: 'first-notification-half-allocation-hb',
     leaseMs: 60_000,
     jobs: [firstNotification],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(first.job.reason, 'notification-reply-daily-limit');
-  assert.equal(first.job.state, 'deferred');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.status, 'exhausted');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(first.job.state, 'completed');
+  assert.equal(h.heartbeatState.commentLaneFairness.lastLane, 'notification');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
 
   h.clock.set('2026-12-19T20:45:00.000Z');
   h.storage.getCommunityActionReservation = async () => null;
@@ -2481,8 +2479,8 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
     }
   });
   const second = await engine.runHeartbeat({
-    runId: 'second-notification-cap-heartbeat',
-    logicalHeartbeatId: 'second-notification-cap-heartbeat-id',
+    runId: 'second-fair-lane-heartbeat',
+    logicalHeartbeatId: 'second-fair-lane-heartbeat-id',
     leaseMs: 60_000,
     jobs: [waitingNotification, thread],
     heartbeatState: h.heartbeatState
@@ -2492,30 +2490,23 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   assert.equal(communityWrites[0].kind, 'thread-participation');
   assert.equal(second.job.kind, 'thread-participation');
   assert.equal(second.job.state, 'completed');
-  assert.equal(waitingNotification.state, 'queued', 'the capped notification stays queued for the next UTC day');
-  assert.equal(second.resourceBudgetDiagnostics, undefined,
-    'a notification-reply cap must not be attached to the unrelated joined-discussion action');
-  assert.equal(second.notificationReplyBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionKind, 'notification-reply');
-  assert.equal(second.notificationReplyBudgetDiagnostics.reservationBucket, 'notificationReplies');
-  assert.deepEqual(second.notificationReplyBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.committed, 15);
-  assert.equal(second.notificationReplyBudgetDiagnostics.actionBudget.remaining, 0);
-  assert.equal(second.notificationReplyBudgetDiagnostics.sharedBudget, null);
-  assert.equal(second.notificationReplyBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(waitingNotification.state, 'queued');
+  assert.equal(second.resourceBudgetDiagnostics, undefined);
+  assert.equal(second.notificationReplyBudgetDiagnostics, undefined);
+  assert.equal(h.heartbeatState.commentLaneFairness.lastLane, 'discussion');
 
   h.clock.set('2026-12-20T00:15:00.000Z');
   const afterMidnight = createJob({
     id: 'notification-after-midnight', idempotencyKey: 'notification-after-midnight',
-    priority: 3, reason: 'reply after daily cap reset', kind: 'notification-reply',
+    priority: 3, reason: 'reply after UTC day rollover', kind: 'notification-reply',
     sourceId: 'post-notification-next-day', createdAt: '2026-12-20T00:15:00.000Z',
     scheduledAt: '2026-12-20T00:15:00.000Z',
     payload: { text: 'A reply after the UTC daily budget reset.' }
   });
   h.platform.readbacks.push('notification-after-midnight');
   const third = await engine.runHeartbeat({
-    runId: 'notification-cap-after-midnight-reset',
-    logicalHeartbeatId: 'notification-cap-after-midnight-reset-hb',
+    runId: 'notification-after-midnight-reset',
+    logicalHeartbeatId: 'notification-after-midnight-reset-hb',
     leaseMs: 60_000,
     jobs: [afterMidnight],
     heartbeatState: h.heartbeatState
@@ -2523,7 +2514,6 @@ test('an exhausted notification daily cap is remembered and cannot starve joined
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
   assert.equal(third.notificationReplyBudgetDiagnostics, undefined);
   assert.equal(third.job.state, 'completed');
-  assert.equal(third.publicWrites, 1);
 });
 
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
