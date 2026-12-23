@@ -313,7 +313,8 @@ export function scoreMoltbookEditorialDraft(text, {
   kind = 'comment'
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
-  const historyForCache = Array.isArray(recentTexts) ? recentTexts : [];
+  const historyForCache = Array.isArray(recentTexts)
+    ? recentTexts.filter(value => typeof value === 'string') : [];
   const cacheable = clean.length <= 4096 && historyForCache.length <= 40 &&
     String(premise ?? '').length <= 2048 && String(seed ?? '').length <= 2048;
   const cacheKey = cacheable
@@ -360,8 +361,8 @@ export function scoreMoltbookEditorialDraft(text, {
   const structuralComicTurn = (lowStakesSubject && mockAuthority) ||
     (lowStakesSubject && personifyingAction) ||
     (lowStakesSubject && absurdComparison);
-  // A post must show an actual comic construction. A confident stance or a
-  // premise-aligned contrast is enough for a serious comment, not a funny post.
+  // Full comic credit still requires a real construction. A sharp argument or
+  // premise-aligned contrast earns one edge point without forcing a joke.
   const hasComicTurn = kind === 'post'
     ? (COMIC_TURN_CUES.test(clean) || naturalPostComicTurn || structuralComicTurn)
     : (COMIC_TURN_CUES.test(clean) || (hasContrast && seedOverlap >= 0.18) || structuralComicTurn);
