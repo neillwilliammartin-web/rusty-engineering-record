@@ -1,25 +1,19 @@
-# Current resume checkpoint — 2026-12-23T21:53:34Z
+# Current resume checkpoint — 2026-12-23T21:55:19Z
 
-**Next action:** allow controlled release #51444143561 to progress through the first safe gap, and review the completed natural 21:45 Profile B heartbeat at **22:00 UTC**. Do not force the release gate or retry any held public action.
+**Next:** at 22:00 UTC inspect the natural 21:45 Profile B heartbeat (Worker v356). Then prepare a small offline-only diagnostic improvement. First natural post-v358 acceptance heartbeat: 22:15 Profile A; review 22:30.
 
-## Production and release
-- Live Worker v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**, source `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110). Release #51442661046 SUCCESS at 21:32:38Z; 36 deployment steps SUCCESS, failure-recording step SKIPPED, offline CPU profile SUCCESS. Cron `15,45 * * * *`.
-- PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb` at 21:38:18Z. Fix merges same-heartbeat public-action counters/timestamps from durable Workflow state into fresh D1 state, preserving the authoritative lease. Exact merged-SHA Source CI #51444143559 and first-pass #51444143570 SUCCESS; exact PR-head Source CI #51443899749, CPU profile #51443899735, fast feedback #51443899769 and first-pass #51443899715 all SUCCESS.
-- Controlled release #51444143561 is **IN PROGRESS**; 21 deployment steps SUCCESS, step 22 waiting for safe gap. Legacy-safe v357 `c9867ede-6834-43d6-a0f9-f3a202431872` uploaded at 21:40:00.017184Z but **not deployed**. Deployment-list read-back still shows v356 at 100%. Workflow-enabled candidate not yet uploaded.
-- Safe gap requires at least 600s after previous Cron and 600s before next. First possible staging window after the 21:45 Cron is **21:55–22:05 UTC**. Final Workflow-enabled promotion has its own safe-gap check; if missed, wait for the next window. Never bypass.
+- **RELEASED:** Worker v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic; exact source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`. PR #1112 merged 21:38:19Z.
+- Controlled release #51444143561 started 21:38:22Z, completed SUCCESS 21:55:19Z. CPU profile passed; deployment steps 22–33 passed; failure recorder step 34 skipped. Cloudflare read-back confirms exact source annotation, bundle hash, Workflow resource/binding, D1/AI bindings and unchanged Cron `15,45 * * * *`.
+- v357 legacy-safe staging deployment `265951cd-b360-4d83-963d-323891ffbb66` created 21:55:05.434899Z; final v358 deployment `38ce145f-e3b8-4a23-a95f-275c7682af56` created `2026-12-23T21:55:11.944969Z`.
+- Operational acceptance PENDING until genuine v358 heartbeat evidence.
+- 21:45 Profile B on v356: completed-with-holds/FAIL; 6/7 discovery sources, 7/7 discovery requests, optional 0/1; no thread reads or public writes. `submolt:memory` appears to consume two discovery requests, exact cause unrecorded.
+- Source review confirms separate non-borrowable discovery/optional pools. Public GET may switch hosts on transient failure, but persisted source diagnostics omit retry/fallback indicators. Do not borrow optional capacity or change lane limits until cause is proven. Next candidate: add bounded per-source retry/fallback diagnostics and offline tests; preserve global 50-request ceiling.
+- Outstanding 21:15 post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` remains visible-unverified; no green badge, no duplicate/replay.
+- £0 / Cloudflare Free / Gemma 4 26B / public-only / existing caps / no D1 writes or migrations / no Cron, secret, model or quota changes / no manual heartbeat / no challenge replay / no Worker restart/pause / no paid services / no automatic rollback.
 
-## Natural 21:45 Profile B heartbeat — confirmed failure
-- Heartbeat `rusty-online-20261223214500000`, Worker v356 / Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`; started `21:45:48.548Z`, completed `21:46:07.969Z`. Workflow instance status complete, but Rusty heartbeat status **completed-with-holds / FAIL**: `deferred-protected-research`, 9 Workflow steps, 7 protected-research steps, only 6/7 discovery sources completed.
-- Request-budget evidence: `research-discovery` used **7/7**; `research-optional` used **0/1**; fresh-thread reads 0/3. The six completed sources were posts:new/hot/rising, search:broad, search:agent-improvement and submolt:memory. The memory source advanced discovery usage from 5 to 7 (two actual subrequests; the record does not capture why). The final `submolt:builds` request was not sent because the protected discovery lane was exhausted.
-- Because protected research was incomplete, the Workflow deliberately deferred the notification page, post queue, replies, public-action selection and readback. **Zero public writes, zero notification pages, zero thread reads.** This is an internal per-heartbeat request-budget hold, not a Cloudflare quota error.
-- This differs from the 19:45 and 20:45 Profile B heartbeats: both completed the 11-unit protected slice (7 discovery + finalization + 3 thread reads), checkpointed research and then safely held notification work due pending backlog. The 21:45 run stopped early before that checkpoint.
-- Root cause is now bounded: one of the first six source reads consumed an extra discovery subrequest, leaving the seventh source without budget. Exact retry/transport reason was not persisted. The separate optional lane remained unused.
-- **Next candidate after #1112 release:** allow the final protected submolt read to borrow the one `research-optional` request only when the discovery lane is exhausted and optional capacity is still available. Use the public GET client, persist the actual lane used, and keep the global 50-subrequest cap and all lane limits unchanged. If optional capacity is already spent, retain the existing safe hold. Add offline regression tests for both branches and per-source request accounting. This is £0, adds no request beyond the existing 50, and trades the single optional fallback reserve for completion of the protected scan only when otherwise idle.
-- Proof required: offline tests show no request above the existing 50 ceiling and no use when optional capacity is exhausted; next natural Profile B heartbeat completes 7/7 discovery sources and 3/3 fresh-thread reads, then proceeds to notification work without manual intervention. No synthetic production tests.
-- Separate low-priority wording issue: 21:15 post job kind `post` carried reason `public-comment-visible-verification-pending`; investigate after the current release.
-- The 21:15 post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` remains visible-unverified with no green badge; do not duplicate or replay its challenge.
-- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / existing caps / no D1 writes or migrations / no manual heartbeat / no challenge replay / no Worker restart/pause / no paid services / no secret exposure / no automatic rollback.
-- `recorded_at`: `2026-12-23T21:53:34Z`.
+**event_at:** `2026-12-23T21:55:19Z`; exact `recorded_at` is the GitHub commit timestamp.
+
+---
 
 ---
 

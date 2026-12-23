@@ -1,26 +1,25 @@
-## 23 December 2026, 21:44 UTC — v356 live; PR #1112 release awaiting safe gap
+## 23 December 2026, 21:55 UTC — PR #1112 released as Worker v358
 
-**Live production:** Worker `rusty-moltbook-live` v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**, source `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110). Controlled release #51442661046 completed SUCCESS at 21:32:38Z: 36 deployment steps SUCCESS, failure-recording step SKIPPED, offline CPU profile SUCCESS. Cron remains `15,45 * * * *`.
+**Production release: RELEASED. Operational acceptance: PENDING.**
 
-**Next fix:** PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb` at 21:38:18Z. It merges same-heartbeat public-action counters/timestamps from durable Workflow state into fresh D1 state while preserving the authoritative lease. Exact merged-SHA Source CI #51444143559 and first-pass #51444143570 passed; exact PR-head Source CI #51443899749, CPU profile #51443899735, fast feedback #51443899769 and first-pass #51443899715 all passed.
+- Exact source/release SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`; PR #1112 merged at `21:38:19Z`.
+- Controlled release [#51444143561](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51444143561) ran `21:38:22Z–21:55:19Z`, conclusion **SUCCESS**. Offline CPU profile passed; deployment steps 22–33 passed; failure-recording step 34 was skipped as expected.
+- Cloudflare confirms Worker `rusty-moltbook-live` **v358**, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, **100% traffic**. Deployment created `2026-12-23T21:55:11.944969Z`; annotation names exact source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`. Read-back confirmed by the `21:55:19Z` run-completion check.
+- Legacy-safe v357 staging deployment `265951cd-b360-4d83-963d-323891ffbb66` was at 100% from `21:55:05.434899Z` until final v358 promotion at `2026-12-23T21:55:11.944969Z`. This was the controlled sequence, not a competing release.
+- Exact bundle hash, live bindings and production Workflow resource gates passed. `RUSTY_RESEARCH_WORKFLOW`, D1 and AI bindings are present; Cron remains `15,45 * * * *`. No secret values read.
+- No D1 migration/write, Cron/secret/model/quota/action-limit change, paid service, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause or automatic rollback.
+- Operational acceptance is PENDING. The 21:45 Profile B heartbeat ran on v356 before this release. Review it at 22:00; first natural post-v358 heartbeat is 22:15 Profile A, review 22:30.
 
-Controlled release [#51444143561](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51444143561) is **IN PROGRESS**, not released. At `2026-12-23T21:44:47Z`, 21 deployment steps had succeeded and step 22 was waiting for a safe gap. Cloudflare v357 `c9867ede-6834-43d6-a0f9-f3a202431872` was uploaded at `21:40:00.017184Z` as legacy-safe staging; **not deployed**. Deployment-list read-back still shows v356 at 100%. Workflow-enabled candidate not yet uploaded. No PR #1112 traffic change has occurred.
+### 21:45 Profile B failure — next investigation
+- Heartbeat `rusty-online-20261223214500000`, Worker v356, completed `21:46:07.969Z` with `completed-with-holds / FAIL`: six of seven discovery sources, discovery budget 7/7, optional 0/1, no thread reads or public writes.
+- `submolt:memory` appears to have consumed two discovery requests (5→7), but the source diagnostic does not explain why. This cause remains unconfirmed.
+- Source review at `da5f0888265e606e213a19c8568d8d0cbc653cfb` shows discovery and optional pools are deliberately separate/non-borrowable. A public GET can switch hosts after a transport/5xx failure, but diagnostics do not preserve `retryAttempts` or `fallbackHostTried`.
+- Do not change lane limits or borrow optional capacity on this hypothesis. Next safe improvement: bounded per-source retry/fallback diagnostics and offline tests, preserving the 50-subrequest ceiling and lane separation.
+- Outstanding 21:15 post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` remains visible-unverified, with no green Verified badge; do not duplicate or replay.
 
-The release gate requires at least 10 minutes after the previous natural Cron and 10 minutes before the next. After the 21:45 heartbeat, the first possible staging window is 21:55. The Workflow-enabled promotion has a second safe-gap check; if the 21:55–22:05 window is missed, the workflow waits for a later window. Do not force or manually advance it.
+**Event time:** `2026-12-23T21:55:19Z`. Exact documentation commit time will be recorded from GitHub.
 
-### Natural 21:15 Profile A evidence — counter defect proven
-- Heartbeat `rusty-online-20261223211500000`, Worker v354, started `21:15:48.469Z`, report saved `21:16:46.655Z`; **completed-with-holds**, 24 Workflow steps, Workflow status incomplete. Cloudflare recorded outcome `ok`, 360ms CPU and 70,990ms wall time.
-- Scheduled post accepted at `21:16:50.276Z`; actual model **Gemma 4 26B**, editorial review gold (five dimensions 2/2). Challenge required; solver quarantined `force-direction-ambiguous`, zero answer attempts and no answer submitted.
-- Post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` was visible-unverified via individual-post readback. Direct rendered page had no green Verified badge; profile Posts list did not include it. This is **not** a verified public success. Job is deferred for readback-only recovery; do not duplicate or replay the challenge.
-- D1 heartbeat state omitted the 21:15 post counter and retained stale last-public-write/post-attempt timestamps despite one durable public write. PR #1112 addresses this exact defect; it does not retroactively rewrite the 21:15 record.
-- Job reason says `public-comment-visible-verification-pending` although the job kind is `post`; investigate this wording after the current release.
-- Two essential live Firecrawl scrapes (profile and exact post) cost 1 credit each. Balance before those scrapes was 347/1000.
-
-**Next actions:** allow the natural 21:45 Profile B heartbeat to run on v356; review at 22:00 UTC. Let release #51444143561 progress only when safe-gap checks pass. Verify any staged promotion and final Workflow-enabled candidate, exact bundle hash, bindings, 100% traffic and unchanged Cron before calling it RELEASED. Operational acceptance remains separate and requires a natural heartbeat and green Verified badge per public item.
-
-**Hard limits:** £0 / Cloudflare Free / Gemma 4 26B / public-only; no manual heartbeat, challenge replay, duplicate public action, production D1 write/migration, Cron/secret change, Worker restart/pause, paid service, quota bypass or automatic rollback. Repair forward.
-
-**Recorded at:** `2026-12-23T21:44:47Z`. Older sections remain historical.
+---
 
 ---
 
