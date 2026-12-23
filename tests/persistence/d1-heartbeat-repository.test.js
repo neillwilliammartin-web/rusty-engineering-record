@@ -2431,6 +2431,7 @@ test('daily original-post count reconciles only durable post submissions for the
   await createSubmitted('post-started-today', 'post', '2026-12-23T08:00:00.000Z');
   await createSubmitted('post-receipt-today', 'post', '2026-12-23T09:00:00.000Z', true);
   await createSubmitted('post-readback-today', 'post', '2026-12-23T09:30:00.000Z', true, true);
+  await createSubmitted('post-tomorrow', 'post', '2026-12-24T00:10:00.000Z');
   await createSubmitted('comment-started-today', 'ordinary-comment', '2026-12-23T10:00:00.000Z');
   await createSubmitted('post-yesterday', 'post', '2026-12-22T23:59:00.000Z');
   const queuedPost = createJob({
@@ -2449,10 +2450,49 @@ test('daily original-post count reconciles only durable post submissions for the
   const state = await f.repository.getHeartbeatState();
   const repeatedState = await f.repository.getHeartbeatState();
   assert.equal(state.postCountByUtcDate['2026-12-23'], 3);
+  assert.equal(state.postCountByUtcDate['2026-12-24'], 1);
   assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'available');
+  assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-24'], 'available');
   assert.equal(state.postCountByUtcDate['2026-12-22'], undefined);
   assert.equal(repeatedState.postCountByUtcDate['2026-12-23'], 3);
   assert.equal(countQueries, 1, 'one authoritative count read is reused within the same natural heartbeat slot');
+});
+
+test('a submitted post with a missing or invalid startedAt makes both bounded UTC-day counts unavailable', async () => {
+  for (const [id, invalidStartedAt] of [
+    ['post-missing-started-at', null],
+    ['post-invalid-started-at', 'not-a-utc-timestamp']
+  ]) {
+    const f = fixture();
+    const at = '2026-12-23T12:00:00.000Z';
+    f.setNow(at);
+    const owner = createJob({
+      ...job(id, 'post', 1), state: 'running', createdAt: at, scheduledAt: at,
+      payload: { text: 'Submitted post.' }
+    });
+    await f.repository.saveJob(owner);
+    const intent = createPublicActionIntent({
+      id: owner.id, idempotencyKey: owner.idempotencyKey, kind: 'post',
+      sourceId: owner.sourceId, payload: owner.payload, createdAt: at
+    });
+    await f.repository.savePublicActionIntent(intent, owner.id, 1);
+    await f.repository.beginPublicActionSubmission(intent.id, at);
+    const stored = f.database.prepare(
+      "SELECT payload_json FROM rusty_runtime_records WHERE record_type='action_submission' AND record_id=?"
+    ).get(id);
+    const payload = JSON.parse(stored.payload_json);
+    if (invalidStartedAt === null) delete payload.startedAt;
+    else payload.startedAt = invalidStartedAt;
+    f.database.prepare(
+      "UPDATE rusty_runtime_records SET payload_json=? WHERE record_type='action_submission' AND record_id=?"
+    ).run(JSON.stringify(payload), id);
+
+    const state = await f.repository.getHeartbeatState();
+    assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
+    assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-24'], 'unavailable');
+    assert.equal(state.postCountByUtcDate?.['2026-12-23'], undefined);
+    assert.equal(state.postCountByUtcDate?.['2026-12-24'], undefined);
+  }
 });
 
 test('a transient submitted-post count read failure is marked unavailable, never zero', async () => {

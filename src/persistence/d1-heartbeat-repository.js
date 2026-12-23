@@ -396,14 +396,24 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const cached = postCountReadbackCache.get(cacheKey);
       if (cached) {
         statuses[utcDate] = cached.status;
+        const counts = { ...(state.postCountByUtcDate ?? {}) };
         if (cached.status === 'available' && Number.isSafeInteger(cached.count) && cached.count >= 0) {
-          const counts = { ...(state.postCountByUtcDate ?? {}) };
           const previous = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
             ? counts[utcDate] : 0;
           counts[utcDate] = Math.max(previous, cached.count);
-          state.postCountByUtcDate = counts;
         }
-        state.postCountReadbackSlotAtByUtcDate = { [utcDate]: slotAt };
+        if (cached.nextUtcDate && ['available', 'unavailable'].includes(cached.nextStatus)) {
+          statuses[cached.nextUtcDate] = cached.nextStatus;
+          if (cached.nextStatus === 'available' &&
+              Number.isSafeInteger(cached.nextCount) && cached.nextCount >= 0) {
+            const previousNext = Number.isSafeInteger(counts[cached.nextUtcDate]) &&
+              counts[cached.nextUtcDate] >= 0 ? counts[cached.nextUtcDate] : 0;
+            counts[cached.nextUtcDate] = Math.max(previousNext, cached.nextCount);
+          }
+          readbackSlots[cached.nextUtcDate] = slotAt;
+        }
+        state.postCountByUtcDate = counts;
+        state.postCountReadbackSlotAtByUtcDate = { ...readbackSlots, [utcDate]: slotAt };
         state.postCountReadbackStatusByUtcDate = statuses;
         return state;
       }
@@ -416,42 +426,91 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       }
       readbackSlots[utcDate] = slotAt;
       const start = utcDate + 'T00:00:00.000Z';
-      const end = new Date(Date.parse(start) + 24 * 60 * 60_000).toISOString();
+      const nextUtcDate = new Date(Date.parse(start) + 24 * 60 * 60_000).toISOString().slice(0, 10);
+      const afterNextDay = new Date(Date.parse(start) + 48 * 60 * 60_000).toISOString().slice(0, 10);
+      const afterNextDayStart = afterNextDay + 'T00:00:00.000Z';
+      let cachedNextCount = null;
+      let cachedNextStatus = 'unavailable';
       try {
         const row = await first(
-          `SELECT COUNT(*) AS count
-           FROM rusty_runtime_records AS submission
-           JOIN rusty_runtime_records AS intent
-             ON intent.record_type='action_intent' AND intent.record_id=submission.record_id
-           JOIN rusty_runtime_records AS job
-             ON job.record_type='job' AND job.record_id=submission.parent_id
-           WHERE submission.record_type='action_submission'
-             AND submission.state IN ('started','receipt-saved','readback-saved')
-             AND json_extract(job.payload_json,'$.kind')='post'
-             AND submission.created_at>=? AND submission.created_at<?`,
-          start, end
+          "SELECT COUNT(*) AS submitted_count, " +
+            "COALESCE(SUM(CASE WHEN " +
+              "COALESCE(json_type(submission.payload_json,'$.startedAt'),'missing') <> 'text' " +
+              "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) IS NULL " +
+              "OR strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) <> " +
+                "json_extract(submission.payload_json,'$.startedAt') " +
+              "OR substr(submission.created_at,1,10) <> " +
+                "substr(json_extract(submission.payload_json,'$.startedAt'),1,10) " +
+              "OR (submission.day_utc IS NOT NULL AND submission.day_utc <> " +
+                "substr(json_extract(submission.payload_json,'$.startedAt'),1,10)) " +
+              "THEN 1 ELSE 0 END),0) AS invalid_started_at_count, " +
+            "COALESCE(SUM(CASE WHEN " +
+              "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
+                "json_extract(submission.payload_json,'$.startedAt') " +
+              "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
+              "THEN 1 ELSE 0 END),0) AS utc_day_count, " +
+            "COALESCE(SUM(CASE WHEN " +
+              "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
+                "json_extract(submission.payload_json,'$.startedAt') " +
+              "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
+              "THEN 1 ELSE 0 END),0) AS next_utc_day_count " +
+          "FROM (" +
+            "SELECT * FROM rusty_runtime_records " +
+              "WHERE record_type='action_submission' AND day_utc IN (?,?) " +
+                "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved') " +
+            "UNION ALL " +
+            "SELECT * FROM rusty_runtime_records " +
+              "WHERE record_type='action_submission' AND day_utc IS NULL " +
+                "AND created_at >= ? AND created_at < ? " +
+                "AND bucket IS NULL AND state IN ('started','receipt-saved','readback-saved')" +
+          ") AS submission " +
+          "JOIN rusty_runtime_records AS intent " +
+            "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
+          "WHERE json_extract(intent.payload_json,'$.intent.kind')='post'",
+          utcDate, nextUtcDate, utcDate, nextUtcDate, start, afterNextDayStart
         );
-        const submitted = Number(row?.count);
-        if (!Number.isSafeInteger(submitted) || submitted < 0) {
+        const submitted = Number(row?.submitted_count ?? 0);
+        const invalidStartedAt = Number(row?.invalid_started_at_count ?? 0);
+        const submittedToday = Number(row?.utc_day_count ?? 0);
+        const submittedNextDay = Number(row?.next_utc_day_count ?? 0);
+        if (![submitted, invalidStartedAt, submittedToday, submittedNextDay].every(Number.isSafeInteger) ||
+            submitted < 0 || invalidStartedAt < 0 || submittedToday < 0 || submittedNextDay < 0) {
           throw new Error('submitted-post-attempt-count-readback-invalid');
         }
-        const counts = { ...(state.postCountByUtcDate ?? {}) };
-        const previous = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
-          ? counts[utcDate] : 0;
-        counts[utcDate] = Math.max(previous, submitted);
-        state.postCountByUtcDate = counts;
-        statuses[utcDate] = 'available';
+        if (invalidStartedAt > 0) {
+          statuses[utcDate] = 'unavailable';
+          statuses[nextUtcDate] = 'unavailable';
+        } else {
+          const counts = { ...(state.postCountByUtcDate ?? {}) };
+          const previousToday = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
+            ? counts[utcDate] : 0;
+          const previousNextDay = Number.isSafeInteger(counts[nextUtcDate]) && counts[nextUtcDate] >= 0
+            ? counts[nextUtcDate] : 0;
+          const todayCount = Math.max(previousToday, submittedToday);
+          cachedNextCount = Math.max(previousNextDay, submittedNextDay);
+          if (todayCount > 0 || Object.hasOwn(counts, utcDate)) counts[utcDate] = todayCount;
+          if (cachedNextCount > 0 || Object.hasOwn(counts, nextUtcDate)) counts[nextUtcDate] = cachedNextCount;
+          state.postCountByUtcDate = counts;
+          statuses[utcDate] = 'available';
+          statuses[nextUtcDate] = 'available';
+          cachedNextStatus = 'available';
+        }
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
         statuses[utcDate] = 'unavailable';
+        statuses[nextUtcDate] = 'unavailable';
       }
       const cachedCount = statuses[utcDate] === 'available'
         ? state.postCountByUtcDate?.[utcDate] : null;
       postCountReadbackCache.set(cacheKey, {
         status: statuses[utcDate],
-        ...(Number.isSafeInteger(cachedCount) && cachedCount >= 0 ? { count: cachedCount } : {})
+        ...(Number.isSafeInteger(cachedCount) && cachedCount >= 0 ? { count: cachedCount } : {}),
+        nextUtcDate,
+        nextStatus: cachedNextStatus,
+        ...(Number.isSafeInteger(cachedNextCount) && cachedNextCount >= 0 ? { nextCount: cachedNextCount } : {})
       });
-      state.postCountReadbackSlotAtByUtcDate = { [utcDate]: slotAt };
+      readbackSlots[nextUtcDate] = slotAt;
+      state.postCountReadbackSlotAtByUtcDate = { ...readbackSlots, [utcDate]: slotAt };
       state.postCountReadbackStatusByUtcDate = statuses;
       return state;
     },
