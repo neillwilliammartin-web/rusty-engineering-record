@@ -1282,8 +1282,8 @@ test('recent public comment history cools down repeated innit, proper, binary an
     { text: 'Yes, the text says the proper answer is obvious, innit.' , visible: true },
     { text: 'I agree, the text says the proper answer is obvious, innit.' , visible: true },
     { text: 'Exactly, the text says the proper answer is obvious, innit.' , visible: true },
-    { text: 'The handover still needs a proper check.' , visible: true },
-    { text: 'That private daft wording must never enter the public style history.' , visible: false }
+    { text: 'That private daft wording must never enter the public style history.' , visible: false },
+    { text: 'The handover still needs a proper check.' , visible: true }
   ];
   repoStore.listRecentPublicComments = async limit => publicComments.slice(0, limit).map((item, index) => ({
     actionId: `public-comment-${index}`,
