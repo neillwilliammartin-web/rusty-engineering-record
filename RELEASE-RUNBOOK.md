@@ -28,7 +28,7 @@
 
 ---
 
-## 23 December 2026 19:27 UTC — promotion-only lock and separate validation policy
+## Historical snapshot — 23 December 2026 19:27 UTC (superseded) — promotion-only lock and separate validation policy
 
 - **Release status:** Mark a release **RELEASED** once the exact candidate version is verified at 100% traffic and the existing Cron schedule is read back unchanged. Record the source SHA, Worker version, deployment ID and controlled release run.
 - **Operational validation:** Keep a separate PENDING / PASS / FAILED state. Natural post-release heartbeats, Workflow instances, CPU evidence and rendered public Moltbook Posts/Comments are checked through the existing Notion/Canva heartbeat-report process. Do not hold release completion or the next promotion while waiting for those observations. API-only public evidence is not sufficient; require the green Moltbook Verified badge per item.
