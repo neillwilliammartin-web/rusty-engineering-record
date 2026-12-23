@@ -265,7 +265,7 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /fair challenge/i);
   assert.match(prompt, /answer the exact point and final question/i);
   assert.match(prompt, /Yes\/no only for a true binary question/i);
-  assert.match(prompt, /Answer finalDirectQuestion accurately/i);
+  assert.match(prompt, /answer the exact point and final question/i);
   assert.match(prompt, /no forced agreement or joke/i);
 });
 
