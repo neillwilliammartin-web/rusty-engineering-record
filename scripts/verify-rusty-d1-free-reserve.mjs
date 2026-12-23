@@ -455,10 +455,11 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   const workflowStepGroups = accounts[0]?.rustyWorkflowEvents;
   requireCondition(Array.isArray(workflowStepGroups) && workflowStepGroups.length < 1000,
     'Cloudflare Workflows analytics data is missing or may be truncated.');
-  // The preflight query is intentionally allowed to return no events before
-  // the new Workflow exists. After activation, readWorkflowStepCpu requires a
-  // successful Workflow summary and a complete unsampled CPU record for every
-  // individual step of every expected natural Cron instance.
+  // A registered Workflow resource is not proof that the Worker has been
+  // promoted with its binding. Before the exact promotion timestamp is
+  // supplied, this remains a legacy CPU baseline. After promotion,
+  // readWorkflowStepCpu requires complete unsampled evidence for every step
+  // of every expected natural Cron instance.
   const cpuGroups = accounts[0]?.workersInvocationsScheduled;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
@@ -843,9 +844,11 @@ export function evaluateCloudflareFreeReserve({
       activationTimestamp <= to,
     'The supplied Workflow activation timestamp must be after resource creation and no later than the reserve check.');
   }
-  const workflowActivationCutover = workflow.expectedWorkflowPresent
-    ? (workflowActivatedOn ?? workflow.expectedWorkflowCreatedOn)
-    : null;
+  // Resource creation is a preflight prerequisite, not activation. Only the
+  // exact promotion timestamp captured by the release workflow starts the
+  // post-activation CPU acceptance window.
+  const workflowIsActivated = workflowActivatedOn !== null;
+  const workflowActivationCutover = workflowIsActivated ? workflowActivatedOn : null;
   const {
     aiNeurons, workerRequests, scheduledCpuSampleCount,
     scheduledCpuWindow, scheduledCpuMedianMs, scheduledCpuP95Ms, scheduledCpuMaxMs,
@@ -864,22 +867,24 @@ export function evaluateCloudflareFreeReserve({
     cpuStart,
     cpuUntil,
     workflowCpuStart,
-    allowLegacyCpuOverTarget: !workflow.expectedWorkflowPresent,
+    allowLegacyCpuOverTarget: !workflowIsActivated,
     workflowActivatedOn: workflowActivationCutover
   });
   requireCondition(aiNeurons < FREE_PLAN_LIMITS.workersAiWorkingLimit,
     `Account-wide Workers AI usage ${aiNeurons} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersAiWorkingLimit} neurons/day.`);
   requireCondition(workerRequests < FREE_PLAN_LIMITS.workersRequestsWorkingLimit,
     `Account-wide Workers request usage ${workerRequests} exceeds the protected working limit ${FREE_PLAN_LIMITS.workersRequestsWorkingLimit} requests/day.`);
-  if (workflow.expectedWorkflowPresent) {
+  if (workflowIsActivated) {
+    requireCondition(workflow.expectedWorkflowPresent,
+      'A Workflow activation timestamp was supplied without the expected Rusty Workflow resource.');
     requireCondition(workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success' &&
       workflowStepCpuTargetMet === true,
     'Cloudflare per-step Workflow CPU evidence is missing, incomplete or sampled; release fails closed until every natural step has an exact unsampled STEP_SUCCESS CPU sample.');
     requireCondition(workflowInstancesResponse !== null,
       'Cloudflare omitted current-day Rusty Workflow instances; reserve check fails closed.');
-  } else {
+  } else if (!workflow.expectedWorkflowPresent) {
     requireCondition(workflowInstancesResponse === null,
-      'Workflow instance data was supplied without the expected active Rusty Workflow.');
+      'Workflow instance data was supplied without the expected Rusty Workflow resource.');
   }
   const workflowSteps = workflow.expectedWorkflowPresent
     ? readWorkflowInstances(workflowInstancesResponse, since, until, {
@@ -992,7 +997,8 @@ export async function runCloudflareFreeReserveCheck({
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) + '/workflows?per_page=100',
     { method: 'GET', headers },
     'Workflow inventory');
-  // Use the exact promotion timestamp when supplied; otherwise fall back to Workflow created_on.
+  // Workflow creation is not activation. Only the exact Worker promotion
+  // timestamp supplied by the guarded release enables post-activation CPU gates.
   const expectedWorkflowPresent = workflowResponse?.result?.some(workflow =>
     workflow?.name === EXPECTED_WORKFLOW_NAME && workflow?.script_deleted !== true
   ) === true;
