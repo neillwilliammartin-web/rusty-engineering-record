@@ -1,3 +1,17 @@
+## 23 December 2026 19:29 UTC — PR #1073 deployed; validation pending
+
+- **RELEASED:** PR #1073 merge commit `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 completed successfully.
+- **Live Worker:** version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic.
+- **Cron:** `15,45 * * * *` UTC unchanged. Existing Workflow resource `rusty-research-workflow` verified.
+- Exact-head PR gates all passed: Source CI/full 2,290-test offline suite and exact-SHA proof; reproducible build; fast PR feedback; first-pass writing regression; offline CPU profile.
+- PR #1073 stale-reservation recovery fix is live. Historical held/terminal reservations remain intact but no longer pin current stale-run recovery; current-run reservations remain protected. No blind POST or reservation deletion.
+- Release lock is job-level `rusty-controlled-production-promotion` on `validate-and-deploy` only. Release is recorded after exact version, 100% traffic and unchanged Cron; operational validation remains separate through existing heartbeat reports.
+- Legacy run #51411362580 is still in its old post-activation monitor; it did not block this release. Do not accept post-19:25:18 evidence from that run as validation for this Worker version.
+- **Next validation:** 19:45 Profile B, review at 20:00 UTC. The 19:15 Profile A heartbeat predates this deployment.
+- No production D1 write/migration, secret/model/quota/Cron change, manual heartbeat, synthetic public action, challenge replay, Worker restart/pause, paid service or separate observer job. £0 / Cloudflare Free / Gemma 4 26B preserved.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.
