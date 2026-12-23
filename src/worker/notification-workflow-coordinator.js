@@ -887,10 +887,17 @@ export async function runNotificationPostSelectionWorkflow({
     }
   }
 
+  // A completed prioritised retry deliberately does not advance the normal
+  // post-scan cursor. Its comment cursor commit can therefore leave the phase
+  // labelled notification-comment even though no work unit remains. Restore the
+  // page phase before the caller's acknowledgement step validates sequencing.
+  const finalEnvelope = current.workUnit === null && current.phase !== 'notification-page'
+    ? createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page' })
+    : current;
   return Object.freeze({
     status: selected.hasMore || selected.remainingCount > 0 ? 'more-pending'
       : replyWorkPendingCount > 0 ? 'reply-work-pending' : 'complete',
-    envelope: current,
+    envelope: finalEnvelope,
     postsProcessed,
     replyWorkPendingCount,
     hasMore: selected.hasMore,
