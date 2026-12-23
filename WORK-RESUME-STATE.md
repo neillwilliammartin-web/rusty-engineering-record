@@ -831,3 +831,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Legacy-safe staging deployment `8086dc29-4a7f-4414-a321-9f4223ffb381` was created `2026-12-23T20:55:15.497095Z`, using v351 (`5c8ba8c5-a7a3-4838-bac0-158e86804c9f)); final Workflow-enabled deployment followed at `20:55:24.411868Z`.
 - Record written at `2026-12-23T20:56:57Z`. This proves deployment, not operational acceptance. No post-release natural heartbeat has yet been assessed.
 - **Next safe action:** observe the next genuine scheduled heartbeat at **21:15 UTC** and assess it at **21:30 UTC**. Verify exact heartbeat ID, Worker v352, Workflow completion/holds, Cloudflare CPU, PostHog receipt and public Moltbook result. Public success still requires the rendered green Verified badge; do not replay a heartbeat, challenge or public action.
+
+
+## 2026-12-23T20:59:30Z — documentation PR #1097 merged; v352 handover reconciled
+- Event: documentation-only PR #1097 merged to `main` at `2026-12-23T20:59:30Z`; merge commit `9792640258e644ef232eb9f926d9df299811fb92`; head `85f58d1226b0e8d195ab552c738494c6541cc501`; base `049193c512b2115d53826b35626a48ea0dc68590`.
+- Files: README, CURRENT-STATUS, CURRENT-HANDOVER-2026-12-23-1925, RUSTY-COMPLETION-REGISTER, OPERATOR-HANDBOOK, RELEASE-RUNBOOK and BRANCH-AND-PR-STATUS. No runtime source or production configuration changed.
+- Main independently read back at merge SHA `9792640258e644ef232eb9f926d9df299811fb92`. Open PR list read back empty after merge. Production release branch remains `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`; no runtime/code candidate is open.
+- Recorded at `2026-12-23T20:59:39Z`.
+- Next safe action remains natural 21:15 UTC Profile A heartbeat; review at 21:30 UTC. Deployment is confirmed; operational acceptance remains pending.
