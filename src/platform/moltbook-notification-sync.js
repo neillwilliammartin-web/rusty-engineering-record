@@ -1111,7 +1111,7 @@ export async function processNotificationCommentWorkUnit({
       hasMoreSelected,
       hasMorePages: page.hasMore,
       retry: hasMoreSelected || page.hasMore || readFailed,
-      ...(readFailed ? { readFailed: true } : {})
+      readFailed
     };
     const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
     if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
@@ -1154,7 +1154,7 @@ export async function processNotificationCommentWorkUnit({
     hasMoreSelected,
     hasMorePages: page.hasMore,
     retry: hasMore || readFailed,
-    ...(readFailed ? { readFailed: true } : {})
+    readFailed
   };
   const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
   if (saved === false) throw new Error('notification-comment-checkpoint-not-confirmed');
@@ -1237,7 +1237,7 @@ export async function commitNotificationPostCommentPageWorkUnit({
     hasMoreSelected: false,
     hasMorePages: false,
     retry: readFailed || Boolean(nextCursor),
-    ...(readFailed ? { readFailed: true } : {})
+    readFailed
   };
   const saved = await repository.setNotificationCommentPageState(postId, checkpoint);
   if (saved === false) throw new Error('notification-comment-cursor-commit-not-confirmed');
