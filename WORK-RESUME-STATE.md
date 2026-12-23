@@ -1,3 +1,40 @@
+# Active continuation checkpoint — 2026-12-23 (consolidated reliability candidate)
+
+**Exact working branch:** `rusty-consolidated-reliability-20261223`  
+**Base production-release commit:** `db4520c625524572857c57b808d858f034b08e59`  
+**Latest candidate commit at checkpoint:** `2b7354f8d4d5e287652c1e1cfb42c79a183450bb`  
+**PR:** not yet opened. **CI:** not yet run on this candidate SHA. **Production changes by this candidate:** none.
+
+## Verified production incident state
+
+- v338 Worker version `b0ddc3c2-d130-444a-89d0-291b72ab1257` had natural Cron CPU 3.526 ms at 05:45 UTC and 5.573 ms at 06:15 UTC.
+- The 06:15 v338 Workflow failed with `notification reply acknowledgement must follow completed post processing`; the old release workflow then automatically reverted traffic to v331.
+- The next natural v331 wake at 06:45 UTC measured 600.275 ms CPU. This confirms the automatic rollback reintroduced the CPU regression.
+- The exact v338 05:45 Workflow had Profile B discovery 0/7 and fresh-thread reads 0/3 because a deferred notification comment work unit stopped the research lane. The 06:15 sequencing failure came from a completed prioritised retry leaving the envelope phase at `notification-comment` before acknowledgement.
+- 22 December D1 scheduled-post evidence: five original post jobs; one publicly verified completion, three `ai-post-writing-quality-rejected` holds, and one held pending public visibility verification. The visibility-pending item must not be blindly resent.
+- Firecrawl public Moltbook comment audit: last 10 rendered comments show 6/10 opening with “No”, with repeated source-summary/analogy/“innit” patterns. They span 9 distinct communities out of 10 comments, so the current community spread is already broad; the main confirmed diversity defect is semantic opening/stance repetition.
+
+## Candidate work already committed
+
+- Synced `.github/workflows/deploy-live-release.yml`, `.github/workflows/rusty-source-ci.yml` and `tests/release-workflow-staging.test.mjs` from the default branch, where post-promotion failure handling is already read-only. Copied `.github/workflows/rusty-manual-emergency-rollback.yml` to the production-release branch. The manual owner-confirmed emergency path is retained; automatic rollback/termination/deletion is removed from release automation.
+- Added a permanent no-automatic-rollback rule to this branch's `AGENTS.md` and Decision 030.
+- Changed completed prioritised notification retries to normalise the envelope to `notification-page` before acknowledgement.
+- Reworked Workflow notification handling so deferred notification work keeps its D1 cursor uncommitted but releases the in-memory notification work unit; Profile B can continue research. Profile B notification post-selection is capped at 2 per heartbeat, Profile A at 3, to preserve research steps.
+- Added explicit reporting of deferred notification work units/reasons.
+- Added semantic comment-opening families to recent-style guard; removed forced literal Yes/No openings from compact and standard prompts; suppresses repeated source-summary/comparison/“innit” patterns.
+- Improved Gemma first-pass scheduled-post prompt. Added one bounded recovery for quality-rejected scheduled posts, with same idempotency key, no saved public intent, previous-day priority 2 and a strict one-recovery cap. Public-visibility-pending jobs remain non-retriable.
+- Added/updated regression tests for Profile B deferral, prioritised retry phase, comment-family variation, first-pass writing and bounded post recovery. Added the new Workflow paths to the offline CPU profile.
+
+## Next exact actions
+
+1. Continue from candidate branch head; do not redo completed investigation or re-crawl Moltbook.
+2. Inspect the exact diffs and test fixture changes. Confirm only one intended implementation of each behavior.
+3. Open one PR from `rusty-consolidated-reliability-20261223` to `rusty-production-release-20261211`. Let exact-SHA Source CI, full offline tests, first-pass writing regression, offline CPU profiling, workflow-sync/no-rollback checks and controlled release gates run.
+4. Fix only failed gates on the candidate branch. Do not run manual heartbeats, challenge replays, synthetic public actions, production D1 writes/migrations, Worker restarts, Workflow termination or paid services.
+5. Merge/deploy only if all exact-SHA gates and £0/Cloudflare Free reserve checks pass. Failed post-promotion verification must leave traffic and live Workflow resources untouched; manual rollback only by a separate owner-authorised emergency dispatch.
+6. After deployment, verify the exact Worker version/source SHA/bundle hash and the next genuine :15/:45 heartbeat. Check CPU, Workflow success, Profile B discovery, notification cursor safety, post drafts, and rendered Moltbook visibility with Firecrawl only if the prior capture predates that heartbeat.
+7. Update `CURRENT-STATUS.md`, `CHANGELOG.md`, `RUSTY-COMPLETION-REGISTER.md`, this handover and the Notion Control Board with exact timestamps, commit/run IDs and evidence. Preserve the last verified production state if any gate is unavailable.
+
 ## 2026-12-21T13:39:40Z — current resume point after consolidated PR #962 / Worker v331
 
 - **Production:** Worker `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic from `13:39:33.811648Z`. Bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron unchanged: `15,45 * * * *`.
