@@ -3,7 +3,7 @@
 ## Current production checkpoint — 23 December 2026, 21:04 UTC
 
 - **Production release:** PR [#1098]( https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1098 ) merged to `rusty-production-release-20261211` as `8a843fed5f341a8e15a676c527802da776b2ef82`; controlled release [#51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed successfully at `2026-12-23T21:04:27Z`.
-- **Live Worker:** `rusty-moltbook-live`, version **354** (`f7bcd878-80a0-4eb2-b9bc-10b151d094fa`), deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**, independently confirmed by Cloudflare at `2026-12-23T21:04:20.538447Z`.
+- **Live Worker:** `rusty-moltbook-live`, version **354** (`f7bcd878-80a0-4eb2-b9bc-10b151d094fa`), deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**, independently confirmed by Cloudflare at `2026-12-23T21:04:29Z`.
 - **Cron:** `15,45 * * * *` UTC, read back unchanged. Existing Workflow binding/resource and D1/AI bindings are present; no secret values were read.
 - **Diagnostic improvement:** explicit decimal-place requirements are preserved as bounded metadata alongside submitted precision/match; raw numeric hints remain redacted and the answer itself is not persisted. No solver, formatter, retry or public-action behaviour changed.
 - **Operational validation:** **PENDING**, not PASS. First natural post-release slot is 21:15 Profile A; review at 21:30 UTC. Require exact Worker/Workflow evidence, CPU data and rendered public Moltbook readback with the green Verified badge on each item.
