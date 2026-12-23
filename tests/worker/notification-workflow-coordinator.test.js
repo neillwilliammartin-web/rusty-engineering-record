@@ -1499,72 +1499,6 @@ test('a later deferred prioritised retry does not undo an earlier normal post cu
   assert.equal(outcome.envelope.cursor.notificationComment.postId, 'post-prioritised-retry');
 });
 
-test('completed prioritised retry returns to notification-page before reply acknowledgement', async () => {
-  const initial = createHeartbeatWorkflowEnvelope({
-    heartbeatId: 'rusty-online-20261221224500000',
-    scopeId: 'heartbeat-scope',
-    scheduledAt: '2026-12-21T22:45:00.000Z',
-    workProfile: 'b',
-    phase: 'notification-page',
-    workUnit: null,
-    cursor: { notificationPageCursor: null },
-    subrequestBudgetSnapshot: snapshot()
-  });
-  const runtimeFactory = () => ({
-    getSubrequestBudgetSnapshot: () => snapshot(),
-    ports: {
-      notifications: {
-        async selectPostQueueWorkUnit() {
-          return {
-            status: 'available',
-            posts: [{
-              postId: 'post-prioritised-complete',
-              postNotifiedCommentIds: [],
-              homeReportedCount: 0,
-              pageCursor: null,
-              processedCommentIds: [],
-              pendingNotifications: [],
-              isPrioritizedRetry: true
-            }],
-            hasMore: false,
-            remainingCount: 0,
-            nextScanCursor: null
-          };
-        },
-        async processCommentWorkUnit() {
-          return {
-            status: 'no-eligible-comment',
-            checkpoint: {
-              cursor: null, nextCursor: null, hasMoreSelected: false,
-              hasMorePages: false, limit: 50
-            }
-          };
-        },
-        async commitCommentPageWorkUnit() {
-          return { status: 'committed', committed: true, cursor: null, hasMorePages: false };
-        },
-        async selectReplyAcknowledgementWorkUnit() { return { status: 'empty' }; },
-        async acknowledgeReplyWorkUnit() { throw new Error('empty acknowledgement must not write'); }
-      }
-    }
-  });
-  const postQueue = await runNotificationPostSelectionWorkflow({
-    step: durableStep(), envelope: initial, env: {}, now: '2026-12-21T22:45:01.000Z',
-    runtimeFactory
-  });
-  assert.equal(postQueue.status, 'complete');
-  assert.equal(postQueue.envelope.phase, 'notification-page');
-  assert.equal(postQueue.envelope.workUnit, null);
-
-  const acknowledgement = await runNotificationReplyAcknowledgementStep({
-    step: durableStep(), envelope: postQueue.envelope, env: {}, now: '2026-12-21T22:45:02.000Z',
-    runtimeFactory
-  });
-  assert.equal(acknowledgement.status, 'empty');
-  assert.equal(acknowledgement.envelope.phase, 'notification-page');
-  assert.equal(acknowledgement.envelope.workUnit, null);
-});
-
 test('reports saved reply work as pending so the inbox page cannot be committed early', async () => {
   const initial = createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221234500000',
@@ -1654,7 +1588,7 @@ test('verified reply acknowledgement is one zero-retry durable step and persists
     scopeId: 'heartbeat-scope',
     scheduledAt: '2026-12-22T00:30:00.000Z',
     workProfile: 'b',
-    phase: 'complete',
+    phase: 'notification-page',
     cursor: { notificationPageCursor: 'page-2' },
     subrequestBudgetSnapshot: snapshot()
   });
@@ -2094,4 +2028,89 @@ test('post queue selection replay reuses the saved inventory without another rep
   assert.deepEqual(replay, first);
   assert.equal(selections, 1);
   assert.equal(step.calls.filter(call => call.options.retries.limit === 0).length, 2);
+});
+
+test('completed prioritised notification retries restore the page phase before reply acknowledgement', async () => {
+  const scheduledAt = '2026-12-21T22:45:00.000Z';
+  const scopeId = 'heartbeat-scope';
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId,
+    scheduledAt,
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: {
+      notificationPageCursor: 'saved-page-1',
+      nextNotificationPageCursor: null,
+      notificationPageHasMore: false
+    },
+    subrequestBudgetSnapshot: snapshot({ scopeId, workProfile: 'b' })
+  });
+  let scanCursorCommits = 0;
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: scheduledAt,
+    homeActivityRows: [],
+    currentPagePostIds: [],
+    runtimeFactory: (_env, options) => ({
+      getSubrequestBudgetSnapshot: () => options.subrequestBudgetSnapshot,
+      ports: {
+        notifications: {
+          async selectPostQueueWorkUnit() {
+            return {
+              status: 'available',
+              posts: [{
+                postId: 'prioritised-retry-post',
+                postNotifiedCommentIds: [],
+                homeReportedCount: 0,
+                homeLatestAt: null,
+                eventType: null,
+                pageCursor: null,
+                processedCommentIds: [],
+                pendingNotifications: [],
+                pendingNotificationCount: 0,
+                pendingNotificationsTruncated: false,
+                isPrioritizedRetry: true
+              }],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: 'normal-scan-cursor'
+            };
+          },
+          async processCommentWorkUnit() {
+            return {
+              status: 'no-eligible-comment',
+              checkpoint: {
+                cursor: null,
+                nextCursor: null,
+                hasMoreSelected: false,
+                hasMorePages: false,
+                limit: 50
+              }
+            };
+          },
+          async commitCommentPageWorkUnit() {
+            return {
+              status: 'committed',
+              committed: true,
+              cursor: null,
+              hasMorePages: false
+            };
+          },
+          async commitPostQueueWorkUnit() {
+            scanCursorCommits += 1;
+            return { status: 'committed', committed: true, scanCursor: 'normal-scan-cursor' };
+          }
+        }
+      }
+    })
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.equal(scanCursorCommits, 0, 'a prioritised retry must not advance the normal post scan cursor');
 });

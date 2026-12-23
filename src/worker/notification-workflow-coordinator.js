@@ -809,13 +809,6 @@ export async function runNotificationPostSelectionWorkflow({
     }
     postsProcessed += 1;
 
-    // A completed prioritised retry has no forward scan cursor to commit. Its
-    // comment-page cursor is already durable; normalise the idle envelope back
-    // to notification-page so reply acknowledgement can safely follow it.
-    if (post.isPrioritizedRetry === true) {
-      current = createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page', workUnit: null });
-    }
-
     // Match the legacy synchroniser: only a completed normal-scan post may
     // advance the forward cursor. Prioritised saved-notification/retry work is independent
     // and must never rewind that cursor. Commit each normal post immediately
@@ -894,10 +887,17 @@ export async function runNotificationPostSelectionWorkflow({
     }
   }
 
+  // A completed prioritised retry deliberately does not advance the normal
+  // post-scan cursor. Its comment cursor commit can therefore leave the phase
+  // labelled notification-comment even though no work unit remains. Restore the
+  // page phase before the caller's acknowledgement step validates sequencing.
+  const finalEnvelope = current.workUnit === null && current.phase !== 'notification-page'
+    ? createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page' })
+    : current;
   return Object.freeze({
     status: selected.hasMore || selected.remainingCount > 0 ? 'more-pending'
       : replyWorkPendingCount > 0 ? 'reply-work-pending' : 'complete',
-    envelope: current,
+    envelope: finalEnvelope,
     postsProcessed,
     replyWorkPendingCount,
     hasMore: selected.hasMore,
@@ -1051,12 +1051,9 @@ export async function runNotificationReplyAcknowledgementStep({
   }
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const checkedAt = validTimestamp(now);
-  if (!['notification-page', 'complete'].includes(current.phase) || current.workUnit !== null) {
-    throw new TypeError('notification reply acknowledgement must follow completed post processing with no active work unit');
+  if (current.phase !== 'notification-page' || current.workUnit !== null) {
+    throw new TypeError('notification reply acknowledgement must follow completed post processing');
   }
-  // The post-queue coordinator can return an idle terminal phase after its final
-  // cursor commit. Re-enter the notification lane explicitly before the
-  // acknowledgement step; never discard or acknowledge an active work unit.
   if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null, replyJobId: null });
   }

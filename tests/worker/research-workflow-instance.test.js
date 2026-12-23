@@ -472,15 +472,14 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.scopeId, heartbeatId);
   assert.equal(outcome.envelope.scheduledAt, scheduledAt);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.equal(outcome.envelope.stepCount, 9);
+  assert.equal(outcome.envelope.stepCount, 8);
   assert.equal(step.calls.length, outcome.envelope.stepCount,
     'the durable step counter must include initialization as well as every later step');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
-  assert.match(step.calls[1].name, /:research/);
+  assert.ok(step.calls[1].name.includes(':notification-page:'));
   assert.ok(step.calls[2].name.includes(':notification-page:'));
-  assert.ok(step.calls[3].name.includes(':notification-page:'));
   assert.equal(step.calls.some(call => call.name.includes(':notification-home:')), false);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
@@ -651,7 +650,7 @@ test('acknowledges only selected rendered-verified replies before selecting new 
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('Profile B checkpoints protected research before bounded notification post processing', async () => {
+test('processes public notification posts and commits their cursors before research begins', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -792,12 +791,11 @@ test('Profile B checkpoints protected research before bounded notification post 
   assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
   assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
   assert.ok(events.indexOf('reply-draft') < events.indexOf('inbox-page-cursor-commit'));
-  assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'));
-  assert.ok(events.indexOf('research-selection') < events.indexOf('inbox-page-cursor-commit'));
+  assert.ok(events.indexOf('inbox-page-cursor-commit') < events.indexOf('research-selection'));
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('Profile B checkpoints protected research before holding a notification cursor with more post work', async () => {
+test('continues protected research while the post queue has more work without advancing the inbox cursor', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -836,6 +834,7 @@ test('Profile B checkpoints protected research before holding a notification cur
           async selectPostQueueWorkUnit(input) {
             events.push('post-queue-selection');
             assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
+            assert.equal(input.limit, 2);
             return {
               status: 'available',
               posts: [{
@@ -934,21 +933,140 @@ test('Profile B checkpoints protected research before holding a notification cur
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
   assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
   assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
-  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('reply-acknowledgement-selection'));
-  assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
-  assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
+  assert.equal(events.includes('reply-acknowledgement-selection'), false);
+  assert.equal(events.includes('reply-selection'), false);
+  assert.equal(events.includes('reply-draft'), false);
   assert.equal(outcome.notificationPageCursorStatus, 'held');
   assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
   assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
   assert.equal(events.includes('inbox-page-cursor-commit'), false);
-  assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'),
-    'Profile B research dispatch must run before notification post processing');
-  assert.ok(events.lastIndexOf('research-selection') > events.indexOf('inbox-page-cursor-commit'),
-    'the remaining research loop may continue after the inbox cursor is committed');
-  assert.ok(outcome.profileBResearchPreflight);
+  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('research-selection'));
+  assert.equal(outcome.notificationLaneDeferredReason, 'notification-post-more-pending');
+  assert.deepEqual(outcome.notificationDeferredWorkUnits, []);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
+
+test('acknowledges only selected rendered-verified replies before selecting new reply work; continues Profile B protected discovery when a notification comment work unit is deferred', async () => {
+  const step = durableStepStore();
+  const events = [];
+  const researchRepository = {
+    async getNextJoinedConversationWorkUnit() { events.push('research-selection'); return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+  };
+  const runtimeFactory = (_env, options) => {
+    const currentSnapshot = options.subrequestBudgetSnapshot ??
+      budgetSnapshot(options.budgetScopeId, options.workProfile);
+    return {
+      repository: createHeartbeatReportRepository(),
+      researchRepository,
+      getSubrequestBudgetSnapshot: () => currentSnapshot,
+      ports: {
+        notifications: {
+          async getInboxPageCursorWorkUnit() { return null; },
+          async readInboxPageWorkUnit() {
+            return {
+              status: 'available',
+              page: {
+                publicItems: [{ id: 'inbox-event-1', type: 'comment_reply', post_id: 'post-queue-1' }],
+                nextCursor: 'saved-page-2',
+                hasMore: true
+              }
+            };
+          },
+          async persistInboxItemWorkUnit() {
+            return { status: 'persisted', category: 'comment_reply' };
+          },
+          async commitInboxPageWorkUnit() {
+            events.push('inbox-page-cursor-commit');
+            return { status: 'committed', pageCursorHasMore: false };
+          },
+          async selectPostQueueWorkUnit(input) {
+            events.push('post-queue-selection');
+            assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
+            assert.equal(input.limit, 2);
+            return {
+              status: 'available',
+              posts: [{
+                postId: 'post-queue-1',
+                postNotifiedCommentIds: [],
+                homeReportedCount: 0,
+                homeLatestAt: null,
+                eventType: null,
+                pageCursor: null,
+                processedCommentIds: [],
+                pendingNotifications: [],
+                pendingNotificationCount: 0,
+                pendingNotificationsTruncated: false,
+                isPrioritizedRetry: false
+              }],
+              hasMore: true,
+              remainingCount: 1,
+              nextScanCursor: 'post-queue-1'
+            };
+          },
+          async processCommentWorkUnit() {
+            events.push('comment-work-unit');
+            return {
+              status: 'deferred',
+              reason: 'protected-request-budget-exhausted',
+              checkpoint: {
+                cursor: null,
+                nextCursor: null,
+                hasMoreSelected: false,
+                hasMorePages: false,
+                limit: 50
+              }
+            };
+          },
+          async commitCommentPageWorkUnit() { throw new Error('deferred comment work must not advance its cursor'); },
+          async commitPostQueueWorkUnit() { throw new Error('deferred post work must not advance its scan cursor'); },
+          async selectReplyAcknowledgementWorkUnit() { throw new Error('deferred notification work must skip acknowledgement'); },
+          async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
+          async selectReplyWorkUnit() { throw new Error('deferred notification work must skip reply selection'); },
+          async draftReplyWorkUnit() { throw new Error('deferred notification work must skip reply drafting'); }
+        },
+        research: {
+          async runCycle() {
+            return {
+              workUnit: { completed: true },
+              subrequestBudgetSnapshot: currentSnapshot
+            };
+          }
+        }
+      }
+    };
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.postQueueStatus, 'deferred');
+  assert.equal(outcome.postQueuePostsProcessed, 0);
+  assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
+  assert.equal(events.includes('comment-cursor-commit'), false);
+  assert.equal(events.includes('post-scan-cursor-commit'), false);
+  assert.equal(events.includes('reply-acknowledgement-selection'), false);
+  assert.equal(events.includes('reply-selection'), false);
+  assert.equal(events.includes('reply-draft'), false);
+  assert.equal(outcome.notificationPageCursorStatus, 'held');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
+  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
+  assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
+  assert.equal(events.includes('inbox-page-cursor-commit'), false);
+  assert.ok(events.indexOf('comment-work-unit') < events.indexOf('research-selection'));
+  assert.equal(outcome.notificationLaneDeferredReason, 'protected-request-budget-exhausted');
+  assert.equal(outcome.notificationDeferredWorkUnits[0].kind, 'notification-comment');
+  assert.equal(outcome.notificationDeferredWorkUnits[0].reason, 'protected-request-budget-exhausted');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
 
 test('multiple saved replies keep the inbox cursor held after one durable reply draft', async () => {
   const step = durableStepStore();
@@ -1022,7 +1140,7 @@ test('replay reuses the persisted initialization and completed research steps wi
   assert.deepEqual(replay, first);
   assert.equal(runtime.calls.length, callsAfterFirst);
   assert.equal(step.calls.filter(call => call.name.endsWith(':initialize')).length, 2);
-  assert.equal(new Set(step.calls.map(call => call.name)).size, 9);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, 8);
 });
 
 test('an unclassified inbox event holds its cursor but does not starve the research phase', async () => {
@@ -1115,10 +1233,8 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
-  assert.equal(outcome.researchPhaseCheckpointed, true);
-  assert.ok(outcome.profileBResearchPreflight);
-  assert.ok(outcome.executedSteps >= 8);
-  assert.equal(factoryCalls.length, 10,
+  assert.equal(outcome.executedSteps, 8);
+  assert.equal(factoryCalls.length, 9,
     'initialisation, page read, item persistence, cursor decision, acknowledgement selection, reply selection and research selection each use the expected runtime');
 });
 

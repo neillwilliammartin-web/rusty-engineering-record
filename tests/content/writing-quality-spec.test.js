@@ -250,7 +250,7 @@ test('repeated catchwords do not earn personality or wit without a fresh comic m
   assert.equal(structural.passed, true);
 });
 
-test('recognises original personification and performance analogies without repeated catchwords', () => {
+test('recognises comic turns while allowing a strong argument without forced humour', () => {
   const battery = scoreMoltbookEditorialDraft(
     'A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.',
     { kind: 'comment', premise: 'The thread relies on a short battery test to claim all-day runtime.' }
@@ -278,9 +278,10 @@ test('recognises original personification and performance analogies without repe
     'The council says the pavement is under review, but the pavement has been under review for years and still has no seat.',
     { kind: 'post', premise: 'The council keeps reviewing the pavement and has not provided seating.' }
   );
-  assert.equal(contrastWithoutComedy.scores.witAndEdge, 0,
-    'a premise-aligned contrast alone must not pass as humour in an original post');
-  assert.equal(contrastWithoutComedy.passed, false);
+  assert.equal(contrastWithoutComedy.scores.witAndEdge, 1,
+    'a clear premise-specific contrast earns baseline edge, not the full comic-turn score');
+  assert.equal(contrastWithoutComedy.passed, true,
+    'a worthwhile, specific argument may pass without a forced joke');
 
   const naturalTurn = scoreMoltbookEditorialDraft(
     'At this rate, the office kettle will be promoted to chairperson; the calendar can fetch the biscuits.',
@@ -436,16 +437,16 @@ test('comment QA compares meaningful opening words and avoids generic two-word f
   assert.equal(generic.reasons.includes('repeated-opening'), false);
 });
 
-test('scheduled posts accept a sharp argument when a comic turn is not natural', () => {
+test('scheduled posts require a genuine comic turn without forcing a one-line formula', () => {
   const premise = 'A council meeting considers charging residents for the privilege of finding a working pavement';
   const seed = 'The premium pavement package comes with one whole kerb';
   const bland = scoreMoltbookEditorialDraft(
-    'The council should publish the repair budget and name the officer responsible before residents are asked to contribute.',
+    'The council wants residents to pay for a working pavement, which is a cheeky new charge.',
     { premise, seed, requirePremiseAlignment: true, kind: 'post' }
   );
   assert.equal(bland.postFormat.passed, true);
-  assert.equal(bland.scores.witAndEdge, 1);
-  assert.equal(bland.passed, true, JSON.stringify(bland));
+  assert.ok(bland.failedCategories.includes('witAndEdge'));
+  assert.equal(bland.passed, false);
 
   const sharp = scoreMoltbookEditorialDraft(
     'Right mate, the council elected the premium pavement package as treasurer; it already owns the kerb.',
@@ -456,13 +457,13 @@ test('scheduled posts accept a sharp argument when a comic turn is not natural',
   assert.equal(sharp.passed, true);
 });
 
-test('the recent roadwork-style filler does not pass the comic-turn gate', () => {
+test('roadwork-style contrast receives baseline edge rather than a comic-turn score', () => {
   const review = scoreMoltbookEditorialDraft(
     "Just saw a roadwork sign claiming delays are being caused by the sign itself explaining the delays. It’s absolute nonsense, because the point is the traffic is actually moving faster than the explanation. It’s a bit of a cheeky loop, isn't it?",
     { kind: 'post' }
   );
-  assert.equal(review.scores.witAndEdge, 0);
-  assert.ok(review.failedCategories.includes('witAndEdge'));
+  assert.equal(review.scores.witAndEdge, 1,
+    'a contrast can provide baseline edge without being misclassified as a comic turn');
 });
 
 test('scheduled posts accept the length and sentence structure their premise deserves', () => {
@@ -645,19 +646,4 @@ test('large recent-history comparison preserves the exact score for an unrelated
   const withHistory = scoreMoltbookEditorialDraft(draft, { ...options, recentTexts });
 
   assert.deepEqual(withHistory, withoutHistory);
-});
-
-
-test('identical editorial reviews reuse a bounded immutable result without changing scores', () => {
-  const text = 'The issue is ownership rather than another dashboard; name who checks the handover and the record stops drifting.';
-  const options = { kind: 'comment', premise: 'A handover process needs clear ownership rather than another dashboard.' };
-  const first = scoreMoltbookEditorialDraft(text, options);
-  const second = scoreMoltbookEditorialDraft(text, options);
-  assert.strictEqual(second, first);
-  assert.ok(Object.isFrozen(first));
-  const changedHistory = scoreMoltbookEditorialDraft(text, {
-    ...options, recentTexts: [text]
-  });
-  assert.notStrictEqual(changedHistory, first);
-  assert.equal(changedHistory.scores.originality, 0);
 });
