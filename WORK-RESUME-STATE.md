@@ -1,3 +1,19 @@
+# Current resume checkpoint — 2026-12-23T21:35:41Z
+
+**Next action:** inspect the natural **21:45 UTC Profile B** heartbeat at **22:00 UTC**. Do not trigger or replay anything.
+
+- Live production: Worker v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, 100% traffic, exact source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`; PR #1110 merged at 21:30:28Z.
+- Controlled release #51442661046 completed SUCCESS at 21:32:38Z. Exact merged-SHA Source CI #51442660886 and first-pass writing #51442660826 passed; offline CPU-profile job passed. Cloudflare confirms v356 at 100%, staging v355 preceded it, and Cron remains `15,45 * * * *`.
+- The fix handles exact `new_follower` events as no-reply follower notices, safely retires compatible pending/unclassified records after durable confirmation, holds conflicts/unknown types/private messages, records actual durable Workflow completion time, and marks every public action as requiring rendered verification. No schema migration, manual D1 write, public action or solver/formatter change.
+- Two existing D1 rows remain pending/unclassified: `162dc4f8-0396-4b90-a2a4-7727851f3d6c` and `5788a555-7069-4975-8dd9-e47fd44ae01b`. The 20:45 and 21:15 saved reports both show inbox not checked (socialPulse not-checked, inboxChecks 0), so the PR description's attribution to those runs is not confirmed. The 21:45 natural inbox scan is the next acceptance opportunity. Require both rows to become `state=retired`, `category=follower`, with `retiredAt` and durable readback; if not scanned, leave acceptance pending.
+- 21:15 heartbeat `rusty-online-20261223211500000` ran on v354, not v356. It completed-with-holds; Cron 5 ms CPU / 1,289 ms wall; Workflow 360 ms CPU / 70,990 ms wall, outcome ok, 51 RPC calls, no error-level events. D1 finish time 21:16:46.655Z lagged Cloudflare Workflow completion event 21:17:00.024Z by 13.369 seconds. Check that v356 records the actual durable finish time on the next natural run.
+- One post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` was visible-unverified and quarantined as force-direction-ambiguous with zero answer attempts and no green rendered badge; keep held/readback-only. Existing comment `747c82fd-7940-48e3-bb4d-85f1aee22664` remains held; do not retry or duplicate.
+- At 22:00 inspect exact heartbeat ID/Worker v356, inbox scan and both D1 rows, report finish time versus Workflow completion, Cron/Workflow CPU, errors, PostHog receipt, and fresh rendered public Posts/Comments. A public action passes only with its own green Verified badge.
+- No production D1 writes/migrations, manual heartbeat, challenge replay, synthetic interaction, public test action, Worker restart/pause, Cron/binding/secret/model/quota change, paid service or automatic rollback. Keep £0 / Cloudflare Free / Gemma 4 26B / public-only constraints.
+- Evidence reviewed at `2026-12-23T21:35:41Z`.
+
+---
+
 
 
 ## 2026-12-23T21:11:17Z–21:11:34Z — release-count docs corrections complete

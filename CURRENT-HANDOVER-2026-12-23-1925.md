@@ -1,3 +1,23 @@
+## 23 December 2026, 21:35 UTC — current production checkpoint: Worker v356
+
+**Deployment: RELEASED. Operational acceptance: PENDING.** This snapshot supersedes the v354 checkpoint below; older entries remain historical evidence.
+
+- PR [#1110](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1110) merged to `rusty-production-release-20261211` at `2026-12-23T21:30:28Z`; exact PR head `687dc837840679ab048a9d7878d54607c2a1a316`, merge/release source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`.
+- Controlled release [#51442661046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51442661046) completed **SUCCESS** at `2026-12-23T21:32:38Z`. The `validate-and-deploy` job succeeded (36 successful steps; failure-recording step 34 skipped); offline CPU-profile job succeeded. Exact merged-SHA Source CI #51442660886 and first-pass writing #51442660826 succeeded. Exact PR-head Source CI #51442333331, first-pass writing #51442333253, fast feedback #51442333254 and offline CPU profile #51442333298 also succeeded.
+- Cloudflare read-back: Worker `rusty-moltbook-live` **v356**, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**. Version created `2026-12-23T21:32:28.403870Z`; deployment created `2026-12-23T21:32:31.431167Z`; annotation names exact source SHA. Legacy-safe v355 staging version `f8cacd79-e039-4a41-8c18-68aa19e7db27`, deployment `c70ec02e-9c8d-4441-a373-3eed02fe7bb3`, preceded final promotion.
+- Live schedule remains exactly `15,45 * * * *`. Existing Workflow binding/resource, D1 and AI bindings remain present; no secret values were read. No D1 migration/write, Cron, model, quota, secret, binding or public-action-limit change was part of this release.
+- PR #1110 classifies only exact observed `new_follower` events as follower/no-reply-needed; safely retires compatible pending/unclassified follower rows with durable readback before inbox cursor advancement; keeps conflicting states and unknown types held and private messages excluded; records actual durable Workflow completion time; and marks public actions as requiring rendered verification even before challenge metadata. No follow-back, reply, public write, schema migration or solver/formatter change.
+- **First qualifying post-v356 heartbeat:** natural **21:45 UTC Profile B**, reviewed at **22:00 UTC**. The 21:15 Profile A run was on v354 before v356 activated and is not v356 acceptance.
+- The 21:15 run `rusty-online-20261223211500000` completed-with-holds on v354. Cron CPU 5 ms / wall 1,289 ms; Workflow CPU 360 ms / wall 70,990 ms; Workflow outcome `ok`, 51 RPC calls, no error-level events. D1 report finished at `21:16:46.655Z`, while the Cloudflare Workflow completion event was `21:17:00.024Z` (13.369 seconds later); v356 must be checked for corrected durable completion timing.
+- **Follower evidence qualification:** D1 read-only evidence confirms two pending `new_follower` rows, `162dc4f8-0396-4b90-a2a4-7727851f3d6c` and `5788a555-7069-4975-8dd9-e47fd44ae01b`, both still `unclassified` with no reply/acknowledgement. However, both the 20:45 and 21:15 saved heartbeat reports show `socialPulse=not-checked` and `inboxChecks=0`; do not claim those reports prove the inbox page was processed or that the notices were held by those runs. The next natural inbox scan must show each row safely retired as category `follower` with D1 readback before this fix is accepted.
+- The 21:15 run's public post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` is visible but unverified: challenge result `force-direction-ambiguous`, zero answer attempts, and no rendered green Verified badge confirmed. Keep it held/readback-only; do not retry or duplicate. Existing comment `747c82fd-7940-48e3-bb4d-85f1aee22664` also remains held; do not retry.
+- Rendered public Posts/Comments evidence and the independent PostHog receipt for the 21:15 run were not confirmed in this check. Firecrawl balance was last verified at 443/1,000 at 20:00 UTC; current balance is NOT AVAILABLE. Avoid duplicate scrapes.
+- No manual heartbeat, challenge replay, synthetic/public test action, Worker restart/pause, production D1 write/migration, secret change, paid service or automatic rollback. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only safeguards.
+
+**Evidence review timestamp:** `2026-12-23T21:35:41Z`.
+
+---
+
 ## 23 December 2026, 21:04 UTC — current production checkpoint: Worker v354
 
 **This is the authoritative current deployment state.** It supersedes the v352 checkpoint below; older dated records remain historical.

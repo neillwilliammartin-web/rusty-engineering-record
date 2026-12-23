@@ -1,3 +1,16 @@
+## 23 December 2026, 21:35 UTC — current production checkpoint: Worker v356
+
+**This is the authoritative current deployment state.** The v354 and v352 sections below are historical.
+
+- PR #1110 merged at `2026-12-23T21:30:28Z`, exact source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`; controlled release #51442661046 completed SUCCESS at `2026-12-23T21:32:38Z`.
+- Cloudflare independently confirms Worker **v356**, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**. Staging v355 preceded final promotion. Cron remains `15,45 * * * *`.
+- Exact merged-SHA Source CI #51442660886, first-pass writing #51442660826 and offline CPU profile passed. The release workflow verified bundle, live bindings, Workflow resource, traffic and unchanged Cron.
+- PR #1110 safely handles exact `new_follower` inbox events as no-reply follower notices, retires compatible existing records after durable confirmation, preserves holds for conflicting/unknown/private events, persists actual Workflow completion time and requires rendered verification for every public action. No migration, manual D1 write, public reply/follow-back or public test.
+- **RELEASED; operational acceptance PENDING.** Next natural heartbeat: 21:45 Profile B; review at 22:00. Require readback of the two pending follower rows and the actual Workflow completion timestamp. The 21:15 run was on v354 and cannot validate v356.
+- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only safeguards. No manual heartbeat, challenge replay, Worker restart/pause, D1 migration/write, secret/model/quota/Cron change, paid service or automatic rollback.
+
+---
+
 ## 23 December 2026, 21:04 UTC — current production checkpoint: Worker v354
 
 **This is the authoritative current deployment state.** It supersedes the v352 checkpoint below; older dated records remain historical.

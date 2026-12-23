@@ -168,3 +168,23 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - PR #1108 merged at 21:11:34Z, merge `4e2cda1a23687ee499f2742c106df089458bd145`; recorded #1106 and refreshed resume checkpoint.
 - Documentation only; no runtime or production configuration changed. Open PR list empty at 21:11:46Z.
 - Record time 21:11:46Z.
+
+
+### 2026-12-23T21:30:28Z — PR #1110 merged; follower and durable-finish repair
+- PR [#1110](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1110) merged to `rusty-production-release-20261211` at `2026-12-23T21:30:28Z`; exact PR head `687dc837840679ab048a9d7878d54607c2a1a316`; merge/source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`.
+- Exact PR-head gates: Source CI #51442333331 SUCCESS; first-pass writing #51442333253 SUCCESS; fast PR feedback #51442333254 SUCCESS; offline CPU profile #51442333298 SUCCESS. Exact merged-SHA Source CI #51442660886 and first-pass writing #51442660826 SUCCESS.
+- Change: classify only exact observed `new_follower` as follower/no-reply; durably retire compatible existing follower rows before inbox cursor advancement; keep conflicting, unknown and private events held; persist actual durable Workflow completion time; mark public actions as requiring rendered verification even before challenge metadata. No schema migration, manual D1 write, follow-back, public reply or public test.
+
+### 2026-12-23T21:32:31Z — PR #1110 controlled release confirmed
+- Controlled release [#51442661046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51442661046) completed SUCCESS at `2026-12-23T21:32:38Z`; `validate-and-deploy` succeeded (36 successful steps; failure-recording step 34 skipped); offline CPU-profile job SUCCESS.
+- Cloudflare read-back: deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37` created `2026-12-23T21:32:31.431167Z`; Worker version `0a27e087-3b9d-4a73-8fce-e65a098245a2` (**v356**) receives 100% traffic. Version created `2026-12-23T21:32:28.403870Z`; annotation names exact SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`.
+- Legacy-safe v355 staging: deployment `c70ec02e-9c8d-4441-a373-3eed02fe7bb3`, version `f8cacd79-e039-4a41-8c18-68aa19e7db27`, created `2026-12-23T21:32:22.629372Z`. Cron GET read-back remains exactly `15,45 * * * *`; existing D1/AI/Workflow bindings are present. No secret values read, no migration/write or Cron change.
+
+### 2026-12-23T21:15:00Z — natural v354 heartbeat evidence reviewed at 21:35 UTC
+- Exact heartbeat `rusty-online-20261223211500000`, Profile A, Worker v354 version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`; it predates v356 and is not post-v356 acceptance.
+- Cron invocation at `21:15:48.469Z`: outcome ok, 5 ms CPU, 1,289 ms wall. Workflow request `e85dc3de8b1a4fcbb7c98a165b29d8b9` completed at `21:17:00.024Z`: outcome ok, 360 ms CPU, 70,990 ms wall, 51 RPC calls; no error-level events in the exact window.
+- D1 report: completed-with-holds, 24 Workflow steps, `workflowStatus=incomplete`, one public write. D1 `finishedAt=21:16:46.655Z` is 13.369 seconds earlier than the Cloudflare Workflow completion event; PR #1110 is intended to correct this on future natural runs.
+- Public post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` was visible-unverified, challenge `force-direction-ambiguous`, zero answer attempts, no rendered green Verified badge confirmed. Existing comment `747c82fd-7940-48e3-bb4d-85f1aee22664` remains held. No retry or duplicate.
+- D1 read-only check confirms two pending `new_follower` rows `162dc4f8-0396-4b90-a2a4-7727851f3d6c` and `5788a555-7069-4975-8dd9-e47fd44ae01b`, both category `unclassified`, no acknowledgement or reply job. However, both 20:45 and 21:15 saved reports say `socialPulse=not-checked` and `inboxChecks=0`; do not attribute a cursor hold to those reports. Verify retirement only after the next natural inbox scan.
+- First qualifying v356 heartbeat: 21:45 Profile B; review 22:00 UTC. Rendered public badge evidence, PostHog receipt and current Firecrawl balance were not verified in this check; last Firecrawl balance remains 443/1,000 at 20:00 UTC.
+- Evidence reviewed at `2026-12-23T21:35:41Z`.

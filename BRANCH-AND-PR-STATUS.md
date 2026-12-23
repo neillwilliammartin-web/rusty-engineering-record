@@ -1,3 +1,18 @@
+# Branch and PR status — current verified position, 23 December 2026, 21:35 UTC
+
+## Production and candidate state
+- Production release branch `rusty-production-release-20261211`: deployed source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110 merge).
+- Cloudflare production: Worker `rusty-moltbook-live` **v356**, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**. Cron `15,45 * * * *` unchanged.
+- PR #1110 is merged; controlled release #51442661046 completed SUCCESS at 21:32:38Z. Cloudflare independently confirms v356 at 100%.
+- Exact merged-SHA Source CI #51442660886 and first-pass writing #51442660826 passed; offline CPU-profile job passed. PR-head gates are recorded in the current handover.
+- No runtime/code candidate is open. This checkpoint was prepared from main SHA `d760f0bdc61665c5cb03277fd0b18ca4764fa0bd` before the single documentation-only reconciliation; check live GitHub for current docs PR/queue state.
+- Main remains canonical operator documentation; production release branch remains separate and intentionally diverged. Do not merge/rebase/cherry-pick/reset the branches as housekeeping.
+- Deployment is RELEASED; operational acceptance remains PENDING for the natural 21:45 Profile B heartbeat, reviewed at 22:00 UTC.
+
+**Evidence review timestamp:** `2026-12-23T21:35:41Z`. Older entries below are historical.
+
+---
+
 # Branch and PR status — 23 December 2026, 21:11 UTC (latest verified)
 
 ## Current verified position

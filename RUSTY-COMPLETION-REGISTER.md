@@ -1,3 +1,14 @@
+## 23 December 2026, 21:35 UTC — completed: PR #1110 released as Worker v356
+
+- **PR #1110** merged to `rusty-production-release-20261211` at `2026-12-23T21:30:28Z`; exact release/source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`, PR head `687dc837840679ab048a9d7878d54607c2a1a316`.
+- Controlled release [#51442661046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51442661046) completed SUCCESS at `2026-12-23T21:32:38Z`. The `validate-and-deploy` job succeeded; failure-recording step 34 was skipped; offline CPU-profile job succeeded. Exact merged-SHA Source CI #51442660886 and first-pass writing #51442660826 passed.
+- Cloudflare confirms Worker `rusty-moltbook-live` **v356**, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**; legacy-safe v355 staging version `f8cacd79-e039-4a41-8c18-68aa19e7db27` was promoted first. Cron remains `15,45 * * * *`.
+- The release safely classifies exact `new_follower` notifications as follower/no-reply-needed, retires compatible records with durable confirmation before cursor advancement, keeps unknown/conflicting/private events held, records actual durable Workflow completion time, and marks public actions as requiring rendered verification. No schema migration, manual D1 write, public follow-back/reply or solver/formatter change.
+- **Operational acceptance is PENDING** until the natural 21:45 Profile B heartbeat is reviewed at 22:00 UTC. Two existing follower rows remain pending/unclassified; the 21:15 and 20:45 reports both say inbox not checked, so their attribution to those runs is unverified. Require D1 readback after the next natural inbox scan.
+- Recorded at `2026-12-23T21:35:41Z`.
+
+---
+
 ## 23 December 2026, 21:04 UTC — current production checkpoint: Worker v354
 
 **This is the authoritative current deployment state.** It supersedes the v352 checkpoint below; older dated records remain historical.

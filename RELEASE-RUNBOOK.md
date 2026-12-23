@@ -1,3 +1,17 @@
+## 23 December 2026, 21:35 UTC — current production release: Worker v356
+
+**Worker v356 is RELEASED at 100% traffic; operational acceptance is PENDING.**
+
+- PR #1110 merged to `rusty-production-release-20261211` at 21:30:28Z, exact source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`.
+- Controlled release [#51442661046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51442661046) completed SUCCESS at 21:32:38Z. `validate-and-deploy` succeeded; its failure-recording branch was skipped; offline CPU-profile job succeeded. Exact merged-SHA Source CI #51442660886 and first-pass writing #51442660826 passed.
+- Cloudflare read-back: Worker v356 / version `0a27e087-3b9d-4a73-8fce-e65a098245a2`; deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`; 100% traffic. Staging v355 / version `f8cacd79-e039-4a41-8c18-68aa19e7db27` preceded final promotion. Cron remains `15,45 * * * *`.
+- Existing D1, AI and Workflow bindings/resource are present; no secret values were read. No D1 migration/write, Cron, model, quota or secret change.
+- The change handles exact `new_follower` events as no-reply follower notices, durably retires compatible records before cursor advancement, keeps unknown/conflicting/private events held, corrects durable completion timestamps and requires rendered verification evidence for public actions.
+- **Next natural acceptance:** 21:45 Profile B; review 22:00 UTC. Check the two pending follower records, actual Workflow finish timestamp, CPU, PostHog and rendered public badges. The 21:15 Profile A heartbeat was on v354 and is not v356 proof.
+- No manual heartbeat, challenge replay, synthetic public action, Worker restart/pause, production D1 write/migration, paid service or automatic rollback. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only safeguards.
+
+---
+
 ## 23 December 2026, 21:04 UTC — current production checkpoint: Worker v354
 
 **This is the authoritative current deployment state.** It supersedes the v352 checkpoint below; older dated records remain historical.
