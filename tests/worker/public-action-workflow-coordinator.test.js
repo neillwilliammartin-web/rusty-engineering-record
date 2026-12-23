@@ -1300,7 +1300,7 @@ test('definitive GET recovery closes its durable submission marker in the same W
 });
 
 
-test('a terminal saved outcome repairs a running job before its marker is closed', async () => {
+test('a terminal saved outcome with rendered badge proof repairs a running job without another GET', async () => {
   const step = durableStep();
   const calls = [];
   let savedJob = { ...job, state: 'running' };
@@ -1310,7 +1310,19 @@ test('a terminal saved outcome repairs a running job before its marker is closed
     idempotencyKey: intent.idempotencyKey,
     transportOutcome: 'accepted',
     publicReadback: 'visible',
-    publicReadbackEvidence: { available: true, visible: true, verificationStatus: 'verified' },
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      remoteId: 'remote-terminal-one',
+      verificationStatus: 'verified',
+      threadListed: true,
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', found: true, verified: true,
+        commentId: 'remote-terminal-one'
+      }
+    },
     submissionEvidence: {
       remoteId: 'remote-terminal-one',
       verified: true,
@@ -1431,11 +1443,12 @@ test('a held job with a definitive not-visible outcome closes its marker without
 });
 
 
-test('legacy terminal readback outcome without a submission marker still finalises the job', async () => {
+test('legacy terminal visible outcome without rendered badge proof is rechecked GET-only', async () => {
   const step = durableStep();
   const calls = [];
   const legacyJob = { ...job, state: 'running' };
-  const existingOutcome = {
+  let savedJob = legacyJob;
+  let savedOutcome = {
     actionId,
     idempotencyKey: intent.idempotencyKey,
     transportOutcome: 'accepted',
@@ -1446,24 +1459,53 @@ test('legacy terminal readback outcome without a submission marker still finalis
       verificationStatus: 'verified'
     },
     submissionEvidence: null,
-    resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+    resolution: { state: 'visible', retryable: false, reason: 'legacy-public-readback-confirmed' }
   };
   const repository = {
     async getPublicActionSubmission() { return null; },
     async getPublicActionIntent() { return intent; },
-    async getPublicOutcome() { return existingOutcome; },
-    async getJob() { return legacyJob; },
-    async getHeartbeatState() { return heartbeatState(); },
-    async updateJob(updated) {
-      calls.push(['update-job', updated.state, updated.reason]);
-      return true;
-    }
+    async getPublicOutcome() { return savedOutcome; },
+    async getJob() { return savedJob; },
+    async getHeartbeatState() { return heartbeatState(); }
   };
   const runtime = {
     repository,
     ports: {
       clock: { now: () => now },
-      storage: {}
+      storage: {
+        async getPublicOutcome(id) { assert.equal(id, actionId); return savedOutcome; },
+        async recordOutcome(outcome) {
+          calls.push(['record-outcome', outcome.resolution.state]);
+          savedOutcome = { ...outcome, recordedAt: now };
+          return true;
+        },
+        async updateJob(updated) {
+          savedJob = updated;
+          calls.push(['update-job', updated.state, updated.reason]);
+          return true;
+        }
+      },
+      platform: {
+        async readPublic(id) {
+          calls.push(['GET', id]);
+          return {
+            available: true,
+            visible: true,
+            verified: true,
+            remoteId: 'remote-legacy-reply',
+            verificationStatus: 'verified',
+            threadListed: true,
+            readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+            renderedVerificationStatus: 'verified',
+            renderedBadgeEvidence: {
+              source: 'public-post-page-html', found: true, verified: true,
+              commentId: 'remote-legacy-reply'
+            },
+            evidence: 'fresh-rendered-green-badge-readback-confirmed'
+          };
+        },
+        async submit() { throw new Error('legacy recovery must never resubmit'); }
+      }
     },
     getSubrequestBudgetSnapshot: () => snapshot()
   };
@@ -1480,7 +1522,11 @@ test('legacy terminal readback outcome without a submission marker still finalis
 
   assert.equal(result.resolution.state, 'visible');
   assert.equal(result.job.state, 'completed');
+  assert.equal(result.readbackPerformed, true);
+  assert.equal(result.readbackOnlyRecovery, true);
   assert.deepEqual(calls, [
+    ['GET', actionId],
+    ['record-outcome', 'visible'],
     ['update-job', 'completed', 'public-readback-confirmed-during-recovery']
   ]);
 });
