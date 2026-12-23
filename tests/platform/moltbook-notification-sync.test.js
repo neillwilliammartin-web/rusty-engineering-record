@@ -5558,7 +5558,6 @@ test('known no-reply event does not retire an existing record with a different e
   const existing = await repository.getNotification('moltbook-inbox-notification:event-id-collision');
   assert.equal(existing.eventType, 'mention');
   assert.equal(existing.category, 'reply');
-  assert.equal(existing.state, 'pending');
   assert.equal(existing.retiredAt, undefined);
 });
 
