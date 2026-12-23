@@ -657,7 +657,7 @@ test('keeps non-Workflow Worker events out of Workflow invocation CPU diagnostic
       workflowCpuEventType: 'fetch'
     })
   });
-  assert.equal(result.workflowInvocationCpuWorkflowRequestCount, 0);
+  assert.equal(result.workerInvocationCpuWorkflowRequestCount, 0);
   assert.deepEqual(result.workerInvocationCpuEventTypes, ['fetch']);
   assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
 });
