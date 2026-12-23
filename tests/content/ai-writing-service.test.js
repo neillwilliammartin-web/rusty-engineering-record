@@ -1255,7 +1255,7 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-05'), 'the next-newest repeated card is also cooled down');
     assert.ok(!brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-03'), 'older repeated cards do not displace the newest cooldowns');
     assert.match(firstPrompt, scenario.purpose === 'initial-discussion-comment'
-      ? /(?:Use|Respect) recentHistory and recentStyleGuard/i
+      ? /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i
       : /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
