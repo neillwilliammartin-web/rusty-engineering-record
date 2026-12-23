@@ -311,14 +311,14 @@ jobs:
           workflow_verification_step = "Verify the live Worker bindings and production Workflow resource"
           traffic_step = "Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged"
           post_activation_step = "Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU"
-          rollback_step_name = "Restore the previous Worker version if any post-upload stage left the candidate active"
+          repair_step_name = "Leave the promoted Worker and genuine Workflows live for repair (manual emergency rollback only)"
 
           for required_step in [
               proof_artifact_step, stage_upload_step, stage_promote_step, stage_verify_step,
               capture_previous_step, confirm_cron_step, workflow_preflight_step, create_workflow_step,
               pre_promotion_workflow_check, stage_safe_gap_step, final_upload_step,
               final_safe_gap_step, final_promote_step, bundle_verify_step,
-              workflow_verification_step, traffic_step, post_activation_step, rollback_step_name
+              workflow_verification_step, traffic_step, post_activation_step, repair_step_name
           ]:
               if release_step_names.count(required_step) != 1:
                   raise SystemExit(f"Two-stage production release is missing exactly one required step: {required_step}")
@@ -336,7 +336,7 @@ jobs:
               capture_previous_step, confirm_cron_step, workflow_preflight_step, stage_upload_step,
               stage_safe_gap_step, stage_promote_step, stage_verify_step, create_workflow_step,
               pre_promotion_workflow_check, final_upload_step, final_safe_gap_step, final_promote_step,
-              bundle_verify_step, workflow_verification_step, traffic_step, post_activation_step, rollback_step_name
+              bundle_verify_step, workflow_verification_step, traffic_step, post_activation_step, repair_step_name
           ]}
           if not (
               positions[capture_previous_step] < positions[confirm_cron_step] < positions[workflow_preflight_step] <
@@ -344,9 +344,9 @@ jobs:
               positions[stage_verify_step] < positions[create_workflow_step] < positions[pre_promotion_workflow_check] <
               positions[final_upload_step] < positions[final_safe_gap_step] < positions[final_promote_step] <
               positions[bundle_verify_step] < positions[workflow_verification_step] < positions[traffic_step] <
-              positions[post_activation_step] < positions[rollback_step_name]
+              positions[post_activation_step] < positions[repair_step_name]
           ):
-              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify live CPU, and retain rollback last.")
+              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify live CPU, and leave the candidate live for repair.")
 
           upload_scripts = {
               stage_upload_step: ("wrangler.production-stage.jsonc", '"$RELEASE_SHA-stage"'),
@@ -462,32 +462,39 @@ jobs:
           if "wrangler workflows trigger" in post_activation_script:
               raise SystemExit("Post-activation acceptance must never synthesize a Workflow heartbeat.")
 
-          rollback_step = next((step for step in release_steps if step.get("name", "") == rollback_step_name), None)
-          rollback_script = rollback_step.get("run", "") if rollback_step else ""
-          rollback_condition = rollback_step.get("if", "") if rollback_step else ""
-          if 'wrangler rollback "$PREVIOUS_VERSION_ID"' not in rollback_script or "wrangler versions rollback" in rollback_script:
-              raise SystemExit("Two-stage release rollback must use the supported Wrangler rollback command with the exact previous version ID.")
-          if "always()" not in rollback_condition or "cancelled()" not in rollback_condition or "steps.stage_version.outcome == 'success'" not in rollback_condition:
-              raise SystemExit("Two-stage release rollback must run after failure or cancellation once the staging version was uploaded.")
+          repair_step = next((step for step in release_steps if step.get("name", "") == repair_step_name), None)
+          repair_script = repair_step.get("run", "") if repair_step else ""
+          repair_condition = repair_step.get("if", "") if repair_step else ""
+          if not repair_step:
+              raise SystemExit("Post-activation repair-forward step is missing.")
+          if "always()" not in repair_condition or "failure()" not in repair_condition or "cancelled()" not in repair_condition or "steps.stage_version.outcome == 'success'" not in repair_condition:
+              raise SystemExit("Post-activation repair-forward step must record failures/cancellations after the candidate version is uploaded.")
           for required_text in [
-              "active_stage",
-              "active_candidate",
               "PREVIOUS_VERSION_ID",
-              "CREATED_WORKFLOW_ID",
-              "CANDIDATE_PROMOTION_STARTED_AT",
-              "candidate_promotion_epoch_ms",
-              "scheduled_minute",
-              "scheduled_second",
-              "rollback_command_succeeded=false",
-              "for attempt in $(seq 1 3)",
-              ".result.id == $id",
-              ".result.instances.queued",
-              ".result.instances.running",
-              ".result.instances.complete",
-              "existing or unverified instances"
+              "left untouched",
+              "Automatic rollback, Workflow termination and Workflow deletion are disabled by policy"
           ]:
-              if required_text not in rollback_script:
-                  raise SystemExit(f"Two-stage rollback is missing instance-preserving safety assertion: {required_text}")
+              if required_text not in repair_script:
+                  raise SystemExit(f"Repair-forward step is missing required manual-recovery evidence: {required_text}")
+          for forbidden_text in [
+              'wrangler rollback "$PREVIOUS_VERSION_ID"',
+              "wrangler versions rollback",
+              "--request PATCH",
+              "--request DELETE",
+              '"status":"terminate"',
+              "CREATED_WORKFLOW_ID"
+          ]:
+              if forbidden_text in repair_script:
+                  raise SystemExit(f"Automatic rollback or Workflow termination is forbidden in the release workflow: {forbidden_text}")
+          release_runbook = Path("RELEASE-RUNBOOK.md").read_text(encoding="utf-8")
+          for required_text in [
+              "Manual emergency rollback policy",
+              "Automatic rollback is prohibited",
+              "npx wrangler rollback <PREVIOUS_VERSION_ID>",
+              "Never terminate genuine Workflow instances"
+          ]:
+              if required_text not in release_runbook:
+                  raise SystemExit(f"Release runbook is missing manual-only rollback policy: {required_text}")
           if "wrangler d1 migrations apply" in release_workflow or "wrangler workflows trigger" in release_workflow:
               raise SystemExit("Production release must not apply D1 migrations or synthesize Workflow activity.")
           terminate_index = rollback_script.find("--request PATCH")
