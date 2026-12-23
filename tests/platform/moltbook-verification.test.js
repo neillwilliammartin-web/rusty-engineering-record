@@ -612,6 +612,55 @@ test('accepts the Moltbook scalar-total grammar when both distinct claws explici
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
+test('accepts the implied second-claw subject in a scalar total-force question', async () => {
+  const challengeText = 'One lobster claw exerts 26 newtons and the other exerts 14 newtons. What is the total force?';
+  let aiCalls = 0;
+  let submissions = 0;
+  const solver = createWorkersAiChallengeSolver({
+    async run() { aiCalls += 1; throw new Error('the source-grounded two-claw grammar must not call AI'); }
+  });
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-implied-subject',
+    clock: () => Date.parse('2026-12-23T20:30:00.000Z'),
+    solveChallenge: solver,
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '40.00');
+      return response({ success: true, content_type: 'comment', content_id: 'two-claw-implied-subject' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_implied_subject',
+    challenge_text: challengeText,
+    expires_at: '2026-12-23T20:35:00.000Z'
+  } } }, { actionId: 'two-claw-implied-subject', kind: 'thread-participation' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(aiCalls, 0, 'deterministic parsing should handle this clear source wording');
+  assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
+});
+
+test('does not widen the two-claw exception from "the other" to "another"', async () => {
+  const challengeText = 'One lobster claw exerts 26 newtons and another exerts 14 newtons. What is the total force?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-two-claw-another-stays-held',
+    clock: () => Date.parse('2026-12-23T20:30:00.000Z'),
+    solveChallenge: async () => { solverCalls += 1; return null; },
+    fetchImpl: async () => { submissions += 1; throw new Error('ambiguous force must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_two_claw_another_stays_held',
+    challenge_text: challengeText,
+    expires_at: '2026-12-23T20:35:00.000Z'
+  } } }, { actionId: 'two-claw-another-stays-held', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(solverCalls, 0);
+  assert.equal(submissions, 0);
+});
+
 test('recognises the noisy OCR form neu-toons only when direction is explicitly grounded', async () => {
   const challengeText = 'A lobster claw force is twenty five new-otons and thirty two neu-toons; both forces act in the same direction. What is the total force?';
   const interpretation = {
