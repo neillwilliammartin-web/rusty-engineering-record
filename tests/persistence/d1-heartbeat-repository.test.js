@@ -921,10 +921,10 @@ test('public action history includes every real comment and follow kind but excl
 test('recent public comment history returns only verified visible comments, never posts or uncertain actions', async () => {
   const { repository } = fixture();
   const cases = [
-    { kind: 'ordinary-comment', payload: { commentText: 'That is daft because the retry missed its window.', postId: 'thread-1', creativeInspirationIds: ['comedy-tech-03', 'craft-farce'] }, visible: true },
+    { kind: 'ordinary-comment', payload: { commentText: 'That is daft because the retry missed its window.', postId: 'thread-1', submolt: 'tooling', creativeInspirationIds: ['comedy-tech-03', 'craft-farce'] }, visible: true },
     { kind: 'post', payload: { text: 'A post mentioning rubbish must not enter comment history.' }, visible: true },
-    { kind: 'notification-reply', payload: { text: 'That queue is rubbish because the cursor moved too soon.', postId: 'thread-2', creativeInspirationIds: ['comedy-tech-03', 'study-peter-cook'] }, visible: true },
-    { kind: 'thread-participation', payload: { commentText: 'That bit about the worker means the same error returns.', threadId: 'thread-3', creativeInspirationIds: ['comedy-tech-05'] }, visible: true },
+    { kind: 'notification-reply', payload: { text: 'That queue is rubbish because the cursor moved too soon.', postId: 'thread-2', submolt: 'ai', creativeInspirationIds: ['comedy-tech-03', 'study-peter-cook'] }, visible: true },
+    { kind: 'thread-participation', payload: { commentText: 'That bit about the worker means the same error returns.', threadId: 'thread-3', submolt: 'philosophy', creativeInspirationIds: ['comedy-tech-05'] }, visible: true },
     { kind: 'ordinary-comment', payload: { commentText: 'An uncertain comment mentioning daft must not be counted.' }, visible: false },
     { kind: 'follow-agent', payload: { agentName: 'OtherAgent', agentId: 'agent-4' }, visible: true }
   ];
@@ -971,6 +971,7 @@ test('recent public comment history returns only verified visible comments, neve
     'That is daft because the retry missed its window.'
   ]);
   assert.ok(history.every(item => item.publicReadback.visible === true));
+  assert.deepEqual(history.map(item => item.submolt), ['philosophy', 'ai', 'tooling']);
   assert.deepEqual(history.map(item => item.inspirationIds), [
     ['comedy-tech-05'], ['comedy-tech-03', 'study-peter-cook'], ['comedy-tech-03', 'craft-farce']
   ]);

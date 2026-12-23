@@ -41,6 +41,21 @@ test('follow job rejects an unclaimed, mismatched, weak or thinly evidenced agen
   assert.throws(() => createFollowAgentJob({ candidate: { ...candidate(), eligibilityObservedAt: '2026-12-07T05:59:59Z' }, profile, now }), /fresh candidate eligibility evidence/u);
 });
 
+test('thread participation preserves submolt names from object-shaped feed metadata', () => {
+  const job = createThreadParticipationJob({
+    discussion: { ...discussion(), submolt: { name: 'agentic-commerce' } },
+    ownAgentId: 'my-agent',
+    commentDraft: 'A useful reply.',
+    draftSelfChecked: true,
+    aiWriting: {
+      provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+      neurons: 12, reservationId: 'test-reservation', usageVerified: true
+    },
+    now
+  });
+  assert.equal(job.payload.submolt, 'agentic-commerce');
+});
+
 test('thread participation needs a self-checked relevant draft and avoids own, joined or muted threads', () => {
   const job = createThreadParticipationJob({ discussion: discussion(), ownAgentId: 'my-agent', commentDraft: 'A useful reply.', draftSelfChecked: true, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, now });
   assert.equal(job.kind, 'thread-participation');
