@@ -1,3 +1,19 @@
+## 23 December 2026, 22:09 UTC — v358 live; v359 stage waiting for safe gap
+
+**Authoritative checkpoint.** PR #1119 is merged; controlled release #51449039433 is still in progress at safe-gap step 22. Worker v358 remains live at 100%; v359 is staged only.
+
+- PR #1119 merge SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`, merged 22:04:53Z. Release #51449039433: 21 prior steps passed, offline CPU profile passed, step 22 waiting; no failures.
+- Cloudflare live v358 version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100%. Staged v359 version `b1302c6a-5c63-4eeb-be3b-9145ef973aa2`, uploaded 22:06:36.227210Z, not deployed. Cron unchanged.
+- PR #1121 closed unmerged 22:06:55Z; PRs #1123–#1125 closed unmerged 22:08:26–30Z; PR #1126 docs merged 22:08:56Z as `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`; no open PRs at 22:09:08Z.
+- Next natural checks: 22:15 Profile A / review 22:30; 22:45 Profile B / review 23:00. Safe gap 22:25–22:35. Read exact Worker version for each heartbeat.
+- After current release, one consolidated runtime candidate is planned: guarded final Profile B optional fallback; correct report `updatedAt` using actual completion while preserving logical slot/event timestamp; daily post count from durable submitted-action records, not all intents. If count unavailable, hold new posts but allow comments and report NOT AVAILABLE.
+- 21:45 Profile B on v356: 6/7 sources, discovery 7/7, optional 0/1, `submolt:builds` held before send, zero public writes. Workflow ended 21:46:07.931Z but report finishedAt stayed 21:45:00Z. The timestamp and daily post-count issues remain unfixed.
+- £0 / Cloudflare Free / Gemma 4 26B / public-only; no D1 writes/migrations, secret/model/quota/Cron changes, manual heartbeat, challenge replay, synthetic public activity, Worker restart/pause, paid service or verification bypass.
+
+**recorded_at:** `2026-12-23T22:09:36Z`.
+
+---
+
 ## 23 December 2026, 22:06 UTC — PR #1119 merged; v359 uploaded, safe-gap wait active
 
 **Production remains v358 at 100%. PR #1119 is merged; its controlled release is IN PROGRESS.**
