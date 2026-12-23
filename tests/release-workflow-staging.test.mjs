@@ -278,7 +278,7 @@ test('post-release heartbeat and CPU evidence do not hold the production promoti
   assert.ok(promotionStart >= 0);
   const promotionJob = releaseWorkflow.slice(promotionStart);
 
-  assert.match(promotionJob, /concurrency:\s*\n\s+group: rusty-controlled-production-release/);
+  assert.match(promotionJob, /concurrency:\s*\n\s+group: rusty-controlled-production-promotion/);
   assert.match(promotionJob, /cancel-in-progress: false/);
   assert.match(promotionJob, /Wait for a safe gap between natural Cron heartbeats/);
   assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
