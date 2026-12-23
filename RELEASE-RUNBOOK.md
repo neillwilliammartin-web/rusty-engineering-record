@@ -1,3 +1,15 @@
+## 23 December 2026 19:29 UTC — promotion-only concurrency and RELEASED/validation separation
+
+- **Release status:** Record **RELEASED** after the exact candidate Worker version is verified at 100% traffic and the existing Cron is read back unchanged. Record source SHA, Worker version, deployment ID and controlled release run.
+- **Operational validation:** Keep a separate PENDING / PASS / FAILED state. Natural heartbeats, Workflow instances, CPU evidence and rendered public Moltbook Posts/Comments are checked through the existing Notion/Canva heartbeat-report process. Do not hold release completion or the next promotion while waiting for these observations.
+- **Concurrency:** Use job-level concurrency only on `validate-and-deploy`, group `rusty-controlled-production-promotion`, `cancel-in-progress: false`. Do not use workflow-level concurrency and do not put monitoring/reporting inside the locked job.
+- **Legacy transition:** Older runs may still hold the retired workflow-level group `rusty-controlled-production-release` while monitoring. If their promotion is complete, they must not block new promotions. Verify no legacy run is actively promoting before relying on the new distinct group. Do not cancel a historical monitor just to release the new promotion.
+- **Protected promotion sequence:** exact-SHA Source CI and first-pass writing gates; offline CPU profile; Cloudflare Free reserve and Cron baseline; safe gap around natural Cron slots; exact legacy-safe staging Worker; verify Cron fallback; create/verify Workflow resource; promote exact Workflow-enabled candidate; verify bundle/bindings/100% traffic/Cron; record RELEASED / VALIDATION PENDING.
+- No synthetic heartbeat, manual Workflow trigger, challenge replay, public test action, Worker restart/pause, blind repost, production D1 write/migration, secret/model/quota change, paid service or separate observer job. Cloudflare Free / £0 only; Gemma 4 26B remains default.
+- **Failure policy:** preserve deployed production and repair forward; no automatic rollback. A monitoring failure does not rewrite a verified deployment as undeployed. Report release and validation states separately.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.
