@@ -163,7 +163,7 @@ Persisted Worker logs may corroborate scheduled wake, deployed version, heartbea
 - The offline CPU profile [50502705946](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50502705946) is a Node test profile, not direct Cloudflare CPU attribution. It suggests London local-time conversion and repository serialization for further investigation, but test D1 helper overhead is substantial.
 
 
-**Authority:** This is the canonical operating procedure for Rusty's source, offline tests, configuration dry-runs and production release. The current live operator state is in [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-21-0040.md); [CURRENT-STATUS.md](CURRENT-STATUS.md) and [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) preserve chronological evidence. If they differ, use the newest dated handover plus fresh Cloudflare/GitHub read-back. Historical notes are retained for audit, not as live instructions.
+**Authority:** This is the canonical operating procedure for Rusty's source, offline tests, configuration dry-runs and production release. The current live operator state is in [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md); [CURRENT-STATUS.md](CURRENT-STATUS.md) and [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) preserve chronological evidence. If they differ, use the newest dated handover plus fresh Cloudflare/GitHub read-back. Historical notes are retained for audit, not as live instructions.
 
 ## Current assistant-operated production deployment process (verified 18 December 2026)
 
