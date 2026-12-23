@@ -1478,13 +1478,14 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
   };
 }
 
-test('Workflow heartbeat report preserves durable public-action counters and actual completion time', async () => {
+test('Workflow heartbeat report preserves durable counters and separates completion from report-update time', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const runId = 'rusty-online-20261221201500000';
   const slot = '2026-12-21T20:15:00.000Z';
   const publicWriteAt = '2026-12-21T20:15:10.000Z';
   const actualWorkflowFinish = '2026-12-21T20:15:12.000Z';
+  const reportUpdatedAt = '2026-12-21T20:16:30.000Z';
   const state = {
     activeRun: {
       runId,
@@ -1517,7 +1518,7 @@ test('Workflow heartbeat report preserves durable public-action counters and act
   runtime.repository.updateJob = async () => true;
   const factory = (_env, options) => {
     const instance = runtime.factory(_env, options);
-    instance.ports.clock = { now: () => actualWorkflowFinish };
+    instance.ports.clock = { now: () => reportUpdatedAt };
     instance.ports.storage = {
       async beginPublicActionSubmission() { return { status: 'started' }; },
       async savePublicActionSubmissionReceipt() { return true; },
@@ -1631,8 +1632,10 @@ test('Workflow heartbeat report preserves durable public-action counters and act
 
   const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(state.lastRun.finishedAt, actualWorkflowFinish);
-  assert.equal(reportEvent.at, actualWorkflowFinish);
-  assert.equal(runtime.repository.reports[0].finishedAt, actualWorkflowFinish);
+  assert.equal(reportEvent.at, actualWorkflowFinish,
+    'the logical completion event retains its stable timestamp for idempotency');
+  assert.equal(runtime.repository.reports[0].updatedAt, reportUpdatedAt);
+  assert.equal(runtime.repository.reports[0].finishedAt, reportUpdatedAt);
   assert.equal(state.postCountByUtcDate['2026-12-21'], 1,
     'the durable post submission must survive heartbeat finalization');
   assert.equal(state.lastPostAttemptAt, publicWriteAt);
