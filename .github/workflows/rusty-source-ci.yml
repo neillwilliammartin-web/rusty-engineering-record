@@ -438,7 +438,7 @@ jobs:
           if 'wrangler versions deploy "${CANDIDATE_VERSION_ID}@100%"' not in final_promote_script:
               raise SystemExit("Workflow-enabled version must be promoted by its exact captured version ID.")
           if 'promoted_at=' not in final_promote_script:
-              raise SystemExit("Final promotion must record the exact activation timestamp for post-activation CPU evidence.")
+              raise SystemExit("Final promotion must record the exact activation timestamp for release metadata and subsequent live monitoring.")
 
           workflow_verification_script = release_steps[positions[workflow_verification_step]].get("run", "")
           for required_text in [
