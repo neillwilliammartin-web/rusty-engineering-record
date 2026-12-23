@@ -1041,7 +1041,9 @@ test('page-only comment badge remains visible but unverified when exact thread l
     { remoteId: 'comment-html', verificationRequired: true, verificationStatus: 'pending', verified: false });
   assert.equal(result.available, true); assert.equal(result.authoritative, true); assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'unknown');
+  // Preserve the upstream pending state; the separate rendered badge is green,
+  // but page-only evidence still cannot verify the comment without its thread listing.
+  assert.equal(result.verificationStatus, 'pending');
   assert.equal(result.readbackSource, 'public-post-page-html');
   assert.equal(result.threadListed, false);
   assert.equal(result.remoteId, 'comment-html');
