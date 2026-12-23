@@ -1,3 +1,18 @@
+# Branch and PR status — 23 December 2026, 21:44 UTC
+
+## Current verified position
+- Production source branch `rusty-production-release-20261211`: head `da5f0888265e606e213a19c8568d8d0cbc653cfb`; PR #1112 merged.
+- Live Worker v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, 100% traffic; source `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110). Release #51442661046 SUCCESS; 36 deployment steps SUCCESS, failure-recording step SKIPPED, CPU profile SUCCESS. Cron unchanged.
+- PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb`; merged-SHA Source CI #51444143559 and first-pass #51444143570 SUCCESS; PR-head Source CI #51443899749, CPU profile #51443899735, fast feedback #51443899769, first-pass #51443899715 SUCCESS.
+- Controlled release #51444143561 IN PROGRESS; 21 deployment steps SUCCESS; step 22 safe-gap wait. v357 `c9867ede-6834-43d6-a0f9-f3a202431872` uploaded but NOT deployed. Cloudflare still confirms v356 at 100%.
+- Open PR list empty at `2026-12-23T21:44:47Z`; no open code/docs PR or competing candidate. One merged runtime candidate is in the single controlled release workflow.
+- Next natural heartbeat 21:45 Profile B; review 22:00. First possible staging window 21:55; second promotion has its own gate.
+- 21:15 counter discrepancy and visible-unverified post are documented in current handover. PR #1112 repairs counters only; solver/challenge behaviour unchanged.
+
+**Recorded at:** `2026-12-23T21:44:47Z`. Earlier entries below are historical.
+
+---
+
 # Branch and PR status — 23 December 2026, 21:11 UTC (latest verified)
 
 ## Current verified position

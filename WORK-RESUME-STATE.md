@@ -1,3 +1,21 @@
+# Current resume checkpoint — 2026-12-23T21:44:47Z
+
+**Next action:** allow natural **21:45 UTC Profile B** to run on v356; review at **22:00 UTC**. In parallel, observe release #51444143561; do not force the safe-gap gate.
+
+- Live production v356: version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, 100% traffic; source `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110). Release #51442661046 SUCCESS at 21:32:38Z; 36 deploy steps SUCCESS, failure-recording step SKIPPED, CPU profile SUCCESS. Cron `15,45 * * * *`.
+- PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb` at 21:38:18Z. Fix merges same-heartbeat public-action counters/timestamps into fresh D1 state while preserving lease. Exact merged-SHA Source CI #51444143559 and first-pass #51444143570 SUCCESS; exact PR-head Source CI #51443899749, CPU profile #51443899735, fast feedback #51443899769, first-pass #51443899715 all SUCCESS.
+- Release #51444143561 IN PROGRESS on exact SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`. At 21:44:47Z, 21 deployment steps SUCCESS; step 22 safe-gap wait. Legacy-safe staging version v357 `c9867ede-6834-43d6-a0f9-f3a202431872` uploaded at 21:40:00.017184Z but **not deployed**. Latest deployment read-back remains v356 at 100%; Workflow-enabled candidate not uploaded yet.
+- Safe gap requires >=600s since previous Cron and >=600s before next. After 21:45, first possible staging window 21:55; final Workflow-enabled promotion has a second gate. If missed, wait for a later window.
+- 21:15 heartbeat `rusty-online-20261223211500000`, Profile A on v354, completed-with-holds; 24 Workflow steps, 360ms CPU / 70,990ms wall, outcome ok. Post accepted and visible-unverified; challenge required, quarantined `force-direction-ambiguous`, zero answer attempts. Exact post page lacked green Verified badge; profile list omitted it. No duplicate or old challenge replay.
+- 21:15 D1 state omitted post counters/timestamps despite one durable public write; this proves PR #1112 target. Actual post model Gemma 4 26B; editorial review gold. Job deferred for readback-only recovery. The job reason says “public-comment” though kind is post; inspect wording after release.
+- Two essential Firecrawl scrapes cost 2 credits; balance before them 347/1000. No broad crawl.
+- Open PR list empty at 21:44:47Z. No competing candidate. Keep main documentation branch separate from production source.
+- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / existing caps / no D1 writes or migrations / no manual heartbeat / no challenge replay / no Worker restart/pause / no paid services / no secret exposure / no automatic rollback.
+- After the 22:00 check, verify 21:45 heartbeat on v356 and continue release #51444143561 from its exact current step.
+- `recorded_at`: `2026-12-23T21:44:47Z`.
+
+---
+
 
 
 ## 2026-12-23T21:11:17Z–21:11:34Z — release-count docs corrections complete
