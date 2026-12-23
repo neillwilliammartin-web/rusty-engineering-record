@@ -440,7 +440,7 @@ test('scheduled posts accept a sharp argument when a comic turn is not natural',
   const premise = 'A council meeting considers charging residents for the privilege of finding a working pavement';
   const seed = 'The premium pavement package comes with one whole kerb';
   const bland = scoreMoltbookEditorialDraft(
-    'The council wants residents to pay for a working pavement, but the kerb still belongs to the council.',
+    'The council should publish the pavement repair budget and name the person accountable before asking residents to pay.',
     { premise, seed, requirePremiseAlignment: true, kind: 'post' }
   );
   assert.equal(bland.postFormat.passed, true);
