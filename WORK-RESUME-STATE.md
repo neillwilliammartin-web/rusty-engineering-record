@@ -1,3 +1,17 @@
+## 23 December 2026 19:27 UTC — resume point
+
+1. Start with current UTC time.
+2. Read the Notion **Rusty Heartbeat Control Board** and **Rusty Heartbeat Timetable** before heartbeat reporting.
+3. Production release PR #1073 is **RELEASED**: merge SHA `a3c13bf03a76791111e773cc609184d0d8923138`; Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron unchanged at `15,45 * * * *`.
+4. Release run #51417475421 completed successfully. PR #1073 exact-head gates passed: Rusty Source CI and 2,290-test offline suite, exact-SHA proof, reproducible build, fast feedback, first-pass writing regression and offline CPU profile.
+5. The PR #1073 stale-reservation recovery fix is live. No production D1 write/migration was used. Recovery is GET-only and historical held/terminal reservations are excluded from the expired run's bounded recovery set.
+6. The new promotion lock is job-level `rusty-controlled-production-promotion`. It serializes only `validate-and-deploy`; existing heartbeat reporting is separate and does not block future promotions. Do not add a separate observer job or restore workflow-level concurrency.
+7. The old run #51411362580 remains in a legacy post-activation monitor. It did not block #1073. Do not accept any heartbeat after 19:25:18 UTC as proof for the older Worker version.
+8. **Next validation:** 19:45 Profile B is the first natural slot after the new deployment; review at 20:00 UTC. Inspect exact Worker/Workflow evidence, Cloudflare Observability, notifications/social signals and a fresh rendered Moltbook Posts/Comments capture. Green Verified badges per item are required for public verification; API evidence alone is insufficient.
+9. Never manually trigger a heartbeat/watchdog, replay a challenge, synthesize a public action, blind repost, restart/pause the live Worker, or change production D1/secrets/Cron/model/quota. Keep £0, Cloudflare Free, Gemma 4 26B, public-only and existing limits.
+
+---
+
 ## 23 December 2026 18:17 UTC — latest exact-head candidate checks
 
 - PR #1071 remains the sole open code candidate at exact head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, based on release branch `fcf9cf310e55f730cd3366e0133699108cfc5308`.
