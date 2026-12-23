@@ -1,5 +1,19 @@
 ## 2026-12-22T19:20:34.898Z — current verified production and candidate checkpoint
 
+## 2026-12-23T01:11:22.947Z — latest verified production/candidate status
+
+**Production:** unchanged Worker v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, 100% traffic, Cron `15,45 * * * *`. No production deploy, Workflow registration/activation, D1 migration or live action was performed in this checkpoint.
+
+**Candidate:** PR #971, `candidate/rusty-release-clean-20261222`; tested code head `6638b13847c770d1ad7993aaeac9876f6b52ac40`. All five exact-SHA validation lanes pass; Source CI reports 2,213 passing tests and zero failures. Candidate artifact and CPU artifact hashes are recorded in the deployment checklist.
+
+**Last recorded read-only account snapshot (00:54Z, 2026-12-23):** D1 10/10 databases; 117 MB/3.75 GB storage; largest database 103 MB/375 MB; D1 rows read 42,141/3.75m, writes 1,184/75k; AI neurons 119.617/6,821 protected; Worker requests 4/75k. This snapshot is not a release-time preflight. No new D1 database or migration is permitted.
+
+**CPU:** offline Node/V8 improvements are measured and output-equivalent; they do not prove Cloudflare per-invocation CPU compliance. Last baseline: 96/96 scheduled invocations successful, p95 1,362 ms, max 2,041 ms. Strict CPU acceptance/rollback is a post-activation gate per owner decision.
+
+**Remaining:** 101-file manual review; staged live Worker/Workflow and rollback review; immediate fresh account/production preflight; public rendered readback/green Verified badge evidence and acknowledgement-boundary confirmation. PR remains draft/open/unmerged. No deploy yet.
+
+
+
 - **Production read-back:** Worker `rusty-moltbook-live` v331, 100% traffic, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`; natural Cron remains `15,45 * * * *`. Worker `usage_model=standard` is owner-confirmed Free. Bindings were read by name/type only; no secret values were accessed. No active Rusty Workflow, no `RUSTY_RESEARCH_WORKFLOW` binding and no `RUSTY_WORKFLOW_REQUIRED` setting. The only inventory Workflow is the deleted historical diagnostics resource with zero instances. No production mutation.
 - **Fresh Free/D1 read-back at this timestamp:** Workers AI 2,133.7009 neurons against the protected 6,821; Worker requests 87 against 75,000; D1 rows read 1,688,394 against 3,750,000; D1 rows written 18,969 against 75,000. D1 database inventory 10/10; total storage 113,967,104 bytes; largest database (Rusty live) 100,327,424 bytes. No new database or migration is part of this candidate.
 - **Legacy Cron baseline:** 96 natural samples in the 48-hour window; median 587.743 ms, p95 1,362.125 ms, maximum 2,041.380 ms. These are pre-activation baseline diagnostics, not Workflow-step CPU evidence and not a claim that the new patch has reduced production CPU. The candidate preflight treats legacy samples as baseline-only while the Workflow is absent. After activation, the controlled release requires Cron p95 below 5 ms / max below 10 ms and direct Workflow-step p95 below 5 ms / max below 10 ms.
