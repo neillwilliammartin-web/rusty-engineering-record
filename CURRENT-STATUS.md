@@ -1,4 +1,4 @@
-# Current production status — 23 December 2026, 19:25 UTC
+# Current production status — 23 December 2026, 19:38 UTC
 
 **Deployment: RELEASED. Operational validation: PENDING.**
 
@@ -6,12 +6,12 @@
 - Release source commit a3c13bf03a76791111e773cc609184d0d8923138, merged PR #1073. Controlled release run #51417475421 completed successfully after exact artifact, bundle, bindings, Workflow-resource, 100% traffic and Cron verification.
 - Cron remains 15,45 * * * * UTC. No production D1 migration/write, secret, model, quota or public-action-limit change.
 - The new workflow records RELEASED after deployment verification and ends. It does not wait for post-release heartbeat/CPU evidence and creates no separate observer job/service. Existing natural heartbeat/watchdog and Notion/Canva reporting provide operational validation.
-- PR #1073 was the sole consolidated candidate and is merged. PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; the v350 current handover and policy are now on `main`. No open PRs remain at this check; no runtime/code candidate is open. One-candidate-only remains the standing rule.
+- PR #1073 was the sole consolidated runtime candidate and is merged. PR #1075 added documentation-only changes to the release branch; PR #1079 and #1083 reconciled the current handover and PR-state references on `main`. No runtime/code candidate is open. Keep documentation housekeeping to one consolidated docs-only PR.
 - 19:15 heartbeat was on v348 and is not v350 validation. It completed-with-holds; stale 13:15 lease cleared by read-only recovery; zero public writes; three reply items pending; notification cursor held. CPU: one 10 ms scheduled sample and 372 ms aggregate Workflow sample, not p95 proof.
 - Next natural heartbeat: 19:45 Profile B; review at 20:00. Use exact Workflow, Observability, CPU and rendered public evidence. Do not trigger or replay.
 - If the first v350 heartbeat or later evidence identifies a fault, consolidate the repair in one candidate and deploy promptly after its own exact-SHA pre-deployment gates. Preserve the live release and repair forward; no automatic rollback.
 
-See CURRENT-HANDOVER-2026-12-23-1925.md for the complete operator handover. Older snapshots below are historical evidence only.
+See CURRENT-HANDOVER-2026-12-23-1925.md for the complete operator handover and its latest top-of-file checkpoint. Older snapshots below are historical evidence only.
 
 ---
 
