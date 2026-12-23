@@ -861,8 +861,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       ? sources.getOptionalBudgetSnapshot() : null;
     const discoveryBudgetAvailable = !beforeBudget || !Number.isFinite(beforeBudget.remaining) ||
       beforeBudget.remaining >= 1;
-    const useOptionalLane = source.type === 'submolt' && !discoveryBudgetAvailable &&
-      optionalBudget && Number.isFinite(optionalBudget.remaining) && optionalBudget.remaining >= 1;
+    const useOptionalLane = sourceWorkProfile === 'b' && source.type === 'submolt' &&
+      !discoveryBudgetAvailable && optionalBudget &&
+      Number.isFinite(optionalBudget.remaining) && optionalBudget.remaining >= 1;
     const canSendRequest = source.type !== 'search' || allowSearches;
     const requestCanBeReserved = canSendRequest && (discoveryBudgetAvailable || useOptionalLane);
     if (!canSendRequest || !requestCanBeReserved) {

@@ -318,7 +318,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         ? client.getBudgetSnapshot() : null;
     },
     getOptionalBudgetSnapshot() {
-      return fallbackClient !== client && typeof fallbackClient.getBudgetSnapshot === 'function'
+      return fallbackClient !== client &&
+        typeof fallbackClient.getPublicPosts === 'function' &&
+        typeof fallbackClient.getBudgetSnapshot === 'function'
         ? fallbackClient.getBudgetSnapshot() : null;
     },
     async listAgents({ limit = 50, now = Date.now() } = {}) {
