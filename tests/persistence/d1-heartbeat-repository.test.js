@@ -1065,7 +1065,7 @@ test('resource reservations enforce parent buckets and settle once', async () =>
   const { repository } = fixture();
   const a = await repository.reserveUsage('ordinaryComments', 30, 'comment-job-1', '2026-12-07T12:00:00.000Z');
   assert.equal(a.ok, true);
-  const b = await repository.reserveUsage('notificationReplies', 16, 'notification-job', '2026-12-07T12:00:01.000Z');
+  const b = await repository.reserveUsage('notificationReplies', 21, 'notification-job', '2026-12-07T12:00:01.000Z');
   assert.deepEqual(b, { ok: false, reason: 'exhausted' });
   const snapshot = await repository.getBudgetSnapshot('commentReplyAttempts', '2026-12-07T12:00:02.000Z');
   assert.equal(snapshot.pending, 30);
@@ -1119,9 +1119,9 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
   assert.equal(snapshot.joinedUsed, 0,
     'uncertain joined comments consume capacity but are not successful public comments');
   assert.equal(snapshot.joinedUncertain, 24);
-  assert.equal(snapshot.remaining, 16);
+  assert.equal(snapshot.remaining, 11);
 
-  for (let index = 24; index < 40; index += 1) {
+  for (let index = 24; index < 35; index += 1) {
     const reserved = await repository.reserveCommunityAction({
       idempotencyKey: 'pending-joined-comment-' + index,
       actionType: 'thread-participation', now: at
@@ -1129,10 +1129,10 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
     assert.equal(reserved.ok, true);
   }
   snapshot = await repository.getSharedCommentReplyBudgetSnapshot(at);
-  assert.equal(snapshot.committed, 55);
+  assert.equal(snapshot.committed, 50);
   assert.equal(snapshot.remaining, 0);
   assert.equal(snapshot.joinedUncertain, 24);
-  assert.equal(snapshot.joinedPending, 16);
+  assert.equal(snapshot.joinedPending, 11);
   assert.equal(snapshot.joinedUsed, 0);
 });
 
@@ -2163,7 +2163,7 @@ test('budget snapshots separate measured public visibility from legacy settled u
   assert.equal(snapshot.used, 1);
   assert.equal(snapshot.publiclyVisible, 0);
   assert.equal(snapshot.unverified, 1);
-  assert.equal(snapshot.remaining, 14);
+  assert.equal(snapshot.remaining, 49);
 });
 
 
