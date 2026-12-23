@@ -153,6 +153,10 @@ function dailyActivityLines(report) {
     lines.push(`The shared daily ceiling of ${activity.combinedCommentReplies.limit} comment/reply actions across ordinary comments, joined discussions and notification replies has been reached.`);
   }
   for (const [label, item] of entries) {
+    if (item.status === 'unavailable' || item.used === null) {
+      lines.push(`- ${label}: NOT AVAILABLE; the durable daily count could not be read safely.`);
+      continue;
+    }
     if (item.publiclyVisible !== undefined || item.unverified > 0 || item.heldOrInvisible > 0) {
       lines.push(`- ${label}: ${item.publiclyVisible ?? 'not confirmed'} publicly visible; ${item.unverified ?? 0} legacy/unattributed; ${item.heldOrInvisible ?? 0} pending/uncertain; ${item.remaining} remaining (${item.used}/${item.limit} settled).`);
     } else {
