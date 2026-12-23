@@ -5317,7 +5317,8 @@ test('post comment cursor commit advances only after page work is complete', asy
     nextCursor: null,
     hasMoreSelected: false,
     hasMorePages: false,
-    retry: true
+    retry: true,
+    readFailed: false
   }]]);
 });
 
