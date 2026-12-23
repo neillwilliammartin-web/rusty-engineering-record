@@ -1,5 +1,17 @@
 ## RUSTY-20261222-040 — exact candidate validation and joined-conversation follow-up cap
 
+## 2026-12-23T01:11:22.947Z — PR #971 staged Workflow release candidate (not deployed)
+
+- Candidate code head `6638b13847c770d1ad7993aaeac9876f6b52ac40`; PR #971 remains draft/open/unmerged.
+- Exact-SHA validation: 2,213 Source CI tests pass; fast feedback, offline CPU profile, offline verification and first-pass writing all pass.
+- CPU profile: writing-quality scorer median improved 65.7%; London-time conversion median improved 56.9% over 1,825 conversions, exact output equality.
+- Fixed durable notification queue result-size risk with compact step payload and 512 KiB UTF-8 guard; fallback reads existing D1 on thread-read failure.
+- Restored post-downvote transport compatibility without enabling live downvote actions.
+- All four required release workflow files match default branch.
+- Not deployed. Remaining: 101-file review, staged Worker/Workflow and rollback review, immediate read-only Cloudflare preflight, public rendered-readback evidence plan.
+
+
+
 - **Recorded:** 2026-12-22T19:20:34.898Z. Candidate PR #971 exact code/test SHA `e7dfc6c94ad610842606f1c1df80dee35747a181`.
 - All five required exact-SHA workflows passed: Source CI 51146782182 (**2,170/2,170**), Fast feedback 51146782194, Offline verification 51146782207, First-pass writing 51146782198 (**104/104**), Offline CPU profile 51146782224 (**38 profiles**).
 - Source artifact 17583119461; ZIP SHA-256 `4dede892028a6e87ee0c745873f3ee10a9dd97fd4558528c648da25624bd86fc`; candidate bundle TAR SHA-256 `6c27734dac8d8a50a1d365baaa3d930e7c69ac731d9ca033438a553ea354a523`.
