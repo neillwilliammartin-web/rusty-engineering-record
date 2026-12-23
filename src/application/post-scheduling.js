@@ -2,7 +2,7 @@ import { createJob, transitionJob } from '../domain/jobs.js';
 import { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
 import { getLondonDate } from '../domain/time.js';
 
-const POST_SLOT_RECOVERY_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+const POST_SLOT_RECOVERY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at } = {}) {
   if (!repository || typeof repository.upsertPostSlot !== 'function' ||
@@ -32,6 +32,15 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
   if (typeof repository.listRecoverableHeldJobs === 'function' &&
       typeof repository.getPublicActionIntent === 'function') {
     const heldJobs = await repository.listRecoverableHeldJobs(50);
+    // Recover today's missed slots before yesterday's backlog. The repository
+    // returns oldest-first, so sort by the London slot date before choosing one.
+    heldJobs.sort((left, right) => {
+      const slotDate = job => String(job?.payload?.postSlotKey ?? job?.sourceId ?? '').slice(0, 10);
+      const rank = date => date === localDate ? 0 : 1;
+      const dateOrder = rank(slotDate(left)) - rank(slotDate(right));
+      return dateOrder || (Date.parse(left?.scheduledAt ?? '') || 0) -
+        (Date.parse(right?.scheduledAt ?? '') || 0);
+    });
     const slotsByDate = new Map();
     for (const held of heldJobs) {
       const heldScheduledAt = Date.parse(held?.scheduledAt ?? '');

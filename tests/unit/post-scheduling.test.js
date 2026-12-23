@@ -115,6 +115,61 @@ test('an uncertain accepted scheduled post is held for readback and never requeu
   assert.equal(repository.jobs.size, 5);
 });
 
+
+test('current-day held posts are recovered before older held backlog even when the repository returns oldest first', async () => {
+  const localDate = '2026-12-23';
+  const previousDate = '2026-12-22';
+  const oldSlot = createDailyPostSlots(previousDate).find(item => item.name === 'participation');
+  const todaySlot = createDailyPostSlots(localDate).find(item => item.name === 'participation');
+  const makeHeld = slot => createJob({
+    id: 'scheduled-post:' + slot.key, idempotencyKey: 'post-slot:' + slot.key,
+    priority: 1, state: 'held', reason: 'ai-post-writing-quality-rejected',
+    kind: 'post', sourceId: slot.key,
+    payload: { postSlotName: slot.name, postSlotKey: slot.key,
+      postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v3-2026-12-18',
+      postDraftAttemptCount: 1, postSlotRecoveryAttemptCount: 0 },
+    scheduledAt: slot.scheduledAtUtc, createdAt: slot.scheduledAtUtc
+  });
+  const todaySlots = createDailyPostSlots(localDate).map(slot =>
+    slot.key === todaySlot.key ? { ...slot, state: 'held' } : slot);
+  const repository = createRepository({
+    existingSlots: [{ ...oldSlot, state: 'held' }, ...todaySlots],
+    // Deliberately oldest-first, matching the live D1 query.
+    existingJobs: [makeHeld(oldSlot), makeHeld(todaySlot)]
+  });
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-23T12:45:00.000Z',
+    liveStartedAt: '2026-12-23T00:00:00.000Z'
+  });
+  assert.equal(repository.jobs.get('scheduled-post:' + todaySlot.key).state, 'queued');
+  assert.equal(repository.jobs.get('scheduled-post:' + todaySlot.key).reason, 'post-draft-recovery-version-updated');
+  assert.equal(repository.jobs.get('scheduled-post:' + oldSlot.key).state, 'held');
+});
+
+test('a quality-rejected post older than the next-day 24-hour recovery window is not requeued', async () => {
+  const oldDate = '2026-12-21';
+  const oldSlot = createDailyPostSlots(oldDate).find(item => item.name === 'participation');
+  const oldJob = createJob({
+    id: 'scheduled-post:' + oldSlot.key, idempotencyKey: 'post-slot:' + oldSlot.key,
+    priority: 1, state: 'held', reason: 'ai-post-writing-quality-rejected',
+    kind: 'post', sourceId: oldSlot.key,
+    payload: { postSlotName: oldSlot.name, postSlotKey: oldSlot.key,
+      postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v3-2026-12-18',
+      postDraftAttemptCount: 1, postSlotRecoveryAttemptCount: 0 },
+    scheduledAt: oldSlot.scheduledAtUtc, createdAt: oldSlot.scheduledAtUtc
+  });
+  const repository = createRepository({
+    existingSlots: [{ ...oldSlot, state: 'held' }],
+    existingJobs: [oldJob]
+  });
+  await ensureDailyPostJobs({
+    repository, at: '2026-12-23T12:45:00.000Z',
+    liveStartedAt: '2026-12-23T00:00:00.000Z'
+  });
+  assert.equal(repository.jobs.get(oldJob.id).state, 'held');
+  assert.equal(repository.jobs.get(oldJob.id).reason, 'ai-post-writing-quality-rejected');
+});
+
 test('a quality-rejected missed post is recovered once after a new writing version with no public intent', async () => {
   const localDate = '2026-12-18';
   const slot = createDailyPostSlots(localDate).find(item => item.name === 'mischief-humour');
