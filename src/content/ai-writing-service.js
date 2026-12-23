@@ -459,7 +459,7 @@ function buildRecentCommentStyleGuard(history) {
   const avoidFrames = [...RECENT_FRAME_PATTERNS.entries()]
     .map(([label, pattern], index) => ({ label, index, count: count(pattern) }))
     .filter(({ label, count }) => count >= (['because-led explanation', 'means-led explanation'].includes(label) ? 3 : 2))
-    .sort((left, right) => right.count - left.count || left.index - right.index)
+    .sort((left, right) => (left.label === 'which-means ending' ? -1 : right.label === 'which-means ending' ? 1 : right.count - left.count || left.index - right.index))
     .slice(0, 7)
     .map(({ label }) => label);
   const openingKindCounts = new Map();
@@ -488,7 +488,7 @@ function buildRecentCommentStyleGuard(history) {
       .sort((a, b) => b[1] - a[1]).map(([opening]) => opening)
   ].slice(0, 10);
   const inspirationCounts = new Map();
-  comments.forEach((item, index) => {
+  entries.forEach((item, index) => {
     // The first ID is the selected inspiration card; later IDs can be
     // supporting techniques/authors and must not crowd out newer cards.
     const id = briefStrings(item?.inspirationIds, 1, 64)[0];
@@ -508,7 +508,7 @@ function buildRecentCommentStyleGuard(history) {
     .sort((a, b) => b[1].lastSeenAt - a[1].lastSeenAt || a[1].firstIndex - b[1].firstIndex)
     .slice(0, 2)
     .map(([id]) => id);
-  const avoidCategories = [...new Set(comments.map(item => briefText(item?.category, 40)).filter(Boolean))].slice(0, 3);
+  const avoidCategories = [...new Set(entries.slice(0, 20).map(item => briefText(item?.category, 40)).filter(Boolean).filter(value => value !== 'thread-participation'))].slice(0, 3);
   const stanceCounts = new Map();
   const shapeCounts = new Map();
   const mechanismCounts = new Map();
@@ -529,7 +529,7 @@ function buildRecentCommentStyleGuard(history) {
   const inferredMechanisms = [...mechanismCounts.entries()]
     .filter(([, total]) => total >= 2).map(([mechanism]) => mechanism);
   const avoidMechanisms = [...new Set([
-    ...comments.map(item => briefText(item?.jokeMechanism, 40)).filter(Boolean),
+    ...entries.slice(0, 20).map(item => briefText(item?.jokeMechanism, 40)).filter(Boolean),
     ...inferredMechanisms
   ])].slice(0, 3);
   const avoidCommunities = [...new Set(comments.map(item => briefText(item?.submolt, 40).toLowerCase()).filter(Boolean))].slice(0, 3);
@@ -1803,7 +1803,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
                successfulExamples: compactVerifiedWritingExamples(brief.successfulExamples, 3, 100).map(item => ({ ...item, text: briefText(item.text, 72), instruction: 'Craft only; never copy.' })),
-              ...(brief.recentStyleGuard ? { recentStyleGuard: brief.recentStyleGuard } : {})
+              ...(recentCommentStyleGuard ? { recentStyleGuard: {
+                ...brief.recentStyleGuard,
+                avoidCommunities: [...new Set(recentPublicCommentHistory.map(item => briefText(item?.submolt, 40).toLowerCase()).filter(Boolean))].slice(0, 3)
+              } } : {})
             }
         : {
             instruction: compactScheduledPostPrompt
@@ -2078,7 +2081,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             avoidShapes: briefStrings(guard.avoidShapes, !smallFallback && (compactDiscussionPrompt || compactNotificationPrompt) ? 3 : smallFallback ? 1 : 2, 16),
             ...(!smallFallback ? { avoidMechanisms: briefStrings(guard.avoidMechanisms, compactDiscussionPrompt || compactNotificationPrompt ? 3 : 2, 16) } : {}),
             ...(!smallFallback ? { avoidCommunities: briefStrings(guard.avoidCommunities, compactDiscussionPrompt || compactNotificationPrompt ? 3 : 0, 24) } : {}),
-            ...(!smallFallback && !compactDiscussionPrompt ? {
+            ...(!smallFallback ? {
               avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 2, 24),
               avoidCategories: briefStrings(guard.avoidCategories, 2, 20)
             } : {})
