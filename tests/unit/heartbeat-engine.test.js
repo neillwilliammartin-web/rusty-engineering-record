@@ -1832,11 +1832,12 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('Choose post length and structure from the approved idea')));
-  assert.match(writingInput.writingBrief.instruction, /three concrete premise details/u);
+  assert.match(writingInput.writingBrief.instruction, /two precise premise details; add a third only when the seed supports it/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /20–60|8–19-word|one sentence/u);
-  assert.match(writingInput.writingBrief.instruction, /confident stance sharpened by contrast/u);
+  assert.match(writingInput.writingBrief.instruction, /confident, distinctive stance grounded in the approved premise/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /comic turn.*concrete final-line payoff/u);
+  assert.match(writingInput.writingBrief.instruction, /sharp observation, argued opinion or recognisable truth can pass without a joke/u);
+  assert.doesNotMatch(writingInput.writingBrief.instruction, /Build a comic turn|concrete final-line payoff|choose another or hold/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));

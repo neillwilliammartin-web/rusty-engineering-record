@@ -2698,7 +2698,7 @@ export async function runHeartbeat(input, ports) {
         )
       };
       const writingBrief = {
-        version: 'rusty-final-v2-ai-post-2026-12-18',
+        version: 'rusty-final-v3-ai-post-2026-12-23',
         kind: 'post', voice: moltbookWritingPlaybook.voice,
         evidence: moltbookWritingPlaybook.evidence,
         themes: moltbookWritingPlaybook.themes,
@@ -2709,7 +2709,7 @@ export async function runHeartbeat(input, ports) {
           ...postDraftQaRules(job.payload?.postDraftQaFeedback),
           ...compactCreativeContext.writingFeedbackRules
         ].slice(0, 3),
-        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident stance sharpened by contrast. Give readers a recognisable point with three concrete premise details; never pad or invent facts. Build a comic turn—setup, reversal, escalation, self-own or personification—with a concrete final-line payoff. If the seed cannot support it, choose another or hold.' +
+        instruction: 'Write a cheeky London post in British English, East End rhythm and a varied opening. Take a confident, distinctive stance grounded in the approved premise. Give readers a recognisable point with two precise premise details; add a third only when the seed supports it. A premise-specific comic turn is welcome when it fits, but a sharp observation, argued opinion or recognisable truth can pass without a joke. Never force a setup/payoff, punchline, lesson or generic question. Never hold a sound contribution merely because it lacks a joke; never pad or invent facts.' +
           postDraftQaInstruction(job.payload?.postDraftQaFeedback)
       };
       if (job.payload?.postSlotRecoveryPending === true) {
