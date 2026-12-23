@@ -1,3 +1,15 @@
+## 2026-12-23T19:26:10Z — decision: serialize promotion only; keep monitoring out of the release lock
+
+- The protected release workflow now places `rusty-controlled-production-promotion` concurrency on the `validate-and-deploy` job only, with `cancel-in-progress: false`. The workflow-wide lock was removed so a post-release monitor cannot hold the next promotion.
+- Do not add a separate observer job. Natural heartbeat and CPU evidence remains in the existing Notion/Canva heartbeat-report process.
+- Record **RELEASED** once the exact candidate is at 100% traffic and the existing Cron schedule is verified unchanged. Record operational validation separately as PENDING / PASS / FAILED.
+- A legacy release run may continue its historical post-activation monitor after a newer version is deployed. Its later heartbeat/CPU evidence is superseded and must not be used as proof for the older Worker version.
+- This protected-workflow change was explicitly owner-approved in PR #1073; Source CI protected-workflow parity passed. No parity guard was bypassed.
+- PR #1073 merge commit `a3c13bf03a76791111e773cc609184d0d8923138` deployed successfully as Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, 100% traffic, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`. Release run #51417475421 passed all 36 deployment steps.
+- £0 / Cloudflare Free, Gemma 4 26B, no migrations, no D1 writes, no manual heartbeat, no synthetic public activity, no paid service.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.

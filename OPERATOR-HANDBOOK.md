@@ -1,3 +1,15 @@
+## 2026-12-23T19:26:10Z — operator addendum: promotion and validation are separate
+
+- **RELEASED** means the exact Worker version is deployed at 100% traffic and the existing production Cron is read back unchanged. Record operational validation separately as PENDING / PASS / FAILED.
+- The production concurrency lock belongs only on the `validate-and-deploy` job under `rusty-controlled-production-promotion`, with cancellation disabled. Do not add workflow-wide concurrency that holds the lock through monitoring.
+- Do not create a separate observer job. Use the existing Notion/Canva heartbeat-report process for natural Workflow, Cloudflare Observability CPU and rendered public Moltbook evidence.
+- If an older release workflow continues its historical monitor after a newer version deploys, the old monitor's later heartbeat/CPU evidence is superseded. Never use it to validate the older Worker version.
+- Preserve exact-SHA Source CI, fast feedback, first-pass writing, offline CPU profiling, owner-merged PR authorization, Cloudflare Free reserve checks, safe natural Cron gaps, exact artifact/bundle verification, 100% traffic and unchanged Cron verification.
+- Preserve repair-forward/no-automatic-rollback. Never manually trigger a heartbeat, replay a challenge, create synthetic public activity, restart/pause the live Worker, or change production D1/schema for a release fix without explicit separate authorization.
+- Current deployment: Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic; Cron `15,45 * * * *`. Next natural slot 19:45 Profile B, review 20:00 UTC.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.

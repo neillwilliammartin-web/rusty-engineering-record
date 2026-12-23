@@ -1,3 +1,15 @@
+## 2026-12-23T19:26:10Z — resume after PR #1073 deployment
+
+- Current production Worker version: `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *`.
+- PR #1073 squash merge `a3c13bf03a76791111e773cc609184d0d8923138` is deployed. Controlled release run #51417475421 completed SUCCESS, 36/36 deployment steps passed.
+- Exact-head Source CI, fast PR feedback, first-pass writing regression, offline CPU profile and protected-workflow parity all passed. The D1 recovery fix is deployed; no production D1 migration/write was made.
+- The release workflow now serializes only the production promotion job using `rusty-controlled-production-promotion`. The older v348 monitor #51411362580 is still running but did not block this release. Its later evidence is superseded after the new version activation and must not be used to validate v348.
+- No separate observer job: live CPU/heartbeat evidence stays in the existing Notion/Canva heartbeat-report process. Release is marked RELEASED at exact 100% traffic/Cron verification; operational validation remains PENDING.
+- **Next action:** review the genuine 19:45 Profile B heartbeat at 20:00 UTC. Check the exact Worker version and Workflow instance, CPU/Observability data, public rendered posts/comments and Verified badges. Do not manually trigger a heartbeat or replay activity. Update the paired Notion and Canva report only when exact evidence is available.
+- No open code candidate remains. The only current work is documentation reconciliation; do not open parallel code PRs. Preserve £0, Cloudflare Free, Gemma 4 26B, no migrations, no secrets, no Cron changes, no synthetic activity.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.
