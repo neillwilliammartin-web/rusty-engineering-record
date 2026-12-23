@@ -452,7 +452,7 @@ test('final Workflow inventory jq filter parses and rejects active instances', (
   const block = releaseWorkflow.slice(verifyBindings, traffic);
   const workflowsStart = block.indexOf('workflows=');
   const queryStart = block.indexOf("jq -e '", workflowsStart);
-  const queryEnd = block.indexOf('\\n          \' <<< "$workflows"', queryStart);
+  const queryEnd = block.indexOf("' <<< \"$workflows\"", queryStart);
   assert.ok(workflowsStart >= 0 && queryStart > workflowsStart && queryEnd > queryStart,
     'final Workflow inventory jq filter must be present and extractable');
   const filter = block.slice(queryStart + "jq -e '".length, queryEnd).trim();
