@@ -1,6 +1,6 @@
 # Start Here — How Rusty Is Set Up
 
-> **Current-state warning — 21 December 2026:** this guide contains a historical Cloudflare inventory from 12 December. Do not use its old Worker counts, v99 statement, test-worker description or old release warning as current truth. The single current source is [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md): Live Rusty is v327, there are no open PRs, and five engineering issues remain.
+> **Current-state summary — 23 December 2026, 14:40 UTC:** the current source is [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). Live Rusty is Worker v342 at 100% traffic (release source `d92d5c1`); post-activation natural Workflow/CPU acceptance is still pending at the 14:45 UTC heartbeat. PR #1067 is the sole open, mergeable repair-forward candidate and is not deployed. Older Cloudflare inventory and release snapshots below are historical only.
 
 
 This is the plain-English guide to the parts of Rusty that matter. If another old project or folder has a confusing name, use this guide to decide whether it is important.
@@ -23,11 +23,11 @@ This is the plain-English guide to the parts of Rusty that matter. If another ol
 
 Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not change its schedule, secrets, database or public-action settings as part of tidying names.
 
-## Current repository housekeeping
+## Current repository housekeeping — checked 23 December 2026, 14:40 UTC
 
 - `main` is the home for the current handover and operator documentation.
-- `rusty-production-release-20261211` is the production source branch for the deployed v327 Worker. These branches are diverged; never merge or sync them as routine tidy-up.
-- The repository currently has 0 open PRs and 5 open engineering issues. There is no finished code waiting to deploy.
+- `rusty-production-release-20261211` is the production source branch; current deployed source commit is `d92d5c1` (Worker v342). These branches are diverged; never merge or sync them as routine tidy-up.
+- The repository currently has 1 open PR: #1067, a mergeable stale-heartbeat-lease repair candidate with exact-head checks passed, not yet merged or deployed. The latest controlled release run #51355879495 is still waiting for post-activation Workflow/CPU acceptance. Do not start another release until that run is terminal.
 - **Branch inventory:** GitHub pagination returned exactly **1,005 branch names**; the next page was empty. Metadata shows 971 unique head commits and 20 duplicate-head groups covering 54 refs. No branches were deleted. PR-association search covers all 54 duplicate-head refs: 46 have directly associated PRs, eight have no exact result and remain unverified; 46 distinct PRs were checked (12 merged, 34 closed unmerged). Unique-commit reachability, tags, artifacts, release provenance and rollback value still need review before any branch can be considered for deletion. Do not clean up by age or branch prefix. Both key branches currently report `protected:false`; the repository rulesets query returned an empty list, but classic protection details were not accessible, so owner-level confirmation is still needed.
 
 ## Where the important things are
