@@ -985,3 +985,12 @@ The next model decision must be supported by a clear comparison of public first-
 ## Deployment follow-up — exact-source gate (2026-12-16T06:58Z)
 
 The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13c139c` completed successfully, including D1/network-guard checks, fresh-isolate restart persistence, and removal of temporary diagnostic access. The controlled production release correctly refused to deploy that candidate because the release branch had advanced to `4d92e0b0f6e76e704e19597484cc3c11fd21241f` after the validation, due to this decision-log update. No model-routing candidate was promoted by that refused release. Re-run exact-source CI and isolated validation against the current release-branch head before production promotion; preserve the all-Gemma live assignments until performance evidence supports a change.
+
+
+## Decision 030 — Automatic production rollback is prohibited; manual emergency only (2026-12-23)
+
+The production-release workflow must never automatically roll back, terminate a live Workflow instance, delete/recreate the production Workflow, or change traffic because a post-promotion verification fails. Failed verification is a HOLD/incident: preserve the current 100%-traffic Worker and Workflow resources, record exact evidence, and fix forward. Manual emergency rollback remains available only through `.github/workflows/rusty-manual-emergency-rollback.yml`, with explicit owner-authorised dispatch, typed confirmation and an exact target version.
+
+Evidence for this decision: v338 natural scheduled invocations recorded 3.526 ms CPU at 05:45 UTC and 5.573 ms at 06:15 UTC. The 06:15 Workflow failed with `notification reply acknowledgement must follow completed post processing`; the release automation then automatically returned traffic to v331. The next natural v331 invocation at 06:45 UTC measured 600.275 ms CPU. This demonstrates that the rollback discarded a materially lower-CPU version because of a separate Workflow sequencing defect. Worker health, Workflow orchestration health and public-action verification must be assessed independently.
+
+The candidate synchronises the production-release workflow and source-CI workflow with the already-safe default-branch copies, restores the owner-confirmed manual emergency workflow to the release branch, and carries tests proving failed post-promotion handling is read-only. No rollback is authorised by this decision; it establishes manual-only rollback as the permanent policy.
