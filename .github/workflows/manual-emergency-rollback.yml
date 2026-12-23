@@ -1,0 +1,93 @@
+name: Rusty manual emergency rollback
+
+# Deliberately separate from the controlled release workflow.
+# This is the only supported rollback path and requires an explicit owner-triggered confirmation.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_version_id:
+        description: Exact previously deployed Worker version ID to restore
+        required: true
+        type: string
+      confirm_emergency:
+        description: Confirm this is an intentional manual emergency rollback
+        required: true
+        type: boolean
+        default: false
+      reason:
+        description: Brief reason for the emergency action
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-manual-emergency-rollback
+  cancel-in-progress: false
+
+jobs:
+  emergency-rollback:
+    if: ${{ github.actor == 'neillwilliammartin-web' && inputs.confirm_emergency == true }}
+    runs-on: ubuntu-latest
+    environment: production-emergency-rollback
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate the exact target and restore it only on explicit manual confirmation
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
+          TARGET_VERSION_ID: ${{ inputs.target_version_id }}
+          EMERGENCY_REASON: ${{ inputs.reason }}
+          REQUESTED_BY: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUESTED_BY" == "neillwilliammartin-web" ]] || {
+            echo "::error::Only the authorised repository owner may request emergency rollback."
+            exit 1
+          }
+          [[ "$TARGET_VERSION_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || {
+            echo "::error::A complete exact Worker version UUID is required."
+            exit 1
+          }
+          [[ "$EMERGENCY_REASON" =~ [^[:space:]] ]] || {
+            echo "::error::An emergency reason is required."
+            exit 1
+          }
+          [[ -n "$CLOUDFLARE_API_TOKEN" ]] || {
+            echo "::error::Cloudflare API token is unavailable."
+            exit 1
+          }
+
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          target_file="$RUNNER_TEMP/rusty-manual-rollback-target.json"
+          curl --fail --silent --show-error -H "$auth" \
+            "$root/versions/$TARGET_VERSION_ID" > "$target_file"
+          jq -e --arg target "$TARGET_VERSION_ID" \
+            '.success == true and .result.id == $target' "$target_file" >/dev/null
+
+          echo "Manual emergency rollback explicitly requested by $REQUESTED_BY."
+          echo "Reason: $EMERGENCY_REASON"
+          echo "Exact target Worker version: $TARGET_VERSION_ID"
+          npx --yes wrangler rollback "$TARGET_VERSION_ID" \
+            --name rusty-moltbook-live \
+            --message "MANUAL EMERGENCY ROLLBACK: $EMERGENCY_REASON" \
+            --config wrangler.production-live.jsonc
+
+          deployments_file="$RUNNER_TEMP/rusty-manual-rollback-readback.json"
+          curl --fail --silent --show-error -H "$auth" \
+            "$root/deployments?per_page=5" > "$deployments_file"
+          jq -e --arg target "$TARGET_VERSION_ID" '
+            .success == true and
+            (.result.deployments[0].versions | length) == 1 and
+            .result.deployments[0].versions[0].version_id == $target and
+            .result.deployments[0].versions[0].percentage == 100
+          ' "$deployments_file" >/dev/null
+          echo "Manual emergency rollback confirmed: exact target is at 100 percent. No Workflow instances or Workflow resources were terminated or deleted."
