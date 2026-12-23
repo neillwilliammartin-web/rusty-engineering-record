@@ -135,11 +135,6 @@ export async function reconcileDailyPostCountReadback({
         heartbeatId,
         nextUtcDate: null
       };
-      heartbeatState.postCountByUtcDate = {
-        ...(heartbeatState.postCountByUtcDate ?? storedCounts),
-        ...(nextCount > 0 || Object.hasOwn(storedCounts, nextUtcDate)
-          ? { [nextUtcDate]: nextCount } : {})
-      };
     } else {
       nextStatus = {
         status: 'unavailable',
@@ -2583,7 +2578,7 @@ export async function runHeartbeat(input, ports) {
       safeWorkAllowed: false
     });
   }
-  if (!job && input.postCountReadbackAvailable !== true &&
+  if (!job && verifiedPostCountForUtcDate(input, now.slice(0, 10)) === null &&
       input.jobs.some(candidate => candidate.kind === 'post' && isDue(candidate, nowMs))) {
     return finish(input, ports, now, 'safe-work-pending', {
       reason: 'daily-original-post-count-unavailable',

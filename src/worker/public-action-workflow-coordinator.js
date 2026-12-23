@@ -827,6 +827,33 @@ export async function runPublicActionSubmissionStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
+    if (job.kind === 'post' && existingMarker.state === 'prepared') {
+      await reconcileDailyPostCountReadback({
+        heartbeatState,
+        storage: runtime.repository,
+        at: now,
+        heartbeatId: current.heartbeatId
+      });
+      const postCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[now.slice(0, 10)];
+      const postCount = postCountStatus?.status === 'available' &&
+        Number.isSafeInteger(postCountStatus.count) && postCountStatus.count >= 0
+        ? postCountStatus.count : null;
+      if (postCount === null || postCount >= 5) {
+        return {
+          status: 'deferred-before-submission',
+          reason: postCount === null
+            ? 'daily-original-post-count-unavailable'
+            : 'utc-daily-post-limit-reached',
+          job: safeJob(job),
+          actionId,
+          publicWrites: 0,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion,
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+    }
     const submission = await submitPublicActionWorkUnit({
       platform: runtime.ports.platform,
       intent,
