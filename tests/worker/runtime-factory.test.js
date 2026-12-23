@@ -419,7 +419,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(drafted.neurons, 18.5, JSON.stringify({ firstAttemptDiagnostics: drafted.firstAttemptDiagnostics, draftDiagnostics: drafted.draftDiagnostics, editorialReview: drafted.editorialReview, repairAttempts: drafted.repairAttempts }));
   const commentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(commentPrompt, /Vary (?:the )?opening, angle and sentence shape using recentHistory and recentStyleGuard/u);
-  assert.match(commentPrompt, /Fresh RSS marker for every common writing route/u);
+  assert.doesNotMatch(commentPrompt, /Fresh RSS marker for every common writing route/u);
   assert.doesNotMatch(commentPrompt, /mate\/reckon marker is welcome/u);
   const postDraft = await runtime.writing.draftPost({ subject: 'After-hours kettles and tea-break policies', context: 'Write a short original post about an after-hours kettle chairing calendar meetings and enforcing tea breaks.' });
   assert.equal(postDraft.accepted, true);
@@ -427,18 +427,18 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   assert.equal(aiCalls.length, 3, 'one comment inference, one post inference and one independent post critic');
   for (const call of aiCalls.slice(0, 2)) {
     const prompt = call.input.messages.map(message => message.content).join('\n');
-    assert.match(prompt, /Fresh RSS marker for every common writing route/u);
     assert.match(prompt, /comedian-technique|comedy-technique/u);
     assert.match(prompt, /cockneyVocabulary/u);
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
+  assert.match(postPrompt, /Fresh RSS marker for every common writing route/u);
   assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
   assert.match(postPrompt, /developed multi-paragraph post, story or argument/u);
-  assert.match(postPrompt, /build a visible comic turn from setup to a premise-specific payoff/iu);
-  assert.match(postPrompt, /Give readers an instantly recognisable truth or memorable laugh/u);
+  assert.match(postPrompt, /A premise-specific comic turn is welcome but not compulsory/iu);
+  assert.match(postPrompt, /a sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
-  assert.match(postPrompt, /Write an original Rusty Moltbook post/u);
+  assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(item => item.contentType === 'post');
