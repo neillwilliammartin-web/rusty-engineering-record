@@ -688,6 +688,47 @@ test('unclassified inbox events remain durable and prevent the page cursor from 
 });
 
 
+test('an inbox item without confirmed persistence holds the page cursor', async () => {
+  const step = durableStep();
+  const calls = pageCalls();
+  const baseFactory = pageRuntimeFactory({
+    events: [{ id: 'unpersisted-event', type: 'mention' }],
+    calls,
+    commitResult: {
+      status: 'held',
+      reason: 'inbox-page-work-incomplete',
+      pageCursorPersisted: null,
+      pageCursorHasMore: true
+    }
+  });
+  const runtimeFactory = (env, options) => {
+    const runtime = baseFactory(env, options);
+    runtime.ports.notifications.persistInboxItemWorkUnit = async ({ item }) => {
+      calls.persisted.push(item.id);
+      return {
+        status: 'private-excluded',
+        persisted: false,
+        notificationId: null,
+        category: 'private-message'
+      };
+    };
+    return runtime;
+  };
+  const outcome = await runNotificationInboxPageWorkflow({
+    step,
+    envelope: pageFullWorkflowEnvelope(),
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'held');
+  assert.deepEqual(calls.persisted, ['unpersisted-event']);
+  assert.equal(calls.commits.length, 1);
+  assert.equal(calls.commits[0].pageFullyProcessed, false);
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-1');
+});
+
+
 test('one public post comment is one zero-retry Workflow unit and carries the budget snapshot', async () => {
   const step = durableStep();
   const initial = commentEnvelope();
