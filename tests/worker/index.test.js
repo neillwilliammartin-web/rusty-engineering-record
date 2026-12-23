@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import worker, { createWorker, createReleaseRuntime, readOperationModePreflight } from '../../src/worker/index.js';
 import { OFFICIAL_CRON } from '../../src/worker/scheduled-handler.js';
 
@@ -284,4 +285,71 @@ test('generic D1 error 7500 does not create a false resource lock', async () => 
   assert.equal(result.result.heartbeatStatus, 'preflight-unavailable');
   assert.equal(result.result.errorCode, 'RST-DB-002');
   assert.notEqual(result.result.heartbeatStatus, 'allowance-exhausted');
+});
+
+
+test('Workflow-required Cron path does not enqueue a second PostHog report', async () => {
+  const created = [];
+  const pending = [];
+  const app = createWorker({
+    createRuntime: async () => { throw new Error('Workflow mode must not construct the legacy runtime'); },
+    logger: { info() {} }
+  });
+  const env = {
+    RUSTY_WORKFLOW_REQUIRED: 'true',
+    POSTHOG_PROJECT_API_KEY: 'test-project-token',
+    RUSTY_RESEARCH_WORKFLOW: {
+      async create({ id }) { created.push(id); return { id }; },
+      async get(id) { return { id, async status() { return { status: 'running' }; } }; }
+    }
+  };
+  const result = await app.scheduled({
+    cron: OFFICIAL_CRON,
+    scheduledTime: Date.parse('2026-12-23T17:15:00.000Z')
+  }, env, { waitUntil(promise) { pending.push(promise); } });
+
+  assert.equal(result.action, 'workflow-started');
+  assert.equal(created.length, 1);
+  assert.equal(pending.length, 0);
+});
+
+test('legacy scheduled path lazily sends exactly one best-effort PostHog summary', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return { ok: true };
+  };
+  try {
+    const app = createWorker({
+      createRuntime: async () => ({
+        async runScheduledStep() {
+          return { action: 'wait-for-normal-slot', ran: false, operationMode: 'online', heartbeatStatus: 'completed', publicWrites: 0 };
+        }
+      }),
+      logger: { info() {} }
+    });
+    const pending = [];
+    await app.scheduled({
+      cron: OFFICIAL_CRON,
+      scheduledTime: Date.parse('2026-12-23T17:15:00.000Z')
+    }, { POSTHOG_PROJECT_API_KEY: 'test-project-token' }, {
+      waitUntil(promise) { pending.push(promise); }
+    });
+    await Promise.all(pending);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, 'https://eu.i.posthog.com/capture/');
+    assert.equal(JSON.parse(requests[0].options.body).event, 'rusty_heartbeat_summary');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('Worker and Workflow entrypoints do not statically import PostHog telemetry', async () => {
+  const workerSource = await readFile(new URL('../../src/worker/index.js', import.meta.url), 'utf8');
+  const workflowSource = await readFile(new URL('../../src/worker/research-workflow-entrypoint.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(workerSource, /^import .*posthog-telemetry\\.js/mu);
+  assert.doesNotMatch(workflowSource, /^import .*posthog-telemetry\\.js/mu);
+  assert.match(workerSource, /import\\(['"]\\.\\/posthog-telemetry\\.js['"]\\)/u);
+  assert.match(workflowSource, /import\\(['"]\\.\\/posthog-telemetry\\.js['"]\\)/u);
 });
