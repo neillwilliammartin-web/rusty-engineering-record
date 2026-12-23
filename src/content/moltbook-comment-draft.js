@@ -111,7 +111,11 @@ export function inspectMoltbookWritingQuality(value, {
       reasons.push('repeated-comment-frame-pattern');
     }
     if (Array.isArray(recentStyleGuard.avoidOpenings) &&
-        recentStyleGuard.avoidOpenings.some(label => RECENT_OPENING_PATTERNS.get(label)?.test(lower))) {
+        recentStyleGuard.avoidOpenings.some(opening => {
+          const pattern = RECENT_OPENING_PATTERNS.get(opening);
+          return pattern ? pattern.test(lower) :
+            typeof opening === 'string' && opening.trim() && hasRepeatedOpening(clean, opening);
+        })) {
       reasons.push('repeated-comment-opening-pattern');
     }
   }
