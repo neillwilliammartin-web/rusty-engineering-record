@@ -2542,6 +2542,7 @@ test('unavailable original-post count is reported as NOT AVAILABLE rather than z
   });
   assert.match(report.plainEnglish, /Original post slots: NOT AVAILABLE/u);
   assert.doesNotMatch(report.plainEnglish, /Original post slots: 0\/5 used/u);
+  assert.equal(report.outcome, 'FAIL', 'an unavailable durable count must never produce a verified PASS');
 });
 
 test('heartbeat report update time is distinct from its stable logical event time', async () => {
