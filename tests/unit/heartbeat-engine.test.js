@@ -4524,6 +4524,9 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   const slot = createDailyPostSlots('2026-12-16')[0];
   const recoverableReasons = [
     'ai-post-ai-provider-error',
+    'ai-post-ai-writing-pipeline-error',
+    'ai-post-ai-response-empty',
+    'ai-post-ai-response-malformed',
     'ai-post-ai-response-output-limited'
   ];
 
@@ -4542,7 +4545,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
         postSlotName: slot.name,
         postSlotKey: slot.key,
         postDraftAttemptCount: 0,
-        postDraftTechnicalRetryCount: reason === 'ai-post-ai-response-output-limited' ? 1 : 0,
+        postDraftTechnicalRetryCount: reason === 'ai-post-ai-provider-error' ? 1 : 1,
         postSlotRecoveryAttemptCount: 0
       },
       scheduledAt: slot.scheduledAtUtc,
@@ -4612,7 +4615,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   }
 });
 
-test('a new GPT-OSS recovery version allows one extra no-draft output-limit attempt without creating a public intent', async () => {
+test('a new Gemma 4 recovery version allows one extra no-draft output-limit attempt without creating a public intent', async () => {
   const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
@@ -4676,7 +4679,7 @@ test('a new GPT-OSS recovery version allows one extra no-draft output-limit atte
     }
   };
   await engine.runHeartbeat({
-    runId: 'gpt-oss-versioned-post-recovery-first',
+    runId: 'gemma-versioned-post-recovery-first',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
@@ -4695,7 +4698,7 @@ test('a new GPT-OSS recovery version allows one extra no-draft output-limit atte
 
   heldJobs = [heldAfterAttempt];
   await engine.runHeartbeat({
-    runId: 'gpt-oss-versioned-post-recovery-no-repeat',
+    runId: 'gemma-versioned-post-recovery-no-repeat',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
