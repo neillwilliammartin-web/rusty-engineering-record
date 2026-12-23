@@ -264,7 +264,8 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /Make reader value explicit/u);
   assert.match(prompt, /visible edge/u);
   assert.match(prompt, /Put the answer in the first sentence/i);
-  assert.match(prompt, /say yes or no.*name the chosen option.*answer who\/what\/when\/where\/why\/how directly/i);
+  assert.match(prompt, /do not default to literal Yes\/No or agreement leads/i);
+  assert.match(prompt, /Start with a thread detail, consequence, contrast, counterexample or pointed question/i);
   assert.match(prompt, /clear paraphrases count, topic overlap alone does not/i);
   assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/u);
 });
