@@ -835,13 +835,21 @@ export async function runPublicActionSubmissionStep({
       };
     }
     if (job.kind === 'post' && existingMarker.state === 'prepared') {
-      await reconcileDailyPostCountReadback({
-        heartbeatState,
-        storage: runtime.repository,
-        at: now,
-        heartbeatId: current.heartbeatId
-      });
-      const postCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[now.slice(0, 10)];
+      const utcDate = now.slice(0, 10);
+      const existingPostCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate];
+      const checkedAt = existingPostCountStatus?.checkedAt;
+      const alreadyCheckedForSubmissionDay =
+        typeof checkedAt === 'string' && checkedAt.slice(0, 10) === utcDate &&
+        existingPostCountStatus.heartbeatId === current.heartbeatId;
+      if (!alreadyCheckedForSubmissionDay) {
+        await reconcileDailyPostCountReadback({
+          heartbeatState,
+          storage: runtime.repository,
+          at: now,
+          heartbeatId: current.heartbeatId
+        });
+      }
+      const postCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate];
       const postCount = postCountStatus?.status === 'available' &&
         Number.isSafeInteger(postCountStatus.count) && postCountStatus.count >= 0
         ? postCountStatus.count : null;
