@@ -92,17 +92,19 @@ function workflowStepGroups({
         sampleInterval: workflowSampleInterval,
         workflowName: 'rusty-research-workflow'
       };
-      const stepStartEvents = includePerStepCpu
-        ? Array.from({ length: 46 }, (_, stepIndex) => ({
-            cpuTime: 0,
-            datetime: new Date(slotEpoch + (stepIndex + 4) * 1000).toISOString(),
-            eventType: 'STEP_START',
-            instanceId,
-            stepCount: 1,
-            sampleInterval: 1,
-            workflowName: 'rusty-research-workflow'
-          }))
-        : [];
+      // STEP_START.stepCount is the number of operations in this
+      // timestamp interval, not an instance-wide count on WORKFLOW_SUCCESS.
+      // One aggregate start interval keeps the fixture below the raw-event
+      // GraphQL result ceiling while STEP_SUCCESS rows retain per-step CPU.
+      const stepStartEvent = {
+        cpuTime: 0,
+        datetime: new Date(slotEpoch + 3500).toISOString(),
+        eventType: 'STEP_START',
+        instanceId,
+        stepCount: 46,
+        sampleInterval: 1,
+        workflowName: 'rusty-research-workflow'
+      };
       const perStepEvents = includePerStepCpu
         ? Array.from({ length: 46 }, (_, stepIndex) => ({
             cpuTime: workflowStepOutlierMs !== null && stepIndex === 45
@@ -121,10 +123,10 @@ function workflowStepGroups({
         eventType: 'WORKFLOW_SUCCESS',
         instanceId,
         stepCount: 1,
-        sampleInterval: workflowSampleInterval,
+        sampleInterval: 1,
         workflowName: 'rusty-research-workflow'
       };
-      return [start, runningSteps, runningCpu, ...stepStartEvents, ...perStepEvents, workflowSuccess];
+      return [start, runningSteps, runningCpu, stepStartEvent, ...perStepEvents, workflowSuccess];
     });
 }
 
