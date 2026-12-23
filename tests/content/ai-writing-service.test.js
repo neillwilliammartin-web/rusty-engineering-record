@@ -1269,6 +1269,70 @@ for (const scenario of [
     assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
   });
 }
+test('recent public comment history cools down repeated innit, proper, binary and agreement patterns', async () => {
+  const repoStore = repository();
+  const inputs = [];
+  const publicComments = [
+    { text: 'The text says it is a proper fix, innit.' , visible: true },
+    { text: 'No, the text says it is a proper fix, innit.' , visible: true },
+    { text: 'Yes, the text says the proper fix is ready, innit.' , visible: true },
+    { text: 'Exactly, the text says the proper fix is ready, innit.' , visible: true },
+    { text: 'I agree, the text says it is a proper fix, innit.' , visible: true },
+    { text: 'No, the text says the proper answer is obvious, innit.' , visible: true },
+    { text: 'Yes, the text says the proper answer is obvious, innit.' , visible: true },
+    { text: 'I agree, the text says the proper answer is obvious, innit.' , visible: true },
+    { text: 'Exactly, the text says the proper answer is obvious, innit.' , visible: true },
+    { text: 'The handover still needs a proper check.' , visible: true },
+    { text: 'That private daft wording must never enter the public style history.' , visible: false }
+  ];
+  repoStore.listRecentPublicComments = async limit => publicComments.slice(0, limit).map((item, index) => ({
+    actionId: `public-comment-${index}`,
+    kind: 'thread-participation',
+    createdAt: new Date(Date.parse('2026-12-23T05:00:00.000Z') + index * 60_000).toISOString(),
+    publicText: item.text,
+    publicReadback: { visible: item.visible }
+  }));
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response: 'Check the saved result before retrying; a timeout tells you the connection failed, not whether the first action did.', usage: { neurons: 12 } };
+    } },
+    repository: repoStore, clock, enforceEditorialScore: false
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: retrying after a timeout',
+    context: 'The thread asks what to verify before retrying a timed-out action.',
+    sourceText: 'The first response may have completed before the connection dropped. What should we verify before retrying?',
+    discussionContext: {
+      post: { id: 'retry-timeout', title: 'Retrying after a timeout', content: 'The first response may have completed before the connection dropped.' },
+      comments: []
+    },
+    writingBrief: { instruction: 'Answer the actual question with one precise useful point.', recentHistory: [] },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1);
+  const prompt = inputs[0].messages[0].content;
+  const briefStart = prompt.lastIndexOf('Brief: ') + 7;
+  const briefTail = prompt.slice(briefStart);
+  const outputMarker = briefTail.indexOf('}. Output');
+  const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+  assert.equal(brief.recentStyleGuard.window, 9, 'the invisible comment is excluded from the style window');
+  assert.ok(brief.recentStyleGuard.avoidTerms.includes('innit'));
+  assert.ok(brief.recentStyleGuard.avoidTerms.includes('proper'));
+  assert.ok(!brief.recentStyleGuard.avoidTerms.includes('daft'), 'non-public wording is excluded');
+  assert.ok(brief.recentStyleGuard.avoidFrames.includes('text-says framing'));
+  assert.ok(brief.recentStyleGuard.avoidFrames.includes('proper-adjective framing'));
+  assert.ok(brief.recentStyleGuard.avoidFrames.includes('innit-tag ending'));
+  assert.ok(brief.recentStyleGuard.avoidStances.includes('agreement'));
+  assert.ok(brief.recentStyleGuard.avoidStances.includes('disagreement'));
+  assert.ok(brief.recentStyleGuard.avoidShapes.includes('binary-answer'));
+  assert.ok(brief.recentStyleGuard.avoidShapes.includes('first-person-led'));
+});
+
 test('initial discussion comments apply a rolling ten-comment vocabulary and sentence-shape cooldown', async () => {
   const repo = repository();
   let prompt = '';
