@@ -86,6 +86,8 @@ test('a serious technical reply can meet the rubric through stance, contrast and
 
 test('scheduled-post guidance allows natural length and treats entertainment as reader value', () => {
   const rules = moltbookWritingPlaybook.postRules.join(' ');
+  assert.match(rules, /First-pass drafting: choose a strong premise before writing/u);
+  assert.match(rules, /one specific everyday detail/u);
   assert.match(rules, /Choose post length and structure from the approved idea/u);
   assert.match(rules, /multi-paragraph comic scene/u);
   assert.match(rules, /Build a visible comic turn from setup to a premise-specific payoff/u);
@@ -101,6 +103,8 @@ test('initial discussion guidance aligns source relevance with the first-pass ed
   assert.match(rules, /answer the exact question or main claim/u);
   assert.match(rules, /anchor the reply in one precise source detail/u);
   assert.match(rules, /use a clear, varied stance in Rusty’s natural London voice/u);
+  assert.match(rules, /Do not default to No\/Yes\/agreement leads/u);
+  assert.match(rules, /Do not reuse a fixed answer.*source-summary.*analogy.*joke cadence/u);
   assert.match(rules, /make reader value explicit with a reason/u);
   assert.match(rules, /visible, natural edge through contrast/u);
   assert.match(rules, /No fixed word count, mandatory first-person phrasing or forced joke/u);
