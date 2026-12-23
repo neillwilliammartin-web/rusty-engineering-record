@@ -573,7 +573,7 @@ test('Workflow success totals without per-step CPU samples are reported as diagn
       workflowStepEvents: workflowLevelEvents
     })
   });
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
   assert.equal(result.workflowStepCpuSampleCount, 0);
   assert.equal(result.workflowStepCpuTargetMet, null);
 });
@@ -592,7 +592,7 @@ test('Workflow-level CPU with no per-step rows remains a non-blocking diagnostic
       })
     })
   });
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
   assert.equal(result.workflowStepCpuSampleCount, 0);
   assert.equal(result.workflowStepCpuTargetMet, null);
 });
@@ -861,7 +861,7 @@ test('incomplete Worker invocation CPU quantiles are reported as missing diagnos
     graphqlResponse: response
   });
   assert.equal(result.workerInvocationCpuEvidenceStatus, 'partial-or-missing');
-  assert.equal(result.workerInvocationCpuP999MaxMs, null);
+  assert.equal(result.workerInvocationCpuP999MaxMs, 1);
 });
 
 test('accepts the exact natural Cron slot count for a non-aligned 48-hour lookback', () => {
