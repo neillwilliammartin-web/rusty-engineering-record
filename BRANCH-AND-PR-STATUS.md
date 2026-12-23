@@ -4,7 +4,7 @@
 
 - Production release branch: `rusty-production-release-20261211`; current branch tip includes docs-only PR #1075 (`861273acaff8c59c12b824f63108f68b6412a259`). The deployed runtime source is PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`, Worker v350.
 - Default branch: `main`, current documentation/coordination branch. PR #1079 merged the v350 current handover as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`. Main is the operator-documentation/coordination branch; `rusty-production-release-20261211` is the runtime source branch. They are intentionally distinct and must not be merged, rebased, cherry-picked or reset as housekeeping.
-- PR #1073 is merged as a3c13bf03a76791111e773cc609184d0d8923138. It was the sole code candidate. PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; the v350 current handover and policy are now on `main`. No open PRs remain at this check; zero open code candidates.
+- PR #1073 is merged as a3c13bf03a76791111e773cc609184d0d8923138. It was the sole code candidate. PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; the v350 current handover and policy are now on `main`. No runtime/code candidate is open; consult the live GitHub PR list for the current documentation queue.
 - This documentation-only PR is not a release candidate and changes no runtime source, Worker workflow, D1, secrets, Cron or production resources. It targets main only; documentation changes do not trigger production deployment.
 - No branch deletion or rewrite is authorised by this update. Retain historical branches until their ancestry, PR association, release references and rollback value are individually reconciled.
 
