@@ -407,3 +407,26 @@ test('Source CI keeps the promotion expression literal inside its Python validat
     'GitHub Actions must not interpolate the expression inside the Python heredoc'
   );
 });
+
+
+test('Cloudflare Workflow optional metadata is accepted while exact identity and active instances remain verified', () => {
+  const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
+  const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
+  const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
+  const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
+  const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+
+  const preflightBlock = releaseWorkflow.slice(preflight, uploadStage);
+  const verifyResourceBlock = releaseWorkflow.slice(verifyResource, uploadFinal);
+  const verifyBindingsBlock = releaseWorkflow.slice(verifyBindings, stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged'));
+  const rollbackBlock = releaseWorkflow.slice(rollback);
+
+  assert.ok(preflightBlock.includes('(.result.script_deleted // false) == false'));
+  assert.ok(verifyResourceBlock.includes('(.result.script_deleted // false) == false'));
+  assert.ok(verifyBindingsBlock.includes('(.script_deleted // false) == false'));
+  assert.ok(rollbackBlock.includes('(.result.script_deleted // false) == false'));
+  assert.ok(verifyResourceBlock.includes('.result.instances | type == "object"'));
+  assert.ok(verifyBindingsBlock.includes('.instances | type == "object"'));
+  assert.doesNotMatch(releaseWorkflow, /(?:\.result)?\.script_deleted == false/);
+});
