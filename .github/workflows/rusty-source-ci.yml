@@ -310,7 +310,7 @@ jobs:
           bundle_verify_step = "Verify the deployed Worker bundle hash exactly matches the approved artifact"
           workflow_verification_step = "Verify the live Worker bindings and production Workflow resource"
           traffic_step = "Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged"
-          post_activation_step = "Wait for a completed natural Workflow heartbeat and record post-activation CPU diagnostics"
+          post_activation_step = "Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU"
           rollback_step_name = "Restore the previous Worker version if any post-upload stage left the candidate active"
 
           for required_step in [
@@ -440,7 +440,7 @@ jobs:
           post_activation_env = post_activation_step.get("env", {})
           promoted_at_expression = "$" + "{{ steps.promote_candidate.outputs.promoted_at }}"
           if post_activation_env.get("PROMOTED_AT") != promoted_at_expression or post_activation_env.get("RUSTY_WORKFLOW_ACTIVATED_AT") != promoted_at_expression:
-              raise SystemExit("Post-activation CPU diagnostics must use the exact final promotion timestamp as their measurement cutover.")
+              raise SystemExit("Post-activation CPU evaluation must use the exact final promotion timestamp as its activation cutover.")
           for required_text in [
               "max_wait_seconds=5400",
               "trigger_source == \"binding\"",
@@ -458,7 +458,7 @@ jobs:
               "promotion_epoch_ms"
           ]:
               if required_text not in post_activation_script:
-                  raise SystemExit(f"Post-activation reserve/CPU diagnostics are missing required assertion: {required_text}")
+                  raise SystemExit(f"Post-activation Free CPU gate is missing required assertion: {required_text}")
           if "wrangler workflows trigger" in post_activation_script:
               raise SystemExit("Post-activation acceptance must never synthesize a Workflow heartbeat.")
 
