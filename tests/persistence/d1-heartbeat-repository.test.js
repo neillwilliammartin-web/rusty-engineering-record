@@ -2381,3 +2381,53 @@ test('prepared submission claim refuses stale job, terminal outcome and mismatch
   )).status, 'outcome-exists');
   assert.equal((await f.repository.getPublicActionSubmission(secondIntent.id)).state, 'prepared');
 });
+
+
+test('daily original-post count reconciles only durable post submissions for the requested UTC date', async () => {
+  const f = fixture();
+  const at = '2026-12-23T12:00:00.000Z';
+  f.setNow(at);
+  const createSubmitted = async (id, kind, startedAt, receipt = false) => {
+    const owner = createJob({
+      ...job(id, kind, 1),
+      state: 'running',
+      createdAt: startedAt,
+      scheduledAt: startedAt,
+      payload: { text: 'Durable action payload.' }
+    });
+    await f.repository.saveJob(owner);
+    const intent = createPublicActionIntent({
+      id: owner.id,
+      idempotencyKey: owner.idempotencyKey,
+      kind,
+      sourceId: owner.sourceId,
+      payload: owner.payload,
+      createdAt: startedAt
+    });
+    await f.repository.savePublicActionIntent(intent, owner.id, 1);
+    await f.repository.beginPublicActionSubmission(intent.id, startedAt);
+    if (receipt) {
+      await f.repository.savePublicActionSubmissionReceipt(intent.id, {
+        transportOutcome: 'accepted',
+        submissionResult: { accepted: true, status: 201, remoteId: 'remote-' + id }
+      }, new Date(Date.parse(startedAt) + 1000).toISOString());
+    }
+    return owner;
+  };
+
+  await createSubmitted('post-started-today', 'post', '2026-12-23T08:00:00.000Z');
+  await createSubmitted('post-receipt-today', 'post', '2026-12-23T09:00:00.000Z', true);
+  await createSubmitted('comment-started-today', 'ordinary-comment', '2026-12-23T10:00:00.000Z');
+  await createSubmitted('post-yesterday', 'post', '2026-12-22T23:59:00.000Z');
+  const queuedPost = createJob({
+    ...job('post-queued-today', 'post', 1),
+    createdAt: '2026-12-23T11:00:00.000Z',
+    scheduledAt: '2026-12-23T11:00:00.000Z'
+  });
+  await f.repository.saveJob(queuedPost);
+
+  const state = await f.repository.getHeartbeatState();
+  assert.equal(state.postCountByUtcDate['2026-12-23'], 2);
+  assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'available');
+  assert.equal(state.postCountByUtcDate['2026-12-22'], undefined);
+});
