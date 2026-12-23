@@ -66,10 +66,12 @@ function buildWorkflowStepEvents({
       : [];
     const workflowSuccess = {
       cpuTime: 0,
-      datetime: new Date(slotMs + (stepsPerInstance + 2) * 1000).toISOString(),
+      // The completion interval contains only the final step; it is not
+      // an instance-wide total. STEP_SUCCESS interval counts are summed.
+      datetime: new Date(slotMs + (stepsPerInstance + 1) * 1000).toISOString(),
       eventType: 'WORKFLOW_SUCCESS',
       instanceId,
-      stepCount: stepsPerInstance,
+      stepCount: 1,
       sampleInterval: 1,
       workflowName: 'rusty-research-workflow'
     };
@@ -77,7 +79,7 @@ function buildWorkflowStepEvents({
   });
 }
 
-test('raw STEP_SUCCESS rows represent one step while WORKFLOW_SUCCESS reports the actual total', () => {
+test('raw STEP_SUCCESS counts are interval-local; WORKFLOW_SUCCESS is not an instance total', () => {
   const events = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-22T02:15:00.000Z',
     cpuUntil: '2026-12-22T02:30:00.000Z',
@@ -89,7 +91,9 @@ test('raw STEP_SUCCESS rows represent one step while WORKFLOW_SUCCESS reports th
   const workflowSuccess = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
   assert.equal(stepEvents.length, 12);
   assert.ok(stepEvents.every(event => event.stepCount === 1));
-  assert.equal(workflowSuccess.stepCount, 12);
+  assert.equal(stepEvents.reduce((total, event) => total + event.stepCount, 0), 12);
+  assert.equal(workflowSuccess.stepCount, 1,
+    'the success row reports only the final timestamp interval');
 });
 
 function graphqlResponse({
@@ -533,6 +537,29 @@ test('matches the actual completed step count rather than assuming every heartbe
   assert.equal(result.workflowCpuAverageMsPerStep, 1);
   assert.equal(result.workflowStepCpuSampleCount, 12 * 12);
   assert.equal(result.workflowStepCpuTargetMet, true);
+});
+
+test('fails closed when a STEP_SUCCESS interval aggregates multiple operations', () => {
+  const events = buildWorkflowStepEvents({
+    workflowCpuStart: '2026-12-21T20:30:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
+    activationTimestamp: '2026-12-20T02:30:00.000Z',
+    stepsPerInstance: 12
+  });
+  const stepEvents = events.filter(event => event.eventType === 'STEP_SUCCESS');
+  const sharedInterval = stepEvents[0].datetime;
+  stepEvents[0].stepCount = 2;
+  stepEvents[1].datetime = sharedInterval;
+  stepEvents[1].stepCount = 2;
+  const success = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
+  success.datetime = sharedInterval;
+  success.stepCount = 2;
+
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({ workflowStepEvents: events })
+  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
 });
 
 test('partial STEP_SUCCESS rows fail closed and never produce a successful reserve result', () => {
