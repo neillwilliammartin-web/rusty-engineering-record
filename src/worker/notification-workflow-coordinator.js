@@ -1044,9 +1044,12 @@ export async function runNotificationReplyAcknowledgementStep({
   }
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const checkedAt = validTimestamp(now);
-  if (current.phase !== 'notification-page' || current.workUnit !== null) {
-    throw new TypeError('notification reply acknowledgement must follow completed post processing');
+  if (!['notification-page', 'complete'].includes(current.phase) || current.workUnit !== null) {
+    throw new TypeError('notification reply acknowledgement must follow completed post processing with no active work unit');
   }
+  // The post-queue coordinator can return an idle terminal phase after its final
+  // cursor commit. Re-enter the notification lane explicitly before the
+  // acknowledgement step; never discard or acknowledge an active work unit.
   if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null, replyJobId: null });
   }
