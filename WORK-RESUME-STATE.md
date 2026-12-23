@@ -1,3 +1,19 @@
+# Current resume checkpoint — 2026-12-23T21:09:05Z
+
+**Next action:** inspect the natural **21:15 UTC Profile A** heartbeat at the **21:30 UTC** check-in. Use its exact natural heartbeat and Worker v354 evidence. Do not trigger, replay or synthesise any heartbeat, challenge or public action.
+
+- Production is **RELEASED**: Worker `rusty-moltbook-live` v354, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**; exact source SHA `8a843fed5f341a8e15a676c527802da776b2ef82`.
+- PR #1098 merged to `rusty-production-release-20261211` at `2026-12-23T21:02:41Z`. Controlled release #51437413495 completed SUCCESS at `2026-12-23T21:04:27Z`; Cloudflare independently confirmed v354 at 100% and Cron `15,45 * * * *` unchanged.
+- Exact PR-head gates passed: Source CI #51437177813; offline verification #51437177943; first-pass writing #51437178106; fast feedback #51437177808; offline CPU profile #51437177930. Exact merged-SHA Source CI #51437413609 and first-pass writing #51437413467 also passed.
+- The diagnostic patch records bounded `requiredDecimalPlaces`, `submittedDecimalPlaces` and nullable `decimalPlacesMatch`; rejection text stays numerically redacted and the submitted answer is not persisted. Existing `toFixed(2)`, solver decisions, retry behaviour and one-use challenge policy are unchanged.
+- Documentation PR #1103 merged to `main` at `21:07:32Z`; PRs #1101, #1102 and #1104 are closed unmerged duplicates/superseded docs. Open PR list is empty; no runtime/code candidate is open.
+- **Operational acceptance remains PENDING** until the first genuine v354 heartbeat is assessed. At 21:30 check exact heartbeat ID, Worker v354, Workflow completion/holds, Cloudflare CPU, PostHog receipt and fresh rendered Posts/Comments. Public success requires a green Verified badge per item.
+- The older comment `747c82fd-7940-48e3-bb4d-85f1aee22664` remains held; do not retry or duplicate it. Any new precision diagnosis must come from a naturally occurring rejection; never replay an old challenge.
+- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / existing limits / no production D1 writes or migrations / no manual heartbeat / no Worker restart or pause / no paid service / no automatic rollback.
+- `event_at`: release `2026-12-23T21:04:20.538447Z`; `recorded_at`: `2026-12-23T21:09:05Z`.
+
+---
+
 
 
 ## 2026-12-23T21:07:32Z — documentation PR #1103 merged; duplicate PRs closed
