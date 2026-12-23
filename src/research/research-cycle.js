@@ -856,6 +856,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
       ? sources.getDiscussionDiscoveryBudgetSnapshot()
       : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+    // Profile B's final public submolt read may borrow the existing one-request
+    // optional reserve after a retry consumes an extra discovery request. This
+    // never enlarges the global 50-request envelope; if the reserve is busy, hold.
     const optionalBudget = source.type === 'submolt' &&
       typeof sources.getOptionalBudgetSnapshot === 'function'
       ? sources.getOptionalBudgetSnapshot() : null;
