@@ -5,7 +5,7 @@
 - Production Worker v346 is RELEASED at 100% traffic; version `cacd986a-88f7-4dae-8e05-616666e565b9`, deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`, source `24733ef6327bb484f524cef3657536bc21de09ee`.
 - Operational validation remains PENDING; controlled run #51396229073 is monitoring natural post-activation heartbeat and CPU evidence. This does not withhold the RELEASED status.
 - Cron remains `15,45 * * * *`; next natural checks are 18:15 Profile A and 18:45 Profile B.
-- PR #1069 is merged; PR #1070 is closed unmerged; there are no open PRs. Keep one consolidated candidate only.
+- PR #1069 is merged; PR #1070 is closed unmerged; PR #1071 is the sole open code candidate; PR #1072 is this documentation-only reconciliation. Keep one consolidated candidate only.
 - See the [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) for the 17:45 findings, exact evidence and next safe step.
 
 ## Historical checkpoint — 23 December 2026, 14:40 UTC (superseded by 18:05 v346 position)
