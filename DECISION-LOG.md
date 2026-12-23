@@ -1,3 +1,13 @@
+## Decision — 23 December 2026 — final v350 paperwork consolidated
+
+- PR #1089 merged as `57781dc1c7bd465a2724c823c66e958651c66438` and reconciles the mandatory first-read instructions, README, plain-English guide, current handover, status/resume snapshots, branch/PR register, operator handbook, release runbook and completion/decision records.
+- `main` remains the canonical operator-documentation branch. The production release branch remains separate; deployed runtime source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`, Worker v350.
+- Current handover: `CURRENT-HANDOVER-2026-12-23-1925.md`; its top addendum is authoritative and dated lower entries are historical.
+- Future housekeeping: one docs-only PR at a time, based on the latest `main` head, with all related changes consolidated. Avoid static claims about the live PR queue; verify GitHub at the time of use.
+- No runtime, Worker, D1, Cron, secret, model, quota or public Moltbook settings changed.
+
+---
+
 ## Decision — 23 December 2026, 19:40 UTC — one current handover and no duplicate paperwork PRs
 
 - `main` is the canonical operator-documentation/coordination branch; `rusty-production-release-20261211` remains the separate runtime source branch. Never merge, rebase, cherry-pick or reset these diverged branches as housekeeping.

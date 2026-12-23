@@ -1,8 +1,8 @@
-## 23 December 2026, 19:40 UTC — current production and release policy
+## 23 December 2026 — current production and release policy (post-PR #1089)
 
 - Production Worker rusty-moltbook-live is **v350**, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Cron 15,45 * * * * UTC unchanged.
 - Controlled release #51417475421 completed successfully and recorded **RELEASED** after exact bundle, bindings, Workflow resource, traffic and Cron checks. Operational validation remains **PENDING** until natural v350 heartbeat/CPU evidence is reviewed.
-- PR #1073 is the sole deployed runtime release. PR #1075 updated release-branch documentation only; PR #1079 added the current handover; PR #1083/#1085 reconciled paperwork; PR #1087 corrected handbook/runbook handover links. No runtime/code candidate is open. Keep one runtime candidate and one docs-only housekeeping PR at a time.
+- PR #1073 is the sole deployed runtime release. PR #1075 updated release-branch documentation only; PR #1079 added the current handover; PR #1083/#1085 reconciled paperwork; PR #1087 corrected handover links; PR #1089 consolidated the final v350 operator documentation. No runtime/code candidate is open. Keep one runtime candidate and one docs-only housekeeping PR at a time.
 - Ready safe fixes deploy promptly after exact-SHA pre-deployment gates; do not wait for unrelated post-release evidence.
 - The release workflow ends after RELEASED. No post-activation heartbeat/CPU wait and no separate observer job/service. Existing natural heartbeats, watchdogs and Notion/Canva reports provide monitoring. Actual promotions are serialized; safe Cron gaps remain.
 - If live validation fails, preserve the deployed Worker and repair forward. Automatic rollback is prohibited; manual emergency rollback only by explicit owner action.
@@ -376,8 +376,8 @@ Different tools answer different questions. Use the right source for each one.
 | What is running right now? | **Cloudflare live read-back** | Current Worker version, deployment, traffic, Cron, bindings, secrets by name only, logs, operating mode and live resource evidence. |
 | What code is intended for release? | **GitHub `rusty-production-release-20261211` branch** | Runtime source, tests, migrations and the exact commit being considered. A branch tip is not automatically the live version. |
 | Did the release pass? | **GitHub Actions run records and release evidence** | Exact-commit tests, isolated proof, artifact checksums and release result. |
-| Where did the last session stop? | **`WORK-RESUME-STATE.md` on the production-release branch** | Current handover, unresolved work and the next safe actions. |
-| What are the current engineering facts? | **Top of `CURRENT-STATUS.md` on the production-release branch** | Dated live-state snapshot. Older entries below it are history. |
+| Where did the last session stop? | **`WORK-RESUME-STATE.md` on `main`** | Current handover, unresolved work and the next safe actions. |
+| What are the current engineering facts? | **Top of `CURRENT-STATUS.md` on `main`** | Dated live-state snapshot. Older entries below it are history. |
 | What changed or was decided? | **`DECISION-LOG.md` and `BRANCH-AND-PR-STATUS.md`** | Reasons for decisions, open candidates, merged changes and retained history. |
 | Where are the recovery copies? | **Dropbox `/Rusty Agent Files/`** | Backups, source archives, manifests and historical references. Dropbox is not the live-state authority. |
 | How should work be done? | **`AGENTS.md` and this handbook** | Mandatory operating rules and plain-English procedures. |
@@ -390,8 +390,8 @@ At the start of every new Rusty task or session, use this order:
 
 1. Read the root `AGENTS.md`.
 2. Read this full `OPERATOR-HANDBOOK.md`.
-3. Read `WORK-RESUME-STATE.md` on `rusty-production-release-20261211`.
-4. Read the current snapshot at the top of `CURRENT-STATUS.md` on that same branch.
+3. Read `WORK-RESUME-STATE.md` on `main`.
+4. Read the current snapshot at the top of `CURRENT-STATUS.md` on `main`.
 5. Read `BRANCH-AND-PR-STATUS.md` and check the actual GitHub branches and open pull requests.
 6. Read `RELEASE-RUNBOOK.md`, `RESPONSIBILITIES.md`, `FROZEN-SPECIFICATION.md` and the relevant entries in `DECISION-LOG.md`.
 7. Only then inspect the relevant source, tests, Cloudflare resources or Dropbox archive.
@@ -836,7 +836,7 @@ The person making the change must update the Markdown master in GitHub, update `
 ## Quick reference: what to do when asked “Check Rusty's heartbeat”
 
 1. Read `AGENTS.md` and this handbook first.
-2. Read `WORK-RESUME-STATE.md` and the latest `CURRENT-STATUS.md` snapshot on the production-release branch.
+2. Read `WORK-RESUME-STATE.md` and the latest `CURRENT-STATUS.md` snapshot on `main`.
 3. Read Cloudflare's actual scheduled invocation and live operation mode for the requested UTC slot.
 4. Read the matching heartbeat report/events, profile A/B evidence, jobs, actions, notifications, research and usage records.
 5. Confirm public posts/comments/replies through exact public read-back.
