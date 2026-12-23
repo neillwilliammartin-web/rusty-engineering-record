@@ -827,10 +827,11 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     }
   }
   const todayLondon = getLondonDate(now);
-  // Recover technical failures only. Editorial and structural failures have
-  // already received their bounded repair; regenerating the same slot without
-  // new evidence just spends more Neurons on another weak draft.
+  // A quality-rejected post gets one fresh next-day first pass after its
+  // bounded editorial repair. Technical failures retain their separate cap.
+  // Saved public intents, draft artifacts and the daily post cap remain fail-closed.
   const recoverableReasons = new Set([
+    'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
     'ai-post-ai-response-output-limited',
     'scheduled-post-slot-expired'
