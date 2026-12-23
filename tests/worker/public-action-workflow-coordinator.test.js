@@ -1840,7 +1840,7 @@ test('prepared original post is deferred without submission when durable daily c
     state: 'prepared',
     startedAt: null,
     preparedAt: now,
-    usageReservationId: 'usage-reservation:post'
+    usageReservationId: null
   };
   const state = {
     ...heartbeatState(),
@@ -1871,7 +1871,7 @@ test('prepared original post is deferred without submission when durable daily c
     step: durableStep(),
     envelope: envelope({
       phase: 'public-submit',
-      workUnit: { kind: 'public-submit', recordId: postJob.id, reservationId: 'usage-reservation:post' },
+      workUnit: { kind: 'public-submit', recordId: postJob.id, reservationId: null },
       stepCount: 3
     }),
     env: {},
