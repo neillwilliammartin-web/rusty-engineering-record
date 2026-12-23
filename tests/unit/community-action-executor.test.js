@@ -273,7 +273,7 @@ test('readback-only thread recovery fails closed when its original reservation i
   ports.storage.outcomes.push({
     actionId: job.id,
     idempotencyKey: job.idempotencyKey,
-    transportOutcome: 'accepted',
+    transportOutcome: 'unknown-before-recovery',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
     submissionEvidence: { accepted: true }

@@ -462,7 +462,7 @@ test('thread readback inherits parent identity for nested replies without explic
   assert.equal(result.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
-test('profile-feed explicit parent mismatch remains a negative exact-ID readback', async () => {
+test('profile-feed explicit parent mismatch remains visible but unverified', async () => {
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() {
       throw Object.assign(new Error('connection failed'), { code: 'CONNECTION_FAILED' });
@@ -484,7 +484,11 @@ test('profile-feed explicit parent mismatch remains a negative exact-ID readback
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
   assert.equal(result.found, true);
-  assert.equal(result.visible, false);
+  assert.equal(result.visible, true, 'the exact remote ID is public, but its parent relation is wrong');
+  assert.equal(result.verified, false);
+  assert.equal(result.renderedVerificationStatus, 'unverified');
+  assert.equal(result.remoteId, 'nested-comment-123');
+  assert.equal(result.parentRelationConfirmed, false);
   assert.equal(result.evidence, 'exact-comment-id-parent-mismatch');
 });
 
@@ -916,7 +920,7 @@ test('comment readback uses the accepted submission timestamp instead of the old
   assert.equal(result.verificationStatus, 'pending');
 });
 
-test('comment readback rejects a matching comment attached to the wrong parent', async () => {
+test('comment readback keeps a wrong-parent exact ID visible but unverified', async () => {
   const createdAt = '2026-12-13T02:16:15.342Z';
   const client = createMoltbookCommunityActionClient({ apiKey: 'key', readClient: readClient({
     async getPostComments() { return { success: true, data: { comments: [{
@@ -933,7 +937,11 @@ test('comment readback rejects a matching comment attached to the wrong parent',
     threadId: 'post_123', commentText: 'A useful contribution.'
   }), { remoteId: 'comment-wrong-parent', submittedAt: createdAt, verificationRequired: true, verificationStatus: 'verified', verified: true });
   assert.equal(result.available, true);
-  assert.equal(result.visible, false);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.renderedVerificationStatus, 'unverified');
+  assert.equal(result.remoteId, 'comment-wrong-parent');
+  assert.equal(result.parentRelationConfirmed, false);
 });
 
 
@@ -993,7 +1001,10 @@ test('exact comment ID does not bypass author identity checks', async () => {
     threadId: 'post_123', commentText: 'A useful contribution.'
   }), { remoteId: 'comment-exact-wrong-author' });
   assert.equal(result.available, true, 'the read API responded, but this comment is not Rusty\'s submission');
-  assert.equal(result.visible, false);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.renderedVerificationStatus, 'unverified');
+  assert.equal(result.remoteId, 'comment-exact-wrong-author');
   assert.equal(result.evidence, 'exact-comment-id-author-mismatch');
 });
 
@@ -1014,7 +1025,10 @@ test('an exact comment ID on a different post cannot confirm the intended action
     verified: true
   });
   assert.equal(result.available, true);
-  assert.equal(result.visible, false);
+  assert.equal(result.visible, true);
+  assert.equal(result.verified, false);
+  assert.equal(result.renderedVerificationStatus, 'unverified');
+  assert.equal(result.remoteId, 'comment-wrong-post');
   assert.equal(result.evidence, 'exact-comment-id-post-mismatch');
 });
 
