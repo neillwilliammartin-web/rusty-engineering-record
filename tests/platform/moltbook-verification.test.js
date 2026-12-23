@@ -1202,7 +1202,7 @@ test('a rejected answer and feedback are saved for the next independent solve', 
     solveChallenge: async (_text, context) => { solverContexts.push(context); return s; },
     fetchImpl: async (_url, options) => {
       writes.push(JSON.parse(options.body));
-      return response({ success: false, error: 'incorrect_answer', hint: 'Check the operation.' }, 400);
+      return response({ success: false, error: 'incorrect_answer', hint: 'Answers must be to 3 decimal places (e.g., "1.234").' }, 400);
     }
   });
   const out = await handler({ success: true, data: { verification: c } }, {
@@ -1216,7 +1216,9 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(saved.answerSubmissionAttempted, true);
   assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
   assert.equal(saved.reason, 'moltbook-rejected-verification');
-  assert.equal(saved.platformFeedback.hint, 'Check the operation.');
+  assert.equal(saved.platformFeedback.hint, 'Answers must be to [number] decimal places (e.g., "[number]").');
+  assert.equal(saved.platformFeedback.requiredDecimalPlaces, 3);
+  assert.equal(saved.submittedDecimalPlaces, 2);
   assert.equal(logs.length, 1);
   assert.equal(logs[0].event, 'rusty-verification-result');
   const verificationLog = JSON.parse(logs[0].payload);
@@ -1227,6 +1229,8 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(verificationLog.statusCode, 400);
   assert.equal(verificationLog.verificationHttpStatusCode, 400);
   assert.equal(verificationLog.platformFeedbackStatusCode, 400);
+  assert.equal(verificationLog.submittedDecimalPlaces, 2);
+  assert.equal(verificationLog.platformRequiredDecimalPlaces, 3);
   assert.equal(saved.verificationHttpStatusCode, 400);
   assert.equal(Object.hasOwn(verificationLog, 'platformFeedback'), false);
   assert.equal(Object.hasOwn(verificationLog, 'challengeText'), false);
