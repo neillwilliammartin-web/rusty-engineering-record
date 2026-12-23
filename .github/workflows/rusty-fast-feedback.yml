@@ -66,6 +66,9 @@ jobs:
           broad=false
           for file in "${changed[@]}"; do
             case "$file" in
+    src/application/post-scheduling.js)
+      selected+=(tests/unit/post-scheduling.test.js)
+      ;;
               src/platform/*)
                 selected+=(tests/platform)
                 ;;
