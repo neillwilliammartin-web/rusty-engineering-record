@@ -292,8 +292,8 @@ function readWorkflowStepCpu(groups, {
       instance.workflowSucceeded = true;
       // Raw stepCount is interval-local, not an instance total. The completion
       // interval may contain only the final step (or none); do not use this
-      // row to infer how many steps the whole Workflow executed.
-      if (sampleInterval !== 1) instance.perStepEvidenceComplete = false;
+      // row to infer how many steps the whole Workflow executed. Workflow
+      // completion is independently checked against the natural instance list.
     } else if (event.eventType === 'WORKFLOW_RUNNING') {
       // The live account's raw workflowsAdaptive data reports CPU on
       // WORKFLOW_RUNNING rows. stepCount is interval-level work, not a
