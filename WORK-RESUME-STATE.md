@@ -1,3 +1,14 @@
+# Resume state — 23 December 2026, 20:32 UTC
+
+1. **Current task:** consolidate the verification solver and first-pass writing reliability fixes using the exact 20:15 Profile A evidence. Do not generate the full heartbeat report yet; owner requested the fix section only.
+2. **20:15 evidence:** heartbeat `rusty-online-20261223201500000`, Profile A, Worker v350 `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; Workflow `ok`, wall 39,558 ms, CPU 344 ms, 51 RPC calls; no error-level Worker events in 20:15–20:17. Scheduled post `a39e2283-4751-4871-b23a-beb68eca819f` API-verified HTTP 200, two attempts, challenge reliability `passed`; rendered green badge not confirmed; earlier readback was stale.
+3. **Outstanding solver work:** old comment `747c82fd-7940-48e3-bb4d-85f1aee22664` remains quarantined; never retry or duplicate. Investigate 15 force-direction ambiguous holds, two Moltbook 400 incorrect-answer rejections (decimal-place hint), and four other local holds. Compare exact raw challenge and submitted answer text. No solver weakening until targeted/regression tests prove correct behaviour.
+4. **Session resilience:** follow `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md`. On timeout/stream interruption, inspect GitHub/Notion/Cloudflare remote state before retrying. Record exact SHA and last confirmed result. Keep one active runtime candidate, no parallel branches, no repeated writes, and preserve known-good production.
+5. **Repo state at handoff:** canonical docs branch `main` SHA `e83ae73a15762ea4a52d7a5fe2f5b73113cd261b`; runtime source branch `rusty-production-release-20261211` SHA `861273acaff8c59c12b824f63108f68b6412a259`; deployed runtime source `a3c13bf03a76791111e773cc609184d0d8923138`; Worker v350. There were no open PRs at 20:31 UTC. Documentation-only charter branch is `docs/rusty-north-star-session-resilience-20261223`; its initial base is the exact `main` SHA above.
+6. **Next:** inspect source/test/runner on the deployed release SHA and exact candidate base; recover raw evidence for the two platform rejections and four local holds; classify no-challenge comment response handling; consolidate compatible fixes into one candidate; run targeted tests, full Source CI and exact-SHA acceptance gates. Do not touch live Worker/D1/secrets/quotas/Cron/model or public Moltbook actions during tests.
+
+Hard constraints unchanged: £0 / Cloudflare Free / Gemma 4 26B / public-only / no D1 production writes or migrations / no manual heartbeat / no challenge replay / no Worker restart or pause / no automatic rollback / no paid services / no separate observer job.
+
 # Resume state — 23 December 2026, 19:47 UTC
 
 Resume from the exact live position below; do not repeat completed work.
