@@ -1915,8 +1915,12 @@ export function selectRunnablePublicActionJob({
     const bestNonCommentPriority = nonComments.length
       ? Math.min(...ordered(nonComments).map(item => item.priority)) : Number.POSITIVE_INFINITY;
     if (bestNonCommentPriority > bestCommentPriority) {
-      const preferred = lastCommentCategory === 'notification' ? discussions : notifications;
-      return ordered(preferred)[0]?.candidate ?? ordered(candidates)[0]?.candidate ?? null;
+      const bestNotification = ordered(notifications)[0];
+      const bestDiscussion = ordered(discussions)[0];
+      if (bestNotification.priority === bestDiscussion.priority) {
+        const preferred = lastCommentCategory === 'discussion' ? notifications : discussions;
+        return ordered(preferred)[0]?.candidate ?? ordered(candidates)[0]?.candidate ?? null;
+      }
     }
   }
   return ordered(candidates)[0]?.candidate ?? null;
