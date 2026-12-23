@@ -1,3 +1,36 @@
+## 2026-12-23T17:59:35Z — v346 released; natural validation pending
+
+**Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.
+
+### Production
+- Worker `rusty-moltbook-live` **v346 RELEASED at 100% traffic**.
+- Worker version: `cacd986a-88f7-4dae-8e05-616666e565b9`; deployment: `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`; activated `2026-12-23T17:55:15.372175Z`.
+- Exact release source: `24733ef6327bb484f524cef3657536bc21de09ee`; merged PR [#1069](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1069).
+- Controlled release run [#51396229073](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51396229073) is **IN PROGRESS** at post-activation natural-heartbeat validation. Do not describe validation as passed yet.
+- Cron remains `15,45 * * * *` UTC. No production D1 migration or write, secret change, quota change or paid service was part of this release.
+- The previous v344 samples (5.724 ms at 16:15 and 4.492 ms at 16:45) explain the CPU repair; they are not evidence for v346. No post-v346 CPU sample is available yet.
+
+### What the one consolidated release contains
+- Scheduled Worker and Workflow entrypoints lazy-load PostHog telemetry, removing the eager reporter import from startup. The Workflow-required Cron path does not send a duplicate summary; legacy and Workflow reporting retain a single best-effort summary event.
+- Joined-conversation reads reuse the saved post metadata and spend the protected `research-thread-reads` allowance for live comments, rather than depending on the optional research allowance. Safe deferral preserves the comment baseline; bounded diagnostics avoid raw identifiers and error text.
+- Regression coverage includes the actual Workflow-required scheduled launcher and both conversation-budget paths. Offline CPU profiling now includes the production Workflow-required launcher scenario.
+- PR #1069 is merged. There is no open Rusty fix PR or competing candidate. Exactly one candidate remains the rule; subsequent issues are consolidated before a new candidate is opened.
+
+### Live acceptance sequence
+- The 17:45 heartbeat occurred before v346 activation and must not be counted as post-release evidence.
+- First qualifying natural slot: **18:15 Profile A**. Second: **18:45 Profile B**. Both instances must complete naturally after activation without errors.
+- After both complete, the release workflow waits 15 minutes for analytics ingestion, then checks Cloudflare Free reserves, D1 reserves and available Cron CPU p95/max evidence. Keep the strict **p95 below 5 ms** and **maximum below 10 ms** targets; do not weaken them.
+- If validation fails, keep v346 live and repair forward; no automatic rollback, synthetic heartbeat, manual trigger, challenge replay, public test action, Worker restart or pause.
+- Maintain £0 / Cloudflare Free only, Gemma 4 26B as Rusty's brain, public-only Moltbook activity and all existing action limits.
+
+### Operating decisions
+- **RELEASED** means the exact Worker version is deployed at 100%. Record validation separately as PENDING / PASS / FAILED.
+- Do not hold independently ready safe fixes for unrelated heartbeat evidence. Do not overlap production promotions.
+- Keep one clean consolidated candidate only. No parallel fix branches or PRs.
+- Notion Rusty Heartbeat Control Board was reconciled at 17:56 UTC. The saved 16:45 Canva dashboard remains the report artifact; do not invent rendered/public or engagement evidence.
+
+---
+
 ## 21 December 2026 — existing-test discovery and restart-persistence evidence
 
 Before proposing a test, declaring a release-evidence gap or opening a PR, read the current `AGENTS.md` and `RUSTY-COMPLETION-REGISTER.md`, then inspect the exact commit's test inventory, test collector, local configs, workflow state and exact-SHA CI result.
