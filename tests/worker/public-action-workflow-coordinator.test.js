@@ -139,6 +139,150 @@ test('Profile B without pending submissions remains read-only when no community 
   assert.equal(step.calls.length, 1);
 });
 
+test('Workflow public-action preparation reconciles an expired heartbeat lease before starting new work', async () => {
+  const step = durableStep();
+  const calls = [];
+  let state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: 'rusty-online-previous-failed-run',
+      startedAt: '2026-12-21T23:00:00.000Z',
+      leaseExpiresAt: '2026-12-21T23:30:00.000Z'
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() {
+        calls.push('get-heartbeat-state');
+        return state;
+      },
+      async listPendingPublicActionSubmissions() {
+        calls.push('list-pending-submissions');
+        return [];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot(),
+    async recoverStaleRun(at) {
+      calls.push(['recover-stale-run', at]);
+      state = { ...state, activeRun: null, lastRun: { runId: 'rusty-online-previous-failed-run', status: 'partial' } };
+      return { released: true, reconciledActions: ['old-action'], heldActions: ['old-action'] };
+    }
+  };
+  let heartbeatRunnerCalled = false;
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => {
+      heartbeatRunnerCalled = true;
+      throw new Error('a new public action must not run in the same wake as stale-lease recovery');
+    }
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'stale-run-recovered');
+  assert.deepEqual(result.staleRunRecovery, {
+    released: true,
+    reason: null,
+    reconciledActionCount: 1,
+    heldActionCount: 1
+  });
+  assert.equal(result.heartbeatState.activeRun, null);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(heartbeatRunnerCalled, false);
+  assert.deepEqual(calls, [
+    'get-heartbeat-state',
+    ['recover-stale-run', now],
+    'get-heartbeat-state'
+  ]);
+});
+
+test('Workflow public-action preparation does not proceed while a previous heartbeat lease remains unresolved', async () => {
+  const step = durableStep();
+  const calls = [];
+  const state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: 'rusty-online-still-running',
+      startedAt: '2026-12-22T00:00:00.000Z',
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { calls.push('get-heartbeat-state'); return state; },
+      async listPendingPublicActionSubmissions() {
+        calls.push('list-pending-submissions');
+        return [];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot(),
+    async recoverStaleRun(at) {
+      calls.push(['recover-stale-run', at]);
+      return { released: false, reason: 'stale-run-not-ready-for-inspection' };
+    }
+  };
+  let heartbeatRunnerCalled = false;
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => { heartbeatRunnerCalled = true; return { status: 'prepared' }; }
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'heartbeat-already-running');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(heartbeatRunnerCalled, false);
+  assert.deepEqual(calls, [
+    'get-heartbeat-state',
+    ['recover-stale-run', now]
+  ]);
+});
+
+test('Workflow public-action preparation fails closed when stale-run inspection throws', async () => {
+  const step = durableStep();
+  const state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: 'rusty-online-uninspectable-run',
+      startedAt: '2026-12-21T23:00:00.000Z',
+      leaseExpiresAt: '2026-12-21T23:30:00.000Z'
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async listPendingPublicActionSubmissions() {
+        throw new Error('pending submissions must not be read after failed stale-run inspection');
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot(),
+    async recoverStaleRun() { throw new TypeError('readback inspection unavailable'); }
+  };
+  let heartbeatRunnerCalled = false;
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => { heartbeatRunnerCalled = true; return { status: 'prepared' }; }
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'stale-run-recovery-failed');
+  assert.equal(result.errorName, 'TypeError');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(heartbeatRunnerCalled, false);
+});
+
 test('fresh public-action preparation accepts a valid UTC date and preserves its reservation', async () => {
   const step = durableStep();
   const reservationId = 'usage-reservation:fresh';
