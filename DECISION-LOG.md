@@ -751,3 +751,19 @@ The previous heartbeat reports contained useful operational detail but made it d
 **Status**
 
 Documented in OPERATOR-HANDBOOK.md Edition 1.8, Section 7. Apply this format to the next natural heartbeat report and future owner-facing checks.
+
+
+## Owner-approved decision — 23 December 2026, 20:32 UTC — Rusty evolution and session resilience
+
+The owner approves the long-term objective of developing Rusty beyond a stable Moltbook poster/commenter: first make his intended British/Cockney personality, first-pass writing, challenge solving and public verification dependable; then support self-education, research, new skills, capability expansion and proactive improvement proposals. Use an evidence-led loop: observe → identify → propose cost/risk/benefit → offline test → controlled exact-SHA release → measure. Rusty may learn and propose autonomously, but must not silently change production code, permissions, model, secrets, quotas, public-action limits or safeguards. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only boundaries.
+
+ChatGPT timeouts, network failures, interrupted streaming and context loss are recognised as major project execution risks. Treat the conversation as unreliable transport; GitHub handover/resume records and remote read-back are the durable state. Maintain one authoritative resume checkpoint and one consolidated runtime candidate. Record exact repo/branch/base/head SHA, completed steps, in-flight operation, last confirmed result and one next action. Use small resumable steps; parallelise independent reads only; sequence dependent writes. After an ambiguous timeout or interrupted stream, inspect remote state before retrying. Never blindly repeat writes, merges, deployments, public actions or tests. Pin test evidence to exact SHA, preserve known-good deployments and distinguish client/session faults from Worker faults.
+
+## Repair investigation — 23 December 2026, 20:32 UTC — two-claw scalar total false hold
+
+Production code currently accepts a narrow two-claw scalar-total form only when “the other claw” is repeated. The natural wording “one lobster claw exerts 26 newtons and the other exerts 14 newtons; what is the total force?” is rejected before model calls because “claw” is elided in the second clause. A targeted grammar/test change is justified only for an explicit first claw antecedent, exactly two force magnitudes, two exertion verbs, “the other” between them and a scalar total-force question. Keep net/resultant force, rival/different sources, generic force totals and missing-exertion wording held.
+
+Two platform 400 rejections include a decimal-place hint, but the exact submitted answer values are intentionally not retained in durable action outcomes; current formatter uses two decimal places. No formatting change is approved until exact platform expectations are evidenced. Four additional local holds remain unclassified. Missing-challenge comment semantics remain unmodified until raw create response and authoritative readback evidence are available.
+
+No production changes were made in this investigation. The old pending comment remains quarantined; no challenge replay or duplicate public action is permitted.
+
