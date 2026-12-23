@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rusty-offline-test-harness",
+  "main": "src/worker/isolated-test-entry.js",
+  "compatibility_date": "2026-12-12",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "MOLTBOOK_AGENT_NAME": "offline-test-agent",
+    "MOLTBOOK_AGENT_ID": "00000000-0000-4000-8000-000000000000",
+    "MOLTBOOK_DEFAULT_SUBMOLT": "offline-test",
+    "RUSTY_PUBLIC_ACTIONS_ENABLED": "false",
+    "RUSTY_ISOLATED_NO_NETWORK": "true"
+  }
+}
