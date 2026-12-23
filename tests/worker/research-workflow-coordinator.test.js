@@ -572,7 +572,7 @@ test('an envelope with no remaining research work completes without invoking the
 });
 
 
-test('durable Workflow loop replays one source checkpoint without repeating its read and restores budgets after restart', async () => {
+test('durable Workflow loop resumes seven Profile B sources with one discovery retry and no duplicate read', async () => {
   const heartbeatId = 'rusty-online-20261221204500000';
   const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
   const candidate = {
@@ -663,7 +663,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
               candidateRuns += 1;
               currentSnapshot = snapshot({
                 scopeId: 'heartbeat-scope',
-                used: { 'research-discovery': 7, 'research-thread-reads': 1 }
+                used: { 'research-discovery': 8, 'research-thread-reads': 1 }
               });
             } else {
               throw new Error('unexpected research unit kind: ' + workUnit.kind);
@@ -729,6 +729,8 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
   assert.equal(resumed.envelope.stepCount, 9);
   assert.equal(resumed.envelope.workUnit, null);
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 8);
+  assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-optional'].remaining, 1,
+    'the retry headroom does not consume the separate public-read fallback lane');
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
   assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
     ...sourcePlan.map(source => 'discussion-source:scan-' + Date.parse(now) + '-b:' + source.sourceId),

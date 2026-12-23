@@ -277,6 +277,7 @@ test('Profile A and Profile B envelopes retain their distinct discovery and opti
     subrequestBudgetSnapshot: budgetSnapshot({ profile: 'a', scopeId: 'rusty-online-20261221201500000' })
   });
   const profileB = envelope();
+  assert.equal(profileA.subrequestBudgetSnapshot.lanes['core-reads'].limit, 5);
   assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-discovery'].limit, 4);
   assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-optional'].limit, 4);
   assert.equal(profileB.subrequestBudgetSnapshot.lanes['core-reads'].limit, 4);
