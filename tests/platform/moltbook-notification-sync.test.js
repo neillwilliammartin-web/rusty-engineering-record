@@ -4721,6 +4721,50 @@ test('failed comment reads reload only selected recoverable public notifications
   assert.equal(saved.readFailed, true);
 });
 
+test('failed comment reads reject oversized D1 fallback content without losing the retry marker', async () => {
+  const repository = makeRepository();
+  let pendingReads = 0;
+  repository.listPendingNotificationsWithJobs = async limit => {
+    pendingReads += 1;
+    assert.equal(limit, 500);
+    return [{
+      id: 'oversized-saved-notification',
+      source: 'moltbook-post-comment',
+      postId: 'post-oversized-fallback',
+      commentId: 'saved-public-comment',
+      authorName: 'Ada',
+      content: 'x'.repeat(16_001),
+      receivedAt: '2026-12-21T22:40:00.000Z',
+      parentCommentId: null,
+      eventType: 'comment_reply',
+      acknowledgedAt: null,
+      expiredAt: null,
+      retiredAt: null
+    }];
+  };
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
+      }
+    },
+    repository,
+    postId: 'post-oversized-fallback',
+    limit: 50,
+    pendingNotifications: null,
+    checkedAt: '2026-12-21T22:45:01.000Z',
+    postNotifiedCommentIds: ['saved-public-comment'],
+    homeReportedCount: 1,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(pendingReads, 1);
+  assert.equal(result.status, 'retry-marked');
+  assert.equal(result.processed, null);
+  assert.equal(result.checkpoint.readFailed, true);
+  assert.equal(result.checkpoint.retry, true);
+  assert.equal(repository.notifications.size, 0);
+});
+
 test('budget-deferred comment reads never use saved-notification fallback', async () => {
   const repository = makeRepository();
   const result = await processNotificationCommentWorkUnit({
