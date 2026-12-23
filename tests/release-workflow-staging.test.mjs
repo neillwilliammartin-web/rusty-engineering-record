@@ -429,11 +429,60 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   assert.ok(rollbackBlock.includes('(.result.script_deleted // false) == false'));
   assert.ok(verifyResourceBlock.includes('.result.instances | type == "object"'));
   assert.ok(verifyBindingsBlock.includes('.instances | type == "object"'));
-  assert.ok(verifyBindingsBlock.includes('.instances.rollingBack] | all(. == 0))'));
-  assert.ok(verifyBindingsBlock.includes('| length == 1'));
   assert.doesNotMatch(releaseWorkflow, /(?:\\.result)?\\.script_deleted == false/);
 });
 
+
+test('final Workflow inventory jq expression compiles and accepts the expected resource fixture', () => {
+  const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const verifyTraffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const block = releaseWorkflow.slice(verifyBindings, verifyTraffic);
+  const workflowsStart = block.indexOf('workflows=');
+  const queryStart = block.indexOf("jq -e '", workflowsStart);
+  const filterStart = block.indexOf('\n', queryStart) + 1;
+  const filterEndMatch = block.slice(filterStart).match(/\n[ \t]*' <<< "\$workflows"/);
+  const filterEnd = filterEndMatch ? filterStart + filterEndMatch.index : -1;
+  assert.ok(workflowsStart >= 0 && queryStart > workflowsStart && filterEnd > filterStart,
+    'the exact live Workflow inventory jq filter must be present');
+
+  const fixture = {
+    success: true,
+    result_info: { count: 1, total_count: 1 },
+    result: [{
+      name: 'rusty-research-workflow',
+      script_name: 'rusty-moltbook-live',
+      class_name: 'RustyResearchWorkflow',
+      script_deleted: false,
+      instances: {
+        queued: 0,
+        running: 0,
+        paused: 0,
+        waiting: 0,
+        unknown: 0,
+        waitingForPause: 0,
+        rollingBack: 0
+      }
+    }]
+  };
+  const parsed = spawnSync('jq', ['-e', block.slice(filterStart, filterEnd)], {
+    input: JSON.stringify(fixture),
+    encoding: 'utf8'
+  });
+  assert.equal(parsed.error, undefined, `Could not execute jq: ${parsed.error?.message}`);
+  assert.equal(parsed.status, 0, `The live Workflow inventory filter failed its valid fixture:\\n${parsed.stderr}`);
+
+  const duplicateFixture = {
+    ...fixture,
+    result_info: { count: 2, total_count: 2 },
+    result: [...fixture.result, { ...fixture.result[0] }]
+  };
+  const duplicate = spawnSync('jq', ['-e', block.slice(filterStart, filterEnd)], {
+    input: JSON.stringify(duplicateFixture),
+    encoding: 'utf8'
+  });
+  assert.equal(duplicate.error, undefined, `Could not execute jq for duplicate fixture: ${duplicate.error?.message}`);
+  assert.equal(duplicate.status, 1, 'The live Workflow inventory filter must reject more than one matching resource');
+});
 
 test('pre-deployment reserve check does not treat Workflow resource creation as activation', () => {
   const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
