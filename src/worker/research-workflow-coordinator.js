@@ -64,7 +64,7 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
   let candidates = [];
-  if (!conversation) {
+  if (!conversation || envelope.workProfile === 'b') {
     if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
       const candidate = await repository.getNextDiscussionCandidateWorkUnit({
         now,
