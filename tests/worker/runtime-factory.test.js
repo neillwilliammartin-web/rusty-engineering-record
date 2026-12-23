@@ -870,13 +870,14 @@ test('runtime wires due conversation returns through live thread reads and the N
     workProfile: 'b'
   });
   assert.equal(summary.conversationsChecked, 1);
-  assert.equal(fetchCalls.length, 1, 'saved post identity/title should avoid optional refetch; actual requests: ' + JSON.stringify(fetchCalls));
+  assert.equal(fetchCalls.length, 2, 'one protected conversation comments read and one independent optional RSS read are expected');
   assert.match(fetchCalls[0], /\/posts\/runtime-thread\/comments/u);
+  assert.match(fetchCalls[1], /openai\.com\/news\/rss\.xml/u);
   const researchBudget = runtime.getSubrequestBudgetSnapshot();
-  assert.equal(researchBudget.lanes['research-optional'].used, 0,
-    'a joined-conversation read must not depend on the optional pool when saved post metadata is available');
+  assert.equal(researchBudget.lanes['research-optional'].used, 1,
+    'the independent RSS fetch uses the optional lane; the joined conversation does not refetch its saved post');
   assert.equal(researchBudget.lanes['research-thread-reads'].used, 1,
-    'live comments use one protected thread-read request');
+    'live conversation comments use one protected thread-read request');
   assert.equal(summary.conversationRepliesQueued, 1);
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');
