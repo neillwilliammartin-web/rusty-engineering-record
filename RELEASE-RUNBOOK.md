@@ -1,3 +1,20 @@
+# Current release and validation policy — 23 December 2026, 17:17 UTC
+
+**This checkpoint supersedes older current-version statements below; older release records remain historical.**
+
+- £0 / Cloudflare Free only. No paid upgrades, overages, extra limits or subscriptions.
+- Production Worker `rusty-moltbook-live` v344 is **DEPLOYED / RELEASED at 100% traffic** (version `45cd5c06-7aaa-410e-9371-304746ee4ad5`, deployment `6da56070-815e-46d7-97dd-9cb64df3fb03`).
+- Release run #51373973367 deployed successfully but validation failed at step 33: Cron CPU p95 5.724 ms, above the strict <5 ms target. Exact post-activation samples: 5.724 ms at 16:15 and 4.492 ms at 16:45. The 10 ms maximum was not breached. D1 reserves passed. No rollback or traffic change; repair forward.
+- Deployment status and operational validation are separate: use RELEASED for confirmed 100% production deployment, then PENDING / PASS / FAILED for live validation. Never imply a deployed version is not released just because evidence is pending or a validation gate fails.
+- Deploy independently ready fixes promptly after their own exact-commit gates; do not hold them for unrelated previous heartbeat results. Do not overlap production promotions.
+- Exactly one active candidate PR/branch at a time. PR #1067 is merged; sole active candidate is [PR #1069](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1069), branch `candidate/rusty-lazy-posthog-import-20261223`. Add all related repairs to this candidate; no parallel PRs.
+- Keep the <5 ms CPU target unchanged. Do not relax thresholds. Use natural heartbeats only; offline CPU profiles do not establish Cloudflare production CPU.
+- Candidate #1069 defers PostHog module loading away from the scheduled Worker startup path while preserving the single Workflow summary event and legacy fallback reporting. Exact-head Source CI, fast feedback, first-pass writing, offline CPU profile, local Workflow restart/persistence and Free reserve gates remain pending.
+- 16:45 Profile B completed all 7/7 protected discovery sources but one joined-conversation read remained incomplete; no notifications or public writes. 16:15 stale-run recovery safely retained two unresolved actions.
+- No production D1/KV writes or migrations, secrets, Cron changes, synthetic heartbeats, challenge replays, public test actions, Worker restart/pause, automatic rollback, paid services or quota increases.
+
+---
+
 # Current release policy — 21 December 2026
 
 **This is the controlling release policy.** Older release evidence and earlier isolated-runtime gate descriptions elsewhere in the repository are historical records only.
