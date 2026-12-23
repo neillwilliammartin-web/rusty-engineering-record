@@ -2676,6 +2676,7 @@ test('stale recovery persists fresh rendered proof when a legacy visible comment
         verified: true,
         verificationStatus: 'verified',
         renderedVerificationStatus: 'verified',
+        readbackAt: clock.now(),
         remoteId: 'fresh-verified-comment-123',
         renderedBadgeEvidence: {
           source: 'public-post-page-html',
@@ -2743,6 +2744,7 @@ test('stale recovery persists fresh rendered proof when a legacy visible comment
   assert.equal(outcome.resolution.state, 'visible');
   assert.equal(outcome.publicReadback, 'visible');
   assert.equal(outcome.publicReadbackEvidence.remoteId, 'fresh-verified-comment-123');
+  assert.equal(outcome.publicReadbackEvidence.readbackAt, clock.now());
   assert.equal(outcome.publicReadbackEvidence.threadListed, true);
   assert.equal(outcome.publicReadbackEvidence.renderedBadgeEvidence.verified, true);
   const conversation = (await runtime.researchRepository.listResearchRecords({ kind: 'joined-conversation' }))[0];
