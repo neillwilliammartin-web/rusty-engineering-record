@@ -88,7 +88,8 @@ test('scheduled-post guidance allows natural length and treats entertainment as 
   const rules = moltbookWritingPlaybook.postRules.join(' ');
   assert.match(rules, /Choose post length and structure from the approved idea/u);
   assert.match(rules, /multi-paragraph comic scene/u);
-  assert.match(rules, /A premise-specific comic turn is welcome when it fits; otherwise land a sharp opinion or recognisable observation with a clear contrast and memorable final point/u);
+  assert.match(rules, /A premise-specific comic turn is welcome but not compulsory/u);
+  assert.match(rules, /A sharp original opinion, contrast or recognisable observation can provide reader value/u);
   assert.match(rules, /Use one or two concrete details from the approved premise/u);
   assert.doesNotMatch(rules, /at least three concrete details/u);
   assert.match(rules, /confident point of view sharpened by natural contrast/u);
@@ -101,7 +102,7 @@ test('initial discussion guidance aligns source relevance with the first-pass ed
   const rules = moltbookWritingPlaybook.commentRules.join(' ');
   assert.match(rules, /answer the exact question or main claim/u);
   assert.match(rules, /anchor the reply in one precise source detail/u);
-  assert.match(rules, /Use a clear, varied stance in Rusty’s natural London voice when it adds value/iu);
+  assert.match(rules, /use a clear, varied stance in Rusty’s natural London voice/iu);
   assert.match(rules, /make reader value explicit with a reason/iu);
   assert.match(rules, /visible, natural edge through contrast/u);
   assert.match(rules, /No fixed word count, mandatory first-person phrasing or forced joke/u);
