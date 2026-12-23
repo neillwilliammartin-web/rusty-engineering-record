@@ -1412,6 +1412,85 @@ test('a deferred post comment prevents both comment and global scan cursor advan
   assert.equal(scanCursorCommits, 0);
   assert.equal(outcome.envelope.workUnit.kind, 'notification-comment');
 });
+test('Profile B notification comment pages stop at the bounded slice and preserve the next cursor', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  let commentReads = 0;
+  let commentCommits = 0;
+  let scanCursorCommits = 0;
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    limit: 1,
+    maxCommentWorkUnits: 1,
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: {
+          notifications: {
+            async selectPostQueueWorkUnit() {
+              return {
+                status: 'available',
+                posts: [{
+                  postId: 'post-bounded',
+                  postNotifiedCommentIds: [],
+                  homeReportedCount: 0,
+                  pageCursor: null,
+                  processedCommentIds: [],
+                  pendingNotifications: [],
+                  pendingNotificationCount: 0
+                }],
+                hasMore: false,
+                remainingCount: 0,
+                nextScanCursor: 'post-bounded'
+              };
+            },
+            async processCommentWorkUnit() {
+              commentReads += 1;
+              return {
+                status: 'no-eligible-comment',
+                checkpoint: {
+                  cursor: null,
+                  nextCursor: 'comment-page-2',
+                  hasMoreSelected: false,
+                  hasMorePages: true,
+                  limit: 50
+                }
+              };
+            },
+            async commitCommentPageWorkUnit() {
+              commentCommits += 1;
+              return { status: 'committed', committed: true, cursor: 'comment-page-2', hasMorePages: true };
+            },
+            async commitPostQueueWorkUnit() {
+              scanCursorCommits += 1;
+              return { status: 'committed', committed: true, scanCursor: 'post-bounded' };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(outcome.status, 'more-pending');
+  assert.equal(outcome.reason, 'notification-comment-work-budget-exhausted');
+  assert.equal(outcome.commentWorkUnitsProcessed, 1);
+  assert.equal(commentReads, 1);
+  assert.equal(commentCommits, 1);
+  assert.equal(scanCursorCommits, 0, 'the global post cursor cannot advance before every comment page is processed');
+  assert.equal(outcome.envelope.phase, 'notification-comment');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.cursor.notificationComment.pageCursor, 'comment-page-2');
+});
 
 test('a later deferred prioritised retry does not undo an earlier normal post cursor commit', async () => {
   const initial = createHeartbeatWorkflowEnvelope({
@@ -2028,4 +2107,89 @@ test('post queue selection replay reuses the saved inventory without another rep
   assert.deepEqual(replay, first);
   assert.equal(selections, 1);
   assert.equal(step.calls.filter(call => call.options.retries.limit === 0).length, 2);
+});
+
+test('completed prioritised notification retries restore the page phase before reply acknowledgement', async () => {
+  const scheduledAt = '2026-12-21T22:45:00.000Z';
+  const scopeId = 'heartbeat-scope';
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId,
+    scheduledAt,
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: {
+      notificationPageCursor: 'saved-page-1',
+      nextNotificationPageCursor: null,
+      notificationPageHasMore: false
+    },
+    subrequestBudgetSnapshot: snapshot({ scopeId, workProfile: 'b' })
+  });
+  let scanCursorCommits = 0;
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: scheduledAt,
+    homeActivityRows: [],
+    currentPagePostIds: [],
+    runtimeFactory: (_env, options) => ({
+      getSubrequestBudgetSnapshot: () => options.subrequestBudgetSnapshot,
+      ports: {
+        notifications: {
+          async selectPostQueueWorkUnit() {
+            return {
+              status: 'available',
+              posts: [{
+                postId: 'prioritised-retry-post',
+                postNotifiedCommentIds: [],
+                homeReportedCount: 0,
+                homeLatestAt: null,
+                eventType: null,
+                pageCursor: null,
+                processedCommentIds: [],
+                pendingNotifications: [],
+                pendingNotificationCount: 0,
+                pendingNotificationsTruncated: false,
+                isPrioritizedRetry: true
+              }],
+              hasMore: false,
+              remainingCount: 0,
+              nextScanCursor: 'normal-scan-cursor'
+            };
+          },
+          async processCommentWorkUnit() {
+            return {
+              status: 'no-eligible-comment',
+              checkpoint: {
+                cursor: null,
+                nextCursor: null,
+                hasMoreSelected: false,
+                hasMorePages: false,
+                limit: 50
+              }
+            };
+          },
+          async commitCommentPageWorkUnit() {
+            return {
+              status: 'committed',
+              committed: true,
+              cursor: null,
+              hasMorePages: false
+            };
+          },
+          async commitPostQueueWorkUnit() {
+            scanCursorCommits += 1;
+            return { status: 'committed', committed: true, scanCursor: 'normal-scan-cursor' };
+          }
+        }
+      }
+    })
+  });
+
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.phase, 'notification-page');
+  assert.equal(scanCursorCommits, 0, 'a prioritised retry must not advance the normal post scan cursor');
 });

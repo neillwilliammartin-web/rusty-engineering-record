@@ -88,6 +88,9 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
   if (!isAiWritingProof(aiWriting)) throw new Error('comment draft must include verified AI-writing proof');
   const content = cleanText(commentDraft, 'commentDraft', 2_000);
   const parentCommentId = discussion.parentCommentId ? cleanText(discussion.parentCommentId, 'parentCommentId', 128) : null;
+  const submoltName = typeof discussion.submolt === 'string' ? discussion.submolt
+    : typeof discussion.submolt?.name === 'string' ? discussion.submolt.name
+      : typeof discussion.community === 'string' ? discussion.community : null;
   const idempotencyKey = 'thread-participation:' + threadId;
   return createJob({
     id: cleanText(jobId ?? 'thread-' + threadId, 'jobId', 180),
@@ -106,7 +109,7 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
       budgetClass: 'ordinary-comment',
       relevanceScore: discussion.relevanceScore,
       threadTitle: typeof discussion.title === 'string' ? discussion.title.slice(0, 300) : '',
-      submolt: typeof discussion.submolt === 'string' ? discussion.submolt.slice(0, 100) : null,
+      submolt: typeof submoltName === 'string' ? submoltName.slice(0, 100) : null,
       threadAuthorId: discussion.authorId ?? null,
       threadAuthorName: discussion.authorName ?? null,
       threadUrl: discussion.url ?? null,

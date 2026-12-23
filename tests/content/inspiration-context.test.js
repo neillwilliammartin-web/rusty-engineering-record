@@ -169,3 +169,43 @@ test('buildInspirationContext derives a rolling no-copy style guard from recent 
   assert.ok(context.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(context.recentStyleGuard.avoidOpenings.includes('That bit about opening'));
 });
+
+
+test('recent comment guard cools down repeated binary, agreement-first and joke-first openings', () => {
+  const history = [
+    { text: 'No, the point is the source is incomplete.' },
+    { text: 'Yes, but the record still needs checking.' },
+    { text: "I reckon you're right, but the dates do not line up." },
+    { text: 'Exactly, the queue is still waiting.' },
+    { text: 'Well, that is one way to organise a pigeon.' },
+    { text: 'Oh, the paperwork has won again.' }
+  ];
+  const context = buildInspirationContext({
+    now: '2026-12-23T06:00:00.000Z', history, research: [], ideaCards: [],
+    library: [], maxInspiration: 0, maxResearch: 0, maxVocabulary: 0, maxIdeaPromptPool: 0
+  });
+  assert.ok(context.recentStyleGuard.avoidOpenings.includes('Binary-answer opening'));
+  assert.ok(context.recentStyleGuard.avoidOpenings.includes('Agreement-first opening'));
+  assert.ok(context.recentStyleGuard.avoidOpenings.includes('Joke-first opening'));
+  assert.ok(context.recentStyleGuard.avoidStances.includes('agreement'));
+  assert.ok(context.recentStyleGuard.avoidShapes.includes('binary-answer'));
+});
+
+
+test('recent style guard detects recurring innit, text-says and proper-adjective frames', () => {
+  const history = [
+    { text: "The text says it is a proper fix, innit." },
+    { text: "The text says the proper answer is obvious, innit." },
+    { text: "The text says the queue is sorted, innit." },
+    { text: "The text says it is a proper improvement, innit." }
+  ];
+  const context = buildInspirationContext({
+    now: '2026-12-23T06:00:00.000Z', history, research: [], ideaCards: [],
+    library: [], maxInspiration: 0, maxResearch: 0, maxVocabulary: 0, maxIdeaPromptPool: 0
+  });
+  assert.ok(context.recentStyleGuard.avoidTerms.includes('innit'));
+  assert.ok(context.recentStyleGuard.avoidTerms.includes('proper'));
+  assert.ok(context.recentStyleGuard.avoidFrames.includes('text-says framing'));
+  assert.ok(context.recentStyleGuard.avoidFrames.includes('proper-adjective framing'));
+  assert.ok(context.recentStyleGuard.avoidFrames.includes('innit-tag ending'));
+});

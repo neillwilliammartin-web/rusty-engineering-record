@@ -51,13 +51,14 @@ function fakeD1() {
               return { results: [...records.values()]
                 .filter(x => x.kind === 'discussion-candidate')
                 .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
-                .slice(0, values[0])
+                .slice(0, Number(values.at(-1)))
                 .map(x => {
                   const payload = JSON.parse(x.payload_json);
                   return {
                     id: x.id,
                     score: payload.score ?? null,
                     first_discovered_at: payload.firstDiscoveredAt ?? null,
+                    submolt: payload.submolt ?? null,
                     created_at: x.created_at,
                     status: payload.status ?? null,
                     last_draft_reason: payload.lastDraftReason ?? null,
@@ -267,7 +268,7 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   assert.equal(candidate.id, 'candidate:one');
   assert.equal(candidate.kind, 'discussion-candidate');
   const query = db.calls.at(-1);
-  assert.match(query.sql, /ORDER BY[\s\S]*LIMIT 1/u);
+  assert.match(query.sql, /ORDER BY[\s\S]*LIMIT \?/u);
   assert.match(query.sql, /lastDraftReason/u);
   assert.ok(query.sql.includes("COALESCE(json_type(payload_json, '$.terminalSkip') = 'true', 0)"));
   assert.match(query.sql, /skipUntil/u);
@@ -278,7 +279,8 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
-    JSON.stringify(['conversation:thread:one', 'discussion-candidate:candidate:old'])
+    JSON.stringify(['conversation:thread:one', 'discussion-candidate:candidate:old']),
+    1
   ]);
   await assert.rejects(repo.getNextDiscussionCandidateWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
 });
@@ -305,7 +307,7 @@ test('D1 adapter returns compact candidate scheduling projections without loadin
     draftAttemptCount: 1, draftPromptVersion: 'old', terminalSkip: false,
     skipUntil: '2026-12-21T19:30:00.000Z',
     nextAttemptAt: '2026-12-21T19:45:00.000Z',
-    lastDraftAttemptAt: null
+    lastDraftAttemptAt: null, submolt: null
   }]);
   const query = db.calls.at(-1);
   assert.match(query.sql, /json_extract\(payload_json, '\$\.score'\)/u);

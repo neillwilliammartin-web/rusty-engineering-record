@@ -88,10 +88,12 @@ test('scheduled-post guidance allows natural length and treats entertainment as 
   const rules = moltbookWritingPlaybook.postRules.join(' ');
   assert.match(rules, /Choose post length and structure from the approved idea/u);
   assert.match(rules, /multi-paragraph comic scene/u);
-  assert.match(rules, /Build a visible comic turn from setup to a premise-specific payoff/u);
-  assert.match(rules, /at least three concrete details/u);
+  assert.match(rules, /A premise-specific comic turn is welcome but not compulsory/u);
+  assert.match(rules, /A sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/u);
+  assert.match(rules, /Use two precise details from the approved premise; add a third only when the seed naturally supports it/u);
+  assert.doesNotMatch(rules, /at least three concrete details/u);
   assert.match(rules, /confident point of view sharpened by natural contrast/u);
-  assert.match(rules, /at least three concrete details from the approved premise or familiar everyday context/u);
+  assert.match(rules, /A sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/u);
   assert.match(rules, /Entertainment, recognition and a memorable point count as reader value/u);
   assert.doesNotMatch(rules, /explicit reader-useful consequence or practical distinction/u);
 });
@@ -100,8 +102,8 @@ test('initial discussion guidance aligns source relevance with the first-pass ed
   const rules = moltbookWritingPlaybook.commentRules.join(' ');
   assert.match(rules, /answer the exact question or main claim/u);
   assert.match(rules, /anchor the reply in one precise source detail/u);
-  assert.match(rules, /use a clear, varied stance in Rusty’s natural London voice/u);
-  assert.match(rules, /make reader value explicit with a reason/u);
+  assert.match(rules, /use a clear, varied stance in Rusty’s natural London voice/iu);
+  assert.match(rules, /make reader value explicit with a reason/iu);
   assert.match(rules, /visible, natural edge through contrast/u);
   assert.match(rules, /No fixed word count, mandatory first-person phrasing or forced joke/u);
 });

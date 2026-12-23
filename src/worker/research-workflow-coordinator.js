@@ -1,4 +1,5 @@
 import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
+import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
 import { DEFAULT_RESEARCH_FEEDS } from '../research/default-feeds.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
@@ -32,54 +33,14 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     }
   }
 
-  let conversations = [];
-  if (envelope.workProfile !== 'a') {
-    if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
-      const conversation = await repository.getNextJoinedConversationWorkUnit({
-        now,
-        maxFollowUps: 3,
-        completedWorkUnitKeys: envelope.completedWorkUnitKeys
-      });
-      if (conversation) conversations = [conversation];
-    } else if (typeof repository.listDueJoinedConversations === 'function') {
-      conversations = await repository.listDueJoinedConversations({
-        now,
-        limit: 100,
-        maxFollowUps: 3
-      });
-    } else {
-      conversations = await repository.listResearchRecords({
-        kind: 'joined-conversation',
-        limit: 2000
-      });
-    }
-  }
-
-  const conversation = selectNextResearchWorkUnit({
-    now,
-    heartbeatId: envelope.heartbeatId,
-    workProfile: envelope.workProfile,
-    conversations,
-    candidates: [],
-    completedWorkUnitKeys: envelope.completedWorkUnitKeys
-  });
+  let recentCommunityHistory = [];
   let candidates = [];
-  if (!conversation) {
-    if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
-      const candidate = await repository.getNextDiscussionCandidateWorkUnit({
-        now,
-        completedWorkUnitKeys: envelope.completedWorkUnitKeys
-      });
-      if (candidate) candidates = [candidate];
-    } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
-      candidates = await repository.listDiscussionCandidateWorkUnits({ limit: 2000 });
-    } else {
-      candidates = await repository.listResearchRecords({
-        kind: 'discussion-candidate',
-        limit: 2000
-      });
-    }
-  }
+
+  const threadReadLane = envelope.subrequestBudgetSnapshot?.lanes?.['research-thread-reads'];
+  const freshThreadReadsRemaining = Number.isInteger(threadReadLane?.remaining)
+    ? threadReadLane.remaining
+    : Number.isInteger(threadReadLane?.used) && Number.isInteger(threadReadLane?.limit)
+      ? Math.max(0, threadReadLane.limit - threadReadLane.used) : 3;
 
   const feedScheduleKey = envelope.workProfile === 'all'
     ? 'feeds' : 'feeds:' + envelope.workProfile;
@@ -100,6 +61,38 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
   }
   const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
     nextDiscussionScanAt <= Date.parse(now);
+  // Profile B's protected discovery scan must not be delayed by even a due
+  // conversation lookup. Defer that D1 read until the next selection cycle.
+  let conversations = [];
+  if (envelope.workProfile !== 'a' && !(envelope.workProfile === 'b' && discoveryDue)) {
+    if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
+      const conversation = await repository.getNextJoinedConversationWorkUnit({
+        now,
+        maxFollowUps: 3,
+        completedWorkUnitKeys: envelope.completedWorkUnitKeys
+      });
+      if (conversation) conversations = [conversation];
+    } else if (typeof repository.listDueJoinedConversations === 'function') {
+      conversations = await repository.listDueJoinedConversations({
+        now,
+        limit: 100,
+        maxFollowUps: 3
+      });
+    } else {
+      conversations = await repository.listResearchRecords({
+        kind: 'joined-conversation',
+        limit: 2000
+      });
+    }
+  }
+  const conversation = selectNextResearchWorkUnit({
+    now,
+    heartbeatId: envelope.heartbeatId,
+    workProfile: envelope.workProfile,
+    conversations,
+    candidates: [],
+    completedWorkUnitKeys: envelope.completedWorkUnitKeys
+  });
   let discoveryScanId = envelope.heartbeatId;
   let discoverySources = [];
   if (discoveryDue) {
@@ -146,6 +139,44 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     }
   }
 
+  const completedWorkUnitKeys = new Set(envelope.completedWorkUnitKeys ?? []);
+  const discoveryFinalizationKey = `discussion-discovery:discussion-discovery:${discoveryScanId}`;
+  const discoverySourcesPending = discoverySources.some(source =>
+    !completedWorkUnitKeys.has(`discussion-source:${discoveryScanId}:${source.sourceId}`));
+  const discoveryStillPending = discoveryDue && (
+    discoverySourcesPending || !completedWorkUnitKeys.has(discoveryFinalizationKey)
+  );
+
+  // Profile B defers candidate and community-history reads only while a
+  // protected discovery source/finalization unit is still outstanding.
+  if (!conversation && (envelope.workProfile !== 'b' || !discoveryStillPending)) {
+    if (envelope.workProfile === 'b' && typeof repository.listRecentPublicComments === 'function') {
+      try {
+        const recentComments = await repository.listRecentPublicComments(10);
+        recentCommunityHistory = (Array.isArray(recentComments) ? recentComments : [])
+          .map(item => typeof item?.submolt === 'string' ? item.submolt.trim() : '')
+          .filter(Boolean);
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        recentCommunityHistory = [];
+      }
+    }
+    if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
+      const candidate = await repository.getNextDiscussionCandidateWorkUnit({
+        now, completedWorkUnitKeys: envelope.completedWorkUnitKeys, recentCommunityHistory
+      });
+      if (candidate) candidates = [candidate];
+    } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
+      candidates = await repository.listDiscussionCandidateWorkUnits({
+        limit: envelope.workProfile === 'b' ? 24 : 2000
+      });
+    } else {
+      candidates = await repository.listResearchRecords({
+        kind: 'discussion-candidate', limit: envelope.workProfile === 'b' ? 24 : 2000
+      });
+    }
+  }
+
   // RSS is the lowest-priority research lane. Do not load its cursor or feed
   // schedule while a conversation, saved discussion candidate, or protected
   // discussion-discovery scan is still due.
@@ -173,7 +204,9 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     discoverySources,
     rssFeedIds,
     rssFeedDue,
-    nextRssFeedId
+    nextRssFeedId,
+    recentCommunityHistory,
+    freshThreadReadsRemaining
   };
 }
 
@@ -190,6 +223,8 @@ function selectResearchUnit({ envelope, now, context }) {
     rssFeedIds: context.rssFeedIds ?? [],
     rssFeedDue: context.rssFeedDue === true,
     nextRssFeedId: context.nextRssFeedId ?? null,
+    recentCommunityHistory: context.recentCommunityHistory ?? [],
+    freshThreadReadsRemaining: context.freshThreadReadsRemaining ?? 3,
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
 }
@@ -294,7 +329,7 @@ export async function runResearchWorkflowUnitStep({
     // Reuse the selection projection for conversation/candidate completion.
     // Discovery can create new candidates, so only that unit requires a fresh
     // projection before selecting its continuation.
-    if (!selectionContext || workUnit.kind === 'discussion-discovery' || workUnit.kind === 'discussion-candidate' || workUnit.kind === 'conversation') {
+    if (!selectionContext || ['discussion-discovery', 'discussion-candidate', 'conversation'].includes(workUnit.kind)) {
       selectionContext = await loadResearchSelectionContext({
         repository: runtime.researchRepository,
         envelope: selectionEnvelope,

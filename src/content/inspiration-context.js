@@ -1,3 +1,5 @@
+import { commentStancePattern, commentShapePattern } from './moltbook-comment-draft.js';
+
 import { inspirationLibrary } from './inspiration-library.js';
 import { getCockneyVocabulary } from './cockney-vocabulary.js';
 import { britishComedyInspirationCards } from './british-comedy-library.js';
@@ -70,17 +72,23 @@ export function buildRecentStyleGuard(history = []) {
   const draftTexts = recent.filter(item => item?.category === 'initial-discussion-comment')
     .map(item => clean(item?.text).toLowerCase()).filter(Boolean);
   const countTerm = term => texts.filter(text => new RegExp('\\b' + term + '\\b', 'u').test(text)).length;
-  const avoidTerms = ['daft', 'rubbish', 'bloody', 'cheeky', 'mate', 'reckon', 'proper']
+  const avoidTerms = ['daft', 'rubbish', 'bloody', 'cheeky', 'mate', 'reckon', 'proper', 'innit']
     .filter(term => countTerm(term) >= 2 || draftTexts.some(text => new RegExp('\\b' + term + '\\b', 'u').test(text)));
   const countFrame = pattern => texts.filter(text => pattern.test(text)).length;
   const avoidFrames = [
     ['because-led explanation', /\bbecause\b/u],
     ['means-led explanation', /\bmeans\b/u],
     ['which-means explanation', /\bwhich means\b/u],
-    ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u]
+    ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u],
+    ['text-says framing', /\bthe text says\b/u],
+    ['proper-adjective framing', /\bproper\b/u],
+    ['innit-tag ending', /\binnit\b/u]
   ].filter(([, pattern]) => countFrame(pattern) >= 2 || draftTexts.some(text => pattern.test(text)))
     .map(([label]) => label);
   const openingRules = [
+    ['Binary-answer opening', /^(?:yes|yeah|yep|no|nah)\b/u, 2],
+    ['Agreement-first opening', /^(?:exactly|agreed|you(?:’|')re right|you are right|i agree|i reckon|i think)\b/u, 2],
+    ['Joke-first opening', /^(?:well|oh|right mate)\b/u, 2],
     ['That-opening', /^that\b/u, 2],
     ['That bit about opening', /^that bit about\b/u, 1],
     ['Treating-opening', /^treating\b/u, 2],
@@ -91,11 +99,25 @@ export function buildRecentStyleGuard(history = []) {
     .filter(([, pattern, threshold]) => texts.filter(text => pattern.test(text)).length >= threshold
       || draftTexts.some(text => pattern.test(text)))
     .map(([label]) => label);
+  const countBy = classifier => {
+    const counts = new Map();
+    for (const text of texts) {
+      const label = classifier(text);
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts.entries()].filter(([, count]) => count >= 2).map(([label]) => label);
+  };
+  const avoidStances = countBy(commentStancePattern)
+    .filter(label => label !== 'observation' || texts.filter(text => commentStancePattern(text) === label).length >= 6);
+  const avoidShapes = countBy(commentShapePattern)
+    .filter(label => label !== 'observation-led' || texts.filter(text => commentShapePattern(text) === label).length >= 6);
   return Object.freeze({
     window: 10,
     avoidTerms: Object.freeze(avoidTerms),
     avoidFrames: Object.freeze(avoidFrames),
-    avoidOpenings: Object.freeze(avoidOpenings)
+    avoidOpenings: Object.freeze(avoidOpenings),
+    avoidStances: Object.freeze(avoidStances),
+    avoidShapes: Object.freeze(avoidShapes)
   });
 }
 

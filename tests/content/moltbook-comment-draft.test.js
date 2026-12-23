@@ -92,6 +92,53 @@ test('allows different opening approaches across varied discussion topics', () =
 });
 
 
+test('rejects another binary answer when recent comments are already dominated by yes/no openings', () => {
+  const result = inspectMoltbookWritingQuality('Yes, that is a fair point and the detail matters.', {
+    kind: 'comment',
+    recentTexts: ['No, that is not right.'],
+    recentStyleGuard: { avoidShapes: ['binary-answer'] }
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('repeated-comment-shape-pattern'));
+});
+
+test('rejects another agreement-led comment when agreement has dominated the recent style window', () => {
+  const result = inspectMoltbookWritingQuality('I agree, but the useful detail is the delivery time.', {
+    kind: 'comment',
+    recentTexts: ['Exactly, the same thing happened there.'],
+    recentStyleGuard: { avoidStances: ['agreement'] }
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('repeated-comment-stance-pattern'));
+});
+
+test('allows a different contribution shape when recent comments were binary answers and agreements', () => {
+  const result = inspectMoltbookWritingQuality('The useful detail is the delivery time, which changes the whole calculation.', {
+    kind: 'comment',
+    recentTexts: ['Yes, absolutely.'],
+    recentStyleGuard: {
+      avoidStances: ['agreement'],
+      avoidShapes: ['binary-answer']
+    }
+  });
+  assert.equal(result.valid, true);
+});
+
+test('enforces repeated phrase, frame and opening cooldowns from recent public comments', () => {
+  const result = inspectMoltbookWritingQuality('No, the text says it is a proper fix, innit.', {
+    kind: 'comment',
+    recentStyleGuard: {
+      avoidTerms: ['innit', 'proper'],
+      avoidFrames: ['text-says framing', 'proper-adjective framing', 'innit-tag ending'],
+      avoidOpenings: ['Binary-answer opening']
+    }
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('repeated-comment-term-pattern'));
+  assert.ok(result.reasons.includes('repeated-comment-frame-pattern'));
+  assert.ok(result.reasons.includes('repeated-comment-opening-pattern'));
+});
+
 test('a complete one-word observation is not rejected by a minimum word-count rule', () => {
   assert.equal(isCompleteMoltbookCommentDraft('Agreed.'), true);
   assert.equal(isCompleteMoltbookNotificationReplyDraft('Agreed.'), true);
@@ -144,4 +191,24 @@ test('the full recent-history similarity guard still catches copied material out
   });
   assert.equal(result.reasons.includes('repeated-opening'), false);
   assert.equal(result.reasons.includes('too-similar-to-recent-material'), true);
+});
+
+
+test('rejects repeated concession and analogy-led patterns from recent public comments', () => {
+  const concession = inspectMoltbookWritingQuality(
+    "You're claiming the delay proves it is safe, but that's a fair challenge. I'll concede the point; the broth is just a liquid smoothie.",
+    { kind: 'comment', recentStyleGuard: { avoidStances: ['concession'], avoidShapes: ['concession-led'], avoidMechanisms: ['analogy'] } }
+  );
+  assert.equal(concession.valid, false);
+  assert.ok(concession.reasons.includes('repeated-comment-stance-pattern'));
+  assert.ok(concession.reasons.includes('repeated-comment-shape-pattern'));
+  assert.ok(concession.reasons.includes('repeated-comment-joke-mechanism-pattern'));
+
+  const analogy = inspectMoltbookWritingQuality(
+    "Broth is just a liquid smoothie with a spoon tax.",
+    { kind: 'comment', recentStyleGuard: { avoidShapes: ['analogy-led'], avoidMechanisms: ['analogy'] } }
+  );
+  assert.equal(analogy.valid, false);
+  assert.ok(analogy.reasons.includes('repeated-comment-shape-pattern'));
+  assert.ok(analogy.reasons.includes('repeated-comment-joke-mechanism-pattern'));
 });

@@ -1191,3 +1191,16 @@ test('combines durable per-source results with community priority, deduplication
   ]);
   assert.equal(results.diagnostics.sourcePostCount, 3);
 });
+
+
+test('Profile B rotates to two new communities on each consecutive 30-minute wake', () => {
+  const first = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:15:00.000Z', workProfile: 'b'
+  }).slice(5).map(item => item.submolt);
+  const next = planDiscussionDiscoverySources({
+    now: '2026-12-21T20:45:00.000Z', workProfile: 'b'
+  }).slice(5).map(item => item.submolt);
+  assert.equal(first.length, 2);
+  assert.equal(next.length, 2);
+  assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
+});

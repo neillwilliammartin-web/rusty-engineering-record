@@ -37,6 +37,7 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       const heldScheduledAt = Date.parse(held?.scheduledAt ?? '');
       if (held?.kind !== 'post' || held.state !== 'held' ||
           held.reason !== 'ai-post-writing-quality-rejected' ||
+          Number(held.payload?.postSlotRecoveryAttemptCount ?? 0) >= 1 ||
           held.payload?.postDraftRecoveryVersion === POST_DRAFT_RECOVERY_VERSION ||
           !Number.isFinite(heldScheduledAt) || heldScheduledAt > instant ||
           instant - heldScheduledAt > POST_SLOT_RECOVERY_MAX_AGE_MS) continue;
@@ -58,14 +59,15 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
       });
       const recovered = createJob({
         ...queued,
+        priority: date === localDate ? held.priority : 2,
         payload: {
           ...held.payload,
           postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION,
           postDraftAttemptCount: 0,
-          postDraftQaFeedback: null,
+          postDraftQaFeedback: held.payload?.postDraftQaFeedback ?? null,
           postDraftTechnicalRetryCount: 0,
           postSlotRecoveryPending: true,
-          postSlotRecoveryAttemptCount: 0,
+          postSlotRecoveryAttemptCount: 1,
           postSlotRecoveryAttemptedAt: null,
           postSlotRecoveryStartedAt: null
         }

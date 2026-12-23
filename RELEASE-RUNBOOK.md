@@ -1,15 +1,30 @@
-# D1 daily allowance exhaustion — historical controlled recovery procedure (added 2026-12-15)
+# Current release policy — 21 December 2026
 
-**Current-workflow clarification — 2026-12-21:** this dated procedure contains references to the former remote isolated-runtime proof. On the current production-release branch, `deploy-isolated-runtime.yml` is disabled and the controlled release workflow is offline-only. Do not execute the historical remote-isolated steps below as if they were active. The current persistence regression is the local two-process test documented in the main runbook and completion register. Any future remote isolated proof requires a separate approved change and an account-wide Free-allowance impact check.
+**This is the controlling release policy.** Older release evidence and earlier isolated-runtime gate descriptions elsewhere in the repository are historical records only.
 
-This historical procedure applies when Cloudflare reports the account-wide D1 Free daily rows-read or rows-written limit has been reached.
+- £0 / Cloudflare Free only. No paid upgrades, overages, extra limits or new subscriptions.
+- Production runtime: `rusty-moltbook-live`, currently v327 at 100% traffic. Never use production as a test environment.
+- Validation: exact-commit GitHub source CI, offline regression/fixture tests, local build/artifact checks, Wrangler configuration dry-runs, then the controlled release workflow and independent Cloudflare readback.
+- The isolated Cloudflare runtime deployment workflow is disabled. No isolated Worker is deployed. Do not deploy one, create temporary diagnostic hostnames/tokens, or claim isolated restart/persistence proof.
+- Production release workflow must not apply D1 migrations, write production D1/KV, alter secrets, change Cron, run heartbeat/challenge replay, or make public Moltbook test actions.
+- Runtime code changes must follow the production release branch/PR process. `main` is used for operator documentation/coordination and is diverged from `rusty-production-release-20261211`; never merge/rebase/cherry-pick/reset between them as housekeeping.
+- Branch safety: all 1,005 branch metadata records currently report `protected:false`; the repository rulesets endpoint returned an empty list and classic protection details returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. Do not alter branch protection until an authorized review confirms a policy that will not break controlled release and hands-off operation.
+- Current queue: 0 open PRs; 5 open engineering issues (#903, #677, #679, #481, #901). The issues are future engineering work, not completed code awaiting deployment.
+- Release-marker note: the default-branch `RELEASE-MARKER.txt` states no release is pending. The production-branch copy retains historical 20 December PR #922 marker text; it is not an independent authorization. The workflow requires a new owner-merged PR on the dedicated branch, exact-commit Source CI and first-pass writing success. Do not edit the marker on the release branch casually: it is included in the workflow push-path filter and can start the guarded workflow.
+- CPU compliance remains unresolved: the 00:00 watchdog flagged four pre-v327 natural samples above the 10 ms Free Cron target. The first post-v327 natural invocation (00:45:46 scheduled, 00:45:47 actual) succeeded but used 1,386.090 ms CPU, 247.432 ms above the final pre-v327 sample. No improvement is proven. The 00:30 and 01:00 scheduled GitHub Actions watchdog runs were not visible by 01:02; the 00:00 run remains the latest visible. Treat this as a monitor-delivery gap, not a missed Cloudflare wake. Next expected check: 01:30 UTC. Never manufacture an invocation or dispatch a synthetic check.
+
+---
+
+# D1 daily allowance exhaustion — controlled recovery (added 2026-12-15)
+
+This procedure applies when Cloudflare reports the account-wide D1 Free daily rows-read or rows-written limit has been reached.
 
 - Treat the D1 limit as account-wide: isolated/test databases can consume the same account allowance. Stop all unnecessary D1 queries, tests and diagnostics until reset.
 - Use Cloudflare D1 Insights/Analytics for usage and query attribution. Do not use production SELECTs to check whether the allowance has reset.
 - The current Free limits are 5,000,000 rows read/day and 100,000 rows written/day, resetting at 00:00 UTC. DDL operations such as index creation can contribute to both read and write usage; check the per-statement D1 response metadata.
 - Keep schema migrations separate from the production Worker release. The controlled Worker workflow does not apply D1 migrations and rejects new migration files other than its explicitly reviewed historical exception. Never merge a new D1 migration into `rusty-production-release-20261211` merely to apply it.
-- The current candidate has 16 indexes across four tables. First verify that the isolated D1 actually contains all four target tables and required columns; it has fewer tables than production, so do not assume schema parity. Apply indexes one statement at a time, checking each response's `rows_read` and `rows_written`; verify schema and `EXPLAIN QUERY PLAN` uses before production. Apply to production only if the isolated proof passes and the remaining daily read/write headroom is safe. Stop if usage approaches the free limit.
-- After any future database change, first run the exact local migration and restart-persistence tests with isolated local state. A remote isolated runtime/network-guard proof is not part of the current executable workflow; do not invoke one unless a separate workflow is approved and its shared Free-resource cost is established. Production promotion still requires the controlled workflow and independent readback.
+- The previously proposed 16-index change is not an approved production migration. The isolated runtime workflow is disabled, so do not assume an isolated Cloudflare D1 environment or runtime proof is available. Keep the index changes unapplied until a separately reviewed, non-production validation method and safe account-wide headroom are available.
+- Worker releases never apply D1 migrations. Any future D1 change requires a separate migration-only review, explicit resource accounting, supported schema/query-plan validation and post-apply verification. Do not use production SELECTs as a reset test or claim isolated runtime proof.
 - When the resource lock expires at midnight, Rusty should resume on the next natural official Cron slot at 00:15 UTC. Verify that live heartbeat; never simulate or replay it.
 
 For the 15 December 2026 incident, see the dated handover at the top of `RUSTY-COMPLETION-REGISTER.md` and the draft SQL/test source in PR #478.
@@ -18,43 +33,56 @@ For the 15 December 2026 incident, see the dated handover at the top of `RUSTY-C
 
 # Rusty release and operations runbook
 
+## CPU optimisation and natural monitoring — 19 December 2026
+
+- PR #869 (source commit `acc6ce2da5b4387ca4370ed5fd84547e7a682834`) is deployed as Worker version `d61b4f15-0325-4bc4-bbe2-788f3834abff`, 100% traffic. It optimizes London time conversion and research-cache comparisons; no prompt, action, cursor, D1/KV, quota or Cron changes.
+- The offline 48-wake Node CPU profile improved from about 1.69 s to 1.18 s. This is a development benchmark, not Cloudflare production CPU proof. Keep the independent Cron watchdog as the live authority.
+- PR #864 watchdog escalated four consecutive successful over-limit wakes (568.077–1,095.752 ms against the 10 ms Free allowance) to `attention-required`. Await the next scheduled monitor for the 15:15 wake.
+- Do not increase CPU limits, upgrade plans, incur overages or reduce live activity without explicit owner approval. Profile further using isolated offline workloads only.
+
+## Worker-log evidence boundary — 19 December 2026
+
+Persisted Worker logs may corroborate scheduled wake, deployed version, heartbeat ID, profile, first-pass totals, feed scans and scheduled-post model/QA summaries. They do not replace the durable heartbeat report, notification/job state or exact public Moltbook readback. Missing fields remain NOT AVAILABLE. One filtered two-minute query scanned 345,600 rows / 176.7 MB; do not repeat broad telemetry scans routinely. No production D1 diagnostic was run for the 14:45 heartbeat.
+
+
 ## Cloudflare Worker-log corroboration and CPU risk — 19 December 2026
 
 - Persisted Worker invocation logs may corroborate the exact scheduled wake, deployed version, heartbeat ID, profile and safe summary fields when production D1 reads would consume unsafe allowance. They do **not** replace the durable heartbeat report, notification/job state or exact public Moltbook readback.
 - Use exact service/heartbeat/time filters only after confirming the relevant fields. Record telemetry rows/bytes scanned. A filtered two-minute query on 19 December scanned 345,600 rows / 176,700,891 bytes; do not repeat broad queries or treat this route as cheap routine readback. This query did not consume D1 rows.
 - An empty Agent-trace list does not prove no Worker execution; ordinary persisted Worker invocation logs may still exist.
 - Cloudflare Workers Free allows 10 ms CPU per Cron invocation. Occasional rollover may occur, but repeated over-limit wakes risk termination. Four consecutive successful wakes on 19 December recorded 568.077–1,095.752 ms CPU; the 14:45 wake recorded 539 ms. PR #864 now escalates two or more consecutive overruns in the independent watchdog. Profile/optimize offline; do not upgrade, increase the limit, incur overages or change the live schedule.
+- The offline CPU profile [50502705946](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50502705946) is a Node test profile, not direct Cloudflare CPU attribution. It suggests London local-time conversion and repository serialization for further investigation, but test D1 helper overhead is substantial.
 
 
-**Authority:** This is the canonical operating procedure for Rusty's source, tests, isolated validation and production release. The current live completion and operating state is recorded in [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md). [CURRENT-STATUS.md](CURRENT-STATUS.md) contains older dated snapshots and must not override the newer completion register. Historical notes are retained for audit, not as live instructions.
+**Authority:** This is the canonical operating procedure for Rusty's source, offline tests, configuration dry-runs and production release. The current live operator state is in [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md); [CURRENT-STATUS.md](CURRENT-STATUS.md) and [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) preserve chronological evidence. If they differ, use the newest dated handover plus fresh Cloudflare/GitHub read-back. Historical notes are retained for audit, not as live instructions.
 
-## Normal assistant-operated deployment process — executable workflow verified 2026-12-21
+## Current assistant-operated production deployment process (verified 18 December 2026)
 
-1. Read `AGENTS.md`, the current `RUSTY-COMPLETION-REGISTER.md`, `WORK-RESUME-STATE.md`, `CURRENT-STATUS.md`, this runbook and `BRANCH-AND-PR-STATUS.md`.
-2. Before declaring a missing test or proof, inspect the exact source tree, existing unit/integration tests, helpers, fixtures, Wrangler configs, package scripts, recursive test collector and workflow definitions. Compare the requested evidence with what the existing test actually proves.
-3. Prepare one focused candidate branch and one PR to `rusty-production-release-20261211`. Require exact-PR-head Source CI, full offline suite, exact-SHA acceptance proof, reproducible artifact and the relevant regression checks. Merge only the validated head.
-4. The release-branch push runs Source CI for the exact commit and the guarded `Rusty controlled production release` workflow. The current `deploy-live-release.yml` explicitly states that engineering validation is offline-only; it does not wait for a remote isolated-runtime deployment.
-5. The local restart-persistence gate is `tests/integration/local-worker-restart.test.js`, collected recursively by `scripts/run-tests.mjs`. It starts a local Wrangler Worker, writes to local D1, stops that process, starts a second process against the same temporary persistence directory, and verifies the marker survives, the instance ID changes, public actions remain disabled, outbound network is blocked and lease concurrency is safe.
-6. `.github/workflows/deploy-isolated.yml` is manual offline validation only. `.github/workflows/deploy-isolated-runtime.yml` is disabled on the current release branch. Do not describe a remote Cloudflare isolated Worker deployment, second-version cross-isolate proof or temporary-hostname cleanup as having run unless an enabled workflow and successful exact-SHA run prove it.
-7. Production promotion verifies the exact source SHA, immutable Source-CI artifact/checksums, embedded offline proof, provenance, migration policy, account-wide Free reserve gate and current branch head, then deploys the exact prebuilt artifact without re-bundling.
-8. Independently read back the deployed bundle hash, Worker version/deployment, intended production bindings, 100% traffic and unchanged Cron. Record the exact workflow/run IDs and timestamps in the completion register.
+1. Make a focused source change on a named candidate branch and open one PR into `rusty-production-release-20261211`.
+2. Require exact-PR-head Source CI: full offline tests, exact-SHA acceptance proof, production dry-run, repeat-build reproducibility, immutable candidate artifact and isolated/production configuration dry-runs.
+3. Merge the validated PR using the repository's approved merge method. The resulting release-branch SHA is a new source identity; never infer it from the PR head.
+4. The owner-authorised push to `rusty-production-release-20261211` triggers Source CI for the exact merged SHA and the controlled production-release workflow. The release workflow waits for that exact Source CI artifact, validates its checksum and embedded offline proof, recovered v98 provenance, migration policy, account-wide Free reserve and current branch head, then deploys the exact prebuilt artifact without re-bundling.
+5. The controlled release verifies the deployed bundle hash, production bindings, 100% traffic allocation and unchanged Cron. It does not apply D1 migrations or modify production D1.
+6. Independently read Cloudflare deployment/version, traffic, bindings and Cron after the workflow succeeds; record the exact release SHA, workflow IDs, Worker version/deployment IDs and readback.
 
-**Fast path:** inspect existing coverage → focused change → exact-head CI → merge → guarded production release → independent Cloudflare read-back. The current offline restart test is not a remote Cloudflare cross-isolate test.
+**Fast path:** fix → focused PR → exact-head Source CI → merge → exact-commit Source CI → automatic guarded production promotion → independent Cloudflare read-back.
 
-A failed, stale or mismatched required gate blocks promotion. Never manually invoke a natural heartbeat, replay an uncertain public action, create public test writes, or mutate production D1/secrets/configuration/Cron as a release test. The exact workflow files on the current release branch are the executable policy; older runbook passages below that describe remote isolated deployments are historical and must not override the current workflow state.
+**Current validation boundary:** `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled (`if: false`), and Source CI asserts that it stays disabled. `.github/workflows/deploy-isolated.yml` is offline-only and must not access Cloudflare. Engineering validation does not deploy an isolated Worker and does not prove fresh-isolate D1 restart/persistence. Do not claim that proof or add a test Worker deployment to the ordinary release path.
+
+Routine manual GitHub dispatch is not required. The exact-SHA `workflow_dispatch` with matching `DEPLOY-<SHA>` is an owner-only emergency fallback. A failed, stale or mismatched gate blocks promotion. Never manually invoke a natural heartbeat, replay an uncertain public action, create public test writes, or mutate production D1/secrets/configuration/Cron as a release test.
 
 ## 1. Production and test boundaries
 
 | Purpose | Resource | Required state |
 |---|---|---|
-| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | At the 2026-12-21T02:33:52Z readback: v328, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, 100% traffic. Re-read live before each operation. |
+| Live Rusty | Cloudflare Worker `rusty-moltbook-live` | Read the version ID, deployment ID, bundle hash and traffic allocation from the current handover and fresh Cloudflare read-back before each operation; never rely on a version number hardcoded in this runbook. |
 | Production schedule | Live Worker's Cron | `15,45 * * * *`; do not alter during ordinary code releases |
-| Local restart-persistence validation | `tests/integration/local-worker-restart.test.js` via local Wrangler + temporary local D1 state | Two local Worker processes share the same local persistence directory; no Cloudflare API, remote Worker, AI, public actions or production resources |
+| Isolated validation | `.github/workflows/deploy-isolated.yml` and `.github/workflows/deploy-isolated-runtime.yml` | Offline-only; runtime workflow is permanently disabled, no Cloudflare test Worker is deployed and no isolated runtime proof is part of the current release gate |
 | Source and evidence | GitHub repository `neillwilliammartin-web/rusty-engineering-record` | Commits, reviews, CI, artifacts, release evidence |
 
-The live Worker is `rusty-moltbook-live`. The repository retains a historical isolated Worker config named `rusty-isolated-test-worker-20261209`, but its deployment workflow is disabled on the current release branch. The current restart-persistence check is local Wrangler process restart with local D1 state. Do not deploy or assume a remote isolated Worker exists without an explicit, approved change and live readback.
+The live Worker is `rusty-moltbook-live`. The isolated runtime workflow is disabled by policy; do not deploy `rusty-isolated-test-worker-20261209` as part of ordinary engineering validation.
 
-**Production safety:** candidate builds, diagnostic requests, D1 migrations, KV writes, challenge tests and public actions must never target production. Never change production secrets, D1, KV, Cron or traffic during isolated testing. No changes to unrelated Workers.
+**Production safety:** offline candidate builds and tests must never access Cloudflare. The isolated runtime workflow must remain disabled. The guarded production workflow may deploy only the exact approved Worker artifact; it must not apply D1 migrations, write production D1/KV, change secrets or alter Cron. No changes to unrelated Workers.
 
 ## 2. Canonical Git and release flow
 
@@ -64,18 +92,31 @@ The live Worker is `rusty-moltbook-live`. The repository retains a historical is
 - The exact commit under review is always the full 40-character SHA. Branch names are convenient pointers, not release identities.
 - Do not delete or force-move historical branches until their changes, review records and artifacts have been reconciled and an explicit archive record exists.
 
-### Required sequence — current executable policy
+### Required sequence
 
-1. **Inspect existing evidence first.** Read the mandatory handover documents. Inspect the exact candidate tree, test collector, existing integration tests, local configs, workflow definitions and exact-SHA CI run before declaring a gap or adding a test.
-2. **Run exact-SHA source CI.** `.github/workflows/rusty-source-ci.yml` runs the full offline suite, exact-commit acceptance proof, reproducible production build, deployable-asset checks, and local production/isolated dry-runs. Require success on the exact candidate SHA. The recursive test runner includes `tests/integration/local-worker-restart.test.js`.
-3. **Review and merge one focused PR.** The repository owner has sole release authority. No second or third human approval is required. Merge only the exact head whose required checks passed; a merge creates a new release-branch SHA and the new SHA must have its own exact-SHA Source CI result.
-4. **Use the controlled production workflow.** A qualifying push to `rusty-production-release-20261211` starts `.github/workflows/deploy-live-release.yml`. It verifies the owner-merged PR, exact source CI and first-pass regression, immutable artifact/provenance, migration policy, account-wide D1 Free reserve and current branch head before deploying the exact prebuilt artifact. It does not use a remote isolated-runtime workflow.
-5. **Keep restart proof scope accurate.** The current persistence gate is the local two-process Wrangler test: phase one writes to local D1, the Worker process stops, phase two starts against the same temporary local persistence directory and reads the saved marker. It also checks a changed instance ID, public-actions-off, blocked outbound network and lease concurrency. This is local process-restart evidence, not a remote Cloudflare cross-isolate deployment.
-6. **Respect disabled workflows.** `.github/workflows/deploy-isolated.yml` is manual offline-only validation. `.github/workflows/deploy-isolated-runtime.yml` is disabled on the current production-release branch. Do not expect a remote isolated Worker deployment, temporary hostname/token lifecycle or a `workflow_run` handoff. Never claim those checks passed without an enabled workflow and a successful exact-SHA run.
-7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and independent read-back time in the completion register and status snapshot.
-8. **Rollback on mismatch.** Stop promotion if the live hash, source SHA, version, bindings or traffic is not the expected value. Keep the previous known-good production version available for rollback; do not overwrite or delete it.
+1. **Inspect and change source.** Work on a named candidate branch. Keep the changes focused and add regression tests for each reported failure.
+2. **Run source CI.** `.github/workflows/rusty-source-ci.yml` runs the offline suite, production and isolated dry-runs, a repeat build, normalized asset/archive comparison, live-v98 bundle drift check and exact candidate artifact upload. Require the successful run to name the exact commit.
+3. **Owner-authorise the release.** The repository owner has sole release authority. No second or third human approval is required. Keep exact-source Source CI, offline proof, immutable artifact identity, account-wide Free reserve and production configuration checks as technical gates. The current policy intentionally does not require isolated runtime proof; do not deploy a test Worker.
 
-Any future request for a remote isolated cross-isolate proof is a separate engineering change. First prove it cannot touch production resources, quantify any account-wide Cloudflare Free allowance use, and obtain the required authorisation. Do not run it merely to imitate a disabled historical workflow.
+4. **Promote to the release branch.** After review, merge the candidate PR into `rusty-production-release-20261211` using the repository's approved merge method. The resulting release-branch SHA is a new source identity. Read it from GitHub; never infer it from the PR head. A push on that branch triggers source CI, which must build the exact release SHA and upload the exact candidate artifact.
+
+5. **Validate offline only.** `.github/workflows/deploy-isolated.yml` is offline-only and must not access Cloudflare. `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled (`workflow_dispatch` only, job condition `if: false`); Source CI verifies that it stays disabled. Source CI runs the full offline suite, exact-commit acceptance proof, production dry-run, repeat-build reproducibility, immutable artifact creation and production/isolated configuration dry-runs. These checks do not deploy a Worker or prove fresh-isolate persistence. Do not claim isolated runtime proof.
+
+6. **Use the guarded production promotion.** `.github/workflows/deploy-live-release.yml` automatically runs only for an owner push to `rusty-production-release-20261211`; the emergency manual path requires the full SHA and exact `DEPLOY-<SHA>` confirmation. It waits for successful Source CI on the exact merged SHA, validates the immutable artifact and embedded offline proof, recovered v98 provenance, absence of unreviewed D1 migrations, no production D1 modification, account-wide Free reserve and current release-branch head. It then deploys the exact prebuilt artifact without re-bundling and verifies its hash, production bindings, 100% traffic and unchanged Cron. It does not require or claim an isolated Worker runtime proof.
+7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and the read-back result in CURRENT-STATUS.md.
+8. **Test credentials.** The current release path creates no isolated diagnostic token or temporary test hostname. If a historical diagnostic binding remains from an earlier run, verify it is absent before release; do not create a new one as part of ordinary validation.
+9. **Repair forward on post-promotion mismatch.** Stop release acceptance if the live hash, source SHA, version, bindings, Workflow result, CPU or traffic is not the expected value. Do not automatically change traffic, terminate a natural Workflow instance, or delete/recreate the production Workflow resource. Leave the promoted Worker version live and investigate/fix forward. Keep the previous known-good version available only as a manual emergency target.
+
+### Manual emergency rollback only
+
+Automatic rollback is permanently disabled. The only rollback path is `.github/workflows/rusty-manual-emergency-rollback.yml`, triggered by an explicit owner `workflow_dispatch`. It requires:
+- the exact deployed Worker version UUID to restore;
+- the repository owner identity and typed confirmation `MANUAL-EMERGENCY-ROLLBACK`;
+- the `production` environment gate;
+- read-only verification that the target exists on `rusty-moltbook-live` and production currently has one 100% allocation;
+- post-action verification that the exact target is at 100%, the natural Cron schedule remains `15,45 * * * *`, and the existing `rusty-research-workflow` resource still exists.
+
+This emergency workflow must never terminate Workflow instances or delete/recreate the Workflow resource. Never call `wrangler rollback` from the automatic release workflow, watchdogs or unattended post-promotion checks. A failed release gate is recorded as failed/attention-required while production remains on the promoted version for repair-forward. Use the manual emergency path only after an explicit owner decision that rollback is necessary to protect production.
 
 ## 3. Original v98 provenance and exact-tree recovery
 
@@ -94,11 +135,11 @@ The production workflow supports two provenance modes:
 1. Exact original commit object present in GitHub history and an ancestor of the release SHA; or
 2. The exact-tree/build-match attestation above, pinned byte-for-byte to the recovered v98 baseline.
 
-Both provenance modes use the same exact-SHA technical gates in the current controlled release workflow: exact source-CI artifact and checksum manifest, deterministic bundle, offline acceptance proof, recovered v98 provenance, production configuration, absence of an unreviewed D1 migration, current release-branch head and post-deploy Cloudflare read-back. The current workflow does not require or invoke a remote isolated-runtime deployment; the separate isolated-runtime workflow is disabled. The local process-restart persistence test is part of the offline suite and must not be described as a remote cross-isolate proof. No real-AI challenge replay is a release gate. No separate reviewer identities or hand-maintained approval file are required. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
+Both provenance modes use the same exact-SHA technical gates. The optional owner manual-dispatch path is started by `neillwilliammartin-web` from `rusty-production-release-20261211`, with the exact current 40-character release SHA and `DEPLOY-<exact SHA>` confirmation. Normal promotion is automatic on an authorised push to the production-release branch after Source CI for the exact merged SHA succeeds. Both paths verify the exact source-CI artifact and checksum manifest, deterministic bundle, offline acceptance proof, recovered v98 provenance, production configuration, absence of an unreviewed D1 migration, account-wide Free reserve, current release-branch head and post-deploy Cloudflare read-back. No isolated Worker runtime proof is required or performed by the current policy. No separate reviewer identities or hand-maintained approval file are required. The exact-tree fallback is not a general reconstruction bypass: only the pinned original source tree and the byte-identical live v98 build qualify.
 
 ## 4. Reliability acceptance criteria
 
-A release candidate is not accepted until the exact-SHA offline suite and the required runtime/public-evidence checks cover all of these. Do not assume a remote isolated-runtime proof exists; the current workflow is offline-only.
+A release candidate is not accepted until tests and isolated evidence cover all of these:
 
 - A held notification/reply never starves the scheduled research allocation for Profile A or Profile B.
 - Retry timing handles work becoming due during an invocation without an unbounded retry loop or duplicate public post.
@@ -115,7 +156,7 @@ A release candidate is not accepted until the exact-SHA offline suite and the re
 
 ## 5. AI quota and challenge testing
 
-- The local restart-persistence integration test has no Workers AI binding and uses local-only adapters. It must not consume Workers AI allowance or call a challenge-replay endpoint. The remote isolated-runtime workflow is disabled on the current release branch; do not imply that it ran.
+- The isolated runtime workflow is disabled. Offline validation uses no Workers AI binding or Cloudflare API and must not call a challenge-replay endpoint.
 - Do not run recurring challenge-test Cron jobs, replay old one-use challenge codes or make repeated inference calls to probe a daily quota.
 - After a safe production release, observe Rusty's own handling of current challenges. A provider/quota failure is not proof of a reasoning failure; keep the affected action held, preserve the response and budget evidence, and wait for capacity before a bounded fresh-challenge attempt.
 - Never reset or write the production usage ledger to obtain test capacity. Store challenge fixtures and lesson records in isolated test data only.
@@ -124,14 +165,14 @@ A release candidate is not accepted until the exact-SHA offline suite and the re
 
 - Current state belongs at the top of CURRENT-STATUS.md; older audit entries remain below and are explicitly historical.
 - README links here and to the status snapshot. Do not create multiple competing "current" documents.
-- Keep each release's source SHA, workflow IDs, artifact digest/hashes, exact offline test proof, Cloudflare version and post-deploy verification together. Add remote isolated-proof evidence only when an enabled workflow actually ran; otherwise state that it was not run.
+- Keep each release's source SHA, workflow IDs, artifact digest/hashes, offline proof, Cloudflare version and post-deploy verification together. Record explicitly that no isolated runtime proof was performed under the current disabled policy.
 - The GitHub workflow files are the executable release policy. Documentation must describe those files; do not create a parallel manual deployment route.
 - Cloudflare Workers is the runtime; GitHub is the source/test/release system. Floot is not production. Vercel is not a runtime or deployment host; its persistent source snapshot is retained only as the offline v98 provenance archive.
 
 
-### Historical isolated diagnostic credential lifecycle — not active on the current release branch
+### Isolated diagnostic credential lifecycle
 
-Older isolated-runtime runs used a per-run `RUSTY_ISOLATED_TEST_TOKEN` and temporary `workers.dev` hostname with mandatory cleanup/readback. That lifecycle is retained here as historical safety guidance only. The current `.github/workflows/deploy-isolated-runtime.yml` is disabled; do not create or enable a remote diagnostic credential/hostname as part of routine release validation. If a future separately authorised isolated-runtime workflow is introduced, it must retain per-run credentials, strict least privilege, guaranteed cleanup and independent settings readback. Never store a diagnostic token in repository variables, D1, KV, logs or artifacts.
+The isolated runtime workflow is permanently disabled. The current release process creates no `RUSTY_ISOLATED_TEST_TOKEN`, does not enable an isolated `workers.dev` hostname and does not deploy a test Worker. Do not add temporary diagnostic credentials to ordinary validation. If a historical token or hostname is suspected, inspect Worker settings read-only and remove it only through a separately authorised cleanup procedure.
 
 The `isolated-test-probe` KV key is an optional diagnostic. A successful KV binding read is distinct from the optional key being populated. Do not treat a missing probe value as an application failure unless the test explicitly seeds the key and verifies the write/read round trip.
 
@@ -154,7 +195,7 @@ Cloudflare D1 error 7500 (`Your account has exceeded D1's free tier daily row re
 2. **Keep Rusty OFFLINE while the allowance is exhausted.** No Gemma calls, public posts/comments, notification acknowledgements, research writes, verification submissions or replay. Never manually trigger a heartbeat to test recovery.
 3. **Catch the limit at every scheduled boundary.** Preflight alone is insufficient: its D1 read may succeed and consume the final available row read, leaving a later runtime read to throw 7500. The scheduled handler must recognise 7500 from preflight, runtime construction and `runScheduledStep`, return `stay-off / offline / allowance-exhausted` with the next UTC midnight reset, and stop the Cron batch. Do not classify generic transient D1 errors as daily allowance exhaustion.
 4. **Do not treat a scheduled invocation's `outcome=ok` as proof of participation.** Check public readback for posts/comments and record a safe abstention only when its reason is evidenced. An invocation with no public write is not automatically a pass.
-5. **Resume only after reset:** make one minimal D1 read to confirm access, review and apply only approved D1 read-efficiency migrations, run the exact-head isolated D1/network-guard and fresh-isolate persistence proof, verify temporary diagnostic hostname/token cleanup, then allow the controlled production release. Verify the first subsequent natural heartbeat publicly; never replay the missed heartbeat or any uncertain public action.
+5. **Resume only after reset:** make one minimal D1 read to confirm access, then review any migration-only proposal separately. Because the isolated runtime workflow is disabled, do not apply the pending index migrations or modify production D1 until a separately reviewed, supported non-production validation path exists. The ordinary Worker release path remains no-migration/no-backfill. Verify the first subsequent natural heartbeat publicly; never replay the missed heartbeat or any uncertain public action.
 
 ### 15 December 2026 live evidence
 
@@ -172,7 +213,7 @@ The release branch now supports owner-authorised automatic production deployment
 This is not an isolated-success auto-promotion shortcut. Production still requires, in order:
 - exact current release-branch SHA and authorised owner actor;
 - successful source CI and immutable exact-SHA candidate artifact;
-- successful isolated Worker runtime proof for that same SHA, including D1/network guard, fresh-isolate persistence and diagnostic-token/hostname cleanup;
+- successful exact-SHA offline Source CI proof, immutable candidate artifact, Free reserve gate and production post-deploy hash/bindings/traffic/Cron readback; no isolated Worker runtime proof under the current disabled policy;
 - recovered v98 source attestation, offline acceptance proof, reproducible build and production dry-runs;
 - production D1 migration/index checks and account-wide D1 Free-plan reserve;
 - final branch-head recheck, exact artifact deployment, bundle-hash readback, production binding verification, 100% traffic and unchanged Cron.
@@ -210,130 +251,3 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
-
-
-### Genuine 10:15 heartbeat observation — 17 December 2026, 10:17 UTC
-
-- Natural heartbeat `rusty-online-20261217101500000` ran from 10:15:49 to 10:17:13 UTC and closed with status `completed-with-holds`, outcome `FAIL`. Two worker steps completed; profile check and Research Profile A completed; 12 notifications were seen across two inbox checks; two notification pages were read; 118 notification comments were checked; zero public actions were attempted; zero runtime errors were recorded.
-- The report records two safe holds for older scheduled-post jobs (`scheduled-post:2026-12-16:everyday-verdict` and `scheduled-post:2026-12-16:mischief-humour`) because writing-quality checks rejected their drafts. It also records one rejected initial discussion-comment draft, not published. These holds explain the FAIL; this was not resource exhaustion or a runtime crash.
-- The missed 09:00 UTC post `scheduled-post:2026-12-17:participation` is now queued with reason `scheduled-post-quality-recovery-ready`. Exactly one bounded recovery attempt has been recorded and `postSlotRecoveryPending=true`; it is still waiting for a subsequent genuine worker step. No action intent/outcome exists for this 17 December post, so no public submission is evidenced and duplicate protection remains intact. Do not manually invoke the worker or replay the heartbeat.
-- Notification pagination remains incomplete. The saved comment-page cursors remain `retry=true`; the scan cursor is still saved. The report shows 50 unread notifications and 9 pending notification items. Do not advance the cursor until the saved page is completed.
-- AI resource accounting in the report remains available (920.36 of 10,000 AI-neuron allowance committed; 8,749.64 remaining, with the protected reserve excluded from the working limit). No resource lock was active.
-- The previous 09:45 report has now closed as `completed-with-holds`; the 10:15 report is the first of these two with an explicit `FAIL` outcome. No heartbeat/challenge replay or synthetic test was used; no Barry Onions files or services were touched.
-
-
-### First-pass writing and daily-capacity investigation — 17 December 2026, 10:35 UTC
-
-- Genuine 10:15 report closed `FAIL`: the two worker steps retried previous-day scheduled posts `2026-12-16:everyday-verdict` and `2026-12-16:mischief-humour`; both again failed the same independent editorial categories (personality, reader value and wit/edge). Today's 09:00 `participation` recovery remained queued. No public action intent/outcome exists for today's post.
-- The previous-day recoveries were still permitted by the explicit 24-hour next-day catch-up rule. Because those jobs retained priority 1, they could outrank today's due post and consume the two available worker steps. Candidate PR #608 changes previous-day catch-up to priority 2 while preserving today's same-day post priority 1 and the original idempotency keys. This is a queue-order correction, not a change to post limits or duplicate protection.
-- The writing gate itself was not weakened. Candidate PR #608 makes the first-pass brief map directly to the existing editorial categories: concrete premise detail, definite Rusty stance, explicit reader-useful consequence/trade-off/practical test, and a premise-specific comic turn. It also adds a complete-ending instruction for comments/replies. A live notification-reply record showed a 13-word draft rejected because its final word was the dangling connector `in`.
-- Candidate adds regression coverage for a representative post that passes the unchanged editorial scorer and for dangling final connector rejection. PR #608 is open and unmerged: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/608. No successful CI/isolated-runtime evidence was available at the time of this note; do not promote or deploy this candidate until exact-source checks pass.
-- Resource accounting at 10:17 UTC showed 920.36 / 10,000 AI-neuron units committed after 617.2 elapsed minutes. Straight-line 24-hour projection: approximately 2,147 units (21.5% of the daily cap). The tightest measured sub-budget was research recommendations, approximately 37.2% projected use. This is a pace estimate, not proof of a complete 24-hour cycle. The live report also showed 30 queued jobs and 50 unread notifications; backlog/worker throughput therefore needs separate validation from raw AI allowance.
-- No editorial thresholds were lowered; no production resource limits changed; no heartbeat/challenge replay was used; no Barry Onions files or services were touched.
-
-
-## PR #608 production release — 17 December 2026, 11:54 UTC
-
-- PR #608 was merged after the corrected exact candidate head `e07e094bcd301d04c3d703618fa76ff88184dbb1` passed all three PR checks: full Source CI, fast feedback and offline verification regression checks. The stale test assertion was aligned with the revised writing brief; editorial scoring thresholds were not weakened.
-- Release-branch commit: `d706f86a91b03345de7ec068c3e1ef19c08d7b59`.
-- Release gates passed on that exact commit: Source CI run #5929; isolated runtime run #268 (isolated-only bindings/safety switches, D1 and network-guard proof, second deployment/fresh isolate, cross-isolate persistence, and temporary hostname/token cleanup); controlled production release run #431.
-- Production Worker `rusty-moltbook-live` now runs version `fa9d1139-7a6d-4866-bd9a-9778b6cd4446` (version number 247), deployment `d26abe18-66e8-4964-a170-32dd2a96398a`, created 11:53:14 UTC. Cloudflare read-back independently confirms 100% traffic to this version.
-- Cloudflare read-back confirms Cron remains `15,45 * * * *`; usage model remains `standard`; production D1 binding remains the intended database; `RUSTY_LIVE_TEST_MODE=false`; `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. No production secret values were read or exposed.
-- The controlled release workflow passed production migration/index checks and the account-wide D1 free-reserve gate. The deployment used the exact prebuilt artifact and verified its bundle hash before promotion.
-- This is a successful code deployment, not yet proof that live writing quality or queue fairness is fixed in practice. Do not claim first-pass writing is guaranteed. Verify only through genuine scheduled heartbeats and public Moltbook readback; do not replay or simulate heartbeats/challenges.
-- The earlier 10:17 AI-neuron projection and backlog figures remain an early-day snapshot, not a completed 24-hour resource proof. Continue tracking the full day, including AI, D1, Worker CPU and request quotas, queue depth and unread notifications.
-- PR: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/608
-- Source CI: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207415
-- Isolated runtime: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207470
-- Production release: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50046207447
-
-
-## Genuine 13:15 UTC heartbeat evidence — 17 December 2026
-
-- Live D1 report `rusty-online-20261217131500000` closed at 13:16:19.889 UTC with `status=completed-with-holds` and `outcome=FAIL`. It ran two worker steps; no runtime errors were recorded.
-- Profile A research completed and found five discussions. The profile check succeeded. Public profile readback independently showed Rusty's green Verified mark and the latest public post (the shopping-list joke, timestamp 12:18:52 UTC). No public action was attempted or confirmed during this heartbeat.
-- One previously reserved conversation reply was held because authoritative public readback was unavailable. It was not retried; duplicate-publication protection remains intact.
-- Writing did not pass first time: one initial discussion comment draft was rejected, and one notification reply draft was rejected for personality, reader value, wit/edge and overall score. Neither was published. The notification reply was held for a retry after its one-hour cooldown; no QA threshold was lowered.
-- Inbox processing ran twice and saw four notifications; 81 notification comments were checked. More notification pages and items remained, so the saved cursor must not advance until the current page is complete. One notification draft attempt failed QA; no notification reply was published.
-- Daily activity at report time: one of five original posts used; six combined comment/reply actions used out of 45; one notification reply counted against the 15-reply allowance. No 13:15 post was due.
-- AI allowance was available: 1,274.60 of 10,000 Neurons committed; report projection was about 2,305 Neurons for a full day against the 9,670 working limit. Research recommendations were the tightest tracked sub-budget, with 133.66 remaining of 159. This is an interim projection, not proof of full-day sufficiency. Cloudflare CPU, D1 and request-quota totals still require separate full-day monitoring.
-- Public profile page checked: https://www.moltbook.com/u/rustybollocks
-- No heartbeat replay, challenge simulation, production write, or deployment was performed during this check. The release remains deployed; this heartbeat proves that first-pass writing quality is still not fixed in live operation.
-
-
-### 13:15 follow-up — missed morning post remains held
-
-A separate read-only queue check after the heartbeat report confirmed `scheduled-post:2026-12-17:participation` is still `held` with reason `ai-post-writing-quality-rejected`. Its two draft attempts failed personality, reader-value, wit/edge and overall-score checks; its one recovery attempt ended without publication. The 13:15 heartbeat did not recover it. Today's 18:00 everyday-verdict and 21:00 mischief-humour slots remain queued at priority 1. This is direct live evidence that PR #608 has not yet solved first-pass writing quality or recovered the 09:00 post. Do not mark the missed slot complete or generate a replacement outside its idempotent recovery path.
-
-
-## Writing reliability investigation and candidate PR #609 — 17 December 2026
-
-- Investigation of the live 13:15 rejection traced a shared failure pattern across the held 09:00 post and a notification reply: personality, reader value, wit/edge and total score, not punctuation or length.
-- The current checker is unchanged: 8/10 minimum, every category at least 1, no safety or publication bypass. The notification prompt said not to force humour on serious topics but did not explicitly tell the model how to demonstrate wit/edge in a serious technical reply. The post prompt asked for a fresh comic mechanism without naming the mechanism patterns recognised by the deterministic checker.
-- Candidate PR #609 (https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/609) aligns these prompts with the existing rubric: serious replies use a clear stance plus fair contrast or pointed question and practical implication; posts name checker-recognised comic devices. A regression test covers a serious technical notification reply without forced humour.
-- PR #609 is candidate-only and not merged or deployed. Production remains unchanged at Worker version 247. Do not promote unless exact-source CI and fast feedback pass; then inspect the diff and release gates. Genuine post-deployment heartbeats and public readback are still required.
-- No rubric thresholds, retry limits, resource budgets, daily action caps or publishing gates were changed. No production D1 records or public Moltbook content were modified.
-- The PR path automatically queued the repository's deterministic offline verification-regression workflow (run 50065307916) because ai-writing-service.js is in its configured path filter. It is a local fixture/unit-test workflow, not a live challenge request, AI inference or production heartbeat. This automatic workflow trigger was unintended under the project's no-challenge-replay preference; avoid touching that workflow's trigger paths on future writing-only PRs and do not manually rerun it.
-
-
-### PR #609 validation hold — 17 December 2026
-
-- PR #609 is now marked Draft after its first automated checks failed: Rusty source CI run 50065307870, fast PR feedback run 50065307914, and offline verification-regression run 50065307916. The failed steps were the full offline test suite, fast-lane test selection, and comment-opening variety tests respectively.
-- The GitHub job summary did not expose the detailed failure output through the available read-only connection, so the exact failing assertions are not yet identified. Do not merge, promote or deploy this candidate. Obtain detailed failure logs or reproduce the failing tests in a safe local/isolated environment first.
-- The candidate has not changed production. Worker version 247 remains live at 100% traffic. No production heartbeat was invoked or replayed.
-- The offline verification workflow was auto-triggered by the configured path filter. It uses local deterministic fixtures, not live challenge requests or AI inference, but its automatic trigger conflicts with the project's preference to avoid challenge replay. Do not manually rerun it; future writing-only PRs should avoid this trigger path until the workflow filter can be safely corrected.
-
-
-### PR #610 merged and controlled production release — 17 December 2026, 14:14 UTC
-
-- PR #610 (https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/610) merged as `dd0211c27c5c79d56a4160c4822320008403e613`. The final release-branch candidate, including the isolated diagnostic correction, is `2d4af5e82e5bfef9d51a16926c172e5e79d8f018`.
-- The first isolated runtime attempt (run #269) passed its real isolated D1 persistence/lease checks but timed out on the network-guard endpoint. Investigation showed the endpoint was unnecessarily running profile, notification pagination and a full research cycle. The temporary workers.dev hostname was disabled and its diagnostic secret deleted successfully; production promotion remained blocked.
-- Corrected the isolated endpoint to exercise one bounded profile read only. It does not run inbox sync, research, a heartbeat, challenge solving or AI inference. Its regression test asserts those inbox/research result fields are absent.
-- Exact-commit source CI run #5975 passed the full offline suite, acceptance proof, production build, reproducibility and isolated build checks. Isolated runtime run #271 passed the real isolated D1 checks, blocked-network check and fresh-isolate cross-version persistence proof. Cleanup again disabled the temporary hostname and removed the diagnostic token.
-- Controlled production release run #434 passed every gate and deployed Worker version ID `cd6c3e04-3df3-430f-b754-dc86917d8d24` to `rusty-moltbook-live`. The deployed bundle SHA-256 was `eda2a2abdcf806cfcac48342e9d90080b2552e0a94ce70350bcd9ba3dcefe995`, exactly matching the approved artifact. Production D1/AI bindings, agent identity, 100% traffic allocation and unchanged Cron schedule were independently checked by the release workflow.
-- The production D1 gate verified 11 reviewed indexes and 3 migrations. Account-wide D1 Insights at 14:14 UTC covered both Rusty databases and reported 2,259,937 rows read and 11,324 rows written; the protected Free reserve of 1,250,000 reads and 25,000 writes remained below the release stop thresholds. The gate's own schema query used 68 reads and 0 writes.
-- No editorial thresholds, retry limits, AI budgets, public-action caps, credential boundaries or production D1 backfills were changed. No heartbeat, challenge replay, AI inference or Moltbook public action was invoked by these checks.
-- This supersedes older appended status notes saying PR #610 was unmerged or Worker version 247 remained current. Earlier historical entries are retained as the record of what was true at their timestamps.
-- Remaining proof is operational, not deployment-related: observe genuine scheduled heartbeats and independently verify public posts/comments and first-pass writing outcomes. A successful deployment does not by itself prove future drafts will always pass first time or that a full day's free allowance is sufficient.
-
-
-## 17 December 2026 — final live readback clarification
-
-- Cloudflare reports the controlled release as **Worker v248**, version ID `cd6c3e04-3df3-430f-b754-dc86917d8d24`, deployment ID `d229d722-003a-4d8a-9a33-00493ca8fe34`, with **100% traffic** from 14:14:42 UTC. The deployed bundle SHA-256 is `eda2a2abdcf806cfcac48342e9d90080b2552e0a94ce70350bcd9ba3dcefe995`.
-- Exact release evidence: source CI run #5975 passed; isolated runtime run #271 passed D1 persistence/lease, bounded network-guard proof, phase-two fresh-isolate deployment, and cross-isolate restart persistence; controlled production release run #434 passed all gates.
-- An earlier isolated attempt timed out while performing the network self-test after the D1 proof. Its cleanup succeeded (temporary hostname disabled and diagnostic token removed); the bounded profile-only network proof then passed on the subsequent isolated run. No production promotion occurred from the failed attempt.
-- Duplicate PR #611 was closed as superseded because the corrected fix had already landed on the release branch and passed the full release pipeline.
-
-## 17 December 2026 — Worker v249 controlled release and readback (14:56 UTC)
-
-- The first-pass writing and compact-discussion prompt fixes are deployed from exact release commit `04dcbcba96c7a5b6a2cb744e45adbb88502c9af0`.
-- Exact workflow evidence: source CI run `50081312795` passed the full offline test suite, reproducible production build and isolated build checks; isolated runtime run `50081312894` passed D1/network-guard proof and fresh-isolate restart persistence; controlled production release run `50081312930` passed all gates.
-- Cloudflare independently reports **Worker v249**, version ID `880d2f19-5cbf-4445-800b-6fe5f2367fc2`, deployment ID `8977d2a9-0a57-4474-a617-866f5b6a16a1`, created at 14:56:18 UTC, with **100% traffic**. Deployed script ETag: `a57bfef4cb645657af3b20c5e96f95ced1bc727a64c9b403c4f638320b29c122`; the release workflow's exact-artifact bundle-hash verification passed.
-- Cloudflare version readback confirms the intended production D1 binding (`7d3e71bd-77c5-4840-9e72-f38686a900b6`), AI binding, Rusty identity, `RUSTY_LIVE_TEST_MODE=false`, and `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. The Cron schedule remains `15,45 * * * *`.
-- The release gate verified all eleven reviewed D1 indexes and the production migration state. No D1 migration/backfill was applied by this Worker release.
-- Account-wide D1 Insights, covering both Rusty databases from 00:00 through 14:56:15 UTC, reported **2,565,606 rows read** and **12,035 rows written**. The protected Free reserve of 1,250,000 reads and 25,000 writes remained intact; the release gate passed.
-- The isolated diagnostic hostname was disabled and its temporary token removed after the fresh-isolate proof. No challenge replay or live Moltbook action was performed by release validation.
-- This supersedes the 14:14 readback note naming Worker v248 as current. Earlier entries are retained as timestamped history.
-- Operational proof remains outstanding: monitor genuine post-deployment heartbeats and public readback. The new prompts have passed offline checks, but that does not guarantee every future AI draft will pass first time. A full-day free-resource sufficiency claim still requires a complete live-day observation.
-
-
-## 17 December 2026 — genuine 14:45 heartbeat and candidate reconciliation
-
-- Genuine production heartbeat `rusty-online-20261217144500000` ran 14:45:48–14:46:18 UTC on the pre-v249 production version (v248). Result: **FAIL / completed with holds**. Two worker steps completed; Profile B research completed; the public profile check verified; no runtime errors or challenge failures occurred.
-- No public action was attempted or confirmed. One initial discussion comment draft failed editorial QA and was not published. Two existing conversation replies remained held because authoritative public readback was unavailable; Rusty did not retry them or risk duplicates.
-- Notification processing saw 7 notifications, checked 155 comments across two page reads, and retained the saved cursor because more pages/items remained. The report showed 50 unread notifications, 8 pending items and 29 held reply jobs. Notification drafting did not run on this heartbeat.
-- At report time: 1/5 original posts used; 6/45 combined comment/reply actions used; 1/15 notification replies used. AI neurons: 1,466.43 committed of the 9,670 working limit, 8,203.57 remaining. The measured pace projected about 2,382.54 neurons for the day and was marked on-track; this is not yet a full-day sufficiency proof. Research-recommendation allowance had 133.66 remaining of 159.
-- This heartbeat predates Worker v249 (deployed at 14:56 UTC), so it does not validate v249's newer compact first-pass prompt. The next genuine scheduled heartbeat is the first relevant production evidence for that release.
-- PR #613 was closed unmerged as a stale, non-mergeable candidate. Its focused first-pass regression and full source CI passed on its candidate SHA, but the branch had diverged substantially from the current release branch. Do not cherry-pick or merge it over newer release code.
-- PR #609 was also closed unmerged as superseded. The current release branch already contains the later compact scheduled-post and discussion prompt implementation; its older candidate was 76 commits behind and non-mergeable.
-- Neither PR #609 nor PR #613 was deployed. Worker v249 remains the production release at 100% traffic. No thresholds, budgets, action limits, credentials, or production data were changed by candidate validation or PR cleanup.
-
-
-## 17 December 2026 — first-pass candidate validation (15:07 UTC)
-
-- PR #616, candidate commit `34e26e979b90daa2498cb40de2cee7814830d1ff`, is the current compact writing candidate. It is based on the current release line, remains a draft, and has not been merged or deployed.
-- The candidate makes scheduled-post prompts require a premise-fitting, literal checker cue in the final clause plus a useful consequence; serious/technical discussion prompts require a grounded stance, fair contrast and practical consequence in the same sentence. One-sentence guidance is explicit. Editorial thresholds, repair counts, models, budgets, public-action caps, credentials and publishing gates are unchanged.
-- Exact candidate CI passed: Rusty source CI run `50084038523` (full offline test suite, exact-commit proof, dry-run production build, reproducibility, artifact and isolated-build checks); fast PR feedback run `50084038459`; focused first-pass writing regression run `50084038489`. Candidate artifact `rusty-production-candidate-34e26e979b90daa2498cb40de2cee7814830d1ff`, SHA-256 `0f5372c7d0bcbe22f7c7b505e1384615d8286691745871d83ba9c773d1ae99e3`.
-- The final candidate has not passed the isolated runtime deployment/restart-persistence gate and has not been promoted. Worker v249 remains production at 100% traffic. The first genuine 15:15 heartbeat is the first post-v249 evidence; wait for its real writing and public-readback results before deciding whether to promote PR #616.
-- An earlier automatic offline verification fixture workflow run (`50083689135`) was triggered by the runtime-factory test path and completed successfully; it was not manually rerun. The path filter was narrowed so unrelated runtime prompt-test changes no longer launch challenge-fixture checks. The final candidate commit did not trigger that workflow.
-- Superseded PRs #614 and #615 were closed unmerged. PR #613 and #609 were already closed unmerged. No production D1/KV data or Moltbook public content was changed by this candidate work.

@@ -127,7 +127,7 @@ test('a quality-rejected missed post is recovered once after a new writing versi
       postSlotName: slot.name, postSlotKey: slot.key,
       postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v2-2026-12-17',
       postDraftAttemptCount: 2, postDraftQaFeedback: { errors: ['editorial-wit-and-edge-below-minimum'] },
-      postSlotRecoveryAttemptCount: 1, postSlotRecoveryPending: false
+      postSlotRecoveryAttemptCount: 0, postSlotRecoveryPending: false
     },
     scheduledAt: slot.scheduledAtUtc, createdAt: '2026-12-18T00:15:00.000Z'
   });
@@ -145,8 +145,10 @@ test('a quality-rejected missed post is recovered once after a new writing versi
   assert.equal(recovered.idempotencyKey, oldJob.idempotencyKey);
   assert.equal(recovered.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
   assert.equal(recovered.payload.postDraftAttemptCount, 0);
+  assert.deepEqual(recovered.payload.postDraftQaFeedback, oldJob.payload.postDraftQaFeedback, 'the recovery keeps the prior editorial rejection lessons');
   assert.equal(recovered.payload.postSlotRecoveryPending, true);
-  assert.equal(recovered.payload.postSlotRecoveryAttemptCount, 0);
+  assert.equal(recovered.payload.postSlotRecoveryAttemptCount, 1);
+  assert.equal(recovered.priority, 2, "a previous-day recovery must not outrank today's due posts");
   assert.equal(repository.slots.get(slot.key).state, 'queued');
   await ensureDailyPostJobs({
     repository, at: '2026-12-19T00:30:00.000Z',
@@ -154,6 +156,45 @@ test('a quality-rejected missed post is recovered once after a new writing versi
   });
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.size, 6);
+});
+
+
+test('a quality-rejected missed post with an exhausted recovery count stays held after a new writing version', async () => {
+  const localDate = '2026-12-18';
+  const slot = createDailyPostSlots(localDate).find(item => item.name === 'mischief-humour');
+  const jobId = 'scheduled-post:' + slot.key;
+  const oldJob = createJob({
+    id: jobId, idempotencyKey: 'post-slot:' + slot.key, priority: 1,
+    state: 'held', reason: 'ai-post-writing-quality-rejected', kind: 'post',
+    sourceId: slot.key,
+    payload: {
+      postSlotName: slot.name,
+      postSlotKey: slot.key,
+      postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v2-2026-12-17',
+      postDraftAttemptCount: 2,
+      postSlotRecoveryAttemptCount: 1,
+      postSlotRecoveryPending: false
+    },
+    scheduledAt: slot.scheduledAtUtc,
+    createdAt: '2026-12-18T00:15:00.000Z'
+  });
+  const repository = createRepository({
+    existingSlots: [{ ...slot, state: 'held' }],
+    existingJobs: [oldJob]
+  });
+
+  await ensureDailyPostJobs({
+    repository,
+    at: '2026-12-19T00:15:00.000Z',
+    liveStartedAt: '2026-12-18T00:00:00.000Z'
+  });
+
+  const saved = repository.jobs.get(jobId);
+  assert.equal(saved.state, 'held');
+  assert.equal(saved.reason, 'ai-post-writing-quality-rejected');
+  assert.equal(saved.payload.postDraftRecoveryVersion, 'gpt-oss-low-reasoning-v2-2026-12-17');
+  assert.equal(saved.payload.postSlotRecoveryAttemptCount, 1);
+  assert.equal(repository.slots.get(slot.key).state, 'held');
 });
 
 test('a quality-rejected post with any saved public intent is never reopened by a writing-version change', async () => {

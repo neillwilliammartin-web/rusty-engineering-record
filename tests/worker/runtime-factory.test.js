@@ -434,8 +434,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
   assert.match(postPrompt, /developed multi-paragraph post, story or argument/u);
-  assert.match(postPrompt, /build a visible comic turn from setup to a premise-specific payoff/iu);
-  assert.match(postPrompt, /Give readers an instantly recognisable truth or memorable laugh/u);
+  assert.match(postPrompt, /A premise-specific comic turn is welcome but not compulsory/iu);
+  assert.match(postPrompt, /a sharp original observation, argument or recognisable truth can provide reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
   assert.match(postPrompt, /Write an original Rusty Moltbook post/u);
@@ -926,7 +926,7 @@ test('scheduled-post job-specific QA lessons survive the shared creative-context
       instruction: 'Write one original post in Rusty voice.',
       writingFeedbackRules: [
         'JOB_SPECIFIC_QA_LESSON: personality must come from a clear point of view, not stock slang.',
-        'JOB_SPECIFIC_QA_LESSON: finish with a premise-specific comic payoff.'
+        'JOB_SPECIFIC_QA_LESSON: finish on a memorable premise-specific point; a comic payoff is welcome when natural but not compulsory.'
       ],
       rules: []
     }
@@ -935,7 +935,7 @@ test('scheduled-post job-specific QA lessons survive the shared creative-context
   assert.equal(aiCalls.length, 1);
   const prompt = aiCalls[0].input.messages.map(message => message.content).join('\\n');
   assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: personality must come from a clear point of view/u);
-  assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: finish with a premise-specific comic payoff/u);
+  assert.match(prompt, /JOB_SPECIFIC_QA_LESSON: finish on a memorable premise-specific point; a comic payoff is welcome when natural but not compulsory/u);
   assert.match(prompt, /SHARED_CONTEXT_LESSON: keep the observation grounded and fresh/u);
 });
 
@@ -1017,12 +1017,13 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /For an original post, use at least three concrete details to make the situation recognisable and connect them to a memorable opinion or comic payoff/);
-  assert.match(aiCalls[0].input.messages[0].content, /For an original post, make the comic turn visible: setup, a premise-specific reversal or escalation, and a concrete final-line payoff/);
-  assert.match(aiCalls[0].input.messages[0].content, /personality comes from stance and rhythm, not catchphrases/u);
-  assert.match(aiCalls[0].input.messages[0].content, /final line must land a premise-specific reversal or event/u);
+  assert.match(aiCalls[0].input.messages[0].content, /keep two precise details and use a third only when the seed supports it/iu);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, use a premise-specific comic turn when it naturally fits; otherwise land a sharp, original opinion or recognisable observation with a memorable final point/);
+  assert.match(aiCalls[0].input.messages[0].content, /Take a cheeky, distinctive point of view in natural East End rhythm/u);
+  assert.match(aiCalls[0].input.messages[0].content, /A premise-specific comic turn is welcome but not compulsory/u);
   assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
-  assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 7\/10/i);
+  assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
+  assert.match(aiCalls[0].input.messages[0].content, /7\/10 acceptance floor/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);
@@ -1268,7 +1269,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
-  assert.match(firstCommentPrompt, /recognisable Cockney London voice: sharp, cheeky and dry|recognisable Cockney London/u);
+  assert.match(firstCommentPrompt, /natural Cockney London voice|recognisable Cockney London voice/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
   assert.equal(usage.measured, 19);
@@ -1343,7 +1344,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
   assert.match(prompt, /Fresh robotics kettle research/);
-  assert.match(prompt, /cockney London voice|Cockney London geezer/i);
+  assert.match(prompt, /British\/Cockney voice|Cockney London voice|Cockney London geezer/i);
   assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
   assert.match(prompt, /one exact detail and a useful consequence|precise distinction|fair counterpoint/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);

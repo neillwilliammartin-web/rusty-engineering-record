@@ -30,7 +30,9 @@ function requiredBinding(value, name) {
 const NOTIFICATION_QUALITY_FEEDBACK_RULES = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
-  'repeated-opening': 'Choose a different opening from the recent drafts.',
+  'repeated-opening': 'Choose a different opening; avoid stock yes/no and agreement-first phrases.',
+  'repeated-comment-stance-pattern': 'Choose a fresh contribution angle rather than repeating the recent agreement/disagreement pattern.',
+  'repeated-comment-shape-pattern': 'Change the rhetorical shape instead of swapping synonyms in the same template.',
   'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
   'draft-length-out-of-range': 'Choose a complete response length proportionate to the subject; remove padding, not useful reasoning.',
   'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',

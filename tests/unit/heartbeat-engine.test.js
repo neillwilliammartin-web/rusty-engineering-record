@@ -1832,11 +1832,13 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('Choose post length and structure from the approved idea')));
-  assert.match(writingInput.writingBrief.instruction, /three concrete premise details/u);
+  assert.match(writingInput.writingBrief.instruction, /two precise premise details; use a third when the premise naturally supports it/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /20–60|8–19-word|one sentence/u);
   assert.match(writingInput.writingBrief.instruction, /confident stance sharpened by contrast/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /comic turn.*concrete final-line payoff/u);
+  assert.match(writingInput.writingBrief.instruction, /Use a premise-specific comic turn when the seed naturally supports one/u);
+  assert.match(writingInput.writingBrief.instruction, /sharp, original opinion or recognisable observation with a clear contrast and memorable final point/u);
+  assert.match(writingInput.writingBrief.instruction, /Do not hold a sound post solely because its premise does not support a punchline/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
@@ -1844,8 +1846,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Reach at least 7/10 while every category scores at least one; improve weak categories when useful, but do not pad or hold a sound contribution for polish alone.',
-    'For an original post, use at least three concrete details to make the situation recognisable and connect them to a memorable opinion or comic payoff; do not bolt on a lesson or generic question. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
-    'For an original post, make the comic turn visible: setup, a premise-specific reversal or escalation, and a concrete final-line payoff. Avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, make the edge visible with a precise distinction, fair contrast or pointed challenge; humour is optional.'
+    'For an original post, use two concrete details to make the situation recognisable; add a third only when the premise supports it. Connect them to a memorable opinion, recognisable truth or comic payoff when one fits. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
+    'For an original post, make the point distinctive with explicit contrast, a fair challenge, a pointed question or a premise-specific comic turn. Humour is optional; avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, use a precise distinction, fair contrast or pointed challenge.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
@@ -4524,6 +4526,9 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   const slot = createDailyPostSlots('2026-12-16')[0];
   const recoverableReasons = [
     'ai-post-ai-provider-error',
+    'ai-post-ai-writing-pipeline-error',
+    'ai-post-ai-response-empty',
+    'ai-post-ai-response-malformed',
     'ai-post-ai-response-output-limited'
   ];
 
@@ -4542,7 +4547,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
         postSlotName: slot.name,
         postSlotKey: slot.key,
         postDraftAttemptCount: 0,
-        postDraftTechnicalRetryCount: reason === 'ai-post-ai-response-output-limited' ? 1 : 0,
+        postDraftTechnicalRetryCount: 1,
         postSlotRecoveryAttemptCount: 0
       },
       scheduledAt: slot.scheduledAtUtc,
@@ -4612,7 +4617,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   }
 });
 
-test('a new GPT-OSS recovery version allows one extra no-draft output-limit attempt without creating a public intent', async () => {
+test('a new Gemma 4 recovery version allows one extra no-draft output-limit attempt without creating a public intent', async () => {
   const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
@@ -4676,7 +4681,7 @@ test('a new GPT-OSS recovery version allows one extra no-draft output-limit atte
     }
   };
   await engine.runHeartbeat({
-    runId: 'gpt-oss-versioned-post-recovery-first',
+    runId: 'gemma-versioned-post-recovery-first',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
@@ -4695,7 +4700,7 @@ test('a new GPT-OSS recovery version allows one extra no-draft output-limit atte
 
   heldJobs = [heldAfterAttempt];
   await engine.runHeartbeat({
-    runId: 'gpt-oss-versioned-post-recovery-no-repeat',
+    runId: 'gemma-versioned-post-recovery-no-repeat',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
@@ -4926,7 +4931,7 @@ test('same-day scheduled-post recovery expires a missed slot after the six-hour 
   assert.equal(h.storage.intents.length, 0);
 });
 
-test('previous-day held quality and provider failures recover once within the daily post cap', async () => {
+test('previous-day editorial rejection gets one fresh draft within the daily post cap', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -4947,7 +4952,9 @@ test('previous-day held quality and provider failures recover once within the da
     createdAt: scheduledAt
   });
   const quality = makeHeld('previous-day-quality-post', previousSlots[0], 'ai-post-writing-quality-rejected', {
-    postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0
+    postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0,
+    postDraftRecoveryVersion: 'gpt-oss-low-reasoning-v3-2026-12-18',
+    postDraftQaFeedback: { errors: ['editorial-wit-and-edge-below-minimum'] }
   });
   const provider = makeHeld('previous-day-provider-post', previousSlots[1], 'ai-post-ai-provider-error', {
     postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 1
@@ -4955,8 +4962,9 @@ test('previous-day held quality and provider failures recover once within the da
   const over24Hours = makeHeld('over-24-hour-quality-post', previousSlots[0], 'ai-post-writing-quality-rejected', {
     postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0
   }, '2026-12-15T00:00:00.000Z');
-  const h = createHarness({ now, visibleIds: [provider.id] });
+  const h = createHarness({ now, visibleIds: [quality.id] });
   h.storage.listHeldJobs = async () => [quality, provider, over24Hours];
+  await Promise.all([quality, provider, over24Hours].map(item => h.ports.storage.saveJob(item)));
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
@@ -4982,15 +4990,21 @@ test('previous-day held quality and provider failures recover once within the da
   } });
 
   assert.equal(result.status, 'processed', JSON.stringify(result));
+  assert.equal(result.job.id, quality.id, 'the editorially rejected original slot receives the bounded fresh draft');
   assert.equal(draftCalls, 1, 'only one recovered post is drafted in this heartbeat');
-  assert.equal(writingInput.repairAttempt, 0, 'next-day recovery starts with a fresh first draft');
+  assert.equal(writingInput.repairAttempt, 0, 'recovery starts a fresh first draft using the current Gemma prompt');
+  assert.equal(writingInput.writingBrief.instruction.includes('A joke is optional, not a mandatory format.'), true);
+  assert.equal(writingInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('A joke is optional, not a mandatory format.')), true,
+    'the saved editorial rejection feeds into the new draft without weakening the 7/10 gate');
   assert.equal(result.job.priority, 2, 'previous-day recovery is below today’s due original posts in the work queue');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
   assert.equal(h.storage.intents.length, 1, 'the original slot idempotency key creates only one public intent');
-  assert.equal(quality.state, 'held', 'an editorially rejected slot remains held and is not eligible for next-day regeneration');
-  assert.equal(h.storage.intents.some(intent => intent.id === quality.id), false, 'the rejected editorial slot creates no public intent');
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the technical failure remains eligible for one bounded recovery');
+  assert.equal(h.storage.intents.some(intent => intent.id === quality.id), true, 'the recovered editorial slot creates exactly one public intent');
+  assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1 &&
+    job.payload.postDraftRecoveryPreviousAttemptCount === 1), true, 'the quality-rejected slot records one fresh recovery attempt');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'held'), true,
+    'the ordinary daily post cap prevents an additional recovery from exceeding five posts');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
 
