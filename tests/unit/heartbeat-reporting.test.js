@@ -1106,8 +1106,10 @@ test('heartbeat report retains per-action rendered Verified badge readback evide
             publicReadbackVisible: true,
             publicVerificationStatus: 'verified',
             renderedVerificationStatus: 'verified',
+            remoteId: 'comment-remote-1',
             renderedBadgeEvidence: {
               source: 'public-post-page-html',
+              commentId: 'comment-remote-1',
               found: true,
               verified: true,
               evidence: 'green-verified-badge-confirmed'
@@ -1236,7 +1238,8 @@ test('heartbeat report expands up to three per-action readbacks from one durable
               publicReadbackVisible: true,
               publicVerificationStatus: 'verified',
               renderedVerificationStatus: 'verified',
-              renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+              remoteId: 'comment-remote-verified-one',
+              renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-verified-one', found: true, verified: true },
               verificationRequired: true
             }
           },
@@ -1556,7 +1559,8 @@ test('green public Verified badge is required and counted as the successful outc
           resolution: 'visible', verificationRequired: true,
           verificationStatus: 'verified', publicVerificationStatus: 'verified',
           renderedVerificationStatus: 'verified',
-          renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true }
+          remoteId: 'comment-remote-verified-comment',
+          renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-verified-comment', found: true, verified: true }
         }
       }),
       createHeartbeatEvent({
@@ -1637,7 +1641,8 @@ test('notification replies require public badge evidence even when submission ve
           resolution: 'visible', verificationRequired: true,
           verificationStatus: 'verified', publicVerificationStatus: 'verified',
           renderedVerificationStatus: 'verified',
-          renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true }
+          remoteId: 'comment-remote-notification-verified',
+          renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-notification-verified', found: true, verified: true }
         }
       }),
       createHeartbeatEvent({
