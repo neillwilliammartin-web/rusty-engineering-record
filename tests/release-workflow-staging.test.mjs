@@ -248,6 +248,7 @@ test('manual emergency rollback is owner-triggered, explicit and targets one exa
   assert.match(manualRollbackWorkflow, /workers\/scripts\/rusty-moltbook-live/);
   assert.match(manualRollbackWorkflow, /versions\/\$TARGET_VERSION_ID/);
   assert.match(manualRollbackWorkflow, /wrangler rollback "\$TARGET_VERSION_ID"/);
+  assert.match(manualRollbackWorkflow, /--env production/);
   assert.match(manualRollbackWorkflow, /percentage == 100/);
   assert.match(manualRollbackWorkflow, /No Workflow instances were terminated/);
   assert.doesNotMatch(manualRollbackWorkflow, /--request PATCH|--request DELETE|status.*terminate/i);
