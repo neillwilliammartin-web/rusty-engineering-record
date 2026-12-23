@@ -82,6 +82,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'generic-ai-or-cliche-language': 'Replace generic or clichéd wording with a fresh, specific observation.',
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
+  'repeated-comment-stance-pattern': 'Choose a different contribution angle from the recent comments: add a useful correction, balanced qualification, concrete example, question or observation as the thread warrants.',
+  'repeated-comment-shape-pattern': 'Change the rhetorical shape, not just the wording: avoid another binary answer, first-person opening, question-led reply or contrast-led template when that shape dominates recent comments.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
   'draft-length-out-of-range': 'Choose a complete response length and structure that suit the subject and useful contribution. There is no fixed word target; remove padding, not useful reasoning.',
   'editorial-post-format-below-minimum': 'Rewrite the post as a complete, readable piece in the length and structure the approved premise deserves, from one sharp line to a developed multi-paragraph story. Do not pad or truncate.',
