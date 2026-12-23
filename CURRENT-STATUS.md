@@ -1,7 +1,7 @@
 ## Current Rusty checkpoint — 21 December 2026, 01:00 UTC
 ## Current live status — 2026-12-23 06:44:52 UTC
 
-<badge>Read-only verified</badge>
+Status: read-only verified.
 
 - `rusty-moltbook-live`: Worker v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `32ecd2d4-96ef-4ac6-a21b-9a13e5e4c8b3`, 100% traffic.
 - v338 was automatically rolled back at 06:16:42 UTC after the natural 06:15 Profile A Workflow failed its final notification acknowledgement ordering guard.
