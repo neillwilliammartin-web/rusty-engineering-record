@@ -1,3 +1,15 @@
+## 23 December 2026 19:27 UTC — current production and release policy
+
+- Production release PR #1073 is **RELEASED**: merge/source commit `a3c13bf03a76791111e773cc609184d0d8923138`; Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *` unchanged.
+- Release run #51417475421 completed successfully. Exact-head PR gates all passed: Source CI/full 2,290-test offline suite and exact-SHA acceptance proof, fast PR feedback, first-pass writing regression, and offline CPU profile.
+- **RELEASED and operational validation are separate states.** The promotion workflow records RELEASED after exact candidate version, 100% traffic and unchanged Cron are verified. Natural heartbeat, rendered public readback and CPU validation remain PENDING until independently evidenced through the existing Notion/Canva heartbeat-report process.
+- New production promotions are serialized only by job-level concurrency group `rusty-controlled-production-promotion` on `validate-and-deploy`. Do not restore workflow-level concurrency around the whole release workflow. Existing heartbeat monitoring must never hold the promotion lock. No separate observer job/service is authorized or required.
+- Legacy run #51411362580 may continue its historical post-activation monitor, but it did not block PR #1073. Do not attribute heartbeats after 19:25:18 UTC to the older Worker version or accept that legacy run as evidence for the new version.
+- Next natural post-release slot: **19:45 Profile B**, review at **20:00 UTC**. Use Cloudflare Observability, the exact Worker version, Workflow instance and freshly rendered public Moltbook Posts/Comments. No manual heartbeat, synthetic action, challenge replay or blind POST.
+- Preserve £0, Cloudflare Free, Gemma 4 26B, public-only activity, existing action limits, no production D1 writes/migrations, no secrets/model/quota/Cron changes, and repair-forward/no automatic rollback.
+
+---
+
 ## 23 December 2026 18:17 UTC — latest exact-head candidate checks
 
 - PR #1071 remains the sole open code candidate at exact head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, based on release branch `fcf9cf310e55f730cd3366e0133699108cfc5308`.
