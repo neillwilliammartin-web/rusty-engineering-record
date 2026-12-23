@@ -43,6 +43,7 @@ function workflowStepGroups({
   workflowCpuMs = 45,
   workflowSampleInterval = 1,
   includePerStepCpu = false,
+  includeStepStart = true,
   workflowStepSampleInterval = 1,
   workflowStepCpuMs = 2,
   workflowStepOutlierMs = null,
@@ -96,7 +97,7 @@ function workflowStepGroups({
       // timestamp interval, not an instance-wide count on WORKFLOW_SUCCESS.
       // One aggregate start interval keeps the fixture below the raw-event
       // GraphQL result ceiling while STEP_SUCCESS rows retain per-step CPU.
-      const stepStartEvent = {
+      const stepStartEvent = includeStepStart ? {
         cpuTime: 0,
         datetime: new Date(slotEpoch + 3500).toISOString(),
         eventType: 'STEP_START',
@@ -104,7 +105,7 @@ function workflowStepGroups({
         stepCount: 46,
         sampleInterval: 1,
         workflowName: 'rusty-research-workflow'
-      };
+      } : null;
       const perStepEvents = includePerStepCpu
         ? Array.from({ length: 46 }, (_, stepIndex) => ({
             cpuTime: workflowStepOutlierMs !== null && stepIndex === 45
@@ -126,7 +127,7 @@ function workflowStepGroups({
         sampleInterval: 1,
         workflowName: 'rusty-research-workflow'
       };
-      return [start, runningSteps, runningCpu, stepStartEvent, ...perStepEvents, workflowSuccess];
+      return [start, runningSteps, runningCpu, ...(stepStartEvent ? [stepStartEvent] : []), ...perStepEvents, workflowSuccess];
     });
 }
 
@@ -138,6 +139,7 @@ function fixture({
   workflowCpuMs = 45,
   workflowSampleInterval = 1,
   includePerStepCpu = false,
+  includeStepStart = true,
   workflowStepSampleInterval = 1,
   workflowStepCpuMs = 2,
   workflowStepOutlierMs = null,
@@ -171,6 +173,7 @@ function fixture({
               workflowCpuMs,
               workflowSampleInterval,
               includePerStepCpu,
+              includeStepStart,
               workflowStepSampleInterval,
               workflowStepCpuMs,
               workflowStepOutlierMs,
@@ -239,9 +242,19 @@ test('post-activation acceptance requires a successful summary for every natural
     /missing the successful Workflow event/);
 });
 
-test('post-activation reserve fails closed when Workflow-level CPU exists but direct per-step evidence is missing', () => {
-  assert.throws(() => evaluate({ workflowPresent: true, workflowCpuMs: 45 }),
-    /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+test('missing per-step Workflow CPU telemetry remains NOT AVAILABLE without rolling back', () => {
+  const result = evaluate({
+    workflowPresent: true,
+    workflowCpuMs: 45,
+    includeStepStart: false,
+    includePerStepCpu: false
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCountTotal, null);
+  assert.equal(result.workflowStepCpuSampleCount, 0);
+  assert.equal(result.workflowStepCpuP95Ms, null);
+  assert.equal(result.workflowStepCpuMaxMs, null);
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
 test('sampled Workflow aggregate CPU remains diagnostic when complete unsampled per-step evidence exists', () => {
@@ -261,12 +274,17 @@ test('a failed natural Workflow event blocks post-activation acceptance', () => 
     /recorded failed Workflow event WORKFLOW_FAILURE/);
 });
 
-test('sampled or incomplete STEP_SUCCESS rows fail closed after Workflow activation', () => {
-  assert.throws(() => evaluate({
+test('sampled or incomplete STEP_SUCCESS rows remain NOT AVAILABLE rather than triggering rollback', () => {
+  const result = evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepSampleInterval: 2
-  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  assert.equal(result.workflowStepCpuSampleCount, 0);
+  assert.equal(result.workflowStepCpuP95Ms, null);
+  assert.equal(result.workflowStepCpuMaxMs, null);
+  assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
 test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actually supplies it', () => {
