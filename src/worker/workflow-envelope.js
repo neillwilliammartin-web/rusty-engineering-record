@@ -1,12 +1,16 @@
 const ENVELOPE_VERSION = 1;
-const MAX_WORKFLOW_STEPS = 45;
-const MAX_WORK_STEPS = 43;
+// Workers Free permits 1,024 steps per Workflow instance and 3,000 Workflow steps per day.
+// The 48-step envelope cap plus one PostHog summary step yields at most 2,352 steps/day
+// across 48 natural half-hourly heartbeats, leaving 648 for other account workloads,
+// bounded retries and operational variation. The final report is included in the envelope cap.
+const MAX_WORKFLOW_STEPS = 50;
+const MAX_WORK_STEPS = 48;
 const MAX_SUBREQUESTS = 50;
 const RESERVED_TELEMETRY_SUBREQUESTS = 1;
 const MAX_CURSOR_BYTES = 8_192;
 const MAX_PUBLIC_WRITES = 3;
 const MIN_PUBLIC_WRITE_GAP_MS = 21_000;
-const MAX_COMPLETED_UNITS = 45;
+const MAX_COMPLETED_UNITS = 50;
 
 const LANE_LIMITS = Object.freeze({
   'core-reads': 5,
@@ -168,7 +172,7 @@ function workUnitKey(workUnit) {
 
 function validateCompletedWorkUnitKeys(value, activeWorkUnit) {
   if (!Array.isArray(value) || value.length > MAX_COMPLETED_UNITS) {
-    throw new TypeError('completedWorkUnitKeys must be an array of at most 45 entries');
+    throw new TypeError('completedWorkUnitKeys must be an array of at most 50 entries');
   }
   const keys = value.map((key, index) => requireText(key, 'completedWorkUnitKeys[' + index + ']', 256));
   if (new Set(keys).size !== keys.length) {
@@ -214,7 +218,7 @@ function validatePhase(phase) {
 
 function validateStepCount(stepCount) {
   if (!Number.isInteger(stepCount) || stepCount < 0 || stepCount > MAX_WORKFLOW_STEPS) {
-    throw new TypeError('Workflow step count must be an integer from 0 through 45');
+    throw new TypeError('Workflow step count must be an integer from 0 through 50');
   }
   return stepCount;
 }

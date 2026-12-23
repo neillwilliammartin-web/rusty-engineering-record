@@ -69,8 +69,8 @@ test('creates a versioned heartbeat-scoped envelope with a complete protected bu
   assert.equal(state.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.equal(state.subrequestBudgetSnapshot.lanes['research-thread-reads'].remaining, 3);
   assert.equal(Object.isFrozen(state.cursor), true);
-  assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat, 45);
-  assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat, 43);
+  assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat, 50);
+  assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat, 48);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxSubrequestsPerHeartbeat, 50);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.reservedTelemetrySubrequests, 1);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.protectedSubrequestHeadroom, 0);
@@ -145,8 +145,8 @@ test('rejects a continuation that resets any consumed request lane', () => {
   }), /cannot decrease/u);
 });
 
-test('refuses to advance after the 45-step ceiling or after completion', () => {
-  const atLimit = envelope({ stepCount: 45 });
+test('refuses to advance after the 50-step ceiling or after completion', () => {
+  const atLimit = envelope({ stepCount: 50 });
   assert.throws(() => advanceHeartbeatWorkflowEnvelope(atLimit, {
     subrequestBudgetSnapshot: atLimit.subrequestBudgetSnapshot
   }), /step ceiling reached/u);
@@ -160,6 +160,18 @@ test('refuses to advance after the 45-step ceiling or after completion', () => {
   assert.throws(() => advanceHeartbeatWorkflowEnvelope(completed, {
     subrequestBudgetSnapshot: completed.subrequestBudgetSnapshot
   }), /completed Workflow envelope cannot advance/u);
+});
+
+test('bounds the maximum completed work-unit keys to the 50-step envelope', () => {
+  const keys = Array.from({ length: 50 }, (_, index) => 'conversation:' + index);
+  assert.equal(envelope({ completedWorkUnitKeys: keys }).completedWorkUnitKeys.length, 50);
+  assert.throws(() => envelope({ completedWorkUnitKeys: [...keys, 'conversation:50'] }), /at most 50 entries/u);
+});
+
+test('keeps the worst-case natural schedule within the Workers Free daily Workflow step allowance', () => {
+  const dailyMaximum = (HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat + 1) * 48;
+  assert.equal(dailyMaximum, 2_352);
+  assert.equal(3_000 - dailyMaximum, 648);
 });
 
 test('produces stable deterministic step names from heartbeat, sequence, phase and work-unit identity', () => {
