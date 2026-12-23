@@ -64,7 +64,7 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
   // Profile B's protected discovery scan must not be delayed by even a due
   // conversation lookup. Defer that D1 read until the next selection cycle.
   let conversations = [];
-  if (!(envelope.workProfile === 'b' && discoveryDue)) {
+  if (envelope.workProfile !== 'a' && !(envelope.workProfile === 'b' && discoveryDue)) {
     if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
       const conversation = await repository.getNextJoinedConversationWorkUnit({
         now,

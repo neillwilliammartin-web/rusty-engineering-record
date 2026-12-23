@@ -864,7 +864,7 @@ test('scheduled-post first pass targets 8/10 while preserving the 7/10 acceptanc
   }
   assert.ok(firstPrompt.includes('7/10 acceptance floor'));
   const repairPrompt = prompts[1].messages[0].content;
-  assert.ok(repairPrompt.includes('Preserve the original scheduled-post task: ' + task), 'repair must retain the original scheduled-post task: ' + repairPrompt);
+  assert.ok(repairPrompt.includes('Task: ' + task), 'repair must retain the original scheduled-post task: ' + repairPrompt);
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
   assert.match(repairPrompt, /Keep two precise details; use a third only when natural and the seed supports it/i);
   assert.match(repairPrompt, /Choose the length the premise deserves/i);

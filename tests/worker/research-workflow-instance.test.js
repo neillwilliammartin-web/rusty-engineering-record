@@ -840,7 +840,7 @@ test('continues protected research while the post queue has more work without ad
           async selectPostQueueWorkUnit(input) {
             events.push('post-queue-selection');
             assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
-            assert.equal(input.limit, 2);
+            assert.equal(input.limit, 1);
             return {
               status: 'available',
               posts: [{
@@ -992,7 +992,7 @@ test('acknowledges only selected rendered-verified replies before selecting new 
           async selectPostQueueWorkUnit(input) {
             events.push('post-queue-selection');
             assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
-            assert.equal(input.limit, 2);
+            assert.equal(input.limit, 1);
             return {
               status: 'available',
               posts: [{
