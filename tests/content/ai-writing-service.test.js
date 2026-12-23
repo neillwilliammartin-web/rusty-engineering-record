@@ -2272,7 +2272,7 @@ for (const historical of [
     assert.equal(result.repairAttempts, historical.expectedRepairs);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
@@ -2352,7 +2352,7 @@ for (const historical of [
     assert.equal(result.repairAttempts, historical.expectedRepairs);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
@@ -2418,7 +2418,7 @@ for (const historical of [
     assert.equal(result.firstAttemptFailure ?? null, historical.expectedRepairs ? 'writing-quality-rejected' : null);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /make the useful point explicit/iu);
