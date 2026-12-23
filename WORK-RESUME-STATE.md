@@ -839,3 +839,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Main independently read back at merge SHA `9792640258e644ef232eb9f926d9df299811fb92`. Open PR list read back empty after merge. Production release branch remains `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`; no runtime/code candidate is open.
 - Recorded at `2026-12-23T20:59:39Z`.
 - Next safe action remains natural 21:15 UTC Profile A heartbeat; review at 21:30 UTC. Deployment is confirmed; operational acceptance remains pending.
+
+
+## 2026-12-23T20:59:30Z — documentation reconciliation merged
+- PR #1097 merged to `main` at `2026-12-23T20:59:30Z`; exact head `85f58d1226b0e8d195ab552c738494c6541cc501`; merge commit `9792640258e644ef232eb9f926d9df299811fb92`.
+- Seven operator-documentation files were updated to the independently verified v352 release position. No runtime source, workflow or production configuration changed.
+- PR #1097 is closed/merged. No open PR or competing runtime candidate remains.
+- This supersedes the earlier branch-status line that described #1097 as open. Current production remains v352 at 100%; operational acceptance remains PENDING for the natural 21:15 UTC Profile A heartbeat, review at 21:30 UTC.
+- Record written at `2026-12-23T20:59:44Z`.
