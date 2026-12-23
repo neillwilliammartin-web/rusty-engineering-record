@@ -607,8 +607,8 @@ function fitCompactWritingBrief(value, maxChars, {
       recentStyleGuard: {
         window: Number.isInteger(source.recentStyleGuard.window) ? Math.max(0, Math.min(10, source.recentStyleGuard.window)) : 0,
         avoidTerms: briefStrings(source.recentStyleGuard.avoidTerms, 3, 24),
-        avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : 3, 48),
-        avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 5 : 2, 22),
+        avoidFrames: briefStrings(source.recentStyleGuard.avoidFrames, compactDiscussionPrompt ? 5 : 5, 48),
+        avoidOpenings: briefStrings(source.recentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 5 : 2, compactDiscussionPrompt ? 36 : 22),
         avoidStances: briefStrings(source.recentStyleGuard.avoidStances, compactDiscussionPrompt ? 3 : 2, 20),
         avoidShapes: briefStrings(source.recentStyleGuard.avoidShapes, compactDiscussionPrompt ? 3 : 2, 20),
         avoidInspirationIds: briefStrings(source.recentStyleGuard.avoidInspirationIds, 2, 40),
@@ -1238,7 +1238,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       : null;
     if (recentCommentStyleGuard && recentPublicCommentHistory.length) {
       recentCommentStyleGuard.avoidCommunities = [...new Set(recentPublicCommentHistory
-        .map(item => briefText(item?.submolt, 40).toLowerCase()).filter(Boolean))].slice(0, 3);
+        .map(item => briefText(item?.submolt, 40).toLowerCase()).filter(Boolean))];
     }
     const requestedLimit = Number.isFinite(requestedOutputTokens)
       ? Math.min(maxOutputTokens, Math.max(1, Math.floor(requestedOutputTokens)))
@@ -2070,14 +2070,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? { research: compactBrief.research.slice(0, 1).map(item => ({ title: briefText(item?.title ?? item?.name, 64) })).filter(item => item.title) } : {}),
         ...(guard ? {
           recentStyleGuard: {
-            window: Math.max(0, Math.min(10, Number(guard.window) || 0)),
-            avoidTerms: briefStrings(guard.avoidTerms, !smallFallback && (compactDiscussionPrompt || compactNotificationPrompt) ? 3 : smallFallback ? 0 : 2, 12),
-            avoidFrames: briefStrings(guard.avoidFrames, !smallFallback && (compactDiscussionPrompt || compactNotificationPrompt) ? 5 : smallFallback ? 0 : 2, 18),
+            ...(!smallFallback ? { window: Math.max(0, Math.min(10, Number(guard.window) || 0)) } : {}),
+            ...(!smallFallback ? { avoidTerms: briefStrings(guard.avoidTerms, compactDiscussionPrompt || compactNotificationPrompt ? 3 : 2, 12) } : {}),
+            ...(!smallFallback ? { avoidFrames: briefStrings(guard.avoidFrames, compactDiscussionPrompt || compactNotificationPrompt ? 5 : 2, 18) } : {}),
             avoidOpenings: briefStrings(guard.avoidOpenings, !smallFallback && (compactDiscussionPrompt || compactNotificationPrompt) ? 5 : smallFallback ? 1 : 2, 16),
             avoidStances: briefStrings(guard.avoidStances, !smallFallback && (compactDiscussionPrompt || compactNotificationPrompt) ? 3 : smallFallback ? 1 : 2, 16),
             avoidShapes: briefStrings(guard.avoidShapes, !smallFallback && (compactDiscussionPrompt || compactNotificationPrompt) ? 3 : smallFallback ? 1 : 2, 16),
-            avoidMechanisms: briefStrings(guard.avoidMechanisms, !smallFallback && (compactDiscussionPrompt || compactNotificationPrompt) ? 3 : smallFallback ? 0 : 2, 16),
-            avoidCommunities: briefStrings(guard.avoidCommunities, !smallFallback && (compactDiscussionPrompt || compactNotificationPrompt) ? 3 : 0, 24),
+            ...(!smallFallback ? { avoidMechanisms: briefStrings(guard.avoidMechanisms, compactDiscussionPrompt || compactNotificationPrompt ? 3 : 2, 16) } : {}),
+            ...(!smallFallback ? { avoidCommunities: briefStrings(guard.avoidCommunities, compactDiscussionPrompt || compactNotificationPrompt ? 3 : 0, 24) } : {}),
             ...(!smallFallback && !compactDiscussionPrompt ? {
               avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 2, 24),
               avoidCategories: briefStrings(guard.avoidCategories, 2, 20)
