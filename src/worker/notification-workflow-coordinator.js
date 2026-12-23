@@ -722,7 +722,6 @@ export async function runNotificationPostSelectionWorkflow({
   });
   for (const post of selected.posts) {
     if (stepBudgetReached()) return morePending();
-    if (notificationBudgetReached()) return morePending('notification-post-queue-request-reserve-reached');
     const knownNotifiedCommentIds = new Set(
       Array.isArray(post.postNotifiedCommentIds) ? post.postNotifiedCommentIds : []
     );
@@ -730,7 +729,6 @@ export async function runNotificationPostSelectionWorkflow({
     let postComplete = false;
     while (!postComplete) {
       if (stepBudgetReached()) return morePending();
-      if (notificationBudgetReached()) return morePending('notification-post-queue-request-reserve-reached');
       if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
         return Object.freeze({
           status: 'step-ceiling',
@@ -752,6 +750,18 @@ export async function runNotificationPostSelectionWorkflow({
         },
         cursor: { ...current.cursor, notificationComment: commentState }
       });
+      if (notificationBudgetReached()) {
+        return Object.freeze({
+          status: 'deferred',
+          reason: 'protected-request-budget-exhausted',
+          envelope: current,
+          postsProcessed,
+          replyWorkPendingCount,
+          hasMore: true,
+          remainingCount: Math.max(1, selected.remainingCount),
+          nextScanCursor: selected.nextScanCursor
+        });
+      }
 
       while (current.phase === 'notification-comment' &&
           current.workUnit?.kind === 'notification-comment') {
