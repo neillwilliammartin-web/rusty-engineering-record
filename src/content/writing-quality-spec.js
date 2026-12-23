@@ -153,6 +153,7 @@ const HAS_CONTRAST_PATTERN = /\b(?:but|however|instead|whereas|although|yet|othe
 const SENTENCE_END_PATTERN = /[.!?](?:["'’”)]?)(?=\s|$)/gu;
 const WORD_COUNT_PATTERN = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)?/gu;
 const ARGUMENTATIVE_PATTERN = /\b(?:but|however|instead|whereas|wrong|disagree|why|evidence|unless|except|rather than|not quite|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the trade-off is|the gap is)\b/iu;
+const POST_ARGUMENT_EDGE_PATTERN = /\b(?:should|must|need(?:s)? to|ought to|i reckon|i think|i disagree|i wouldn't|i don't buy|not convinced|the real issue is)\b/iu;
 const CLEAR_STANCE_PATTERN = /\b(?:I reckon|I think|I wouldn't|I'd rather|I disagree|I don't buy|not convinced|wrong|disagree|evidence|unless|except|the point is|the issue is|the catch is|the snag is|the useful distinction is|the distinction is|the difference is|the key difference|what separates|a better test is|that misses|does not follow|doesn't follow|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee|what matters is|the real problem is|the trade-off is|the gap is)\b/iu;
 const PERFORMANCE_ANALOGY_PATTERN = /\b(?:battery|device|test|runtime|phone)\b.{0,60}\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b|\b(?:sprint|marathon|warm[- ]?up|finish line|longer run|all day)\b.{0,60}\b(?:battery|device|test|runtime|phone)\b/iu;
 const ABSURD_COMPARISON_PATTERN = /\bmore\s+(?:authority|ambition|sense|patience|power|paperwork|red tape|confidence|self[- ]importance)\s+than\b/iu;
@@ -379,7 +380,7 @@ export function scoreMoltbookEditorialDraft(text, {
         ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
-      ? (hasComicTurn ? 2 : argumentative || hasContrast ? 1 : 0)
+      ? (hasComicTurn ? 2 : POST_ARGUMENT_EDGE_PATTERN.test(clean) ? 1 : 0)
       : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || EXCLAMATION_PATTERN.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
