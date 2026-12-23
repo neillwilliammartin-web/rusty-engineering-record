@@ -348,29 +348,43 @@ function savedIntentMatchesJob(savedIntent, candidateIntent) {
 function isVerifiedPostOutcome(job, outcome) {
   if (job?.kind !== 'post') return true;
   const evidence = outcome?.publicReadbackEvidence ?? {};
+  const badge = evidence.renderedBadgeEvidence ?? {};
   return outcome?.publicReadback === 'visible' &&
     evidence.available === true &&
     evidence.visible === true &&
     evidence.profileListed === true &&
-    evidence.renderedListed !== false &&
-    ['rendered-public-profile-posts-tab-and-api', 'public-profile-api-only-fallback']
+    evidence.renderedListed === true &&
+    ['anonymous-rendered-public-profile-posts-tab-and-api', 'rendered-public-profile-posts-tab-and-api']
       .includes(evidence.profileReadbackSource) &&
-    (evidence.verificationStatus === 'verified' ||
-      (evidence.verificationStatus === 'not-required' &&
-        outcome?.submissionEvidence?.verificationRequired === false &&
-        outcome?.submissionEvidence?.verified === true));
+    evidence.verificationStatus === 'verified' &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    badge.found === true &&
+    badge.verified === true;
 }
 
 function isVerifiedCommentOutcome(job, outcome) {
   if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) return false;
   const evidence = outcome?.publicReadbackEvidence ?? {};
+  const badge = evidence.renderedBadgeEvidence ?? {};
+  const listedInThread = evidence.threadListed === true ||
+    (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+  const renderedReadbackSources = [
+    'anonymous-public-thread-comments+rendered-public-post-page',
+    'anonymous-public-agent-comments+rendered-public-post-page',
+    'authenticated-thread-comments+rendered-public-post-page',
+    'public-thread-comments-fallback+rendered-public-post-page'
+  ];
   return outcome?.publicReadback === 'visible' &&
     evidence.available === true &&
     evidence.visible === true &&
-    evidence.threadListed === true &&
-    ['authenticated-thread-comments', 'public-thread-comments-fallback']
-      .includes(evidence.readbackSource) &&
-    evidence.verificationStatus === 'verified';
+    listedInThread &&
+    renderedReadbackSources.includes(evidence.readbackSource) &&
+    evidence.verificationStatus === 'verified' &&
+    evidence.renderedVerificationStatus === 'verified' &&
+    typeof evidence.remoteId === 'string' &&
+    badge.found === true &&
+    badge.verified === true &&
+    badge.commentId === evidence.remoteId;
 }
 
 function deferWritingExampleCapture(job, nowMs) {
