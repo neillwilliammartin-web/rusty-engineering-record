@@ -1291,6 +1291,7 @@ test('post-activation Free reserve report explicitly proves the Rusty Workflow r
     activeWorkflowCount: 1
   }, '2026-12-23T03:00:00.000Z');
   assert.equal(result.workflowResourceVerified, true);
+  assert.equal(result.workflowActivationPhase, 'post-activation');
   assert.equal(result.activeWorkflowCount, 1);
 });
 
@@ -1301,10 +1302,11 @@ test('post-activation Free reserve report fails closed when the Rusty Workflow r
   }, '2026-12-23T03:00:00.000Z'), /did not verify the exact Rusty Workflow resource/);
 });
 
-test('pre-activation Free reserve report does not require a Workflow resource', () => {
+test('pre-activation Free reserve report verifies resource presence without treating creation as activation', () => {
   const result = withWorkflowResourceVerification({
-    expectedWorkflowPresent: false,
+    expectedWorkflowPresent: true,
     activeWorkflowCount: 0
   }, null);
-  assert.equal(result.workflowResourceVerified, false);
+  assert.equal(result.workflowResourceVerified, true);
+  assert.equal(result.workflowActivationPhase, 'pre-activation');
 });
