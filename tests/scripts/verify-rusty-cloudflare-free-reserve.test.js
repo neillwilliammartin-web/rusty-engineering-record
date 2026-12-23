@@ -503,10 +503,11 @@ test('separates pre-activation Cron baseline from post-activation launcher CPU a
 
 test('fails closed when a natural post-activation Cron CPU sample is missing', () => {
   assert.throws(() => evaluate({
-    workflowActivatedOn: '2026-12-22T02:30:00.000Z',
-    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:30:00.000Z' }),
+    workflowActivatedOn: '2026-12-22T01:45:00.000Z',
+    workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T01:45:00.000Z' }),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
+      cpuSamples: [],
       workflowCpuRequestsPerGroup: 45,
       workflowCpuEventType: 'worker_rpc'
     })
