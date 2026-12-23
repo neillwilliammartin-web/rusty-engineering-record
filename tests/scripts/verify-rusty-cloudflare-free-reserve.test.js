@@ -39,7 +39,7 @@ function buildWorkflowStepEvents({
       datetime: new Date(slotMs + (index + 1) * 1000).toISOString(),
       eventType: 'STEP_SUCCESS',
       instanceId,
-      stepCount: index + 1,
+      stepCount: 1,
       sampleInterval,
       workflowName: 'rusty-research-workflow'
     }));
@@ -55,6 +55,20 @@ function buildWorkflowStepEvents({
     return [...stepEvents, workflowSuccess];
   });
 }
+
+test('raw STEP_SUCCESS rows represent one step while WORKFLOW_SUCCESS reports the actual total', () => {
+  const events = buildWorkflowStepEvents({
+    workflowCpuStart: '2026-12-22T02:15:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
+    activationTimestamp: '2026-12-22T02:15:00.000Z',
+    stepsPerInstance: 12
+  });
+  const stepEvents = events.filter(event => event.eventType === 'STEP_SUCCESS');
+  const workflowSuccess = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
+  assert.equal(stepEvents.length, 12);
+  assert.ok(stepEvents.every(event => event.stepCount === 1));
+  assert.equal(workflowSuccess.stepCount, 12);
+});
 
 function graphqlResponse({
   neurons = 250.4,
@@ -414,7 +428,7 @@ test('does not mistake Workflow-level success CPU and step totals for per-step C
       workflowCpuRequestsPerGroup: 1,
       workflowStepEvents: workflowLevelEvents
     })
-  }), /successful step CPU samples/);
+  }), /no successful step CPU samples/);
 });
 
 test('fails closed when active Workflow CPU analytics do not include step invocations', () => {
@@ -422,7 +436,7 @@ test('fails closed when active Workflow CPU analytics do not include step invoca
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({ workflowCpuRequestsPerGroup: 1, workflowStepEvents: [] })
-  }), /no direct STEP_SUCCESS CPU samples/);
+  }), /does not include Workflow step invocations/);
 });
 
 test('measures Workflow CPU against only the natural slots since activation', () => {
@@ -569,7 +583,7 @@ test('does not count unrelated non-Cron Worker events as Workflow steps', () => 
       workflowStepEvents: [],
       workflowCpuEventType: 'fetch'
     })
-  }), /no direct STEP_SUCCESS CPU samples/);
+  }), /does not include Workflow step invocations/);
 });
 
 test('retains Worker invocation CPU p95 as supplementary diagnostics when direct step CPU passes', () => {
