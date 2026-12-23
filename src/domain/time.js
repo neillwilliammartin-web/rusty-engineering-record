@@ -6,26 +6,33 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
 });
 
 const localPartsPattern = /^(\d{2})\/(\d{2})\/(\d{4}), (\d{2}):(\d{2}):(\d{2})$/u;
+const LOCAL_PARTS_CACHE = new Map();
+const MAX_LOCAL_PARTS_CACHE_ENTRIES = 256;
 
 function localParts(epoch) {
+  const cached = LOCAL_PARTS_CACHE.get(epoch);
+  if (cached) return cached;
   const match = localPartsPattern.exec(formatter.format(new Date(epoch)));
-  if (match) {
-    return {
-      year: Number(match[3]),
-      month: Number(match[2]),
-      day: Number(match[1]),
-      hour: Number(match[4]),
-      minute: Number(match[5]),
-      second: Number(match[6])
-    };
+  const parts = match
+    ? {
+        year: Number(match[3]),
+        month: Number(match[2]),
+        day: Number(match[1]),
+        hour: Number(match[4]),
+        minute: Number(match[5]),
+        second: Number(match[6])
+      }
+    : Object.fromEntries(
+        formatter.formatToParts(new Date(epoch))
+          .filter((part) => part.type !== 'literal')
+          .map((part) => [part.type, Number(part.value)])
+      );
+  const result = Object.freeze(parts);
+  if (LOCAL_PARTS_CACHE.size >= MAX_LOCAL_PARTS_CACHE_ENTRIES) {
+    LOCAL_PARTS_CACHE.delete(LOCAL_PARTS_CACHE.keys().next().value);
   }
-
-  // Preserve correctness if an Intl implementation formats en-GB differently.
-  return Object.fromEntries(
-    formatter.formatToParts(new Date(epoch))
-      .filter((part) => part.type !== 'literal')
-      .map((part) => [part.type, Number(part.value)])
-  );
+  LOCAL_PARTS_CACHE.set(epoch, result);
+  return result;
 }
 
 function parseDate(value) {
