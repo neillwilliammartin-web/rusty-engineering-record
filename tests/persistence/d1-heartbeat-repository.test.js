@@ -280,11 +280,12 @@ test('intent-conflict holds are loaded for readback-only recovery, not public re
     'held-job diagnostics remain broad; the heartbeat engine must enforce the saved-intent and uncertain-outcome gate before readback or submission');
 });
 
-test('recoverable held listing includes technical scheduled-post retries but excludes editorial rejection', async () => {
+test('recoverable held listing includes editorial and technical scheduled-post retries but excludes future slots', async () => {
   const { repository } = fixture();
   const reasons = [
     'ai-post-ai-provider-error',
     'ai-post-ai-response-output-limited',
+    'ai-post-writing-quality-rejected',
     'scheduled-post-slot-expired'
   ];
   const technical = reasons.map((reason, index) => createJob({
@@ -309,8 +310,8 @@ test('recoverable held listing includes technical scheduled-post retries but exc
   for (const item of [...technical, editorial, future]) await repository.saveJob(item);
 
   const listed = await repository.listRecoverableHeldJobs(20, '2026-12-07T12:00:00.000Z');
-  assert.deepEqual(listed.map(item => item.id).sort(), technical.map(item => item.id).sort());
-  assert.equal(RECOVERABLE_HELD_JOB_REASONS.includes('ai-post-writing-quality-rejected'), false);
+  assert.deepEqual(listed.map(item => item.id).sort(), [...technical, editorial].map(item => item.id).sort());
+  assert.equal(RECOVERABLE_HELD_JOB_REASONS.includes('ai-post-writing-quality-rejected'), true);
 });
 
 test('open jobs schedule fresh same-priority work before readback-only recovery', async () => {
