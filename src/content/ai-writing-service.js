@@ -1903,7 +1903,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             recentStyleGuard: {
               window: guard.window,
               avoidTerms: briefStrings(guard.avoidTerms, 2, 16),
-              avoidFrames: briefStrings(guard.avoidFrames, 2, 24),
+              avoidFrames: briefStrings(guard.avoidFrames, compactDiscussionPrompt ? 3 : 2, 24),
               avoidOpenings: briefStrings(guard.avoidOpenings, 1, 20),
               avoidStances: briefStrings(guard.avoidStances, 2, 18),
               avoidShapes: briefStrings(guard.avoidShapes, 2, 18),
@@ -1911,7 +1911,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               avoidMechanisms: briefStrings(guard.avoidMechanisms, 2, 20)
             }
           } : {}),
-          writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, 2, 60)
+          writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, compactDiscussionPrompt ? 3 : 2, compactDiscussionPrompt ? 80 : 60)
         };
       }
     } else if (compactDiscussionPrompt) {
