@@ -430,10 +430,15 @@ jobs:
           if post_activation_env.get("PROMOTED_AT") != promoted_at_expression or post_activation_env.get("RUSTY_WORKFLOW_ACTIVATED_AT") != promoted_at_expression:
               raise SystemExit("Post-activation CPU evaluation must use the exact final promotion timestamp as its activation cutover.")
           for required_text in [
-              "max_wait_seconds=3600",
+              "max_wait_seconds=5400",
               "trigger_source == \"binding\"",
               "status != \"complete\"",
-              "15|16|45|46",
+              "profile_a_count",
+              "profile_b_count",
+              "profile_a_count > 0 && profile_b_count > 0",
+              "15|16",
+              "45|46",
+              "waiting for the other profile",
               "metrics_ready_at",
               "d1/insights/databases",
               "verify-rusty-d1-free-reserve.mjs",
@@ -457,6 +462,12 @@ jobs:
               "active_candidate",
               "PREVIOUS_VERSION_ID",
               "CREATED_WORKFLOW_ID",
+              "CANDIDATE_PROMOTION_STARTED_AT",
+              "candidate_promotion_epoch_ms",
+              "scheduled_minute",
+              "scheduled_second",
+              "rollback_command_succeeded=false",
+              "for attempt in $(seq 1 3)",
               ".result.id == $id",
               ".result.instances.queued",
               ".result.instances.running",
@@ -467,6 +478,10 @@ jobs:
                   raise SystemExit(f"Two-stage rollback is missing instance-preserving safety assertion: {required_text}")
           if "wrangler d1 migrations apply" in release_workflow or "wrangler workflows trigger" in release_workflow:
               raise SystemExit("Production release must not apply D1 migrations or synthesize Workflow activity.")
+          terminate_index = rollback_script.find("--request PATCH")
+          restored_readback_index = rollback_script.find('restored="$(curl')
+          if terminate_index < 0 or restored_readback_index <= terminate_index:
+              raise SystemExit("Rollback must terminate exact candidate Workflow instances before confirming restored Worker traffic.")
 
           provenance_path = Path("recovery-artifacts/v98/RECOVERED-SOURCE-TREE.json")
           provenance = __import__("json").loads(provenance_path.read_text(encoding="utf-8"))
