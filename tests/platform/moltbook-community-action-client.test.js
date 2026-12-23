@@ -412,8 +412,13 @@ test('profile-feed comment without parent metadata cannot confirm thread members
   });
   assert.equal(result.available, true);
   assert.equal(result.authoritative, true);
-  assert.equal(result.visible, false);
-  assert.equal(result.remoteId, undefined);
+  assert.equal(result.found, true);
+  assert.equal(result.visible, true, 'the exact remote ID is public even though its parent relation is unconfirmed');
+  assert.equal(result.verified, false);
+  assert.equal(result.remoteId, 'nested-comment-123');
+  assert.equal(result.profileListed, true);
+  assert.equal(result.parentRelationConfirmed, false);
+  assert.equal(result.renderedVerificationStatus, 'unverified');
   assert.equal(result.readbackSource, 'public-agent-profile-comments');
   assert.equal(result.evidence, 'exact-comment-id-parent-mismatch');
 });

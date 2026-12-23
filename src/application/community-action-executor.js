@@ -25,7 +25,15 @@ function defer(job, reason, nextAttemptAt) {
 function publicReadbackState(readback, intent) {
   if (readback?.available !== true || readback?.authoritative !== true ||
       typeof readback.visible !== 'boolean') return 'unavailable';
-  if (!readback.visible) return 'not-visible';
+  if (!readback.visible) {
+    // A conflicting row for the exact saved remote ID proves that something
+    // public exists at that ID. It cannot verify the intended reply, but it
+    // must never be treated as absence and trigger another POST.
+    if (readback.found === true && typeof readback.remoteId === 'string' && readback.remoteId.length > 0) {
+      return 'visible-unverified';
+    }
+    return 'not-visible';
+  }
   if (intent?.kind === 'thread-participation') {
     const listingConfirmed = readback.threadListed === true ||
       (readback.profileListed === true && readback.parentRelationConfirmed === true);

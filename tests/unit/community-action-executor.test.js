@@ -662,6 +662,62 @@ test('reused uncertain action stays held when public readback finds it visible b
 
 
 // This regression deliberately proves recovery reads the original public item and never resubmits it.
+test('a found but parent-mismatched remote comment ID remains held and is never resubmitted', async () => {
+  const h = createHarness({ now });
+  const { ports, repository, calls } = communityPorts(h, {
+    readback: async () => ({
+      available: true,
+      authoritative: true,
+      found: true,
+      visible: false,
+      verified: false,
+      remoteId: 'comment-parent-mismatch',
+      verificationStatus: 'unknown',
+      evidence: 'exact-comment-id-parent-mismatch'
+    })
+  });
+  const base = makeJob('thread-participation', 'accepted-parent-mismatch');
+  const reservationKey = `${base.idempotencyKey}:community:${now.slice(0, 10)}:first-attempt`;
+  const job = createJob({
+    ...base,
+    payload: { ...base.payload, communityReservationKey: reservationKey }
+  });
+  await saveOriginalIntent(ports.storage, job);
+  await repository.reserveCommunityAction({
+    idempotencyKey: reservationKey, actionType: job.kind, now
+  });
+  await repository.markCommunityActionUncertain(reservationKey, now);
+  ports.storage.outcomes.push({
+    actionId: job.id,
+    idempotencyKey: job.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
+    submissionEvidence: { accepted: true, remoteId: 'comment-parent-mismatch' }
+  });
+  ports.storage.getPublicOutcome = async actionId =>
+    [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
+
+  const result = await runHeartbeat({
+    runId: 'accepted-parent-mismatch-recovery',
+    leaseMs: 60_000,
+    jobs: [job],
+    heartbeatState: h.heartbeatState
+  }, ports);
+
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'comment-visible-verification-pending');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(calls.readbacks.length, 1);
+  assert.equal(calls.submits.length, 0, 'a found remote ID is never submitted again when parent evidence conflicts');
+  const budget = await repository.getCommunityActionBudgetSnapshot(now);
+  assert.equal(budget.buckets.ordinary_comment.used, 1);
+  assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
+});
+
+// This regression deliberately proves recovery reads the original public item and never resubmits it.
 test('unknown-before-recovery thread participation is reconciled by readback only using its saved intent', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, {

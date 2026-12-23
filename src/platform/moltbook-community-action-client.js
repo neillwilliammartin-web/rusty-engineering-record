@@ -834,10 +834,26 @@ export function createMoltbookCommunityActionClient({
       }
 
       if (inspected.mismatch) {
+        const profileListed = ['agent-profile-comments', 'public-agent-profile-comments'].includes(readbackSource);
+        const threadListed = ['thread-comments', 'anonymous-public-thread-comments'].includes(readbackSource);
+        // The exact remote ID exists publicly, but its author/content/post/parent
+        // relationship conflicts with the saved intent. This is not proof of
+        // absence: keep it visible-but-unverified so no second POST is allowed.
         return {
-          available: true, authoritative: true, found: true, visible: false,
-          evidence: inspected.mismatch,
-          readbackSource
+          available: true,
+          authoritative: true,
+          found: true,
+          visible: true,
+          verified: false,
+          remoteId: expectedCommentId,
+          commentId: expectedCommentId,
+          verificationStatus: 'unknown',
+          renderedVerificationStatus: 'unverified',
+          readbackSource,
+          threadListed,
+          profileListed,
+          parentRelationConfirmed: false,
+          evidence: inspected.mismatch
         };
       }
 
