@@ -680,13 +680,22 @@ test('stale recovery excludes historical held reservations but preserves unresol
   const platform = {
     ...basePlatform,
     async readPublic(actionId, intent) {
-      readbacks.push(actionId);
+      readbacks.push(intent?.idempotencyKey ?? actionId);
       return basePlatform.readPublic(actionId, intent);
+    }
+  };
+  const communityActions = {
+    async readback(intent) {
+      readbacks.push(intent?.idempotencyKey ?? intent?.id);
+      return { available: false, authoritative: false, visible: false };
+    },
+    async submit() {
+      throw new Error('stale recovery must never resubmit an interrupted action');
     }
   };
   const db = createD1();
   const runtime = createD1HeartbeatRuntime({
-    db, limits: limits(), clock, platform
+    db, limits: limits(), clock, platform, communityActions
   });
   const communityBudget = createD1CommunityActionBudgetRepository(db);
 
@@ -791,7 +800,7 @@ test('stale recovery excludes historical held reservations but preserves unresol
   const first = await runtime.recoverStaleRun(clock.now());
   assert.equal(first.released, false, JSON.stringify(first));
   assert.equal(first.reason, 'stale-run-has-unresolved-work');
-  assert.deepEqual(readbacks, [current.id],
+  assert.deepEqual(readbacks, [current.idempotencyKey],
     'the expired run action is reconciled once; historical held work is not read');
   assert.equal(first.inspection.pendingReservations.some(item => item.id === olderUsage.reservation.id), false);
   assert.equal(first.inspection.pendingReservations.some(item => item.id === currentUsage.reservation.id), false,
@@ -818,7 +827,7 @@ test('stale recovery excludes historical held reservations but preserves unresol
   });
   const second = await runtime.recoverStaleRun(clock.now());
   assert.equal(second.released, true, JSON.stringify(second));
-  assert.deepEqual(readbacks, [current.id],
+  assert.deepEqual(readbacks, [current.idempotencyKey],
     'settled reservations allow release without repeating public readback');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
   assert.equal(platform.writes.length, 0);
