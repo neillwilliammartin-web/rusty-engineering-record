@@ -285,25 +285,21 @@ test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actu
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('per-step CPU above the working target is recorded without automatic rollback', () => {
-  const result = evaluate({
+test('complete unsampled per-step CPU at the 5 ms target fails closed', () => {
+  assert.throws(() => evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepCpuMs: 5
-  });
-  assert.equal(result.workflowStepCpuP95Ms, 5);
-  assert.equal(result.workflowStepCpuTargetMet, false);
+  }), /Rusty Workflow step CPU p95/);
 });
 
 
-test('a per-step CPU sample at the 10 ms ceiling is recorded without automatic rollback', () => {
-  const result = evaluate({
+test('a complete unsampled per-step CPU sample at the 10 ms ceiling fails closed', () => {
+  assert.throws(() => evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepCpuMs: 2,
     workflowStepOutlierMs: 10
-  });
-  assert.equal(result.workflowStepCpuMaxMs, 10);
-  assert.equal(result.workflowStepCpuTargetMet, false);
+  }), /Rusty Workflow step CPU p95 .* max .* breaches/);
 });
 
