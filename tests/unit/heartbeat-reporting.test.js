@@ -1106,6 +1106,8 @@ test('heartbeat report retains per-action rendered Verified badge readback evide
             publicReadbackVisible: true,
             publicVerificationStatus: 'verified',
             renderedVerificationStatus: 'verified',
+            threadListed: true,
+            readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
             renderedBadgeEvidence: {
               source: 'public-post-page-html',
               commentId: 'comment-remote-1',
@@ -1208,6 +1210,44 @@ test('legacy direct public-action events cannot claim verified without rendered 
   assert.match(formatHeartbeatReport(report), /rendered badge evidence not available/u);
 });
 
+test('a rendered green badge without the required listing relation is not a verified public action', () => {
+  const heartbeatId = 'hb-badge-without-listing';
+  const comment = createHeartbeatEvent({
+    id: heartbeatId + ':comment', heartbeatId, at: '2026-12-22T20:46:00.000Z',
+    type: 'public-action-confirmed', description: 'Page-only comment badge.',
+    details: {
+      actionId: 'page-only-comment', actionKind: 'ordinary-comment', attempted: true,
+      publicReadbackStatus: 'visible', publicReadbackVisible: true,
+      publicVerificationStatus: 'verified', renderedVerificationStatus: 'verified',
+      remoteId: 'page-only-comment-id',
+      renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'page-only-comment-id', found: true, verified: true }
+    }
+  });
+  const post = createHeartbeatEvent({
+    id: heartbeatId + ':post', heartbeatId, at: '2026-12-22T20:46:00.000Z',
+    type: 'public-action-confirmed', description: 'Profile API-only post listing.',
+    details: {
+      actionId: 'api-only-post', actionKind: 'post', attempted: true,
+      publicReadbackStatus: 'visible', publicReadbackVisible: true,
+      publicVerificationStatus: 'verified', renderedVerificationStatus: 'verified',
+      profileListed: true, renderedListed: true,
+      profileReadbackSource: 'public-profile-api-only-fallback',
+      renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true }
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId, startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z', status: 'completed-with-holds',
+    events: [comment, post]
+  });
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.commentsVerified, 0);
+  assert.equal(report.counts.postsVerified, 0);
+  assert.equal(report.counts.postsVisibleButUnverified, 1);
+  assert.equal(report.counts.commentActionsNotVerified, 1);
+  assert.equal(report.outcome, 'FAIL');
+});
+
 test('heartbeat report expands up to three per-action readbacks from one durable report event', () => {
   const heartbeatId = 'hb-multiple-public-readbacks';
   const report = buildHeartbeatReport({
@@ -1238,6 +1278,8 @@ test('heartbeat report expands up to three per-action readbacks from one durable
               publicVerificationStatus: 'verified',
               renderedVerificationStatus: 'verified',
               remoteId: 'comment-remote-verified-one',
+              threadListed: true,
+              readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
               renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-verified-one', found: true, verified: true },
               verificationRequired: true
             }
@@ -1559,6 +1601,8 @@ test('green public Verified badge is required and counted as the successful outc
           verificationStatus: 'verified', publicVerificationStatus: 'verified',
           renderedVerificationStatus: 'verified',
           remoteId: 'comment-remote-verified-comment',
+          threadListed: true,
+          readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
           renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-verified-comment', found: true, verified: true }
         }
       }),
@@ -1571,6 +1615,8 @@ test('green public Verified badge is required and counted as the successful outc
           resolution: 'visible', verificationRequired: true,
           verificationStatus: 'verified', publicVerificationStatus: 'verified',
           renderedVerificationStatus: 'verified',
+          profileListed: true, renderedListed: true,
+          profileReadbackSource: 'rendered-public-profile-posts-tab-and-api',
           renderedBadgeEvidence: { source: 'public-profile-posts-tab-html', found: true, verified: true }
         }
       })
@@ -1641,6 +1687,8 @@ test('notification replies require public badge evidence even when submission ve
           verificationStatus: 'verified', publicVerificationStatus: 'verified',
           renderedVerificationStatus: 'verified',
           remoteId: 'comment-remote-notification-verified',
+          threadListed: true,
+          readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
           renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'comment-remote-notification-verified', found: true, verified: true }
         }
       }),

@@ -1132,6 +1132,18 @@ export function createD1HeartbeatRuntime({
               ? { renderedVerificationStatus: result.publicReadbackEvidence.renderedVerificationStatus } : {}),
             ...(typeof result.publicReadbackEvidence?.remoteId === 'string'
               ? { remoteId: result.publicReadbackEvidence.remoteId } : {}),
+            ...(typeof result.publicReadbackEvidence?.threadListed === 'boolean'
+              ? { threadListed: result.publicReadbackEvidence.threadListed } : {}),
+            ...(typeof result.publicReadbackEvidence?.profileListed === 'boolean'
+              ? { profileListed: result.publicReadbackEvidence.profileListed } : {}),
+            ...(typeof result.publicReadbackEvidence?.renderedListed === 'boolean'
+              ? { renderedListed: result.publicReadbackEvidence.renderedListed } : {}),
+            ...(typeof result.publicReadbackEvidence?.parentRelationConfirmed === 'boolean'
+              ? { parentRelationConfirmed: result.publicReadbackEvidence.parentRelationConfirmed } : {}),
+            ...(typeof result.publicReadbackEvidence?.readbackSource === 'string'
+              ? { readbackSource: result.publicReadbackEvidence.readbackSource } : {}),
+            ...(typeof result.publicReadbackEvidence?.profileReadbackSource === 'string'
+              ? { profileReadbackSource: result.publicReadbackEvidence.profileReadbackSource } : {}),
             ...(result.publicReadbackEvidence?.renderedBadgeEvidence &&
               typeof result.publicReadbackEvidence.renderedBadgeEvidence === 'object'
               ? { renderedBadgeEvidence: result.publicReadbackEvidence.renderedBadgeEvidence } : {}),

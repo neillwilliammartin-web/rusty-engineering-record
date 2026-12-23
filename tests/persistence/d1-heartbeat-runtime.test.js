@@ -1938,7 +1938,10 @@ test('runtime scheduled step connects the persisted :15/:45 controller to real h
   const report = await runtime.getHeartbeatReport(result.logicalHeartbeatId);
   assert.ok(report);
   assert.equal(report.report.status, 'completed');
-  assert.equal(report.events.filter((event) => event.type === 'public-action-confirmed').length, 1);
+  const confirmedEvent = report.events.find((event) => event.type === 'public-action-confirmed');
+  assert.ok(confirmedEvent);
+  assert.equal(confirmedEvent.details.threadListed, true);
+  assert.equal(confirmedEvent.details.readbackSource, 'anonymous-public-thread-comments+rendered-public-post-page');
 });
 
 

@@ -357,6 +357,40 @@ function buildSocialPulse(events) {
 }
 
 
+const RENDERED_COMMENT_READBACK_SOURCES = new Set([
+  'anonymous-public-thread-comments+rendered-public-post-page',
+  'anonymous-public-agent-comments+rendered-public-post-page',
+  'authenticated-thread-comments+rendered-public-post-page',
+  'public-thread-comments-fallback+rendered-public-post-page'
+]);
+const RENDERED_POST_PROFILE_SOURCES = new Set([
+  'anonymous-rendered-public-profile-posts-tab-and-api',
+  'rendered-public-profile-posts-tab-and-api'
+]);
+
+// Keep report-level verification as strict as action finalisation: a badge
+// alone is not enough without the corresponding public listing evidence.
+function hasCompleteRenderedPublicProof(details, actionKind) {
+  const badge = details?.renderedBadgeEvidence;
+  if (details?.publicVerificationStatus !== 'verified' ||
+      details?.renderedVerificationStatus !== 'verified' ||
+      badge?.found !== true || badge?.verified !== true) return false;
+  if (actionKind === 'post') {
+    return details.profileListed === true && details.renderedListed === true &&
+      RENDERED_POST_PROFILE_SOURCES.has(details.profileReadbackSource);
+  }
+  if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
+    const listed = details.threadListed === true ||
+      (details.profileListed === true && details.parentRelationConfirmed === true);
+    const exactCommentId = typeof details.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(details.remoteId) &&
+      badge.commentId === details.remoteId;
+    return listed && exactCommentId &&
+      RENDERED_COMMENT_READBACK_SOURCES.has(details.readbackSource);
+  }
+  return false;
+}
+
 function buildScheduledWakeSummaries(events) {
   const bySlot = new Map();
   const isCommentAction = (event) => ['ordinary-comment', 'thread-participation', 'notification-reply']
@@ -367,16 +401,9 @@ function buildScheduledWakeSummaries(events) {
     ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
     event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
-  const verificationConfirmed = (event) => {
-    const commentBadgeMatches = !isCommentAction(event) ||
-      (typeof event.details?.remoteId === 'string' &&
-        event.details.renderedBadgeEvidence?.commentId === event.details.remoteId);
-    return commentBadgeMatches &&
-      event.details?.publicVerificationStatus === 'verified' &&
-      event.details?.renderedVerificationStatus === 'verified' &&
-      event.details?.renderedBadgeEvidence?.found === true &&
-      event.details?.renderedBadgeEvidence?.verified === true;
-  };
+  const verificationConfirmed = (event) => hasCompleteRenderedPublicProof(
+    event.details, event.details?.actionKind ?? event.details?.jobKind
+  );
   const confirmed = (event) => publicVisible(event) &&
     (!requiresPublicVerification(event) || verificationConfirmed(event));
   for (const event of events) {
@@ -688,14 +715,9 @@ export function buildHeartbeatReport({
       .includes(event.details?.actionKind ?? event.details?.jobKind);
     if (!badgeRequired || !['public-action-attempted', 'public-action-confirmed',
       'public-action-held', 'public-action-readback-updated'].includes(event.type)) return event;
-    const badge = event.details?.renderedBadgeEvidence;
-    const commentBadgeMatches = !['ordinary-comment', 'notification-reply', 'thread-participation']
-      .includes(event.details?.actionKind ?? event.details?.jobKind) ||
-      (typeof event.details?.remoteId === 'string' && badge?.commentId === event.details.remoteId);
-    const badgeVerified = commentBadgeMatches &&
-      event.details?.renderedVerificationStatus === 'verified' &&
-      badge?.found === true && badge?.verified === true &&
-      event.details?.publicVerificationStatus === 'verified';
+    const badgeVerified = hasCompleteRenderedPublicProof(
+      event.details, event.details?.actionKind ?? event.details?.jobKind
+    );
     if (badgeVerified) return event;
     const readbackOnly = event.type === 'public-action-readback-updated';
     const visible = event.details?.publicReadbackVisible === true ||
@@ -763,8 +785,9 @@ export function buildHeartbeatReport({
     resolutionState(event) === 'not-visible';
   // For posts and comments, internal submission success is not enough:
   // only a public readback carrying the platform's Verified badge counts.
-  const verificationConfirmed = (event) =>
-    event.details?.publicVerificationStatus === 'verified';
+  const verificationConfirmed = (event) => hasCompleteRenderedPublicProof(
+    event.details, event.details?.actionKind ?? event.details?.jobKind
+  );
   const requiresPublicVerification = (event) =>
     actionKind('post')(event) || isCommentAction(event);
   const confirmed = (event) => publicVisible(event) && (
@@ -1166,7 +1189,12 @@ export function buildHeartbeatReport({
       renderedBadgeEvidence: event.details?.renderedBadgeEvidence &&
         typeof event.details.renderedBadgeEvidence === 'object'
         ? structuredClone(event.details.renderedBadgeEvidence) : null,
-      readbackSource: cleanLine(event.details?.readbackSource),
+      readbackSource: cleanLine(event.details?.readbackSource ?? event.details?.publicReadbackSource),
+      threadListed: event.details?.threadListed === true,
+      profileListed: event.details?.profileListed === true,
+      renderedListed: event.details?.renderedListed === true,
+      parentRelationConfirmed: event.details?.parentRelationConfirmed === true,
+      profileReadbackSource: cleanLine(event.details?.profileReadbackSource),
       remoteId: cleanLine(event.details?.remoteId),
       readbackAt: cleanLine(event.details?.readbackAt),
       resolution: cleanLine(resolutionState(event))

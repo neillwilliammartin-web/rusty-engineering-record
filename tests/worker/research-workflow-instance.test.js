@@ -202,6 +202,7 @@ test('a verified public readback produces a per-action green badge evidence even
       available: true,
       visible: true,
       remoteId: 'comment-remote-1',
+      threadListed: true,
       verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
@@ -220,6 +221,7 @@ test('a verified public readback produces a per-action green badge evidence even
   assert.equal(event.details.renderedBadgeEvidence.verified, true);
   assert.equal(event.details.renderedBadgeEvidence.commentId, 'comment-remote-1');
   assert.equal(event.details.remoteId, 'comment-remote-1');
+  assert.equal(event.details.threadListed, true);
 });
 
 test('comment badge evidence must match the exact remote comment ID in normal and recovery events', () => {
@@ -277,6 +279,7 @@ test('community readback recovery results become per-action report evidence', ()
     publicReadbackEvidence: {
       visible: true,
       remoteId: 'reply-remote-1',
+      threadListed: true,
       verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {

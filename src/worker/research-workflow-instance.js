@@ -665,6 +665,12 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     readbackSource: typeof saved?.readbackSource === 'string'
       ? saved.readbackSource
       : typeof saved?.profileReadbackSource === 'string' ? saved.profileReadbackSource : null,
+    threadListed: saved?.threadListed === true,
+    profileListed: saved?.profileListed === true,
+    renderedListed: saved?.renderedListed === true,
+    parentRelationConfirmed: saved?.parentRelationConfirmed === true,
+    profileReadbackSource: typeof saved?.profileReadbackSource === 'string'
+      ? saved.profileReadbackSource : null,
     remoteId,
     readbackAt: typeof saved?.readbackAt === 'string' ? saved.readbackAt : null,
     resolution: readbackOutcome?.resolution?.state ??
@@ -723,6 +729,12 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
         ? saved.renderedVerificationStatus : 'unknown',
       renderedBadgeEvidence: renderedBadge,
       readbackSource: typeof saved?.readbackSource === 'string' ? saved.readbackSource : null,
+      threadListed: saved?.threadListed === true,
+      profileListed: saved?.profileListed === true,
+      renderedListed: saved?.renderedListed === true,
+      parentRelationConfirmed: saved?.parentRelationConfirmed === true,
+      profileReadbackSource: typeof saved?.profileReadbackSource === 'string'
+        ? saved.profileReadbackSource : null,
       remoteId,
       readbackAt: typeof saved?.readbackAt === 'string' ? saved.readbackAt : null,
       resolution,
