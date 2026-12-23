@@ -130,7 +130,9 @@ test('account-wide Cloudflare Free reserve is checked before staging and release
   assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
   assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
   assert.ok(verifyTraffic < released, 'RELEASED is recorded only after 100% traffic and Cron readback');
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+  const monitorStart = releaseWorkflow.indexOf('  post-release-monitor:');
+  assert.ok(monitorStart > released, 'operational monitoring must follow the independently completed promotion job');
+  assert.match(releaseWorkflow.slice(monitorStart), /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
   assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_API_TOKEN/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
@@ -273,17 +275,32 @@ test('release completion records RELEASED only after exact traffic and Cron veri
 });
 
 test('post-release heartbeat and CPU evidence do not hold the production promotion lock', () => {
-  assert.match(releaseWorkflow, /group: rusty-controlled-production-promotion/);
-  assert.match(releaseWorkflow, /cancel-in-progress: false/);
-  assert.match(releaseWorkflow, /Wait for a safe gap between natural Cron heartbeats/);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
-  assert.doesNotMatch(releaseWorkflow, /post_activation_free_reserve/);
+  const promotionStart = releaseWorkflow.indexOf('  validate-and-deploy:');
+  const monitorStart = releaseWorkflow.indexOf('  post-release-monitor:');
+  assert.ok(promotionStart >= 0 && monitorStart > promotionStart);
+  const promotionJob = releaseWorkflow.slice(promotionStart, monitorStart);
+  const monitorJob = releaseWorkflow.slice(monitorStart);
+
+  assert.match(promotionJob, /concurrency:\s*\n\s+group: rusty-controlled-production-promotion/);
+  assert.match(promotionJob, /cancel-in-progress: false/);
+  assert.match(promotionJob, /Wait for a safe gap between natural Cron heartbeats/);
+  assert.doesNotMatch(promotionJob, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+  assert.match(monitorJob, /needs: validate-and-deploy/);
+  assert.match(monitorJob, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+  assert.match(monitorJob, /id: post_activation_free_reserve/);
+  assert.doesNotMatch(monitorJob, /^\s+concurrency:/m);
+  assert.doesNotMatch(releaseWorkflow, /^concurrency:/m);
+  assert.match(monitorJob, /assert_candidate_still_live/);
+  assert.match(monitorJob, /candidate_check_status == 2/);
+  assert.match(monitorJob, /validation_status=superseded/);
 });
 
 test('offline CPU profiling remains in the release path while live CPU validation is monitoring only', () => {
   assert.match(releaseWorkflow, /offline-cpu-profile/);
   assert.match(releaseWorkflow, /rusty-candidate-offline-cpu-profile\.yml/);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+  const monitorStart = releaseWorkflow.indexOf('  post-release-monitor:');
+  assert.ok(monitorStart >= 0);
+  assert.match(releaseWorkflow.slice(monitorStart), /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
   assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
   assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
   assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
@@ -327,7 +344,11 @@ test('CPU telemetry remains NOT AVAILABLE when unsampled and is not a release-co
   assert.ok(d1ReserveCli.includes('Cron CPU p95/max'));
   assert.equal(d1ReserveCli.includes('fails closed if per-step evidence is missing'), false);
   assert.equal(d1ReserveCli.includes('workflowStepCpuEvidenceStatus === \'complete-unsampled-step-success\''), false);
-  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+  const monitorStart = releaseWorkflow.indexOf('  post-release-monitor:');
+  assert.ok(monitorStart >= 0);
+  const monitorJob = releaseWorkflow.slice(monitorStart);
+  assert.match(monitorJob, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
+  assert.match(monitorJob, /RUSTY_WORKFLOW_ACTIVATED_AT: \$\{\{ needs\.validate-and-deploy\.outputs\.promoted_at \}\}/);
 });
 
 test('D1 reserve verifier enforces exact per-step CPU samples when exposed and never substitutes aggregate CPU', () => {
