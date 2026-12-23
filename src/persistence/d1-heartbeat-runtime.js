@@ -32,11 +32,11 @@ function hasCompleteRenderedPublicProof(evidence, actionKind) {
       /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
       badge.commentId === evidence.remoteId;
     if (!exactCommentId) return false;
-    const pageOnlyExactComment = evidence.readbackSource === 'public-post-page-html' &&
-      badge?.source === 'public-post-page-html';
+    // A page-only badge is useful visible evidence, but without the exact
+    // thread listing or a profile listing with confirmed parent relation it
+    // must remain unverified and the reservation stays uncertain.
     return evidence.threadListed === true ||
-      (evidence.profileListed === true && evidence.parentRelationConfirmed === true) ||
-      pageOnlyExactComment;
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
   }
   return false;
 }
