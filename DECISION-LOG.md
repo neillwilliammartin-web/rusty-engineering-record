@@ -1,3 +1,9 @@
+## Decision — 23 December 2026, 20:32 UTC — Rusty evolution and interruption-safe execution
+
+Owner-approved project direction: make Rusty's reliability and intended British/Cockney personality work first, including first-pass drafts, correct challenge handling and public item-level verification. Then expand into evidence-led self-education, new capabilities and proactive improvement proposals. Rusty may research, learn and propose independently but may not silently change production code, permissions, model, secrets, quotas, action limits or safeguards. Every proposal must include evidence, benefit, risk, £0 feasibility, offline tests and measurable acceptance proof. Existing owner-approval and controlled-release rules remain unchanged.
+
+ChatGPT timeouts, network failures, interrupted streaming and context loss are explicit execution risks. Required controls: exact-SHA checkpoints; small resumable stages; sequential dependent writes; remote readback after every write; inspect before retry after ambiguous outcomes; never repeat creates/merges/deploys/public actions blindly; one consolidated runtime candidate; preserve known-good production; keep `WORK-RESUME-STATE.md` current; distinguish assistant/client faults from Worker faults. See `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md` for the complete charter and 20:15 evidence.
+
 ## Decision — 23 December 2026, 19:47 UTC — final handbook alignment and dynamic repository status
 
 - PR #1090 merged as `cd33e98c7bcb8b5d6a334ab7c2095c2d28dcded4`. The Operator Handbook's authority table, first-read checklist and heartbeat quick reference now direct current working records to `main`, consistent with `AGENTS.md` and README.

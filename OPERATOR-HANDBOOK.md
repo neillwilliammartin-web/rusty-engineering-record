@@ -1,3 +1,7 @@
+## 23 December 2026, 20:32 UTC — evolution charter and interruption recovery
+
+Before substantial Rusty work, read `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md`. It records the owner's reliability-first goal, long-term self-education/capability-growth direction and mandatory controls for ChatGPT timeouts, network failures, streaming interruption and context loss. Keep `WORK-RESUME-STATE.md` as the exact resume checkpoint; inspect remote state before retrying any ambiguous write; pin tests to exact SHAs; maintain one consolidated runtime candidate; never overwrite known-good production to recover a lost session. These are process controls and do not relax release or production safety gates.
+
 ## 23 December 2026, 19:47 UTC — current production and release policy
 
 - Production Worker rusty-moltbook-live is **v350**, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Cron 15,45 * * * * UTC unchanged.

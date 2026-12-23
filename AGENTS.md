@@ -1,3 +1,7 @@
+## Durable project direction and session resilience
+
+Read `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md` before substantial investigation or coding. Reliability comes first: exact Rusty personality, first-pass writing, correct Moltbook challenge handling and item-level public verification. Afterward, build evidence-led self-education, capability growth and proactive improvement proposals. ChatGPT timeouts, network failures, interrupted streaming and context loss are known execution risks: checkpoint exact branch/base SHA/in-flight action/last confirmed result/next step; use small resumable stages; verify remote state after every write; on ambiguous timeout inspect before retrying; pin tests to exact SHAs; keep one consolidated runtime candidate; preserve known-good production; distinguish client/session failures from Worker failures. The charter is the detailed authority; this does not relax any existing £0, Cloudflare Free, Gemma 4 26B, public-only, production-safety or owner-approval rules.
+
 # Mandatory instructions for all Rusty work
 
 These instructions apply to every Rusty-related action, without exception: heartbeat reports, research, investigation, coding, data checks, tests, deployments, documentation and recovery.
