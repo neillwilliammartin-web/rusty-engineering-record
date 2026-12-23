@@ -1,4 +1,17 @@
-# Current production release position — 23 December 2026, 14:40 UTC
+# Current production release position — 23 December 2026, 18:05 UTC
+
+- Production Worker `rusty-moltbook-live` v346 is **RELEASED at 100% traffic**. Version `cacd986a-88f7-4dae-8e05-616666e565b9`; deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`; activated 17:55:15.372 UTC.
+- Exact deployed source commit: `24733ef6327bb484f524cef3657536bc21de09ee`, PR #1069 merged. Release branch docs-only head may advance without changing the deployed source.
+- Controlled run #51396229073 remains in post-activation monitoring. Do not use that monitoring state to withhold the RELEASED label. Record validation separately.
+- Cron `15,45 * * * *` UTC unchanged; no D1 migration/write, secret, quota, model or public-action-limit change.
+- 17:45 Profile B was pre-v346 and completed-with-holds: 3/7 discovery sources; search:broad deferred by internal 4-request preflight with 3 remaining; no public writes. It is not post-release evidence.
+- Next natural slots: 18:15 Profile A and 18:45 Profile B. After both complete, allow analytics ingestion, then inspect exact Cloudflare Free reserves and version-specific Cron CPU.
+- Keep CPU targets p95 <5 ms and max <10 ms. The 5.724 ms p95 is the pre-v346 v344 baseline, not a v346 result.
+- One consolidated candidate only. Do not withhold an independently ready safe fix pending unrelated evidence; do not overlap production promotions. If validation fails, preserve v346 and repair forward. Automatic rollback prohibited.
+
+---
+
+## Historical release checkpoint — 23 December 2026, 14:40 UTC (superseded by 18:05 v346 position)
 
 - Production is Worker v342, version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`, 100% traffic, source `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
 - Controlled release run #51355879495 passed pre-promotion gates and promoted v342. It remains in progress at the post-activation natural Workflow/Free CPU gate (step 33), waiting for the 14:45 UTC natural Profile B heartbeat. The 14:15 heartbeat is pre-activation and cannot satisfy this gate.
