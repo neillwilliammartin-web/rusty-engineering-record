@@ -28,7 +28,7 @@ function naturalCronSlots(from, until) {
 function buildWorkflowStepEvents({
   workflowCpuStart, cpuUntil, activationTimestamp,
   cpuMs = 45, stepCpuMs = 1, sampleInterval = 1, stepSampleInterval = 1,
-  omitLastSlot = false, stepsPerInstance = 46, includePerStepCpu = true
+  omitLastSlot = false, stepsPerInstance = 46, includePerStepCpu = true, includeStepStart = true
 } = {}) {
   const startMs = Math.max(Date.parse(workflowCpuStart ?? ''), Date.parse(activationTimestamp ?? ''));
   if (!Number.isFinite(startMs) || !Number.isFinite(Date.parse(cpuUntil))) return [];
@@ -54,7 +54,7 @@ function buildWorkflowStepEvents({
       sampleInterval,
       workflowName: 'rusty-research-workflow'
     };
-    const stepStartEvents = [{
+    const stepStartEvents = includeStepStart ? [{
       cpuTime: 0,
       datetime: new Date(slotMs + 2000).toISOString(),
       eventType: 'STEP_START',
@@ -62,7 +62,7 @@ function buildWorkflowStepEvents({
       stepCount: stepsPerInstance,
       sampleInterval: stepSampleInterval,
       workflowName: 'rusty-research-workflow'
-    }];
+    }] : [];
     const stepStart = {
       cpuTime: 0,
       datetime: new Date(slotMs + 1500).toISOString(),
@@ -579,7 +579,8 @@ test('Workflow-level CPU without per-step rows remains NOT AVAILABLE', () => {
         workflowCpuStart: '2026-12-21T20:30:00.000Z',
         cpuUntil: '2026-12-22T02:30:00.000Z',
         activationTimestamp: '2026-12-20T02:30:00.000Z',
-        includePerStepCpu: false
+        includePerStepCpu: false,
+        includeStepStart: false
       })
     })
   });
