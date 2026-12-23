@@ -22,8 +22,8 @@ import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActi
 
 const POST_COOLDOWN_MS = 30 * 60_000;
 const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
-// Allow one bounded catch-up after the technical retry cooldown. This must
-// include the 09:45 heartbeat for a 09:00 slot whose retry is scheduled then.
+// Keep a missed scheduled slot recoverable through the same-day window and
+// for less than 24 hours into the next London day; never publish stale slots.
 const POST_RECOVERY_WINDOW_MS = 24 * 60 * 60_000;
 const SCHEDULED_POST_REPAIR_LIMIT = 1;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
@@ -819,9 +819,9 @@ async function expireStaleScheduledPosts(input, ports, now) {
 }
 
 async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
-  // Recover held scheduled posts up to twice within the six-hour same-day window
-  // or the immediately following London day (strictly under 24 hours old). The
-  // existing UTC daily cap still applies, so recovery never adds allowance.
+  // Recover held scheduled posts once per natural heartbeat within the 24-hour
+  // recovery window. The existing UTC daily post cap still applies, so recovery
+  // never adds allowance.
   if (typeof ports.storage.getPublicActionIntent !== 'function') return;
   let heldJobs = Array.isArray(input.scheduledPostRecoveryJobs)
     ? input.scheduledPostRecoveryJobs : null;
@@ -843,10 +843,10 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   let recoveredThisHeartbeat = 0;
   // Recover one held slot per heartbeat so retries cannot crowd out today's
   // five scheduled originals or queue past the remaining daily allowance.
-  // Technical failures get at most two bounded retries. An editorially rejected
-  // slot gets up to two fresh Gemma recovery drafts across separate natural
-  // heartbeats, carrying saved QA feedback. The normal 7/10 gate, daily cap and
-  // no-intent guard still apply; this recovers a slot, never a weak draft.
+  // Technical failures retain their short bounded retry count. Editorially
+  // rejected slots may receive fresh Gemma drafts on later natural heartbeats
+  // throughout the recovery window, carrying saved QA feedback. The normal
+  // 7/10 gate, daily cap and no-intent guard still apply; weak drafts never post.
   const recoverableReasons = new Set([
     'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
