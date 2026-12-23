@@ -1294,7 +1294,8 @@ test('recent public comment history cools down repeated innit, proper, binary an
     kind: 'thread-participation',
     createdAt: new Date(Date.parse('2026-12-23T05:00:00.000Z') + index * 60_000).toISOString(),
     publicText: item.text,
-    publicReadback: { visible: item.visible }
+     publicReadback: { visible: item.visible },
+     submolt: index < 4 ? 'm/tooling' : 'm/ai'
   }));
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
