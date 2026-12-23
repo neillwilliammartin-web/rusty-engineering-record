@@ -4112,9 +4112,9 @@ test('scheduled runtime reconciles its UTC original-post count from durable subm
     scheduledTime: Date.parse(now)
   });
   const state = await runtime.repository.getHeartbeatState();
-  const readback = state.postCountReadbackStatusByUtcDate?.['2026-12-23'];
+  const report = await runtime.repository.getHeartbeatReport('daily-post-count-reconciliation');
   assert.equal(result.ran, true);
   assert.ok(state.postCountByUtcDate['2026-12-23'] >= 2);
-  assert.equal(readback.status, 'available');
-  assert.equal(readback.count, state.postCountByUtcDate['2026-12-23']);
+  assert.equal(report.dailyActivity.originalPosts.status, 'available');
+  assert.equal(report.dailyActivity.originalPosts.used, state.postCountByUtcDate['2026-12-23']);
 });
