@@ -68,3 +68,36 @@ test('Workflow adapter reports one failure summary then preserves the original f
   assert.equal(reports[0].error, error);
   assert.equal(reports[0].result, null);
 });
+
+
+test('default PostHog reporter is lazy-loaded inside the Workflow runtime', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, options });
+    return { ok: true };
+  };
+  try {
+    class WorkflowEntrypointStub {
+      constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+    }
+    const WorkflowClass = createRustyResearchWorkflowClass(
+      WorkflowEntrypointStub,
+      async ({ event }) => ({ status: 'complete', heartbeatId: event.payload.heartbeatId })
+    );
+    const instance = new WorkflowClass({}, { POSTHOG_PROJECT_API_KEY: 'test-project-token' });
+    const step = { async do(_name, _options, callback) { return callback(); } };
+    await instance.run({
+      payload: {
+        heartbeatId: 'lazy-posthog-workflow-test',
+        scheduledAt: '2026-12-23T17:15:00.000Z'
+      }
+    }, step);
+
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, 'https://eu.i.posthog.com/capture/');
+    assert.equal(JSON.parse(requests[0].options.body).event, 'rusty_heartbeat_summary');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
