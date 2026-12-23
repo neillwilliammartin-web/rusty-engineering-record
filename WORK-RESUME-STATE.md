@@ -1,3 +1,17 @@
+## 23 December 2026 19:29 UTC — exact resume point
+
+1. Check current UTC first.
+2. Read Notion Rusty Heartbeat Control Board and Rusty Heartbeat Timetable.
+3. Production is **RELEASED** from PR #1073: merge SHA `a3c13bf03a76791111e773cc609184d0d8923138`; Worker `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron unchanged.
+4. Controlled release run #51417475421 succeeded. Exact-head gates passed, including the 2,290-test offline suite and exact-SHA acceptance proof.
+5. PR #1073 stale reservation recovery fix is live; no production D1 write/migration. Recovery remains GET-only and historical held/terminal reservations are excluded from current stale-run recovery.
+6. The promotion-only concurrency lock is job-level `rusty-controlled-production-promotion`; existing heartbeat reports remain the validation mechanism. Do not create a separate observer job or restore workflow-level concurrency.
+7. Legacy run #51411362580 may still be monitoring the earlier Worker. It did not block the new release; do not accept later heartbeats from that run as proof for this Worker version.
+8. **Next check:** 19:45 Profile B, review at 20:00 UTC. Inspect exact Worker version, Cloudflare Observability/Workflow instance, notifications/social signals, and fresh rendered Moltbook Posts/Comments. Require green Verified badges per public item; API evidence alone is insufficient.
+9. Never manually trigger heartbeats/watchdogs, replay challenges, synthesize public actions, blind repost, restart/pause live Worker, or change production D1/secrets/Cron/model/quota. Preserve £0, Cloudflare Free, Gemma 4 26B, public-only activity and existing action limits.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.
