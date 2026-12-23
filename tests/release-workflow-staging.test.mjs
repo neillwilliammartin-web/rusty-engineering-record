@@ -338,7 +338,7 @@ test('the release waits for the natural Workflow instance and checks the post-ac
 
   assert.ok(verified < postActivation);
   assert.ok(postActivation < rollback);
-  assert.match(releaseWorkflow, /timeout-minutes: 120/);
+  assert.match(releaseWorkflow, /timeout-minutes: 150/);
   assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT: \$\{\{ steps\.promote_candidate\.outputs\.promoted_at \}\}/);
   assert.match(block, /max_wait_seconds=5400/);
   assert.match(block, /metrics_ready_at/);
