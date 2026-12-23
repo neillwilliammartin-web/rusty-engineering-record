@@ -2393,7 +2393,10 @@ test('Profile B joined conversations reuse saved post metadata and spend only on
       requests.push(new URL(url).pathname);
       return new Response(JSON.stringify({
         success: true,
-        data: { comments: [] }
+        data: {
+          post: { id: 'saved-thread', title: 'Persisted joined conversation' },
+          comments: []
+        }
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     },
     researchCycle: async ({ sources }) => {
