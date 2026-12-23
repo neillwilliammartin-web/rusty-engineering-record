@@ -952,7 +952,7 @@ test('fails closed on unfinished, errored, terminated or non-binding Workflow in
     assert.throws(() => evaluate({
       workflowResponse: activeRustyWorkflow(),
       workflowInstancesResponse: workflowInstancesResponse([completeInstance(1, undefined, overrides)])
-    }), /not complete|not created through the scheduled Worker binding/);
+    }), /not complete|not created through the scheduled Worker binding|failed, paused, terminated or otherwise unsafe/);
   }
 });
 
