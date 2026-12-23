@@ -2387,7 +2387,7 @@ test('daily original-post count reconciles only durable post submissions for the
   const f = fixture();
   const at = '2026-12-23T12:00:00.000Z';
   f.setNow(at);
-  const createSubmitted = async (id, kind, startedAt, receipt = false) => {
+  const createSubmitted = async (id, kind, startedAt, receipt = false, readback = false) => {
     const owner = createJob({
       ...job(id, kind, 1),
       state: 'running',
@@ -2412,11 +2412,24 @@ test('daily original-post count reconciles only durable post submissions for the
         submissionResult: { accepted: true, status: 201, remoteId: 'remote-' + id }
       }, new Date(Date.parse(startedAt) + 1000).toISOString());
     }
+    if (readback) {
+      await f.repository.recordOutcome({
+        actionId: intent.id,
+        idempotencyKey: intent.idempotencyKey,
+        transportOutcome: 'accepted',
+        publicReadback: 'visible',
+        resolution: { state: 'visible', retryable: false }
+      });
+      await f.repository.completePublicActionSubmissionReadback(
+        intent.id, { state: 'visible' }, new Date(Date.parse(startedAt) + 2000).toISOString()
+      );
+    }
     return owner;
   };
 
   await createSubmitted('post-started-today', 'post', '2026-12-23T08:00:00.000Z');
   await createSubmitted('post-receipt-today', 'post', '2026-12-23T09:00:00.000Z', true);
+  await createSubmitted('post-readback-today', 'post', '2026-12-23T09:30:00.000Z', true, true);
   await createSubmitted('comment-started-today', 'ordinary-comment', '2026-12-23T10:00:00.000Z');
   await createSubmitted('post-yesterday', 'post', '2026-12-22T23:59:00.000Z');
   const queuedPost = createJob({
@@ -2427,7 +2440,29 @@ test('daily original-post count reconciles only durable post submissions for the
   await f.repository.saveJob(queuedPost);
 
   const state = await f.repository.getHeartbeatState();
-  assert.equal(state.postCountByUtcDate['2026-12-23'], 2);
+  assert.equal(state.postCountByUtcDate['2026-12-23'], 3);
   assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'available');
   assert.equal(state.postCountByUtcDate['2026-12-22'], undefined);
+});
+
+test('a transient submitted-post count read failure is marked unavailable, never zero', async () => {
+  const f = fixture();
+  f.setNow('2026-12-23T12:00:00.000Z');
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    const statement = originalPrepare(sql);
+    return {
+      bind(...args) { statement.bind(...args); return this; },
+      async first() {
+        if (sql.includes('COUNT(*) AS count')) throw new Error('temporary D1 read failure');
+        return statement.first();
+      },
+      async all() { return statement.all(); },
+      async run() { return statement.run(); }
+    };
+  };
+
+  const state = await f.repository.getHeartbeatState();
+  assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
+  assert.equal(state.postCountByUtcDate?.['2026-12-23'], undefined);
 });
