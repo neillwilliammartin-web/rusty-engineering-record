@@ -1,3 +1,17 @@
+## 23 December 2026 19:27 UTC — PR #1073 deployed; operational validation pending
+
+- **RELEASED:** PR #1073 merge commit `a3c13bf03a76791111e773cc609184d0d8923138`, controlled release run #51417475421.
+- **Production Worker:** version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; **100% traffic**.
+- **Cron:** `15,45 * * * *` UTC, unchanged. Existing Workflow resource `rusty-research-workflow` verified.
+- PR #1073 exact-head gates: Source CI/full offline suite (2,290 tests) and exact-SHA acceptance proof PASS; reproducible build PASS; fast PR feedback PASS; first-pass writing regression PASS; offline CPU profile PASS.
+- Runtime recovery correction is deployed: expired-run reservation selection is scoped to current-run reservations and current/still-running owner jobs. Historical held/terminal reservations remain intact but no longer pin the current stale-run recovery batch. No blind POST or reservation deletion.
+- Release lifecycle corrected: promotion-only job-level lock `rusty-controlled-production-promotion`; release is marked RELEASED after exact version, 100% traffic and unchanged Cron readback. Operational validation remains a separate PENDING state through existing Notion/Canva heartbeat reports.
+- Legacy run #51411362580 is still monitoring the earlier release; it did not block #1073. Its post-19:25:18 evidence must not be attributed to the earlier Worker version.
+- **Next validation:** 19:45 Profile B; review at 20:00 UTC. The 19:15 Profile A heartbeat predates this deployment.
+- No production D1 write/migration, secret/model/quota/Cron change, manual heartbeat, synthetic public action, challenge replay, Worker restart/pause, paid service or separate observer job. £0 / Cloudflare Free / Gemma 4 26B preserved.
+
+---
+
 ## 23 December 2026 18:17 UTC — latest exact-head candidate checks
 
 - PR #1071 remains the sole open code candidate at exact head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, based on release branch `fcf9cf310e55f730cd3366e0133699108cfc5308`.

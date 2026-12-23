@@ -1,3 +1,15 @@
+## 23 December 2026 19:27 UTC — branch and PR status
+
+- Production release branch: `rusty-production-release-20261211`.
+- Latest production release merge: PR #1073, merge commit `a3c13bf03a76791111e773cc609184d0d8923138`.
+- PR #1073 is **merged and deployed** by controlled release run #51417475421. Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic, Cron unchanged.
+- PR #1073 exact-head gates all passed: Source CI/full 2,290-test offline suite and exact-SHA proof; fast feedback; first-pass writing; offline CPU profile.
+- No open code candidate remains. Do not create parallel code PRs. New work must be consolidated into one candidate at a time.
+- The release concurrency lock is now job-level on `validate-and-deploy`, group `rusty-controlled-production-promotion`. Legacy workflow-level monitor run #51411362580 did not block the new promotion. Future promotions serialize against one another; existing heartbeat reporting is outside the lock.
+- Operational validation remains PENDING pending natural post-release heartbeat/public readback/CPU evidence. Next slot 19:45 Profile B; review at 20:00 UTC.
+
+---
+
 ## 23 December 2026 18:17 UTC — latest exact-head candidate checks
 
 - PR #1071 remains the sole open code candidate at exact head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, based on release branch `fcf9cf310e55f730cd3366e0133699108cfc5308`.

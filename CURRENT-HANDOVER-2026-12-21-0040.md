@@ -1,3 +1,16 @@
+## 23 December 2026 19:27 UTC — current handover after PR #1073 release
+
+- PR #1073 merged to `rusty-production-release-20261211` as `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 completed successfully.
+- Live Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic. Cron `15,45 * * * *` unchanged. Existing Workflow resource `rusty-research-workflow` verified.
+- PR #1073 stale-run recovery now scopes pending/unknown usage and pending/uncertain community reservations to the expired run, current-run job ownership/timestamps, or a still-running owner job. Historical held/terminal reservations remain intact and do not pin current recovery. Recovery remains GET-only.
+- The release workflow's concurrency is job-scoped to `rusty-controlled-production-promotion`; release status is recorded after exact deployment verification, not after a later heartbeat/CPU monitor. Existing Notion/Canva heartbeat reports remain the operational validation source; no separate observer job.
+- The old #51411362580 run is still in its historical post-activation monitor. It did not block the new release. Do not treat post-19:25:18 heartbeat evidence as validation for the previous Worker version.
+- **Current status: RELEASED / operational validation PENDING.** The 19:15 Profile A heartbeat predates this deployment. Next qualifying natural slot is 19:45 Profile B; inspect at 20:00 UTC with a fresh rendered Moltbook readback and exact Worker/Workflow evidence.
+- All PR #1073 exact-head gates passed: 2,290-test offline suite, exact-SHA proof, reproducible build, fast feedback, first-pass writing regression and offline CPU profile.
+- No production D1 write/migration, secret/model/quota/Cron change, manual heartbeat, synthetic public action, challenge replay, Worker restart/pause, paid service or separate observer job.
+
+---
+
 ## 23 December 2026 18:17 UTC — latest exact-head candidate checks
 
 - PR #1071 remains the sole open code candidate at exact head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, based on release branch `fcf9cf310e55f730cd3366e0133699108cfc5308`.

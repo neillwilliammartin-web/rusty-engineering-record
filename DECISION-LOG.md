@@ -1,3 +1,17 @@
+## Decision — 23 December 2026 19:27 UTC — promotion-only lock; release and validation states separated
+
+Owner-approved decision implemented in PR #1073:
+
+- Mark a release **RELEASED** after exact Worker version, 100% traffic and unchanged Cron are verified. Natural heartbeat, public readback and CPU acceptance remain a separate PENDING / PASS / FAILED state.
+- Do not hold a safe next promotion while an earlier release waits for post-deployment monitoring. The concurrency lock belongs only on the `validate-and-deploy` promotion job, group `rusty-controlled-production-promotion`, `cancel-in-progress: false`.
+- Keep monitoring in the existing Notion/Canva heartbeat-report process. Do not create a separate observer job/service or include monitoring in the promotion lock.
+- Older runs may still hold the retired workflow-level group `rusty-controlled-production-release`; once their promotion is complete, their monitoring must not block a new promotion. Do not attribute heartbeats after a newer deployment to the older Worker version.
+- No automatic rollback. Preserve deployed production and repair forward. Do not use synthetic heartbeats, manual triggers, challenge replays or public test actions.
+- PR #1073 deployed the stale-run reservation scoping correction. Historical held/terminal reservations remain intact and excluded from the current expired run's bounded recovery batch; current-run pending reservations remain blockers.
+- Production proof: release run #51417475421; merge/source SHA `a3c13bf03a76791111e773cc609184d0d8923138`; Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *` unchanged. Operational validation is pending first natural post-release slot 19:45 Profile B, review 20:00 UTC.
+
+---
+
 ## Decision — 23 December 2026 18:05 UTC — release status, one candidate and repair-forward timing
 
 Owner-approved operating decisions, reaffirmed for the v346 release:

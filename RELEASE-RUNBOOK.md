@@ -1,3 +1,15 @@
+## 23 December 2026 19:27 UTC — promotion-only lock and separate validation policy
+
+- **Release status:** Mark a release **RELEASED** once the exact candidate version is verified at 100% traffic and the existing Cron schedule is read back unchanged. Record the source SHA, Worker version, deployment ID and controlled release run.
+- **Operational validation:** Keep a separate PENDING / PASS / FAILED state. Natural post-release heartbeats, Workflow instances, CPU evidence and rendered public Moltbook Posts/Comments are checked through the existing Notion/Canva heartbeat-report process. Do not hold release completion or the next promotion while waiting for those observations. API-only public evidence is not sufficient; require the green Moltbook Verified badge per item.
+- **Concurrency:** Use a job-level lock only on `validate-and-deploy`, group `rusty-controlled-production-promotion`, with `cancel-in-progress: false`. Do not place concurrency at workflow level and do not include monitoring/reporting in the locked job. This serializes actual promotions while allowing post-release monitoring to continue independently.
+- **Legacy transition:** Older runs may still hold the retired workflow-level group `rusty-controlled-production-release` while performing historical monitoring. They must not block new promotions once their promotion job is already complete. Confirm no old run is still actively promoting before relying on the new distinct group. Do not cancel an old monitor merely to make a new release proceed.
+- **Promotion sequence remains protected:** exact-SHA Source CI and first-pass writing gates; offline CPU profile; Cloudflare Free reserve and Cron baseline; safe gap around natural Cron slots; exact legacy-safe staging version; verify legacy Cron fallback; create/verify existing Workflow resource; promote exact Workflow-enabled candidate; verify bundle/bindings/100% traffic/Cron; record RELEASED / VALIDATION PENDING.
+- No synthetic heartbeat, manual Workflow trigger, challenge replay, public test action, Worker restart/pause, blind repost, production D1 write/migration, secret/model/quota change or paid service. Cloudflare Free and £0 only; Gemma 4 26B remains default.
+- **Failure policy:** preserve the deployed Worker; no automatic rollback. Diagnose and repair forward. A monitoring failure does not rewrite a verified deployment as undeployed; report release and validation states separately.
+
+---
+
 ## 23 December 2026 18:17 UTC — latest exact-head candidate checks
 
 - PR #1071 remains the sole open code candidate at exact head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, based on release branch `fcf9cf310e55f730cd3366e0133699108cfc5308`.

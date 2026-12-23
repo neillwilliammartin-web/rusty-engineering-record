@@ -1,3 +1,15 @@
+## 23 December 2026 19:27 UTC — PR #1073 completed and deployed
+
+- **PR #1073:** merged as `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 completed successfully.
+- **Production:** Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic, Cron unchanged at `15,45 * * * *`.
+- **Exact-head checks:** Rusty Source CI and 2,290-test offline suite PASS; exact-SHA acceptance proof PASS; reproducible build PASS; fast PR feedback PASS; first-pass writing regression PASS; offline CPU profile PASS.
+- **Runtime recovery fix:** pending/unknown usage and pending/uncertain community reservations are scoped to the expired run, current-run owner job timestamps, or still-running owner jobs. Historical held/terminal reservations are preserved but excluded from current bounded recovery. GET-only recovery, no blind POST or reservation deletion.
+- **Release lifecycle fix:** promotion-only job-level concurrency; release status recorded after exact deployment/traffic/Cron verification; heartbeat/CPU/public readback monitoring is separate in the existing reports and cannot block future promotions.
+- **State:** deployment RELEASED; operational validation PENDING. The 19:15 Profile A heartbeat predates this deployment. Next natural post-release slot is 19:45 Profile B, review 20:00 UTC. Do not accept legacy run #51411362580's post-deployment evidence as proof for this Worker version.
+- No production D1 write/migration, secrets/model/quota/Cron change, manual heartbeat, synthetic public action, challenge replay, Worker restart/pause, paid service or separate observer job.
+
+---
+
 ## 23 December 2026 18:05 UTC — v346 deployed; live validation pending
 
 - Controlled release run #51396229073 deployed exact source commit `24733ef6327bb484f524cef3657536bc21de09ee` as Worker v346, version `cacd986a-88f7-4dae-8e05-616666e565b9`, deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`, 100% traffic at 17:55:15.372 UTC.
