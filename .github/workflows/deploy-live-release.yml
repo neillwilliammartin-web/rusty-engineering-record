@@ -24,6 +24,8 @@ permissions:
   actions: read
   pull-requests: read
 
+# This serialized workflow covers promotion only. Natural post-release heartbeat and CPU monitoring
+# is tracked separately and must never hold the production-promotion concurrency lock.
 concurrency:
   group: rusty-controlled-production-promotion
   cancel-in-progress: false
