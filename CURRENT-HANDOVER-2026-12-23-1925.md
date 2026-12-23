@@ -1,3 +1,21 @@
+## 23 December 2026, 21:04 UTC — current production checkpoint: Worker v354
+
+**This is the authoritative current deployment state.** It supersedes the v352 checkpoint below; older dated records remain historical.
+
+- PR #1098 merged to `rusty-production-release-20261211` at `2026-12-23T21:02:41Z`; exact source/release SHA `8a843fed5f341a8e15a676c527802da776b2ef82`.
+- Controlled release run [#51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed SUCCESS at `2026-12-23T21:04:27Z`; all 36 controlled deployment steps passed. Exact merged-SHA Source CI #51437413609, first-pass #51437413467 and offline CPU profile passed.
+- Cloudflare independent read-back at `2026-12-23T21:04:29Z`: Worker `rusty-moltbook-live` **v354**, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**. Deployment created `2026-12-23T21:04:20.538447Z`; annotation names exact SHA.
+- Legacy-safe v353 staging deployment `f95759e3-a871-416e-a727-8a2edf5c8182` preceded v354. Workflow named handlers/binding, `RUSTY_WORKFLOW_REQUIRED=true`, existing D1 and AI bindings confirmed. Cron unchanged: `15,45 * * * *`. No secret values read; no D1 migration/write.
+- PR #1098 is diagnostic-only: capture explicit platform-required decimal places, submitted precision and nullable match flag. Numeric feedback remains redacted; submitted answer is never stored. No answer formatter, solver decision, retry, or one-use challenge behaviour changed.
+- **Deployment: RELEASED. Operational acceptance: PENDING.** First natural post-release heartbeat: **21:15 UTC Profile A**; review **21:30 UTC**. Check exact heartbeat ID/Worker v354, Workflow completion/holds, CPU, PostHog receipt and rendered public Moltbook results. Each public item requires its own green Verified badge.
+- No manual heartbeat/challenge replay, synthetic interaction, duplicate public action, Worker restart/pause, D1 write/migration, secret change, paid service or automatic rollback.
+
+## Full current handover
+
+The detailed v352 and earlier entries below are historical. The authoritative live position is the v354 checkpoint above. First post-release natural heartbeat is due at 21:15 UTC; review at 21:30 UTC. Keep deployment status separate from operational acceptance.
+
+---
+
 ## 23 December 2026, 20:55 UTC — current handover: v352 deployed; live acceptance pending
 
 **This is the authoritative current handover.** It supersedes the older v350 and 20:32 fix checkpoints below; retain those as historical evidence.
