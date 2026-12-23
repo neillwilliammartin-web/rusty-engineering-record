@@ -363,9 +363,11 @@ export function createRustyWorkerRuntime(env, {
     initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'notifications', WORKER_SUBREQUEST_BUDGET_PLAN.notifications)
   });
   // Profile B's seven discovery sources and three thread-comment reads have
-  // separate protected pools. Its optional conversation-post/RSS/follow pool
-  // is capped at one; Profile A retains four optional, four discovery and three
-  // thread-comment requests. Neither profile can borrow from another lane.
+  // separate protected pools. Its one-request optional pool may serve the final
+  // remaining submolt source only when discovery is exhausted; no lane limit or
+  // the global 50-request ceiling is increased. Profile A retains four optional,
+  // four discovery and three thread-comment requests. Neither profile can borrow
+  // from another lane.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
@@ -511,6 +513,7 @@ export function createRustyWorkerRuntime(env, {
       return researchThreadReadSources.getDiscussionThread(postId, { post });
     },
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
+    getDiscussionDiscoveryFallbackBudgetSnapshot: () => researchDiscoverySources.getFallbackBudgetSnapshot(),
     getDiscussionThreadBudgetSnapshot: () => researchThreadReadSources.getBudgetSnapshot(),
     listDiscussions: researchDiscoverySources.listDiscussions,
     readDiscussionDiscoverySourceWorkUnit: researchDiscoverySources.readDiscussionDiscoverySourceWorkUnit,

@@ -317,6 +317,10 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       return typeof client.getBudgetSnapshot === 'function'
         ? client.getBudgetSnapshot() : null;
     },
+    getFallbackBudgetSnapshot() {
+      return typeof fallbackClient?.getBudgetSnapshot === 'function'
+        ? fallbackClient.getBudgetSnapshot() : null;
+    },
     async listAgents({ limit = 50, now = Date.now() } = {}) {
       // Rotate one feed per due scan. Three parallel reads used to consume
       // most of the optional pool before discussion threads could be checked.
@@ -384,7 +388,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async readDiscussionDiscoverySourceWorkUnit({
-      source, limit = 50, workProfile = 'all', allowSearches = true
+      source, limit = 50, workProfile = 'all', allowSearches = true,
+      useOptionalFallback = false
     } = {}) {
       if (!source || typeof source !== 'object' || Array.isArray(source) ||
           typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
@@ -394,9 +399,19 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         throw new TypeError('workProfile must be a, b or all');
       }
       if (typeof allowSearches !== 'boolean') throw new TypeError('allowSearches must be boolean');
+      if (typeof useOptionalFallback !== 'boolean') throw new TypeError('useOptionalFallback must be boolean');
+      if (useOptionalFallback && (workProfile !== 'b' || source.type !== 'submolt')) {
+        throw new TypeError('the optional discovery fallback is reserved for Profile B submolt reads');
+      }
+      if (useOptionalFallback && (!fallbackClient || typeof fallbackClient.getPublicPosts !== 'function')) {
+        throw new TypeError('the optional discovery fallback client is unavailable');
+      }
       const profileB = workProfile === 'b';
-      const readPosts = options => readPublicPostsWithFallback(client, options, {
-        fallbackClient,
+      const selectedReadClient = useOptionalFallback ? fallbackClient : client;
+      const readPosts = options => readPublicPostsWithFallback(selectedReadClient, options, {
+        // Once the optional lane is selected, do not borrow back from the
+        // exhausted discovery lane for a second fallback attempt.
+        fallbackClient: useOptionalFallback ? null : fallbackClient,
         primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
       });
       let response;

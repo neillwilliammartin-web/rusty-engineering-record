@@ -1204,3 +1204,63 @@ test('Profile B rotates to two new communities on each consecutive 30-minute wak
   assert.equal(next.length, 2);
   assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
 });
+
+
+test('Profile B can route one remaining submolt source through its unused optional request', async () => {
+  let discoveryCalls = 0;
+  let optionalCalls = 0;
+  let optionalUsed = 0;
+  const discoveryClient = {
+    getBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 7, remaining: 0 }),
+    async getPublicPosts() { discoveryCalls += 1; return { posts: [] }; },
+    async getPosts() { discoveryCalls += 1; return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const optionalClient = {
+    getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }),
+    async getPublicPosts(options) {
+      optionalCalls += 1;
+      optionalUsed += 1;
+      assert.equal(options.submolt, 'builds');
+      return { posts: [{ id: 'builds-post', title: 'A useful build discussion', content: 'A concrete discussion from the builds community.' }] };
+    }
+  };
+  const sources = createMoltbookResearchSources({
+    client: discoveryClient, fallbackClient: optionalClient, interests: ['AI']
+  });
+  assert.deepEqual(sources.getFallbackBudgetSnapshot(), {
+    name: 'research-optional', limit: 1, used: 0, remaining: 1
+  });
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
+    workProfile: 'b',
+    useOptionalFallback: true
+  });
+  assert.equal(result.status, 'available');
+  assert.equal(result.posts.length, 1);
+  assert.equal(discoveryCalls, 0, 'the exhausted discovery client must not be called');
+  assert.equal(optionalCalls, 1, 'the existing optional lane supplies exactly one request');
+  assert.equal(sources.getBudgetSnapshot().used, 7);
+  assert.equal(sources.getFallbackBudgetSnapshot().used, 1);
+});
+
+test('the optional discovery request cannot be used for a global feed or search source', async () => {
+  let calls = 0;
+  const client = {
+    async getPublicPosts() { calls += 1; return { posts: [] }; },
+    async getPosts() { calls += 1; return { posts: [] }; },
+    async search() { calls += 1; return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client });
+  await assert.rejects(sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'posts:new', type: 'posts', sort: 'new' },
+    workProfile: 'b',
+    useOptionalFallback: true
+  }), /reserved for Profile B submolt reads/u);
+  assert.equal(calls, 0);
+});
