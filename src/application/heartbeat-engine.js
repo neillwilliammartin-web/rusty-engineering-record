@@ -370,6 +370,8 @@ function isVerifiedCommentOutcome(job, outcome) {
     (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
   const renderedReadbackSources = [
     'anonymous-public-thread-comments+rendered-public-post-page',
+    'anonymous-public-thread-comments-retry+rendered-public-post-page',
+    'public-agent-profile-comments+rendered-public-post-page',
     'anonymous-public-agent-comments+rendered-public-post-page',
     'authenticated-thread-comments+rendered-public-post-page',
     'public-thread-comments-fallback+rendered-public-post-page'
