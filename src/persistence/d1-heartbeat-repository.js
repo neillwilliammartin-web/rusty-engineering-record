@@ -402,7 +402,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       );
       const communityReservations=await all(
         `SELECT r.idempotency_key,r.day_utc,r.bucket,r.action_type,r.status,r.created_at,r.updated_at,
-                j.record_id AS owner_job_id,j.payload_json AS owner_payload_json
+                j.record_id AS owner_job_id,j.state AS owner_job_state,
+                j.payload_json AS owner_payload_json
          FROM rusty_community_action_reservations r
          LEFT JOIN rusty_runtime_records j
            ON j.record_type='job'
@@ -410,8 +411,12 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           AND j.idempotency_key = substr(
             r.idempotency_key, 1, instr(r.idempotency_key, ':community:') - 1
           )
-         WHERE r.status IN ('pending','uncertain')
-         ORDER BY r.created_at ASC,r.idempotency_key ASC`
+         WHERE r.status='pending'
+            OR (r.status='uncertain' AND (
+              j.record_id IS NULL OR j.state='running' OR j.created_at>=?
+            ))
+         ORDER BY r.created_at ASC,r.idempotency_key ASC`,
+        runStartedAt
       );
       // Reuse the running-job and reservation rows already read above.
       // Re-reading those tables inside the owner CTE doubled their daily D1
@@ -476,12 +481,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       });
       const orphanedCommunityReservations=communityReservations
         .filter((reservation)=>{
-          const owner=reservation.owner_payload_json
-            ? parse({payload_json:reservation.owner_payload_json})
-            : null;
-          return !owner || !['held','completed','failed'].includes(owner.state);
+          return !reservation.owner_job_id ||
+            !['held','completed','failed'].includes(reservation.owner_job_state);
         })
-        .map(({owner_job_id,owner_payload_json,...reservation})=>reservation);
+        .map(({owner_job_id,owner_job_state,owner_payload_json,...reservation})=>reservation);
       return {
         status:'stale',runId:state.activeRun.runId,startedAt:state.activeRun.startedAt,
         leaseExpiresAt:expiresAt,inspectedAt:timestamp,runningJobs,actions,

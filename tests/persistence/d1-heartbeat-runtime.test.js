@@ -627,6 +627,15 @@ test('stale recovery reconciles the expired run before older queued readback-onl
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'earlier-readback-pending' }
   });
+  const olderCommunityKey = older.idempotencyKey + ':community:' +
+    clock.now().slice(0, 10) + ':older-attempt';
+  const olderReservation = await runtime.repository.reserveCommunityAction({
+    idempotencyKey: olderCommunityKey,
+    actionType: 'thread-participation',
+    now: clock.now()
+  });
+  assert.equal(olderReservation.ok, true);
+  await runtime.repository.markCommunityActionUncertain(olderCommunityKey, clock.now());
 
   clock.advanceBy(1000);
   await runtime.repository.acquireHeartbeatLease('expired-current-run', clock.now(), 60000);
@@ -657,6 +666,7 @@ test('stale recovery reconciles the expired run before older queued readback-onl
   assert.equal((await runtime.repository.getPublicOutcome(current.id)).resolution.state, 'uncertain');
   assert.equal((await runtime.repository.getJob(older.id)).state, 'queued');
   assert.equal((await runtime.repository.getPublicOutcome(older.id)).resolution.state, 'uncertain');
+  assert.equal((await runtime.repository.getCommunityActionReservation(olderCommunityKey)).status, 'uncertain');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
   assert.ok((await runtime.repository.listOpenJobs(100)).some(job => job.id === older.id),
     'older readback-only work remains available to the next normal heartbeat');
