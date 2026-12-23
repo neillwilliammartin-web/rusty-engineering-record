@@ -440,7 +440,8 @@ test('final Workflow inventory jq expression compiles and accepts the expected r
   const workflowsStart = block.indexOf('workflows=');
   const queryStart = block.indexOf("jq -e '", workflowsStart);
   const filterStart = block.indexOf('\n', queryStart) + 1;
-  const filterEnd = block.indexOf(`\n' <<< "$workflows"`, filterStart);
+  const filterEndMatch = block.slice(filterStart).match(/\n[ \t]*' <<< "\$workflows"/);
+  const filterEnd = filterEndMatch ? filterStart + filterEndMatch.index : -1;
   assert.ok(workflowsStart >= 0 && queryStart > workflowsStart && filterEnd > filterStart,
     'the exact live Workflow inventory jq filter must be present');
 
