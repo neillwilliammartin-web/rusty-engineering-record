@@ -450,8 +450,10 @@ test('final live Workflow binding verification contains valid jq and checks the 
   const start = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const end = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const block = releaseWorkflow.slice(start, end);
-  const match = block.match(/jq -e '([\\s\\S]*?)' <<< "\\$workflows"/);
-  assert.ok(match, 'final Workflow inventory jq expression must be present');
+  const queryStart = block.indexOf("jq -e '");
+  const queryEnd = block.indexOf("' <<< "$workflows"", queryStart);
+  assert.ok(queryStart >= 0 && queryEnd > queryStart, 'final Workflow inventory jq expression must be present');
+  const query = block.slice(queryStart + "jq -e '".length, queryEnd);
 
   const fixture = {
     success: true,
@@ -467,7 +469,7 @@ test('final live Workflow binding verification contains valid jq and checks the 
       }
     }]
   };
-  const parsed = spawnSync('jq', ['-e', match[1]], {
+  const parsed = spawnSync('jq', ['-e', query], {
     input: JSON.stringify(fixture),
     encoding: 'utf8'
   });
