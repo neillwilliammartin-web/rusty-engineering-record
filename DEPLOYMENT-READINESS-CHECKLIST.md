@@ -1,5 +1,48 @@
 # 2026-12-23T00:53:44.386Z — live deployment checklist checkpoint
 
+## 2026-12-23T01:11:22.947Z — release candidate verification checkpoint
+
+**Tested code head:** `6638b13847c770d1ad7993aaeac9876f6b52ac40`. PR #971 remains draft/open/unmerged. This checkpoint is evidence only; no production deployment or live-resource mutation has occurred.
+
+### Exact-SHA gates — all PASS on the tested code head
+- [x] Source CI `51214908750`: 2,213 tests passed, zero failed/cancelled/skipped; workflow YAML/default-branch parity, exact-SHA proof, reproducible production build, deployable archive/hash, dry-run upload, isolated build and isolated D1/KV runtime dry run all passed.
+- [x] Fast PR feedback `51214908745`: actionlint and affected-test selection passed.
+- [x] Offline CPU profile `51214908722`: 41 profile files; writing-quality scorer median 0.1114 → 0.0382 ms/call (65.7% lower); London-time conversion 24.178 → 10.424 ms per 1,825 conversions (56.9% lower); exact output equality. Offline Node/V8 evidence only.
+- [x] Offline verification `51214908737`.
+- [x] First-pass writing regression `51214908784`.
+
+Artifacts:
+- Production candidate: `17613154072`, SHA-256 `09717eaa6e35ea12fef5168cf4cdd33fa3364b4543e7c27472ca25ff4009b0a1`.
+- CPU profile: `17612954448`, SHA-256 `fba0da7c7e62b617f9826c4fb7d526e096f8d8168a01244c42fcabafafeef1f2`.
+
+### Completed engineering fixes
+- Post-downvote HTTP transport restored to production-baseline compatibility; comment downvotes remain unsupported. No automatic downvote caller is enabled; live vote actions remain gated on direction-specific state readback and the existing three-votes-per-UTC-day/full-post-evidence policy.
+- Notification post-queue Workflow result compacted: raw saved comment bodies and processed-ID arrays are not serialized into Workflow history. Actual UTF-8 JSON byte length is checked against 512 KiB; oversize results defer without advancing the cursor. Saved public-comment fallback is reloaded from existing D1 only when a thread read fails. No schema, database, migration, secret, extra outbound request or observer service was added.
+- Per-comment Workflow step result reviewed separately; it remains compact.
+- All four release workflow files match the default branch byte-for-byte: `rusty-source-ci.yml`, `deploy-isolated.yml`, `deploy-isolated-runtime.yml`, `deploy-live-release.yml`.
+
+### Free-plan / live-production constraints
+- Workflow projection: 45 durable work-envelope steps + one content-free PostHog summary = 46 max per heartbeat; 48 natural heartbeats/day = 2,208 steps/day, below the 2,400 protected working limit and 3,000/day Free limit.
+- Subrequests: 49 work-lane requests + one PostHog request = 50/50 per instance; no spare retry/observer request.
+- Last read-only account snapshot recorded at 2026-12-23 00:54Z: D1 databases 10/10; D1 storage 117 MB/3.75 GB; largest database 103 MB/375 MB; D1 rows read 42,141/3.75m and written 1,184/75k; AI neurons 119.617/6,821 protected; Worker requests 4/75k. This is not the immediate release preflight; repeat before deployment. No new D1 database or migration.
+- Production remains Worker v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, 100% traffic, Cron `15,45 * * * *`. No Workflow activation has occurred.
+- Baseline CPU sample: 96/96 scheduled invocations successful; p95 1,362 ms, max 2,041 ms. This is not proof of per-invocation CPU compliance. Owner decision: enforce the strict natural Cron/Workflow CPU acceptance and rollback thresholds after activation, not as a pre-deploy gate.
+
+### Remaining release blockers
+- [ ] Finish manual review of all 101 changed files; targeted review is underway, not complete.
+- [ ] Finish staged-release sequence, Workflow registration/reuse, exact prior-version capture, rollback and cleanup review.
+- [ ] Repeat account-wide Cloudflare Free/D1/AI/request/storage reserve and production Worker/version/bundle/bindings/Cron/Workflow preflight immediately before release.
+- [ ] Confirm rendered public readback and individual green Verified badge evidence plan, plus the in-Workflow acknowledgement boundary. No separate observer, secret change, D1/KV write or migration without explicit approval.
+- [ ] Keep historical `RST-RUN-001` unresolved until supported evidence establishes its root cause.
+
+**Decision: NO MERGE / NO DEPLOY YET.** After the remaining reviews and immediate read-only preflight, mark PR #971 ready, merge the exact reviewed head, then use the guarded staged production release. The first stage is a temporary 100% live production Worker with real D1/AI/Cron and public actions enabled, but `Workflow-required=false` and no Workflow binding; it is not an isolated test Worker. Observe only genuine natural :15/:45 heartbeats after activation.
+
+No synthetic heartbeat/challenge, manual Worker/Cron trigger, public test action, paid service, upgrade, overage, Firecrawl spend or Barry Onions change.
+
+---
+
+
+
 **Candidate source SHA:** `709d9e1a0ed794e58f65c10bd6fa44bcf31d350a` (PR #971, draft/open/unmerged). Later commits on this branch are documentation-only; no source changes after this code SHA. **Do not merge or deploy yet.**
 
 ## Exact-head validation
