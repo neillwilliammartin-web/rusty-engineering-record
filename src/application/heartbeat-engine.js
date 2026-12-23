@@ -2297,7 +2297,7 @@ export async function runHeartbeat(input, ports) {
     const holdStatus = hold.status ?? snapshot?.status;
     if (!snapshot || !['exhausted', 'temporarily-held'].includes(holdStatus)) return;
 
-    // This persisted hold is only for the notification-reply sublimit. The
+    // This persisted hold mirrors the notification-reply ledger. The
     // combined 50/day comment ceiling is checked fresh by each comment lane;
     // an older shared-budget snapshot must never be attached to another job.
     const originalBuckets = Array.isArray(hold.limitingBuckets) ? hold.limitingBuckets : [];
@@ -2365,6 +2365,39 @@ export async function runHeartbeat(input, ports) {
     }
   };
 
+  const applyCommentDailyPacing = async () => {
+    // Pace the combined 50/day allowance across UTC day. The ceiling grows
+    // by roughly one action per natural :15/:45 wake; unused capacity carries
+    // forward, while lane selection alternates notification and discussion.
+    input.commentPacingHold = null;
+    const dueFreshCommentWork = input.jobs.some(candidate =>
+      ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
+      ['queued', 'deferred'].includes(candidate.state) &&
+      isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)
+    );
+    if (!dueFreshCommentWork) return;
+    const pacingBudget = await getSharedCommentReplyBudget(ports.storage, now);
+    if (!pacingBudget.ok) {
+      input.commentPacingHold = 'shared-comment-reply-budget-unavailable';
+    } else if (pacingBudget.committed < COMMENT_POLICY.PER_DAY &&
+        pacingBudget.committed >= pacedCommentAllowance(now)) {
+      input.commentPacingHold = 'comment-daily-pacing';
+    }
+    if (!input.commentPacingHold) return;
+    const nextAttemptAt = nextOfficialCronWake(nowMs);
+    for (const candidate of [...input.jobs]) {
+      if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) ||
+          !['queued', 'deferred'].includes(candidate.state) ||
+          !isDue(candidate, nowMs) || isReadbackRecoveryJob(candidate)) continue;
+      const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
+      const deferred = transitionJob(base, 'deferred', {
+        reason: input.commentPacingHold,
+        nextAttemptAt
+      });
+      await replaceAndSave(input, ports, candidate, deferred);
+    }
+  };
+
   const selectRunnableJob = () => {
     const selected = selectRunnablePublicActionJob({
       jobs: input.jobs,
@@ -2402,40 +2435,7 @@ export async function runHeartbeat(input, ports) {
   await refreshReadbackRecoveryIds();
   await runReservedThreadReadbackLane();
 
-  // Pace the combined 50/day allowance across the UTC day. The time-based
-  // ceiling grows by roughly one action per natural :15/:45 wake; unused
-  // capacity carries forward, while the selector still alternates reply and
-  // discussion lanes whenever both are eligible.
-  const dueFreshCommentWork = input.jobs.some(candidate =>
-    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
-    ['queued', 'deferred'].includes(candidate.state) &&
-    isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)
-  );
-  input.commentPacingHold = null;
-  if (dueFreshCommentWork) {
-    const pacingBudget = await getSharedCommentReplyBudget(ports.storage, now);
-    if (!pacingBudget.ok) {
-      input.commentPacingHold = 'shared-comment-reply-budget-unavailable';
-    } else if (pacingBudget.committed < COMMENT_POLICY.PER_DAY &&
-        pacingBudget.committed >= pacedCommentAllowance(now)) {
-      input.commentPacingHold = 'comment-daily-pacing';
-    }
-    if (input.commentPacingHold) {
-      const nextAttemptAt = nextOfficialCronWake(nowMs);
-      for (const candidate of [...input.jobs]) {
-        if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) ||
-            !['queued', 'deferred'].includes(candidate.state) ||
-            !isDue(candidate, nowMs) || isReadbackRecoveryJob(candidate)) continue;
-        const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
-        const deferred = transitionJob(base, 'deferred', {
-          reason: input.commentPacingHold,
-          nextAttemptAt
-        });
-        await replaceAndSave(input, ports, candidate, deferred);
-      }
-    }
-  }
-
+  await applyCommentDailyPacing();
   applyPersistedNotificationReplyBudgetHold();
   let job = selectRunnableJob();
   if (!job) {
@@ -2455,6 +2455,7 @@ export async function runHeartbeat(input, ports) {
     now = refreshClock();
     await refreshReadbackRecoveryIds();
     await runReservedThreadReadbackLane();
+    await applyCommentDailyPacing();
     applyPersistedNotificationReplyBudgetHold();
     job = selectRunnableJob();
   }
@@ -2462,6 +2463,7 @@ export async function runHeartbeat(input, ports) {
     await refreshOpenJobs();
     now = refreshClock();
     await refreshReadbackRecoveryIds();
+    await applyCommentDailyPacing();
     applyPersistedNotificationReplyBudgetHold();
     job = selectRunnableJob();
   }
