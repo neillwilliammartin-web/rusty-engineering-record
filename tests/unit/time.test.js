@@ -67,3 +67,22 @@ test('optimized London slot conversion remains correct across the full calendar 
   assert.equal(leapDay.ok, true);
   assert.equal(time.getLondonDate(leapDay.utcIso), '2028-02-29');
 });
+
+
+test('repeated London date and slot conversions preserve exact results across cache hits', () => {
+  const instants = [
+    '2026-03-29T08:00:00.000Z',
+    '2026-10-25T09:00:00.000Z',
+    '2026-12-23T06:15:00.000Z'
+  ];
+  for (const instant of instants) {
+    const first = time.getLondonDate(instant);
+    for (let repeat = 0; repeat < 8; repeat += 1) {
+      assert.equal(time.getLondonDate(instant), first);
+    }
+  }
+  const first = time.getUtcInstantForLondonSlot('2026-10-25', 9, 0);
+  for (let repeat = 0; repeat < 8; repeat += 1) {
+    assert.deepEqual(time.getUtcInstantForLondonSlot('2026-10-25', 9, 0), first);
+  }
+});
