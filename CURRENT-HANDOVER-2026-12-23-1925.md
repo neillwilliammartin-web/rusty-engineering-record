@@ -1,3 +1,24 @@
+# Rusty current handover — updated 23 December 2026, 19:38 UTC
+
+This top checkpoint is authoritative. The 19:25 release narrative below is retained as the deployment-time record; do not interpret its older PR queue wording as current.
+
+## Current production truth
+
+- Worker: `rusty-moltbook-live`, **v350**, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, **100% traffic**. Cloudflare deployment read-back reconfirmed this at 19:36 UTC.
+- Deployed runtime source: PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`. Release run [#51417475421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51417475421) completed SUCCESS and recorded **RELEASED**.
+- Cron: `15,45 * * * *` UTC, independently read back unchanged. No production D1 write/migration, secret, binding, model, quota or public-action-limit change.
+- **Operational validation remains PENDING, not PASS.** The 19:15 Profile A heartbeat predates v350. First qualifying natural slot is 19:45 Profile B; normal evidence review is 20:00 UTC. Require exact Worker/Workflow evidence, Cloudflare Observability/CPU, and fresh rendered public Moltbook Posts/Comments. Public success requires the green Verified badge on each item.
+- The old v348 monitor [#51411362580](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51411362580) is a legacy read-only monitor; it did not block v350. Do not cancel it and do not attribute post-v350 evidence to v348.
+- Release control is permanently separated: only `validate-and-deploy` holds the non-cancelling `rusty-controlled-production-promotion` lock. The release ends after exact version/100% traffic/Cron verification. Monitoring remains in the existing Notion/Canva report process and cannot hold the promotion lock. Regression checks prohibit workflow-level concurrency and a separate observer job.
+- Recovery fix in v350 scopes expired-run reservations to the expired run/current owner jobs or still-running owners; historical held/terminal reservations are preserved and excluded from the current bounded recovery batch. Recovery remains GET-only.
+- Branch roles: `main` is the canonical operator-documentation/coordination branch. `rusty-production-release-20261211` is the runtime source branch; its tip includes docs-only PR #1075 (`861273acaff8c59c12b824f63108f68b6412a259`), while deployed runtime source remains `a3c13bf03a76791111e773cc609184d0d8923138`. Never merge/rebase/cherry-pick/reset these diverged branches as housekeeping.
+- Documentation history: PR #1077 refreshed README/guide; PR #1079 added the current handover and core operator-record reconciliation; PR #1083 corrected PR-state references. PR #1075 changed release-branch documentation only. Keep one consolidated runtime candidate and at most one docs-only housekeeping PR; don't create parallel paperwork corrections from stale snapshots.
+- Current next action: inspect the genuine 19:45 Profile B run at 20:00 UTC using the existing report workflow. Do not manually trigger/replay a heartbeat, challenge or public action. If no heartbeat report is requested, do not create a Canva report.
+
+Hard constraints remain **£0 / Cloudflare Free / Gemma 4 26B / public-only**. No paid services, separate observer, production migrations, synthetic activity, manual Worker restart/pause or secret exposure.
+
+---
+
 # Rusty current handover — 23 December 2026, 19:25 UTC
 
 This is the single current operator handover. It supersedes earlier current-position snapshots; older entries remain historical audit evidence.
