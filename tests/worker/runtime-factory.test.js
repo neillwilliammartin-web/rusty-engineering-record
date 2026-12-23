@@ -507,14 +507,32 @@ test('runtime persists a safe provider failure category without storing the raw 
     enforceEditorialScore: true
   });
 
-  const result = await runtime.writing.draftComment({
-    purpose: 'community-comment',
-    subject: 'A temporary provider failure',
-    context: 'The model provider returned an upstream service error.'
-  });
+  const originalWarn = console.warn;
+  const warningLines = [];
+  console.warn = (...values) => warningLines.push(values.map(value => String(value)).join(' '));
+  let result;
+  try {
+    result = await runtime.writing.draftComment({
+      purpose: 'community-comment',
+      subject: 'A temporary provider failure',
+      context: 'The model provider returned an upstream service error.'
+    });
+  } finally {
+    console.warn = originalWarn;
+  }
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'ai-provider-error');
   assert.equal(result.responseDiagnostics.providerCode, 'upstream-unavailable');
+
+  const failureLog = warningLines.map(line => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).find(entry => entry?.event === 'rusty-writing-draft-failure');
+  assert.ok(failureLog, 'a content-free failure diagnostic is emitted to Worker logs');
+  assert.equal(failureLog.content_type, 'comment');
+  assert.equal(failureLog.provider_code, 'upstream-unavailable');
+  assert.equal(failureLog.provider_http_status, 503);
+  assert.equal(JSON.stringify(failureLog).includes('private provider trace'), false,
+    'raw provider messages must never enter Worker logs');
 
   const records = await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10

@@ -18,7 +18,7 @@ const REPORT_COUNT_KEYS = new Set([
   'notificationPagesRead', 'notificationPageContinuations', 'notificationPostsAvailable',
   'notificationPostsSelected', 'notificationPostsChecked', 'notificationPostContinuations',
   'notificationCommentsChecked', 'notificationCommentsMatched', 'notificationDraftAttempts',
-  'notificationDraftFailures', 'initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted',
+  'notificationDraftAccepted', 'notificationDraftFailures', 'initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted',
   'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted', 'notificationReplyJobsCreated',
   'notificationPendingWork', 'notificationWarnings', 'notificationDraftCooldownPauses',
   'researchItemsSaved', 'researchWarnings', 'researchProfilesAttempted', 'researchProfilesCompleted',
@@ -280,6 +280,21 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
   const latestStepResult = stepResults.at(-1);
   const notification = latestNotification && typeof latestNotification === 'object' ? latestNotification
     : result?.notificationSummary && typeof result.notificationSummary === 'object' ? result.notificationSummary : {};
+  const notificationDraftAttempts = optionalCount(reportCounts?.notificationDraftAttempts) ??
+    sumOptional(stepResults.map(step => optionalCount(step?.notificationSync?.draftAttempts ?? step?.notifications?.draftAttempts))) ??
+    optionalCount(notification.draftAttempts ?? result?.notificationReplyDraftAttempts);
+  const notificationDraftAccepted = optionalCount(reportCounts?.notificationDraftAccepted) ??
+    sumOptional(stepResults.map(step => optionalCount(step?.notificationSync?.draftAccepted ?? step?.notifications?.draftAccepted))) ??
+    optionalCount(notification.draftAccepted ?? result?.notificationReplyDraftAccepted);
+  const notificationDraftFailures = optionalCount(reportCounts?.notificationDraftFailures) ??
+    sumOptional(stepResults.map(step => optionalCount(step?.notificationSync?.draftFailures ?? step?.notifications?.draftFailures))) ??
+    optionalCount(notification.draftFailures ?? result?.notificationReplyDraftFailures);
+  const researchInitialCommentDraftFailures = optionalCount(reportCounts?.initialCommentsDraftFailures) ??
+    sumOptional(stepResults.map(step => optionalCount(step?.research?.initialCommentsDraftFailures ?? step?.initialCommentsDraftFailures)));
+  const researchInitialCommentFirstPassFailures = optionalCount(reportCounts?.initialCommentsFirstPassFailures) ??
+    sumOptional(stepResults.map(step => optionalCount(step?.research?.initialCommentsFirstPassFailures ?? step?.initialCommentsFirstPassFailures)));
+  const researchInitialCommentRepairedAccepted = optionalCount(reportCounts?.initialCommentsRepairedAccepted) ??
+    sumOptional(stepResults.map(step => optionalCount(step?.research?.initialCommentsRepairedAccepted ?? step?.initialCommentsRepairedAccepted)));
   const scheduledPost = report?.counts ? safeOperationalSnapshot({
     models: report.counts.scheduledPostModels,
     qa_failures: report.counts.scheduledPostQaFailures,
@@ -319,6 +334,9 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       ordinary_comments_attempted: ordinaryCommentsAttempted,
       research_comments_queued: researchCommentsQueued,
       research_first_pass_accepted: researchFirstPassAccepted,
+      research_initial_comment_draft_failures: researchInitialCommentDraftFailures,
+      research_initial_comment_first_pass_failures: researchInitialCommentFirstPassFailures,
+      research_initial_comment_repaired_accepted: researchInitialCommentRepairedAccepted,
       notification_reply_jobs_created: notificationRepliesCreated,
       profile_a_attempted: profileA,
       profile_b_attempted: profileB,
@@ -341,9 +359,9 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       shared_comment_reply_budget: safeOperationalSnapshot(
         latestStepResult?.sharedCommentReplyBudget ?? latestRawStep?.sharedCommentReplyBudget
       ),
-      notification_draft_attempts: optionalCount(notification.draftAttempts ?? result?.notificationReplyDraftAttempts),
-      notification_draft_accepted: optionalCount(notification.draftAccepted ?? result?.notificationReplyDraftAccepted),
-      notification_draft_failures: optionalCount(notification.draftFailures ?? result?.notificationReplyDraftFailures),
+      notification_draft_attempts: notificationDraftAttempts,
+      notification_draft_accepted: notificationDraftAccepted,
+      notification_draft_failures: notificationDraftFailures,
       notification_pending_work: optionalCount(notification.pendingWorkCount ?? notification.pendingWork ?? result?.replyWorkPendingCount),
       notification_cursor_advanced: typeof notification.notificationPageCursorAdvanced === 'boolean'
         ? notification.notificationPageCursorAdvanced

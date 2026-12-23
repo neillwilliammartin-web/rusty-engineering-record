@@ -228,8 +228,8 @@ function expectedNaturalCronSlots(from, until) {
 function readWorkflowStepCpu(groups, {
   workflowCpuStart, cpuUntil, activationTimestamp, expectedCronSlots
 }) {
-  requireCondition(Array.isArray(groups) && groups.length < 1000,
-    'Cloudflare Workflows analytics response is malformed or may be truncated.');
+  requireCondition(Array.isArray(groups) && groups.length > 0 && groups.length < 1000,
+    'Cloudflare Workflows analytics does not include Workflow execution events; Workflow acceptance cannot be verified.');
   requireCondition(expectedCronSlots instanceof Set && expectedCronSlots.size > 0,
     'No natural Workflow CPU slots are available for the post-activation acceptance check.');
   const expectedInstanceIds = new Set([...expectedCronSlots].map(slot => {
@@ -280,11 +280,7 @@ function readWorkflowStepCpu(groups, {
       throw new Error(`Cloudflare recorded failed Workflow event ${event.eventType} for natural instance ${event.instanceId}; Free CPU acceptance fails closed.`);
     }
     if (!knownEventTypes.has(event.eventType)) {
-      // New or unsupported telemetry shapes make CPU attribution incomplete,
-      // not the live Workflow unhealthy. Actual failure events above remain blockers.
-      instance.perStepEvidenceComplete = false;
-      instance.cpuSamplesExact = false;
-      continue;
+      throw new Error(`Cloudflare returned an unrecognized Workflow event type ${String(event.eventType)}; CPU acceptance fails closed.`);
     }
 
     const sampleInterval = safeAnalyticsInteger(event.sampleInterval, 'Workflow CPU sample interval');
@@ -368,13 +364,8 @@ function readWorkflowStepCpu(groups, {
   let totalStepCountExact = true;
   for (const instanceId of expectedInstanceIds) {
     const instance = instances.get(instanceId);
-    if (!instance || instance.workflowSucceeded !== true) {
-      // Analytics may omit or sample Workflow event rows. Keep the instance in
-      // the evidence denominator, but report CPU attribution as unavailable.
-      totalStepCountExact = false;
-      aggregateCpuExact = false;
-      continue;
-    }
+    requireCondition(instance?.workflowSucceeded === true,
+      `Cloudflare Workflows analytics is missing the successful Workflow event for natural instance ${instanceId}.`);
     const startedIntervals = [...instance.stepStartIntervals.values()];
     const successfulIntervals = [...instance.stepSuccessIntervals.values()];
     instance.expectedStepCount = instance.stepStartCountsExact && startedIntervals.length > 0
@@ -418,10 +409,8 @@ function readWorkflowStepCpu(groups, {
   let perStepCpuTargetMet = null;
   const hasAnyPerStepEvidence = [...expectedInstanceIds].some(instanceId => {
     const instance = instances.get(instanceId);
-    return instance !== undefined && (
-      instance.stepStartIntervals.size > 0 ||
-      instance.stepSuccessIntervals.size > 0 || !instance.perStepEvidenceComplete
-    );
+    return instance.stepStartIntervals.size > 0 ||
+      instance.stepSuccessIntervals.size > 0;
   });
   let perStepCpuEvidenceStatus = hasAnyPerStepEvidence
     ? 'partial-or-sampled-step-cpu-evidence' : 'not-exposed-by-cloudflare-workflows-analytics';
@@ -431,8 +420,8 @@ function readWorkflowStepCpu(groups, {
     perStepCpuTargetMet =
       perStepCpuP95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
       perStepCpuMaxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
-    // Record target status for reporting. CPU measurements are not an
-    // automatic deployment rollback trigger; platform/runtime failures remain blockers.
+    requireCondition(perStepCpuTargetMet,
+      `Cloudflare per-step CPU p95 ${perStepCpuP95Ms} ms or max ${perStepCpuMaxMs} ms breaches the protected 5 ms / 10 ms target.`);
     perStepCpuEvidenceStatus = 'complete-unsampled-step-success';
   }
 
@@ -462,22 +451,24 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     'Cloudflare GraphQL did not return exactly one account for the reserve check.');
   const aiGroups = accounts[0]?.aiInferenceAdaptiveGroups;
   const requestGroups = accounts[0]?.workersInvocationsAdaptive;
-  const rawRustyInvocationGroups = accounts[0]?.rustyWorkerInvocationsAdaptive;
-  const rawWorkflowStepGroups = accounts[0]?.rustyWorkflowEvents;
-  const rawCpuGroups = accounts[0]?.workersInvocationsScheduled;
+  const rustyInvocationGroups = accounts[0]?.rustyWorkerInvocationsAdaptive;
+  const workflowStepGroups = accounts[0]?.rustyWorkflowEvents;
+  requireCondition(Array.isArray(workflowStepGroups) && workflowStepGroups.length < 1000,
+    'Cloudflare Workflows analytics data is missing or may be truncated.');
+  // A registered Workflow resource is not proof that the Worker has been
+  // promoted with its binding. Before the exact promotion timestamp is
+  // supplied, this remains a legacy CPU baseline. After promotion,
+  // readWorkflowStepCpu enforces the existing per-step thresholds whenever
+  // exact unsampled STEP_SUCCESS samples are exposed. Missing or partial
+  // per-step telemetry remains NOT AVAILABLE and cannot alone trigger rollback.
+  const cpuGroups = accounts[0]?.workersInvocationsScheduled;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
   requireCondition(Array.isArray(requestGroups) && requestGroups.length < 1000,
     'Cloudflare Worker request usage data is missing or may be truncated.');
-  // CPU analytics are best-effort diagnostics. Missing, sampled, or malformed
-  // CPU telemetry must not trigger a deployment rollback. Real invocation and
-  // Workflow failures are still enforced by status and Workflow-instance gates.
-  const rustyInvocationGroups = Array.isArray(rawRustyInvocationGroups) &&
-    rawRustyInvocationGroups.length < 1000 ? rawRustyInvocationGroups : [];
-  const workflowStepGroups = Array.isArray(rawWorkflowStepGroups) &&
-    rawWorkflowStepGroups.length < 1000 ? rawWorkflowStepGroups : [];
-  const cpuGroups = Array.isArray(rawCpuGroups) && rawCpuGroups.length < 1000
-    ? rawCpuGroups : [];
+  requireCondition(Array.isArray(rustyInvocationGroups) &&
+    rustyInvocationGroups.length > 0 && rustyInvocationGroups.length < 1000,
+    'Cloudflare Rusty Worker invocation CPU data is missing or may be truncated.');
   const expectedCronSlots = expectedNaturalCronSlots(cpuStart, cpuUntil);
   const activationTimestamp = allowLegacyCpuOverTarget ? null : Date.parse(workflowActivatedOn ?? '');
   if (!allowLegacyCpuOverTarget) {
@@ -490,43 +481,30 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   const expectedWorkflowCpuCronSlots = workflowCpuMeasurementStartMs < Date.parse(cpuUntil)
     ? expectedNaturalCronSlots(new Date(workflowCpuMeasurementStartMs).toISOString(), cpuUntil)
     : new Set();
-  let workflowStepCpu = null;
   if (!allowLegacyCpuOverTarget) {
-    try {
-      workflowStepCpu = readWorkflowStepCpu(workflowStepGroups, {
-        workflowCpuStart,
-        cpuUntil,
-        activationTimestamp,
-        expectedCronSlots: expectedWorkflowCpuCronSlots
-      });
-    } catch (error) {
-      // Only a recorded failed Workflow event is a release blocker here.
-      // Analytics gaps, sampling, or schema changes are CPU telemetry gaps.
-      if (/Cloudflare recorded failed Workflow event/.test(String(error?.message ?? error))) throw error;
-      workflowStepCpu = {
-        sampleCount: 0,
-        instanceCount: expectedWorkflowCpuCronSlots.size,
-        workflowCpuTotalMs: null,
-        workflowStepCountTotal: 0,
-        workflowCpuAverageMsPerStep: null,
-        workflowCpuAggregateExact: false,
-        workflowCpuSampleIntervalMax: null,
-        perStepCpuSampleCount: 0,
-        perStepCpuP95Ms: null,
-        perStepCpuMaxMs: null,
-        perStepCpuTargetMet: null,
-        perStepCpuEvidenceStatus: 'telemetry-unavailable'
-      };
-    }
+    requireCondition(expectedWorkflowCpuCronSlots.size > 0,
+      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
   }
+  const workflowStepCpu = allowLegacyCpuOverTarget ? null : readWorkflowStepCpu(workflowStepGroups, {
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp,
+    expectedCronSlots: expectedWorkflowCpuCronSlots
+  });
+  // Cloudflare may expose only Workflow-level analytics for this account.
+  // Missing or sampled per-step CPU telemetry is NOT AVAILABLE, not a measured
+  // CPU regression. Keep Cron CPU p95/max, Workflow failure outcomes and
+  // account-wide Free reserve checks mandatory. When complete unsampled
+  // STEP_SUCCESS samples exist, readWorkflowStepCpu still enforces the
+  // existing per-step p95 and max thresholds.
+  requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
+    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
     total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
   const seenCronSlots = new Set();
-  const scheduledSamples = [];
-  let scheduledCpuTelemetryComplete = Array.isArray(rawCpuGroups) && rawCpuGroups.length < 1000 && expectedCronSlots.size > 0;
-  for (const [index, group] of cpuGroups.entries()) {
+  const cpuValues = cpuGroups.map((group, index) => {
     requireCondition(group?.scriptName === 'rusty-moltbook-live' &&
       group?.status === 'success' && group?.cron === '15,45 * * * *',
     'A Rusty Worker scheduled invocation did not complete successfully on the approved Cron.');
@@ -545,44 +523,53 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     requireCondition(!seenCronSlots.has(cronSlotMinute),
       'Rusty Worker CPU history contains a duplicate natural Cron slot.');
     seenCronSlots.add(cronSlotMinute);
-    const cpuUs = group?.cpuTimeUs;
-    if (!Number.isFinite(cpuUs) || cpuUs < 0) {
-      scheduledCpuTelemetryComplete = false;
-      continue;
-    }
-    scheduledSamples.push({
-      slot: cronSlotMinute,
-      scheduledTimestamp,
-      cpuUs
-    });
-  }
-  if (seenCronSlots.size !== expectedCronSlots.size ||
-      [...expectedCronSlots].some(slot => !seenCronSlots.has(slot)) ||
-      scheduledSamples.length !== expectedCronSlots.size) {
-    scheduledCpuTelemetryComplete = false;
-  }
+    return safeAnalyticsNumber(group?.cpuTimeUs, 'Rusty scheduled Worker CPU microseconds');
+  });
+  requireCondition(seenCronSlots.size === expectedCronSlots.size &&
+    [...expectedCronSlots].every(slot => seenCronSlots.has(slot)),
+    'Rusty Worker CPU history is missing one or more expected natural Cron slots.');
+  // Keep the full 48-hour Cron history as the auditable baseline, but once the
+  // Workflow resource exists, enforce launcher CPU only on invocations scheduled
+  // at or after resource creation. Legacy monolithic samples must not block the
+  // post-activation acceptance check.
+  const scheduledSamples = cpuGroups.map((group, index) => ({
+    slot: Math.floor(Date.parse(group.scheduledDatetime) / 60_000),
+    scheduledTimestamp: Date.parse(group.scheduledDatetime),
+    cpuUs: cpuValues[index]
+  }));
   const postActivationSamples = allowLegacyCpuOverTarget
     ? []
     : scheduledSamples.filter(sample => sample.scheduledTimestamp >= activationTimestamp);
   const baselineSamples = allowLegacyCpuOverTarget
     ? scheduledSamples
     : scheduledSamples.filter(sample => sample.scheduledTimestamp < activationTimestamp);
+  if (!allowLegacyCpuOverTarget) {
+    const postActivationStartMs = Math.max(Date.parse(cpuStart), activationTimestamp);
+    requireCondition(postActivationStartMs < Date.parse(cpuUntil),
+      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
+    const postActivationStart = new Date(postActivationStartMs).toISOString();
+    const expectedPostActivationSlots = expectedNaturalCronSlots(postActivationStart, cpuUntil);
+    requireCondition(expectedPostActivationSlots.size > 0,
+      'No natural Cron invocation has occurred since the Rusty Workflow was activated.');
+    const seenPostActivationSlots = new Set(postActivationSamples.map(sample => sample.slot));
+    requireCondition(postActivationSamples.length === expectedPostActivationSlots.size &&
+      [...expectedPostActivationSlots].every(slot => seenPostActivationSlots.has(slot)),
+    'Post-activation Rusty Cron CPU history is missing one or more expected natural slots.');
+  }
   const measuredScheduledSamples = allowLegacyCpuOverTarget ? scheduledSamples : postActivationSamples;
   const measuredCpuValues = measuredScheduledSamples.map(sample => sample.cpuUs);
-  const medianUs = measuredCpuValues.length ? percentile(measuredCpuValues, 0.5) : null;
-  const p95Us = measuredCpuValues.length ? percentile(measuredCpuValues, 0.95) : null;
-  const maxUs = measuredCpuValues.length ? Math.max(...measuredCpuValues) : null;
-  const medianMs = medianUs === null ? null : medianUs / 1000;
-  const p95Ms = p95Us === null ? null : p95Us / 1000;
-  const maxMs = maxUs === null ? null : maxUs / 1000;
-  const scheduledCpuTargetMet = p95Ms === null || maxMs === null ? null :
+  const medianUs = percentile(measuredCpuValues, 0.5);
+  const p95Us = percentile(measuredCpuValues, 0.95);
+  const maxUs = Math.max(...measuredCpuValues);
+  const medianMs = medianUs / 1000;
+  const p95Ms = p95Us / 1000;
+  const maxMs = maxUs / 1000;
+  const scheduledCpuTargetMet =
     p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs &&
     maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs;
-  const scheduledCpuTelemetryStatus = scheduledCpuTelemetryComplete
-    ? 'complete' : (cpuGroups.length ? 'partial-or-invalid' : 'missing-or-truncated');
 
-  // Worker invocation CPU quantiles are supplementary diagnostics only.
-  // A non-success invocation status remains a real runtime failure.
+  // Keep Workers invocation CPU quantiles as supplementary diagnostics.
+  // Direct Workflow-step acceptance is measured separately from workflowsAdaptive.
   let workerInvocationRequestCount = 0;
   let workerInvocationWorkflowRequestCount = 0;
   let workerInvocationCpuErrorCount = 0;
@@ -591,54 +578,44 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   const allInvocationCpuP999Us = [];
   const workflowInvocationCpuP95Us = [];
   const workflowInvocationCpuP999Us = [];
-  let workerInvocationCpuTelemetryComplete =
-    Array.isArray(rawRustyInvocationGroups) && rawRustyInvocationGroups.length > 0 &&
-    rawRustyInvocationGroups.length < 1000;
-  for (const group of rustyInvocationGroups) {
-    if (group?.dimensions?.status && group.dimensions.status !== 'success') {
-      throw new Error('A Rusty Worker invocation did not complete successfully.');
-    }
-    const eventType = group?.dimensions?.eventType;
+  for (const [index, group] of rustyInvocationGroups.entries()) {
+    requireCondition(group?.dimensions?.scriptName === 'rusty-moltbook-live' &&
+      group?.dimensions?.status === 'success' &&
+      typeof group?.dimensions?.eventType === 'string' && group.dimensions.eventType.length > 0,
+    'A Rusty Worker invocation CPU group did not complete successfully or identify its event type.');
     const timestamp = Date.parse(group?.dimensions?.datetime);
-    const requests = group?.sum?.requests;
-    const groupErrors = group?.sum?.errors;
-    const p95 = group?.quantiles?.cpuTimeP95;
-    const p999 = group?.quantiles?.cpuTimeP999;
-    if (group?.dimensions?.scriptName !== 'rusty-moltbook-live' ||
-        group?.dimensions?.status !== 'success' ||
-        typeof eventType !== 'string' || !eventType ||
-        !Number.isFinite(timestamp) ||
-        timestamp < Date.parse(workflowCpuStart) || timestamp >= Date.parse(cpuUntil) ||
-        !Number.isSafeInteger(requests) || requests <= 0 ||
-        !Number.isSafeInteger(groupErrors) || groupErrors < 0 ||
-        !Number.isFinite(p95) || p95 < 0 ||
-        !Number.isFinite(p999) || p999 < p95) {
-      workerInvocationCpuTelemetryComplete = false;
-      continue;
-    }
+    requireCondition(Number.isFinite(timestamp) &&
+      timestamp >= Date.parse(workflowCpuStart) && timestamp < Date.parse(cpuUntil),
+    `Rusty Worker invocation CPU group ${index} falls outside the requested lookback window.`);
+    const requests = safeAnalyticsInteger(group?.sum?.requests, 'Rusty Worker invocation requests');
+    requireCondition(requests > 0, 'Cloudflare returned an empty Rusty Worker invocation CPU group.');
     workerInvocationRequestCount += requests;
-    workerInvocationEventTypes.add(eventType);
+    const groupErrors = safeAnalyticsInteger(group?.sum?.errors, 'Rusty Worker invocation errors');
+    const p95 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP95, 'Rusty Worker invocation CPU p95 microseconds');
+    const p999 = safeAnalyticsNumber(group?.quantiles?.cpuTimeP999, 'Rusty Worker invocation CPU p99.9 microseconds');
+    requireCondition(p999 >= p95, 'Cloudflare returned invalid Rusty Worker invocation CPU quantiles.');
+    workerInvocationEventTypes.add(group.dimensions.eventType);
     allInvocationCpuP95Us.push(p95);
     allInvocationCpuP999Us.push(p999);
-    if (['worker_rpc', 'rpc', 'jsrpc', 'workflow'].includes(eventType)) {
+    if (['worker_rpc', 'rpc', 'jsrpc', 'workflow'].includes(group.dimensions.eventType)) {
       workerInvocationWorkflowRequestCount += requests;
       workerInvocationCpuErrorCount += groupErrors;
       workflowInvocationCpuP95Us.push(p95);
       workflowInvocationCpuP999Us.push(p999);
     }
   }
-  if (rustyInvocationGroups.length !== (Array.isArray(rawRustyInvocationGroups) ? rawRustyInvocationGroups.length : 0)) {
-    workerInvocationCpuTelemetryComplete = false;
+  const workerInvocationCpuP95Ms = percentile(allInvocationCpuP95Us, 0.95) / 1000;
+  const workerInvocationCpuP999MaxMs = Math.max(...allInvocationCpuP999Us) / 1000;
+  if (!allowLegacyCpuOverTarget) {
+    requireCondition(p95Ms < FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs,
+      `Rusty Cron CPU p95 ${p95Ms} ms is not below the protected Free-plan target ${FREE_PLAN_LIMITS.workerCronCpuP95WorkingLimitMs} ms.`);
+    requireCondition(maxMs < FREE_PLAN_LIMITS.workerCpuLimitMs,
+      `Rusty Cron CPU max ${maxMs} ms reaches or exceeds the Free-plan ${FREE_PLAN_LIMITS.workerCpuLimitMs} ms limit.`);
   }
-  const workerInvocationCpuP95Ms = allInvocationCpuP95Us.length
-    ? percentile(allInvocationCpuP95Us, 0.95) / 1000 : null;
-  const workerInvocationCpuP999MaxMs = allInvocationCpuP999Us.length
-    ? Math.max(...allInvocationCpuP999Us) / 1000 : null;
   return {
     aiNeurons,
     workerRequests,
-    scheduledCpuSampleCount: scheduledSamples.length,
-    scheduledCpuTelemetryStatus,
+    scheduledCpuSampleCount: cpuGroups.length,
     scheduledCpuBaselineSampleCount: baselineSamples.length,
     scheduledCpuPostActivationSampleCount: postActivationSamples.length,
     scheduledCpuActivationTime: allowLegacyCpuOverTarget ? null : new Date(activationTimestamp).toISOString(),
@@ -649,8 +626,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     scheduledCpuTargetMet,
     scheduledCpuBaselineOnly: allowLegacyCpuOverTarget,
     workflowCpuWindow: { from: workflowCpuStart, to: cpuUntil },
-    workerInvocationCpuGroupCount: allInvocationCpuP95Us.length,
-    workerInvocationCpuEvidenceStatus: workerInvocationCpuTelemetryComplete ? 'complete' : 'partial-or-missing',
+    workerInvocationCpuGroupCount: rustyInvocationGroups.length,
     workerInvocationCpuRequestCount: workerInvocationRequestCount,
     workerInvocationCpuErrorCount,
     workerInvocationCpuP95Ms,
@@ -661,7 +637,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     workflowCpuAggregateSampleCount: workflowStepCpu?.sampleCount ?? 0,
     workflowCpuInstanceCount: workflowStepCpu?.instanceCount ?? 0,
     workflowCpuAggregateTotalMs: workflowStepCpu?.workflowCpuTotalMs ?? null,
-    workflowStepCountTotal: workflowStepCpu?.workflowStepCountTotal ?? 0,
+    workflowStepCountTotal: workflowStepCpu?.workflowStepCountTotal ?? null,
     workflowCpuAverageMsPerStep: workflowStepCpu?.workflowCpuAverageMsPerStep ?? null,
     workflowCpuAggregateExact: workflowStepCpu?.workflowCpuAggregateExact ?? false,
     workflowCpuSampleIntervalMax: workflowStepCpu?.workflowCpuSampleIntervalMax ?? null,
@@ -878,9 +854,9 @@ export function evaluateCloudflareFreeReserve({
     aiNeurons, workerRequests, scheduledCpuSampleCount,
     scheduledCpuWindow, scheduledCpuMedianMs, scheduledCpuP95Ms, scheduledCpuMaxMs,
     scheduledCpuBaselineSampleCount, scheduledCpuPostActivationSampleCount, scheduledCpuActivationTime,
-    scheduledCpuTargetMet, scheduledCpuBaselineOnly, scheduledCpuTelemetryStatus, workflowCpuWindow,
+    scheduledCpuTargetMet, scheduledCpuBaselineOnly, workflowCpuWindow,
     workerInvocationCpuGroupCount, workerInvocationCpuRequestCount,
-    workerInvocationCpuErrorCount, workerInvocationCpuP95Ms, workerInvocationCpuEvidenceStatus,
+    workerInvocationCpuErrorCount, workerInvocationCpuP95Ms,
     workerInvocationCpuP999MaxMs, workerInvocationCpuWorkflowRequestCount,
     workerInvocationCpuEventTypes,
     workerInvocationCpuBaselineOnly, workflowCpuAggregateSampleCount,
@@ -902,8 +878,6 @@ export function evaluateCloudflareFreeReserve({
   if (workflowIsActivated) {
     requireCondition(workflow.expectedWorkflowPresent,
       'A Workflow activation timestamp was supplied without the expected Rusty Workflow resource.');
-    // Keep per-step CPU evidence status and target values in the report only.
-    // Incomplete/sampled telemetry must never trigger an automatic rollback.
     requireCondition(workflowInstancesResponse !== null,
       'Cloudflare omitted current-day Rusty Workflow instances; reserve check fails closed.');
   } else if (!workflow.expectedWorkflowPresent) {
@@ -937,7 +911,6 @@ export function evaluateCloudflareFreeReserve({
     scheduledCpuMaxMs,
     scheduledCpuBaselineSampleCount,
     scheduledCpuPostActivationSampleCount,
-    scheduledCpuTelemetryStatus,
     scheduledCpuActivationTime,
     scheduledCpuTargetMet,
     scheduledCpuBaselineOnly,
@@ -946,7 +919,6 @@ export function evaluateCloudflareFreeReserve({
     workerInvocationCpuRequestCount,
     workerInvocationCpuErrorCount,
     workerInvocationCpuP95Ms,
-    workerInvocationCpuEvidenceStatus,
     workerInvocationCpuP999MaxMs,
     workerInvocationCpuWorkflowRequestCount,
     workerInvocationCpuEventTypes,
