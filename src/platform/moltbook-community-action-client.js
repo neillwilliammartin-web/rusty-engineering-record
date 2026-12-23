@@ -300,12 +300,13 @@ function inspectCommentRows(rows, {
   };
   const parentMatches = comment => {
     const parentFields = ['parent_id', 'parentCommentId', 'parentId'];
-    const parentIsReported = parentFields.some(field => Object.hasOwn(comment, field));
-    // The agent-profile comments feed can omit parent metadata. With an exact
-    // submission ID, matching content, author and post, an omitted parent is
-    // unknown rather than evidence that the comment belongs to another thread.
-    if (profileFeed && !parentIsReported) return true;
-    return (comment.parent_id ?? comment.parentCommentId ?? comment.parentId ?? null) === parentId;
+    const reportedParentField = parentFields.find(field => Object.hasOwn(comment, field));
+    // A profile feed is not a thread listing. It can prove thread membership
+    // only when it explicitly reports the exact parent (including null for a
+    // top-level comment); omitted parent metadata is never sufficient.
+    if (profileFeed && !reportedParentField) return false;
+    const actualParentId = reportedParentField ? comment[reportedParentField] : null;
+    return actualParentId === parentId;
   };
   if (expectedCommentId) {
     const exact = comments.find(comment => String(comment.id ?? '') === expectedCommentId);
@@ -791,6 +792,8 @@ export function createMoltbookCommunityActionClient({
               renderedBadgeEvidence,
               readbackSource: 'public-post-page-html',
               threadListed: false,
+              profileListed: false,
+              parentRelationConfirmed: false,
               evidence: renderedBadgeConfirmed
                 ? 'matching-public-post-page-comment-visible-but-exact-thread-listing-not-confirmed'
                 : 'matching-public-post-page-comment-visible-but-verification-not-confirmed',
@@ -887,6 +890,8 @@ export function createMoltbookCommunityActionClient({
           renderedBadgeEvidence,
           readbackSource: renderedPageMatch ? readbackSource + '+rendered-public-post-page' : readbackSource,
           threadListed: Boolean(threadReadbackSource),
+          profileListed: profileFeedReadback,
+          parentRelationConfirmed: profileFeedReadback,
           ...(threadReadbackSource ? { threadReadbackSource } : {}),
           evidence: verified
             ? 'matching-public-comment-and-rendered-green-badge-confirmed'
