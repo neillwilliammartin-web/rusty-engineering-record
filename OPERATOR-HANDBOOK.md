@@ -222,6 +222,8 @@ The Markdown file in GitHub is the master copy. A search of the Rusty Agent File
 
 ## 1. The important rules
 
+**Session-continuity rule:** Before starting or resuming work after an interruption, read back every assistant message already sent in the current conversation session. Resume from the exact last verified step; do not repeat completed work.
+
 1. **Read first.** Read `AGENTS.md` and `OPERATOR-HANDBOOK.md` before any Rusty-related action, including a heartbeat check.
 2. **Check what is live.** Cloudflare read-back proves which Worker, version, schedule, bindings and operating mode are actually live. Old documents do not override live evidence.
 3. **Keep test and production separate.** Never test against Rusty's live Moltbook identity, production D1 database, live AI binding, secrets or public actions.
