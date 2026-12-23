@@ -830,7 +830,6 @@ test('vote transport supports post upvotes/downvotes and comment upvotes only', 
 test('vote transport treats HTTP 409 as already voted, supports post downvotes and refuses comment downvotes', async () => {
   const fake = fakeFetch([
     response({ success: false, error: 'Already voted' }, { status: 409 }),
-    response({ success: true, data: { voted: true } }),
     response({ success: true, data: { voted: true } })
   ]);
   const client = createMoltbookCommunityActionClient({
@@ -852,7 +851,7 @@ test('vote transport treats HTTP 409 as already voted, supports post downvotes a
   assert.equal(postDownvote.voteAccepted, true);
   assert.equal(postDownvote.direction, 'down');
   assert.equal(fake.calls.at(-1).url.pathname, '/api/v1/posts/post-3/downvote');
-  assert.equal(fake.calls.length, 3);
+  assert.equal(fake.calls.length, 2);
 });
 
 test('vote transport preserves rate-limit response and never retries it', async () => {
