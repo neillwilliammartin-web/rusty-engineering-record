@@ -1,3 +1,14 @@
+# Current production release position — 23 December 2026, 14:40 UTC
+
+- Production is Worker v342, version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`, 100% traffic, source `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
+- Controlled release run #51355879495 passed pre-promotion gates and promoted v342. It remains in progress at the post-activation natural Workflow/Free CPU gate (step 33), waiting for the 14:45 UTC natural Profile B heartbeat. The 14:15 heartbeat is pre-activation and cannot satisfy this gate.
+- PR #1067 is the sole open, mergeable repair-forward candidate, head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`. Exact PR-head Source CI, fast feedback, first-pass writing and offline CPU profile passed. It addresses the stale heartbeat lease by bounded GET-only recovery before public-action preparation; it is not merged or deployed.
+- No further release may overlap #51355879495. After it is terminal, recheck #1067's exact head and checks before any merge/release.
+- No production D1 write/migration; Cloudflare Free reserve checks passed; Cron `15,45 * * * *` and bindings are unchanged. No CPU compliance claim until genuine post-activation samples are verified.
+- Automatic rollback is prohibited. A failed post-promotion gate leaves v342 live for repair-forward; manual emergency rollback remains owner-triggered only.
+
+---
+
 ## CURRENT POSITION — 2026-12-23 14:38 UTC
 
 **Production is promoted; release acceptance remains PENDING.** This snapshot supersedes all older status statements below that identify v331, v327, PR #1050 or an earlier release candidate as current.
@@ -17,7 +28,7 @@
 
 ---
 
-# Current release policy — 21 December 2026
+# Historical release policy snapshot — 21 December 2026 (superseded by current position above)
 
 **This is the controlling release policy.** Older release evidence and earlier isolated-runtime gate descriptions elsewhere in the repository are historical records only.
 

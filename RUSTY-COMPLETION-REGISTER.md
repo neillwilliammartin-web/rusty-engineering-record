@@ -1,3 +1,14 @@
+## 23 December 2026 14:40 UTC — v342 promotion recorded; post-activation acceptance pending
+
+- PR #1061 merged as `72b4b50bf2ffdda283268ad2b07383c5c74b5426`; PR #1062 merged as `96c9a1b1bc421bddda4d3e07993d18d93ee7bdd2`; PR #1064 merged as the controlled-release trigger commit `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
+- Controlled release #51355879495 passed exact-head/source/writing/artifact/offline-proof/dry-run/Free-reserve/no-D1-modification checks and promoted Worker v342 to 100% traffic.
+- Cloudflare version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`; deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`; created 14:28:51.615 UTC; release annotation identifies source SHA `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`. Cron unchanged at `15,45 * * * *`; no production D1 write or migration.
+- **Acceptance is still pending:** run #51355879495 remains in progress at post-activation natural Workflow/Free CPU step 33, awaiting the 14:45 Profile B heartbeat. Do not register the release as fully accepted until that instance completes on v342 and the release run succeeds.
+- PR #1067 is open/mergeable, exact head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`; all four exact-head checks passed. It repairs stale heartbeat lease handling using bounded GET-only inspection/recovery; not yet merged or deployed.
+- No automatic rollback; preserve v342 and repair forward if acceptance fails. £0 / Cloudflare Free; Gemma 4 26B default; no synthetic heartbeat, challenge replay, public test action, paid service or D1 migration.
+
+---
+
 ## 2026-12-23 14:40 UTC — v342 promoted; stale Workflow lease recovery follow-up ready
 
 **Production status:** controlled release run #51355879495 has promoted Worker v342 to 100% traffic. Its post-activation acceptance is still waiting for genuine natural Profile A (:15) and Profile B (:45) Workflow instances and the CPU analytics ingestion buffer. Do not start or merge another release while that run is active.
@@ -34,7 +45,7 @@
 ---
 
 ## 21 December 2026 02:35 UTC — v328 controlled release and post-deploy watch
-## Active candidate checkpoint — 2026-12-23 06:44:52 UTC
+## Historical candidate checkpoint — 2026-12-23 06:44:52 UTC (superseded by 14:40 release record)
 
 **Status: INVESTIGATING / CANDIDATE IN PROGRESS / NOT DEPLOYED.**
 

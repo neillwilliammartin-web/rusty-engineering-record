@@ -1,4 +1,13 @@
-## 23 December 2026 14:36 UTC — current release and PR checkpoint
+## 23 December 2026 14:40 UTC — current release and PR position
+
+- Production release branch head: `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`; deployed Worker v342 / version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3` / deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`, 100% traffic.
+- Controlled release #51355879495 has passed all pre-promotion gates and promoted v342, but post-activation Workflow/CPU acceptance remains in progress at step 33, awaiting the 14:45 natural Profile B heartbeat.
+- PR #1067 is the **only open PR**: mergeable, head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`; Source CI 2,272/2,272, fast feedback, first-pass writing and offline CPU profile all passed. It fixes bounded GET-only stale-heartbeat lease recovery; it is not merged/deployed.
+- Do not start another release or merge #1067 until run #51355879495 is terminal. Recheck its exact head and gates afterwards. Automatic rollback remains prohibited; repair forward only.
+
+---
+
+## Historical checkpoint — 23 December 2026 14:36 UTC (superseded above)
 
 - Production release branch head: `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
 - PR #1061 merged as `72b4b50bf2ffdda283268ad2b07383c5c74b5426`.

@@ -1,3 +1,13 @@
+## 2026-12-23 — Prepared-action UTC validation and exact historical Workflow error acknowledgement
+
+PR #1061 corrected the prepared-public-action UTC-date validation path. PR #1062 added a fail-closed acknowledgement for the independently verified 13:15 pre-release Workflow instance only; the allowlist is tied to that exact instance identity, schedule, trigger, version, error details and step evidence. It does not permit unknown, mismatched, additional or post-activation Workflow errors to pass. PR #1064 supplied the approved release marker that triggered the controlled release.
+
+The controlled release promoted source commit `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f` as Worker v342 at 100% traffic. Release run #51355879495 remains pending its first post-activation natural Workflow/Free CPU gate. The 14:15 Workflow completed before activation and cannot count as proof.
+
+The 13:15 failure left a stale heartbeat lease; 14:15 public-action preparation skipped because the coordinator did not call the existing bounded stale-run recovery path. PR #1067 proposes invoking that existing GET-only recovery before public-action preparation. It is still open and not deployed. No manual production D1 mutation is authorised or recorded. Keep the promoted version live and repair forward; automatic rollback remains prohibited.
+
+---
+
 ## CURRENT POSITION — 2026-12-23 14:38 UTC
 
 **Production is promoted; release acceptance remains PENDING.** This snapshot supersedes all older status statements below that identify v331, v327, PR #1050 or an earlier release candidate as current.
