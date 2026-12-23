@@ -157,7 +157,6 @@ test('the first deployed version contains the class but remains on the existing 
 });
 
 test('Workflow API registration occurs only after the deployed class is verified', () => {
-  const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const register = stepIndex('Create the approved production Workflow resource against the staged class');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const registration = releaseWorkflow.slice(register, uploadFinal);
