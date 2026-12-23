@@ -845,6 +845,175 @@ test('a Profile B public-feed fallback uses the optional lane without stealing p
   assert.ok(searchDiagnostics.every(source => source.status === 'available'));
 });
 
+
+test('Profile B submolt discovery borrows one unused optional request only after a local discovery-budget hold', async () => {
+  let primaryCalls = 0;
+  let optionalUsed = 0;
+  const primaryClient = {
+    getBudgetSnapshot() {
+      return { name: 'research-discovery', limit: 7, used: 7, remaining: 0 };
+    },
+    async getPublicPosts() {
+      primaryCalls += 1;
+      throw Object.assign(new Error('The protected discovery lane is exhausted.'), {
+        code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+        notSent: true,
+        budgetName: 'research-discovery',
+        budgetLimit: 7,
+        budgetUsed: 7
+      });
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const optionalClient = {
+    getBudgetSnapshot() {
+      return { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed };
+    },
+    async getPublicPosts(options) {
+      optionalUsed += 1;
+      return { posts: [{ id: 'optional-builds-post', title: 'A useful build', content: 'A useful build example.' }] };
+    }
+  };
+  const sources = createMoltbookResearchSources({
+    client: primaryClient, fallbackClient: optionalClient, interests: ['technology']
+  });
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
+    workProfile: 'b', limit: 12, allowBudgetFallback: true
+  });
+
+  assert.equal(primaryCalls, 1, 'the primary lane guard is consulted, but no HTTP request is sent');
+  assert.equal(optionalUsed, 1, 'exactly the existing optional reserve is consumed');
+  assert.equal(result.status, 'available');
+  assert.equal(result.diagnostic.fallbackUsed, true);
+  assert.equal(result.diagnostic.fallbackReason, 'primary-discovery-budget-exhausted');
+  assert.equal(result.diagnostic.fallbackLane, 'research-optional');
+  assert.equal(optionalClient.getBudgetSnapshot().remaining, 0);
+  assert.equal(primaryClient.getBudgetSnapshot().used + optionalClient.getBudgetSnapshot().used, 8,
+    'the fallback spends an existing lane unit; it does not add a request to the plan');
+});
+
+test('Profile B submolt discovery stays held when its optional reserve is already spent', async () => {
+  let optionalCalls = 0;
+  const primaryClient = {
+    getBudgetSnapshot() { return { name: 'research-discovery', limit: 7, used: 7, remaining: 0 }; },
+    async getPublicPosts() {
+      throw Object.assign(new Error('The protected discovery lane is exhausted.'), {
+        code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED', notSent: true,
+        budgetName: 'research-discovery', budgetLimit: 7, budgetUsed: 7
+      });
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const optionalClient = {
+    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: 1, remaining: 0 }; },
+    async getPublicPosts() { optionalCalls += 1; return { posts: [] }; }
+  };
+  const sources = createMoltbookResearchSources({
+    client: primaryClient, fallbackClient: optionalClient, interests: []
+  });
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
+    workProfile: 'b', allowBudgetFallback: true
+  });
+
+  assert.equal(optionalCalls, 0, 'an exhausted optional lane must never be bypassed');
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.diagnostic.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+});
+
+
+test('Profile B submolt fallback requires proof that all seven discovery requests were already consumed', async () => {
+  let optionalCalls = 0;
+  const primaryClient = {
+    getBudgetSnapshot() { return { name: 'research-discovery', limit: 7, used: 6, remaining: 1 }; },
+    async getPublicPosts() {
+      throw Object.assign(new Error('The budget metadata does not prove exhaustion.'), {
+        code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED', notSent: true,
+        budgetName: 'research-discovery', budgetLimit: 7, budgetUsed: 6
+      });
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const optionalClient = {
+    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: 0, remaining: 1 }; },
+    async getPublicPosts() { optionalCalls += 1; return { posts: [] }; }
+  };
+  const sources = createMoltbookResearchSources({
+    client: primaryClient, fallbackClient: optionalClient, interests: []
+  });
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
+    workProfile: 'b', allowBudgetFallback: true
+  });
+
+  assert.equal(optionalCalls, 0, 'a not-sent marker without an exhausted-lane count is insufficient');
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.diagnostic.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+});
+
+test('optional budget fallback cannot be enabled for Profile A or non-submolt sources', async () => {
+  const client = {
+    async getPosts() { return { posts: [] }; },
+    async getPublicPosts() { return { posts: [] }; },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client });
+  await assert.rejects(
+    sources.readDiscussionDiscoverySourceWorkUnit({
+      source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
+      workProfile: 'a', allowBudgetFallback: true
+    }),
+    /restricted to Profile B submolt reads/u
+  );
+  await assert.rejects(
+    sources.readDiscussionDiscoverySourceWorkUnit({
+      source: { sourceId: 'posts:new', type: 'posts', sort: 'new' },
+      workProfile: 'b', allowBudgetFallback: true
+    }),
+    /restricted to Profile B submolt reads/u
+  );
+});
+
+test('Profile B submolt discovery never borrows optional capacity after a real Worker ceiling rejection', async () => {
+  let optionalCalls = 0;
+  const primaryClient = {
+    getBudgetSnapshot() { return { name: 'research-discovery', limit: 7, used: 6, remaining: 1 }; },
+    async getPublicPosts() {
+      throw Object.assign(new Error('Cloudflare rejected the invocation at its request ceiling.'), {
+        code: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED', notSent: false,
+        budgetName: 'research-discovery', budgetLimit: 7, budgetUsed: 6
+      });
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { id: name, name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const optionalClient = {
+    getBudgetSnapshot() { return { name: 'research-optional', limit: 1, used: 0, remaining: 1 }; },
+    async getPublicPosts() { optionalCalls += 1; return { posts: [] }; }
+  };
+  const sources = createMoltbookResearchSources({
+    client: primaryClient, fallbackClient: optionalClient, interests: []
+  });
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
+    workProfile: 'b', allowBudgetFallback: true
+  });
+
+  assert.equal(optionalCalls, 0, 'the optional lane cannot route around Cloudflare invocation limits');
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.diagnostic.errorCode, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+});
+
 test('public discovery may use an unauthenticated read after a 401, but never after a 403 permission denial', async () => {
   const authenticatedCalls = [];
   const publicCalls = [];

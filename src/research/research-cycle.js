@@ -850,12 +850,20 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     // The schedule anchor, plan and source checkpoints are profile-scoped.
     // Never carry another profile's source rotation into this heartbeat.
     const sourceWorkProfile = planCheckpoint?.workProfile ?? workProfile;
+    const finalSubmoltSourceId = [...descriptors].reverse().find(item => item?.type === 'submolt')?.sourceId ?? null;
+    const allowOptionalBudgetFallback = sourceWorkProfile === 'b' &&
+      source.type === 'submolt' && source.sourceId === finalSubmoltSourceId;
     const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
       ? sources.getDiscussionDiscoveryBudgetSnapshot()
       : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+    const workflowBudget = currentBudgetSnapshot();
+    const optionalLane = workflowBudget?.lanes?.['research-optional'];
+    const discoveryRequestAvailable = !beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1;
+    const optionalFallbackAvailable = allowOptionalBudgetFallback &&
+      Number.isInteger(optionalLane?.remaining) && optionalLane.remaining >= 1;
     const canSendRequest = source.type !== 'search' || allowSearches;
     const requestCanBeReserved = canSendRequest &&
-      (!beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1);
+      (discoveryRequestAvailable || optionalFallbackAvailable);
     if (!canSendRequest || !requestCanBeReserved) {
       const diagnostic = {
         source: source.sourceId,
@@ -902,7 +910,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         reason: 'source-read-reserved-before-network-request'
       },
       posts: [],
-      reservedRequestLane: 'research-discovery',
+      reservedRequestLane: !discoveryRequestAvailable && optionalFallbackAvailable
+        ? 'research-optional' : 'research-discovery',
       subrequestBudgetSnapshot: currentBudgetSnapshot()
     };
     const resolveLostReservation = async raced => {
@@ -958,7 +967,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       source,
       limit: settings.discussionScanLimit ?? 50,
       workProfile: sourceWorkProfile,
-      allowSearches
+      allowSearches,
+      allowBudgetFallback: allowOptionalBudgetFallback
     });
     const projectedPosts = (Array.isArray(sourceResult.posts) ? sourceResult.posts : [])
       .slice(0, source.type === 'submolt' ? 12 : source.type === 'search' ? 10 : 50)

@@ -3387,6 +3387,180 @@ test('a discovery finalisation marker from another profile is rejected', async (
   assert.equal(sourceReads, 0);
 });
 
+
+test('Profile B final submolt source may use the existing optional reserve when discovery is exhausted', async t => {
+  const { repository } = await temporaryRepository(t, 'profile-b-final-submolt-fallback.json');
+  const now = '2026-12-23T21:45:00.000Z';
+  const scanId = 'scan-' + Date.parse(now) + '-b';
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const finalSubmolt = [...sourcePlan].reverse().find(item => item.type === 'submolt');
+  assert.ok(finalSubmolt);
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: now,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: sourcePlan
+  });
+  let optionalUsed = 0;
+  let sourceReads = 0;
+  const budgetSnapshot = () => ({
+    version: 1,
+    scopeId: 'rusty-online-20261223221500000',
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: optionalUsed, remaining: 1 - optionalUsed }
+    }
+  });
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-23T22:15:00.000Z',
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 7, remaining: 0
+      }),
+      async readDiscussionDiscoverySourceWorkUnit({ source, allowBudgetFallback }) {
+        sourceReads += 1;
+        assert.equal(source.sourceId, finalSubmolt.sourceId);
+        assert.equal(allowBudgetFallback, true);
+        optionalUsed += 1;
+        return {
+          sourceId: source.sourceId,
+          status: 'available',
+          posts: [],
+          diagnostic: {
+            source: source.sourceId,
+            status: 'available',
+            itemCount: 0,
+            fallbackUsed: true,
+            fallbackReason: 'primary-discovery-budget-exhausted',
+            fallbackLane: 'research-optional'
+          }
+        };
+      }
+    },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + finalSubmolt.sourceId },
+    getSubrequestBudgetSnapshot: budgetSnapshot
+  });
+
+  assert.equal(sourceReads, 1);
+  assert.equal(optionalUsed, 1);
+  assert.equal(result.workUnit.completed, true);
+  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + finalSubmolt.sourceId);
+  assert.equal(saved.reservedRequestLane, 'research-optional');
+  assert.equal(saved.diagnostic.fallbackLane, 'research-optional');
+  assert.equal(saved.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+  assert.equal(saved.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+});
+
+test('Profile B cannot spend the optional fallback reserve on an earlier submolt source', async t => {
+  const { repository } = await temporaryRepository(t, 'profile-b-nonfinal-submolt-held.json');
+  const now = '2026-12-23T21:45:00.000Z';
+  const scanId = 'scan-' + Date.parse(now) + '-b';
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const firstSubmolt = sourcePlan.find(item => item.type === 'submolt');
+  const finalSubmolt = [...sourcePlan].reverse().find(item => item.type === 'submolt');
+  assert.ok(firstSubmolt && finalSubmolt && firstSubmolt.sourceId !== finalSubmolt.sourceId);
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: now,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: sourcePlan
+  });
+  let sourceReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-23T22:15:00.000Z',
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 7, remaining: 0
+      }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        sourceReads += 1;
+        throw new Error('a non-final submolt must not consume the optional reserve');
+      }
+    },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + firstSubmolt.sourceId },
+    getSubrequestBudgetSnapshot: () => ({
+      version: 1,
+      scopeId: 'rusty-online-20261223221500000',
+      workProfile: 'b',
+      lanes: {
+        'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+        'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+      }
+    })
+  });
+
+  assert.equal(sourceReads, 0);
+  assert.equal(result.workUnit.completed, false);
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':' + firstSubmolt.sourceId), null);
+});
+
+test('Profile B final submolt remains held when the optional fallback reserve is exhausted', async t => {
+  const { repository } = await temporaryRepository(t, 'profile-b-final-submolt-optional-spent.json');
+  const now = '2026-12-23T21:45:00.000Z';
+  const scanId = 'scan-' + Date.parse(now) + '-b';
+  const { planDiscussionDiscoverySources } = await import('../../src/platform/moltbook-research-sources.js');
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const finalSubmolt = [...sourcePlan].reverse().find(item => item.type === 'submolt');
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: now,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: sourcePlan
+  });
+  let sourceReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-23T22:15:00.000Z',
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => ({
+        name: 'research-discovery', limit: 7, used: 7, remaining: 0
+      }),
+      async readDiscussionDiscoverySourceWorkUnit() {
+        sourceReads += 1;
+        throw new Error('an exhausted optional reserve must not be used');
+      }
+    },
+    repository,
+    workProfile: 'b',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + finalSubmolt.sourceId },
+    getSubrequestBudgetSnapshot: () => ({
+      version: 1,
+      scopeId: 'rusty-online-20261223221500000',
+      workProfile: 'b',
+      lanes: {
+        'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+        'research-optional': { name: 'research-optional', limit: 1, used: 1, remaining: 0 }
+      }
+    })
+  });
+
+  assert.equal(sourceReads, 0);
+  assert.equal(result.workUnit.completed, false);
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
+});
+
 test('an exhausted discovery lane defers a source before primary or fallback transport', async t => {
   const { repository } = await temporaryRepository(t, 'discovery-budget-held.json');
   let reads = 0;
