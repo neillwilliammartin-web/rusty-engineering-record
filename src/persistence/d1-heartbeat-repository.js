@@ -369,16 +369,16 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async getHeartbeatState() {
       const utcDate = iso(now(), 'current time').slice(0, 10);
-      const prefix = \`scheduled-post:\${utcDate}:\`;
+      const prefix = 'scheduled-post:' + utcDate + ':';
       const row = await first(
-        \`SELECT
-          (SELECT payload_json FROM rusty_runtime_records
-           WHERE record_type='heartbeat_state' AND record_id='singleton') AS payload_json,
-          (SELECT COUNT(*) FROM rusty_runtime_records
-           WHERE record_type='action_intent' AND record_id>=? AND record_id<?)
-            AS scheduled_post_intent_count\`,
+        "SELECT " +
+          "(SELECT payload_json FROM rusty_runtime_records " +
+            "WHERE record_type='heartbeat_state' AND record_id='singleton') AS payload_json, " +
+          "(SELECT COUNT(*) FROM rusty_runtime_records " +
+            "WHERE record_type='action_intent' AND record_id>=? AND record_id<?) " +
+            "AS scheduled_post_intent_count",
         prefix,
-        \`\${prefix}\\uFFFF\`
+        prefix + '\uFFFF'
       );
       const state = parse(row) ?? {
         activeRun:null,recoveryAlarm:null,nextHeartbeatAt:null,lastRun:null,holds:[],postCountByUtcDate:{}
