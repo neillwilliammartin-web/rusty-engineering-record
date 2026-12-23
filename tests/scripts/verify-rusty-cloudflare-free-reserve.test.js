@@ -26,8 +26,8 @@ function naturalCronSlots(from, until) {
 
 function buildWorkflowStepEvents({
   workflowCpuStart, cpuUntil, activationTimestamp,
-  cpuMs = 45, stepCpuMs = 1, sampleInterval = 1, omitLastSlot = false, stepsPerInstance = 46,
-  includePerStepCpu = false
+  cpuMs = 45, stepCpuMs = 1, sampleInterval = 1, stepSampleInterval = 1,
+  omitLastSlot = false, stepsPerInstance = 46, includePerStepCpu = true
 } = {}) {
   const startMs = Math.max(Date.parse(workflowCpuStart ?? ''), Date.parse(activationTimestamp ?? ''));
   if (!Number.isFinite(startMs) || !Number.isFinite(Date.parse(cpuUntil))) return [];
@@ -60,7 +60,7 @@ function buildWorkflowStepEvents({
         eventType: 'STEP_SUCCESS',
         instanceId,
         stepCount: 1,
-        sampleInterval,
+        sampleInterval: stepSampleInterval,
         workflowName: 'rusty-research-workflow'
       }))
       : [];
@@ -449,32 +449,25 @@ test('Workflow success step totals are never presented as per-step CPU measureme
     cpuUntil: '2026-12-22T02:30:00.000Z',
     activationTimestamp: '2026-12-20T02:30:00.000Z'
   }).filter(event => event.eventType === 'WORKFLOW_SUCCESS');
-  const result = evaluate({
+  assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
       workflowCpuRequestsPerGroup: 1,
       workflowStepEvents: workflowLevelEvents
     })
-  });
-  assert.equal(result.workflowStepCountTotal, 12 * 46);
-  assert.equal(result.workflowStepCpuSampleCount, 0);
-  assert.equal(result.workflowStepCpuP95Ms, null);
-  assert.equal(result.workflowStepCpuTargetMet, null);
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
 });
 
-test('reports per-step CPU as NOT AVAILABLE when Cloudflare exposes Workflow-level CPU only', () => {
-  const result = evaluate({
+test('fails closed when Cloudflare exposes Workflow-level CPU but no per-step CPU rows', () => {
+  assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
-    graphqlResponse: graphqlResponse({ workflowCpuRequestsPerGroup: 1 })
-  });
-  assert.equal(result.workflowStepCpuSampleCount, 0);
-  assert.equal(result.workflowStepCpuP95Ms, null);
-  assert.equal(result.workflowStepCpuMaxMs, null);
-  assert.equal(result.workflowStepCpuTargetMet, null);
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+    graphqlResponse: graphqlResponse({
+      workflowCpuRequestsPerGroup: 1,
+      workflowStepEvents: buildWorkflowStepEvents({ includePerStepCpu: false })
+    })
+  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
 });
 
 test('measures Workflow CPU against only the natural slots since activation', () => {
@@ -504,10 +497,10 @@ test('measures Workflow CPU against only the natural slots since activation', ()
   assert.equal(result.workflowCpuAggregateTotalMs, 45);
   assert.equal(result.workflowStepCountTotal, 46);
   assert.equal(result.workflowCpuAverageMsPerStep, 45 / 46);
-  assert.equal(result.workflowStepCpuSampleCount, 0);
-  assert.equal(result.workflowStepCpuP95Ms, null);
-  assert.equal(result.workflowStepCpuMaxMs, null);
-  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workflowStepCpuSampleCount, 46);
+  assert.equal(result.workflowStepCpuP95Ms, 1);
+  assert.equal(result.workflowStepCpuMaxMs, 1);
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
 test('matches the actual completed step count rather than assuming every heartbeat uses all 45 steps', () => {
@@ -527,8 +520,8 @@ test('matches the actual completed step count rather than assuming every heartbe
   assert.equal(result.workflowCpuInstanceCount, 12);
   assert.equal(result.workflowStepCountTotal, 12 * 12);
   assert.equal(result.workflowCpuAverageMsPerStep, 1);
-  assert.equal(result.workflowStepCpuSampleCount, 0);
-  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workflowStepCpuSampleCount, 12 * 12);
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
 test('partial STEP_SUCCESS rows are labelled incomplete and never produce per-step percentiles', () => {
@@ -540,15 +533,11 @@ test('partial STEP_SUCCESS rows are labelled incomplete and never produce per-st
   });
   const firstStepSample = events.find(event => event.eventType === 'STEP_SUCCESS');
   const incomplete = events.filter(event => event !== firstStepSample);
-  const result = evaluate({
+  assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({ workflowStepEvents: incomplete })
-  });
-  assert.equal(result.workflowStepCpuSampleCount, 0);
-  assert.equal(result.workflowStepCpuP95Ms, null);
-  assert.equal(result.workflowStepCpuTargetMet, null);
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
 });
 
 test('sampled Workflow aggregate CPU remains diagnostic and is not promoted to per-step proof', () => {
@@ -567,8 +556,10 @@ test('sampled Workflow aggregate CPU remains diagnostic and is not promoted to p
   assert.equal(result.workflowCpuAggregateExact, false);
   assert.equal(result.workflowCpuAggregateTotalMs, null);
   assert.equal(result.workflowCpuSampleIntervalMax, 2);
-  assert.equal(result.workflowStepCpuTargetMet, null);
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuSampleCount, 12 * 46);
+  assert.equal(result.workflowStepCpuP95Ms, 1);
+  assert.equal(result.workflowStepCpuTargetMet, true);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
 });
 
 test('fails closed when any successful Workflow step reaches the Free CPU limit', () => {
@@ -650,7 +641,7 @@ test('does not count unrelated non-Cron Worker events as Workflow steps', () => 
   }), /does not include Workflow execution events/);
 });
 
-test('retains Worker invocation CPU p95 as supplementary diagnostics when per-step CPU is unavailable', () => {
+test('retains Worker invocation CPU p95 as supplementary diagnostics alongside direct per-step evidence', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -660,10 +651,10 @@ test('retains Worker invocation CPU p95 as supplementary diagnostics when per-st
     })
   });
   assert.equal(result.workerInvocationCpuP95Ms, 5);
-  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('retains Worker invocation CPU p99.9 as supplementary diagnostics when per-step CPU is unavailable', () => {
+test('retains Worker invocation CPU p99.9 as supplementary diagnostics alongside direct per-step evidence', () => {
   const samples = [...Array.from({ length: 11 }, () => ({ p95: 4_000, p999: 9_000 })), { p95: 4_000, p999: 10_000 }];
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
@@ -674,7 +665,7 @@ test('retains Worker invocation CPU p99.9 as supplementary diagnostics when per-
     })
   });
   assert.equal(result.workerInvocationCpuP999MaxMs, 10);
-  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
 test('reports Worker invocation errors separately without substituting them for per-step CPU evidence', () => {
@@ -687,7 +678,7 @@ test('reports Worker invocation errors separately without substituting them for 
     })
   });
   assert.equal(result.workerInvocationCpuErrorCount, 12);
-  assert.equal(result.workflowStepCpuTargetMet, null);
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
 test('fails closed when active Workflow Worker invocation CPU quantiles are incomplete', () => {
