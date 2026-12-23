@@ -3,7 +3,9 @@ import { WRITING_LESSON_GUIDANCE } from './writing-quality-spec.js';
 const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
   'possible-secret-or-credential': 'Remove any possible secret or credential completely; never reproduce it.',
-  'repeated-opening': 'Choose a different opening from recent writing; do not begin with I reckon, I think or I do not buy, and put the stance after the thread detail.',
+  'repeated-opening': 'Choose a different opening from recent writing; do not begin with a stock yes/no, agreement or disagreement phrase.',
+  'repeated-comment-stance-pattern': 'Choose a different contribution angle from the recent comments: add a useful correction, balanced qualification, concrete example, question or observation as the thread warrants.',
+  'repeated-comment-shape-pattern': 'Change the rhetorical shape, not just the wording: avoid another binary answer, first-person opening, question-led reply or contrast-led template when that shape dominates recent comments.',
   'too-similar-to-recent-material': 'Use a genuinely new point and different wording.',
   'draft-length-out-of-range': 'Choose the length the task deserves; respect the technical character and token budget, not an arbitrary word target.',
   'too-few-words': 'Return a complete thought, however brief; do not add words merely to meet a target.',
