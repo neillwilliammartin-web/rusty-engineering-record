@@ -6,7 +6,7 @@
 - 17:45 Profile B on v344 completed-with-holds: 3/7 source work units; 4/7 protected discovery requests used, 3 left; search preflight required four, so search:broad was deferred without a GET. Notifications/public actions deferred; zero public writes; no Workflow step errors. This is an internal guard issue, not Cloudflare quota exhaustion.
 - Rendered observer at 17:54 has visible badge counts but no reliable item association (`DOM itemNodesObserved=0)); engagement deltas unavailable. Firecrawl 521/1,000 at 18:00.
 - Previous v344 aggregate Cron CPU p95 5.724 ms remains above <5 ms target; it is not v346 evidence. Preserve <5 ms p95 / <10 ms max.
-- PR #1069 merged; #1070 closed unmerged; no open PRs. Future repairs must be one consolidated candidate. Deployment and operational validation are separate states; failed validation means repair forward, not automatic rollback.
+- PR #1069 merged; #1070 closed unmerged; **PR #1071 is the sole open code candidate**; PR #1072 is docs-only. Future repairs must be consolidated into one code candidate. Deployment and operational validation are separate states; failed validation means repair forward, not automatic rollback.
 
 ---
 
