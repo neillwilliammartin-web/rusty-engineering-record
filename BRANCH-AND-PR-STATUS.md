@@ -1,3 +1,15 @@
+## 23 December 2026 19:29 UTC — release branch and PR status
+
+- Release branch: `rusty-production-release-20261211`.
+- Latest deployed merge: PR #1073, SHA `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 succeeded.
+- Production Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic; Cron unchanged.
+- PR #1073 exact-head gates passed: Source CI/full 2,290-test offline suite and exact-SHA proof; reproducible build; fast feedback; first-pass writing regression; offline CPU profile.
+- No open code candidate remains. Keep one consolidated code candidate at a time; no parallel fix PRs.
+- New promotions serialize only on job-level group `rusty-controlled-production-promotion`; existing heartbeat reports are outside the promotion lock. Legacy monitor run #51411362580 did not block PR #1073.
+- Operational validation remains PENDING until natural post-release heartbeat/public readback/CPU evidence. Next slot 19:45 Profile B; review 20:00 UTC.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.
