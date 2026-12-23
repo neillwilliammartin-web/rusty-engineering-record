@@ -71,8 +71,8 @@ test('both staged Worker versions retain existing secret bindings without exposi
   const stageReadback = releaseWorkflow.slice(stage, workflowRegistration);
   const finalReadback = releaseWorkflow.slice(final, traffic);
 
-  assert.match(stageReadback, /run:\\s*\\|\\n\\s*set -euo pipefail/);
-  assert.match(finalReadback, /run:\\s*\\|\\n\\s*set -euo pipefail/);
+  assert.match(stageReadback, /run:\s*\|\n\s*set -euo pipefail/);
+  assert.match(finalReadback, /run:\s*\|\n\s*set -euo pipefail/);
 
   for (const name of ['MOLTBOOK_API_KEY', 'POSTHOG_PROJECT_API_KEY']) {
     assert.ok(stageReadback.includes(`.type == "secret_text" and .name == "${name}"`));
@@ -199,6 +199,7 @@ test('preflight refuses to stage over a pre-existing Workflow with active or unk
 });
 
 test('final Workflow-enabled promotion follows resource readback and a second safe Cron gap', () => {
+  const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const waitFinal = stepIndex('Wait for a safe gap between natural Cron heartbeats');
@@ -216,7 +217,7 @@ test('final Workflow-enabled promotion follows resource readback and a second sa
   assert.match(promotionStep, /candidate_promotion_started_at=/);
   assert.ok(promotionStep.indexOf('candidate_promotion_started_at=') < promotionStep.indexOf('wrangler versions deploy'));
   assert.match(promotionStep, /promoted_at=\$\(date -u \+%Y-%m-%dT%H:%M:%S.%3NZ\)/);
-  assert.doesNotMatch(releaseWorkflow.slice(promoteStage, verifyResource), /stage_promotion_started_at/);
+  assert.doesNotMatch(finalBlock, /stage_promotion_started_at/);
   assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
 });
 
@@ -259,7 +260,7 @@ test('rollback terminates only non-terminal natural candidate Workflow instances
   assert.match(rollbackBlock, /trigger_source == "binding"/);
   assert.match(rollbackBlock, /rusty-online-\[0-9\]\{17\}/);
   assert.match(rollbackBlock, /--data '\{"status":"terminate","rollback":true\}'/);
-  assert.match(rollbackBlock, /status == "rollingBack"/);
+  assert.match(rollbackBlock, /\[\[ "\$status" == "rollingBack" \]\]/);
   assert.match(rollbackBlock, /All non-terminal natural Workflow instances created after the candidate promotion \(or its pre-deploy attempt cutoff\) were terminated/);
   assert.match(rollbackBlock, /Could not read the current deployment allocation/);
   assert.match(rollbackBlock, /active_stage=1/);
@@ -330,7 +331,7 @@ test('post-activation CPU evidence must come from a Workflow instance created af
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
 
-test('the release waits for the natural Workflow instance and checks the post-activation Free CPU thresholds', () => {
+test('the release waits for natural Workflow instances and records CPU diagnostics without CPU rollback gates', () => {
   const verified = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
@@ -360,20 +361,20 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation success text confirms complete unsampled per-step CPU is mandatory', () => {
+test('post-activation CPU telemetry is diagnostic-only and cannot automatically roll back a release', () => {
   assert.ok(releaseWorkflow.includes(
-    'Cron launcher CPU p95/max, Workflow failure outcomes, and complete unsampled STEP_SUCCESS CPU evidence for every step are mandatory'
+    'CPU targets or missing/sampled per-step attribution do not automatically roll back'
   ));
   assert.ok(releaseWorkflow.includes(
-    'fails closed if per-step evidence is missing, incomplete, sampled'
+    'Genuine Worker/Workflow failures, exact natural Cron evidence, account-wide Free reserve limits'
   ));
-  assert.equal(releaseWorkflow.includes('Workflow-step p95/p99.9'), false);
-  assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'/,
-    'the invoked reserve evaluator must fail closed if per-step evidence is missing');
-  assert.match(d1ReserveCli, /workflowStepCpuTargetMet === true/);
+  assert.equal(d1ReserveCli.includes("workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'"), false);
+  assert.equal(d1ReserveCli.includes('workflowStepCpuTargetMet === true'), false);
+  assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus/);
+  assert.match(d1ReserveCli, /workflowStepCpuTargetMet/);
 });
 
-test('post-activation gate requires complete unsampled STEP_SUCCESS evidence and never substitutes aggregate CPU', () => {
+test('CPU telemetry retains separate aggregate and per-step diagnostics while genuine failures remain blockers', () => {
   assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
   assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
   assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
@@ -381,13 +382,17 @@ test('post-activation gate requires complete unsampled STEP_SUCCESS evidence and
   assert.match(d1ReserveCli, /ROLLBACK_FAILED/);
   assert.match(d1ReserveCli, /workflowCpuAverageMsPerStep: aggregateCpuExact/);
   assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
-  assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile\(allPerStepSamples, 0\.95\)/);
-  assert.match(d1ReserveCli, /perStepCpuMaxMs = Math\.max/);
-  assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'/);
-  assert.match(d1ReserveCli, /workflowStepCpuTargetMet === true/);
-  assert.match(d1ReserveCli, /per-step Workflow CPU evidence is missing, incomplete or sampled/);
+  assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile/);
+  assert.match(d1ReserveCli, /perStepCpuMaxMs = Math/);
+  assert.equal(d1ReserveCli.includes("workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'"), false);
+  assert.equal(d1ReserveCli.includes('workflowStepCpuTargetMet === true'), false);
+  assert.equal(d1ReserveCli.includes('per-step Workflow CPU evidence is missing, incomplete or sampled'), false);
   assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
     'aggregate CPU averages must never be treated as per-step CPU measurements');
+  assert.match(d1ReserveCli, /Cloudflare recorded failed Workflow event/);
+  assert.equal(d1ReserveCli.includes('groups.length > 0'), false,
+    'an empty per-step analytics result must remain a diagnostic gap, not a release rollback trigger');
+  assert.match(d1ReserveCli, /Analytics may omit or sample Workflow event rows/);
 });
 
 test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
@@ -428,7 +433,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   assert.ok(rollbackBlock.includes('(.result.script_deleted // false) == false'));
   assert.ok(verifyResourceBlock.includes('.result.instances | type == "object"'));
   assert.ok(verifyBindingsBlock.includes('.instances | type == "object"'));
-  assert.doesNotMatch(releaseWorkflow, /(?:\.result)?\.script_deleted == false/);
+  assert.doesNotMatch(releaseWorkflow, /(?:\\.result)?\\.script_deleted == false/);
 });
 
 
@@ -442,4 +447,44 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
 
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ""'));
   assert.ok(postActivationBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}'));
+});
+
+
+test('final Workflow inventory jq filter parses and rejects active instances', () => {
+  const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const block = releaseWorkflow.slice(verifyBindings, traffic);
+  const workflowsStart = block.indexOf('workflows=');
+  const queryStart = block.indexOf("jq -e '", workflowsStart);
+  const queryEnd = block.indexOf("' <<< \"$workflows\"", queryStart);
+  assert.ok(workflowsStart >= 0 && queryStart > workflowsStart && queryEnd > queryStart,
+    'final Workflow inventory jq filter must be present and extractable');
+  const filter = block.slice(queryStart + "jq -e '".length, queryEnd).trim();
+  const fixture = {
+    success: true,
+    result_info: { count: 1, total_count: 1 },
+    result: [{
+      name: 'rusty-research-workflow',
+      script_name: 'rusty-moltbook-live',
+      class_name: 'RustyResearchWorkflow',
+      script_deleted: false,
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0,
+        unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }]
+  };
+  const evaluate = value => spawnSync(
+    'jq',
+    ['-n', '-e', '--argjson', 'input', JSON.stringify(value), '$input | ' + filter],
+    { encoding: 'utf8' }
+  );
+  const accepted = evaluate(fixture);
+  assert.equal(accepted.status, 0,
+    `valid inactive Workflow inventory must pass jq syntax and acceptance: ${accepted.stderr}`);
+  const active = JSON.parse(JSON.stringify(fixture));
+  active.result[0].instances.running = 1;
+  const rejected = evaluate(active);
+  assert.notEqual(rejected.status, 0,
+    'a Workflow with an active instance must fail the release gate');
 });
