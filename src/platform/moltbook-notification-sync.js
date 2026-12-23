@@ -1002,9 +1002,18 @@ export async function processNotificationCommentWorkUnit({
           saved.postId === postId && requestedCommentIds.has(String(saved.commentId ?? '')) &&
           !saved.acknowledgedAt && !saved.expiredAt && !saved.retiredAt &&
           !isNotificationReplyExpired(saved.receivedAt, checkedAtIso) &&
-          typeof saved.commentId === 'string' && saved.commentId.trim() &&
+          typeof saved.commentId === 'string' &&
+          /^[A-Za-z0-9_-]{1,160}$/u.test(saved.commentId) &&
           typeof saved.authorName === 'string' && saved.authorName.trim() &&
+          saved.authorName.length <= 160 &&
           typeof saved.content === 'string' && saved.content.trim() &&
+          saved.content.length <= 16_000 &&
+          (saved.parentCommentId === null || saved.parentCommentId === undefined ||
+            (typeof saved.parentCommentId === 'string' &&
+              /^[A-Za-z0-9_-]{1,160}$/u.test(saved.parentCommentId))) &&
+          (saved.eventType === null || saved.eventType === undefined ||
+            (typeof saved.eventType === 'string' &&
+              /^[A-Za-z0-9_-]{1,80}$/u.test(saved.eventType))) &&
           iso(saved.receivedAt));
       // Re-check the linked reply-job state at recovery time. A completed job
       // must never be reintroduced as a fresh comment merely because its
