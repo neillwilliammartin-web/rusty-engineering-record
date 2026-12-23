@@ -1504,6 +1504,13 @@ test('Workflow heartbeat report uses the actual completion time after its durabl
     instance.ports.clock = { now: () => actualWorkflowFinish };
     instance.ports.storage = {
       async beginPublicActionSubmission() { return { status: 'started' }; },
+      async savePublicActionSubmissionReceipt() { return true; },
+      async getPublicOutcome() { return null; },
+      async recordOutcome() { return true; },
+      async settleUsage() { return true; },
+      async savePublicActionPreparation() { return { status: 'prepared' }; },
+      async getPendingUsageReservationForJob() { return { status: 'not-found', reservation: null }; },
+      async markUsageUncertain() { return true; },
       async completeHeartbeat() { return true; }
     };
     return instance;
