@@ -429,7 +429,8 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   assert.ok(rollbackBlock.includes('(.result.script_deleted // false) == false'));
   assert.ok(verifyResourceBlock.includes('.result.instances | type == "object"'));
   assert.ok(verifyBindingsBlock.includes('.instances | type == "object"'));
-  assert.ok(verifyBindingsBlock.includes('.instances.rollingBack] | all(. == 0))))'));
+  assert.ok(verifyBindingsBlock.includes('.instances.rollingBack] | all(. == 0))'));
+  assert.ok(verifyBindingsBlock.includes('| length == 1'));
   assert.doesNotMatch(releaseWorkflow, /(?:\\.result)?\\.script_deleted == false/);
 });
 
