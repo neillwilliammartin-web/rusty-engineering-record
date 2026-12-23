@@ -156,6 +156,8 @@ function communityCommentReadbackEvidence(readback) {
             ? readback.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
           found: readback.renderedBadgeEvidence.found === true,
           verified: readback.renderedBadgeEvidence.verified === true,
+          ...(typeof readback.renderedBadgeEvidence.commentId === 'string'
+            ? { commentId: readback.renderedBadgeEvidence.commentId.slice(0, 128) } : {}),
           ...(typeof readback.renderedBadgeEvidence.evidence === 'string'
             ? { evidence: readback.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
         } } : {}),
