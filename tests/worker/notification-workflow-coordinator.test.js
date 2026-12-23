@@ -1499,6 +1499,72 @@ test('a later deferred prioritised retry does not undo an earlier normal post cu
   assert.equal(outcome.envelope.cursor.notificationComment.postId, 'post-prioritised-retry');
 });
 
+test('completed prioritised retry returns to notification-page before reply acknowledgement', async () => {
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  const runtimeFactory = () => ({
+    getSubrequestBudgetSnapshot: () => snapshot(),
+    ports: {
+      notifications: {
+        async selectPostQueueWorkUnit() {
+          return {
+            status: 'available',
+            posts: [{
+              postId: 'post-prioritised-complete',
+              postNotifiedCommentIds: [],
+              homeReportedCount: 0,
+              pageCursor: null,
+              processedCommentIds: [],
+              pendingNotifications: [],
+              isPrioritizedRetry: true
+            }],
+            hasMore: false,
+            remainingCount: 0,
+            nextScanCursor: null
+          };
+        },
+        async processCommentWorkUnit() {
+          return {
+            status: 'no-eligible-comment',
+            checkpoint: {
+              cursor: null, nextCursor: null, hasMoreSelected: false,
+              hasMorePages: false, limit: 50
+            }
+          };
+        },
+        async commitCommentPageWorkUnit() {
+          return { status: 'committed', committed: true, cursor: null, hasMorePages: false };
+        },
+        async selectReplyAcknowledgementWorkUnit() { return { status: 'empty' }; },
+        async acknowledgeReplyWorkUnit() { throw new Error('empty acknowledgement must not write'); }
+      }
+    }
+  });
+  const postQueue = await runNotificationPostSelectionWorkflow({
+    step: durableStep(), envelope: initial, env: {}, now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory
+  });
+  assert.equal(postQueue.status, 'complete');
+  assert.equal(postQueue.envelope.phase, 'notification-page');
+  assert.equal(postQueue.envelope.workUnit, null);
+
+  const acknowledgement = await runNotificationReplyAcknowledgementStep({
+    step: durableStep(), envelope: postQueue.envelope, env: {}, now: '2026-12-21T22:45:02.000Z',
+    runtimeFactory
+  });
+  assert.equal(acknowledgement.status, 'empty');
+  assert.equal(acknowledgement.envelope.phase, 'notification-page');
+  assert.equal(acknowledgement.envelope.workUnit, null);
+});
+
 test('reports saved reply work as pending so the inbox page cannot be committed early', async () => {
   const initial = createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221234500000',
