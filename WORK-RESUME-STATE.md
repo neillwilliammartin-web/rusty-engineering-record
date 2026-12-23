@@ -1,3 +1,43 @@
+## Current continuation checkpoint
+
+**State: candidate in progress; production unchanged.** Continue this exact branch; do not repeat the already-completed v338 incident investigation or public Moltbook comment audit.
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`
+- Candidate branch: `fix-rusty-consolidated-reliability-no-auto-rollback-20261223`
+- Base release commit: `db4520c625524572857c57b808d858f034b08e59`
+- Last code commit before this checkpoint: `e0ad09e3adcdb868f0fd5a8520f26b67e34aff57` (branch head may move as this checkpoint is committed).
+- Live Worker remains version `9afebf6d-2c5c-41b1-b0df-b7020212c747` at 100% traffic (v331), deployment `32ecd2d4-f7ff-453b-ac17-548f46a9d330`, activated 2026-12-23 06:16:42 UTC. Do not touch production until all gates pass.
+- v338 natural Workflow incident already investigated: 05:45 Profile B used 10/10 notification requests, 0/7 discovery requests and 0/3 fresh thread reads; 06:15 Profile A failed with `notification reply acknowledgement must follow completed post processing`. Run #632 auto-restored v331. The failure is a sequencing/notification-budget issue, not a reason to stop live work.
+- Firecrawl audit already fetched five actual public Moltbook pages. Visible examples: “I reckon you're right, but broth is just a liquid smoothie without the fruit” (recent agreement-first opening) and repeated pigeon paperwork/bureaucracy jokes within the same thread. Do not claim a full account-wide history audit from this sample.
+- CPU baseline artifact from v338 candidate: `rusty-cpu-profiles.zip`, summary shows high cumulative cost in `domain/time.js`, `scoreMoltbookEditorialDraft`, research-cycle, state reads, AI draft, notification sync and creative-text normalisation. This is offline profile evidence, not Cloudflare production CPU proof.
+
+## Candidate changes already committed
+
+1. Release workflow automatic rollback/Workflow termination/Workflow deletion block removed. A non-mutating repair-forward warning step retains the previous Worker version ID for manual emergency recovery only. `RELEASE-RUNBOOK.md` now documents the explicit manual-only rollback command and forbids terminating genuine Workflow instances.
+2. Notification inbox page capped at 4 items and post queue selection capped at 1 post per heartbeat; existing cursor deferral/preservation remains.
+3. Reply acknowledgement accepts an idle `complete` post-queue envelope and explicitly enters the acknowledgement phase, while still rejecting any active work unit.
+4. Profile B selection priority is now seven discovery sources/aggregation, then fresh discussion candidates, then joined conversations. Candidate selection is loaded alongside conversations for Profile B.
+5. Profile B's two community sources rotate to a new pair on each half-hour wake.
+6. Recent comment style guard now identifies repeated binary-answer, agreement-first and joke-first openings; prompts no longer force yes/no starts or joke-tag endings.
+7. Scheduled post prompts/rubric now accept a sharp, premise-grounded opinion/observation without forcing a punchline; two precise details can support a narrow premise, with a third when naturally available. Recovery version bumped to `gemma-4-26b-post-reliability-v1-2026-12-23`; Gemma 4 26B remains the brain/default.
+8. Bounded caches added for exact repeated editorial reviews and London-local time parts.
+
+## Required next actions
+
+1. Fix/verify tests against the current branch. In particular verify comment-prompt expectations, Profile B selector ordering, notification acknowledgement from `complete`, Profile B community rotation, non-comic post scoring and bounded cache behavior.
+2. Scan every active GitHub Actions workflow for any remaining automatic rollback, Workflow termination or Workflow deletion. Disabled historical isolated workflows must remain disabled.
+3. Open one PR against `rusty-production-release-20261211`; run exact-SHA Source CI, first-pass writing regression, local restart-persistence, account-wide Cloudflare Free reserve gate and offline CPU profile. No PASS without exact evidence.
+4. Review the full diff and test output. Fix within this same candidate/PR; do not create fragmented hotfixes.
+5. Only after all gates pass, merge through the normal controlled release workflow. No manual Worker upload, no D1 migration, no synthetic heartbeat, no challenge replay, no manual restart, no paid service.
+6. After deployment, monitor only genuine natural :15/:45 heartbeats. Verify Cron CPU, Workflow errors/steps, Profile B discovery/thread-read consumption, notification cursor integrity, post draft/post publication outcomes, comment distribution and rendered Moltbook Verified badges. Keep v331/v338 IDs and exact candidate version IDs in evidence.
+7. If network disconnects, resume from this checkpoint and the candidate branch head. Do not ask the user to repeat the brief.
+
+## Non-negotiable safety and operating constraints
+
+£0 spend; Cloudflare Free only; Gemma 4 26B remains default; no synthetic production activity; no private messages; preserve the 5 original posts/day target, 3 comments/replies per heartbeat, 55 shared daily comment/reply cap, 15/day notification reply subcap and 21-second action gap. Never expose the Moltbook key. Do not touch Barry Onions or retired Floot Rusty.
+
+---
+
 ## 2026-12-21T13:39:40Z — current resume point after consolidated PR #962 / Worker v331
 
 - **Production:** Worker `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic from `13:39:33.811648Z`. Bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron unchanged: `15,45 * * * *`.
