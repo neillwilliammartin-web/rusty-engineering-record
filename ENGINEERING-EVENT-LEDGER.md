@@ -74,3 +74,11 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Cloudflare Cron read-back: `15,45 * * * *`, unchanged. Legacy-safe staging deployment `8086dc29-4a7f-4414-a321-9f4223ffb381` (v351) preceded final production promotion.
 - Independent Cloudflare read-back observation: `2026-12-23T20:56:34Z`. Record written: `2026-12-23T20:56:57Z`.
 - Outcome: **deployment confirmed; operational acceptance pending**. Next genuine heartbeat is 21:15 UTC; assess at 21:30 UTC. No manual heartbeat, challenge replay, synthetic activity, or duplicate public action.
+
+
+### 2026-12-23T20:59:30Z — docs PR #1097 merged
+- PR #1097 `docs: reconcile operator records to Worker v352` merged to `main` at `2026-12-23T20:59:30Z`.
+- Merge commit: `9792640258e644ef232eb9f926d9df299811fb92`; PR head: `85f58d1226b0e8d195ab552c738494c6541cc501`; base: `049193c512b2115d53826b35626a48ea0dc68590`.
+- Seven Markdown files changed; documentation only. No runtime source, workflows, D1, secrets, bindings, Cron or production resources changed.
+- Post-merge read-back: `main` at `9792640258e644ef232eb9f926d9df299811fb92`; open PR list empty. Runtime branch remains at deployed SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
+- Record time: `2026-12-23T20:59:39Z`.
