@@ -197,7 +197,9 @@ async function readPublicPostsWithFallback(client, options, {
     const discoveryBudgetExhaustedBeforeSend = allowBudgetFallback &&
       primaryError?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' &&
       primaryError?.notSent === true &&
-      primaryError?.budgetName === 'research-discovery';
+      primaryError?.budgetName === 'research-discovery' &&
+      Number.isInteger(primaryError?.budgetLimit) && primaryError.budgetLimit === 7 &&
+      Number.isInteger(primaryError?.budgetUsed) && primaryError.budgetUsed >= primaryError.budgetLimit;
     if ((!isPublicFeedFallbackEligible(primaryError) && !discoveryBudgetExhaustedBeforeSend) ||
         typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
     // A final protected public submolt read may use the already-reserved optional
@@ -207,7 +209,8 @@ async function readPublicPostsWithFallback(client, options, {
     const budget = typeof fallbackClient.getBudgetSnapshot === 'function'
       ? fallbackClient.getBudgetSnapshot() : null;
     if (discoveryBudgetExhaustedBeforeSend &&
-        (budget?.name !== 'research-optional' || !Number.isInteger(budget.remaining) || budget.remaining < 1)) {
+        (budget?.name !== 'research-optional' || budget.limit !== 1 ||
+         budget.used !== 0 || budget.remaining !== 1)) {
       throw primaryError;
     }
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
@@ -414,6 +417,9 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       }
       if (typeof allowSearches !== 'boolean') throw new TypeError('allowSearches must be boolean');
       if (typeof allowBudgetFallback !== 'boolean') throw new TypeError('allowBudgetFallback must be boolean');
+      if (allowBudgetFallback && (workProfile !== 'b' || source.type !== 'submolt')) {
+        throw new TypeError('optional budget fallback is restricted to Profile B submolt reads');
+      }
       const profileB = workProfile === 'b';
       const readPosts = (options, { allowBudgetFallback = false } = {}) => readPublicPostsWithFallback(client, options, {
         fallbackClient,
