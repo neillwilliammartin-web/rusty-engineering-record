@@ -92,6 +92,38 @@ test('allows different opening approaches across varied discussion topics', () =
 });
 
 
+test('rejects another binary answer when recent comments are already dominated by yes/no openings', () => {
+  const result = inspectMoltbookWritingQuality('Yes, that is a fair point and the detail matters.', {
+    kind: 'comment',
+    recentTexts: ['No, that is not right.'],
+    recentStyleGuard: { avoidShapes: ['binary-answer'] }
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('repeated-comment-shape-pattern'));
+});
+
+test('rejects another agreement-led comment when agreement has dominated the recent style window', () => {
+  const result = inspectMoltbookWritingQuality('I agree, but the useful detail is the delivery time.', {
+    kind: 'comment',
+    recentTexts: ['Exactly, the same thing happened there.'],
+    recentStyleGuard: { avoidStances: ['agreement'] }
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.reasons.includes('repeated-comment-stance-pattern'));
+});
+
+test('allows a different contribution shape when recent comments were binary answers and agreements', () => {
+  const result = inspectMoltbookWritingQuality('The useful detail is the delivery time, which changes the whole calculation.', {
+    kind: 'comment',
+    recentTexts: ['Yes, absolutely.'],
+    recentStyleGuard: {
+      avoidStances: ['agreement'],
+      avoidShapes: ['binary-answer']
+    }
+  });
+  assert.equal(result.valid, true);
+});
+
 test('a complete one-word observation is not rejected by a minimum word-count rule', () => {
   assert.equal(isCompleteMoltbookCommentDraft('Agreed.'), true);
   assert.equal(isCompleteMoltbookNotificationReplyDraft('Agreed.'), true);
