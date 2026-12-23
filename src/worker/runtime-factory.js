@@ -985,6 +985,33 @@ function actionableWritingLessonReasons(reasons, contentType) {
       sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
         .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
+    if (result?.accepted !== true && (record.responseDiagnostics || record.repairDiagnostics)) {
+      const response = record.responseDiagnostics ?? {};
+      const repair = record.repairDiagnostics ?? {};
+      const reservation = record.reservationDiagnostics ?? {};
+      const safeProviderCode = typeof response.providerCode === 'string' &&
+        /^[a-z0-9._-]{1,64}$/iu.test(response.providerCode) ? response.providerCode : null;
+      const safeProviderErrorName = typeof response.providerErrorName === 'string' &&
+        /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(response.providerErrorName) ? response.providerErrorName : null;
+      console.warn(JSON.stringify({
+        event: 'rusty-writing-draft-failure',
+        content_type: kind,
+        failure_stage: response.failureStage ?? repair.failureStage ?? null,
+        provider_invoked: typeof response.providerInvoked === 'boolean'
+          ? response.providerInvoked
+          : typeof repair.providerInvoked === 'boolean' ? repair.providerInvoked : null,
+        provider_code: safeProviderCode,
+        provider_error_name: safeProviderErrorName,
+        pipeline_error_name: response.pipelineErrorName ?? repair.pipelineErrorName ?? null,
+        pipeline_error_code: response.pipelineErrorCode ?? repair.pipelineErrorCode ?? null,
+        provider_http_status: response.providerHttpStatus ?? null,
+        provider_message_class: response.providerMessageClass ?? null,
+        reservation_stage: ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement', 'writing-pipeline', 'repair-pipeline'].includes(reservation.stage)
+          ? reservation.stage : null,
+        reservation_bucket: typeof reservation.bucket === 'string' && /^[a-z0-9-]{1,48}$/u.test(reservation.bucket)
+          ? reservation.bucket : null
+      }));
+    }
     try {
       await saveResearchRecordWithTransientRetry(researchRepository, record);
     } catch (error) {
