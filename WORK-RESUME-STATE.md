@@ -1,3 +1,18 @@
+# Resume state — 23 December 2026, 19:25 UTC
+
+Resume from the exact live position below; do not repeat completed work.
+
+1. Production is Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Cron 15,45 * * * * UTC. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Release run #51417475421 completed successfully and recorded RELEASED. Operational validation remains PENDING.
+2. PR #1073 merged; no open PRs. The single-candidate rule is active: one candidate only, no parallel fix PRs/branches. Add all related fixes to the single candidate; do not scatter work.
+3. Release policy: deploy independently ready safe fixes promptly after exact-SHA pre-deployment gates. Do not wait for a previous heartbeat/CPU result. RELEASED is confirmed by exact final version at 100% traffic and unchanged Cron; operational validation is separate. No separate observer job/service. Serialize actual promotions only.
+4. The old v348 monitor run #51411362580 remains in its historical workflow; it did not block v350 and is read-only.
+5. The 19:15 Profile A heartbeat was pre-v350 on v348. It completed-with-holds; the old 13:15 lease cleared through read-only recovery, no resubmission, zero public writes, three replies pending, notification cursor held. Scheduled CPU was a single 10 ms sample; Workflow CPU was 372 ms aggregate, not p95/per-step evidence.
+6. Next natural heartbeat is 19:45 Profile B. At 20:00, read Notion Control Board and Timetable, inspect the exact natural Workflow instance and Observability/CPU evidence, and verify public Posts/Comments rendering when a full report is requested. No synthetic activity or replay.
+7. When a report is requested, use the full ten-section Notion report and 17-department scorecard paired with the saved Canva dashboard; user approved saving without repeated confirmation.
+8. If the next live evidence identifies a fault, inspect the existing release branch, tests and exact-SHA runner first; consolidate all related fixes into one candidate, run all gates, and deploy promptly. Preserve v350 and repair forward; automatic rollback is prohibited.
+
+Hard constraints: £0; Cloudflare Free only; Gemma 4 26B remains default; public-only; no private messages; no production D1 writes/migrations; no manual heartbeat/watchdog, synthetic public actions, challenge replay, Worker restart/pause, paid service, secret exposure or separate observer job.
+
 ## 23 December 2026 19:27 UTC — resume point
 
 1. Start with current UTC time.

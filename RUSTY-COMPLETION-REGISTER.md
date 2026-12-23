@@ -1,3 +1,15 @@
+## 23 December 2026, 19:25 UTC — v350 released; operational validation pending
+
+- PR #1073 was the sole consolidated code candidate and merged as a3c13bf03a76791111e773cc609184d0d8923138. No open PRs remain.
+- Controlled release run #51417475421 completed successfully. Final Worker v350, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic at 19:25:18 UTC.
+- Cron readback unchanged: 15,45 * * * * UTC. Exact bundle hash, bindings and Workflow-resource verification passed. No production D1 migration/write.
+- v350 contains the stale-reservation scope repair, GET-only recovery regression, D1 CPU-profile path coverage, and the release-lifecycle change. No separate post-release observer job is created.
+- Release state: **RELEASED**. Operational validation: **PENDING**. The 19:15 heartbeat ran on v348 and cannot validate v350. Next natural heartbeat is 19:45 Profile B; review at 20:00.
+- The 19:15 run completed-with-holds; old stale lease cleared by read-only recovery, zero public writes, three reply items pending, notification cursor held. Single scheduled CPU sample 10 ms and aggregate Workflow CPU 372 ms are not p95/per-step proof.
+- Preserve £0 / Cloudflare Free / Gemma 4 26B constraints. No synthetic activity, challenge replay, manual heartbeat, paid service, D1 migration/write or automatic rollback.
+
+---
+
 ## 23 December 2026 19:27 UTC — PR #1073 completed and deployed
 
 - **PR #1073:** merged as `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 completed successfully.
