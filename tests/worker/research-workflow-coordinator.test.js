@@ -911,6 +911,37 @@ test('completed discovery source step advances to the next planned source with t
 });
 
 
+test('a budget-held Profile B search ends research for this wake without finalising its scan', async () => {
+  const scanId = 'scan-1797885900000-b';
+  const current = envelope({
+    heartbeatId: 'heartbeat-profile-b-deferred-search',
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':search:broad' }
+  });
+  const fake = fakeRuntime({
+    repository: {},
+    result: async input => ({
+      workUnit: { completed: true, deferredDiscoveryScanId: scanId },
+      subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+    })
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: current, env: {}, now, runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.nextWorkUnit, null,
+    'no further discovery or candidate work is started in the same heartbeat');
+  assert.equal(outcome.envelope.phase, 'complete',
+    'unrelated heartbeat phases can proceed after research is safely deferred');
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes(
+    'discussion-source:' + scanId + ':search:broad'
+  ));
+  assert.ok(!outcome.envelope.completedWorkUnitKeys.includes(
+    'discussion-discovery:discussion-discovery:' + scanId
+  ), 'the discovery scan is not finalised and remains due for the next heartbeat');
+});
+
 test('discovery source selection reuses one schedule-anchored scan ID across heartbeat IDs', async () => {
   const records = new Map();
   const schedules = new Map();

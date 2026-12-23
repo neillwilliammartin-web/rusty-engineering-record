@@ -350,28 +350,44 @@ export async function runResearchWorkflowUnitStep({
   const completed = result.workUnit?.completed === true;
   let nextWorkUnit = workUnit;
   let nextPhase = phase;
+  const deferredDiscoveryScanId = result.workUnit?.deferredDiscoveryScanId;
+  if (deferredDiscoveryScanId !== undefined &&
+      (!completed || workUnit.kind !== 'discussion-source' ||
+       typeof deferredDiscoveryScanId !== 'string' || !deferredDiscoveryScanId.trim() ||
+       deferredDiscoveryScanId.length > 128 || /[^A-Za-z0-9:_-]/u.test(deferredDiscoveryScanId) ||
+       !workUnit.recordId.startsWith(deferredDiscoveryScanId + ':'))) {
+    throw new TypeError('deferred discovery scan marker must match a completed discussion source unit');
+  }
   if (completed) {
     const completedKey = workUnit.kind + ':' + workUnit.recordId;
     const selectionEnvelope = Object.freeze({
       ...current,
       completedWorkUnitKeys: [...current.completedWorkUnitKeys, completedKey]
     });
-    // Reuse the selection projection for conversation/candidate completion.
-    // Discovery can create new candidates, so only that unit requires a fresh
-    // projection before selecting its continuation.
-    if (!selectionContext || ['discussion-discovery', 'discussion-candidate', 'conversation'].includes(workUnit.kind)) {
-      selectionContext = await loadResearchSelectionContext({
-        repository: runtime.researchRepository,
+    if (deferredDiscoveryScanId !== undefined) {
+      // The protected search reserve could not be met. End this heartbeat's
+      // research phase without finalising the schedule-anchored scan; the next
+      // natural heartbeat will re-evaluate its budget and retry the scan.
+      nextWorkUnit = null;
+      nextPhase = 'complete';
+    } else {
+      // Reuse the selection projection for conversation/candidate completion.
+      // Discovery can create new candidates, so only that unit requires a fresh
+      // projection before selecting its continuation.
+      if (!selectionContext || ['discussion-discovery', 'discussion-candidate', 'conversation'].includes(workUnit.kind)) {
+        selectionContext = await loadResearchSelectionContext({
+          repository: runtime.researchRepository,
+          envelope: selectionEnvelope,
+          now: observedAt
+        });
+      }
+      nextWorkUnit = selectResearchUnit({
         envelope: selectionEnvelope,
-        now: observedAt
+        now: observedAt,
+        context: selectionContext
       });
+      nextPhase = nextWorkUnit ? PHASE_BY_WORK_UNIT[nextWorkUnit.kind] : 'complete';
     }
-    nextWorkUnit = selectResearchUnit({
-      envelope: selectionEnvelope,
-      now: observedAt,
-      context: selectionContext
-    });
-    nextPhase = nextWorkUnit ? PHASE_BY_WORK_UNIT[nextWorkUnit.kind] : 'complete';
   }
   const nextEnvelope = advanceHeartbeatWorkflowEnvelope(activeEnvelope, {
     phase: nextPhase,

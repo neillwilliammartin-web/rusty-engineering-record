@@ -3163,8 +3163,12 @@ test('Profile B supplementary-search preflight is stable within a heartbeat and 
   });
   const first = await run('search:broad');
   const second = await run('search:agent-improvement');
-  assert.equal(first.workUnit.completed, false);
-  assert.equal(second.workUnit.completed, false);
+  assert.equal(first.workUnit.completed, true,
+    'a budget-held search is skipped for this heartbeat rather than blocking later work');
+  assert.equal(second.workUnit.completed, true,
+    'each supplementary search is deferred independently without a network request');
+  assert.equal(first.workUnit.deferredDiscoveryScanId, scanId);
+  assert.equal(second.workUnit.deferredDiscoveryScanId, scanId);
   assert.equal(readerCalls, 0, 'held supplementary searches must not reach transport');
   let plan = await repository.getResearchRecord('discussion-source-plan:' + scanId);
   assert.equal(plan.allowSearches, false);
