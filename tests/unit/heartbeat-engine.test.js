@@ -1759,6 +1759,41 @@ test('saves the action intent before attempting a resource reservation', async (
   assert.equal(reserved.size, 1);
 });
 
+test('an unavailable durable post count blocks posts but does not block when readback becomes available', async () => {
+  const now = '2026-12-07T09:00:00.000Z';
+  const h = createHarness({ now, visibleIds: ['post-count-recovered'] });
+  const post = job('post-count-recovered', 'post', 1, now, now);
+  h.heartbeatState.postCountReadbackStatusByUtcDate = { '2026-12-07': 'unavailable' };
+
+  const blocked = await engine.runHeartbeat({
+    runId: 'post-count-unavailable',
+    logicalHeartbeatId: 'post-count-unavailable-hb',
+    leaseMs: 60_000,
+    jobs: [post],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0
+  }, h.ports);
+  assert.equal(blocked.status, 'idle');
+  assert.equal(h.platform.writes.length, 0);
+  assert.equal((await h.storage.getJob(post.id)).state, 'queued');
+  assert.equal(h.heartbeatState.postCountByUtcDate?.['2026-12-07'], undefined);
+
+  h.clock.set('2026-12-07T09:45:00.000Z');
+  h.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-07'] = 'available';
+  h.heartbeatState.postCountByUtcDate = { '2026-12-07': 2 };
+  const resumed = await engine.runHeartbeat({
+    runId: 'post-count-available',
+    logicalHeartbeatId: 'post-count-available-hb',
+    leaseMs: 60_000,
+    jobs: [await h.storage.getJob(post.id)],
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 2
+  }, h.ports);
+  assert.equal(resumed.job.state, 'completed');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-07'], 3);
+});
+
 test('post heartbeat automatically publishes its saved, self-checked draft without owner approval', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
