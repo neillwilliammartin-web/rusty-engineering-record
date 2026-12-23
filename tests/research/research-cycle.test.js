@@ -4230,3 +4230,180 @@ test('joined-conversation read errors are safely deferred and expose only a boun
   assert.equal(saved.lastCommentCount, conversation.lastCommentCount);
   assert.deepEqual(saved.lastCommentIds, conversation.lastCommentIds);
 });
+
+
+test('a deferred final optional-lane submolt read stays resumable and retries on the next heartbeat', async t => {
+  const { repository } = await temporaryRepository(t, 'profile-b-final-submolt-deferred-retry.json');
+  const { planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const planAt = '2026-12-23T21:45:00.000Z';
+  const scanId = 'scan-' + Date.parse(planAt) + '-b';
+  const sourcePlan = planDiscussionDiscoverySources({ now: planAt, workProfile: 'b', hasSearch: true });
+  const finalSubmolt = [...sourcePlan].reverse().find(item => item.type === 'submolt');
+  assert.ok(finalSubmolt);
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: planAt,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: sourcePlan
+  });
+
+  let discoveryUsed = 7;
+  let optionalUsed = 0;
+  let scopeId = 'profile-b-first-heartbeat';
+  const calls = [];
+  const budgetSnapshot = () => ({
+    version: 1,
+    scopeId,
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': {
+        name: 'research-discovery', limit: 7, used: discoveryUsed,
+        remaining: 7 - discoveryUsed
+      },
+      'research-optional': {
+        name: 'research-optional', limit: 1, used: optionalUsed,
+        remaining: 1 - optionalUsed
+      }
+    }
+  });
+  const sources = {
+    getDiscussionDiscoveryBudgetSnapshot: () => ({
+      name: 'research-discovery', limit: 7, used: discoveryUsed,
+      remaining: 7 - discoveryUsed
+    }),
+    async readDiscussionDiscoverySourceWorkUnit(input) {
+      calls.push(input);
+      assert.equal(input.source.sourceId, finalSubmolt.sourceId);
+      assert.equal(input.allowBudgetFallback, true);
+      if (calls.length === 1) {
+        optionalUsed = 1;
+        return {
+          sourceId: input.source.sourceId,
+          status: 'deferred',
+          posts: [],
+          diagnostic: {
+            source: input.source.sourceId,
+            status: 'deferred',
+            errorCode: 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+            fallbackAttempted: true,
+            fallbackReason: 'primary-discovery-budget-exhausted',
+            fallbackLane: 'research-optional'
+          }
+        };
+      }
+      discoveryUsed = 1;
+      return {
+        sourceId: input.source.sourceId,
+        status: 'available',
+        posts: [],
+        diagnostic: { source: input.source.sourceId, status: 'available', itemCount: 0 }
+      };
+    }
+  };
+  const run = (now, heartbeatId) => runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources,
+    repository,
+    workProfile: 'b',
+    heartbeatId,
+    getSubrequestBudgetSnapshot: budgetSnapshot,
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + finalSubmolt.sourceId }
+  });
+
+  const first = await run('2026-12-23T22:15:00.000Z', 'heartbeat-profile-b-first');
+  assert.equal(first.workUnit.completed, false);
+  let saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + finalSubmolt.sourceId);
+  assert.equal(saved.status, 'deferred');
+  assert.equal(saved.reservedRequestLane, 'research-optional');
+
+  discoveryUsed = 0;
+  optionalUsed = 0;
+  scopeId = 'profile-b-next-heartbeat';
+  const second = await run('2026-12-23T22:45:00.000Z', 'heartbeat-profile-b-next');
+  saved = await repository.getResearchRecord('discussion-source:' + scanId + ':' + finalSubmolt.sourceId);
+
+  assert.equal(calls.length, 2);
+  assert.equal(second.workUnit.completed, true);
+  assert.equal(saved.status, 'available');
+  assert.equal(saved.reservedRequestLane, 'research-discovery');
+  assert.equal(saved.requestHeartbeatId, 'heartbeat-profile-b-next');
+});
+
+test('an uncertain optional-lane reservation charges only that lane and is never reread', async t => {
+  const { repository } = await temporaryRepository(t, 'profile-b-optional-reservation-replay.json');
+  const { planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-23T21:45:00.000Z';
+  const scanId = 'scan-' + Date.parse(now) + '-b';
+  const heartbeatId = 'heartbeat-profile-b-optional-reserved';
+  const sourcePlan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const finalSubmolt = [...sourcePlan].reverse().find(item => item.type === 'submolt');
+  assert.ok(finalSubmolt);
+  await repository.saveResearchRecord({
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    createdAt: now,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    sources: sourcePlan
+  });
+  const checkpointId = 'discussion-source:' + scanId + ':' + finalSubmolt.sourceId;
+  const snapshot = {
+    version: 1,
+    scopeId: heartbeatId,
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+    }
+  };
+  await repository.saveResearchRecord({
+    id: checkpointId,
+    kind: 'discussion-discovery-source',
+    lane: 'owner_other',
+    subjectId: finalSubmolt.sourceId,
+    createdAt: now,
+    heartbeatId: scanId,
+    requestHeartbeatId: heartbeatId,
+    workProfile: 'b',
+    sourceId: finalSubmolt.sourceId,
+    type: 'submolt',
+    status: 'reserved',
+    reservedRequestLane: 'research-optional',
+    subrequestBudgetSnapshot: snapshot,
+    posts: []
+  });
+  let reads = 0;
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      getDiscussionDiscoveryBudgetSnapshot: () => snapshot.lanes['research-discovery'],
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('an uncertain reserved read must not be repeated');
+      }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId,
+    getSubrequestBudgetSnapshot: () => snapshot,
+    workUnit: { kind: 'discussion-source', recordId: scanId + ':' + finalSubmolt.sourceId }
+  });
+  const saved = await repository.getResearchRecord(checkpointId);
+
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(saved.status, 'unavailable');
+  assert.equal(saved.diagnostic.errorCode, 'source-read-outcome-uncertain');
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+});
