@@ -2455,6 +2455,8 @@ test('daily original-post count reconciles only durable post submissions for the
   assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-24'], 'available');
   assert.equal(state.postCountByUtcDate['2026-12-22'], undefined);
   assert.equal(repeatedState.postCountByUtcDate['2026-12-23'], 3);
+  assert.equal(repeatedState.postCountByUtcDate['2026-12-24'], 1);
+  assert.equal(repeatedState.postCountReadbackStatusByUtcDate['2026-12-24'], 'available');
   assert.equal(countQueries, 1, 'one authoritative count read is reused within the same natural heartbeat slot');
 });
 
