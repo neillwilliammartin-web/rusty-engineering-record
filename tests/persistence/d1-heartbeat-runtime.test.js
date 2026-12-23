@@ -673,22 +673,22 @@ test('stale recovery reconciles the expired run before older queued readback-onl
   assert.equal(platform.writes.length, 0);
 });
 
-test('stale recovery ignores historical reservations on held jobs but waits for current-run reservations', async () => {
+test('stale recovery excludes historical held reservations but preserves unresolved current-run reservations', async () => {
   const clock = createFakeClock('2026-12-07T17:00:00.000Z');
-  const platform = createFakePlatform();
+  const basePlatform = createFakePlatform();
   const readbacks = [];
-  const communityActions = {
-    async readback(intent) {
-      readbacks.push(intent.id);
-      return { available: false, authoritative: false, visible: false };
-    },
-    async submit() {
-      throw new Error('stale recovery must never resubmit an interrupted action');
+  const platform = {
+    ...basePlatform,
+    async readPublic(actionId, intent) {
+      readbacks.push(actionId);
+      return basePlatform.readPublic(actionId, intent);
     }
   };
+  const db = createD1();
   const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform, communityActions
+    db, limits: limits(), clock, platform
   });
+  const communityBudget = createD1CommunityActionBudgetRepository(db);
 
   const older = createJob({
     id: 'older-held-reservation-job',
@@ -711,13 +711,13 @@ test('stale recovery ignores historical reservations on held jobs but waits for 
   await runtime.repository.markUsageUncertain(olderUsage.reservation.id);
   const olderCommunityKey = older.idempotencyKey + ':community:' +
     clock.now().slice(0, 10) + ':older-attempt';
-  const olderCommunity = await runtime.repository.reserveCommunityAction({
+  const olderCommunity = await communityBudget.reserveCommunityAction({
     idempotencyKey: olderCommunityKey,
     actionType: 'thread-participation',
     now: clock.now()
   });
   assert.equal(olderCommunity.ok, true);
-  await runtime.repository.markCommunityActionUncertain(olderCommunityKey, clock.now());
+  await communityBudget.markCommunityActionUncertain(olderCommunityKey, clock.now());
 
   clock.advanceBy(1000);
   await runtime.repository.acquireHeartbeatLease('expired-current-run', clock.now(), 60000);
@@ -728,7 +728,7 @@ test('stale recovery ignores historical reservations on held jobs but waits for 
     reason: 'current-run thread reply awaiting public result',
     kind: 'thread-participation',
     sourceId: 'current-run-thread',
-    payload: { threadId: 'current-run-thread', commentText: 'A current-run reply awaiting readback.' },
+    payload: { threadId: 'current-run-thread', commentText: 'A current-run reply awaiting public readback.' },
     createdAt: clock.now(), scheduledAt: clock.now(), state: 'running'
   });
   await runtime.repository.saveJob(current);
@@ -741,41 +741,85 @@ test('stale recovery ignores historical reservations on held jobs but waits for 
   assert.equal(currentUsage.ok, true);
   const currentCommunityKey = current.idempotencyKey + ':community:' +
     clock.now().slice(0, 10) + ':first-attempt';
-  const currentCommunity = await runtime.repository.reserveCommunityAction({
+  const currentCommunity = await communityBudget.reserveCommunityAction({
     idempotencyKey: currentCommunityKey,
     actionType: 'thread-participation',
     now: clock.now()
   });
   assert.equal(currentCommunity.ok, true);
+
+  // This independent reservation has no public-action intent for recovery to
+  // settle. It must remain a blocker until an explicit accounting resolution.
+  const pendingOwner = createJob({
+    id: 'current-run-pending-reservation-job',
+    idempotencyKey: 'current-run-pending-reservation-key',
+    priority: 3,
+    reason: 'current-run resource reservation remains pending',
+    kind: 'thread-participation',
+    sourceId: 'current-run-pending-reservation',
+    payload: { threadId: 'current-run-pending-reservation', commentText: 'No public action intent exists for this reservation.' },
+    createdAt: clock.now(), scheduledAt: clock.now(), state: 'held'
+  });
+  await runtime.repository.saveJob(pendingOwner);
+  const pendingUsage = await runtime.repository.reserveUsage('aiNeurons', 1, pendingOwner.id, clock.now());
+  assert.equal(pendingUsage.ok, true);
+  const pendingCommunityKey = pendingOwner.idempotencyKey + ':community:' +
+    clock.now().slice(0, 10) + ':pending-attempt';
+  const pendingCommunity = await communityBudget.reserveCommunityAction({
+    idempotencyKey: pendingCommunityKey,
+    actionType: 'thread-participation',
+    now: clock.now()
+  });
+  assert.equal(pendingCommunity.ok, true);
+
   clock.advanceBy(120000);
 
-  const blockedRelease = await runtime.repository.releaseStaleLeaseAfterInspection(
-    'expired-current-run', clock.now()
-  );
-  assert.equal(blockedRelease.released, false, JSON.stringify(blockedRelease));
-  assert.equal(blockedRelease.reason, 'stale-run-has-unresolved-work');
-  assert.deepEqual(readbacks, [], 'lease inspection must not perform a public readback');
-  assert.equal(blockedRelease.inspection.pendingReservations.some(item =>
-    item.id === olderUsage.reservation.id), false);
-  assert.equal(blockedRelease.inspection.pendingReservations.some(item =>
-    item.id === currentUsage.reservation.id), true);
-  assert.equal(blockedRelease.inspection.pendingCommunityReservations.some(item =>
-    item.idempotency_key === olderCommunityKey), false);
-  assert.equal(blockedRelease.inspection.pendingCommunityReservations.some(item =>
+  const beforeRecovery = await runtime.inspectRecovery(clock.now());
+  assert.equal(beforeRecovery.action, 'inspect-stale-run');
+  assert.equal(beforeRecovery.staleRun.pendingReservations.some(item => item.id === olderUsage.reservation.id), false,
+    'historical held-owner usage reservations are outside the expired run');
+  assert.equal(beforeRecovery.staleRun.pendingReservations.some(item => item.id === currentUsage.reservation.id), true);
+  assert.equal(beforeRecovery.staleRun.pendingReservations.some(item => item.id === pendingUsage.reservation.id), true);
+  assert.equal(beforeRecovery.staleRun.pendingCommunityReservations.some(item =>
+    item.idempotency_key === olderCommunityKey), false,
+  'historical held-owner community reservations are outside the expired run');
+  assert.equal(beforeRecovery.staleRun.pendingCommunityReservations.some(item =>
     item.idempotency_key === currentCommunityKey), true);
+  assert.equal(beforeRecovery.staleRun.pendingCommunityReservations.some(item =>
+    item.idempotency_key === pendingCommunityKey), true);
 
-  const recovered = await runtime.recoverStaleRun(clock.now());
-  assert.equal(recovered.released, true, JSON.stringify(recovered));
+  const first = await runtime.recoverStaleRun(clock.now());
+  assert.equal(first.released, false, JSON.stringify(first));
+  assert.equal(first.reason, 'stale-run-has-unresolved-work');
   assert.deepEqual(readbacks, [current.id],
-    'only the expired run action is reconciled, with one GET and no blind resubmit');
+    'the expired run action is reconciled once; historical held work is not read');
+  assert.equal(first.inspection.pendingReservations.some(item => item.id === olderUsage.reservation.id), false);
+  assert.equal(first.inspection.pendingReservations.some(item => item.id === currentUsage.reservation.id), false,
+    'the action-linked usage reservation is settled conservatively from its estimate');
+  assert.equal(first.inspection.pendingReservations.some(item => item.id === pendingUsage.reservation.id), true,
+    'an independent unresolved current-run usage reservation keeps the lease held');
+  assert.equal(first.inspection.pendingCommunityReservations.some(item =>
+    item.idempotency_key === olderCommunityKey), false);
+  assert.equal(first.inspection.pendingCommunityReservations.some(item =>
+    item.idempotency_key === currentCommunityKey), true);
+  assert.equal(first.inspection.pendingCommunityReservations.some(item =>
+    item.idempotency_key === pendingCommunityKey), true);
   assert.equal((await runtime.repository.getJob(older.id)).state, 'held');
-  assert.equal((await runtime.repository.getCommunityActionReservation(olderCommunityKey)).status, 'uncertain');
+  assert.equal((await communityBudget.getCommunityActionReservation(olderCommunityKey)).status, 'uncertain');
   assert.equal((await runtime.repository.getJob(current.id)).state, 'held');
-  assert.equal((await runtime.repository.getCommunityActionReservation(currentCommunityKey)).status, 'uncertain');
-  assert.equal((await runtime.repository.getPendingUsageReservationForJob(current.id, 'aiNeurons')).status, 'not-found',
-    'the current-run usage reservation is settled as part of GET-only reconciliation');
-  assert.equal((await runtime.repository.getPendingUsageReservationForJob(older.id, 'aiNeurons')).status, 'found',
-    'the historical usage reservation remains untouched');
+  assert.equal((await communityBudget.getCommunityActionReservation(currentCommunityKey)).status, 'uncertain');
+  assert.equal((await runtime.repository.getJob(pendingOwner.id)).state, 'held');
+  assert.equal((await runtime.repository.getHeartbeatState()).activeRun.runId, 'expired-current-run');
+  assert.equal(platform.writes.length, 0);
+
+  await runtime.repository.settleUsage(pendingUsage.reservation.id, 1, { usageSource: 'measured' });
+  await communityBudget.releaseCommunityAction(pendingCommunityKey, {
+    now: clock.now(), verifiedNotVisible: true
+  });
+  const second = await runtime.recoverStaleRun(clock.now());
+  assert.equal(second.released, true, JSON.stringify(second));
+  assert.deepEqual(readbacks, [current.id],
+    'settled reservations allow release without repeating public readback');
   assert.equal((await runtime.repository.getHeartbeatState()).activeRun, null);
   assert.equal(platform.writes.length, 0);
 });
