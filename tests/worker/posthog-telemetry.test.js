@@ -380,3 +380,37 @@ test('Workflow failure summary records only allow-listed source code and a safe 
   assert.doesNotMatch(serialized, /private|file:\/\/|heartbeat\.js/u);
   assert.ok(serialized.length < 16_384);
 });
+
+
+test('notification draft counters aggregate across steps while pending work uses the latest snapshot', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-23T04:45:00.000Z'),
+    result: {
+      heartbeatId: 'rusty-online-20261223044500000',
+      heartbeatStatus: 'completed-with-holds',
+      operationMode: 'online',
+      steps: [
+        {
+          notificationSync: { draftAttempts: 1, draftAccepted: 0, draftFailures: 1, pendingWorkCount: 8 },
+          research: { initialCommentsDraftFailures: 3, initialCommentsFirstPassFailures: 3, initialCommentsFirstPassAccepted: 0, initialCommentsRepairedAccepted: 0 }
+        },
+        {
+          notificationSync: { draftAttempts: 0, draftAccepted: 0, draftFailures: 0, pendingWorkCount: 2, notificationPageCursorAdvanced: false },
+          research: { initialCommentsDraftFailures: 0, initialCommentsFirstPassFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsRepairedAccepted: 0 }
+        }
+      ]
+    }
+  });
+  assert.equal(event.properties.notification_draft_attempts, 1);
+  assert.equal(event.properties.notification_draft_accepted, 0);
+  assert.equal(event.properties.notification_draft_failures, 1);
+  assert.equal(event.properties.notification_pending_work, 2);
+  assert.equal(event.properties.notification_cursor_advanced, false);
+  assert.equal(event.properties.report_counts, null);
+  assert.equal(event.properties.research_initial_comment_draft_failures, 3);
+  assert.equal(event.properties.research_initial_comment_first_pass_failures, 3);
+  assert.equal(event.properties.research_initial_comment_repaired_accepted, 0);
+  const serialized = JSON.stringify(event);
+  assert.doesNotMatch(serialized, /PRIVATE|prompt|commentText|notificationSync/u);
+  assert.ok(serialized.length < 16_384);
+});
