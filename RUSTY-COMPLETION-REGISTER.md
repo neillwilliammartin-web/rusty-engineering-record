@@ -1,26 +1,17 @@
-## 23 December 2026, 21:44 UTC — v356 live; PR #1112 release awaiting safe gap
+## 23 December 2026, 22:06 UTC — v358 live; PR #1119 release waiting at safe-gap gate
 
-**Live production:** Worker `rusty-moltbook-live` v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**, source `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110). Controlled release #51442661046 completed SUCCESS at 21:32:38Z: 36 deployment steps SUCCESS, failure-recording step SKIPPED, offline CPU profile SUCCESS. Cron remains `15,45 * * * *`.
+- Production Worker `rusty-moltbook-live` remains **v358**, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, **100% traffic**, exact source `da5f0888265e606e213a19c8568d8d0cbc653cfb`.
+- PR #1119 merged to `rusty-production-release-20261211` at `22:04:53Z`, exact merge SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`. It permits only the final Profile B submolt read to use the existing optional request after proof of a local discovery-budget hold (`notSent=true`, exact 7/7 discovery lane, exact unused 1/1 optional lane). No lane limit or global 50-request ceiling changed.
+- PR #1116 closed unmerged at 22:04:22Z after full offline test failure on a mismatched `core-reads` Workflow budget snapshot.
+- Controlled release [#51449039433](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51449039433) started 22:04:55Z. Exact merged-SHA Source CI, first-pass writing and offline CPU profile passed. Release steps 1–21 passed; step 22 safe-gap wait remains active.
+- v359 candidate version `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded at `22:06:36.227210Z`, **not deployed**. Cloudflare still confirms v358 at 100%. Expected safe gap is around 22:25 UTC.
+- Next natural heartbeat: 22:15 Profile A on v358; review at 22:30 UTC.
+- PR #1121 is the only open runtime PR: diagnostics-only, exact head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b`, based on old SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`, not mergeable after #1119 advanced the base. All five exact-head checks passed by 22:06:27Z. Rebase/reapply after the current release completes; rerun exact-head gates. Do not merge stale base.
+- Keep £0 / Cloudflare Free / Gemma 4 26B / public-only / existing caps; no production D1 write/migration, Cron/secret/model/quota changes, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause, paid service or automatic rollback.
 
-**Next fix:** PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb` at 21:38:18Z. It merges same-heartbeat public-action counters/timestamps from durable Workflow state into fresh D1 state while preserving the authoritative lease. Exact merged-SHA Source CI #51444143559 and first-pass #51444143570 passed; exact PR-head Source CI #51443899749, CPU profile #51443899735, fast feedback #51443899769 and first-pass #51443899715 all passed.
+**Timestamped events:** #1116 closed 22:04:22Z; #1119 merged 22:04:53Z; release started 22:04:55Z; v359 uploaded 22:06:36.227210Z.
 
-Controlled release [#51444143561](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51444143561) is **IN PROGRESS**, not released. At `2026-12-23T21:44:47Z`, 21 deployment steps had succeeded and step 22 was waiting for a safe gap. Cloudflare v357 `c9867ede-6834-43d6-a0f9-f3a202431872` was uploaded at `21:40:00.017184Z` as legacy-safe staging; **not deployed**. Deployment-list read-back still shows v356 at 100%. Workflow-enabled candidate not yet uploaded. No PR #1112 traffic change has occurred.
-
-The release gate requires at least 10 minutes after the previous natural Cron and 10 minutes before the next. After the 21:45 heartbeat, the first possible staging window is 21:55. The Workflow-enabled promotion has a second safe-gap check; if the 21:55–22:05 window is missed, the workflow waits for a later window. Do not force or manually advance it.
-
-### Natural 21:15 Profile A evidence — counter defect proven
-- Heartbeat `rusty-online-20261223211500000`, Worker v354, started `21:15:48.469Z`, report saved `21:16:46.655Z`; **completed-with-holds**, 24 Workflow steps, Workflow status incomplete. Cloudflare recorded outcome `ok`, 360ms CPU and 70,990ms wall time.
-- Scheduled post accepted at `21:16:50.276Z`; actual model **Gemma 4 26B**, editorial review gold (five dimensions 2/2). Challenge required; solver quarantined `force-direction-ambiguous`, zero answer attempts and no answer submitted.
-- Post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` was visible-unverified via individual-post readback. Direct rendered page had no green Verified badge; profile Posts list did not include it. This is **not** a verified public success. Job is deferred for readback-only recovery; do not duplicate or replay the challenge.
-- D1 heartbeat state omitted the 21:15 post counter and retained stale last-public-write/post-attempt timestamps despite one durable public write. PR #1112 addresses this exact defect; it does not retroactively rewrite the 21:15 record.
-- Job reason says `public-comment-visible-verification-pending` although the job kind is `post`; investigate this wording after the current release.
-- Two essential live Firecrawl scrapes (profile and exact post) cost 1 credit each. Balance before those scrapes was 347/1000.
-
-**Next actions:** allow the natural 21:45 Profile B heartbeat to run on v356; review at 22:00 UTC. Let release #51444143561 progress only when safe-gap checks pass. Verify any staged promotion and final Workflow-enabled candidate, exact bundle hash, bindings, 100% traffic and unchanged Cron before calling it RELEASED. Operational acceptance remains separate and requires a natural heartbeat and green Verified badge per public item.
-
-**Hard limits:** £0 / Cloudflare Free / Gemma 4 26B / public-only; no manual heartbeat, challenge replay, duplicate public action, production D1 write/migration, Cron/secret change, Worker restart/pause, paid service, quota bypass or automatic rollback. Repair forward.
-
-**Recorded at:** `2026-12-23T21:44:47Z`. Older sections remain historical.
+---
 
 ---
 

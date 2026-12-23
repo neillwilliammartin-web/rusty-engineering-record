@@ -1,15 +1,26 @@
-# Branch and PR status — 23 December 2026, 21:44 UTC
+## 23 December 2026, 22:06 UTC — PR #1119 merged; v359 uploaded, safe-gap wait active
 
-## Current verified position
-- Production source branch `rusty-production-release-20261211`: head `da5f0888265e606e213a19c8568d8d0cbc653cfb`; PR #1112 merged.
-- Live Worker v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, 100% traffic; source `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110). Release #51442661046 SUCCESS; 36 deployment steps SUCCESS, failure-recording step SKIPPED, CPU profile SUCCESS. Cron unchanged.
-- PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb`; merged-SHA Source CI #51444143559 and first-pass #51444143570 SUCCESS; PR-head Source CI #51443899749, CPU profile #51443899735, fast feedback #51443899769, first-pass #51443899715 SUCCESS.
-- Controlled release #51444143561 IN PROGRESS; 21 deployment steps SUCCESS; step 22 safe-gap wait. v357 `c9867ede-6834-43d6-a0f9-f3a202431872` uploaded but NOT deployed. Cloudflare still confirms v356 at 100%.
-- Open PR list empty at `2026-12-23T21:44:47Z`; no open code/docs PR or competing candidate. One merged runtime candidate is in the single controlled release workflow.
-- Next natural heartbeat 21:45 Profile B; review 22:00. First possible staging window 21:55; second promotion has its own gate.
-- 21:15 counter discrepancy and visible-unverified post are documented in current handover. PR #1112 repairs counters only; solver/challenge behaviour unchanged.
+**Production remains v358 at 100%. PR #1119 is merged; its controlled release is IN PROGRESS.**
 
-**Recorded at:** `2026-12-23T21:44:47Z`. Earlier entries below are historical.
+- PR #1119 merged to `rusty-production-release-20261211` at `2026-12-23T22:04:53Z`, merge/source SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`. It permits only the final Profile B submolt source to use the existing one-request optional lane when the seven-request discovery lane is locally exhausted and the primary request is proven `notSent=true`; it also requires exact budget name/limit/usage and an unused optional reserve. No lane limits or the 50-request ceiling changed.
+- Exact PR-head gates all passed on `d97644b8c35567b1d73500c9d8c1426194ecc898`: Source CI #51448600244, offline verification #51448600188, first-pass writing #51448600324, fast feedback #51448600186 and offline CPU profile #51448601069.
+- PR #1116 closed unmerged at `22:04:22Z`; its full offline suite failed at the durable Workflow test with `request-budget snapshot lane is invalid or incompatible: core-reads`. It is superseded by #1119; no lane reallocation was deployed.
+- Controlled release [#51449039433](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51449039433) started `22:04:55Z`. Offline CPU profile passed by `22:05:31Z`; exact merged-SHA Source CI #51449039436 passed at `22:06:09Z`; first-pass writing #51449039370 passed at `22:05:11Z`.
+- Release steps 1–21 passed, including exact artifact/proof, production configuration dry-runs, no D1 modification, Free reserve checks, unchanged Cron and upload of the exact candidate. Step 22 is waiting for the next safe gap.
+- Candidate Worker v359 version `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` was uploaded at `2026-12-23T22:06:36.227210Z`, **not deployed**. Cloudflare read-back at that checkpoint still showed v358 `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic. Do not call v359 live.
+- Next natural heartbeat: **22:15 Profile A**, expected to run on v358; review at **22:30 UTC**. The release safe-gap window is expected around **22:25 UTC**. Do not force it.
+
+### Next candidate — PR #1121 diagnostics
+- PR #1121 is the only open runtime PR. Exact head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b`; base `da5f0888265e606e213a19c8568d8d0cbc653cfb`, now behind merged #1119 and not mergeable.
+- Its six-file diagnostics-only patch records bounded retry counts, host-fallback flags, allow-listed request host and per-source budget-unit deltas; successful response metadata is non-enumerable. It adds no requests and changes no retry/fallback policy.
+- All five exact-head gates were SUCCESS by the `22:06:27Z` audit: Source CI, offline verification, first-pass writing, fast feedback and CPU profile.
+- Rebase/reapply only after #1119 release completes, onto the exact new production SHA; then rerun all exact-head gates. Do not merge the stale base or overlap promotions.
+
+**Hard constraints:** £0 / Cloudflare Free / Gemma 4 26B / public-only; existing limits; no production D1 write/migration, Cron/secret/model/quota change, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause, paid service or automatic rollback.
+
+**Event times:** #1116 closed `22:04:22Z`; #1119 merged `22:04:53Z`; release started `22:04:55Z`; v359 uploaded `22:06:36.227210Z`. Exact documentation record time is in the commit metadata.
+
+---
 
 ---
 
