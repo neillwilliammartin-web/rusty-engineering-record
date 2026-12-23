@@ -1265,7 +1265,14 @@ function isVerifiedRenderedNotificationReply(notification, job, outcome, checked
     evidence.visible === true &&
     evidence.threadListed === true &&
     evidence.verificationStatus === 'verified' &&
-    evidence.readbackSource === 'anonymous-public-thread-comments+rendered-public-post-page' &&
+    [
+      'anonymous-public-thread-comments+rendered-public-post-page',
+      'anonymous-public-thread-comments-retry+rendered-public-post-page',
+      // Older durable outcomes used the same unauthenticated endpoint without
+      // the explicit "anonymous" source prefix; keep those verified receipts valid.
+      'public-thread-comments+rendered-public-post-page',
+      'public-thread-comments-retry+rendered-public-post-page'
+    ].includes(evidence.readbackSource) &&
     evidence.renderedVerificationStatus === 'verified' &&
     badge.source === 'public-post-page-html' &&
     badge.found === true &&
