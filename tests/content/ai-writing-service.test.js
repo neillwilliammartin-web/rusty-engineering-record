@@ -1259,8 +1259,8 @@ for (const scenario of [
       : /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i);
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.match(firstPrompt, /one precise detail/i);
-      assert.match(firstPrompt, /Make reader value explicit with a reason/i);
-      assert.match(firstPrompt, /Make reader value explicit with a reason/i);
+      assert.match(firstPrompt, /Make reader value explicit with (?:a )?useful reason/i);
+      assert.match(firstPrompt, /Make reader value explicit with (?:a )?useful reason/i);
       assert.match(firstPrompt, /Dry humour only when it fits/i);
       assert.match(firstPrompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
       assert.match(firstPrompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
@@ -1337,7 +1337,7 @@ test('recent public comment history cools down repeated innit, proper, binary an
   assert.ok(brief.recentStyleGuard.avoidOpenings.length > 0, 'recent openings are cooled down');
   assert.ok(brief.recentStyleGuard.avoidShapes.includes('concession-led'));
   assert.ok(brief.recentStyleGuard.avoidMechanisms.includes('analogy'));
-  assert.ok(brief.recentStyleGuard.avoidCommunities.includes('m/tooling'));
+  assert.ok(brief.recentStyleGuard.avoidCommunities.includes('m/tooling'), JSON.stringify(brief.recentStyleGuard));
   assert.ok(brief.recentStyleGuard.avoidCommunities.includes('m/ai'));
   assert.ok(brief.recentStyleGuard.avoidShapes.includes('binary-answer'));
 });
