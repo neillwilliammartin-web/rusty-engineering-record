@@ -771,7 +771,7 @@ test('saved public outcomes are trusted only with exact rendered green badge evi
       idempotencyKey,
       transportOutcome: 'accepted',
       publicReadback: 'visible',
-      publicReadbackEvidence: scenario.evidence,
+      publicReadbackEvidence: { ...scenario.evidence, remoteId: scenario.remoteId },
       submissionEvidence: {
         status: 201, remoteId: scenario.remoteId, submittedAt: now,
         verificationRequired: true, verificationStatus: 'verified', verified: true
