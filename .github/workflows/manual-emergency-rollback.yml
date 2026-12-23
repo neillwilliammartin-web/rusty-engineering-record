@@ -33,6 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: production-emergency-rollback
     steps:
+      - name: Check out the exact repository configuration
+        uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
