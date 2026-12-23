@@ -260,7 +260,9 @@ async function runResearchWorkflowWork({
     env,
     now: payload.scheduledAt,
     runtimeFactory,
-    pageLimit: 10,
+    // Keep Profile B's inbox slice resumable so notifications cannot consume
+    // the durable steps reserved for discovery and fresh-thread reads.
+    pageLimit: payload.workProfile === 'b' ? 5 : 10,
     deferCursorCommit: true
   });
 
@@ -305,7 +307,8 @@ async function runResearchWorkflowWork({
       now: payload.scheduledAt,
       homeActivityRows: [],
       currentPagePostIds: notificationOutcome.pagePostIds ?? [],
-      limit: payload.workProfile === 'b' ? 2 : 3,
+      limit: payload.workProfile === 'b' ? 1 : 3,
+      maxCommentWorkUnits: payload.workProfile === 'b' ? 3 : 12,
       runtimeFactory
     });
     workflowEnvelope = postQueueOutcome.envelope;

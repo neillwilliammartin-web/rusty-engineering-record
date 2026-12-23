@@ -86,6 +86,8 @@ function durableStepStore() {
 
 function runtimeFactoryCalls() {
   const calls = [];
+  calls.inboxLimits = [];
+  calls.postQueueLimits = [];
   const repository = {
     ...createHeartbeatReportRepository(),
     async getNextJoinedConversationWorkUnit() { return null; },
@@ -108,7 +110,8 @@ function runtimeFactoryCalls() {
         storage: {},
         notifications: {
           async getInboxPageCursorWorkUnit() { return null; },
-          async readInboxPageWorkUnit() {
+          async readInboxPageWorkUnit({ limit }) {
+            calls.inboxLimits.push(limit);
             const lane = currentSnapshot.lanes.notifications;
             currentSnapshot = {
               ...currentSnapshot,
@@ -129,7 +132,8 @@ function runtimeFactoryCalls() {
           async commitInboxPageWorkUnit() {
             return { status: 'committed', pageCursorHasMore: false };
           },
-          async selectPostQueueWorkUnit() {
+          async selectPostQueueWorkUnit({ limit }) {
+            calls.postQueueLimits.push(limit);
             return {
               status: 'available',
               posts: [],
@@ -477,6 +481,8 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
     'the durable step counter must include initialization as well as every later step');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);
   assert.deepEqual(runtime.calls[0], { workProfile: 'b', budgetScopeId: heartbeatId });
+  assert.deepEqual(runtime.calls.inboxLimits, [5], 'Profile B reads a bounded resumable inbox slice');
+  assert.deepEqual(runtime.calls.postQueueLimits, [1], 'Profile B inspects one post before protected discovery');
   assert.equal(step.calls[0].name, 'rusty-research:' + heartbeatId + ':initialize');
   assert.ok(step.calls[1].name.includes(':notification-page:'));
   assert.ok(step.calls[2].name.includes(':notification-page:'));

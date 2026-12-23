@@ -676,8 +676,12 @@ export async function runNotificationPostSelectionWorkflow({
   homeActivityRows = [],
   currentPagePostIds = [],
   limit = 9,
+  maxCommentWorkUnits = 12,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
+  if (!Number.isInteger(maxCommentWorkUnits) || maxCommentWorkUnits < 1 || maxCommentWorkUnits > 50) {
+    throw new RangeError('notification comment work-unit budget must be between 1 and 50');
+  }
   const selected = await runNotificationPostQueueSelectionStep({
     step, envelope, env, now, homeActivityRows, currentPagePostIds, limit, runtimeFactory
   });
@@ -694,6 +698,7 @@ export async function runNotificationPostSelectionWorkflow({
     });
   }
   let postsProcessed = 0;
+  let commentWorkUnitsProcessed = 0;
   let replyWorkPendingCount = selected.posts.reduce((sum, post) => {
     const count = post.pendingNotificationCount ?? post.pendingNotifications?.length ?? 0;
     return sum + (Number.isInteger(count) && count > 0 ? count : 0);
@@ -705,6 +710,19 @@ export async function runNotificationPostSelectionWorkflow({
     let pageCursor = post.pageCursor ?? null;
     let postComplete = false;
     while (!postComplete) {
+      if (commentWorkUnitsProcessed >= maxCommentWorkUnits) {
+        return Object.freeze({
+          status: 'more-pending',
+          reason: 'notification-comment-work-budget-exhausted',
+          envelope: current,
+          postsProcessed,
+          replyWorkPendingCount,
+          hasMore: true,
+          remainingCount: Math.max(1, selected.remainingCount),
+          nextScanCursor: selected.nextScanCursor,
+          commentWorkUnitsProcessed
+        });
+      }
       if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
         return Object.freeze({
           status: 'step-ceiling',
@@ -739,6 +757,7 @@ export async function runNotificationPostSelectionWorkflow({
           runtimeFactory
         });
         current = comment.envelope;
+        commentWorkUnitsProcessed += 1;
         const newlyNotifiedCommentId = comment.commentResult?.commentId;
         if (comment.status === 'processed' && typeof newlyNotifiedCommentId === 'string' &&
             newlyNotifiedCommentId.trim() && !knownNotifiedCommentIds.has(newlyNotifiedCommentId)) {
@@ -900,6 +919,7 @@ export async function runNotificationPostSelectionWorkflow({
     envelope: finalEnvelope,
     postsProcessed,
     replyWorkPendingCount,
+    commentWorkUnitsProcessed,
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
     nextScanCursor: selected.nextScanCursor

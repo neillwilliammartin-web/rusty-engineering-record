@@ -839,9 +839,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   // Recover one held slot per heartbeat so retries cannot crowd out today's
   // five scheduled originals or queue past the remaining daily allowance.
   // Technical failures get at most two bounded retries. An editorially rejected
-  // slot gets one fresh Gemma draft with its saved QA feedback and the new
-  // optional-comedy prompt. The normal 7/10 gate, daily cap and no-intent guard
-  // still apply; this recovers the slot, never a weak draft.
+  // slot gets up to two fresh Gemma recovery drafts across separate natural
+  // heartbeats, carrying saved QA feedback. The normal 7/10 gate, daily cap and
+  // no-intent guard still apply; this recovers a slot, never a weak draft.
   const recoverableReasons = new Set([
     'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
@@ -861,12 +861,10 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     const editorialRecovery = originalFailureReason === 'ai-post-writing-quality-rejected';
     const maxDraftAttempts = editorialRecovery
       ? EDITORIAL_SCORE_RULES.rewriteLimit + 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
-    const recoveryLimitReached = editorialRecovery ? recoveryAttempts >= 1
+    const recoveryLimitReached = editorialRecovery ? recoveryAttempts >= 2
       : recoveryAttempts >= 2 && !(originalFailureReason === 'ai-post-ai-response-output-limited' &&
         payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
         draftAttempts === 0 && technicalRetries <= 1);
-    const editorialRecoveryVersionCurrent = editorialRecovery &&
-      payload.postDraftRecoveryVersion === POST_DRAFT_RECOVERY_VERSION;
     const hasDraftArtifact = typeof payload.postDraftId === 'string' ||
       typeof payload.text === 'string' || typeof payload.content === 'string';
     const modelRevisionRecovery = originalFailureReason === 'ai-post-ai-response-output-limited' &&
@@ -879,7 +877,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
         hasDraftArtifact ||
         !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > maxDraftAttempts ||
         !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
-        !Number.isInteger(recoveryAttempts) || recoveryLimitReached || editorialRecoveryVersionCurrent ||
+        !Number.isInteger(recoveryAttempts) || recoveryLimitReached ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
