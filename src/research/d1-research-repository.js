@@ -428,9 +428,9 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
              THEN COALESCE(julianday(json_extract(payload_json, '$.firstDiscoveredAt')), 0)
              ELSE COALESCE(julianday(created_at), 0) END ASC,
            id COLLATE BINARY ASC
-         LIMIT 12`,
+         LIMIT ?`,
         'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
-        nowIso, nowIso, nowIso, completedKeysJson
+        nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
       );
       if (!candidateRows.length) return null;
       const lastSeen = new Map();
