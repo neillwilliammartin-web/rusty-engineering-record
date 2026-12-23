@@ -2372,7 +2372,8 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
     cursor: 'comments-page-2',
-    processedCommentIds: ['comment-home-3', 'comment-home-2']
+    processedCommentIds: ['comment-home-3', 'comment-home-2'],
+    readFailed: false
   });
 
   now = '2026-12-07T12:35:00.000Z';
@@ -2380,7 +2381,7 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(second.postsChecked, 1);
   assert.equal(second.commentsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
-  assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), { cursor: null, processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'], retry: false });
+  assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), { cursor: null, processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'], retry: false, readFailed: false });
   assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-07T13:05:00.000Z';
@@ -2434,7 +2435,7 @@ test('one-comment notification work units checkpoint each comment without advanc
   const first = await sync.sync();
   assert.equal(first.replyJobsCreated, 1);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
-    cursor: null, processedCommentIds: ['unit-comment-3'], retry: true
+    cursor: null, processedCommentIds: ['unit-comment-3'], retry: true, readFailed: false
   });
 
   now = '2026-12-07T12:35:00.000Z';
@@ -2443,7 +2444,8 @@ test('one-comment notification work units checkpoint each comment without advanc
   assert.equal(second.replyJobsCreated, 1);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
     cursor: 'unit-comments-page-2',
-    processedCommentIds: ['unit-comment-3', 'unit-comment-2']
+    processedCommentIds: ['unit-comment-3', 'unit-comment-2'],
+    readFailed: false
   });
 
   now = '2026-12-07T13:05:00.000Z';
@@ -2453,7 +2455,8 @@ test('one-comment notification work units checkpoint each comment without advanc
   assert.deepEqual(await repository.getNotificationCommentPageState('post-comment-units'), {
     cursor: null,
     processedCommentIds: ['unit-comment-3', 'unit-comment-2', 'unit-comment-1'],
-    retry: false
+    retry: false,
+    readFailed: false
   });
   assert.deepEqual(requests, [null, null, 'unit-comments-page-2']);
 });
