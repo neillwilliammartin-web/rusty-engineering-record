@@ -1763,6 +1763,7 @@ test('an unavailable durable post count blocks posts but does not block when rea
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-count-recovered'] });
   const post = job('post-count-recovered', 'post', 1, now, now);
+  await h.storage.saveJob(post);
   h.heartbeatState.postCountReadbackStatusByUtcDate = { '2026-12-07': 'unavailable' };
 
   const blocked = await engine.runHeartbeat({
