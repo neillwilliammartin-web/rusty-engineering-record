@@ -2036,6 +2036,7 @@ test('runtime automatically records each step in one logical heartbeat report ac
     renderedVerificationStatus: 'verified',
     renderedBadgeEvidence: {
       source: intent.kind === 'post' ? 'public-profile-posts-tab-html' : 'public-post-page-html',
+      ...(intent.kind === 'post' ? {} : { commentId: submission?.remoteId ?? _actionId }),
       found: true, verified: true
     },
     evidence: 'public-action-visible-with-rendered-green-verified-badge'
