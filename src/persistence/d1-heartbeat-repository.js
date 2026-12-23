@@ -425,12 +425,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         `WITH action_owners(record_id) AS (
            SELECT value FROM json_each(?)
            UNION
-           SELECT job.record_id FROM rusty_runtime_records AS job
-            JOIN rusty_runtime_records AS intent
-              ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
-            WHERE job.record_type='job' AND job.state IN ('queued','deferred')
-              AND intent.created_at>=?
-            ORDER BY intent.created_at ASC,intent.record_id ASC LIMIT 2000
+           SELECT record_id FROM (
+             SELECT job.record_id FROM rusty_runtime_records AS job
+             JOIN rusty_runtime_records AS intent
+               ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+             WHERE job.record_type='job' AND job.state IN ('queued','deferred')
+               AND intent.created_at>=?
+             ORDER BY intent.created_at ASC,intent.record_id ASC LIMIT 2000
+           )
            UNION
            SELECT value FROM json_each(?)
            UNION
