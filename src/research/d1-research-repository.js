@@ -428,19 +428,19 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
              THEN COALESCE(julianday(json_extract(payload_json, '$.firstDiscoveredAt')), 0)
              ELSE COALESCE(julianday(created_at), 0) END ASC,
            id COLLATE BINARY ASC
-         LIMIT 1`,
+         LIMIT 12`,
         'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
         nowIso, nowIso, nowIso, completedKeysJson
       );
       if (!candidateRows.length) return null;
       const lastSeen = new Map();
       recentCommunityHistory.forEach((community, index) => {
-        const key = community.trim().replace(/^m\\//iu, '').toLowerCase();
+        const key = community.trim().replace(/^m\//iu, '').toLowerCase();
         if (key && !lastSeen.has(key)) lastSeen.set(key, index);
       });
       const communityRank = row => {
         const community = typeof row.submolt === 'string'
-          ? row.submolt.trim().replace(/^m\\//iu, '').toLowerCase() : '';
+          ? row.submolt.trim().replace(/^m\//iu, '').toLowerCase() : '';
         return community ? (lastSeen.has(community) ? lastSeen.get(community) : Number.POSITIVE_INFINITY) : null;
       };
       candidateRows.sort((a, b) => {
