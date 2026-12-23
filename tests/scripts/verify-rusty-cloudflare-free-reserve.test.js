@@ -118,7 +118,10 @@ function graphqlResponse({
   const directWorkflowEvents = workflowStepEvents ?? buildWorkflowStepEvents({
     workflowCpuStart,
     cpuUntil,
-    activationTimestamp: workflowCpuStart
+    activationTimestamp: workflowCpuStart,
+    // Active Workflow fixtures need exact, unsampled STEP_SUCCESS rows by
+    // default. Tests for absent/partial/sampled evidence pass explicit events.
+    includePerStepCpu: workflowCpuRequestsPerGroup === 45 && workflowCpuEventType === 'worker_rpc'
   });
   return {
     errors: null,
