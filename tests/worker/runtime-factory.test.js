@@ -870,7 +870,7 @@ test('runtime wires due conversation returns through live thread reads and the N
     workProfile: 'b'
   });
   assert.equal(summary.conversationsChecked, 1);
-  assert.equal(fetchCalls.length, 1, 'saved post identity/title avoids an optional refetch; one protected comments read is used');
+  assert.equal(fetchCalls.length, 1, 'saved post identity/title should avoid optional refetch; actual requests: ' + JSON.stringify(fetchCalls));
   assert.match(fetchCalls[0], /\/posts\/runtime-thread\/comments/u);
   const researchBudget = runtime.getSubrequestBudgetSnapshot();
   assert.equal(researchBudget.lanes['research-optional'].used, 0,
