@@ -1,3 +1,19 @@
+# Current production status — 23 December 2026, 20:55 UTC
+
+**Deployment: RELEASED. Operational acceptance: PENDING.**
+
+- Live Worker `rusty-moltbook-live`: **v352**, version `36067d76-fe89-42a6-880c-f92067dddf66`; deployment `d5e81d37-8e7b-4c11-bb17-74179a34344e`; **100% traffic**.
+- Exact deployed source SHA: `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb` (PR #1095 merge).
+- Controlled release run [#51432694082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082) succeeded at `2026-12-23T20:55:32Z`; all 33 release steps passed. Offline CPU-profile job passed.
+- Cloudflare independent read-back at `2026-12-23T20:56:34Z` confirms deployment `d5e81d37-8e7b-4c11-bb17-74179a34344e`, created `2026-12-23T20:55:24.411868Z`, with version 352 at 100%. Version detail confirms Workflow handlers/binding, `RUSTY_WORKFLOW_REQUIRED=true`, existing D1 and AI bindings. No secret values were read.
+- Cron remains `15,45 * * * *`; no D1 migration/write was part of this release. Legacy-safe v351 staging preceded final v352 promotion.
+- **Operational acceptance remains PENDING** until the first genuine post-release heartbeat is inspected. Next natural slot: **21:15 UTC Profile A**; review at **21:30 UTC**. Check exact heartbeat/Worker version, Workflow result and holds, CPU evidence, PostHog receipt and rendered public Moltbook items. Public success requires the green Verified badge on each item.
+- No manual heartbeat, challenge replay, synthetic/public test action, duplicate write, Worker restart/pause, D1 mutation, secret change, paid service or automatic rollback.
+
+The dated snapshots below are historical audit evidence; this top block is the current production position. See [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md) for the full current handover.
+
+---
+
 # Current production status — 23 December 2026, 19:47 UTC
 
 **Deployment: RELEASED. Operational validation: PENDING.**
