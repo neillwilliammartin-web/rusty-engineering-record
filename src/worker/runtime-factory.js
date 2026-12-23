@@ -497,9 +497,13 @@ export function createRustyWorkerRuntime(env, {
     // protected thread-read request for comments. This preserves full post
     // context without exhausting Profile B's one-request optional pool.
     async getDiscussionThread(postId, { post: suppliedPost = null } = {}) {
-      const suppliedPostHasBody = [suppliedPost?.content, suppliedPost?.body, suppliedPost?.text]
-        .some(value => typeof value === 'string' && value.trim());
-      let post = suppliedPostHasBody ? suppliedPost : null;
+      // Joined-conversation records already carry the requested post ID and
+      // title. Reuse that durable snapshot even when it has no body text, so a
+      // Profile B read can still reach the protected comments lane after its
+      // one-request optional pool has been spent.
+      const suppliedPostId = suppliedPost?.id ?? suppliedPost?.post_id ?? suppliedPost?.postId ?? null;
+      let post = suppliedPost && suppliedPostId !== null &&
+        String(suppliedPostId) === String(postId) ? suppliedPost : null;
       if (!post) {
         const response = await researchOptionalSources.getFullPost(postId);
         post = response?.post ?? response?.data?.post ?? response?.data ?? response;
