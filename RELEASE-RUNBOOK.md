@@ -1,3 +1,27 @@
+# Current release policy and position — 23 December 2026, 19:25 UTC
+
+**v350 is RELEASED; operational validation is PENDING.** Exact Worker version 010cd77c-3d33-4619-8328-3c1d4c5d86e2 and deployment 5a9a6c98-531f-456d-b713-e64fe9791436 are live at 100% traffic. Cron remains 15,45 * * * * UTC. Release run #51417475421 completed successfully from merged source a3c13bf03a76791111e773cc609184d0d8923138.
+
+## Current owner-approved release rules
+
+- One active code candidate only; no parallel fix PRs/branches. All related fixes go into the same candidate.
+- Deploy independently ready safe patches promptly once exact-SHA pre-deployment gates pass. Do not withhold a ready patch because an earlier release is still collecting post-deployment evidence.
+- **RELEASED** is recorded once the exact final Worker version is independently verified at 100% traffic and Cron is verified unchanged. Operational heartbeat/CPU validation is tracked separately as PENDING / PASS / FAILED.
+- The release workflow ends after the RELEASED step. It must not wait for a natural post-activation heartbeat or CPU p95 and must not create a separate observer job/service.
+- The job-level concurrency group rusty-controlled-production-promotion serializes actual promotions. A historical read-only monitor must not hold the next promotion lock.
+- Retain the safe Cron-overlap window before staging/final promotion. This is a deployment safety check, not a wait for results.
+- Failed live validation preserves the deployed Worker and is repaired forward. Automatic rollback is prohibited; emergency rollback is owner-triggered/manual only.
+- Monitoring stays in existing natural heartbeats, watchdogs, and Notion/Canva reporting. Never synthesize a heartbeat, replay a challenge or create a public test action.
+
+## Latest release evidence
+
+- PR #1073 merged as a3c13bf03a76791111e773cc609184d0d8923138; exact PR-head gates passed, including Source CI, Fast PR Feedback, first-pass writing regression, offline CPU profile and protected-workflow parity.
+- Controlled release #51417475421 completed successfully. Exact artifact/bundle hash, bindings, Workflow resource, 100% traffic and unchanged Cron passed.
+- Temporary v349 was only a legacy-safe staging stage; final production release is v350.
+- The old v348 monitor #51411362580 remained in its historical workflow and did not block the new release.
+
+---
+
 ## 23 December 2026 19:27 UTC — promotion-only lock and separate validation policy
 
 - **Release status:** Mark a release **RELEASED** once the exact candidate version is verified at 100% traffic and the existing Cron schedule is read back unchanged. Record the source SHA, Worker version, deployment ID and controlled release run.
@@ -187,10 +211,10 @@ The live Worker is `rusty-moltbook-live`. The isolated runtime workflow is disab
 
 5. **Validate offline only.** `.github/workflows/deploy-isolated.yml` is offline-only and must not access Cloudflare. `.github/workflows/deploy-isolated-runtime.yml` is permanently disabled (`workflow_dispatch` only, job condition `if: false`); Source CI verifies that it stays disabled. Source CI runs the full offline suite, exact-commit acceptance proof, production dry-run, repeat-build reproducibility, immutable artifact creation and production/isolated configuration dry-runs. These checks do not deploy a Worker or prove fresh-isolate persistence. Do not claim isolated runtime proof.
 
-6. **Use the guarded production promotion.** `.github/workflows/deploy-live-release.yml` automatically runs only for an owner push to `rusty-production-release-20261211`; the emergency manual path requires the full SHA and exact `DEPLOY-<SHA>` confirmation. It waits for successful Source CI on the exact merged SHA, validates the immutable artifact and embedded offline proof, recovered v98 provenance, absence of unreviewed D1 migrations, no production D1 modification, account-wide Free reserve and current release-branch head. It then deploys the exact prebuilt artifact without re-bundling and verifies its hash, production bindings, 100% traffic and unchanged Cron. It does not require or claim an isolated Worker runtime proof.
+6. **Use the guarded production promotion.** `.github/workflows/deploy-live-release.yml` automatically runs only for an owner push to `rusty-production-release-20261211`; the emergency manual path requires the full SHA and exact `DEPLOY-<SHA>` confirmation. It waits for successful Source CI on the exact merged SHA, validates the immutable artifact and embedded offline proof, recovered v98 provenance, absence of unreviewed D1 migrations, no production D1 modification, account-wide Free reserve and current release-branch head. It then deploys the exact prebuilt artifact without re-bundling and verifies its hash, production bindings, 100% traffic and unchanged Cron. Once those deployment checks pass, it records RELEASED and ends; operational heartbeat/CPU validation is separate PENDING/PASS/FAILED monitoring in existing reports. Do not add a post-activation wait or separate observer job/service. It does not require or claim an isolated Worker runtime proof.
 7. **Read back Cloudflare.** Verify the newly active version ID, deployed bundle hash, 100% traffic allocation, expected bindings and unchanged Cron. Record the workflow run, source commit, artifact SHA-256 values, Worker version/deployment IDs and the read-back result in CURRENT-STATUS.md.
 8. **Test credentials.** The current release path creates no isolated diagnostic token or temporary test hostname. If a historical diagnostic binding remains from an earlier run, verify it is absent before release; do not create a new one as part of ordinary validation.
-9. **Repair forward on post-promotion mismatch.** Stop release acceptance if the live hash, source SHA, version, bindings, Workflow result, CPU or traffic is not the expected value. Do not automatically change traffic, terminate a natural Workflow instance, or delete/recreate the production Workflow resource. Leave the promoted Worker version live and investigate/fix forward. Keep the previous known-good version available only as a manual emergency target.
+9. **Repair forward on post-promotion mismatch.** If deployment identity, bundle hash, bindings, traffic or Cron readback is wrong, record the deployment verification failure and keep the promoted version live for repair-forward. If a later heartbeat or CPU result is wrong, record operational validation as FAILED/attention-required without retroactively withholding RELEASED or blocking an unrelated ready promotion. Do not automatically change traffic, terminate a natural Workflow instance, or delete/recreate the production Workflow resource. Keep the previous known-good version available only as a manual emergency target.
 
 ### Manual emergency rollback only
 
@@ -224,7 +248,7 @@ Both provenance modes use the same exact-SHA technical gates. The optional owner
 
 ## 4. Reliability acceptance criteria
 
-A release candidate is not accepted until tests and isolated evidence cover all of these:
+Operational validation is not complete until tests and live evidence cover all of these. These criteria do not delay the RELEASED label once exact deployment, 100% traffic and unchanged Cron are verified:
 
 - A held notification/reply never starves the scheduled research allocation for Profile A or Profile B.
 - Retry timing handles work becoming due during an invocation without an unbounded retry loop or duplicate public post.

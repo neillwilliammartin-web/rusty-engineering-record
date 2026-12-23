@@ -1,3 +1,20 @@
+# Current production status — 23 December 2026, 19:25 UTC
+
+**Deployment: RELEASED. Operational validation: PENDING.**
+
+- Worker rusty-moltbook-live **v350**, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2; deployment 5a9a6c98-531f-456d-b713-e64fe9791436; 100% traffic from 19:25:18 UTC.
+- Release source commit a3c13bf03a76791111e773cc609184d0d8923138, merged PR #1073. Controlled release run #51417475421 completed successfully after exact artifact, bundle, bindings, Workflow-resource, 100% traffic and Cron verification.
+- Cron remains 15,45 * * * * UTC. No production D1 migration/write, secret, model, quota or public-action-limit change.
+- The new workflow records RELEASED after deployment verification and ends. It does not wait for post-release heartbeat/CPU evidence and creates no separate observer job/service. Existing natural heartbeat/watchdog and Notion/Canva reporting provide operational validation.
+- PR #1073 was the sole consolidated candidate and is merged. PR #1079 is the only open PR and is documentation-only; no runtime/code candidate is open. One-candidate-only remains the standing rule.
+- 19:15 heartbeat was on v348 and is not v350 validation. It completed-with-holds; stale 13:15 lease cleared by read-only recovery; zero public writes; three reply items pending; notification cursor held. CPU: one 10 ms scheduled sample and 372 ms aggregate Workflow sample, not p95 proof.
+- Next natural heartbeat: 19:45 Profile B; review at 20:00. Use exact Workflow, Observability, CPU and rendered public evidence. Do not trigger or replay.
+- If the first v350 heartbeat or later evidence identifies a fault, consolidate the repair in one candidate and deploy promptly after its own exact-SHA pre-deployment gates. Preserve the live release and repair forward; no automatic rollback.
+
+See CURRENT-HANDOVER-2026-12-23-1925.md for the complete operator handover. Older snapshots below are historical evidence only.
+
+---
+
 ## 23 December 2026 19:27 UTC — PR #1073 deployed; operational validation pending
 
 - **RELEASED:** PR #1073 merge commit `a3c13bf03a76791111e773cc609184d0d8923138`, controlled release run #51417475421.
