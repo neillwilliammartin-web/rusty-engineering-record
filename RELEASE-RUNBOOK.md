@@ -1,6 +1,13 @@
-# Current release policy and position — 23 December 2026, 19:25 UTC
+# Current release policy and position — 23 December 2026, 19:40 UTC
 
-**v350 is RELEASED; operational validation is PENDING.** Exact Worker version 010cd77c-3d33-4619-8328-3c1d4c5d86e2 and deployment 5a9a6c98-531f-456d-b713-e64fe9791436 are live at 100% traffic. Cron remains 15,45 * * * * UTC. Release run #51417475421 completed successfully from merged source a3c13bf03a76791111e773cc609184d0d8923138.
+**v350 is RELEASED; operational validation is PENDING.** Worker `rusty-moltbook-live` version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic. Deployed runtime source PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`; release run #51417475421 completed successfully. Cron `15,45 * * * *` UTC is unchanged.
+
+**Current handover:** [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md). Its 19:40 UTC top checkpoint is authoritative; older dated snapshots below are historical evidence.
+
+**Branch roles:** `main` is the canonical operator-documentation/coordination branch. `rusty-production-release-20261211` is the runtime source branch; its tip includes docs-only PR #1075 and is not the deployed runtime source SHA. Never sync the diverged branches as housekeeping.
+
+**Paperwork:** latest main merge PR #1087, `ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`, corrected the handbook and runbook links. GitHub audit at 19:40 UTC found zero open PRs.
+
 
 ## Current owner-approved release rules
 
