@@ -101,7 +101,8 @@ export function planDiscussionDiscoverySources({
   const useCommunitySource = discoveryCycle % 2 === 1;
   const searchTerm = Math.floor(discoveryCycle / 2) % 2 === 0
     ? broadSearchOne : agentImprovementSearch;
-  const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
+  const communityRotationCycle = profileB ? discoveryCycle * 2 : supplementarySearchCycle;
+  const communityStart = ((communityRotationCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
     DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
   const descriptors = [
     { sourceId: 'posts:new', type: 'posts', sort: 'new' },
