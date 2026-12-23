@@ -255,3 +255,22 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Keep as sole next runtime candidate, but reapply/rebase onto the final #1119 release SHA after current promotion completes; rerun all exact-head gates before merge.
 - No production changes from #1121.
 
+
+### 2026-12-23T22:06:55Z — PR #1121 diagnostics candidate closed unmerged
+- PR #1121 closed after #1119 advanced the production base. Earlier head `5ab7de86d78b804879f286e0f29fb7a228eefac1` had five checks; later head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` did not receive its own exact-head gate run. Do not call the later head tested. Diagnostics deferred.
+
+### 2026-12-23T22:08:26Z–22:08:30Z — PRs #1122–#1125 closed unmerged
+- #1122 optional-lane test draft retained for audit; #1123 action-intent-only post-count implementation rejected because prepared-but-unsubmitted intents can overcount; #1124 alternate optional-lane implementation superseded by merged #1119; #1125 TDD tests retained for submitted-post count, unavailable-count gating and reporting. Its Workflow finish-time test is deferred.
+- No runtime code from these PRs merged.
+
+### 2026-12-23T22:08:56Z — docs PR #1126 merged
+- Merge SHA recorded in GitHub PR metadata. Its statement that #1121 remained the sole open runtime PR became stale when #1121 had already closed at 22:06:55Z; correction is recorded in this checkpoint.
+
+### 2026-12-23T22:10:00Z — Control Board priority correction
+- After #1119 release completes, next runtime candidate is daily original-post count reconciliation, higher priority than diagnostics and Workflow finish-time reporting.
+- Count only distinct `action_submission` rows joined to post-kind `action_intent`, states started/receipt-saved/readback-saved, exact UTC-day startedAt. Exclude prepared-only, comments and other days. Never count action_intent alone.
+- Reconcile max(persisted, durable count). If unavailable, hold original posts and recovery drafts, allow ordinary comments, report NOT AVAILABLE rather than zero.
+- Early-defer `finishedAt` is logical slot time by design; add separate actual recorded/end time only in a later independent fix.
+- No D1 writes/schema changes. Read-only aggregate only.
+- `event_at`: Control Board update `22:10Z`; recorded-at: exact GitHub commit timestamp for this docs correction.
+

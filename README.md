@@ -1,5 +1,18 @@
 # Rusty Engineering Record
 
+## 23 December 2026, 22:10 UTC — Control Board priority correction
+
+- **Live:** Worker v358 at 100%; PR #1119 merged at 22:04:53Z, controlled release #51449039433 still waiting at the safe-gap gate. v359 uploaded 22:06:36.227210Z but **not deployed**. Next natural 22:15 Profile A; review 22:30; expected next safe release window about 22:25.
+- **PR cleanup:** #1116 closed 22:04:22Z; #1119 merged 22:04:53Z; #1121 closed 22:06:55Z; #1122–#1125 closed 22:08:26Z–22:08:30Z; docs PR #1126 merged 22:08:56Z. No open runtime PR.
+- #1121's earlier head had gates; its later head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` did not receive exact-head gates. Diagnostics are deferred, not tested/deployed.
+- **Next runtime candidate after #1119 release:** daily original-post count reconciliation. Count distinct `action_submission` rows joined to post-kind `action_intent`, only states `started`, `receipt-saved`, `readback-saved`, with `startedAt` inside exact UTC day. Exclude prepared-only intents, comments and other days. Never count `action_intent` alone.
+- Reconcile `max(persisted count, durable submitted count)`; never decrease. If readback is unavailable, block original posts and recovery drafts but allow ordinary comments; report `NOT AVAILABLE`, never zero. Use read-only D1; no schema/migration or write.
+- Keep the Workflow finish-time correction separate: early-defer `finishedAt` is the logical scheduled slot by design. Add a distinct actual recorded/end timestamp later; do not overwrite logical time.
+- £0 / Cloudflare Free / Gemma 4 26B / public-only / current limits / no D1 writes, Cron or secret changes, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause, paid service or automatic rollback.
+
+---
+
+
 ## 23 December 2026, 22:06 UTC — v358 live; PR #1119 release waiting at safe-gap gate
 
 - Production Worker `rusty-moltbook-live` remains **v358**, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, **100% traffic**, exact source `da5f0888265e606e213a19c8568d8d0cbc653cfb`.

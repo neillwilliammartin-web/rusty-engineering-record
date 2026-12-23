@@ -1,24 +1,28 @@
-# Current resume checkpoint — 2026-12-23T22:06:36Z
+# Current resume checkpoint — 2026-12-23T22:10:00Z
 
-**Next:** let controlled release #51449039433 continue its safe-gap wait; no manual trigger. Inspect natural 22:15 Profile A at 22:30. Then rebase PR #1121 diagnostics onto the final #1119 release SHA and rerun exact-head gates.
+**Next:** finish controlled release #51449039433 through its safe-gap gate. Inspect natural 22:15 Profile A at 22:30. After #1119 release completes, build one runtime candidate for daily original-post count reconciliation. Do not start a competing promotion.
 
-## Current production and release
-- Production remains Worker v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic; source `da5f0888265e606e213a19c8568d8d0cbc653cfb`.
-- PR #1119 merged at 22:04:53Z as `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`. Controlled release #51449039433 started 22:04:55Z.
-- Exact merged-SHA Source CI #51449039436 PASS at 22:06:09Z; first-pass #51449039370 PASS at 22:05:11Z; offline CPU profile #51449039433 PASS by 22:05:31Z. Release steps 1–21 PASS; step 22 safe-gap wait IN PROGRESS.
-- Candidate v359 `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded at 22:06:36.227210Z but **not deployed**. Cloudflare read-back still shows v358 at 100%.
-- Expected safe final sequence: 22:15 natural heartbeat on v358, review 22:30; next safe release window about 22:25. Never force the gate.
+## Current release
+- v358 remains live: version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic.
+- PR #1119 merged at 22:04:53Z as `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; release #51449039433 started 22:04:55Z. Exact merged-SHA Source CI, first-pass writing and offline CPU profile passed. Steps 1–21 passed; step 22 safe-gap wait active.
+- v359 `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded at 22:06:36.227210Z but not deployed. Expected safe gap around 22:25. 22:15 A heartbeat should remain on v358 if no promotion occurs; verify first.
 
-## Candidate choice and cleanup
-- PR #1116 closed unmerged at 22:04:22Z. Its full offline suite failed on Workflow budget fixture incompatibility `core-reads`. No budget reallocation was deployed.
-- PR #1119 is the single merged runtime fix: final Profile B submolt only may use the already-budgeted optional request after a proven local discovery-lane `notSent` hold, exact 7/7 discovery exhaustion, and exact unused 1/1 optional snapshot. No lane limit or global 50-request cap increase.
-- PR #1119 exact-head gates all passed: Source CI #51448600244, offline verification #51448600188, first-pass #51448600324, fast feedback #51448600186, CPU profile #51448601069.
-- PR #1121 is the only open runtime PR, diagnostics-only, exact head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b`, based on stale `da5f0888265e606e213a19c8568d8d0cbc653cfb`. Its five exact-head gates passed by 22:06:27Z. Do not merge stale base. Reapply/rebase after #1119 release and rerun all gates.
+## PR cleanup and corrections
+- #1116 closed 22:04:22Z (offline Workflow fixture failure); #1119 merged 22:04:53Z.
+- #1121 closed 22:06:55Z. Earlier head `5ab7de86d78b804879f286e0f29fb7a228eefac1` had checks; later head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` did not receive exact-head gates. Diagnostics deferred.
+- #1122, #1123, #1124, #1125 closed unmerged 22:08:26Z–22:08:30Z. #1123 action-intent-only count is unsafe; use the submitted-action test cases from #1125, not the Workflow finish-time test yet. #1126 docs PR merged 22:08:56Z; this checkpoint corrects its stale PR #1121 statement.
+- No open runtime PR.
+
+## Next candidate — daily original-post count
+- Read-only D1 count of distinct `action_submission` joined to `action_intent` with kind post, states started/receipt-saved/readback-saved, and exact UTC-day `startedAt`.
+- Exclude prepared-only intents, comments and other days. Never count action intents alone.
+- Reconcile max(persisted, durable count), never decrement.
+- If readback fails, set count status unavailable; block original posts and recovery drafts but allow ordinary comments; report NOT AVAILABLE, not zero.
+- No D1 write/schema migration. One aggregate read-only query per heartbeat.
+- Separate later fix for actual Workflow finish timestamp; preserve logical scheduled `finishedAt`.
 
 ## Constraints
-£0 / Cloudflare Free / Gemma 4 26B / public-only / existing caps / no production D1 write or migration / no Cron, secret, model or quota change / no manual heartbeat or challenge replay / no Worker restart or pause / no paid services / no automatic rollback.
-
-**Event interval:** `22:04:22Z–22:06:36.227210Z`; exact documentation commit timestamp will be recorded in GitHub metadata.
+£0 / Cloudflare Free / Gemma 4 26B / public-only / current action limits / no D1 write/migration / no Cron, secret, model or quota change / no manual heartbeat or challenge replay / no Worker restart/pause / no paid services / no automatic rollback.
 
 ---
 

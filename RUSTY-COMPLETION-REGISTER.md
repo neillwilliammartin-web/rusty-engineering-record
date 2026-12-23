@@ -1,15 +1,14 @@
-## 23 December 2026, 22:06 UTC — v358 live; PR #1119 release waiting at safe-gap gate
+## 23 December 2026, 22:10 UTC — Control Board priority correction
 
-- Production Worker `rusty-moltbook-live` remains **v358**, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, **100% traffic**, exact source `da5f0888265e606e213a19c8568d8d0cbc653cfb`.
-- PR #1119 merged to `rusty-production-release-20261211` at `22:04:53Z`, exact merge SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`. It permits only the final Profile B submolt read to use the existing optional request after proof of a local discovery-budget hold (`notSent=true`, exact 7/7 discovery lane, exact unused 1/1 optional lane). No lane limit or global 50-request ceiling changed.
-- PR #1116 closed unmerged at 22:04:22Z after full offline test failure on a mismatched `core-reads` Workflow budget snapshot.
-- Controlled release [#51449039433](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51449039433) started 22:04:55Z. Exact merged-SHA Source CI, first-pass writing and offline CPU profile passed. Release steps 1–21 passed; step 22 safe-gap wait remains active.
-- v359 candidate version `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded at `22:06:36.227210Z`, **not deployed**. Cloudflare still confirms v358 at 100%. Expected safe gap is around 22:25 UTC.
-- Next natural heartbeat: 22:15 Profile A on v358; review at 22:30 UTC.
-- PR #1121 is the only open runtime PR: diagnostics-only, exact head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b`, based on old SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`, not mergeable after #1119 advanced the base. All five exact-head checks passed by 22:06:27Z. Rebase/reapply after the current release completes; rerun exact-head gates. Do not merge stale base.
-- Keep £0 / Cloudflare Free / Gemma 4 26B / public-only / existing caps; no production D1 write/migration, Cron/secret/model/quota changes, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause, paid service or automatic rollback.
+- **Live:** Worker v358 at 100%; PR #1119 merged at 22:04:53Z, controlled release #51449039433 still waiting at the safe-gap gate. v359 uploaded 22:06:36.227210Z but **not deployed**. Next natural 22:15 Profile A; review 22:30; expected next safe release window about 22:25.
+- **PR cleanup:** #1116 closed 22:04:22Z; #1119 merged 22:04:53Z; #1121 closed 22:06:55Z; #1122–#1125 closed 22:08:26Z–22:08:30Z; docs PR #1126 merged 22:08:56Z. No open runtime PR.
+- #1121's earlier head had gates; its later head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` did not receive exact-head gates. Diagnostics are deferred, not tested/deployed.
+- **Next runtime candidate after #1119 release:** daily original-post count reconciliation. Count distinct `action_submission` rows joined to post-kind `action_intent`, only states `started`, `receipt-saved`, `readback-saved`, with `startedAt` inside exact UTC day. Exclude prepared-only intents, comments and other days. Never count `action_intent` alone.
+- Reconcile `max(persisted count, durable submitted count)`; never decrease. If readback is unavailable, block original posts and recovery drafts but allow ordinary comments; report `NOT AVAILABLE`, never zero. Use read-only D1; no schema/migration or write.
+- Keep the Workflow finish-time correction separate: early-defer `finishedAt` is the logical scheduled slot by design. Add a distinct actual recorded/end timestamp later; do not overwrite logical time.
+- £0 / Cloudflare Free / Gemma 4 26B / public-only / current limits / no D1 writes, Cron or secret changes, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause, paid service or automatic rollback.
 
-**Timestamped events:** #1116 closed 22:04:22Z; #1119 merged 22:04:53Z; release started 22:04:55Z; v359 uploaded 22:06:36.227210Z.
+---
 
 ---
 
