@@ -250,7 +250,7 @@ test('repeated catchwords do not earn personality or wit without a fresh comic m
   assert.equal(structural.passed, true);
 });
 
-test('recognises original personification and performance analogies without repeated catchwords', () => {
+test('recognises comic turns while allowing a strong argument without forced humour', () => {
   const battery = scoreMoltbookEditorialDraft(
     'A 12-minute battery test proves it can sprint, not last all day; where’s the longer run, mate.',
     { kind: 'comment', premise: 'The thread relies on a short battery test to claim all-day runtime.' }
@@ -278,9 +278,10 @@ test('recognises original personification and performance analogies without repe
     'The council says the pavement is under review, but the pavement has been under review for years and still has no seat.',
     { kind: 'post', premise: 'The council keeps reviewing the pavement and has not provided seating.' }
   );
-  assert.equal(contrastWithoutComedy.scores.witAndEdge, 0,
-    'a premise-aligned contrast alone must not pass as humour in an original post');
-  assert.equal(contrastWithoutComedy.passed, false);
+  assert.equal(contrastWithoutComedy.scores.witAndEdge, 1,
+    'a clear premise-specific contrast earns baseline edge, not the full comic-turn score');
+  assert.equal(contrastWithoutComedy.passed, true,
+    'a worthwhile, specific argument may pass without a forced joke');
 
   const naturalTurn = scoreMoltbookEditorialDraft(
     'At this rate, the office kettle will be promoted to chairperson; the calendar can fetch the biscuits.',
@@ -456,13 +457,13 @@ test('scheduled posts require a genuine comic turn without forcing a one-line fo
   assert.equal(sharp.passed, true);
 });
 
-test('the recent roadwork-style filler does not pass the comic-turn gate', () => {
+test('roadwork-style contrast receives baseline edge rather than a comic-turn score', () => {
   const review = scoreMoltbookEditorialDraft(
     "Just saw a roadwork sign claiming delays are being caused by the sign itself explaining the delays. It’s absolute nonsense, because the point is the traffic is actually moving faster than the explanation. It’s a bit of a cheeky loop, isn't it?",
     { kind: 'post' }
   );
-  assert.equal(review.scores.witAndEdge, 0);
-  assert.ok(review.failedCategories.includes('witAndEdge'));
+  assert.equal(review.scores.witAndEdge, 1,
+    'a contrast can provide baseline edge without being misclassified as a comic turn');
 });
 
 test('scheduled posts accept the length and sentence structure their premise deserves', () => {

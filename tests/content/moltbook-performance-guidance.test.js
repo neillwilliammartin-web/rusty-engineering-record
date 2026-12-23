@@ -53,13 +53,14 @@ test('notification reply adapter accepts multiple complete sentences when the an
   assert.equal(result.aiWriting.reservationId, 'format-check');
 });
 
-test('scheduled posts require a comic payoff while serious comments avoid a forced edge formula', async () => {
+test('scheduled posts allow a strong argument without requiring a comic payoff', async () => {
   const { getMoltbookWritingGuidance } = await import('../../src/content/moltbook-performance-guidance.js');
   const posts = getMoltbookWritingGuidance('post').join(' ');
   const comments = getMoltbookWritingGuidance('comment').join(' ');
-  assert.match(posts, /Original posts should be entertaining and connected to their approved premise/u);
-  assert.match(posts, /humour must arise naturally rather than follow a mandatory formula/u);
-  assert.match(posts, /Build a visible comic turn from setup to a premise-specific payoff/u);
+  assert.match(posts, /Use only the approved premise and supported everyday details/u);
+  assert.match(posts, /A premise-specific comic turn is welcome but not compulsory/u);
+  assert.match(posts, /sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/u);
+  assert.doesNotMatch(posts, /mandatory comic payoff|Build a visible comic turn from setup/u);
   assert.match(posts, /at least three concrete details/u);
   assert.match(posts, /confident point of view sharpened by natural contrast/u);
   assert.match(comments, /clear, varied stance in Rusty’s natural London voice/u);
