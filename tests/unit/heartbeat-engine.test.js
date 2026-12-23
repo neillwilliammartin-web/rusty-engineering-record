@@ -4847,8 +4847,11 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the recovered slot completes after public readback');
 });
 
-test('same-day scheduled-post recovery remains eligible beyond the former six-hour window', async () => {
+test('same-day editorially rejected post remains recoverable beyond the former six-hour window', async () => {
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
   const now = '2026-12-16T15:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
   const held = createJob({
@@ -4856,29 +4859,71 @@ test('same-day scheduled-post recovery remains eligible beyond the former six-ho
     idempotencyKey: 'post-slot:' + slot.key,
     priority: 1,
     state: 'held',
-    reason: 'ai-post-ai-response-output-limited',
+    reason: 'ai-post-writing-quality-rejected',
     nextAttemptAt: '2026-12-16T09:45:00.000Z',
     kind: 'post',
     sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftAttemptCount: 0, postDraftTechnicalRetryCount: 1, postSlotRecoveryAttemptCount: 0 },
+    payload: {
+      postSlotName: slot.name, postSlotKey: slot.key,
+      postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0,
+      postSlotRecoveryAttemptCount: 0,
+      postDraftQaFeedback: { errors: ['editorial-score-below-threshold'] }
+    },
     scheduledAt: slot.scheduledAtUtc,
     createdAt: slot.scheduledAtUtc
   });
   const h = createHarness({ now });
   h.storage.listHeldJobs = async () => [held];
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  const records = [];
   let draftCalls = 0;
-  const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'A harmless post.' }; } };
-  await engine.runHeartbeat({
-    runId: 'same-day-post-recovery-window-expired',
+  const writing = { async draftPost() {
+    draftCalls += 1;
+    return {
+      accepted: false,
+      reason: 'writing-quality-rejected',
+      repairAttempts: 1,
+      draftDiagnostics: { reasons: ['editorial-score-below-threshold'] },
+      responseDiagnostics: {
+        failureClass: 'content-candidate',
+        responseShape: 'text',
+        completionState: 'complete',
+        textCharacters: 120
+      }
+    };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-day-post-recovery-beyond-six-hours',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
+    scheduledPostRecoveryJobs: [held],
     utcDateCount: 0
-  }, { ...h.ports, writing });
+  }, {
+    ...h.ports,
+    ideaRepository,
+    ideaCards,
+    writing,
+    researchRepository: {
+      async listResearchRecords() { return records; },
+      async saveResearchRecord(record) { records.push(record); return record; }
+    }
+  });
 
-  assert.equal(draftCalls, 1, 'the same-day slot remains eligible for a fresh draft after the former six-hour cutoff');
-  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.reason === 'scheduled-post-slot-expired'), false);
-  assert.equal(h.platform.writes.length, 0, 'a weak or incomplete recovery draft must never be published');
+  assert.equal(draftCalls, 1, 'the slot receives a fresh Gemma draft after the former six-hour cutoff');
+  assert.equal(result.job.id, held.id);
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'ai-post-writing-quality-rejected');
+  assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1);
+  assert.notEqual(result.job.reason, 'scheduled-post-slot-expired');
+  assert.equal(h.platform.writes.length, 0, 'the failed quality gate never reaches the public writer');
   assert.equal(h.storage.intents.length, 0);
 });
 
