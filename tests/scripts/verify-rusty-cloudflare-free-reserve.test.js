@@ -62,10 +62,19 @@ function buildWorkflowStepEvents({
       sampleInterval: stepSampleInterval,
       workflowName: 'rusty-research-workflow'
     }];
+    const stepStart = {
+      cpuTime: 0,
+      datetime: new Date(slotMs + 1500).toISOString(),
+      eventType: 'STEP_START',
+      instanceId,
+      stepCount: stepsPerInstance,
+      sampleInterval: 1,
+      workflowName: 'rusty-research-workflow'
+    };
     const stepEvents = includePerStepCpu
       ? Array.from({ length: stepsPerInstance }, (_, index) => ({
         cpuTime: stepCpuMs,
-        datetime: new Date(slotMs + (index + 2) * 1000).toISOString(),
+        datetime: new Date(slotMs + (index + 3) * 1000).toISOString(),
         eventType: 'STEP_SUCCESS',
         instanceId,
         stepCount: 1,
