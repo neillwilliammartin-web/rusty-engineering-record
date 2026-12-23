@@ -1,4 +1,4 @@
-import { safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
+import { safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/error-catalogue.js';
 
 const POSTHOG_CAPTURE_URL = 'https://eu.i.posthog.com/capture/';
 const EVENT_NAME = 'rusty_heartbeat_summary';
