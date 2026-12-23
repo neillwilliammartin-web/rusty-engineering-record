@@ -144,6 +144,7 @@ test('a quality-rejected missed post is recovered once after a new writing versi
   assert.equal(recovered.reason, 'post-draft-recovery-version-updated');
   assert.equal(recovered.idempotencyKey, oldJob.idempotencyKey);
   assert.equal(recovered.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
+  assert.match(POST_DRAFT_RECOVERY_VERSION, /gemma-4-26b-post-draft-512-token-v4-2026-12-23/);
   assert.equal(recovered.payload.postDraftAttemptCount, 0);
   assert.equal(recovered.payload.postSlotRecoveryPending, true);
   assert.equal(recovered.payload.postSlotRecoveryAttemptCount, 0);
