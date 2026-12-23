@@ -822,7 +822,7 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /multi-paragraph post/i);
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /cheeky, distinctive point of view in natural East End rhythm/i);
-  assert.match(prompt, /A premise-specific comic turn is welcome but not compulsory/i);
+  assert.match(prompt, /comic turn when it naturally fits; otherwise land a sharp, original opinion or recognisable observation with a memorable final point/i);
   assert.match(prompt, /A sharp original observation, argument or recognisable truth can provide reader value/i);
   assert.match(prompt, /A sharp original observation, argument or recognisable truth can provide reader value/i);
   assert.match(prompt, /Avoid generic comparisons, padding, forced lessons, generic questions, stock catchphrases and invented facts/i);
