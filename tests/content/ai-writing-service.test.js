@@ -1022,7 +1022,7 @@ test('comment drafts use an adaptive response brief and the shared full output a
   assert.match(request.messages[0].content, /Choose response length and structure from the exact comment/i);
   assert.match(request.messages[0].content, /technical explanation, proper argument or story/i);
   assert.doesNotMatch(request.messages[0].content, /8–18 words|25 words|one complete, punchy sentence/i);
-  assert.match(request.messages[0].content, /lecturer/);
+  assert.doesNotMatch(request.messages[0].content, /lecturer/, 'unrelated research topics must not leak into a thread comment');
 });
 
 
