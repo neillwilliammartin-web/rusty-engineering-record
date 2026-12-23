@@ -66,6 +66,17 @@ function mergeWorkflowPostCountReadbackState(persistedState, observedState, hear
   }
   merged.postCountReadbackStatusByUtcDate = statuses;
   merged.postCountByUtcDate = counts;
+  const fairness = observedState?.commentLaneFairness;
+  if (fairness?.heartbeatId === heartbeatId &&
+      /^\d{4}-\d{2}-\d{2}$/u.test(fairness.dayUtc ?? '') &&
+      ['notification', 'discussion'].includes(fairness.lastLane) &&
+      Number.isFinite(Date.parse(fairness.updatedAt ?? ''))) {
+    const existingFairness = merged.commentLaneFairness;
+    if (existingFairness?.dayUtc !== fairness.dayUtc ||
+        Date.parse(fairness.updatedAt) >= Date.parse(existingFairness.updatedAt ?? '')) {
+      merged.commentLaneFairness = fairness;
+    }
+  }
   return merged;
 }
 

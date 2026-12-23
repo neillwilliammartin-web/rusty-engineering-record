@@ -225,7 +225,7 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
   researchScouts: '@cf/zai-org/glm-4.7-flash',
   researchSkeptics: '@cf/google/gemma-4-26b-a4b-it',
   researchSynthesizers: '@cf/google/gemma-4-26b-a4b-it',
-  // GLM independently critiques Gemma high-value drafts; capped at 15 calls/day.
+  // GLM independently critiques five scheduled posts and five first discussion joins/day.
   writingCritic: '@cf/zai-org/glm-4.7-flash'
 });
 
@@ -234,14 +234,14 @@ export const AI_MODEL_ASSIGNMENTS = Object.freeze({
 export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPosts', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
   { bucket: 'aiScheduledPosts', modelLane: 'scheduledPostRepairs', calls: 5, maxInputChars: 4_299, maxOutputTokens: 512 },
-  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 18, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 18, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiCommunityComments', modelLane: 'communityComments', calls: 13, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiCommunityCommentRepairs', modelLane: 'communityCommentRepairs', calls: 13, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUps', calls: 2, maxInputChars: 3_280, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiConversationReturns', modelLane: 'conversationFollowUpRepairs', calls: 2, maxInputChars: 3_280, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionComments', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
   { bucket: 'aiInitialDiscussionComments', modelLane: 'initialDiscussionCommentRepairs', calls: 10, maxInputChars: 2_500, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
-  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 15, maxInputChars: 1_800, maxOutputTokens: COMMENT_OUTPUT_TOKEN_LIMIT },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplies', calls: 25, maxInputChars: 1_800, maxOutputTokens: 192 },
+  { bucket: 'aiNotificationReplies', modelLane: 'notificationReplyRepairs', calls: 25, maxInputChars: 1_800, maxOutputTokens: 192 },
   // Budget fifteen daily challenges: two independent parses plus one bounded fallback allowance for each parse.
   { bucket: 'aiVerificationChecks', modelLane: 'verificationReader', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
   { bucket: 'aiVerificationChecks', modelLane: 'verificationSolver', calls: 15, maxInputChars: 2_200, maxOutputTokens: 512 },
@@ -253,8 +253,8 @@ export const AI_DAILY_WORKLOAD = Object.freeze([
   { bucket: 'aiResearchRecommendations', modelLane: 'researchSkeptics', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
   { bucket: 'aiResearchRecommendations', modelLane: 'researchSynthesizers', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
   { bucket: 'aiResearchRecommendations', modelLane: 'researchRecommendations', calls: 1, maxInputChars: 2_048, maxOutputTokens: 400 },
-  // At most five scheduled posts and ten first discussion joins receive an independent critique.
-  { bucket: 'aiWritingCritiques', modelLane: 'writingCritic', calls: 15, maxInputChars: 1_800, maxOutputTokens: 120 }
+  // Five scheduled posts and five first discussion joins receive an independent critique.
+  { bucket: 'aiWritingCritiques', modelLane: 'writingCritic', calls: 10, maxInputChars: 1_800, maxOutputTokens: 120 }
 ]);
 
 export function calculateAiDailyBudget(modelAssignments = AI_MODEL_ASSIGNMENTS) {

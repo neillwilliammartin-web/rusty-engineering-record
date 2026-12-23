@@ -1126,6 +1126,17 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
     merged.postCountReadbackStatusByUtcDate = statuses;
     merged.postCountByUtcDate = postCounts;
   }
+  const fairness = workflowState?.commentLaneFairness;
+  if (fairness?.heartbeatId === heartbeatId &&
+      /^\d{4}-\d{2}-\d{2}$/u.test(fairness.dayUtc ?? '') &&
+      ['notification', 'discussion'].includes(fairness.lastLane) &&
+      Number.isFinite(Date.parse(fairness.updatedAt ?? ''))) {
+    const existingFairness = merged.commentLaneFairness;
+    if (existingFairness?.dayUtc !== fairness.dayUtc ||
+        Date.parse(fairness.updatedAt) >= Date.parse(existingFairness.updatedAt ?? '')) {
+      merged.commentLaneFairness = fairness;
+    }
+  }
   const ownsLease = persistedState?.activeRun?.runId === heartbeatId &&
     workflowState?.activeRun?.runId === heartbeatId;
   if (!ownsLease) return merged;

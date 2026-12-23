@@ -24,8 +24,8 @@ const POST_COOLDOWN_MS = 30 * 60_000;
 const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // Allow one bounded catch-up after the technical retry cooldown. This must
 // include the 09:45 heartbeat for a 09:00 slot whose retry is scheduled then.
-const POST_RECOVERY_WINDOW_MS = 6 * 60 * 60_000;
-const SCHEDULED_POST_REPAIR_LIMIT = 1;
+const POST_RECOVERY_WINDOW_MS = 24 * 60 * 60_000;
+const SCHEDULED_POST_REPAIR_LIMIT = 5;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
   'public-readback-not-confirmed',
@@ -986,13 +986,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
   const utcDate = now.slice(0, 10);
   const dailyPostCount = verifiedPostCountForUtcDate(input, utcDate);
   if (dailyPostCount === null || dailyPostCount >= 5) return;
-  let recoveredThisHeartbeat = 0;
-  // Recover one held slot per heartbeat so retries cannot crowd out today's
-  // five scheduled originals or queue past the remaining daily allowance.
-  // Technical failures get at most two bounded retries. An editorially rejected
-  // slot gets up to two fresh Gemma recovery drafts across separate natural
-  // heartbeats, carrying saved QA feedback. The normal 7/10 gate, daily cap and
-  // no-intent guard still apply; this recovers a slot, never a weak draft.
+  // Recover every eligible held slot while the natural heartbeat's time and
+  // Gemma resource budgets allow. Retries persist across heartbeats; there is
+  // no arbitrary one-slot-per-heartbeat or attempt-count stop.
   const recoverableReasons = new Set([
     'ai-post-writing-quality-rejected',
     'ai-post-ai-provider-error',
@@ -1003,32 +999,21 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     'scheduled-post-slot-expired'
   ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
-    if (recoveredThisHeartbeat >= 1) break;
     const payload = candidate?.payload ?? {};
     const draftAttempts = Number(payload.postDraftAttemptCount ?? 0);
     const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
     const recoveryAttempts = Number(payload.postSlotRecoveryAttemptCount ?? 0);
     const originalFailureReason = payload.postDraftFailureReason ?? candidate?.reason;
     const editorialRecovery = originalFailureReason === 'ai-post-writing-quality-rejected';
-    const maxDraftAttempts = editorialRecovery
-      ? EDITORIAL_SCORE_RULES.rewriteLimit + 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
-    const recoveryLimitReached = editorialRecovery ? recoveryAttempts >= 2
-      : recoveryAttempts >= 2 && !(originalFailureReason === 'ai-post-ai-response-output-limited' &&
-        payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
-        draftAttempts === 0 && technicalRetries <= 1);
-    const hasDraftArtifact = typeof payload.postDraftId === 'string' ||
+        const hasDraftArtifact = typeof payload.postDraftId === 'string' ||
       typeof payload.text === 'string' || typeof payload.content === 'string';
-    const modelRevisionRecovery = originalFailureReason === 'ai-post-ai-response-output-limited' &&
-      recoveryAttempts === 2 &&
-      payload.postDraftRecoveryVersion !== POST_DRAFT_RECOVERY_VERSION &&
-      draftAttempts === 0 && technicalRetries <= 1;
-    if (candidate?.kind !== 'post' || candidate.state !== 'held' ||
+     if (candidate?.kind !== 'post' || candidate.state !== 'held' ||
         !recoverableReasons.has(candidate.reason) ||
         !payload.postSlotKey ||
         hasDraftArtifact ||
-        !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > maxDraftAttempts ||
-        !Number.isInteger(technicalRetries) || technicalRetries < 0 || technicalRetries > 1 ||
-        !Number.isInteger(recoveryAttempts) || recoveryLimitReached ||
+        !Number.isInteger(draftAttempts) || draftAttempts < 0 ||
+        !Number.isInteger(technicalRetries) || technicalRetries < 0 ||
+        !Number.isInteger(recoveryAttempts) || recoveryAttempts < 0 ||
         (candidate.nextAttemptAt && !Number.isFinite(Date.parse(candidate.nextAttemptAt))) ||
         !isDue({ ...candidate, state: 'queued' }, nowMs)) continue;
     let scheduledLondonDate;
@@ -1113,8 +1098,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       }
     });
     await replaceAndSave(input, ports, candidate, recovered);
-    recoveredThisHeartbeat += 1;
-  }
+      }
 }
 
 async function parkDailyLimitedPosts(input, ports, now, nowMs) {
@@ -2214,7 +2198,7 @@ export async function runHeartbeat(input, ports) {
           !['queued', 'deferred'].includes(candidate.state) || !isDue(candidate, nowMs)) continue;
       const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
       const deferred = transitionJob(base, 'deferred', {
-        reason: 'three-comment-per-heartbeat-limit-reached',
+        reason: 'comment-action-per-heartbeat-limit-reached',
         nextAttemptAt
       });
       await replaceAndSave(input, ports, candidate, deferred);
@@ -2568,13 +2552,13 @@ export async function runHeartbeat(input, ports) {
   if (!job && input.pendingNotificationWork?.length) {
     return finish(input, ports, now, 'safe-work-pending', {
       reason: input.notificationReplyBudgetHold === true ? 'notification-reply-daily-limit'
-        : commentCapReached ? 'three-comment-per-heartbeat-limit-reached' : 'notification-reply-needs-a-safe-draft',
+        : commentCapReached ? 'comment-action-per-heartbeat-limit-reached' : 'notification-reply-needs-a-safe-draft',
       safeWorkAllowed: true
     });
   }
   if (!job && input.notificationSyncSummary?.available === false) {
     return finish(input, ports, now, 'safe-work-pending', {
-      reason: commentCapReached ? 'three-comment-per-heartbeat-limit-reached' : 'notification-inbox-unavailable',
+      reason: commentCapReached ? 'comment-action-per-heartbeat-limit-reached' : 'notification-inbox-unavailable',
       safeWorkAllowed: false
     });
   }
@@ -2595,7 +2579,7 @@ export async function runHeartbeat(input, ports) {
     });
   }
   if (!job) return finish(input, ports, now, 'idle', commentCapReached
-    ? { reason: 'three-comment-per-heartbeat-limit-reached' }
+    ? { reason: 'comment-action-per-heartbeat-limit-reached' }
     : {});
   if (!['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation'].includes(job.kind)) {
     return finish(input, ports, now, 'safe-work-pending', { jobId: job.id, safeWorkAllowed: true });
@@ -3046,7 +3030,7 @@ export async function runHeartbeat(input, ports) {
               outputTokens: responseDiagnostics.outputTokens ?? null
             }
           });
-          const retry = technicalRetries < 1 && reason !== 'ai-response-refused';
+          const retry = reason !== 'ai-response-refused';
           const nextAttemptAt = retry ? nextOfficialCronWake(nowMs) : null;
           const updated = retry ? recreateJob(job, {
             state: 'deferred', reason: 'ai-post-' + reason, nextAttemptAt,
