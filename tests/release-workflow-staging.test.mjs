@@ -299,20 +299,18 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation status text distinguishes enforced CPU limits from available telemetry', () => {
+test('post-activation success text confirms complete unsampled per-step CPU is mandatory', () => {
   assert.ok(releaseWorkflow.includes(
-    'Cron launcher CPU p95/max and Workflow failure outcomes are checked.'
+    'Cron launcher CPU p95/max, Workflow failure outcomes, and complete unsampled STEP_SUCCESS CPU evidence for every step are mandatory'
   ));
   assert.ok(releaseWorkflow.includes(
-    'Cloudflare enforces the 10 ms per-step ceiling; Workflow-level CPU totals are diagnostic only'
+    'fails closed if per-step evidence is missing, incomplete, sampled'
   ));
-  assert.ok(releaseWorkflow.includes(
-    'per-step p95 is reported only if complete unsampled STEP_SUCCESS CPU rows are actually exposed (otherwise NOT AVAILABLE).'
-  ));
+  assert.equal(releaseWorkflow.includes('otherwise NOT AVAILABLE'), false);
   assert.equal(releaseWorkflow.includes('Workflow-step p95/p99.9'), false);
 });
 
-test('post-activation gate uses natural Workflow outcomes and reports per-step CPU only when genuinely exposed', () => {
+test('post-activation gate requires complete unsampled STEP_SUCCESS evidence and never substitutes aggregate CPU', () => {
   assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
   assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
   assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
@@ -322,6 +320,9 @@ test('post-activation gate uses natural Workflow outcomes and reports per-step C
   assert.match(d1ReserveCli, /perStepCpuEvidenceStatus = hasAnyPerStepEvidence/);
   assert.match(d1ReserveCli, /perStepCpuP95Ms = percentile\(allPerStepSamples, 0\.95\)/);
   assert.match(d1ReserveCli, /perStepCpuMaxMs = Math\.max/);
+  assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'/);
+  assert.match(d1ReserveCli, /workflowStepCpuTargetMet === true/);
+  assert.match(d1ReserveCli, /per-step Workflow CPU evidence is missing, incomplete or sampled/);
   assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
     'aggregate CPU averages must never be treated as per-step CPU measurements');
 });
