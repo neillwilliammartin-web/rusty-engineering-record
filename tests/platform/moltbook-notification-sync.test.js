@@ -312,7 +312,7 @@ test('notification reply acknowledgement selection requires native rendered gree
     publicReadback: 'visible',
     publicReadbackEvidence: {
       ...baseEvidence,
-      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
         source: 'public-post-page-html', commentId: 'reply-native-rendered-proof', found: true, verified: true
@@ -326,7 +326,7 @@ test('notification reply acknowledgement selection requires native rendered gree
     replyJobId,
     renderedReadbackEvidence: {
       ...baseEvidence,
-      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      readbackSource: 'anonymous-public-thread-comments-retry+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
         source: 'public-post-page-html', commentId: 'reply-native-rendered-proof', found: true, verified: true
