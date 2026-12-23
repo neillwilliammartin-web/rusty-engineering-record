@@ -136,7 +136,7 @@ test('account-wide Cloudflare Free reserve is checked before staging and release
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_API_TOKEN/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
-}
+});
 
 test('the first deployed version contains the class but remains on the existing legacy Cron path', () => {
   assert.equal(stagingConfig.name, productionConfig.name);
@@ -238,7 +238,7 @@ test('controlled-release failure handling is read-only and never rolls back, ter
   assert.doesNotMatch(releaseWorkflow, /wrangler rollback|--request PATCH|--request DELETE|\\\"status\\\":\\\"terminate\\\"/);
   assert.doesNotMatch(block, /(?:^|\s)wrangler\s+rollback(?:\s|$)|--request\s+(?:PUT|PATCH|DELETE)|\bcurl\b[^\n]*-X\s*(?:PUT|PATCH|DELETE)/im);
   assert.match(block, /Repair-forward policy/i);
-}
+});
 
 test('manual emergency rollback is owner-triggered, explicit and targets one exact Worker version', () => {
   assert.match(manualRollbackWorkflow, /workflow_dispatch/);
