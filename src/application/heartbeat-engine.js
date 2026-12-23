@@ -2078,9 +2078,7 @@ export async function runHeartbeat(input, ports) {
   // Defer remaining comments until the next official heartbeat.
   const commentCapReached = commentActionsUsed(input.heartbeatState, logicalHeartbeatId) >= MAX_COMMENT_ACTIONS_PER_HEARTBEAT;
   if (commentCapReached) {
-    const nextAttemptAt = input.commentPacingHold === 'comment-daily-pacing'
-      ? nextPacedCommentWake(now, pacingBudget.committed)
-      : nextOfficialCronWake(nowMs);
+    const nextAttemptAt = nextOfficialCronWake(nowMs);
     for (const candidate of [...input.jobs]) {
       if (!['ordinary-comment', 'thread-participation', 'notification-reply'].includes(candidate.kind) ||
           !['queued', 'deferred'].includes(candidate.state) || !isDue(candidate, nowMs)) continue;
