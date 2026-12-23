@@ -1832,11 +1832,11 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.equal(writingInput.writingBrief.kind, 'post');
   assert.equal(writingInput.writingBrief.themes.length, 5);
   assert.ok(writingInput.writingBrief.rules.some(rule => rule.includes('Choose post length and structure from the approved idea')));
-  assert.match(writingInput.writingBrief.instruction, /three concrete premise details/u);
+  assert.match(writingInput.writingBrief.instruction, /two precise details from the approved premise; add a third only when the seed supports it/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /20–60|8–19-word|one sentence/u);
-  assert.match(writingInput.writingBrief.instruction, /confident stance sharpened by contrast/u);
+  assert.match(writingInput.writingBrief.instruction, /confident, distinctive point of view/u);
   assert.doesNotMatch(writingInput.writingBrief.instruction, /8–18 words \(never more than 25\)/u);
-  assert.match(writingInput.writingBrief.instruction, /comic turn.*concrete final-line payoff/u);
+  assert.match(writingInput.writingBrief.instruction, /A premise-specific comic turn is welcome but not compulsory/u);
   assert.ok(writingInput.sharedCreativeContext);
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.recentHistory));
   assert.ok(Array.isArray(writingInput.sharedCreativeContext.writingFeedbackRules));
@@ -1844,8 +1844,8 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
     'Reach at least 7/10 while every category scores at least one; improve weak categories when useful, but do not pad or hold a sound contribution for polish alone.',
-    'For an original post, use at least three concrete details to make the situation recognisable and connect them to a memorable opinion or comic payoff; do not bolt on a lesson or generic question. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
-    'For an original post, make the comic turn visible: setup, a premise-specific reversal or escalation, and a concrete final-line payoff. Avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, make the edge visible with a precise distinction, fair contrast or pointed challenge; humour is optional.'
+    'For an original post, use two concrete details to make the situation recognisable; add a third only when the premise supports it. Connect them to a memorable opinion, recognisable truth or comic payoff when one fits. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
+    'For an original post, make the point distinctive with explicit contrast, a fair challenge, a pointed question or a premise-specific comic turn. Humour is optional; avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, use a precise distinction, fair contrast or pointed challenge.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
