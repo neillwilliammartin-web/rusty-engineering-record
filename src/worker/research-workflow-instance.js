@@ -224,11 +224,48 @@ async function runResearchWorkflowWork({
       })
     : persistedInitialEnvelope;
   const publicActionWorkflowAvailable = initial?.publicActionWorkflowAvailable === true;
-  const envelope = validateHeartbeatWorkflowEnvelope(initialEnvelope, {
+  const initialWorkflowEnvelope = validateHeartbeatWorkflowEnvelope(initialEnvelope, {
     heartbeatId: payload.heartbeatId,
     scopeId: payload.scopeId,
     workProfile: payload.workProfile
   });
+  let envelope = initialWorkflowEnvelope;
+  let profileBResearchPreflight = null;
+  if (payload.workProfile === 'b') {
+    // Profile B owns a protected 7-source discovery lane and three fresh
+    // thread reads. Run that research slice before the notification inbox can
+    // consume the durable-step budget. Research units are read-only/checkpointed;
+    // any next unit not reached here is safely re-selected from D1 next time.
+    profileBResearchPreflight = await runResearchWorkflowLoop({
+      step,
+      envelope,
+      env,
+      now: payload.scheduledAt,
+      runtimeFactory,
+      maxSteps: Math.min(12, HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - initialWorkflowEnvelope.stepCount - 4)
+    });
+    envelope = profileBResearchPreflight.envelope;
+    if (envelope.workUnit !== null) {
+      envelope = createHeartbeatWorkflowEnvelope({
+        ...envelope,
+        phase: 'preflight',
+        workUnit: null,
+        cursor: {
+          ...(envelope.cursor ?? {}),
+          profileBDeferredResearchWorkUnit: envelope.workUnit
+        }
+      });
+    }
+  }
+  const profileBResearchPreflightEvidence = profileBResearchPreflight
+    ? Object.freeze({
+        status: profileBResearchPreflight.status,
+        steps: profileBResearchPreflight.executedSteps,
+        workUnits: Object.freeze(profileBResearchPreflight.outcomes.map(item => item.workUnitKind).filter(Boolean)),
+        discoveryRequestsUsed: envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used,
+        freshThreadReadsUsed: envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used
+      })
+    : null;
   // The release decision defers supplementary /home reads while the
   // primary inbox is being drained. This Workflow uses only the saved inbox,
   // current page IDs and durable comment retry markers for post selection.
@@ -238,7 +275,7 @@ async function runResearchWorkflowWork({
     env,
     now: payload.scheduledAt,
     runtimeFactory,
-    pageLimit: 10,
+    pageLimit: payload.workProfile === 'b' ? 5 : 10,
     deferCursorCommit: true
   });
 
@@ -252,7 +289,8 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
-      executedSteps: notificationOutcome.envelope.stepCount - envelope.stepCount,
+      profileBResearchPreflight: profileBResearchPreflightEvidence,
+      executedSteps: notificationOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: notificationOutcome.envelope
     });
   }
@@ -264,6 +302,7 @@ async function runResearchWorkflowWork({
     now: payload.scheduledAt,
     homeActivityRows: [],
     currentPagePostIds: notificationOutcome.pagePostIds ?? [],
+    limit: payload.workProfile === 'b' ? 2 : 9,
     runtimeFactory
   });
 
@@ -281,14 +320,22 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
-      executedSteps: postQueueOutcome.envelope.stepCount - envelope.stepCount,
+      executedSteps: postQueueOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: postQueueOutcome.envelope
     });
   }
 
+  // The post-queue may finish in its own internal phase. Once its work unit is
+  // clear and its status is one of the accepted checkpoints, normalize the
+  // envelope to the acknowledgement phase expected by the next durable step.
+  const replyReadyEnvelope = createHeartbeatWorkflowEnvelope({
+    ...postQueueOutcome.envelope,
+    phase: 'notification-page',
+    workUnit: null
+  });
   const replyAcknowledgementOutcome = await runNotificationReplyAcknowledgementStep({
     step,
-    envelope: postQueueOutcome.envelope,
+    envelope: replyReadyEnvelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory
@@ -304,7 +351,7 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
-      executedSteps: replyAcknowledgementOutcome.envelope.stepCount - envelope.stepCount,
+      executedSteps: replyAcknowledgementOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: replyAcknowledgementOutcome.envelope
     });
   }
@@ -330,7 +377,7 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
-      executedSteps: replySelectionOutcome.envelope.stepCount - envelope.stepCount,
+      executedSteps: replySelectionOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: replySelectionOutcome.envelope
     });
   }
@@ -360,7 +407,7 @@ async function runResearchWorkflowWork({
         homeActivityPostsAvailable: 0,
         heartbeatId: payload.heartbeatId,
         workProfile: payload.workProfile,
-        executedSteps: replyOutcome.envelope.stepCount - envelope.stepCount,
+        executedSteps: replyOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
         envelope: replyOutcome.envelope
       });
     }
@@ -408,7 +455,7 @@ async function runResearchWorkflowWork({
       homeActivityPostsAvailable: 0,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
-      executedSteps: pageCursorOutcome.envelope.stepCount - envelope.stepCount,
+      executedSteps: pageCursorOutcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: pageCursorOutcome.envelope
     });
   }
@@ -432,7 +479,7 @@ async function runResearchWorkflowWork({
       publicActionStatus: 'deferred-step-ceiling',
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
-      executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+      executedSteps: workflowEnvelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: workflowEnvelope
     });
   }
@@ -509,7 +556,7 @@ async function runResearchWorkflowWork({
       researchPhaseCheckpointed: false,
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
-      executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+      executedSteps: workflowEnvelope.stepCount - initialWorkflowEnvelope.stepCount,
       envelope: workflowEnvelope
     });
   }
@@ -553,7 +600,8 @@ async function runResearchWorkflowWork({
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: outcome.envelope.stepCount - envelope.stepCount,
+    profileBResearchPreflight: profileBResearchPreflightEvidence,
+    executedSteps: outcome.envelope.stepCount - initialWorkflowEnvelope.stepCount,
     envelope: outcome.envelope
   });
 }
