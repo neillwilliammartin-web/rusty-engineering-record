@@ -693,7 +693,7 @@ test('a found but parent-mismatched remote comment ID remains held and is never 
     transportOutcome: 'accepted',
     publicReadback: 'unavailable',
     resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
-    submissionEvidence: { accepted: true, remoteId: 'comment-parent-mismatch' }
+    submissionEvidence: { accepted: true }
   });
   ports.storage.getPublicOutcome = async actionId =>
     [...ports.storage.outcomes].reverse().find(outcome => outcome.actionId === actionId) ?? null;
