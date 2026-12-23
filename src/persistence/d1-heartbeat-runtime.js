@@ -724,10 +724,42 @@ export function createD1HeartbeatRuntime({
         pendingWork: describePending(dueJobs(initialJobs, now))
       });
 
-      const [heartbeatState, jobs] = await Promise.all([
+      const [storedHeartbeatState, jobs] = await Promise.all([
         repository.getHeartbeatState(),
         Promise.resolve(initialJobs)
       ]);
+      const heartbeatState = storedHeartbeatState && typeof storedHeartbeatState === 'object'
+        ? storedHeartbeatState
+        : { activeRun: null, recoveryAlarm: null, nextHeartbeatAt: null, lastRun: null, holds: [] };
+      heartbeatState.postCountByUtcDate = {
+        ...(heartbeatState.postCountByUtcDate && typeof heartbeatState.postCountByUtcDate === 'object'
+          ? heartbeatState.postCountByUtcDate : {})
+      };
+      heartbeatState.postCountReadbackStatusByUtcDate = {
+        ...(heartbeatState.postCountReadbackStatusByUtcDate && typeof heartbeatState.postCountReadbackStatusByUtcDate === 'object'
+          ? heartbeatState.postCountReadbackStatusByUtcDate : {})
+      };
+      const utcDate = now.slice(0, 10);
+      let utcDateCount = null;
+      let utcDateCountStatus = 'available';
+      try {
+        if (typeof repository.countSubmittedPostAttemptsForUtcDate !== 'function') {
+          throw new Error('daily-post-count-readback-unavailable');
+        }
+        const submittedCount = await repository.countSubmittedPostAttemptsForUtcDate(utcDate);
+        const persistedCount = Number(heartbeatState.postCountByUtcDate[utcDate] ?? 0);
+        if (!Number.isSafeInteger(submittedCount) || submittedCount < 0 ||
+            !Number.isSafeInteger(persistedCount) || persistedCount < 0) {
+          throw new Error('daily-post-count-readback-invalid');
+        }
+        utcDateCount = Math.max(persistedCount, submittedCount);
+        heartbeatState.postCountByUtcDate[utcDate] = utcDateCount;
+        heartbeatState.postCountReadbackStatusByUtcDate[utcDate] = 'available';
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        utcDateCountStatus = 'unavailable';
+        heartbeatState.postCountReadbackStatusByUtcDate[utcDate] = 'unavailable';
+      }
       const leaseMs = input.leaseMs ?? 120_000;
       let result;
       try {
@@ -737,6 +769,8 @@ export function createD1HeartbeatRuntime({
           leaseMs,
           jobs,
           heartbeatState,
+          utcDateCount,
+          utcDateCountStatus,
           scheduledPostRecoveryJobs
         }, ports);
       } catch (error) {
@@ -1193,11 +1227,17 @@ export function createD1HeartbeatRuntime({
           committed: Math.max(0, committed)
         };
       };
-      const utcDay = finishedAt.slice(0, 10);
-      const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
+      const utcDay = startedAt.slice(0, 10);
+      const postCountStatus = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDay] === 'unavailable'
+        ? 'unavailable' : 'available';
+      const postCountValue = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
+      const postCount = Number.isSafeInteger(postCountValue) && postCountValue >= 0 ? postCountValue : null;
+      const originalPostActivity = postCountStatus === 'unavailable' || postCount === null
+        ? { used: null, limit: 5, remaining: null, status: 'unavailable' }
+        : { used: postCount, limit: 5, remaining: Math.max(0, 5 - postCount) };
       const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
       const dailyActivity = {
-        originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
+        originalPosts: originalPostActivity,
         communityComments: activityCounter(resources.ordinaryComments, 55),
         joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
         notificationReplies: activityCounter(resources.notificationReplies, 15),

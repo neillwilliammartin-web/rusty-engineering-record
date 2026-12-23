@@ -2537,5 +2537,5 @@ test('daily activity reports an unavailable original-post count as NOT AVAILABLE
 
   assert.equal(report.dailyActivity.originalPosts.status, 'unavailable');
   assert.equal(report.dailyActivity.originalPosts.used, null);
-  assert.match(formatHeartbeatReport(report), /Original posts: NOT AVAILABLE/i);
+  assert.match(formatHeartbeatReport(report), /Original post slots: NOT AVAILABLE/i);
 });

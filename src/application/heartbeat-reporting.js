@@ -54,9 +54,13 @@ function normalizeDailyActivity(value, updatedAt) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const normalize = (item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
-    const used = Number(item.used ?? item.committed);
     const limit = Number(item.limit ?? item.dailyLimit);
-    if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return null;
+    if (!Number.isFinite(limit) || limit <= 0) return null;
+    if (item.status === 'unavailable') {
+      return { used: null, limit: Math.floor(limit), remaining: null, status: 'unavailable' };
+    }
+    const used = Number(item.used ?? item.committed);
+    if (!Number.isFinite(used) || used < 0) return null;
     const wholeUsed = Math.floor(used);
     const wholeLimit = Math.floor(limit);
     const remainingValue = item.remaining;
@@ -149,7 +153,9 @@ function dailyActivityLines(report) {
     lines.push(`The shared daily ceiling of ${activity.combinedCommentReplies.limit} comment/reply actions across ordinary comments, joined discussions and notification replies has been reached.`);
   }
   for (const [label, item] of entries) {
-    if (item.publiclyVisible !== undefined || item.unverified > 0 || item.heldOrInvisible > 0) {
+    if (item.status === 'unavailable') {
+      lines.push(`- ${label}: NOT AVAILABLE (daily count readback failed; original posts remain held).`);
+    } else if (item.publiclyVisible !== undefined || item.unverified > 0 || item.heldOrInvisible > 0) {
       lines.push(`- ${label}: ${item.publiclyVisible ?? 'not confirmed'} publicly visible; ${item.unverified ?? 0} legacy/unattributed; ${item.heldOrInvisible ?? 0} pending/uncertain; ${item.remaining} remaining (${item.used}/${item.limit} settled).`);
     } else {
       const suffix = item.remaining > 0 ? ` (${item.remaining} left)` : ' (daily limit reached)';
