@@ -994,7 +994,16 @@ test('stale public action is completed only after positive public readback', asy
   const platform = createFakePlatform();
   platform.readbacks.push('stale-recovered-comment');
   const readPublic = platform.readPublic.bind(platform);
-  platform.readPublic = async (...args) => ({ ...await readPublic(...args), authoritative: true });
+  platform.readPublic = async (...args) => {
+    const readback = await readPublic(...args);
+    return {
+      ...readback,
+      authoritative: true,
+      renderedBadgeEvidence: readback.renderedBadgeEvidence
+        ? { ...readback.renderedBadgeEvidence, commentId: readback.remoteId }
+        : readback.renderedBadgeEvidence
+    };
+  };
   const runtime = createD1HeartbeatRuntime({
     db: createD1(), limits: limits(), clock, platform
   });
