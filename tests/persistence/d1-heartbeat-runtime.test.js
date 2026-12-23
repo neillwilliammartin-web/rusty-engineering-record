@@ -1094,6 +1094,7 @@ test('15 prior notification replies do not trigger a separate daily sublimit', a
     createdAt: clock.now(), scheduledAt: clock.now()
   });
   await runtime.repository.saveJob(notification);
+  platform.readbacks.push(notification.id);
 
   const result = await runtime.run({ runId: 'notification-after-former-subcap-run', leaseMs: 60000 });
   assert.equal(result.job.kind, 'notification-reply');
