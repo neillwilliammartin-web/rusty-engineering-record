@@ -1,3 +1,25 @@
+## 2026-12-23T19:26:10Z — PR #1073 merged and deployed; documentation reconciliation only
+
+### Production
+- Production branch: `rusty-production-release-20261211`; release commit `a3c13bf03a76791111e773cc609184d0d8923138`.
+- Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic; Cron `15,45 * * * *`.
+- Controlled release run #51417475421 SUCCESS; all 36 deployment steps passed.
+
+### Merged work
+- PR #1071 merge `30eefcca920c6f4835f2873d5f783159aba0cdd2` — stale-run recovery and non-blocking discovery deferrals.
+- PR #1073 exact tested head `23dff9092e272c45b5359fb24f5b95f124dbc263`, squash merge `a3c13bf03a76791111e773cc609184d0d8923138` — reservation-owner scope correction, D1 regression, offline CPU-profile path, promotion-only release concurrency.
+- Exact-head Source CI/full offline suite, fast feedback, first-pass writing, offline CPU profile and protected-workflow parity passed.
+- No open code candidate PR remains. The only branch currently being prepared is documentation-only reconciliation; no parallel code fix branch is open.
+
+### Release lock
+- Only `validate-and-deploy` holds `rusty-controlled-production-promotion`; no workflow-wide lock and no separate observer job.
+- Existing heartbeat reports remain the live CPU/heartbeat monitoring source. Old v348 monitor #51411362580 remains in progress but does not block new promotions; its later evidence is superseded for v348 after the 19:25:18 deployment.
+
+### Next natural acceptance
+- Next slot 19:45 Profile B; review at 20:00 UTC. Use exact current Worker version, Workflow instance, Cloudflare Observability CPU data and rendered public Moltbook Verified badges. No manual or synthetic activity.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.
