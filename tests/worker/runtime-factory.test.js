@@ -2582,3 +2582,26 @@ test('runtime wrapper preserves a persisted request snapshot returned by a repla
   assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 2);
   assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 2);
 });
+
+
+test('Profile B exposes its unused optional request as the bounded discovery fallback lane', async () => {
+  let capturedSources = null;
+  const runtime = createTestRuntime(env(), {
+    workProfile: 'b',
+    fetchImpl: async () => new Response(JSON.stringify({ success: true, data: { posts: [] } }), {
+      status: 200, headers: { 'content-type': 'application/json' }
+    }),
+    researchCycle: async ({ sources }) => {
+      capturedSources = sources;
+      return { status: 'completed', warnings: [] };
+    }
+  });
+  await runtime.ports.research.runCycle({
+    now: '2026-12-23T21:45:00.000Z',
+    workProfile: 'b'
+  });
+  assert.ok(capturedSources);
+  assert.deepEqual(capturedSources.getDiscussionDiscoveryFallbackBudgetSnapshot(), {
+    name: 'research-optional', limit: 1, used: 0, remaining: 1
+  });
+});
