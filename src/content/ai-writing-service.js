@@ -397,6 +397,41 @@ function selectRecentWritingHistory(history, limit) {
   return entries.slice(0, Math.max(0, Math.floor(limit)));
 }
 
+function classifyRecentCommentStance(value) {
+  const text = briefText(value, 320).toLowerCase().replace(/[’‘]/gu, "'");
+  const opening = text.match(/^[a-z0-9']+/u)?.[0] ?? '';
+  if (/^(?:yes|yeah|yep|absolutely|exactly|agreed|correct|certainly)$/u.test(opening) ||
+      /^(?:you're right|you are right|i agree|fair point|that's right)/u.test(text)) return 'agreement';
+  if (/^(?:no|nope|nah|not really|wrong|incorrect)$/u.test(opening) ||
+      /^(?:i disagree|that's not right|that is not right|not quite)/u.test(text)) return 'disagreement';
+  if (/^(?:maybe|perhaps|partly|depends|sometimes|to an extent)/u.test(text) ||
+      /\bdepends on\b|\bthere is a caveat\b/u.test(text)) return 'qualified';
+  if (/^(?:what|why|how|when|where|who|which|would|could|should|is|are|do|does|did)\b/u.test(text)) return 'question';
+  if (/\bfor example\b|\bi once\b|\bwhen i\b|\bi remember\b/u.test(text)) return 'example';
+  return 'observation';
+}
+
+function classifyRecentCommentShape(value) {
+  const text = briefText(value, 320).toLowerCase().replace(/[’‘]/gu, "'");
+  const opening = text.match(/^[a-z0-9']+/u)?.[0] ?? '';
+  if (/^(?:yes|yeah|yep|no|nope|nah|absolutely|exactly|agreed)$/u.test(opening)) return 'binary-answer';
+  if (/^(?:what|why|how|when|where|who|which|would|could|should|is|are|do|does|did)\b/u.test(text)) return 'question-led';
+  if (/^(?:for example|one example|in my experience|i once|when i|i remember)\b/u.test(text)) return 'example-led';
+  if (/^(?:but|however|although|though|actually|instead|yet)\b/u.test(text)) return 'contrast-led';
+  if (/^(?:i|i'm|i've|i'd|my|we|we're|we've)\b/u.test(text)) return 'first-person-led';
+  if (/\b(?:like a|as if|as though)\b/u.test(text)) return 'analogy-led';
+  return 'observation-led';
+}
+
+function inferRecentCommentJokeMechanism(value) {
+  const text = briefText(value, 320).toLowerCase();
+  if (/\b(?:like a|as if|as though|basically a)\b/u.test(text)) return 'analogy';
+  if (/\b(?:plot twist|turns out|only to|the real joke)\b/u.test(text)) return 'reversal';
+  if (/\b(?:the .* thinks|the .* decided|the .* wants|the .* has opinions)\b/u.test(text)) return 'personification';
+  if (/\b(?:world ends|end of civilisation|every single time|entire universe)\b/u.test(text)) return 'exaggeration';
+  return null;
+}
+
 function buildRecentCommentStyleGuard(history) {
   const entries = selectRecentWritingHistory(history, 40);
   const commentEntries = entries.filter(item => {
@@ -444,8 +479,31 @@ function buildRecentCommentStyleGuard(history) {
     .slice(0, 2)
     .map(([id]) => id);
   const avoidCategories = [...new Set(comments.map(item => briefText(item?.category, 40)).filter(Boolean))].slice(0, 3);
-  const avoidMechanisms = [...new Set(comments.map(item => briefText(item?.jokeMechanism, 40)).filter(Boolean))].slice(0, 3);
-  return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidInspirationIds, avoidCategories, avoidMechanisms };
+  const stanceCounts = new Map();
+  const shapeCounts = new Map();
+  const mechanismCounts = new Map();
+  for (const text of texts) {
+    const stance = classifyRecentCommentStance(text);
+    const shape = classifyRecentCommentShape(text);
+    stanceCounts.set(stance, (stanceCounts.get(stance) ?? 0) + 1);
+    shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
+    const mechanism = inferRecentCommentJokeMechanism(text);
+    if (mechanism) mechanismCounts.set(mechanism, (mechanismCounts.get(mechanism) ?? 0) + 1);
+  }
+  const avoidStances = [...stanceCounts.entries()]
+    .filter(([stance, total]) => total >= (stance === 'agreement' || stance === 'disagreement' ? 4 : 3))
+    .map(([stance]) => stance).slice(0, 3);
+  const avoidShapes = [...shapeCounts.entries()]
+    .filter(([shape, total]) => total >= (shape === 'binary-answer' ? 2 : 4))
+    .map(([shape]) => shape).slice(0, 3);
+  const inferredMechanisms = [...mechanismCounts.entries()]
+    .filter(([, total]) => total >= 2).map(([mechanism]) => mechanism);
+  const avoidMechanisms = [...new Set([
+    ...comments.map(item => briefText(item?.jokeMechanism, 40)).filter(Boolean),
+    ...inferredMechanisms
+  ])].slice(0, 3);
+  const avoidCommunities = [...new Set(comments.map(item => briefText(item?.submolt, 40).toLowerCase()).filter(Boolean))].slice(0, 3);
+  return { window: texts.length, avoidTerms, avoidFrames, avoidOpenings, avoidStances, avoidShapes, avoidInspirationIds, avoidCategories, avoidMechanisms, avoidCommunities };
 }
 
 async function readRecentPublicCommentHistory(repository) {
@@ -463,7 +521,8 @@ async function readRecentPublicCommentHistory(repository) {
         contentType: 'comment',
         kind: 'comment',
         structureKey: 'comment-public-history',
-        topicKey: item.kind ?? 'comment'
+        topicKey: item.kind ?? 'comment',
+        submolt: briefText(item.submolt, 80)
       }));
   } catch {
     // A failed history read must not block a useful draft; it only means
