@@ -1313,9 +1313,6 @@ test('readback rejects a submission marker whose job identity conflicts with the
       },
       async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
       async getPublicOutcome(id) { assert.equal(id, actionId); return null; },
-      async completePublicActionSubmissionReadback() {
-        throw new Error('mismatched identity must fail before marker completion');
-      },
       async getJob(id) { assert.equal(id, wrongMarker.jobId); return { ...job, id }; },
       async getHeartbeatState() { return heartbeatState(); }
     },
