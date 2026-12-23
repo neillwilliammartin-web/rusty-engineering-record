@@ -2367,7 +2367,7 @@ test('joined conversation reads split post and comments across optional and thre
   assert.equal(capturedSources.getDiscussionDiscoveryBudgetSnapshot().used, 0);
   assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0);
 
-  await capturedSources.getDiscussionThread('optional-thread');
+  await capturedSources.getJoinedConversationThread('optional-thread');
   assert.equal(capturedSources.getBudgetSnapshot().used, 1,
     'the full post snapshot consumes one optional research request');
   assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,

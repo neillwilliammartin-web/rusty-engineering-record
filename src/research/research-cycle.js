@@ -1064,7 +1064,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   // Revisit discussions Rusty has already joined. These checks are read-only:
   // they preserve the thread's progress and flag new activity for the reply
   // planner without ever posting from a summary or stale snapshot.
-  if ((workUnit === null || workUnit.kind === 'conversation') && workProfile !== 'a' && typeof sources.getDiscussionThread === 'function') {
+  if ((workUnit === null || workUnit.kind === 'conversation') && workProfile !== 'a' &&
+      typeof (sources.getJoinedConversationThread ?? sources.getDiscussionThread) === 'function') {
     try {
       let conversations;
       if (workUnit?.kind === 'conversation' && typeof repository.getResearchRecord === 'function') {
@@ -1096,11 +1097,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
-      const conversationBudget = typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
+      const hasDedicatedConversationReader = typeof sources.getJoinedConversationThread === 'function';
+      const conversationBudget = hasDedicatedConversationReader &&
+          typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
         ? sources.getDiscussionThreadBudgetSnapshot()
         : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
-      // Joined-conversation reads use the protected thread-read lane. The
-      // optional pool is reserved for lower-priority RSS/follow research.
+      // Joined-conversation comments use the protected thread-read lane; a
+      // missing saved post body may use one optional request for its snapshot.
       const requestsAvailableForConversations = conversationBudget &&
         Number.isFinite(conversationBudget.remaining)
         ? conversationBudget.remaining
@@ -1137,7 +1140,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             ...(typeof conversation.body === 'string' ? { body: conversation.body } : {}),
             ...(Array.isArray(conversation.comments) ? { comments: conversation.comments } : {})
           };
-          const snapshot = await sources.getDiscussionThread(threadId, { post: suppliedPost });
+          const readConversationThread = sources.getJoinedConversationThread ?? sources.getDiscussionThread;
+          const snapshot = await readConversationThread(threadId, { post: suppliedPost });
           if (snapshot?.available !== true || !Array.isArray(snapshot.comments)) {
             const reason = safeConversationReadCategory(
               snapshot?.reason,

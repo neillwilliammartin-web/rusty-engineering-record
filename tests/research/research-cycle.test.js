@@ -151,7 +151,7 @@ test('Profile B splits joined-conversation post and comments reads across the op
       getDiscussionDiscoveryBudgetSnapshot: () => ({
         name: 'research-discovery', limit: 7, used: 7 - discoveryRemaining, remaining: discoveryRemaining
       }),
-      async getDiscussionThread(id, options) {
+      async getJoinedConversationThread(id, options) {
         conversationReads += 1;
         optionalRemaining -= 1;
         threadReadRemaining -= 1;
@@ -216,7 +216,7 @@ test('conversation research work units process one durable record and skip unrel
       feeds: [{ id: 'must-not-run', lane: 'owner_factory', url: 'https://example.invalid/feed' }]
     },
     sources: {
-      async getDiscussionThread(id, options) {
+      async getJoinedConversationThread(id, options) {
         threadReads.push(id);
         assert.equal(options.post.id, id);
         assert.equal(options.post.title, 'Selected conversation');
@@ -562,7 +562,7 @@ test('missing conversation work units remain incomplete and do not fall through 
     workProfile: 'b',
     settings: { interests: [] },
     sources: {
-      async getDiscussionThread() { sourceReads += 1; throw new Error('no conversation should be read'); },
+      async getJoinedConversationThread() { sourceReads += 1; throw new Error('no conversation should be read'); },
       async listDiscussions() { sourceReads += 1; throw new Error('discovery must not run'); }
     },
     repository,
@@ -807,7 +807,7 @@ test('joined conversations are revisited and new replies are durably flagged for
   let reads = 0;
   const result = await runAutonomousResearchCycle({
     now: '2026-12-07T10:00:00Z', settings: { interests: [] },
-    sources: { async getDiscussionThread(id) {
+    sources: { async getJoinedConversationThread(id) {
       assert.equal(id, 'thread-return'); reads += 1;
       return { available: true, post: { id }, comments: [
         { id: 'c1', created_at: '2026-12-07T09:05:00Z' },
@@ -831,7 +831,7 @@ test('joined conversations are not checked before their next visit is due', asyn
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:later', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'later', threadId: 'later', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', nextCheckAt: '2026-12-07T11:00:00Z', status: 'active' });
   let reads = 0;
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, sources: { async getDiscussionThread() { reads += 1; return { available: true, comments: [] }; } }, repository });
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, sources: { async getJoinedConversationThread() { reads += 1; return { available: true, comments: [] }; } }, repository });
   assert.equal(reads, 0);
   assert.equal(result.conversationsChecked, 0);
 });
@@ -851,7 +851,7 @@ test('return visit uses the accounted writer and queues one threaded reply to th
     now: '2026-12-07T10:00:00Z', settings: { interests: [] }, ownAgentName: 'Rusty',
     writing: { async draftComment(input) { writerCalls.push(input); return { accepted: true, text: 'That is a fair point, but there is another angle worth looking at.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } },
     repository: { ...repository, async saveJob(job) { queued.push(job); return job; } },
-    sources: { async getDiscussionThread() { return { available: true,
+    sources: { async getJoinedConversationThread() { return { available: true,
       post: { id: 'reply-thread', title: 'A useful ongoing discussion', content: 'The original topic.' },
       comments: [
         { id: 'c1', author_name: 'Rusty', content: 'My original comment.' },
@@ -881,7 +881,7 @@ test('return visit does not queue a comment when the AI says skip', async t => {
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:skip-thread', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'skip-thread', threadId: 'skip-thread', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], nextCheckAt: '2026-12-07T09:30:00Z', status: 'active' });
   const queued = [];
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment() { return { accepted: true, text: '[SKIP]' }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); } }, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'new', author_name: 'Other', content: 'No useful reply is needed here.' }] }; } } });
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment() { return { accepted: true, text: '[SKIP]' }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); } }, sources: { async getJoinedConversationThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'new', author_name: 'Other', content: 'No useful reply is needed here.' }] }; } } });
   assert.equal(result.conversationRepliesQueued, 0);
   assert.equal(result.conversationRepliesSkipped, 1);
   assert.equal(queued.length, 0);
@@ -891,7 +891,7 @@ test('Rustys own verified follow-up is not mistaken for a new human reply', asyn
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:own-echo', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'own-echo', threadId: 'own-echo', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], ourCommentText: 'Rustys own follow-up text.', nextCheckAt: '2026-12-07T09:30:00Z', status: 'active' });
   let writerCalls = 0;
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, ownAgentName: 'Rusty', writing: { async draftComment() { writerCalls += 1; return { accepted: true, text: 'Should not happen.' }; } }, repository, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'new', author_name: 'Rusty', content: 'Rustys own follow-up text.' }] }; } } });
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, ownAgentName: 'Rusty', writing: { async draftComment() { writerCalls += 1; return { accepted: true, text: 'Should not happen.' }; } }, repository, sources: { async getJoinedConversationThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'new', author_name: 'Rusty', content: 'Rustys own follow-up text.' }] }; } } });
   const saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
   assert.equal(result.conversationsWithNewActivity, 0);
   assert.equal(writerCalls, 0);
@@ -903,7 +903,7 @@ test('a queued conversation reply prevents a second draft before the first actio
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:pending', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'pending', threadId: 'pending', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], pendingReplyJobId: 'reply-job-pending', nextCheckAt: '2026-12-07T09:30:00Z', status: 'reply-queued' });
   let writerCalls = 0;
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment() { writerCalls += 1; return { accepted: true, text: 'A second reply.' }; } }, repository: { ...repository, async saveJob() { throw new Error('must not queue'); } }, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'new', author_name: 'Other', content: 'A new reply worth discussing.' }] }; } } });
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment() { writerCalls += 1; return { accepted: true, text: 'A second reply.' }; } }, repository: { ...repository, async saveJob() { throw new Error('must not queue'); } }, sources: { async getJoinedConversationThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'new', author_name: 'Other', content: 'A new reply worth discussing.' }] }; } } });
   assert.equal(result.conversationsChecked, 1);
   assert.equal(writerCalls, 0);
 });
@@ -912,7 +912,7 @@ test('first return visit without a saved baseline only treats comments newer tha
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({ id: 'conversation:first-return', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'first-return', threadId: 'first-return', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: null, lastCommentIds: [], nextCheckAt: '2026-12-07T09:30:00Z', status: 'active' });
   const queued = [];
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, ownAgentName: 'Rusty', writing: { async draftComment(input) { assert.match(input.sourceText, /arrived after Rusty joined/); return { accepted: true, text: 'A proper follow-up.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); } }, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, ownAgentName: 'Rusty', writing: { async draftComment(input) { assert.match(input.sourceText, /arrived after Rusty joined/); return { accepted: true, text: 'A proper follow-up.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); } }, sources: { async getJoinedConversationThread() { return { available: true, post: { title: 'Thread' }, comments: [
     { id: 'old', author_name: 'EarlierAgent', content: 'This was already here before Rusty joined.', created_at: '2026-12-07T08:30:00Z' },
     { id: 'new', author_name: 'LaterAgent', content: 'This arrived after Rusty joined and needs a response.', created_at: '2026-12-07T09:45:00Z' }
   ] }; } } });
@@ -1258,7 +1258,7 @@ test('return visits get first call on the shared AI budget before new discussion
   const vocabularyUsed = [];
   const queued = [];
   const sources = {
-    async getDiscussionThread(id) {
+    async getJoinedConversationThread(id) {
       if (id === 'priority-thread') return { available: true, post: { title: 'Ongoing thread', content: 'A discussion about useful agent memory.' }, comments: [
         { id: 'old', author_name: 'Human', content: 'Earlier point.' },
         { id: 'new-human', author_name: 'Human', content: 'A new argument that deserves a direct answer.' }
@@ -1294,7 +1294,7 @@ test('AI Neuron exhaustion preserves unseen replies and stops lower-priority dis
   await repository.saveResearchRecord({ id: 'conversation:budget-thread', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'budget-thread', threadId: 'budget-thread', joinedAt: '2026-12-08T22:00:00Z', createdAt: '2026-12-08T22:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], nextCheckAt: '2026-12-08T23:00:00Z', status: 'active' });
   let calls = 0;
   const sources = {
-    async getDiscussionThread() { return { available: true, post: { title: 'Ongoing discussion', content: 'A discussion about useful agent memory.' }, comments: [
+    async getJoinedConversationThread() { return { available: true, post: { title: 'Ongoing discussion', content: 'A discussion about useful agent memory.' }, comments: [
       { id: 'old', author_name: 'Human', content: 'Earlier point.' },
       { id: 'new-human', author_name: 'Human', content: 'A new contribution after Rusty joined.' }
     ] }; },
@@ -1363,7 +1363,7 @@ test('conversation follow-up drafting is capped at three attempts per research c
   const queued = [];
   let calls = 0;
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z', settings: {},
-    sources: { async getDiscussionThread(id) { const index = Number(id.split('-')[1]); return { available: true, post: { title: `Thread ${index}`, content: 'The original discussion.' }, comments: [
+    sources: { async getJoinedConversationThread(id) { const index = Number(id.split('-')[1]); return { available: true, post: { title: `Thread ${index}`, content: 'The original discussion.' }, comments: [
       { id: `old-${index}`, author_name: 'Human', content: 'Earlier contribution.' },
       { id: `new-${index}`, author_name: 'Human', content: `A new and worthwhile point for discussion number ${index}.` }
     ] }; } },
@@ -1399,7 +1399,7 @@ test('joined conversation checks rotate by overdue visit rather than repository 
     now: '2026-12-08T10:00:00Z',
     settings: { maxConversationRepliesPerCycle: 3, maxConversationChecksPerCycle: 5 },
     sources: {
-      async getDiscussionThread(id) {
+      async getJoinedConversationThread(id) {
         const index = Number(id.split('-')[1]);
         return { available: true, post: { title: `Thread ${index}`, content: 'The original discussion.' }, comments: [
           { id: `old-${index}`, author_name: 'Human', content: 'Earlier contribution.' },
@@ -1427,7 +1427,7 @@ test('a terminally failed return-reply job clears its pending lock and preserves
   await repository.saveResearchRecord({ id: 'conversation:failed-pending', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'failed-pending', threadId: 'failed-pending', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], pendingReplyJobId: 'reply-job-failed', nextCheckAt: '2026-12-07T09:30:00Z', status: 'reply-queued' });
   const repositoryWithFailedJob = { ...repository, async getJob(id) { assert.equal(id, 'reply-job-failed'); return { id, state: 'failed' }; } };
   let writerCalls = 0;
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment() { writerCalls += 1; return { accepted: true, text: 'Retry later.' }; } }, repository: repositoryWithFailedJob, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'human-new', author_name: 'Human', content: 'A new useful point that deserves a response.' }] }; } } });
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment() { writerCalls += 1; return { accepted: true, text: 'Retry later.' }; } }, repository: repositoryWithFailedJob, sources: { async getJoinedConversationThread() { return { available: true, post: { title: 'Thread' }, comments: [{ id: 'old', author_name: 'Other', content: 'Old comment.' }, { id: 'human-new', author_name: 'Human', content: 'A new useful point that deserves a response.' }] }; } } });
   const saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
   assert.equal(result.conversationRepliesQueued, 0);
   assert.equal(writerCalls, 0);
@@ -1444,7 +1444,7 @@ test('return visit prioritises a direct reply to Rusty over a newer unrelated co
   await repository.saveResearchRecord({ id: 'conversation:direct-first', kind: 'joined-conversation', lane: 'moltbook', subjectId: 'direct-first', threadId: 'direct-first', joinedAt: '2026-12-07T09:00:00Z', createdAt: '2026-12-07T09:00:00Z', lastCommentCount: 1, lastCommentIds: ['old'], ourCommentId: 'rusty-comment', followUpCount: 0, status: 'active', nextCheckAt: '2026-12-07T09:30:00Z' });
   const queued = [];
   let writerInput;
-  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment(input) { writerInput = input; return { accepted: true, text: 'A direct answer to you.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); return job; } }, sources: { async getDiscussionThread() { return { available: true, post: { title: 'Thread' }, comments: [
+  const result = await runAutonomousResearchCycle({ now: '2026-12-07T10:00:00Z', settings: {}, writing: { async draftComment(input) { writerInput = input; return { accepted: true, text: 'A direct answer to you.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; } }, repository: { ...repository, async saveJob(job) { queued.push(job); return job; } }, sources: { async getJoinedConversationThread() { return { available: true, post: { title: 'Thread' }, comments: [
     { id: 'old', author_name: 'Earlier', content: 'Old comment.' },
     { id: 'direct', parent_id: 'rusty-comment', author_name: 'DirectAgent', content: 'Rusty, I tried your suggestion and found another useful result.' },
     { id: 'unrelated-newer', author_name: 'OtherAgent', content: 'A separate newer comment about something else entirely.' }
@@ -2003,7 +2003,7 @@ test('a conversation is closed naturally when the AI judges the exchange finishe
       };
     } },
     repository: { ...repository, async saveJob(job) { queued.push(job); return job; } },
-    sources: { async getDiscussionThread() { return {
+    sources: { async getJoinedConversationThread() { return {
       available: true,
       post: { id: 'natural-end', title: 'A finished exchange', content: 'The original topic.' },
       comments: [
@@ -2035,7 +2035,7 @@ test('a thread reaching three follow-ups is closed without another read or reply
   const result = await runAutonomousResearchCycle({
     now: '2026-12-07T10:00:00Z', settings: { interests: [] },
     repository,
-    sources: { async getDiscussionThread() { reads += 1; return { available: false }; } }
+    sources: { async getJoinedConversationThread() { reads += 1; return { available: false }; } }
   });
   const saved = (await repository.listResearchRecords({ kind: 'joined-conversation' }))[0];
   assert.equal(reads, 0);
@@ -2263,7 +2263,7 @@ test('agent discovery is profile A only and conversations are profile B only', a
   });
   const sources = {
     async listAgents() { agentReads += 1; return []; },
-    async getDiscussionThread() { threadReads += 1; return { available: true, comments: [] }; }
+    async getJoinedConversationThread() { threadReads += 1; return { available: true, comments: [] }; }
   };
   await runAutonomousResearchCycle({
     now: '2026-12-11T03:15:00Z', settings: {}, sources, repository, workProfile: 'a'
@@ -3945,7 +3945,7 @@ test('Workflow conversation work unit closes a follow-up-capped conversation wit
     workUnit: { kind: 'conversation', recordId: conversation.id },
     repository,
     sources: {
-      async getDiscussionThread() {
+      async getJoinedConversationThread() {
         threadReads += 1;
         return { available: true, comments: [] };
       }
@@ -3989,7 +3989,7 @@ test('unavailable joined-conversation reads are deferred without advancing the c
       getDiscussionThreadBudgetSnapshot: () => ({
         name: 'research-thread-reads', limit: 3, used: 1, remaining: 2
       }),
-      async getDiscussionThread(id, options) {
+      async getJoinedConversationThread(id, options) {
         assert.equal(id, conversation.threadId);
         suppliedPost = options.post;
         return { available: false, reason: 'thread-readback-shape-unavailable' };
@@ -4041,7 +4041,7 @@ test('joined-conversation read errors are safely deferred and expose only a boun
       getDiscussionThreadBudgetSnapshot: () => ({
         name: 'research-thread-reads', limit: 3, used: 1, remaining: 2
       }),
-      async getDiscussionThread() { throw error; }
+      async getJoinedConversationThread() { throw error; }
     }
   });
   const saved = await repository.getResearchRecord(conversation.id);

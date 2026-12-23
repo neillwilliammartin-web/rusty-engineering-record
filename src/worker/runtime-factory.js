@@ -496,7 +496,7 @@ export function createRustyWorkerRuntime(env, {
     // A joined conversation uses at most one optional post snapshot and one
     // protected thread-read request for comments. This preserves full post
     // context without exhausting Profile B's one-request optional pool.
-    async getDiscussionThread(postId, { post: suppliedPost = null } = {}) {
+    async getJoinedConversationThread(postId, { post: suppliedPost = null } = {}) {
       const suppliedPostHasBody = [suppliedPost?.content, suppliedPost?.body, suppliedPost?.text]
         .some(value => typeof value === 'string' && value.trim());
       let post = suppliedPostHasBody ? suppliedPost : null;

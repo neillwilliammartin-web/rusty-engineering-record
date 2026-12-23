@@ -439,7 +439,7 @@ test('an incomplete unit remains active and carries consumed budgets into the ne
     runtimeFactory: fake.factory
   });
 
-  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.status, 'step-limit');
   assert.deepEqual(outcome.envelope.workUnit, activeUnit);
   assert.deepEqual(outcome.envelope.completedWorkUnitKeys, []);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
@@ -788,7 +788,7 @@ test('durable Workflow loop stops after one incomplete unit instead of retrying 
     }
   });
 
-  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.status, 'step-limit');
   assert.equal(outcome.executedSteps, 1);
   assert.deepEqual(outcome.envelope.workUnit, activeUnit);
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
