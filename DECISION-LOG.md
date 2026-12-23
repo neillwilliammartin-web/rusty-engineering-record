@@ -1,3 +1,26 @@
+## 2026-12-23T17:17:23Z — owner-directed release and candidate decisions
+
+### Decision: exactly one active candidate
+- Maintain one active Rusty candidate branch/PR only. Add all related fixes to it; do not create parallel fix PRs or leave multiple candidates waiting for release.
+- PR #1067 is merged. The sole active candidate is PR #1069, branch `candidate/rusty-lazy-posthog-import-20261223`, based on production branch commit `831b28b9c8ea5b4ef628f7f0ecd83d71ca6c1aed`.
+
+### Decision: deployment and validation are separate states
+- A production deployment at 100% traffic is **RELEASED**. Operational validation is separately recorded as PENDING, PASS or FAILED.
+- Do not withhold independently ready fixes while waiting for an unrelated prior heartbeat or validation result. Deploy promptly after that fix's own exact-commit gates; do not overlap production promotions.
+- Failed validation leaves the deployed Worker live and is repaired forward. Automatic rollback remains disabled.
+
+### Decision: preserve the CPU target
+- Keep the protected Cron CPU target strictly below 5 ms; do not raise it to make a release pass.
+- v344 is live at 100%. Run #51373973367 failed acceptance because observed post-activation Cron CPU p95 was 5.724 ms (16:15 sample 5.724 ms; 16:45 sample 4.492 ms). D1 reserves passed. Two samples do not establish a sustained trend.
+- Investigate the scheduled Worker startup path in the one active candidate. Offline CPU profiling is not production CPU proof.
+
+### Decision: retain safe holds and public-only evidence
+- 16:45 Profile B completed 7/7 protected discovery reads but one joined-conversation read remained incomplete; notifications and public actions were deferred and no public writes occurred.
+- 16:15 stale-run recovery retained two unresolved actions; do not release/replay without authoritative item-level readback.
+- No synthetic heartbeats, challenge replays, public test actions, production D1 changes, secret changes, Cron changes, paid services or quota increases.
+
+---
+
 ## 2026-12-23 continuation checkpoint — 2026-12-23T07:30:56.152Z
 
 **State: one consolidated candidate in progress; production unchanged.** Continue PR #1050; do not repeat the completed v338 investigation or Firecrawl public-comment audit.
