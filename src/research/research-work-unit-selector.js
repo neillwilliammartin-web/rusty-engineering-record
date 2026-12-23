@@ -28,6 +28,46 @@ function compareCandidates(a, b) {
     String(a.id).localeCompare(String(b.id));
 }
 
+function normalizedCommunity(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  return value.trim().replace(/^m\\//iu, '').toLowerCase().slice(0, 80);
+}
+
+function compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory) {
+  const communityA = normalizedCommunity(a.submolt ?? a.community);
+  const communityB = normalizedCommunity(b.submolt ?? b.community);
+  if (!communityA || !communityB || communityA === communityB) return compareCandidates(a, b);
+  const lastSeen = new Map();
+  recentCommunityHistory.forEach((community, index) => {
+    const key = normalizedCommunity(community);
+    if (key && !lastSeen.has(key)) lastSeen.set(key, index);
+  });
+  const rankA = lastSeen.has(communityA) ? lastSeen.get(communityA) : Number.POSITIVE_INFINITY;
+  const rankB = lastSeen.has(communityB) ? lastSeen.get(communityB) : Number.POSITIVE_INFINITY;
+  if (rankA !== rankB) {
+    if (rankA === Number.POSITIVE_INFINITY) return -1;
+    if (rankB === Number.POSITIVE_INFINITY) return 1;
+    return rankB - rankA;
+  }
+  return compareCandidates(a, b);
+}
+
+function selectDiscoveryWorkUnit({ heartbeatId, discoveryDue, discoverySources, discoveryScanId, completed }) {
+  if (discoveryDue !== true) return null;
+  if (typeof discoveryScanId !== 'string' || !discoveryScanId.trim() ||
+      discoveryScanId.length > 128 || /[^A-Za-z0-9:_-]/u.test(discoveryScanId)) {
+    throw new TypeError('discoveryScanId must be a stable safe identifier');
+  }
+  for (const source of discoverySources) {
+    if (!source || typeof source.sourceId !== 'string' || !source.sourceId.trim() ||
+        source.sourceId.length > 80) continue;
+    const unit = { kind: 'discussion-source', recordId: discoveryScanId + ':' + source.sourceId };
+    if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+  }
+  const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + discoveryScanId };
+  return completed.has(workUnitKey(unit)) ? null : Object.freeze(unit);
+}
+
 /**
  * Select exactly one durable research unit from records already loaded by the
  * current planning step. This helper performs no I/O and never advances a
@@ -42,6 +82,8 @@ export function selectNextResearchWorkUnit({
   discoveryDue = false,
   discoverySources = [],
   discoveryScanId = heartbeatId,
+  recentCommunityHistory = [],
+  freshThreadReadsRemaining = 3,
   rssFeedIds = [],
   rssFeedDue = false,
   nextRssFeedId = null,
@@ -57,48 +99,58 @@ export function selectNextResearchWorkUnit({
     throw new TypeError('workProfile must be a, b or all');
   }
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
-      !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys)) {
+      !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys) ||
+      !Array.isArray(recentCommunityHistory) || !Number.isInteger(freshThreadReadsRemaining) ||
+      freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
   const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
-  const conversation = workProfile === 'a' ? null : conversations
+  const eligibleConversations = workProfile === 'a' ? [] : conversations
     .filter(item => recordId(item, 'conversation') &&
       !['closed', 'muted'].includes(item.status) &&
       (conversationFollowUpLimitReached(item) ||
         !item.nextCheckAt || !Number.isFinite(Date.parse(item.nextCheckAt)) ||
         Date.parse(item.nextCheckAt) <= nowMs))
-    .sort(compareDueConversations)
-    .find(item => !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
-  if (conversation) {
-    return Object.freeze({ kind: 'conversation', recordId: conversation.id });
-  }
-
-  const candidate = candidates
+    .sort(compareDueConversations);
+  const eligibleCandidates = candidates
     .filter(item => recordId(item, 'discussion-candidate') &&
       item.kind === 'discussion-candidate' &&
       !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
       (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
         Date.parse(item.nextAttemptAt) <= nowMs))
-    .sort(compareCandidates)
-    .find(item => !completed.has(workUnitKey({ kind: 'discussion-candidate', recordId: item.id })));
-  if (candidate) {
-    return Object.freeze({ kind: 'discussion-candidate', recordId: candidate.id });
+    .sort(compareCandidates);
+  const candidateShortlist = eligibleCandidates.slice(0, 12)
+    .sort((a, b) => compareCandidatesForCommunityDiversity(a, b, recentCommunityHistory));
+  const firstCandidate = candidateShortlist.find(item =>
+    !completed.has(workUnitKey({ kind: 'discussion-candidate', recordId: item.id })));
+  const firstConversation = eligibleConversations.find(item =>
+    !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
+
+  // Profile B's protected seven-source discovery scan is first, not a
+  // best-effort tail task after notifications or a backlog of saved candidates.
+  if (workProfile === 'b' && discoveryDue === true) {
+    const discoveryUnit = selectDiscoveryWorkUnit({
+      heartbeatId, discoveryDue, discoverySources, discoveryScanId, completed
+    });
+    if (discoveryUnit) return discoveryUnit;
   }
 
-  if (discoveryDue === true) {
-    if (typeof discoveryScanId !== 'string' || !discoveryScanId.trim() ||
-        discoveryScanId.length > 128 || /[^A-Za-z0-9:_-]/u.test(discoveryScanId)) {
-      throw new TypeError('discoveryScanId must be a stable safe identifier');
-    }
-    for (const source of discoverySources) {
-      if (!source || typeof source.sourceId !== 'string' || !source.sourceId.trim() ||
-          source.sourceId.length > 80) continue;
-      const unit = { kind: 'discussion-source', recordId: discoveryScanId + ':' + source.sourceId };
-      if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
-    }
-    const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + discoveryScanId };
-    if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+  // Profile B reserves its three fresh-thread reads for diverse new discussions
+  // before returning to joined-conversation maintenance.
+  if (workProfile === 'b' && freshThreadReadsRemaining > 0 && firstCandidate) {
+    return Object.freeze({ kind: 'discussion-candidate', recordId: firstCandidate.id });
   }
+  if (firstConversation) {
+    return Object.freeze({ kind: 'conversation', recordId: firstConversation.id });
+  }
+  if (firstCandidate) {
+    return Object.freeze({ kind: 'discussion-candidate', recordId: firstCandidate.id });
+  }
+
+  const discoveryUnit = selectDiscoveryWorkUnit({
+    heartbeatId, discoveryDue, discoverySources, discoveryScanId, completed
+  });
+  if (discoveryUnit) return discoveryUnit;
 
   if (rssFeedDue === true && Array.isArray(rssFeedIds) && rssFeedIds.length > 0) {
     const validFeedIds = rssFeedIds.filter(id =>
