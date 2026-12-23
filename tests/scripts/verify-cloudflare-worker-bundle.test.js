@@ -30,8 +30,38 @@ test('verifies the deployed Worker has the fail-closed Workflow binding and exac
   const result = await verifyWorkflowBinding({ accountId: 'account', apiToken: 'token', workerName: 'rusty-worker', fetchImpl });
   assert.equal(result.workflowName, 'rusty-research-workflow');
   assert.equal(result.className, 'RustyResearchWorkflow');
-  assert.equal(result.workerCronRemainsAuthoritative, true);
+  assert.equal(result.workflowHasNoNativeSchedule, true);
+  assert.equal(result.workerCronRemainsAuthoritative, undefined);
   assert.equal(calls.length, 2);
+});
+
+test('fails closed when the Workflow API omits the schedules inventory', async () => {
+  let calls = 0;
+  await assert.rejects(verifyWorkflowBinding({
+    accountId: 'account',
+    apiToken: 'token',
+    workerName: 'rusty-worker',
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) return Response.json({
+        success: true,
+        result: { bindings: [
+          { type: 'workflow', name: 'RUSTY_RESEARCH_WORKFLOW', workflow_name: 'rusty-research-workflow' },
+          { type: 'plain_text', name: 'RUSTY_WORKFLOW_REQUIRED', text: 'true' }
+        ] }
+      });
+      return Response.json({
+        success: true,
+        result: {
+          name: 'rusty-research-workflow',
+          script_name: 'rusty-worker',
+          class_name: 'RustyResearchWorkflow',
+          script_deleted: false
+        }
+      });
+    }
+  }), /omitted schedules/);
+  assert.equal(calls, 2);
 });
 
 test('fails closed when the deployed Worker lacks the required Workflow binding or launcher flag', async () => {

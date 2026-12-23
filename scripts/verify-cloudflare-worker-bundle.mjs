@@ -147,16 +147,21 @@ export async function verifyWorkflowBinding({ accountId, apiToken, workerName, f
       if (workflow?.success !== true || workflow?.result?.name !== 'rusty-research-workflow' ||
           workflow?.result?.script_name !== workerName ||
           workflow?.result?.class_name !== 'RustyResearchWorkflow' ||
-          workflow?.result?.script_deleted === true ||
-          (Array.isArray(workflow?.result?.schedules) && workflow.result.schedules.length !== 0)) {
-        throw new Error('Deployed Rusty Workflow resource is missing, misbound, or has a duplicate native schedule');
+          workflow?.result?.script_deleted === true) {
+        throw new Error('Deployed Rusty Workflow resource is missing or misbound');
+      }
+      if (!Array.isArray(workflow?.result?.schedules)) {
+        throw new Error('Cloudflare Workflow response omitted schedules; cannot verify that no native schedule exists');
+      }
+      if (workflow.result.schedules.length !== 0) {
+        throw new Error('Deployed Rusty Workflow resource has a duplicate native schedule');
       }
       return Object.freeze({
         workerName,
         workflowName: workflow.result.name,
         className: workflow.result.class_name,
         workflowBinding: 'RUSTY_RESEARCH_WORKFLOW',
-        workerCronRemainsAuthoritative: true
+        workflowHasNoNativeSchedule: true
       });
     } catch (error) {
       lastError = error;
