@@ -1,3 +1,13 @@
+## Decision — 23 December 2026, 19:40 UTC — canonical operator paperwork
+
+- `main` is the canonical home for current operator handovers, status, resume state, branch/PR status, handbook and release runbook. The production release branch remains the runtime source line; never merge, rebase, cherry-pick, reset or sync the two diverged branches as routine housekeeping.
+- `CURRENT-HANDOVER-2026-12-23-1925.md` is the single current handover. Its top dated checkpoint is authoritative; earlier sections in status/register/handbook files remain historical evidence and must not be followed as current operating instructions.
+- `AGENTS.md`, README, Start Here, Operator Handbook and Release Runbook must all point to the same current handover. The first-read procedure reads working records from `main`, not from the production release branch.
+- Keep one runtime/code candidate at a time and at most one consolidated docs-only housekeeping PR at a time. Start documentation work from the latest main head, verify base/head and changed files before merge, and avoid copying old PR counts or stale blockers into current snapshots.
+- Latest main paperwork merge PR #1087 is `ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`. No runtime, Worker, D1, Cron, secret, model, quota or public-action setting changes were made by this decision.
+
+---
+
 ## Decision — 23 December 2026 19:25 UTC — one candidate and prompt release
 
 Owner-approved operating decisions, reaffirmed and implemented in merged PR #1073:
