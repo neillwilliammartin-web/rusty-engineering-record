@@ -299,12 +299,12 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation success text describes the CPU evidence without replacing the strict reserve gate', () => {
+test('post-activation success text confirms complete unsampled per-step CPU is mandatory', () => {
   assert.ok(releaseWorkflow.includes(
-    'Cron launcher CPU p95/max and Workflow failure outcomes are checked.'
+    'Cron launcher CPU p95/max, Workflow failure outcomes, and complete unsampled STEP_SUCCESS CPU evidence for every step are mandatory'
   ));
   assert.ok(releaseWorkflow.includes(
-    'per-step p95 is reported only if complete unsampled STEP_SUCCESS CPU rows are actually exposed (otherwise NOT AVAILABLE).'
+    'fails closed if per-step evidence is missing, incomplete, sampled'
   ));
   assert.equal(releaseWorkflow.includes('Workflow-step p95/p99.9'), false);
   assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success'/,
