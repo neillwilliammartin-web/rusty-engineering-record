@@ -317,6 +317,10 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       return typeof client.getBudgetSnapshot === 'function'
         ? client.getBudgetSnapshot() : null;
     },
+    getOptionalBudgetSnapshot() {
+      return fallbackClient !== client && typeof fallbackClient.getBudgetSnapshot === 'function'
+        ? fallbackClient.getBudgetSnapshot() : null;
+    },
     async listAgents({ limit = 50, now = Date.now() } = {}) {
       // Rotate one feed per due scan. Three parallel reads used to consume
       // most of the optional pool before discussion threads could be checked.
@@ -384,7 +388,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
 
     async readDiscussionDiscoverySourceWorkUnit({
-      source, limit = 50, workProfile = 'all', allowSearches = true
+      source, limit = 50, workProfile = 'all', allowSearches = true, useOptionalLane = false
     } = {}) {
       if (!source || typeof source !== 'object' || Array.isArray(source) ||
           typeof source.sourceId !== 'string' || typeof source.type !== 'string') {
@@ -394,16 +398,25 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         throw new TypeError('workProfile must be a, b or all');
       }
       if (typeof allowSearches !== 'boolean') throw new TypeError('allowSearches must be boolean');
+      if (typeof useOptionalLane !== 'boolean') throw new TypeError('useOptionalLane must be boolean');
       const profileB = workProfile === 'b';
-      const readPosts = options => readPublicPostsWithFallback(client, options, {
-        fallbackClient,
-        primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
-      });
+      if (useOptionalLane && (!profileB || source.type !== 'submolt' ||
+          fallbackClient === client || typeof fallbackClient.getPublicPosts !== 'function')) {
+        throw new TypeError('the optional request lane is only available for Profile B public submolt reads');
+      }
+      const requestLane = useOptionalLane ? 'research-optional' : 'research-discovery';
+      const readPosts = options => useOptionalLane
+        ? fallbackClient.getPublicPosts(options)
+        : readPublicPostsWithFallback(client, options, {
+          fallbackClient,
+          primaryMethod: profileB ? 'getPublicPosts' : 'getPosts'
+        });
       let response;
       const diagnosticForError = error => ({
         source: source.sourceId,
         status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
         itemCount: 0,
+        requestLane,
         errorCode: error?.code ?? error?.name ?? 'read-failed',
         ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
         ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
@@ -480,6 +493,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           source: source.sourceId,
           status: 'available',
           itemCount: posts.length,
+          requestLane,
           ...(fallback ? {
             fallbackUsed: true,
             fallbackErrorCode: fallback.errorCode

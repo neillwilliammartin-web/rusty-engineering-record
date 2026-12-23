@@ -1204,3 +1204,57 @@ test('Profile B rotates to two new communities on each consecutive 30-minute wak
   assert.equal(next.length, 2);
   assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
 });
+
+
+test('Profile B protected submolt reads can use the unused optional request lane', async () => {
+  const { createMoltbookResearchSources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const discoveryBudget = {
+    name: 'research-discovery', limit: 7, used: 7, remaining: 0
+  };
+  const optionalBudget = {
+    name: 'research-optional', limit: 1, used: 0, remaining: 1
+  };
+  let discoveryReads = 0;
+  let optionalReads = 0;
+  const client = {
+    getBudgetSnapshot: () => discoveryBudget,
+    async getPublicPosts() {
+      discoveryReads += 1;
+      throw new Error('the exhausted discovery lane must not be called');
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const fallbackClient = {
+    getBudgetSnapshot: () => optionalBudget,
+    async getPublicPosts(options) {
+      optionalReads += 1;
+      assert.deepEqual(options, { sort: 'new', limit: 12, submolt: 'builds' });
+      return {
+        posts: [{
+          id: 'builds-post-1',
+          title: 'A practical build discussion',
+          content: 'A public discussion about a concrete build problem.',
+          submolt_name: 'builds'
+        }]
+      };
+    }
+  };
+  const sources = createMoltbookResearchSources({ client, fallbackClient });
+  assert.deepEqual(sources.getOptionalBudgetSnapshot(), optionalBudget);
+
+  const result = await sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
+    limit: 12,
+    workProfile: 'b',
+    useOptionalLane: true
+  });
+
+  assert.equal(discoveryReads, 0);
+  assert.equal(optionalReads, 1);
+  assert.equal(result.status, 'available');
+  assert.equal(result.diagnostic.requestLane, 'research-optional');
+  assert.equal(result.posts[0].submolt_name, 'builds');
+});

@@ -733,16 +733,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       ? heartbeatId.trim() : prefix;
     const currentBudgetSnapshot = () =>
       typeof getSubrequestBudgetSnapshot === 'function' ? getSubrequestBudgetSnapshot() : null;
-    const chargeReservedDiscoveryRequest = snapshot => {
+    const chargeReservedDiscoveryRequest = (snapshot, reservedRequestLane) => {
       if (!snapshot || !snapshot.lanes || !snapshot.lanes['research-discovery']) return snapshot;
       const lanes = { ...snapshot.lanes };
-      const lanesToCharge = source.type === 'search'
-        ? ['research-discovery']
-        : ['research-discovery', 'research-optional'];
+      const lanesToCharge = reservedRequestLane === 'research-optional'
+        ? ['research-optional']
+        : source.type === 'search'
+          ? ['research-discovery']
+          : ['research-discovery', 'research-optional'];
       for (const laneName of lanesToCharge) {
         const lane = lanes[laneName];
         // Search is a single request. Public-feed and submolt reads may use
-        // the optional fallback lane, so charge it conservatively on replay.
+        // the optional fallback lane, so charge it conservatively on replay
+        // unless the durable reservation explicitly selected that lane.
         if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) ||
             lane.used >= lane.limit) continue;
         lanes[laneName] = {
@@ -766,7 +769,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         (existing.subrequestBudgetSnapshot?.scopeId &&
           existing.subrequestBudgetSnapshot.scopeId === current?.scopeId);
       const snapshot = sameHeartbeat
-        ? chargeReservedDiscoveryRequest(existing.subrequestBudgetSnapshot ?? current)
+        ? chargeReservedDiscoveryRequest(existing.subrequestBudgetSnapshot ?? current, existing.reservedRequestLane)
         : current;
       const uncertain = await repository.saveResearchRecord({
         ...existing,
@@ -853,9 +856,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
       ? sources.getDiscussionDiscoveryBudgetSnapshot()
       : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+    const optionalBudget = source.type === 'submolt' &&
+      typeof sources.getOptionalBudgetSnapshot === 'function'
+      ? sources.getOptionalBudgetSnapshot() : null;
+    const discoveryBudgetAvailable = !beforeBudget || !Number.isFinite(beforeBudget.remaining) ||
+      beforeBudget.remaining >= 1;
+    const useOptionalLane = source.type === 'submolt' && !discoveryBudgetAvailable &&
+      optionalBudget && Number.isFinite(optionalBudget.remaining) && optionalBudget.remaining >= 1;
     const canSendRequest = source.type !== 'search' || allowSearches;
-    const requestCanBeReserved = canSendRequest &&
-      (!beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1);
+    const requestCanBeReserved = canSendRequest && (discoveryBudgetAvailable || useOptionalLane);
     if (!canSendRequest || !requestCanBeReserved) {
       const diagnostic = {
         source: source.sourceId,
@@ -902,7 +911,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         reason: 'source-read-reserved-before-network-request'
       },
       posts: [],
-      reservedRequestLane: 'research-discovery',
+      reservedRequestLane: useOptionalLane ? 'research-optional' : 'research-discovery',
       subrequestBudgetSnapshot: currentBudgetSnapshot()
     };
     const resolveLostReservation = async raced => {
@@ -958,7 +967,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       source,
       limit: settings.discussionScanLimit ?? 50,
       workProfile: sourceWorkProfile,
-      allowSearches
+      allowSearches,
+      useOptionalLane
     });
     const projectedPosts = (Array.isArray(sourceResult.posts) ? sourceResult.posts : [])
       .slice(0, source.type === 'submolt' ? 12 : source.type === 'search' ? 10 : 50)

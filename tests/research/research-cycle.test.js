@@ -4056,3 +4056,193 @@ test('joined-conversation read errors are safely deferred and expose only a boun
   assert.equal(saved.lastCommentCount, conversation.lastCommentCount);
   assert.deepEqual(saved.lastCommentIds, conversation.lastCommentIds);
 });
+
+
+test('Profile B final submolt source borrows one free optional request when discovery is exhausted', async t => {
+  const { repository } = await temporaryRepository(t, 'profile-b-optional-discovery-lane.json');
+  const { planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-23T21:45:00.000Z';
+  const prefix = 'scan-profile-b-optional';
+  const plan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  assert.ok(plan.some(source => source.sourceId === 'submolt:builds'));
+
+  let snapshot = {
+    version: 1,
+    scopeId: 'heartbeat-profile-b-optional',
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+    }
+  };
+  let reads = 0;
+  const sources = {
+    getBudgetSnapshot: () => snapshot.lanes['research-discovery'],
+    getDiscussionDiscoveryBudgetSnapshot: () => snapshot.lanes['research-discovery'],
+    getOptionalBudgetSnapshot: () => snapshot.lanes['research-optional'],
+    async readDiscussionDiscoverySourceWorkUnit({ source, useOptionalLane }) {
+      reads += 1;
+      assert.equal(source.sourceId, 'submolt:builds');
+      assert.equal(useOptionalLane, true);
+      snapshot = {
+        ...snapshot,
+        lanes: {
+          ...snapshot.lanes,
+          'research-optional': {
+            ...snapshot.lanes['research-optional'],
+            used: 1,
+            remaining: 0
+          }
+        }
+      };
+      return {
+        sourceId: source.sourceId,
+        status: 'available',
+        posts: [],
+        broadDiscovery: false,
+        diagnostic: {
+          source: source.sourceId, status: 'available', itemCount: 0,
+          requestLane: 'research-optional'
+        }
+      };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources,
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-profile-b-optional',
+    workUnit: { kind: 'discussion-source', recordId: prefix + ':submolt:builds' },
+    getSubrequestBudgetSnapshot: () => snapshot
+  });
+  const saved = await repository.getResearchRecord('discussion-source:' + prefix + ':submolt:builds');
+
+  assert.equal(reads, 1);
+  assert.equal(result.workUnit.completed, true);
+  assert.equal(saved.reservedRequestLane, 'research-optional');
+  assert.equal(saved.diagnostic.requestLane, 'research-optional');
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(result.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+});
+
+test('Profile B keeps the protected source held when both discovery and optional lanes are exhausted', async t => {
+  const { repository } = await temporaryRepository(t, 'profile-b-both-discovery-lanes-exhausted.json');
+  const now = '2026-12-23T21:45:00.000Z';
+  const prefix = 'scan-profile-b-no-optional';
+  let reads = 0;
+  const snapshot = {
+    version: 1,
+    scopeId: 'heartbeat-profile-b-no-optional',
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 1, remaining: 0 }
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now,
+    settings: {},
+    sources: {
+      getBudgetSnapshot: () => snapshot.lanes['research-discovery'],
+      getDiscussionDiscoveryBudgetSnapshot: () => snapshot.lanes['research-discovery'],
+      getOptionalBudgetSnapshot: () => snapshot.lanes['research-optional'],
+      async readDiscussionDiscoverySourceWorkUnit() {
+        reads += 1;
+        throw new Error('no transport is allowed when both lanes are exhausted');
+      }
+    },
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-profile-b-no-optional',
+    workUnit: { kind: 'discussion-source', recordId: prefix + ':submolt:builds' },
+    getSubrequestBudgetSnapshot: () => snapshot
+  });
+
+  assert.equal(reads, 0);
+  assert.equal(result.workUnit.completed, false);
+  assert.equal(result.discussionSourceDiagnostics[0].reason, 'discovery-request-budget-exhausted');
+  assert.equal(await repository.getResearchRecord('discussion-source:' + prefix + ':submolt:builds'), null);
+});
+
+test('an optional-lane source reservation is replay-charged only against the optional lane', async t => {
+  const { repository: baseRepository } = await temporaryRepository(t, 'optional-lane-reservation-replay.json');
+  const repository = Object.create(baseRepository);
+  const { planDiscussionDiscoverySources } =
+    await import('../../src/platform/moltbook-research-sources.js');
+  const now = '2026-12-23T21:45:00.000Z';
+  const prefix = 'scan-profile-b-optional-replay';
+  const checkpointId = 'discussion-source:' + prefix + ':submolt:builds';
+  const plan = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  assert.ok(plan.some(source => source.sourceId === 'submolt:builds'));
+  const originalSave = baseRepository.saveResearchRecord.bind(baseRepository);
+  let resultSaveAttempts = 0;
+  repository.saveResearchRecord = async record => {
+    if (record.id === checkpointId && record.status === 'available') {
+      resultSaveAttempts += 1;
+      if (resultSaveAttempts === 1) throw new Error('simulated durable result write failure');
+    }
+    return originalSave(record);
+  };
+
+  let snapshot = {
+    version: 1,
+    scopeId: 'heartbeat-profile-b-optional-replay',
+    workProfile: 'b',
+    lanes: {
+      'research-discovery': { name: 'research-discovery', limit: 7, used: 7, remaining: 0 },
+      'research-optional': { name: 'research-optional', limit: 1, used: 0, remaining: 1 }
+    }
+  };
+  let reads = 0;
+  const sources = {
+    getBudgetSnapshot: () => snapshot.lanes['research-discovery'],
+    getDiscussionDiscoveryBudgetSnapshot: () => snapshot.lanes['research-discovery'],
+    getOptionalBudgetSnapshot: () => snapshot.lanes['research-optional'],
+    async readDiscussionDiscoverySourceWorkUnit({ source, useOptionalLane }) {
+      reads += 1;
+      assert.equal(source.sourceId, 'submolt:builds');
+      assert.equal(useOptionalLane, true);
+      snapshot = {
+        ...snapshot,
+        lanes: {
+          ...snapshot.lanes,
+          'research-optional': {
+            ...snapshot.lanes['research-optional'], used: 1, remaining: 0
+          }
+        }
+      };
+      return {
+        sourceId: source.sourceId, status: 'available', posts: [],
+        diagnostic: {
+          source: source.sourceId, status: 'available', itemCount: 0,
+          requestLane: 'research-optional'
+        }
+      };
+    }
+  };
+  const input = {
+    now,
+    settings: {},
+    sources,
+    repository,
+    workProfile: 'b',
+    heartbeatId: 'heartbeat-profile-b-optional-replay',
+    workUnit: { kind: 'discussion-source', recordId: prefix + ':submolt:builds' },
+    getSubrequestBudgetSnapshot: () => snapshot
+  };
+
+  await assert.rejects(runAutonomousResearchCycle(input), /simulated durable result write failure/u);
+  const reservation = await baseRepository.getResearchRecord(checkpointId);
+  assert.equal(reservation.status, 'reserved');
+  assert.equal(reservation.reservedRequestLane, 'research-optional');
+
+  const resumed = await runAutonomousResearchCycle(input);
+  assert.equal(reads, 1, 'a reserved public read must never be repeated');
+  assert.equal(resumed.workUnit.completed, true);
+  assert.equal(resumed.discussionSourceDiagnostics[0].errorCode, 'source-read-outcome-uncertain');
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
+  assert.equal(resumed.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
+});
