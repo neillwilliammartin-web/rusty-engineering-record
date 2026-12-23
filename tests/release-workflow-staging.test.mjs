@@ -451,7 +451,7 @@ test('final live Workflow binding verification contains valid jq and checks the 
   const end = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const block = releaseWorkflow.slice(start, end);
   const queryStart = block.indexOf("jq -e '");
-  const queryEnd = block.indexOf("' <<< "$workflows"", queryStart);
+  const queryEnd = block.indexOf(`' <<< "$workflows"`, queryStart);
   assert.ok(queryStart >= 0 && queryEnd > queryStart, 'final Workflow inventory jq expression must be present');
   const query = block.slice(queryStart + "jq -e '".length, queryEnd);
 
