@@ -391,6 +391,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const readbackSlots = { ...(state.postCountReadbackSlotAtByUtcDate ?? {}) };
       const statuses = { ...(state.postCountReadbackStatusByUtcDate ?? {}) };
       if (readbackSlots[utcDate] === slotAt) {
+        if (!['available', 'unavailable'].includes(statuses[utcDate])) {
+          statuses[utcDate] = 'unavailable';
+        }
         state.postCountReadbackStatusByUtcDate = statuses;
         return state;
       }
