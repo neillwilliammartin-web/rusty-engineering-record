@@ -651,7 +651,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
 
 function readWorkflowInventory(response, {
   allowExpectedRustyActiveInstances = false,
-  allowExpectedRustyTerminalErrors = true
+  allowExpectedRustyTerminalErrors = false
 } = {}) {
   requireCondition(response?.success === true && Array.isArray(response.result) && response.result_info,
     'Cloudflare did not return a complete account Workflow list.');
@@ -675,11 +675,12 @@ function readWorkflowInventory(response, {
       'Rusty must use the existing Worker Cron as its only schedule; native Workflow schedules would duplicate heartbeats.');
   }
   // Deleted resources can still have instances finishing from earlier triggers.
-  // Pre-release checks require every Workflow to be idle. After the exact Rusty
-  // Workflow activation, its next naturally scheduled instance may still be
-  // running while analytics ingest the completed prior slots. Permit only
-  // queued/running/waiting instances of this exact resource in that mode; the
-  // current-day instance list independently verifies their identity.
+  // A terminal error on the exact Rusty resource is historical, not in-flight,
+  // but is accepted only when its natural current-day instance record and end
+  // timestamp are independently reconciled below and charged at the full step
+  // ceiling. New errors after candidate activation remain release blockers.
+  // After activation, only queued/running/waiting instances of this exact
+  // resource may be naturally in flight while analytics ingest prior slots.
   let expectedWorkflowActiveInstanceCount = 0;
   let expectedWorkflowErroredInstanceCount = 0;
   for (const workflow of response.result) {
