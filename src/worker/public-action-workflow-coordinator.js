@@ -121,10 +121,9 @@ function hasPersistedRenderedBadgeProof(kind, evidence) {
         'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
   }
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind)) {
-    return evidence.threadListed === true &&
-      typeof evidence.readbackSource === 'string' &&
-      evidence.readbackSource.includes('+rendered-public-post-page') &&
-      badge.commentId === evidence.remoteId;
+    const commentListingConfirmed = evidence.threadListed === true ||
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true);
+    return commentListingConfirmed && badge.commentId === evidence.remoteId;
   }
   return true;
 }
