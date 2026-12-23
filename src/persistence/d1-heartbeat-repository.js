@@ -1305,25 +1305,56 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!state || typeof state !== 'object' || Array.isArray(state)) {
         throw new TypeError('comment page state must be an object or null');
       }
-      const cursor = state?.cursor ?? null;
-      if (cursor !== null && (typeof cursor !== 'string' || !cursor.trim())) {
-        throw new TypeError('comment page cursor must be null or a non-empty string');
+      const existing = await get('notification_comment_page_cursor', id);
+      const previous = existing && typeof existing === 'object' && !Array.isArray(existing) ? existing : {};
+      const choose = (key, fallback) => state[key] !== undefined
+        ? state[key] : previous[key] !== undefined ? previous[key] : fallback;
+      const normalizeIds = (raw, label, maximum, maximumLength) => {
+        if (!Array.isArray(raw) || raw.length > maximum ||
+            raw.some(value => typeof value !== 'string' || !value.trim() ||
+              value.length > maximumLength || /[\u0000-\u001f]/u.test(value))) {
+          throw new TypeError(label + ' must be a bounded list of valid IDs');
+        }
+        return [...new Set(raw.map(value => value.trim()))].slice(-maximum);
+      };
+      const cursor = choose('cursor', null);
+      const nextCursor = choose('nextCursor', null);
+      for (const [field, value] of [['cursor', cursor], ['next cursor', nextCursor]]) {
+        if (value !== null && (typeof value !== 'string' || !value.trim() ||
+            value.length > 512 || /[\u0000-\u001f]/u.test(value))) {
+          throw new TypeError('comment page ' + field + ' must be null or a bounded non-empty string');
+        }
       }
-      const rawIds = Array.isArray(state?.processedCommentIds) ? state.processedCommentIds : [];
-      if (rawIds.some(value => typeof value !== 'string' || !value.trim())) {
-        throw new TypeError('processed comment IDs must be non-empty strings');
+      const limit = choose('limit', 100);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+        throw new TypeError('comment page limit must be an integer from 1 to 200');
       }
-      if (state?.retry !== undefined && typeof state.retry !== 'boolean') {
-        throw new TypeError('comment page retry flag must be boolean');
+      const processedCommentIds = normalizeIds(
+        choose('processedCommentIds', []), 'processed comment IDs', 500, 160
+      );
+      const pendingCommentIds = normalizeIds(
+        choose('pendingCommentIds', []), 'pending comment IDs', 100, 160
+      );
+      const hasMoreSelected = choose('hasMoreSelected', false);
+      const hasMorePages = choose('hasMorePages', false);
+      const retry = choose('retry', false);
+      const readFailed = choose('readFailed', false);
+      for (const [field, value] of Object.entries({ hasMoreSelected, hasMorePages, retry, readFailed })) {
+        if (typeof value !== 'boolean') throw new TypeError('comment page ' + field + ' flag must be boolean');
       }
       const timestamp = now();
       const value = {
         cursor: cursor === null ? null : cursor.trim(),
-        processedCommentIds: [...new Set(rawIds.map(value => value.trim()))].slice(-500),
-        retry: state.retry === true,
+        limit,
+        processedCommentIds,
+        pendingCommentIds,
+        nextCursor: nextCursor === null ? null : nextCursor.trim(),
+        hasMoreSelected,
+        hasMorePages,
+        retry,
+        readFailed,
         updatedAt: timestamp
       };
-      const existing = await get('notification_comment_page_cursor', id);
       if (existing) await replace('notification_comment_page_cursor', id, value, { state: 'active', updatedAt: timestamp });
       else await insert('notification_comment_page_cursor', id, value, { state: 'active', createdAt: timestamp, updatedAt: timestamp });
       return clone(value);
