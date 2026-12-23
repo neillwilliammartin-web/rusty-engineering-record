@@ -1,3 +1,18 @@
+# Current release position — 23 December 2026, 20:55 UTC
+
+**Worker v352 is RELEASED at 100% traffic; operational validation is PENDING.**
+
+- Exact source SHA: `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb` (PR #1095).
+- Controlled release run [#51432694082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082) completed SUCCESS at `2026-12-23T20:55:32Z`; all 33 release steps passed.
+- Cloudflare independent read-back: Worker v352 / version `36067d76-fe89-42a6-880c-f92067dddf66`; deployment `d5e81d37-8e7b-4c11-bb17-74179a34344e`; 100% traffic; deployment created `2026-12-23T20:55:24.411868Z`.
+- Workflow handler/binding and `RUSTY_WORKFLOW_REQUIRED=true` are present. Existing D1 and AI bindings remain. Cron unchanged at `15,45 * * * *`. No secret values were read and no D1 migration/write occurred.
+- The legacy-safe staging version v351 was promoted first; Workflow-enabled v352 was promoted after the second safe-gap check.
+- **RELEASED** is the deployment state. Natural heartbeat, CPU, PostHog and rendered public Moltbook badge checks remain operational validation, not a condition for the RELEASED label.
+- Next natural heartbeat: **21:15 UTC Profile A**; review at **21:30 UTC**. Require exact Worker/Workflow evidence and green Verified badge per public item. No manual heartbeat, challenge replay, synthetic activity or public test write.
+- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only limits and all existing safeguards. Failed live validation is repaired forward; automatic rollback is prohibited.
+
+---
+
 # Current release policy and position — 23 December 2026, 19:47 UTC
 
 **v350 is RELEASED; operational validation is PENDING.** Exact Worker version 010cd77c-3d33-4619-8328-3c1d4c5d86e2 and deployment 5a9a6c98-531f-456d-b713-e64fe9791436 are live at 100% traffic. Cron remains 15,45 * * * * UTC. Release run #51417475421 completed successfully from merged source a3c13bf03a76791111e773cc609184d0d8923138.

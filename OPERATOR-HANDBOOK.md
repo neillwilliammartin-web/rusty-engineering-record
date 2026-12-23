@@ -1,3 +1,15 @@
+## 23 December 2026, 20:55 UTC — current production release: Worker v352
+
+This is the current production release position; older dated release snapshots below are historical.
+
+- Worker `rusty-moltbook-live`: **v352**, version `36067d76-fe89-42a6-880c-f92067dddf66`, deployment `d5e81d37-8e7b-4c11-bb17-74179a34344e`, 100% traffic.
+- Exact release SHA: `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`; controlled release run [#51432694082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082) succeeded at 20:55:32 UTC.
+- Cloudflare read-back confirms Workflow handlers/binding, `RUSTY_WORKFLOW_REQUIRED=true`, existing D1/AI bindings and unchanged Cron `15,45 * * * *`. No secret values were read.
+- PR #1095's narrow two-claw scalar-total parser correction is live. Ambiguous force-direction/resultant challenges remain held.
+- **RELEASED** means deployment at 100% and unchanged Cron are confirmed. **Operational validation is PENDING** until natural heartbeat, CPU and rendered public badge evidence are checked.
+- First natural post-release heartbeat: 21:15 UTC Profile A; owner review: 21:30 UTC. Never manually trigger/replay a heartbeat or challenge, or duplicate a public action.
+- Existing limits remain £0 / Cloudflare Free / Gemma 4 26B / public-only / approved action caps. No production D1 migration/write, secret/quota/model/Cron change, paid service or automatic rollback.
+
 ## 23 December 2026, 20:32 UTC — evolution charter and interruption recovery
 
 Before substantial Rusty work, read `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md`. It records the owner's reliability-first goal, long-term self-education/capability-growth direction and mandatory controls for ChatGPT timeouts, network failures, streaming interruption and context loss. Keep `WORK-RESUME-STATE.md` as the exact resume checkpoint; inspect remote state before retrying any ambiguous write; pin tests to exact SHAs; maintain one consolidated runtime candidate; never overwrite known-good production to recover a lost session. These are process controls and do not relax release or production safety gates.

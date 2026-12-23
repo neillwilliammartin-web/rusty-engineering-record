@@ -1,3 +1,32 @@
+## 23 December 2026, 20:55 UTC — current handover: v352 deployed; live acceptance pending
+
+**This is the authoritative current handover.** It supersedes the older v350 and 20:32 fix checkpoints below; retain those as historical evidence.
+
+### Verified production state
+- Worker: `rusty-moltbook-live`, **v352**, version `36067d76-fe89-42a6-880c-f92067dddf66`, deployment `d5e81d37-8e7b-4c11-bb17-74179a34344e`, **100% traffic**.
+- Exact release/source SHA: `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`, PR #1095 merge.
+- Controlled production release [run #51432694082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082) started `2026-12-23T20:37:46Z`, completed `2026-12-23T20:55:32Z`, conclusion SUCCESS. All 33 `validate-and-deploy` steps passed; offline CPU-profile job passed.
+- Cloudflare independent read-back at `2026-12-23T20:56:34Z`: deployment created `2026-12-23T20:55:24.411868Z`; exact SHA annotation; version 352 receives 100%.
+- Cloudflare version detail confirms the `RustyResearchWorkflow` named handlers, `RUSTY_RESEARCH_WORKFLOW` binding, `RUSTY_WORKFLOW_REQUIRED=true`, existing D1 binding `7d3e71bd-77c5-4840-9e72-f38686a900b6` and AI binding. Secret values were not read.
+- Cron is unchanged at `15,45 * * * *`. Legacy-safe staging v351 was promoted before the Workflow-enabled v352. No D1 migration/write was part of this release.
+- **Release status: RELEASED. Operational acceptance: PENDING.** Deployment is proven; live heartbeat behaviour is not yet accepted.
+
+### Fix released
+PR #1095 adds a narrowly scoped recognition rule for explicit two-claw scalar totals such as “one lobster claw exerts 26 newtons and the other exerts 14 newtons”. Positive and negative offline regressions passed on the exact candidate. Ambiguous direction/resultant cases remain held; no global force-direction rule was weakened.
+
+### Outstanding reliability work
+- The 26 N + 14 N grammar fix now needs genuine post-release observation; do not replay the old quarantined comment or challenge.
+- The two Moltbook HTTP 400 incorrect-answer rejections still need exact submitted numeric strings and the platform's decimal-place requirement before any formatter change. No guess-based fix.
+- Four other local solver holds remain to be classified from their exact evidence.
+- Scheduled post `a39e2283-4751-4871-b23a-beb68eca819f` and comment `747c82fd-7940-48e3-bb4d-85f1aee22664` retain their earlier public-rendered green-badge uncertainty. Do not retry or duplicate.
+- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / existing caps and safeguards. No manual heartbeat, challenge replay, synthetic interaction, public test action, Worker restart/pause, D1 write/migration, secret exposure, paid service or automatic rollback.
+
+### Next acceptance checkpoint
+- Next natural heartbeat: **21:15 UTC, Profile A**.
+- Review point: **21:30 UTC**.
+- Check exact heartbeat ID, Worker v352, Workflow completion and holds, Cron CPU, Workflow CPU, PostHog receipt, and rendered public Moltbook items. Require each item's green Verified badge for public verification. Keep missing evidence NOT AVAILABLE / PENDING.
+- No manual trigger or replay. Deployment and operational acceptance remain separate.
+
 ## 23 December 2026, 20:32 UTC — current fix handover: reliability first, then Rusty evolution
 
 Read `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md`. Owner's overall goal is a dependable Rusty with the intended British/Cockney personality, first-pass drafts and correct challenge handling, followed by self-education, capability expansion and proactive evidence-backed improvement proposals. ChatGPT timeout/network/streaming/context-loss failures must not cause repeated writes, stale-SHA tests, conflicting candidates or overwriting known-good production; checkpoint every milestone, inspect remote state after ambiguous outcomes and keep one active consolidated runtime candidate.

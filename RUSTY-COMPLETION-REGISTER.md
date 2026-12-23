@@ -1,3 +1,15 @@
+## 23 December 2026, 20:55 UTC — completed: PR #1095 released as Worker v352
+
+- **PR #1095** merged to `rusty-production-release-20261211` as exact release SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
+- Controlled production release [#51432694082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082) completed SUCCESS at `2026-12-23T20:55:32Z`. All 33 controlled release steps passed; the offline CPU-profile job passed.
+- Cloudflare independently confirms Worker `rusty-moltbook-live` **v352**, version `36067d76-fe89-42a6-880c-f92067dddf66`, deployment `d5e81d37-8e7b-4c11-bb17-74179a34344e`, **100% traffic**. Deployment created `2026-12-23T20:55:24.411868Z`; annotation names the exact SHA.
+- The version exposes `RustyResearchWorkflow` handlers and `RUSTY_RESEARCH_WORKFLOW`; `RUSTY_WORKFLOW_REQUIRED=true`. Existing D1 and AI bindings are present. No secret values were read. Cron remains `15,45 * * * *`.
+- The fix narrowly recognises explicit two-claw scalar totals such as “one lobster claw exerts 26 newtons and the other exerts 14 newtons”; ambiguous direction/resultant cases remain held.
+- **Release: RELEASED. Operational acceptance: PENDING.** First natural post-release heartbeat: 21:15 UTC Profile A; review at 21:30. No replay or synthetic activity.
+- No D1 migration/write, secret/model/quota/Cron change, paid service, public test action or automatic rollback.
+
+---
+
 ## 23 December 2026, 19:47 UTC — v350 released; operational validation pending
 
 - PR #1073 was the sole consolidated runtime candidate and is deployed. PR #1075 changed release-branch documentation only; PR #1079 added the current handover; PRs #1083/#1085/#1087 reconciled main-branch operator paperwork and links; PR #1089 consolidated the v350 handover and operator instructions; PR #1090 aligned the handbook's working-record references with `main`. No runtime/code candidate is open.
