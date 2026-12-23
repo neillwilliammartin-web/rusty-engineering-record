@@ -1273,9 +1273,9 @@ test('an unclassified inbox event holds its cursor but does not starve the resea
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-1');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 1);
-  assert.equal(outcome.executedSteps, 8);
-  assert.equal(factoryCalls.length, 9,
-    'initialisation, page read, item persistence, cursor decision, acknowledgement selection, reply selection and research selection each use the expected runtime');
+  assert.equal(outcome.executedSteps, 9);
+  assert.equal(factoryCalls.length, 10,
+    'initialisation, protected research preflight, page read, item persistence, cursor decision, acknowledgement selection, reply selection and final research selection each use the expected runtime');
 });
 
 test('rejects missing, malformed or mismatched Workflow payloads before creating a runtime', async () => {
