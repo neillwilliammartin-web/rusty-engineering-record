@@ -359,9 +359,12 @@ function buildSocialPulse(events) {
 
 const RENDERED_COMMENT_READBACK_SOURCES = new Set([
   'anonymous-public-thread-comments+rendered-public-post-page',
+  'anonymous-public-thread-comments-retry+rendered-public-post-page',
   'anonymous-public-agent-comments+rendered-public-post-page',
   'authenticated-thread-comments+rendered-public-post-page',
-  'public-thread-comments-fallback+rendered-public-post-page'
+  'public-thread-comments-fallback+rendered-public-post-page',
+  'public-agent-profile-comments+rendered-public-post-page',
+  'agent-profile-comments+rendered-public-post-page'
 ]);
 const RENDERED_POST_PROFILE_SOURCES = new Set([
   'anonymous-rendered-public-profile-posts-tab-and-api',
