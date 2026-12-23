@@ -329,7 +329,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Account-wide AI/request reserves, Worker usage model, 48-hour natural Cron baseline and projected Workflow step reserve verified. Direct Workflow-step CPU acceptance is deferred until genuine post-activation instances exist."
+          echo "Account-wide AI/request reserves, Worker usage model, 48-hour natural Cron baseline and projected Workflow step reserve verified. Live Workflow-step CPU evidence is monitored through natural post-release heartbeats and does not gate release completion."
 
       - name: Confirm the whole exact candidate is authorised for promotion
         shell: bash
