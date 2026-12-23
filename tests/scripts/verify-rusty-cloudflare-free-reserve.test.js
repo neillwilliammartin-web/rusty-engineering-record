@@ -1163,7 +1163,7 @@ test('fails closed when another active Workflow could consume account step allow
 test('permits only the two exact independently verified pre-release Workflow failures', () => {
   const result = evaluate({
     since: '2026-12-23T00:00:00.000Z',
-    until: '2026-12-23T12:10:00.000Z',
+    until: '2026-12-23T14:15:00.000Z',
     workflowActivatedOn: null,
     workflowResponse: activeRustyWorkflow({
       instances: {
@@ -1208,6 +1208,23 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
     }),
     verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
   }), /active or errored instances/);
+  assert.throws(() => evaluate({
+    ...currentDay,
+    until: '2026-12-23T14:15:00.000Z',
+    workflowActivatedOn: '2026-12-23T12:30:00.000Z',
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
+        complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      historicalErroredInstance(), preparedActionErroredInstance()
+    ]),
+    verifiedHistoricalErroredWorkflowInstanceIds: [
+      knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId
+    ]
+  }), /started after candidate activation/);
   assert.throws(() => evaluate({
     ...currentDay,
     cpuStart: '2026-12-21T12:00:00.000Z',
