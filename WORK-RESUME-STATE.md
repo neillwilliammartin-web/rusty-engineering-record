@@ -2,8 +2,18 @@
 
 **Exact working branch:** `rusty-consolidated-reliability-20261223`  
 **Base production-release commit:** `db4520c625524572857c57b808d858f034b08e59`  
-**Latest candidate commit at checkpoint:** `2b7354f8d4d5e287652c1e1cfb42c79a183450bb`  
+**Latest candidate commit at checkpoint:** `f79e0eb61207961e4911533e7f909322db811ffe`  
 **PR:** not yet opened. **CI:** not yet run on this candidate SHA. **Production changes by this candidate:** none.
+
+
+
+## Latest live-state readback — 2026-12-23T07:13:23.275Z
+
+- Active Worker remains v331 (`9afebf6d-2c5c-41b1-b0df-b7020212c747`) at 100% traffic via deployment `32ecd2d4-f7ff-453b-ac17-548f46a9d330`, created `06:16:42.182196Z`, with automatic-rollback annotation.
+- The v331 bundle lacks the `RustyResearchWorkflow` named handler while the existing Workflow resource remains present (3 complete, 1 errored, 0 terminated). Cron remains `15,45 * * * *`. The 07:15 natural wake is imminent; observe only, no manual trigger/restart.
+- CPU: 600.275 ms on v331 at 06:45 UTC, versus v338's 3.526 ms at 05:45 and 5.573 ms at 06:15. The next 07:15 reading is not yet available.
+- Candidate head at this update: `f79e0eb61207961e4911533e7f909322db811ffe`. No PR/CI/deployment yet. Continue immediately with exact diff review, open the single consolidated PR and let exact-SHA gates run.
+
 
 ## Verified production incident state
 
