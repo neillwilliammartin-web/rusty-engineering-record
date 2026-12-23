@@ -205,8 +205,8 @@ test('a verified public readback produces a per-action green badge evidence even
       verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true,
-        evidence: 'green-verified-badge-confirmed'
+        source: 'public-post-page-html', commentId: 'comment-remote-1',
+        found: true, verified: true, evidence: 'green-verified-badge-confirmed'
       },
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       readbackAt: scheduledAt
@@ -218,7 +218,51 @@ test('a verified public readback produces a per-action green badge evidence even
   assert.equal(event.type, 'public-action-confirmed');
   assert.equal(event.details.publicVerificationStatus, 'verified');
   assert.equal(event.details.renderedBadgeEvidence.verified, true);
+  assert.equal(event.details.renderedBadgeEvidence.commentId, 'comment-remote-1');
   assert.equal(event.details.remoteId, 'comment-remote-1');
+});
+
+test('comment badge evidence must match the exact remote comment ID in normal and recovery events', () => {
+  const submission = {
+    status: 'submitted', actionId: 'action-mismatch', publicWrites: 1,
+    job: { id: 'action-mismatch', kind: 'ordinary-comment', state: 'running' }
+  };
+  const readback = {
+    status: 'processed', actionId: 'action-mismatch',
+    job: { id: 'action-mismatch', kind: 'ordinary-comment', state: 'completed' },
+    resolution: { state: 'visible' }, publicReadback: 'visible',
+    publicVerificationStatus: 'verified',
+    publicReadbackEvidence: {
+      available: true, visible: true, remoteId: 'comment-expected',
+      verificationStatus: 'verified', renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'comment-other',
+        found: true, verified: true
+      }
+    }
+  };
+  const statuses = derivePublicActionWorkflowStatuses(submission, readback);
+  assert.equal(statuses.publicActionStatus, 'visible-unverified');
+  const evidence = createWorkflowPublicActionEvidence(submission, readback, statuses);
+  assert.equal(evidence.publicVerificationStatus, 'unverified');
+  assert.equal(evidence.renderedBadgeEvidence.commentId, 'comment-other');
+  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence }).type, 'public-action-held');
+
+  const recovery = createWorkflowPublicActionRecoveryEvidence([{
+    jobId: 'recovery-mismatch', kind: 'thread-participation', jobState: 'completed',
+    publicReadback: 'visible', publicVerificationStatus: 'verified',
+    resolution: { state: 'visible' },
+    publicReadbackEvidence: {
+      visible: true, remoteId: 'reply-expected', verificationStatus: 'verified',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'reply-other',
+        found: true, verified: true
+      }
+    }
+  }]);
+  assert.equal(recovery[0].publicActionStatus, 'visible-unverified');
+  assert.equal(createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: recovery[0] }).type, 'public-action-held');
 });
 
 test('community readback recovery results become per-action report evidence', () => {
@@ -235,8 +279,8 @@ test('community readback recovery results become per-action report evidence', ()
       verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true,
-        evidence: 'green-verified-badge-confirmed'
+        source: 'public-post-page-html', commentId: 'reply-remote-1',
+        found: true, verified: true, evidence: 'green-verified-badge-confirmed'
       },
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       readbackAt: scheduledAt
@@ -249,6 +293,7 @@ test('community readback recovery results become per-action report evidence', ()
   const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence: items[0] });
   assert.equal(event.type, 'public-action-readback-updated');
   assert.equal(event.details.readbackOnlyRecovery, true); // Recovery event records evidence without claiming a new submission.
+  assert.equal(event.details.renderedBadgeEvidence.commentId, 'reply-remote-1');
   assert.equal(event.details.remoteId, 'reply-remote-1');
 });
 
@@ -290,9 +335,13 @@ test('a fully Verified public action readback clears the earlier submitted hold'
       publicVerificationStatus: 'verified',
       publicReadbackEvidence: {
         visible: true,
+        remoteId: 'comment-remote-1',
         verificationStatus: 'verified',
         renderedVerificationStatus: 'verified',
-        renderedBadgeEvidence: { found: true, verified: true, source: 'public-post-page-html' }
+        renderedBadgeEvidence: {
+          found: true, verified: true, commentId: 'comment-remote-1',
+          source: 'public-post-page-html'
+        }
       }
     }
   );

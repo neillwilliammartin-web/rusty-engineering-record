@@ -25,6 +25,33 @@ import {
   runPublicActionReadbackStep
 } from './public-action-workflow-coordinator.js';
 
+const COMMENT_PUBLIC_ACTION_KINDS = new Set([
+  'ordinary-comment', 'notification-reply', 'thread-participation'
+]);
+
+function renderedBadgeEvidenceFor(saved) {
+  const evidence = saved?.renderedBadgeEvidence;
+  if (!evidence || typeof evidence !== 'object') return null;
+  return {
+    source: typeof evidence.source === 'string' ? evidence.source.slice(0, 80) : 'unknown',
+    found: evidence.found === true,
+    verified: evidence.verified === true,
+    ...(typeof evidence.commentId === 'string' &&
+        /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.commentId)
+      ? { commentId: evidence.commentId } : {}),
+    ...(typeof evidence.evidence === 'string' ? { evidence: evidence.evidence.slice(0, 180) } : {})
+  };
+}
+
+function hasExactRenderedBadge(kind, remoteId, saved, badge) {
+  if (saved?.renderedVerificationStatus !== 'verified' ||
+      badge?.found !== true || badge?.verified !== true) return false;
+  if (!COMMENT_PUBLIC_ACTION_KINDS.has(kind)) return true;
+  return typeof remoteId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    badge.commentId === remoteId;
+}
+
 /**
  * Translate completed durable inbox work into the narrow availability signal
  * used by the legacy public-action selector. A successful page read is
@@ -549,8 +576,7 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
   const evidence = readbackOutcome.publicReadbackEvidence ?? {};
   const badge = evidence.renderedBadgeEvidence;
   const badgeConfirmed = readbackOutcome.publicVerificationStatus === 'verified' &&
-    evidence.renderedVerificationStatus === 'verified' &&
-    badge?.found === true && badge?.verified === true;
+    hasExactRenderedBadge(kind, evidence.remoteId, evidence, badge);
   const visible = evidence.visible === true ||
     ['visible', 'visible-unverified'].includes(readbackOutcome.publicReadback);
   if (resolution === 'visible') {
@@ -602,23 +628,13 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
   const publicReadbackStatus = typeof publicReadback === 'string'
     ? publicReadback
     : statuses.publicActionReadbackStatus ?? 'pending';
-  const renderedBadge = saved?.renderedBadgeEvidence &&
-    typeof saved.renderedBadgeEvidence === 'object'
-    ? {
-        source: typeof saved.renderedBadgeEvidence.source === 'string'
-          ? saved.renderedBadgeEvidence.source.slice(0, 80) : 'unknown',
-        found: saved.renderedBadgeEvidence.found === true,
-        verified: saved.renderedBadgeEvidence.verified === true,
-        ...(typeof saved.renderedBadgeEvidence.evidence === 'string'
-          ? { evidence: saved.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
-      }
-    : null;
+  const renderedBadge = renderedBadgeEvidenceFor(saved);
+  const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
   const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
     .includes(job.kind);
   const publicReadbackVisible = saved?.visible === true ||
     ['visible', 'visible-unverified'].includes(publicReadbackStatus);
-  const renderedBadgeVerified = saved?.renderedVerificationStatus === 'verified' &&
-    renderedBadge?.found === true && renderedBadge?.verified === true;
+  const renderedBadgeVerified = hasExactRenderedBadge(job.kind, remoteId, saved, renderedBadge);
   const rawVerificationStatus = readbackOutcome?.publicVerificationStatus ??
     saved?.verificationStatus ?? submissionOutcome?.publicVerificationStatus ?? 'unknown';
   const publicVerificationStatus = badgeRequired
@@ -649,7 +665,7 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     readbackSource: typeof saved?.readbackSource === 'string'
       ? saved.readbackSource
       : typeof saved?.profileReadbackSource === 'string' ? saved.profileReadbackSource : null,
-    remoteId: typeof saved?.remoteId === 'string' ? saved.remoteId : null,
+    remoteId,
     readbackAt: typeof saved?.readbackAt === 'string' ? saved.readbackAt : null,
     resolution: readbackOutcome?.resolution?.state ??
       submissionOutcome?.resolution?.state ?? null,
@@ -670,23 +686,13 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const resolution = item.resolution?.state ?? null;
     const publicVerificationStatus = item.publicVerificationStatus ??
       saved?.verificationStatus ?? 'unknown';
-    const renderedBadge = saved?.renderedBadgeEvidence &&
-      typeof saved.renderedBadgeEvidence === 'object'
-      ? {
-          source: typeof saved.renderedBadgeEvidence.source === 'string'
-            ? saved.renderedBadgeEvidence.source.slice(0, 80) : 'unknown',
-          found: saved.renderedBadgeEvidence.found === true,
-          verified: saved.renderedBadgeEvidence.verified === true,
-          ...(typeof saved.renderedBadgeEvidence.evidence === 'string'
-            ? { evidence: saved.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
-        }
-      : null;
+    const renderedBadge = renderedBadgeEvidenceFor(saved);
+    const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
       .includes(item.kind);
     const badgeConfirmed = !badgeRequired || (
       publicVerificationStatus === 'verified' &&
-      saved?.renderedVerificationStatus === 'verified' &&
-      renderedBadge?.found === true && renderedBadge?.verified === true
+      hasExactRenderedBadge(item.kind, remoteId, saved, renderedBadge)
     );
     const visible = saved?.visible === true ||
       ['visible', 'visible-unverified'].includes(publicReadbackStatus);
@@ -714,7 +720,7 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
         ? saved.renderedVerificationStatus : 'unknown',
       renderedBadgeEvidence: renderedBadge,
       readbackSource: typeof saved?.readbackSource === 'string' ? saved.readbackSource : null,
-      remoteId: typeof saved?.remoteId === 'string' ? saved.remoteId : null,
+      remoteId,
       readbackAt: typeof saved?.readbackAt === 'string' ? saved.readbackAt : null,
       resolution,
       verificationRequired: badgeRequired
@@ -732,9 +738,11 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
   const visible = evidence.publicReadbackVisible === true ||
     ['visible', 'visible-unverified'].includes(evidence.publicReadbackStatus);
   const renderedBadgeVerified = evidence.publicVerificationStatus === 'verified' &&
-    evidence.renderedVerificationStatus === 'verified' &&
-    evidence.renderedBadgeEvidence?.found === true &&
-    evidence.renderedBadgeEvidence?.verified === true;
+    hasExactRenderedBadge(
+      evidence.actionKind, evidence.remoteId,
+      { renderedVerificationStatus: evidence.renderedVerificationStatus },
+      evidence.renderedBadgeEvidence
+    );
   const confirmed = visible && (!badgeRequired || renderedBadgeVerified);
   const attempted = evidence.attempted === true;
   const type = !attempted ? 'public-action-readback-updated'
