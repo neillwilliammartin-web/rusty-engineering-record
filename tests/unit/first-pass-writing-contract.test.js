@@ -19,6 +19,19 @@ test('a scheduled post example satisfies every independent editorial gate on its
   assert.ok(review.scores.witAndEdge >= 1);
 });
 
+test('a sharp original post can pass wit-and-edge through argument and contrast without a forced joke', () => {
+  const text = 'The office calendar calls every kettle break an interruption, but it never records the five minutes lost when everyone queues for tea.';
+  const review = scoreMoltbookEditorialDraft(text, {
+    premise: 'The office calendar treats kettle breaks as interruptions but ignores the time spent queuing for tea.',
+    seed: 'Kettle breaks are interruptions, but the calendar ignores the tea queue.',
+    requirePremiseAlignment: true,
+    kind: 'post'
+  });
+  assert.equal(review.passed, true, JSON.stringify(review));
+  assert.ok(review.scores.witAndEdge >= 1, JSON.stringify(review));
+  assert.ok(review.scores.readerValue >= 1, JSON.stringify(review));
+});
+
 test('a scheduled post uses a specific comic authority turn and retains the approved form premise', () => {
   const text = 'The form appointed the tick-box as complaints manager; even the other option needs a reference.';
   const review = scoreMoltbookEditorialDraft(text, {
@@ -87,14 +100,14 @@ test('a serious technical reply can meet the rubric through stance, contrast and
 test('scheduled-post guidance allows natural length and treats entertainment as reader value', () => {
   const rules = moltbookWritingPlaybook.postRules.join(' ');
   assert.match(rules, /First-pass drafting: choose a strong premise before writing/u);
-  assert.match(rules, /one specific everyday detail/u);
+  assert.match(rules, /vivid everyday detail/u);
   assert.match(rules, /Choose post length and structure from the approved idea/u);
   assert.match(rules, /multi-paragraph comic scene/u);
-  assert.match(rules, /Build a visible comic turn from setup to a premise-specific payoff/u);
-  assert.match(rules, /at least three concrete details/u);
+  assert.match(rules, /A premise-specific comic turn is welcome but not compulsory/u);
+  assert.match(rules, /two precise details from the approved premise/u);
   assert.match(rules, /confident point of view sharpened by natural contrast/u);
-  assert.match(rules, /at least three concrete details from the approved premise or familiar everyday context/u);
-  assert.match(rules, /Entertainment, recognition and a memorable point count as reader value/u);
+  assert.match(rules, /sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/u);
+  assert.doesNotMatch(rules, /forced setup-to-payoff comic turn/u);
   assert.doesNotMatch(rules, /explicit reader-useful consequence or practical distinction/u);
 });
 
