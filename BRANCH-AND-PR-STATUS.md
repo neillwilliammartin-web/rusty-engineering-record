@@ -1,3 +1,15 @@
+# Branch and PR status — correction recorded 2026-12-23T21:04:27Z
+
+## 2026-12-23T21:02:41Z–21:04:27Z — PR #1098 merged and deployed
+- Canonical PR [#1098](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1098) merged at `21:02:41Z`, exact SHA `8a843fed5f341a8e15a676c527802da776b2ef82`; controlled release run #51437413495 completed SUCCESS at `21:04:27Z`.
+- Cloudflare independently confirms Worker v354, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, 100% traffic. Cron `15,45 * * * *` unchanged.
+- Exact merged-SHA Source CI #51437413609 and first-pass writing #51437413467 passed; offline CPU profile passed. All 33 controlled deployment steps passed.
+- PR #1100 was closed unmerged as a duplicate superseded by #1098. **No open PR remains**; no competing runtime candidate exists.
+- Deployment is confirmed; operational acceptance remains pending the first natural v354 heartbeat at 21:15 UTC, reviewed at 21:30 UTC.
+- Recorded at `2026-12-23T21:04:27Z`. Preserve earlier status entries below as historical evidence.
+
+---
+
 # Branch and PR status — correction recorded 2026-12-23T20:59:44Z
 
 ## 2026-12-23T20:59:30Z — PR #1097 merged
