@@ -179,9 +179,13 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
   const commentsHeading = /<h2\b[^>]*>\s*Comments(?:\s*\(\d+\))?\s*<\/h2>/iu.exec(html);
   if (!commentsHeading) return null;
   const commentsStart = commentsHeading.index + commentsHeading[0].length;
-  const followingHeading = /<h2\b[^>]*>\s*Continue Reading\s*<\/h2>/iu.exec(html.slice(commentsStart));
-  if (!followingHeading) return null;
-  const commentsHtml = html.slice(commentsStart, commentsStart + followingHeading.index);
+  const followingSection = /<h[2-4]\b[^>]*>\s*(?:Continue Reading\b|More from\b|↯\s*Up next\b)/iu.exec(html.slice(commentsStart));
+  const mainEnd = html.indexOf('</main>', commentsStart);
+  const commentsEnd = followingSection
+    ? commentsStart + followingSection.index
+    : mainEnd >= 0 ? mainEnd : html.length;
+  if (commentsEnd <= commentsStart) return null;
+  const commentsHtml = html.slice(commentsStart, commentsEnd);
   if (/(?:data-comment-id|data-commentid|data-id)\s*=|id\s*=\s*["']comment-/iu.test(commentsHtml)) {
     return null;
   }
