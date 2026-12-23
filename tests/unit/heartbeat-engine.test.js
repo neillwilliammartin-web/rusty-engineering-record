@@ -971,6 +971,51 @@ test('legacy API-only saved comment outcome is re-read and never accepted withou
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('legacy API-only saved post outcome remains unverified after readback without rendered badge', async () => {
+  const now = '2026-12-13T21:45:00.000Z';
+  const id = 'legacy-api-only-post-outcome';
+  const h = createHarness({ now, visibleIds: [id], apiOnlyPostIds: [id] });
+  const queued = job(id, 'post', 1, now, now);
+  const intent = createPublicActionIntent({
+    id: queued.id, idempotencyKey: queued.idempotencyKey, kind: 'post',
+    sourceId: queued.sourceId, payload: queued.payload, createdAt: now
+  });
+  h.storage.intents.push(intent);
+  h.storage.outcomes.push({
+    actionId: id,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      available: true, visible: true, profileListed: true,
+      renderedListed: null,
+      profileReadbackSource: 'public-profile-api-only-fallback',
+      verificationStatus: 'verified', remoteId: 'legacy-api-only-post',
+      renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: { found: false, verified: false },
+      readbackAt: now, evidence: 'legacy API-only profile listing without rendered badge'
+    },
+    submissionEvidence: { status: 201, remoteId: 'legacy-api-only-post', submittedAt: now },
+    resolution: { state: 'visible', retryable: false, reason: 'legacy-api-visible' }
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'recheck-legacy-api-only-post',
+    leaseMs: 60_000,
+    jobs: [queued],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicReadback, 'visible-unverified');
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(h.events.includes('readback'), true,
+    'legacy API-only post must be rechecked but cannot be promoted without rendered badge');
+  assert.equal(h.events.includes('submit'), false,
+    'legacy recovery must never repeat the public submission');
+  assert.equal(h.platform.writes.length, 0);
+});
+
 test('failed verified-example storage resumes as a local learning task without another public write', async () => {
   const now = '2026-12-15T19:00:00.000Z';
   const h = createHarness({ now });
