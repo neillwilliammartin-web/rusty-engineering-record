@@ -367,11 +367,16 @@ function buildScheduledWakeSummaries(events) {
     ['visible', 'visible-unverified'].includes(event.details?.publicReadbackStatus) ||
     event.details?.visible === true || event.details?.confirmed === true ||
     event.details?.resolution === 'visible' || event.type === 'public-action-confirmed';
-  const verificationConfirmed = (event) =>
-    event.details?.publicVerificationStatus === 'verified' &&
-    event.details?.renderedVerificationStatus === 'verified' &&
-    event.details?.renderedBadgeEvidence?.found === true &&
-    event.details?.renderedBadgeEvidence?.verified === true;
+  const verificationConfirmed = (event) => {
+    const commentBadgeMatches = !isCommentAction(event) ||
+      (typeof event.details?.remoteId === 'string' &&
+        event.details.renderedBadgeEvidence?.commentId === event.details.remoteId);
+    return commentBadgeMatches &&
+      event.details?.publicVerificationStatus === 'verified' &&
+      event.details?.renderedVerificationStatus === 'verified' &&
+      event.details?.renderedBadgeEvidence?.found === true &&
+      event.details?.renderedBadgeEvidence?.verified === true;
+  };
   const confirmed = (event) => publicVisible(event) &&
     (!requiresPublicVerification(event) || verificationConfirmed(event));
   for (const event of events) {
@@ -684,7 +689,11 @@ export function buildHeartbeatReport({
     if (!badgeRequired || !['public-action-attempted', 'public-action-confirmed',
       'public-action-held', 'public-action-readback-updated'].includes(event.type)) return event;
     const badge = event.details?.renderedBadgeEvidence;
-    const badgeVerified = event.details?.renderedVerificationStatus === 'verified' &&
+    const commentBadgeMatches = !['ordinary-comment', 'notification-reply', 'thread-participation']
+      .includes(event.details?.actionKind ?? event.details?.jobKind) ||
+      (typeof event.details?.remoteId === 'string' && badge?.commentId === event.details.remoteId);
+    const badgeVerified = commentBadgeMatches &&
+      event.details?.renderedVerificationStatus === 'verified' &&
       badge?.found === true && badge?.verified === true &&
       event.details?.publicVerificationStatus === 'verified';
     if (badgeVerified) return event;
