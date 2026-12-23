@@ -765,6 +765,75 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   assert.equal(calls.filter(call => call[0] === 'POST').length, 1);
 });
 
+test('public-submit step holds a prepared original post when the actual UTC-day count is unavailable', async () => {
+  const calls = [];
+  const postJob = { ...job, kind: 'post', payload: { text: 'A scheduled original post.' } };
+  const postIntent = { ...intent, kind: 'post', payload: { text: 'A scheduled original post.' } };
+  const preparedMarker = { ...marker, state: 'prepared', startedAt: null, preparedAt: now };
+  const observedHeartbeatState = {
+    ...heartbeatState(),
+    postCountReadbackStatusByUtcDate: {
+      '2026-12-22': {
+        status: 'unavailable', count: null, reason: 'submitted-post-count-readback-error',
+        checkedAt: now, heartbeatId, nextUtcDate: '2026-12-23'
+      },
+      '2026-12-23': {
+        status: 'unavailable', count: null, reason: 'submitted-post-count-readback-error',
+        checkedAt: now, heartbeatId, nextUtcDate: null
+      }
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob() { calls.push(['get-job', actionId]); return postJob; },
+      async getPublicActionIntent() { calls.push(['get-intent', actionId]); return postIntent; },
+      async getPublicActionSubmission() { return preparedMarker; },
+      async getSubmittedPostAttemptCountForUtcDate() {
+        calls.push(['post-count-read']);
+        throw new Error('same-heartbeat readback must be reused');
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission() {
+          calls.push(['begin-marker']);
+          throw new Error('unavailable post count must stop before submission start');
+        },
+        async savePublicActionSubmissionReceipt() {
+          calls.push(['save-receipt']);
+          throw new Error('unavailable post count must stop before receipt');
+        }
+      },
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('unavailable post count must stop before POST');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionSubmissionStep({
+    step: durableStep(),
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: null },
+      stepCount: 3
+    }),
+    env: {},
+    heartbeatState: observedHeartbeatState,
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'deferred-before-submission');
+  assert.equal(result.reason, 'daily-original-post-count-unavailable');
+  assert.equal(result.heartbeatState.postCountReadbackStatusByUtcDate['2026-12-22'].status, 'unavailable');
+  assert.deepEqual(calls, [['get-job', actionId], ['get-intent', actionId]]);
+  assert.equal(result.publicWrites, 0);
+});
+
 test('public-submit step fails closed when its prepared marker is missing', async () => {
   const calls = [];
   const runtime = {
