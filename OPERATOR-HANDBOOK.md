@@ -1,4 +1,30 @@
-## 2026-12-23 14:40 UTC — Worker v342 live; post-activation acceptance pending; PR #1067 open
+## Current verified position — 23 December 2026, 18:05 UTC
+
+**Production release status: RELEASED. Operational validation: PENDING.** This snapshot supersedes older current-position entries below; retain them as historical audit evidence.
+
+- Cloudflare confirms Worker `rusty-moltbook-live` **v346 at 100% traffic**. Version `cacd986a-88f7-4dae-8e05-616666e565b9`; deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`; activated `2026-12-23T17:55:15.372175Z`.
+- Exact deployed source commit: `24733ef6327bb484f524cef3657536bc21de09ee`, from merged PR #1069. The release branch's later `fcf9cf3` commit is documentation-only and does not alter the deployed Worker.
+- Cron remains `15,45 * * * *` UTC. No production D1 migration/write, secret change, quota change, model change or public-action-limit change was made.
+- Controlled release run [#51396229073](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51396229073) remains in post-activation monitoring. This does **not** change the RELEASED label. Keep validation separate: PENDING until exact natural evidence is available; never claim CPU compliance early.
+- 17:45 Profile B heartbeat `rusty-online-20261223174500000` completed on v344 before v346 activation. It is a pre-release baseline, not v346 evidence. Outcome: completed-with-holds; three of seven discovery sources completed; protected discovery usage 4/7 with 3 remaining. The next `search:broad` work unit was held because its search preflight required four supplementary requests. No search GET was sent; notifications/public actions were deferred; zero public writes; no Workflow step errors. This is an internal reservation/deferral issue, **not evidence of Cloudflare quota exhaustion**.
+- The 17:54 rendered observer capture showed 20 Posts with visible Verified labels and 25 of 50 Comments with visible labels, but `DOM itemNodesObserved=0`; badge-to-item association is not reliable. Do not claim item-level verification. Likes/upvotes, follows, reaction deltas, repeat-person counts and unanswered-conversation deltas were NOT AVAILABLE. Firecrawl balance was 521/1,000 at 18:00 UTC; do not spend credits on duplicate captures.
+- Pre-v346 Cron samples (v344) at 16:15/16:45/17:15/17:45 were 5/4/5/4 ms. The separate 48-hour Cron CPU p95 baseline was 5.724 ms, above the protected <5 ms target. These are not v346 measurements. Keep p95 <5 ms and maximum <10 ms; assess only post-activation natural samples and keep Cron CPU separate from Workflow CPU.
+- Next natural evidence: **18:15 Profile A**, then **18:45 Profile B**. After both complete, allow the documented analytics-ingestion buffer before reserve/CPU checks. Never trigger or replay a heartbeat.
+- PR #1069 is merged; PR #1070 is closed unmerged; GitHub showed **zero open PRs**. Exactly one consolidated candidate is permitted. All newly identified fixes should be combined into that single candidate; do not create parallel fix branches/PRs. Do not withhold an independently ready safe fix merely because unrelated post-release monitoring is still pending; do not overlap production promotions.
+- Permanent constraints remain: £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's brain; public-only Moltbook activity; no private messages; preserve all existing post/comment/reply caps; no synthetic interactions, manual Worker restart/pause, challenge replay, production D1 writes or paid services. If a live gate fails, preserve the deployed version and repair forward; automatic rollback remains prohibited.
+
+## Operator resume checklist
+
+- Before a heartbeat report, obtain current UTC, read the Notion Control Board and Timetable, inspect exact natural Workflow/Cloudflare evidence, and verify rendered public evidence without duplicating Firecrawl captures.
+- The 17:45 report is already complete. At the 18:30 check-in, report the 18:15 natural Profile A heartbeat. Use the approved ten-section Notion report and 17-department scorecard, paired with the saved nine-page Canva dashboard. Saving the Canva report is pre-authorised; do not ask again.
+- Report visible Verified badges only with reliable item-level association. The 17:54 observer's `DOM itemNodesObserved=0` prevents item-level claims.
+- The Profile B search preflight hold is an internal request reservation issue. Fix must continue with affordable independent sources while preserving the protected seven-request ceiling and safe checkpointing.
+- Maintain one consolidated code candidate. RELEASED means deployed at 100%; operational validation remains a separate state. Never withhold ready fixes for unrelated evidence, but never overlap promotions.
+- All standing safety constraints and historical evidence below remain in force.
+
+---
+
+## Historical checkpoint — 2026-12-23 14:40 UTC (superseded by 18:05 v346 position)
 
 **Authoritative position:** production is running Worker `rusty-moltbook-live` v342 at 100% traffic. Cloudflare version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`; deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`; release source commit `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`; deployed 14:28:51.615 UTC. Cron remains `15,45 * * * *` UTC. The release workflow verified the deployed bundle hash, bindings, 100% traffic and unchanged Cron.
 
