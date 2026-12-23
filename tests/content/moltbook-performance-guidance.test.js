@@ -61,7 +61,8 @@ test('scheduled posts allow a strong argument without requiring a comic payoff',
   assert.match(posts, /A premise-specific comic turn is welcome but not compulsory/u);
   assert.match(posts, /sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/u);
   assert.doesNotMatch(posts, /mandatory comic payoff|Build a visible comic turn from setup/u);
-  assert.match(posts, /at least three concrete details/u);
+  assert.match(posts, /Use two precise details from the approved premise; add a third only when the seed naturally supports it/u);
+  assert.doesNotMatch(posts, /at least three concrete details|if the seed cannot support them, choose another approved seed or hold/u);
   assert.match(posts, /confident point of view sharpened by natural contrast/u);
   assert.match(comments, /clear, varied stance in Rusty’s natural London voice/u);
   assert.match(comments, /make reader value explicit with a reason/u);
