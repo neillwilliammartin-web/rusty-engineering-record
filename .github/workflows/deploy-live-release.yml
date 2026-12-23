@@ -903,13 +903,21 @@ jobs:
           worker_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
           assert_candidate_still_live() {
             local deployments_file="$1"
-            curl --fail --silent --show-error -H "$auth" "$worker_url/deployments?per_page=5" > "$deployments_file"
-            jq -e --arg candidate "$CANDIDATE_VERSION_ID" '
+            if ! curl --fail --silent --show-error -H "$auth" "$worker_url/deployments?per_page=5" > "$deployments_file"; then
+              return 2
+            fi
+            if ! jq -e '.success == true and (.result.deployments[0].versions | type == "array")' "$deployments_file" >/dev/null; then
+              return 2
+            fi
+            if jq -e --arg candidate "$CANDIDATE_VERSION_ID" '
               .success == true and
               (.result.deployments[0].versions | length) == 1 and
               .result.deployments[0].versions[0].version_id == $candidate and
               .result.deployments[0].versions[0].percentage == 100
-            ' "$deployments_file" >/dev/null
+            ' "$deployments_file" >/dev/null; then
+              return 0
+            fi
+            return 1
           }
           promotion_epoch="$(date -u -d "$PROMOTED_AT" +%s)"
           promotion_epoch_ms="$(date -u -d "$PROMOTED_AT" +%s%3N)"
@@ -920,7 +928,14 @@ jobs:
 
           echo "Waiting for completed natural Profile A (:15) and Profile B (:45) Workflow heartbeats after the exact promotion time; no heartbeat or public action is triggered by this release job."
           while true; do
-            if ! assert_candidate_still_live "$RUNNER_TEMP/rusty-postactivation-current-deployment.json"; then
+            if assert_candidate_still_live "$RUNNER_TEMP/rusty-postactivation-current-deployment.json"; then
+              :
+            else
+              candidate_check_status=$?
+              if (( candidate_check_status == 2 )); then
+                echo "::error::Cloudflare deployment readback was unavailable or malformed; validation is NOT AVAILABLE, not superseded."
+                exit 1
+              fi
               echo "validation_status=superseded" >> "$GITHUB_OUTPUT"
               echo "::notice::A newer promotion has replaced this Worker version; this monitor is superseded and will not attribute newer heartbeats to the older release."
               exit 0
@@ -977,7 +992,14 @@ jobs:
                 # Start the ingestion buffer only after both natural profile paths complete.
                 # A long-running instance may finish well after created_on; measuring
                 # from creation can query analytics before its final step events land.
-                if ! assert_candidate_still_live "$RUNNER_TEMP/rusty-postactivation-final-deployment.json"; then
+                if assert_candidate_still_live "$RUNNER_TEMP/rusty-postactivation-final-deployment.json"; then
+                  :
+                else
+                  candidate_check_status=$?
+                  if (( candidate_check_status == 2 )); then
+                    echo "::error::Final Cloudflare deployment readback was unavailable or malformed; validation is NOT AVAILABLE, not superseded."
+                    exit 1
+                  fi
                   echo "validation_status=superseded" >> "$GITHUB_OUTPUT"
                   echo "::notice::A newer promotion replaced this version during monitoring; the newer release's heartbeats are not counted as evidence for this release."
                   exit 0
