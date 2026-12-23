@@ -99,3 +99,12 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Merge was confirmed by read-back after a 405 “Merge already in progress” response; no blind retry.
 - Exact merged-SHA runs started 21:02:44Z: Source CI #51437413609, first-pass #51437413467, controlled release #51437413495. At 21:03:04Z, first-pass SUCCESS, Source CI IN_PROGRESS, release IN_PROGRESS at offline CPU profile. No deployment yet confirmed.
 - Record time 21:03:04Z.
+
+
+### 2026-12-23T21:02:41Z — PR #1098 merged; exact-SHA gates passed
+- PR #1098 merged to `rusty-production-release-20261211` at `21:02:41Z`; exact PR head `75ded8055c6de9bc4aa7a85f6cc1186998673d10`; merge commit `8a843fed5f341a8e15a676c527802da776b2ef82`.
+- Exact-head gate runs, all SUCCESS: Source CI/full offline suite 51437177813; fast PR feedback 51437177808; offline CPU profile 51437177930; offline verification regression 51437177943; first-pass writing 51437178106.
+- Diagnostic-only patch records a bounded explicit platform-required decimal count, submitted decimal count and nullable match flag. Numeric feedback remains redacted; submitted answer itself is not stored. Answer formatter, solver decisions, retry behaviour and one-use challenge handling are unchanged.
+- Duplicate PRs #1099 and #1100 were closed unmerged. No competing candidate remains.
+- Controlled production release run 51437413495 started `2026-12-23T21:02:44Z` on exact merge SHA `8a843fed5f341a8e15a676c527802da776b2ef82`; still in progress at record time. Deployment is not claimed until Cloudflare independently confirms it.
+- Record written at `2026-12-23T21:03:04Z`.
