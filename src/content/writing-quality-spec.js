@@ -86,6 +86,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'repeated-comment-shape-pattern': 'Change the rhetorical shape, not just the wording; avoid a repeated binary answer, question-led, first-person or contrast-led template.',
   'repeated-comment-term-pattern': 'Avoid recently overused stock words and catchphrases; use fresh, natural wording that fits this thread.',
   'repeated-comment-frame-pattern': 'Change the explanation or joke construction itself; do not repeat the same source-summary, analogy or tag-ending formula.',
+  'repeated-comment-joke-mechanism-pattern': 'Use a different joke mechanism or leave the joke out; do not repeat the same analogy, reversal, personification or exaggeration.',
   'repeated-comment-opening-pattern': 'Choose a genuinely different opening move; do not default to yes/no, agreement-first or joke-first starts.',
   'too-similar-to-recent-material': 'Change the underlying angle, structure and wording, not just synonyms.',
   'draft-length-out-of-range': 'Choose a complete response length and structure that suit the subject and useful contribution. There is no fixed word target; remove padding, not useful reasoning.',
