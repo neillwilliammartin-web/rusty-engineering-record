@@ -21,6 +21,15 @@ import {
 } from './workflow-envelope.js';
 
 const MAX_HEARTBEAT_MS = 30 * 60_000;
+
+function nextNaturalHeartbeatAt(value) {
+  const date = new Date(Date.parse(value));
+  const minute = date.getUTCMinutes();
+  if (minute < 15) date.setUTCMinutes(15, 0, 0);
+  else if (minute < 45) date.setUTCMinutes(45, 0, 0);
+  else date.setUTCHours(date.getUTCHours() + 1, 15, 0, 0);
+  return date.toISOString();
+}
 // Keep Profile A's supported public-action kinds on the durable Workflow path.
 // Joined-thread participation uses the reservation-protected community executor.
 const PUBLIC_ACTION_KINDS = new Set([
@@ -784,6 +793,37 @@ export async function runPublicActionSubmissionStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
+    const mayStartNewSubmission = !existingMarker || existingMarker.state === 'prepared';
+    if (job.kind === 'post' && mayStartNewSubmission) {
+      const utcDate = now.slice(0, 10);
+      const postCountUnavailable =
+        heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate] === 'unavailable';
+      const postCount = heartbeatState.postCountByUtcDate?.[utcDate] ?? 0;
+      const dailyLimitReached = Number.isInteger(postCount) && postCount >= 5;
+      if (postCountUnavailable || dailyLimitReached) {
+        const nextAttemptAt = postCountUnavailable
+          ? nextNaturalHeartbeatAt(now)
+          : new Date(Date.parse(utcDate + 'T00:00:00.000Z') + 24 * 60 * 60_000).toISOString();
+        const deferred = transitionJob(job, 'deferred', {
+          reason: postCountUnavailable ? 'post-count-readback-unavailable' : 'utc-daily-post-limit-reached',
+          nextAttemptAt
+        });
+        if (await runtime.repository.updateJob(deferred) !== true) {
+          throw new Error('post-count safety deferral was not saved');
+        }
+        return {
+          status: 'deferred-before-submission',
+          job: safeJob(deferred),
+          actionId,
+          publicWrites: 0,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null,
+          heartbeatState,
+          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+        };
+      }
+    }
+
     const submission = await submitPublicActionWorkUnit({
       platform: runtime.ports.platform,
       intent,
