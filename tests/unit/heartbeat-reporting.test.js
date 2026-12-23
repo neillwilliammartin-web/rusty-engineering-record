@@ -2348,7 +2348,7 @@ test('heartbeat proof reports the shared ceiling and category-level comment usag
   });
   const wake = report.scheduledWakes[0];
   assert.equal(wake.internalActionBudgets[0].actionKind, 'thread-participation');
-  assert.equal(wake.internalActionBudgets[0].sharedBudget.committed, 55);
+  assert.equal(wake.internalActionBudgets[0].sharedBudget.committed, 50);
   assert.equal(wake.notificationReplyBudgets[0].actionBudget.committed, 25);
   const formatted = formatHeartbeatReport(report);
   assert.match(formatted, /combined 50\/50/u);
