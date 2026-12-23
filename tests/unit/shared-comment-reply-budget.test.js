@@ -20,7 +20,7 @@ test('shared daily count adds joined discussions to ordinary comments and notifi
     ok: true, committed: 31, sharedCommitted: 1, joinedCommitted: 30,
     sharedUsed: 1, sharedPending: 0, sharedUncertain: 0,
     joinedUsed: 27, joinedPending: 2, joinedUncertain: 1,
-    limit: 55, remaining: 24, parentStatus: null, parentReason: null, parentRetryAt: null
+    limit: 50, remaining: 19, parentStatus: null, parentReason: null, parentRetryAt: null
   });
 });
 

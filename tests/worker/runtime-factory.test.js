@@ -70,6 +70,8 @@ test('daily AI workload stays below the protected Cloudflare Free working ceilin
     `planned AI workload ${budget.workingLimit} must stay within the account-wide protected Free working ceiling`);
   assert.ok(budget.safetyReserve >= 3_179,
     `planned AI workload must preserve at least 3,179 of the 10,000 daily Neuron allowance; got ${budget.safetyReserve}`);
+  assert.equal(AI_DAILY_WORKLOAD.find(item => item.modelLane === 'notificationReplies')?.calls, 25,
+    'notification reply drafting must support the approved 25/day soft allocation');
 });
 
 test('daily AI reservations match the actual production comment output cap', () => {

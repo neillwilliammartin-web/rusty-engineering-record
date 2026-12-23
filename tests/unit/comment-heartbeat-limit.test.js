@@ -5,7 +5,9 @@ import {
   canAttemptCommentAction,
   commentActionsUsed,
   notificationReplyActionsUsed,
-  recordCommentActionAttempt
+  recordCommentActionAttempt,
+  dailyCommentPacingAllowance,
+  lastCommentCategoryForUtcDate
 } from '../../src/domain/comment-heartbeat-limit.js';
 
 test('discussion comments and notification replies share a three-action heartbeat cap', () => {
@@ -39,4 +41,23 @@ test('shared comment action count resets on a new logical heartbeat', () => {
   recordCommentActionAttempt(state, 'new-heartbeat', 'notification-reply');
   assert.equal(commentActionsUsed(state, 'new-heartbeat'), 1);
   assert.equal(notificationReplyActionsUsed(state, 'new-heartbeat'), 1);
+});
+
+
+test('daily comment pacing spreads the shared 50-action allowance across UTC heartbeats', () => {
+  assert.equal(dailyCommentPacingAllowance('2026-12-23T00:15:00.000Z'), 1);
+  assert.equal(dailyCommentPacingAllowance('2026-12-23T00:45:00.000Z'), 2);
+  assert.equal(dailyCommentPacingAllowance('2026-12-23T12:15:00.000Z'), 26);
+  assert.equal(dailyCommentPacingAllowance('2026-12-23T12:45:00.000Z'), 27);
+  assert.equal(dailyCommentPacingAllowance('2026-12-23T23:45:00.000Z'), 50);
+});
+
+test('last comment category alternates notification replies and discussions by UTC day', () => {
+  const state = {};
+  const heartbeatId = 'comment-lane-heartbeat';
+  recordCommentActionAttempt(state, heartbeatId, 'notification-reply', '2026-12-23');
+  assert.equal(lastCommentCategoryForUtcDate(state, '2026-12-23'), 'notification');
+  recordCommentActionAttempt(state, heartbeatId, 'thread-participation', '2026-12-23');
+  assert.equal(lastCommentCategoryForUtcDate(state, '2026-12-23'), 'discussion');
+  assert.equal(lastCommentCategoryForUtcDate(state, '2026-12-24'), null);
 });
