@@ -1271,6 +1271,7 @@ function isVerifiedRenderedNotificationReply(notification, job, outcome, checked
     badge.found === true &&
     badge.verified === true &&
     typeof replyId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(replyId) &&
+    badge.commentId === replyId &&
     notification?.replyJobId === job?.id &&
     job?.payload?.notificationId === notification?.id &&
     jobPostId === notification?.postId &&
