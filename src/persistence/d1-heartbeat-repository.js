@@ -535,7 +535,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
     },
     async updateJob(job) {
       const id=text(job?.id,'job.id');
-      const changes = await replace('job',id,job,{idempotencyKey:job.idempotencyKey,state:job.state,priority:job.priority,
+      const changes = await replace('job', id, job, {
+        idempotencyKey: job.idempotencyKey,
+        state: job.state,
+        priority: job.priority,
         scheduledAt:job.scheduledAt??job.createdAt??null,nextAttemptAt:job.nextAttemptAt??null,
         createdAt:job.createdAt??now()});
       if (changes < 1) return false;
