@@ -200,6 +200,7 @@ test('preflight refuses to stage over a pre-existing Workflow with active or unk
 });
 
 test('final Workflow-enabled promotion follows resource readback and a second safe Cron gap', () => {
+  const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const waitFinal = stepIndex('Wait for a safe gap between natural Cron heartbeats');
