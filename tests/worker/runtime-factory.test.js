@@ -249,7 +249,7 @@ test('joined conversation reads use the protected thread-read pool, independent 
     workProfile: 'b',
     budgetScopeId: 'thread-read-lane-test',
     fetchImpl: async input => {
-      requests.push(String(input));
+      requests.push(typeof input === 'string' ? input : input.url);
       return new Response(JSON.stringify({ comments: [] }), {
         status: 200,
         headers: { 'content-type': 'application/json' }
