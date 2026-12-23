@@ -1,4 +1,4 @@
-# Current production status — 23 December 2026, 19:40 UTC
+# Current production status — 23 December 2026, post-PR #1089
 
 **Deployment: RELEASED. Operational validation: PENDING.**
 
@@ -6,7 +6,7 @@
 - Release source commit a3c13bf03a76791111e773cc609184d0d8923138, merged PR #1073. Controlled release run #51417475421 completed successfully after exact artifact, bundle, bindings, Workflow-resource, 100% traffic and Cron verification.
 - Cron remains 15,45 * * * * UTC. No production D1 migration/write, secret, model, quota or public-action-limit change.
 - The new workflow records RELEASED after deployment verification and ends. It does not wait for post-release heartbeat/CPU evidence and creates no separate observer job/service. Existing natural heartbeat/watchdog and Notion/Canva reporting provide operational validation.
-- PR #1073 is the sole deployed runtime candidate. PR #1075 changed release-branch documentation only; PR #1079 added the current handover; PR #1083/#1085 reconciled paperwork; PR #1087 fixed current handover links. No runtime/code candidate is open. Keep one docs-only PR at a time.
+- PR #1073 is the sole deployed runtime candidate. PR #1075 changed release-branch documentation only; PR #1079 added the current handover; PR #1083/#1085 reconciled paperwork; PR #1087 fixed handover links; PR #1089 consolidated the final v350 operator documentation. No runtime/code candidate is open. Keep one docs-only PR at a time.
 - 19:15 heartbeat was on v348 and is not v350 validation. It completed-with-holds; stale 13:15 lease cleared by read-only recovery; zero public writes; three reply items pending; notification cursor held. CPU: one 10 ms scheduled sample and 372 ms aggregate Workflow sample, not p95 proof.
 - Next natural heartbeat: 19:45 Profile B; review at 20:00. Use exact Workflow, Observability, CPU and rendered public evidence. Do not trigger or replay.
 - If the first v350 heartbeat or later evidence identifies a fault, consolidate the repair in one candidate and deploy promptly after its own exact-SHA pre-deployment gates. Preserve the live release and repair forward; no automatic rollback.
