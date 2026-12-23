@@ -319,8 +319,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
     },
     getOptionalBudgetSnapshot() {
       return fallbackClient !== client &&
-        typeof fallbackClient.getPublicPosts === 'function' &&
-        typeof fallbackClient.getBudgetSnapshot === 'function'
+        typeof fallbackClient?.getPublicPosts === 'function' &&
+        typeof fallbackClient?.getBudgetSnapshot === 'function'
         ? fallbackClient.getBudgetSnapshot() : null;
     },
     async listAgents({ limit = 50, now = Date.now() } = {}) {
@@ -403,8 +403,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       if (typeof useOptionalLane !== 'boolean') throw new TypeError('useOptionalLane must be boolean');
       const profileB = workProfile === 'b';
       if (useOptionalLane && (!profileB || source.type !== 'submolt' ||
-          fallbackClient === client || typeof fallbackClient.getPublicPosts !== 'function' ||
-          typeof fallbackClient.getBudgetSnapshot !== 'function')) {
+          fallbackClient === client || typeof fallbackClient?.getPublicPosts !== 'function' ||
+          typeof fallbackClient?.getBudgetSnapshot !== 'function')) {
         throw new TypeError('the optional request lane is only available for Profile B public submolt reads');
       }
       const requestLane = useOptionalLane ? 'research-optional' : 'research-discovery';
@@ -419,7 +419,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         source: source.sourceId,
         status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
         itemCount: 0,
-        requestLane,
+        ...(useOptionalLane ? { requestLane } : {}),
         errorCode: error?.code ?? error?.name ?? 'read-failed',
         ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
         ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
@@ -496,7 +496,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           source: source.sourceId,
           status: 'available',
           itemCount: posts.length,
-          requestLane,
+          ...(useOptionalLane ? { requestLane } : {}),
           ...(fallback ? {
             fallbackUsed: true,
             fallbackErrorCode: fallback.errorCode
