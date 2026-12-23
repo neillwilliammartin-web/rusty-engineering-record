@@ -11,6 +11,7 @@ test('selects one due joined conversation before candidates or discovery', () =>
   const selected = selectNextResearchWorkUnit({
     now,
     heartbeatId,
+    workProfile: 'all',
     conversations: [
       { id: 'conversation:later', status: 'active', nextCheckAt: '2026-12-21T21:30:00.000Z', lastCheckedAt: '2026-12-21T21:00:00.000Z' },
       { id: 'conversation:earlier', status: 'active', nextCheckAt: '2026-12-21T20:30:00.000Z', lastCheckedAt: '2026-12-21T20:00:00.000Z' }
@@ -258,4 +259,36 @@ test('selects a conversation at its follow-up cap for closure even when its next
   assert.deepEqual(selectNextResearchWorkUnit({
     now, heartbeatId, conversations: [capped]
   }), { kind: 'conversation', recordId: capped.id });
+});
+
+
+test('Profile B protects all discovery sources, then fresh thread reads, before joined-conversation follow-ups', () => {
+  const conversation = { id: 'conversation:due', status: 'active', nextCheckAt: '2026-12-21T20:00:00.000Z' };
+  const candidate = { id: 'discussion-candidate:fresh', kind: 'discussion-candidate', status: 'discovered', score: 99 };
+  const source = { sourceId: 'posts:new', type: 'posts', sort: 'new' };
+  const selectedSource = selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b', conversations: [conversation], candidates: [candidate],
+    discoveryDue: true, discoveryScanId: 'scan-1', discoverySources: [source]
+  });
+  assert.deepEqual(selectedSource, { kind: 'discussion-source', recordId: 'scan-1:posts:new' });
+
+  const selectedAggregation = selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b', conversations: [conversation], candidates: [candidate],
+    discoveryDue: true, discoveryScanId: 'scan-1', discoverySources: [source],
+    completedWorkUnitKeys: ['discussion-source:scan-1:posts:new']
+  });
+  assert.deepEqual(selectedAggregation, { kind: 'discussion-discovery', recordId: 'discussion-discovery:scan-1' });
+
+  const selectedCandidate = selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b', conversations: [conversation], candidates: [candidate],
+    discoveryDue: false
+  });
+  assert.deepEqual(selectedCandidate, { kind: 'discussion-candidate', recordId: candidate.id });
+
+  const selectedConversation = selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b', conversations: [conversation], candidates: [candidate],
+    discoveryDue: false,
+    completedWorkUnitKeys: ['discussion-candidate:' + candidate.id]
+  });
+  assert.deepEqual(selectedConversation, { kind: 'conversation', recordId: conversation.id });
 });
