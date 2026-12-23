@@ -121,14 +121,9 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Deployment confirmed; operational acceptance pending first genuine v354 heartbeat at 21:15 UTC, review 21:30 UTC.
 - Record written `2026-12-23T21:04:27Z`.
 
-### 2026-12-23T21:04:20Z — PR #1098 deployed as Worker v354
-- PR #1098 merged to `rusty-production-release-20261211` at `2026-12-23T21:02:41Z`; exact merge/source SHA `8a843fed5f341a8e15a676c527802da776b2ef82`; PR head `75ded8055c6de9bc4aa7a85f6cc1186998673d10`.
-- Exact PR-head gates all SUCCESS: Source CI #51437177813, offline verification regression #51437177943, first-pass writing #51437178106, fast feedback #51437177808, offline CPU profile #51437177930. Exact merged-SHA Source CI #51437413609 and first-pass writing #51437413467 also SUCCESS.
-- Controlled release run [#51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed SUCCESS at `2026-12-23T21:04:27Z`; all controlled release checks passed.
-- Cloudflare independent read-back: deployment `476ae41e-0762-428f-92d4-7845417cb386` created `2026-12-23T21:04:20.538447Z`, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa` (v354) at 100% traffic. Exact bundle hash, Workflow binding/resource and live bindings verified; Cron remains `15,45 * * * *`.
-- Staging v353 preceded Workflow-enabled v354 promotion in the approved safe gap. No production D1 migration/write, secret read, Cron change or paid service.
-- Diagnostic patch stores only bounded required decimal places, submitted decimal-place count and match flag; raw numeric feedback remains redacted and answer itself is not persisted. No solver/formatter/retry/public-action behaviour changed.
-- Duplicate PR #1100 was closed unmerged; its failing run is not the result for the canonical merged PR #1098.
-- Operational acceptance remains PENDING until the natural 21:15 Profile A heartbeat is assessed at 21:30 UTC.
-- `event_at`: `2026-12-23T21:04:20.538447Z`; `recorded_at`: `2026-12-23T21:05:04Z`.
 
+### 2026-12-23T21:06:33Z — v354 documentation handover PR #1102 opened
+- PR #1102 (`docs: update operator handover to Worker v354`) opened at `2026-12-23T21:06:33Z` as a documentation-only reconciliation.
+- PR #1101 was closed unmerged at `2026-12-23T21:06:50Z`; PR #1102 supersedes it. PR #1099 and #1100 remain closed unmerged duplicates.
+- No runtime/code candidate is open. PR #1098 remains the deployed Worker v354 change.
+- Record written at `2026-12-23T21:08:03Z`.
