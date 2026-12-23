@@ -1,3 +1,22 @@
+## CURRENT POSITION — 2026-12-23 14:38 UTC
+
+**Production is promoted; release acceptance remains PENDING.** This snapshot supersedes all older status statements below that identify v331, v327, PR #1050 or an earlier release candidate as current.
+
+- Live Worker: `rusty-moltbook-live`, **v342**, version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`, **100% traffic**. Deployment created 2026-12-23 14:28:51 UTC.
+- Exact release source commit: `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
+- Controlled release [#51355879495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51355879495) is still **in progress**. All pre-promotion checks and deployment/bundle/binding/traffic/Cron checks passed. Final post-activation gate `validate-and-deploy` step 33 is waiting for a completed genuine natural 14:45 UTC Workflow heartbeat and complete post-activation CPU evidence. Do not call release acceptance complete yet.
+- The 14:15 natural Profile A Workflow completed on the pre-activation version; it is not post-deploy proof. Its public-action preparation skipped because stale `heartbeat_state.activeRun` was not recovered by the Workflow coordinator.
+- Open repair candidate: [PR #1067 — Recover stale heartbeat leases in the Workflow path](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1067), exact head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`, base `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`. Exact PR-head Source CI (2,272/2,272), fast feedback (2,272/2,272), first-pass writing regression and offline CPU profile are recorded green in the current handover. PR #1067 is **not deployed**.
+- **Do not merge #1067 or start another controlled release until #51355879495 is terminal.** No overlapping promotions. At the 14:37 UTC repository audit, #1067 was the only open PR.
+- Production Cron remains `15,45 * * * *` UTC. No production D1 migration/write was made by this release. Automatic rollback remains disabled; failed acceptance means repair forward with the promoted Worker left live.
+- £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's production brain/default. No paid services, quota increases, synthetic heartbeats, challenge replays, public test actions, manual Workflow manipulation or Barry Onions/Floot changes.
+
+**Next:** inspect the actual natural 14:45 Workflow instance (ID, trigger, status, version, all steps and CPU); verify no new post-activation errors; confirm run #51355879495 reaches success. Then resume #1067 only after that run is terminal.
+
+**Evidence checked:** Cloudflare live deployment and Workflow inventory; GitHub run #51355879495 and latest job steps; open PR list. Snapshot checked 2026-12-23 14:37–14:38 UTC. Refresh before acting.
+
+---
+
 # Current release policy — 21 December 2026
 
 **This is the controlling release policy.** Older release evidence and earlier isolated-runtime gate descriptions elsewhere in the repository are historical records only.
