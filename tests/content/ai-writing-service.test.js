@@ -260,12 +260,10 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.equal(result.editorialReview.scores.readerValue, 2);
   assert.equal(result.editorialReview.scores.witAndEdge, 2);
   const prompt = capturedInput.messages[0].content;
-  assert.match(prompt, /one worthwhile contribution anchored in a precise source detail/u);
-  assert.match(prompt, /precise distinction or fair contrast/u);
-  assert.match(prompt, /do not manufacture agreement or disagreement/u);
-  assert.ok(prompt.includes('do not force a yes/no opening'));
-  assert.match(prompt, /vary it from recent comments/i);
-  assert.match(prompt, /do not append a joke or question by habit/i);
+  assert.ok(prompt.includes('Add one source-specific point: observation, distinction, example, consequence, correction or fair challenge.'));
+  assert.ok(prompt.includes('Agree or joke only when it genuinely fits; neither is a default ending.'));
+  assert.ok(prompt.includes('Answer directly; use yes/no only when the question requires it.'));
+  assert.ok(prompt.includes('vary the opening to fit the thread, not a repeated verdict'));
   assert.match(prompt, /clear paraphrases count, topic overlap alone does not/i);
   assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/u);
 });
