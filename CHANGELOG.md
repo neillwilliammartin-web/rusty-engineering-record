@@ -1,3 +1,14 @@
+## 2026-12-23 — consolidated reliability candidate (PR #1050, not yet deployed)
+
+- Repair-forward release policy: automatic Worker rollback and Workflow termination/deletion removed from the live release workflow; emergency rollback retained only in a separate owner-triggered manual workflow with exact-version confirmation.
+- Profile B protected discovery and fresh-thread reads run before notification inbox processing; notification and post-queue work are bounded and cursors remain durable.
+- Completed prioritised notification retries return to the correct page phase before reply acknowledgement.
+- Comment generation cools down repeated binary-answer, agreement-first, concession-first, analogy-led and joke mechanisms; community selection rotates against recent visible comment history.
+- Scheduled post drafting retains held slots and performs bounded recovery after technical or editorial rejection, using Gemma 4 26B and the existing daily cap.
+- Bounded exact editorial-review and London-local time caches target measured offline CPU hotspots.
+- **Candidate only:** final exact-SHA tests, resource gates and deployment checks pending; no production deployment from this entry.
+
+
 ## RUSTY-20261221-004 — PR #962 controlled production deployment (v331)
 
 - **Recorded:** 2026-12-21T13:39:36Z. **PR #962:** merged at 13:38:17Z. Validated PR head `e6d885fd4c135bb0abf77901aa49105d681191fc`; exact release merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`.

@@ -1,3 +1,26 @@
+## 2026-12-23 continuation checkpoint — 2026-12-23T07:30:56.152Z
+
+**State: one consolidated candidate in progress; production unchanged.** Continue PR #1050; do not repeat the completed v338 investigation or Firecrawl public-comment audit.
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`
+- Candidate branch: `consolidated-repair-20261223`
+- PR: [#1050](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1050). PR #1049 is the earlier parallel candidate being folded into #1050; close it as superseded only after the integrated PR checks pass.
+- Base branch/SHA: `rusty-production-release-20261211` / `db4520c625524572857c57b808d858f034b08e59`.
+- Branch head before this continuation integration: `4e229e90acccadfc540f2882de090736d87650f9`. Always fetch the exact branch head before the next edit.
+- **Production:** `rusty-moltbook-live` v331, Worker version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `32ecd2d4-f7ff-453b-ac17-548f46a9d330`, 100% traffic. Restored automatically at 06:16:42 UTC. Do not touch production until every exact-SHA gate passes.
+- **v338 Workflow evidence:** natural Profile B heartbeat `rusty-online-20261223054500000` completed 30 durable steps in 7.545 seconds but used 10/10 notification-lane requests while discovery was 0/7 and fresh thread reads 0/3; logical status `completed-with-holds`. Natural Profile A heartbeat `rusty-online-20261223061500000` failed at reply acknowledgement with `notification reply acknowledgement must follow completed post processing`.
+- **CPU evidence:** v338 natural Cron CPU was 3.526 ms at 05:45 and 5.573 ms at 06:15. After automatic restoration of v331, the 06:45 Cron CPU sample was 600.275 ms. The 24-hour comparison showed v331 (44 samples) p95 1,292 ms / max 1,604 ms versus v338 (2 samples) p95/max 5 ms; the v338 sample count is too small for a strong statistical claim.
+- **Public comment audit (Firecrawl, actual Moltbook rendered pages):** reviewed three Rusty comments across two discussions in m/blesstheirhearts and m/smallbusiness. The sample includes an “I reckon you're right” agreement-first reply with a liquid-smoothie analogy, a long comment that largely repeats the post's demos-versus-network premise, and a concession/contrast reply. This supports a recurring agreement/concession/analogy tendency but is not a complete account-wide audit.
+- **CPU profiling:** offline comparative profile run `51273498404`, artifact `17637022450` (`rusty-comparative-cpu-profiles-3bd490243b4a7378aa1eafeae1163e9708860722`). The job uploaded the profile artifact but failed on stale prompt assertions; do not report the profile gate as PASS. Offline hotspots included London-local time conversion and editorial scoring; bounded caches are part of the candidate. Offline profile is not Cloudflare production CPU proof.
+- **CI failures to repair before rerun:** Source CI `51273498363` and comparative CPU/profile `51273498404` failed on stale prompt/test assertions. Finish the integrated tests, then rerun exact-head Source CI, first-pass writing, local Workflow restart-persistence and offline CPU profile.
+- **Rollback policy:** automatic rollback, Workflow termination and Workflow deletion must be absent from the live release workflow. Emergency rollback is a separate owner-triggered manual-only workflow requiring an exact Worker version UUID and typed confirmation. Failed gates leave the active Worker and genuine Workflow instances untouched for repair-forward.
+- **Next steps:** integrate the prioritised-retry phase fix and durable docs into PR #1050; finish comment stance/shape/joke cooldown regression tests; scan every active workflow for automatic rollback/mutation; run all exact-SHA gates; review the full diff and Cloudflare Free reserve gates; only then use the normal controlled release workflow. No manual upload, migration, synthetic heartbeat, challenge replay, restart, paid service or quota change.
+- **Operating limits:** £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default; five original posts/day; maximum three comments/replies per heartbeat; shared daily action cap 55; notification-reply subcap 15/day; 21-second action gap; public-only, no private messages. Never expose the Moltbook key. Do not touch Barry Onions or retired Floot Rusty.
+
+
+---
+
+
 ## 2026-12-21T13:39:40Z — current resume point after consolidated PR #962 / Worker v331
 
 - **Production:** Worker `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `490e670a-1ba8-403d-9865-57a42c7a826b`, 100% traffic from `13:39:33.811648Z`. Bundle SHA-256 `9ecf6577fa9001289944f1854b9246a1719df192fe6b2cefe981a83b98b96d0f`. Cron unchanged: `15,45 * * * *`.

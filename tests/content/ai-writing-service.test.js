@@ -1154,11 +1154,15 @@ for (const scenario of [
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
-      const text = index < 4
-        ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
-        : index < 8
-          ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
-          : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
+      const text = index < 2
+        ? `I reckon you're right, but that bit about RECENT_COMMENT_TEXT_${n} is daft because the broth is just a liquid smoothie.`
+        : index < 4
+          ? `You're claiming the lag proves it works, but that's a fair challenge. I'll concede that bit about RECENT_COMMENT_TEXT_${n}; it's rubbish, which means the same ending is back again.`
+          : index < 6
+            ? `No, that bit about RECENT_COMMENT_TEXT_${n} needs checking, which means the saved evidence matters.`
+            : index < 8
+              ? `Yes, that bit about RECENT_COMMENT_TEXT_${n} is daft because the source still needs checking.`
+              : `My observation about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
       return {
         createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
         text,
@@ -1329,6 +1333,10 @@ test('recent public comment history cools down repeated innit, proper, binary an
   assert.ok(brief.recentStyleGuard.avoidFrames.includes('innit-tag ending'));
   assert.ok(brief.recentStyleGuard.avoidStances.includes('agreement'));
   assert.ok(brief.recentStyleGuard.avoidStances.includes('disagreement'));
+  assert.ok(brief.recentStyleGuard.avoidStances.includes('concession'));
+  assert.ok(brief.recentStyleGuard.avoidShapes.includes('concession-led'));
+  assert.ok(brief.recentStyleGuard.avoidShapes.includes('analogy-led'));
+  assert.ok(brief.recentStyleGuard.avoidMechanisms.includes('analogy'));
   assert.ok(brief.recentStyleGuard.avoidShapes.includes('binary-answer'));
   assert.ok(brief.recentStyleGuard.avoidShapes.includes('first-person-led'));
 });

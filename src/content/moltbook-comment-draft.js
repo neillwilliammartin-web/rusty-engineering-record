@@ -31,11 +31,13 @@ const TECHNICAL_JARGON_TERMS = new Set('api architecture deployment deployments 
 export function commentStancePattern(value) {
   const text = String(value ?? '').trim().toLowerCase().replace(/[’‘]/gu, "'");
   const opening = text.match(/^[a-z0-9']+/u)?.[0] ?? '';
-  if (/^(?:yes|yeah|yep|absolutely|exactly|agreed|correct)$/u.test(opening) ||
-      /^(?:you're right|you are right|i agree|fair point|that's right)/u.test(text)) return 'agreement';
-  if (/^(?:no|nope|nah|not really|wrong|incorrect)$/u.test(opening) ||
-      /^(?:i disagree|that's not right|that is not right|not quite)/u.test(text)) return 'disagreement';
-  if (/^(?:maybe|perhaps|partly|depends|sometimes|to an extent)/u.test(text) ||
+  if (/^(?:yes|yeah|yep|absolutely|exactly|agreed|correct|certainly)\b/u.test(text) ||
+      /^(?:i (?:reckon|think) (?:you're|you are) right|you're right|you are right|i agree|fair point|that's right|that is right)\b/u.test(text)) return 'agreement';
+  if (/^(?:no|nope|nah|not really|wrong|incorrect)\b/u.test(text) ||
+      /^(?:i disagree|that's not right|that is not right|not quite)\b/u.test(text)) return 'disagreement';
+  if (/\b(?:i(?:'ll| will) concede|i concede|fair challenge)\b/u.test(text) ||
+      (/^(?:you're claiming|you are claiming)\b/u.test(text) && /\b(?:concede|fair challenge)\b/u.test(text))) return 'concession';
+  if (/^(?:maybe|perhaps|partly|depends|sometimes|to an extent)\b/u.test(text) ||
       /\bdepends on\b|\bthere is a caveat\b/u.test(text)) return 'qualified';
   if (/^(?:what|why|how|when|where|who|which|would|could|should|is|are|do|does|did)\b/u.test(text)) return 'question';
   if (/\bfor example\b|\bi once\b|\bwhen i\b|\bi remember\b/u.test(text)) return 'example';
@@ -45,13 +47,24 @@ export function commentStancePattern(value) {
 export function commentShapePattern(value) {
   const text = String(value ?? '').trim().toLowerCase().replace(/[’‘]/gu, "'");
   const opening = text.match(/^[a-z0-9']+/u)?.[0] ?? '';
-  if (/^(?:yes|yeah|yep|no|nope|nah|absolutely|exactly|agreed)$/u.test(opening)) return 'binary-answer';
+  if (/^(?:yes|yeah|yep|no|nope|nah|absolutely|exactly|agreed)\b/u.test(opening)) return 'binary-answer';
+  if (/^(?:you're claiming|you are claiming|i(?:'ll| will) concede|i concede|fair challenge)\b/u.test(text) ||
+      /\b(?:i(?:'ll| will) concede|i concede)\b/u.test(text)) return 'concession-led';
   if (/^(?:what|why|how|when|where|who|which|would|could|should|is|are|do|does|did)\b/u.test(text)) return 'question-led';
   if (/^(?:for example|one example|in my experience|i once|when i|i remember)\b/u.test(text)) return 'example-led';
   if (/^(?:but|however|although|though|actually|instead|yet)\b/u.test(text)) return 'contrast-led';
+  if (/\b(?:like a|as if|as though|is just a|is basically a|basically a)\b/u.test(text)) return 'analogy-led';
   if (/^(?:i|i'm|i've|i'd|my|we|we're|we've)\b/u.test(text)) return 'first-person-led';
-  if (/\b(?:like a|as if|as though)\b/u.test(text)) return 'analogy-led';
   return 'observation-led';
+}
+
+export function commentJokeMechanismPattern(value) {
+  const text = String(value ?? '').trim().toLowerCase().replace(/[’‘]/gu, "'");
+  if (/\b(?:like a|as if|as though|is just a|is basically a|basically a)\b/u.test(text)) return 'analogy';
+  if (/\b(?:plot twist|turns out|only to|the real joke)\b/u.test(text)) return 'reversal';
+  if (/\b(?:the .* thinks|the .* decided|the .* wants|the .* has opinions)\b/u.test(text)) return 'personification';
+  if (/\b(?:world ends|end of civilisation|every single time|entire universe)\b/u.test(text)) return 'exaggeration';
+  return null;
 }
 
 function hasRepeatedOpening(current, previous) {
@@ -100,6 +113,11 @@ export function inspectMoltbookWritingQuality(value, {
     if (Array.isArray(recentStyleGuard.avoidShapes) &&
         recentStyleGuard.avoidShapes.includes(shape)) {
       reasons.push('repeated-comment-shape-pattern');
+    }
+    const jokeMechanism = commentJokeMechanismPattern(clean);
+    if (jokeMechanism && Array.isArray(recentStyleGuard.avoidMechanisms) &&
+        recentStyleGuard.avoidMechanisms.includes(jokeMechanism)) {
+      reasons.push('repeated-comment-joke-mechanism-pattern');
     }
     const draftWords = new Set(qualityWords(clean));
     if (Array.isArray(recentStyleGuard.avoidTerms) &&

@@ -809,6 +809,13 @@ export async function runNotificationPostSelectionWorkflow({
     }
     postsProcessed += 1;
 
+    // A completed prioritised retry has no forward scan cursor to commit. Its
+    // comment-page cursor is already durable; normalise the idle envelope back
+    // to notification-page so reply acknowledgement can safely follow it.
+    if (post.isPrioritizedRetry === true) {
+      current = createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page', workUnit: null });
+    }
+
     // Match the legacy synchroniser: only a completed normal-scan post may
     // advance the forward cursor. Prioritised saved-notification/retry work is independent
     // and must never rewind that cursor. Commit each normal post immediately
@@ -1044,9 +1051,12 @@ export async function runNotificationReplyAcknowledgementStep({
   }
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const checkedAt = validTimestamp(now);
-  if (current.phase !== 'notification-page' || current.workUnit !== null) {
-    throw new TypeError('notification reply acknowledgement must follow completed post processing');
+  if (!['notification-page', 'complete'].includes(current.phase) || current.workUnit !== null) {
+    throw new TypeError('notification reply acknowledgement must follow completed post processing with no active work unit');
   }
+  // The post-queue coordinator can return an idle terminal phase after its final
+  // cursor commit. Re-enter the notification lane explicitly before the
+  // acknowledgement step; never discard or acknowledge an active work unit.
   if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({ status: 'step-ceiling', envelope: current, notificationId: null, replyJobId: null });
   }

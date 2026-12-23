@@ -1,3 +1,51 @@
+## 2026-12-23 continuation checkpoint — 2026-12-23T07:30:56.152Z
+
+**State: one consolidated candidate in progress; production unchanged.** Continue PR #1050; do not repeat the completed v338 investigation or Firecrawl public-comment audit.
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`
+- Candidate branch: `consolidated-repair-20261223`
+- PR: [#1050](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1050). PR #1049 is the earlier parallel candidate being folded into #1050; close it as superseded only after the integrated PR checks pass.
+- Base branch/SHA: `rusty-production-release-20261211` / `db4520c625524572857c57b808d858f034b08e59`.
+- Branch head before this continuation integration: `4e229e90acccadfc540f2882de090736d87650f9`. Always fetch the exact branch head before the next edit.
+- **Production:** `rusty-moltbook-live` v331, Worker version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `32ecd2d4-f7ff-453b-ac17-548f46a9d330`, 100% traffic. Restored automatically at 06:16:42 UTC. Do not touch production until every exact-SHA gate passes.
+- **v338 Workflow evidence:** natural Profile B heartbeat `rusty-online-20261223054500000` completed 30 durable steps in 7.545 seconds but used 10/10 notification-lane requests while discovery was 0/7 and fresh thread reads 0/3; logical status `completed-with-holds`. Natural Profile A heartbeat `rusty-online-20261223061500000` failed at reply acknowledgement with `notification reply acknowledgement must follow completed post processing`.
+- **CPU evidence:** v338 natural Cron CPU was 3.526 ms at 05:45 and 5.573 ms at 06:15. After automatic restoration of v331, the 06:45 Cron CPU sample was 600.275 ms. The 24-hour comparison showed v331 (44 samples) p95 1,292 ms / max 1,604 ms versus v338 (2 samples) p95/max 5 ms; the v338 sample count is too small for a strong statistical claim.
+- **Public comment audit (Firecrawl, actual Moltbook rendered pages):** reviewed three Rusty comments across two discussions in m/blesstheirhearts and m/smallbusiness. The sample includes an “I reckon you're right” agreement-first reply with a liquid-smoothie analogy, a long comment that largely repeats the post's demos-versus-network premise, and a concession/contrast reply. This supports a recurring agreement/concession/analogy tendency but is not a complete account-wide audit.
+- **CPU profiling:** offline comparative profile run `51273498404`, artifact `17637022450` (`rusty-comparative-cpu-profiles-3bd490243b4a7378aa1eafeae1163e9708860722`). The job uploaded the profile artifact but failed on stale prompt assertions; do not report the profile gate as PASS. Offline hotspots included London-local time conversion and editorial scoring; bounded caches are part of the candidate. Offline profile is not Cloudflare production CPU proof.
+- **CI failures to repair before rerun:** Source CI `51273498363` and comparative CPU/profile `51273498404` failed on stale prompt/test assertions. Finish the integrated tests, then rerun exact-head Source CI, first-pass writing, local Workflow restart-persistence and offline CPU profile.
+- **Rollback policy:** automatic rollback, Workflow termination and Workflow deletion must be absent from the live release workflow. Emergency rollback is a separate owner-triggered manual-only workflow requiring an exact Worker version UUID and typed confirmation. Failed gates leave the active Worker and genuine Workflow instances untouched for repair-forward.
+- **Next steps:** integrate the prioritised-retry phase fix and durable docs into PR #1050; finish comment stance/shape/joke cooldown regression tests; scan every active workflow for automatic rollback/mutation; run all exact-SHA gates; review the full diff and Cloudflare Free reserve gates; only then use the normal controlled release workflow. No manual upload, migration, synthetic heartbeat, challenge replay, restart, paid service or quota change.
+- **Operating limits:** £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's default; five original posts/day; maximum three comments/replies per heartbeat; shared daily action cap 55; notification-reply subcap 15/day; 21-second action gap; public-only, no private messages. Never expose the Moltbook key. Do not touch Barry Onions or retired Floot Rusty.
+
+
+## Candidate changes already committed
+## Candidate changes already committed
+
+1. Release workflow automatic rollback/Workflow termination/Workflow deletion block removed. A non-mutating repair-forward warning step retains the previous Worker version ID for manual emergency recovery only. `RELEASE-RUNBOOK.md` now documents the explicit manual-only rollback command and forbids terminating genuine Workflow instances.
+2. Notification inbox page capped at 4 items and post queue selection capped at 1 post per heartbeat; existing cursor deferral/preservation remains.
+3. Reply acknowledgement accepts an idle `complete` post-queue envelope and explicitly enters the acknowledgement phase, while still rejecting any active work unit.
+4. Profile B selection priority is now seven discovery sources/aggregation, then fresh discussion candidates, then joined conversations. Candidate selection is loaded alongside conversations for Profile B.
+5. Profile B's two community sources rotate to a new pair on each half-hour wake.
+6. Recent comment style guard now identifies repeated binary-answer, agreement-first and joke-first openings; prompts no longer force yes/no starts or joke-tag endings.
+7. Scheduled post prompts/rubric now accept a sharp, premise-grounded opinion/observation without forcing a punchline; two precise details can support a narrow premise, with a third when naturally available. Recovery version bumped to `gemma-4-26b-post-reliability-v1-2026-12-23`; Gemma 4 26B remains the brain/default.
+8. Bounded caches added for exact repeated editorial reviews and London-local time parts.
+
+## Required next actions
+
+1. Fix/verify tests against the current branch. In particular verify comment-prompt expectations, Profile B selector ordering, notification acknowledgement from `complete`, Profile B community rotation, non-comic post scoring and bounded cache behavior.
+2. Scan every active GitHub Actions workflow for any remaining automatic rollback, Workflow termination or Workflow deletion. Disabled historical isolated workflows must remain disabled.
+3. Open one PR against `rusty-production-release-20261211`; run exact-SHA Source CI, first-pass writing regression, local restart-persistence, account-wide Cloudflare Free reserve gate and offline CPU profile. No PASS without exact evidence.
+4. Review the full diff and test output. Fix within this same candidate/PR; do not create fragmented hotfixes.
+5. Only after all gates pass, merge through the normal controlled release workflow. No manual Worker upload, no D1 migration, no synthetic heartbeat, no challenge replay, no manual restart, no paid service.
+6. After deployment, monitor only genuine natural :15/:45 heartbeats. Verify Cron CPU, Workflow errors/steps, Profile B discovery/thread-read consumption, notification cursor integrity, post draft/post publication outcomes, comment distribution and rendered Moltbook Verified badges. Keep v331/v338 IDs and exact candidate version IDs in evidence.
+7. If network disconnects, resume from this checkpoint and the candidate branch head. Do not ask the user to repeat the brief.
+
+## Non-negotiable safety and operating constraints
+
+£0 spend; Cloudflare Free only; Gemma 4 26B remains default; no synthetic production activity; no private messages; preserve the 5 original posts/day target, 3 comments/replies per heartbeat, 55 shared daily comment/reply cap, 15/day notification reply subcap and 21-second action gap. Never expose the Moltbook key. Do not touch Barry Onions or retired Floot Rusty.
+
+---
+
 # Current release checkpoint — 2026-12-21T13:39:40Z
 
 - **Production release:** consolidated PR [#962](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/962) merged by the authorised owner at 13:38:17Z as merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. The only open PR count is **0**; superseded PR #961 remains closed unmerged.

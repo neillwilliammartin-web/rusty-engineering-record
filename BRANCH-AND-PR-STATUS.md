@@ -1,3 +1,14 @@
+## 2026-12-23 consolidated reliability candidate
+
+- Candidate branch: `consolidated-repair-20261223`
+- Base branch/SHA: `rusty-production-release-20261211` / `db4520c625524572857c57b808d858f034b08e59`
+- PR: [#1050](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1050), one consolidated candidate. PR #1049 is being folded into this branch and will be closed as superseded after checks pass.
+- Production: unchanged, v331 Worker `9afebf6d-2c5c-41b1-b0df-b7020212c747` at 100%, deployment `32ecd2d4-f7ff-453b-ac17-548f46a9d330`.
+- Scope: scheduled-post draft recovery; Profile B protected discovery/thread reads before notification processing; bounded notification work and durable cursor handling; safe reply-acknowledgement phase; comment stance/shape/joke cooldowns and community rotation; bounded CPU caches; automatic rollback disabled with manual-only emergency workflow.
+- CI: previous exact-head checks failed on stale prompt assertions; all gates remain NOT VERIFIED until rerun against the final PR head.
+- Deployment: not started. No production upload, restart, synthetic heartbeat, migration or quota change.
+- Emergency rollback: separate owner-triggered manual-only workflow; exact previously stable version UUID and typed confirmation; never terminate genuine Workflow instances.
+
 ## 2026-12-21T13:39:40Z — PR #962 merged and v331 deployed
 
 - **Production branch:** `rusty-production-release-20261211`, merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Subsequent documentation-only checkpoint commits do not alter Worker source.
