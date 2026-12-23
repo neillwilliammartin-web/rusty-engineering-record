@@ -1,3 +1,12 @@
+## Decision — 23 December 2026, 19:47 UTC — final handbook alignment and dynamic repository status
+
+- PR #1090 merged as `cd33e98c7bcb8b5d6a334ab7c2095c2d28dcded4`. The Operator Handbook's authority table, first-read checklist and heartbeat quick reference now direct current working records to `main`, consistent with `AGENTS.md` and README.
+- `main` remains the canonical operator-documentation/coordination branch; the production release branch remains separate. Deployed runtime source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`, Worker v350.
+- Current queue counts and the latest documentation commit are dynamic. Read the live GitHub branch and PR list; do not hard-code a claim that a particular documentation PR is the latest or that the queue is empty.
+- Keep at most one consolidated docs-only housekeeping PR open, based on the latest `main`, and one consolidated runtime candidate. No production or runtime changes are made by this decision.
+
+---
+
 ## Decision — 23 December 2026 — final v350 paperwork consolidated
 
 - PR #1089 merged as `57781dc1c7bd465a2724c823c66e958651c66438` and reconciles the mandatory first-read instructions, README, plain-English guide, current handover, status/resume snapshots, branch/PR register, operator handbook, release runbook and completion/decision records.
