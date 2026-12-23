@@ -1021,6 +1021,43 @@ test('stale-run recovery joins community reservations to their owning job withou
   );
 });
 
+test('stale lease cannot release while a held job still owns a pending community reservation', async () => {
+  const f = fixture();
+  const owner = createJob({
+    id: 'held-pending-community-reservation-job',
+    idempotencyKey: 'held-pending-community-reservation-key',
+    priority: 2,
+    state: 'held',
+    reason: 'recovery hold',
+    kind: 'follow-agent',
+    sourceId: 'agent-pending',
+    payload: {}
+  });
+  await f.repository.saveJob(owner);
+  await f.repository.reserveCommunityAction({
+    idempotencyKey: 'held-pending-community-reservation-key:community:follow:agent-pending',
+    actionType: 'follow-agent',
+    now: '2026-12-07T12:00:00.000Z'
+  });
+  await f.repository.acquireHeartbeatLease('pending-held-reservation-run', '2026-12-07T12:00:00.000Z', 1000);
+
+  const inspection = await f.repository.inspectStaleRun('2026-12-07T12:02:00.000Z');
+  assert.equal(inspection.status, 'stale');
+  assert.equal(inspection.pendingCommunityReservations.length, 1);
+  assert.deepEqual(inspection.orphanedCommunityReservations, []);
+  assert.equal(inspection.safeToReleaseLease, false);
+
+  const released = await f.repository.releaseStaleLeaseAfterInspection(
+    'pending-held-reservation-run',
+    '2026-12-07T12:02:00.000Z'
+  );
+  assert.equal(released.released, false);
+  assert.equal(released.reason, 'stale-run-has-unresolved-work');
+  assert.equal((await f.repository.getCommunityActionReservation(
+    'held-pending-community-reservation-key:community:follow:agent-pending'
+  )).status, 'pending');
+});
+
 test('resource reservations enforce parent buckets and settle once', async () => {
   const { repository } = fixture();
   const a = await repository.reserveUsage('ordinaryComments', 30, 'comment-job-1', '2026-12-07T12:00:00.000Z');
