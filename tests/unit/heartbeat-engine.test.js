@@ -4926,7 +4926,7 @@ test('same-day scheduled-post recovery expires a missed slot after the six-hour 
   assert.equal(h.storage.intents.length, 0);
 });
 
-test('previous-day held quality and provider failures recover once within the daily post cap', async () => {
+test('previous-day quality rejection stays held while a provider failure recovers within the daily post cap', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
