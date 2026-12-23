@@ -1848,7 +1848,8 @@ export function selectRunnablePublicActionJob({
   jobs,
   nowMs,
   isRunnableNow,
-  isReadbackRecoveryJob
+  isReadbackRecoveryJob,
+  lastCommentLane = null
 } = {}) {
   if (!Array.isArray(jobs) || !Number.isFinite(nowMs) ||
       typeof isRunnableNow !== 'function' || typeof isReadbackRecoveryJob !== 'function') {
@@ -1877,19 +1878,30 @@ export function selectRunnablePublicActionJob({
     if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
     return candidate.priority;
   };
-  return candidates.map((candidate, index) => ({
+  const ranked = candidates.map((candidate, index) => ({
     candidate,
     index,
     priority: effectivePriority(candidate),
-    // A fresh inbox reply remains behind joined-thread participation;
-    // once aged into priority 2 it naturally moves ahead of that lane.
+    // A fresh inbox reply remains behind joined-thread participation unless
+    // the persisted daily lane turn says the other public-comment lane is due.
     kindOrder: candidate.kind === 'thread-participation' ? 0 :
       candidate.kind === 'notification-reply' ? 1 : 0,
     scheduledAt: Date.parse(candidate.scheduledAt ?? candidate.createdAt ?? '') || 0
   })).sort((a, b) =>
     a.priority - b.priority || a.kindOrder - b.kindOrder ||
     a.scheduledAt - b.scheduledAt || a.index - b.index
-  )[0]?.candidate ?? null;
+  );
+  const commentLane = candidate => candidate.kind === 'notification-reply' ? 'notification' :
+    ['ordinary-comment', 'thread-participation'].includes(candidate.kind) ? 'discussion' : null;
+  if (lastCommentLane === 'notification' || lastCommentLane === 'discussion') {
+    const preferredLane = lastCommentLane === 'notification' ? 'discussion' : 'notification';
+    const preferred = ranked.find(entry => commentLane(entry.candidate) === preferredLane);
+    const duePost = ranked.find(entry => entry.candidate.kind === 'post');
+    // A due original post retains its priority. Otherwise alternate between
+    // notification replies and new discussion comments whenever both are eligible.
+    if (preferred && (!duePost || duePost.priority > preferred.priority)) return preferred.candidate;
+  }
+  return ranked[0]?.candidate ?? null;
 }
 
 export async function runHeartbeat(input, ports) {
@@ -2487,12 +2499,26 @@ export async function runHeartbeat(input, ports) {
   };
 
   const selectRunnableJob = () => {
+    const utcDate = now.slice(0, 10);
+    const fairness = input.heartbeatState.commentLaneFairness;
+    const lastCommentLane = fairness?.dayUtc === utcDate ? fairness.lastLane : null;
     const selected = selectRunnablePublicActionJob({
       jobs: input.jobs,
       nowMs,
       isRunnableNow,
-      isReadbackRecoveryJob
+      isReadbackRecoveryJob,
+      lastCommentLane
     });
+    const selectedLane = selected?.kind === 'notification-reply' ? 'notification' :
+      ['ordinary-comment', 'thread-participation'].includes(selected?.kind) ? 'discussion' : null;
+    if (selectedLane && !isReadbackRecoveryJob(selected)) {
+      input.heartbeatState.commentLaneFairness = {
+        dayUtc: utcDate,
+        lastLane: selectedLane,
+        updatedAt: now,
+        heartbeatId: logicalHeartbeatId
+      };
+    }
     // A persisted notification hold describes only that lane. Do not attach
     // its diagnostics to an unrelated thread-participation or ordinary-comment
     // step; those actions perform their own fresh combined-budget check.
