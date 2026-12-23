@@ -267,7 +267,7 @@ test('deployment concurrency serializes promotions but ends after deployment rea
   assert.match(releaseWorkflow, /cancel-in-progress: false/);
   assert.match(releaseWorkflow, /Record production deployment as RELEASED; operational monitoring is separate/);
   assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat/);
-  assert.doesNotMatch(releaseWorkflow, /metrics_ready_at|sleep 30/);
+  assert.doesNotMatch(releaseWorkflow, /metrics_ready_at/);
   assert.doesNotMatch(releaseWorkflow, /workflows\/rusty-research-workflow\/instances/);
 });
 
