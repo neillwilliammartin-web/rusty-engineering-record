@@ -305,7 +305,7 @@ test('D1 adapter returns compact candidate scheduling projections without loadin
     draftAttemptCount: 1, draftPromptVersion: 'old', terminalSkip: false,
     skipUntil: '2026-12-21T19:30:00.000Z',
     nextAttemptAt: '2026-12-21T19:45:00.000Z',
-    lastDraftAttemptAt: null
+    lastDraftAttemptAt: null, submolt: null
   }]);
   const query = db.calls.at(-1);
   assert.match(query.sql, /json_extract\(payload_json, '\$\.score'\)/u);
