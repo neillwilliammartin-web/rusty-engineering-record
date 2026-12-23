@@ -951,7 +951,7 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
   const postCount = Number(heartbeatState.postCountByUtcDate?.[String(at).slice(0, 10)] ?? 0);
   const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
   const shared = workflowActivityCounter(resources.commentReplyAttempts, 55);
-  const joined = workflowActivityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true });
+  const joined = workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
   let combinedCommentReplies = null;
   if (shared && joined) {
     const committed = shared.committed + joined.committed;
@@ -969,8 +969,8 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
       used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0,
       limit: 5
     },
-    communityComments: workflowActivityCounter(resources.ordinaryComments, 45),
-    joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true }),
+    communityComments: workflowActivityCounter(resources.ordinaryComments, 55),
+    joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
     notificationReplies: workflowActivityCounter(resources.notificationReplies, 15),
     combinedCommentReplies
   };
