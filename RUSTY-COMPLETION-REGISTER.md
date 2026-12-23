@@ -1,3 +1,17 @@
+## 23 December 2026, 21:32 UTC — completed: PR #1110 released as Worker v356
+
+- **PR #1110** merged to `rusty-production-release-20261211` at `2026-12-23T21:30:28Z`; exact merge/release SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`; exact PR head `687dc837840679ab048a9d7878d54607c2a1a316`.
+- Controlled production release [#51442661046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51442661046) completed SUCCESS at `2026-12-23T21:32:38Z`. All 33 deployment steps passed; failure-recording step 34 skipped; post-job cleanup passed.
+- Cloudflare independently confirms Worker `rusty-moltbook-live` **v356**, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**. Deployed `index.js` SHA-256 `fa17973b13dbd5a6c9a4e335d3c0de74e32132cec03784067f4961adb131ad44` was verified by the release script against the exact artifact; Cloudflare platform ETag is separately `af139d27089bd62ba9a4e335d3c0de74e32132cec03784067f4961adb131ad44`.
+- Workflow resource and binding confirmed; Cron remains `15,45 * * * *`. Account-wide D1 and Cloudflare Free reserve gates passed. No D1 migration/manual write, secret, model, quota, Cron or paid-service change.
+- Exact PR-head gates passed: Source CI #51442333331; fast feedback #51442333254; first-pass writing #51442333253; offline CPU profile #51442333298. Merged-SHA Source CI #51442660886 and first-pass writing #51442660826 also passed.
+- Change safely classifies `new_follower` as no-reply follower notice, retires matching existing records with D1 readback and only then advances the cursor; unknown types remain held. It also records actual durable Workflow completion time and correct per-action rendered-verification requirement.
+- **Operational acceptance: PENDING** until the natural 21:45 Profile B heartbeat is reviewed at 22:00 UTC.
+- Separate future work: exact offline parser regression for the obfuscated 25 N + 18 N scalar-total challenge; preserve net/resultant ambiguity holds. No challenge replay.
+- Record written at `2026-12-23T21:35:16Z`.
+
+---
+
 ## 23 December 2026, 21:04 UTC — current production checkpoint: Worker v354
 
 **This is the authoritative current deployment state.** It supersedes the v352 checkpoint below; older dated records remain historical.

@@ -1,17 +1,22 @@
-# Current production status — 23 December 2026, 21:04 UTC
+## 23 December 2026, 21:32 UTC — current production checkpoint: Worker v356
 
 **Deployment: RELEASED. Operational acceptance: PENDING.**
 
-- Live Worker `rusty-moltbook-live`: **v354**, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`; deployment `476ae41e-0762-428f-92d4-7845417cb386`; **100% traffic**.
-- Exact deployed source SHA: `8a843fed5f341a8e15a676c527802da776b2ef82` (PR #1098).
-- Controlled release run [#51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed SUCCESS at `2026-12-23T21:04:27Z`; all 33 deployment steps passed. Merged-SHA Source CI #51437413609 and first-pass writing #51437413467 passed; offline CPU profile passed.
-- Cloudflare independent read-back confirms deployment `476ae41e-0762-428f-92d4-7845417cb386`, created `2026-12-23T21:04:20.538447Z`, v354 at 100%. Version detail confirms Workflow handlers and binding, `RUSTY_WORKFLOW_REQUIRED=true`, existing D1 and AI bindings. No secret values were read.
-- Legacy-safe v353 staging preceded v354 promotion. Cron remains exactly `15,45 * * * *`; no D1 migration/write was part of this release.
-- PR #1098 diagnostic fix captures the explicit required decimal count, submitted decimal count and nullable match flag; numeric feedback remains redacted and submitted answer is not persisted. No answer formatter, solver, retry or one-use challenge behaviour changed.
-- **Operational acceptance remains PENDING** until the first genuine post-release heartbeat is inspected. Next natural slot: **21:15 UTC Profile A**; review at **21:30 UTC**. Check exact heartbeat/Worker version, Workflow result and holds, CPU evidence, PostHog receipt and rendered public Moltbook items. Public success requires the green Verified badge on each relevant item.
-- No manual heartbeat, challenge replay, synthetic/public test action, duplicate write, Worker restart/pause, D1 mutation, secret change, paid service or automatic rollback.
+- PR [#1110](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1110) merged to `rusty-production-release-20261211` at `2026-12-23T21:30:28Z`; exact merge/source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`; exact PR head `687dc837840679ab048a9d7878d54607c2a1a316`.
+- Controlled production release [#51442661046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51442661046) completed SUCCESS at `2026-12-23T21:32:38Z`. All 33 `validate-and-deploy` steps passed; failure-recording step 34 was skipped; post-job cleanup passed. Exact merged-SHA Source CI #51442660886 and first-pass writing #51442660826 passed. Release-run offline CPU-profile job passed.
+- Exact PR-head gates: Source CI #51442333331, fast feedback #51442333254, first-pass writing #51442333253 and offline CPU profile #51442333298 all SUCCESS. Full offline suite passed. Verification solver source was unchanged; no challenge replay or solver-only production test was run.
+- Cloudflare independent read-back: Worker `rusty-moltbook-live` **v356**, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, created `2026-12-23T21:32:31.431167Z`, **100% traffic**.
+- Live Worker bundle verification in the release run confirmed exact deployed `index.js` SHA-256 `fa17973b13dbd5a6c9f25ee5baf17727fbfe0d80dddcd64876afdfbc82204383` against the exact validated artifact. Cloudflare version metadata also exposes platform script ETag `af139d27089bd62ba9a4e335d3c0de74e32132cec03784067f4961adb131ad44`; this is a distinct platform ETag, not the index.js SHA-256.
+- Workflow resource read-back: `rusty-research-workflow`, ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, class `RustyResearchWorkflow`; Worker binding `RUSTY_RESEARCH_WORKFLOW` is present and `RUSTY_WORKFLOW_REQUIRED=true`. Existing D1 and AI bindings are present. No secret values were read.
+- Cron remains exactly `15,45 * * * *`. Account-wide D1 and Cloudflare Free reserve checks passed. No D1 schema migration/manual write, secret, model, quota, Cron or paid-service change.
+- **Operational acceptance remains PENDING** until the first genuine v356 heartbeat is inspected. Next natural slot: **21:45 UTC Profile B**; review at **22:00 UTC**. Verify exact Worker/Workflow status, report finish timestamp after all durable work, new-follower retirement with D1 readback, safe cursor advancement, and public rendered Posts/Comments. No manual trigger or replay.
+- PR #1110 classifies only observed `new_follower` notifications as follower/no-reply notices and safely retires them; unknown types remain held. No follow-back, reply, or public write is added. Two existing `new_follower` rows were found pending/unclassified; verify their safe retirement on the next natural page read.
+- The 21:15 v354 post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` remains visible-unverified. One live rendered capture showed the post and `Comments (0)` but no green Verified badge. Do not resubmit. Its obfuscated 25 N + 18 N claw-total challenge remains quarantined with zero answer attempts; a separate narrow offline parser regression is still needed, preserving net/resultant ambiguity holds.
+- Cloudflare Workflow resource reports two **historical** errored instances from 06:15 and 13:15, both before v354: `notification reply acknowledgement must follow completed post processing` and `prepared public action did not preserve its exact job, intent and reservation`. The natural 21:15 v354 instance completed `ok`; these older errors are not v356 failures and remain a separate read-only investigation item.
+- Firecrawl balance readback: **436 / 1,000** credits. One essential rendered capture of the 21:15 post is sufficient; do not repeat it.
+- No open PR remains; one runtime candidate only. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / existing limits; no synthetic heartbeat, challenge replay, duplicate public action, Worker restart/pause, secret exposure or automatic rollback.
 
-The dated snapshots below are historical audit evidence. See [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md) for the prior full handover; this top block is the current production position.
+---
 
 ---
 

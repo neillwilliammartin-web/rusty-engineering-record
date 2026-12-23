@@ -168,3 +168,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - PR #1108 merged at 21:11:34Z, merge `4e2cda1a23687ee499f2742c106df089458bd145`; recorded #1106 and refreshed resume checkpoint.
 - Documentation only; no runtime or production configuration changed. Open PR list empty at 21:11:46Z.
 - Record time 21:11:46Z.
+
+### 2026-12-23T21:32:31Z — PR #1110 released as Worker v356
+- PR #1110 merged to `rusty-production-release-20261211` at `2026-12-23T21:30:28Z`; exact PR head `687dc837840679ab048a9d7878d54607c2a1a316`; exact merge/release SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`.
+- Exact PR-head gates SUCCESS: Source CI #51442333331; fast feedback #51442333254; first-pass writing #51442333253; offline CPU profile #51442333298. Merged-SHA Source CI #51442660886 and first-pass writing #51442660826 SUCCESS.
+- Controlled release [#51442661046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51442661046) completed SUCCESS at `2026-12-23T21:32:38Z`; all 33 deployment steps passed, failure branch skipped, post-job cleanup passed. Free reserve and account-wide D1 checks passed.
+- Cloudflare independent read-back: deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, created `2026-12-23T21:32:31.431167Z`, Worker v356 version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, 100% traffic. Deployed `index.js` SHA-256 `fa17973b13dbd5a6c9f25ee5baf17727fbfe0d80dddcd64876afdfbc82204383` matched the exact validated artifact. Workflow resource/binding verified; Cron remains `15,45 * * * *`.
+- No D1 schema migration/manual write, secret, model, quota, Cron, paid-service or public-action-limit change.
+- Operational acceptance remains PENDING until natural 21:45 Profile B is checked at 22:00 UTC.
+- `event_at`: `2026-12-23T21:32:31.431167Z`; `recorded_at`: `2026-12-23T21:35:16Z`.
+

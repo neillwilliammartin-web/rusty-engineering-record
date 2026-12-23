@@ -1,3 +1,20 @@
+# Current resume checkpoint — 2026-12-23T21:35:16Z
+
+**Next action:** inspect the natural **21:45 UTC Profile B** heartbeat at the **22:00 UTC** review. This is the first post-v356 operational acceptance check. Never trigger, replay or synthesise a heartbeat, challenge or public action.
+
+- Production is **RELEASED**: Worker `rusty-moltbook-live` v356, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, 100% traffic; exact source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`.
+- PR #1110 merged at `2026-12-23T21:30:28Z`; controlled release #51442661046 completed SUCCESS at `2026-12-23T21:32:38Z`. Exact deployed bundle `index.js` SHA-256 `fa17973b13dbd5a6c9f25ee5baf17727fbfe0d80dddcd64876afdfbc82204383` verified. Workflow resource/binding present; Cron `15,45 * * * *` unchanged.
+- PR-head gates all passed: Source CI #51442333331, fast feedback #51442333254, first-pass writing #51442333253, offline CPU profile #51442333298. Merged-SHA Source CI #51442660886 and first-pass writing #51442660826 passed; release-run CPU profile passed.
+- Runtime fixes: classify only observed `new_follower` events as no-reply follower notices; retire with existing D1 readback and safe cursor commit; preserve unknown types; no follow-back or reply. Final heartbeat/report timestamp now reflects durable Workflow completion, and per-action evidence correctly requires rendered verification.
+- Two pending `new_follower` D1 rows need natural readback/retirement confirmation. Do not manually mutate D1.
+- The 21:15 v354 post remains visible-unverified with no green badge; no resubmit. Its 25 N + 18 N claw-total challenge was quarantined before any answer attempt. Separate narrow offline parser work remains after this release checkpoint; keep net/resultant ambiguity held.
+- Workflow resource lists two older errored instances (06:15 and 13:15, pre-v354). Their errors are historical, not a v356 failure; investigate read-only after the first v356 acceptance check.
+- Firecrawl balance 436/1,000; no duplicate scrape of the 21:15 post.
+- Operational acceptance is **PENDING** until 21:45 Profile B is reviewed at 22:00. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / current limits / no D1 migration/manual write / no manual heartbeat or challenge replay / no Worker restart or pause / no paid service / no automatic rollback.
+- `event_at`: deployment `2026-12-23T21:32:31.431167Z`; `recorded_at`: `2026-12-23T21:35:16Z`.
+
+---
+
 
 
 ## 2026-12-23T21:11:17Z–21:11:34Z — release-count docs corrections complete

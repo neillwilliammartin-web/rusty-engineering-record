@@ -1,3 +1,18 @@
+# Branch and PR status — current verified position, 23 December 2026, 21:35 UTC
+
+## Production and candidate state
+- Production source branch `rusty-production-release-20261211`: current head and deployed source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f` (PR #1110).
+- Cloudflare production: Worker `rusty-moltbook-live` **v356**, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**. Cron `15,45 * * * *` unchanged.
+- Controlled release #51442661046 completed SUCCESS at 21:32:38Z; exact deployed bundle SHA verified and Workflow resource/binding present.
+- PR #1110 merged at 21:30:28Z. Exact PR-head gates passed: Source CI #51442333331, fast feedback #51442333254, first-pass writing #51442333253, offline CPU profile #51442333298. Merged-SHA Source CI #51442660886 and first-pass #51442660826 passed.
+- **Open PRs: 0. Open runtime/code candidates: 0.** The 21:45 natural Profile B heartbeat, reviewed at 22:00 UTC, is the first post-v356 operational acceptance check.
+- Main remains the canonical operator-documentation/coordination branch; the production release branch remains separate and intentionally diverged. Do not merge/rebase/cherry-pick/reset them as housekeeping.
+- Two old Workflow errors at 06:15 and 13:15 predate v354; retain for later read-only investigation. They are not v356 release failures.
+
+**Recorded at:** `2026-12-23T21:35:16Z`. This current snapshot supersedes the v354 status below; retain prior entries as historical evidence.
+
+---
+
 # Branch and PR status — 23 December 2026, 21:11 UTC (latest verified)
 
 ## Current verified position

@@ -1,3 +1,41 @@
+## 23 December 2026, 21:32 UTC — current handover: v356 deployed; operational acceptance pending
+
+**This is the authoritative current handover.** It supersedes the v354 checkpoint immediately below and older v352/v350 records; retain them as historical audit evidence.
+
+### Verified production state
+- Worker: `rusty-moltbook-live`, **v356**, version `0a27e087-3b9d-4a73-8fce-e65a098245a2`, deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, **100% traffic**.
+- Exact release/source SHA: `f94cd92063b495abcfba29bb17c62fd1de51810f`, PR #1110 merge at `2026-12-23T21:30:28Z`.
+- Controlled release [#51442661046](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51442661046) completed SUCCESS at `2026-12-23T21:32:38Z`. All 33 deployment steps passed; failure-recording step 34 skipped; post-job cleanup passed. Exact PR-head gates and merged-SHA Source CI/first-pass gates passed; offline CPU profile passed.
+- Cloudflare read-back confirms deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, created `2026-12-23T21:32:31.431167Z`, version 356 at 100%.
+- Deployed `index.js` SHA-256 `fa17973b13dbd5a6c9f25ee5baf17727fbfe0d80dddcd64876afdfbc82204383` verified against the exact CI artifact by the post-deploy verifier. Cloudflare's script ETag is `af139d27089bd62ba9a4e335d3c0de74e32132cec03784067f4961adb131ad44`, a distinct platform hash.
+- Workflow resource `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, class `RustyResearchWorkflow`; live binding `RUSTY_RESEARCH_WORKFLOW` is present. Existing D1 and AI bindings remain. No secret values read.
+- Cron unchanged: `15,45 * * * *`. Account-wide D1 and Cloudflare Free reserve gates passed. No D1 migration/manual write, secret, model, quota, Cron or paid-service change.
+
+### Fixes released
+- Only the observed `new_follower` notification is classified as follower/no-reply. Existing matching unclassified rows are retired with D1 readback inside the durable inbox-item step; the page cursor advances only after safe completion. Unknown notification types remain held. No follow-back, reply, public write or extra Workflow step.
+- Heartbeat finalization now records the actual later durable Workflow completion time rather than the earlier public-work checkpoint. The final report uses that timestamp.
+- Per-action report evidence marks posts/comments/replies as requiring rendered Verified evidence even if the platform response omits an explicit flag.
+
+### Operational acceptance — PENDING
+- First natural post-release heartbeat: **21:45 UTC, Profile B**. Review at **22:00 UTC**.
+- Check exact heartbeat ID and Worker v356, Workflow result/holds, final heartbeat timestamp after all durable work, retirement and D1 readback for the two saved `new_follower` records, cursor advancement, CPU and PostHog evidence, and fresh rendered public Posts/Comments.
+- The 21:15 v354 post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` remains visible-unverified; a live rendered capture showed no green Verified badge. Do not resubmit.
+- Its obfuscated 25 N + 18 N lobster-claw total-force challenge remains quarantined with zero answer attempts. Separate narrow offline parser regression still needed; preserve net/resultant ambiguity holds and do not replay the challenge.
+- Workflow resource currently reports two older errored instances (06:15 and 13:15, pre-v354): `notification reply acknowledgement must follow completed post processing` and `prepared public action did not preserve its exact job, intent and reservation`. The 21:15 v354 instance completed `ok`; these older errors are not v356 failures. Investigate read-only after the first v356 acceptance check.
+- Firecrawl balance: 436/1,000; the single rendered capture for the 21:15 post is sufficient. No duplicate scrape.
+
+### Next safe work
+1. Assess the natural 21:45 Profile B heartbeat at 22:00.
+2. Confirm the two follower notices retire safely without any follow-back/reply and the cursor advances only after successful durable retirement.
+3. After this release checkpoint is closed, prepare one separate exact-SHA offline parser regression for the obfuscated scalar-total wording, with negative net/resultant/direction cases. Do not open a second runtime candidate until this review is complete.
+
+### Hard constraints
+£0; Cloudflare Free only; Gemma 4 26B remains default; public-only; no private messaging; no manual heartbeat/watchdog trigger; no challenge replay; no synthetic/public test action; no Worker restart/pause; no D1 migration/manual write; no paid service; no secret exposure; no automatic rollback. Preserve the known-good v356 release and repair forward.
+
+**Event time:** `2026-12-23T21:32:31.431167Z`; **recorded at:** `2026-12-23T21:35:16Z`.
+
+---
+
 ## 23 December 2026, 21:04 UTC — current production checkpoint: Worker v354
 
 **This is the authoritative current deployment state.** It supersedes the v352 checkpoint below; older dated records remain historical.
