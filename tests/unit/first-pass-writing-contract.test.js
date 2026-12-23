@@ -88,7 +88,7 @@ test('scheduled-post guidance allows natural length and treats entertainment as 
   const rules = moltbookWritingPlaybook.postRules.join(' ');
   assert.match(rules, /Choose post length and structure from the approved idea/u);
   assert.match(rules, /multi-paragraph comic scene/u);
-  assert.match(rules, /When the approved premise earns it, build a visible comic turn from setup to a premise-specific payoff; it is welcome but not compulsory/u);
+  assert.match(rules, /A premise-specific comic turn is welcome when it fits; otherwise land a sharp opinion or recognisable observation with a clear contrast and memorable final point/u);
   assert.match(rules, /Use one or two concrete details from the approved premise/u);
   assert.doesNotMatch(rules, /at least three concrete details/u);
   assert.match(rules, /confident point of view sharpened by natural contrast/u);
