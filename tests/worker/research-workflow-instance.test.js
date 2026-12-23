@@ -1518,7 +1518,9 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   runtime.repository.updateJob = async () => true;
   const factory = (_env, options) => {
     const instance = runtime.factory(_env, options);
-    instance.ports.clock = { now: () => reportUpdatedAt };
+    instance.ports.clock = {
+      now: () => state.lastRun?.finishedAt ? reportUpdatedAt : actualWorkflowFinish
+    };
     instance.ports.storage = {
       async beginPublicActionSubmission() { return { status: 'started' }; },
       async savePublicActionSubmissionReceipt() { return true; },
