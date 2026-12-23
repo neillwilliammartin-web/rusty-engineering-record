@@ -241,9 +241,9 @@ jobs:
               command = step.get("run", "")
               if "wrangler deploy" in command and "--dry-run" not in command:
                   raise SystemExit("Offline workflow contains a Worker deployment command.")
-          with Path(".github/workflows/deploy-live-release.yml").open(encoding="utf-8") as stream:
-              release_workflow = yaml.load(stream, Loader=yaml.BaseLoader)
-          if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-release":
+          release_workflow_text = Path(".github/workflows/deploy-live-release.yml").read_text(encoding="utf-8")
+          release_workflow = yaml.load(release_workflow_text, Loader=yaml.BaseLoader)
+          if release_workflow.get("concurrency", {}).get("group") != "rusty-controlled-production-deploy":
               raise SystemExit("Production releases must be serialized.")
           release_permissions = release_workflow.get("permissions", {})
           for scope in ["contents", "actions", "pull-requests"]:
@@ -330,7 +330,7 @@ jobs:
           bundle_verify_step = "Verify the deployed Worker bundle hash exactly matches the approved artifact"
           workflow_verification_step = "Verify the live Worker bindings and production Workflow resource"
           traffic_step = "Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged"
-          post_activation_step = "Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU"
+          release_summary_step = "Record production deployment as RELEASED; operational monitoring is separate"
           failure_record_step_name = "Record failed post-promotion verification without changing production state"
 
           for required_step in [
@@ -338,7 +338,7 @@ jobs:
               capture_previous_step, confirm_cron_step, workflow_preflight_step, create_workflow_step,
               pre_promotion_workflow_check, stage_safe_gap_step, final_upload_step,
               final_safe_gap_step, final_promote_step, bundle_verify_step,
-              workflow_verification_step, traffic_step, post_activation_step, failure_record_step_name
+              workflow_verification_step, traffic_step, release_summary_step, failure_record_step_name
           ]:
               if release_step_names.count(required_step) != 1:
                   raise SystemExit(f"Two-stage production release is missing exactly one required step: {required_step}")
@@ -356,7 +356,7 @@ jobs:
               capture_previous_step, confirm_cron_step, workflow_preflight_step, stage_upload_step,
               stage_safe_gap_step, stage_promote_step, stage_verify_step, create_workflow_step,
               pre_promotion_workflow_check, final_upload_step, final_safe_gap_step, final_promote_step,
-              bundle_verify_step, workflow_verification_step, traffic_step, post_activation_step, failure_record_step_name
+              bundle_verify_step, workflow_verification_step, traffic_step, release_summary_step, failure_record_step_name
           ]}
           if not (
               positions[capture_previous_step] < positions[confirm_cron_step] < positions[workflow_preflight_step] <
@@ -364,9 +364,9 @@ jobs:
               positions[stage_verify_step] < positions[create_workflow_step] < positions[pre_promotion_workflow_check] <
               positions[final_upload_step] < positions[final_safe_gap_step] < positions[final_promote_step] <
               positions[bundle_verify_step] < positions[workflow_verification_step] < positions[traffic_step] <
-              positions[post_activation_step] < positions[failure_record_step_name]
+              positions[release_summary_step] < positions[failure_record_step_name]
           ):
-              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify live CPU, and record post-promotion failure read-only last.")
+              raise SystemExit("Two-stage release order must deploy and verify the legacy-safe class, register/read back Workflow, then upload/promote the Workflow-enabled version, verify the exact live deployment, record RELEASED, and keep failure recording read-only last.")
 
           upload_scripts = {
               stage_upload_step: ("wrangler.production-stage.jsonc", '"$RELEASE_SHA-stage"'),
@@ -455,32 +455,28 @@ jobs:
               if required_text not in workflow_verification_script:
                   raise SystemExit(f"Workflow deployment read-back is missing required assertion: {required_text}")
 
-          post_activation_step = release_steps[positions[post_activation_step]]
-          post_activation_script = post_activation_step.get("run", "")
-          post_activation_env = post_activation_step.get("env", {})
+          release_summary = release_steps[positions[release_summary_step]]
+          release_summary_script = release_summary.get("run", "")
+          release_summary_env = release_summary.get("env", {})
           promoted_at_expression = "$" + "{{ steps.promote_candidate.outputs.promoted_at }}"
-          if post_activation_env.get("PROMOTED_AT") != promoted_at_expression or post_activation_env.get("RUSTY_WORKFLOW_ACTIVATED_AT") != promoted_at_expression:
-              raise SystemExit("Post-activation CPU evaluation must use the exact final promotion timestamp as its activation cutover.")
+          candidate_version_expression = "$" + "{{ steps.candidate_version.outputs.version_id }}"
+          if release_summary_env.get("PROMOTED_AT") != promoted_at_expression or release_summary_env.get("CANDIDATE_VERSION_ID") != candidate_version_expression:
+              raise SystemExit("The RELEASED summary must identify the exact promoted Worker version and promotion timestamp.")
           for required_text in [
-              "max_wait_seconds=5400",
-              "trigger_source == \"binding\"",
-              "status != \"complete\"",
-              "profile_a_count",
-              "profile_b_count",
-              "profile_a_count > 0 && profile_b_count > 0",
-              "15|16",
-              "45|46",
-              "waiting for the other profile",
-              "metrics_ready_at",
-              "d1/insights/databases",
-              "verify-rusty-d1-free-reserve.mjs",
-              "no heartbeat or public action is triggered",
-              "promotion_epoch_ms"
+              "RELEASED — production deployment verified",
+              "100 percent",
+              "Cron: **unchanged**",
+              "Operational heartbeat and CPU monitoring",
+              "no later heartbeat or CPU result is required to call it RELEASED"
           ]:
-              if required_text not in post_activation_script:
-                  raise SystemExit(f"Post-activation Free CPU gate is missing required assertion: {required_text}")
-          if "wrangler workflows trigger" in post_activation_script:
-              raise SystemExit("Post-activation acceptance must never synthesize a Workflow heartbeat.")
+              if required_text not in release_summary_script:
+                  raise SystemExit(f"Production deployment summary is missing required release-state evidence: {required_text}")
+          if any("Wait for a completed natural Workflow heartbeat" in step.get("name", "") for step in release_steps):
+              raise SystemExit("Deployment release status must not wait for natural heartbeat evidence.")
+          if any("metrics_ready_at" in step.get("run", "") or "max_wait_seconds=5400" in step.get("run", "") for step in release_steps):
+              raise SystemExit("Post-deployment heartbeat/CPU monitoring must not hold the production deployment workflow.")
+          if release_workflow_text.count("RUSTY_WORKFLOW_ACTIVATED_AT:") != 1:
+              raise SystemExit("The release workflow must keep activation-time CPU monitoring out of the deployment gate.")
 
           failure_record_step = next((step for step in release_steps if step.get("name", "") == failure_record_step_name), None)
           failure_record_script = failure_record_step.get("run", "") if failure_record_step else ""

@@ -835,7 +835,7 @@ jobs:
             echo "- Operational heartbeat and CPU monitoring: **PENDING / separate from deployment status**."
             echo "- This deployment is released now; no later heartbeat or CPU result is required to call it RELEASED."
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Record failed post-promotion deployment read-back without changing production state
+      - name: Record failed post-promotion verification without changing production state
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
         shell: bash
         env:

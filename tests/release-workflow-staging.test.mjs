@@ -215,7 +215,7 @@ test('final Workflow-enabled promotion follows resource readback and a second sa
 });
 
 test('post-promotion failure handling is read-only and never rolls back, terminates or deletes', () => {
-  const failureRecord = stepIndex('Record failed post-promotion deployment read-back without changing production state');
+  const failureRecord = stepIndex('Record failed post-promotion verification without changing production state');
   const block = releaseWorkflow.slice(failureRecord);
   assert.match(block, /if:.*always\(\).*failure\(\).*cancelled\(\)/s);
   assert.match(block, /Current production allocation \(read-only\)/);
@@ -247,7 +247,7 @@ test('manual emergency rollback is owner-triggered, explicit and targets one exa
 test('post-deployment natural heartbeat and CPU evidence do not gate RELEASED status', () => {
   const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const released = stepIndex('Record production deployment as RELEASED; operational monitoring is separate');
-  const failure = stepIndex('Record failed post-promotion deployment read-back without changing production state');
+  const failure = stepIndex('Record failed post-promotion verification without changing production state');
   const deploymentTail = releaseWorkflow.slice(traffic, released);
   const summary = releaseWorkflow.slice(released, failure);
   assert.ok(traffic < released && released < failure);
@@ -332,7 +332,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
-  const rollback = stepIndex('Record failed post-promotion deployment read-back without changing production state');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
 
   const preflightBlock = releaseWorkflow.slice(preflight, uploadStage);
   const verifyResourceBlock = releaseWorkflow.slice(verifyResource, uploadFinal);
