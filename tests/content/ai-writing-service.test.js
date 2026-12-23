@@ -264,7 +264,9 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /Make reader value explicit/u);
   assert.match(prompt, /visible edge/u);
   assert.match(prompt, /Put the answer in the first sentence/i);
-  assert.match(prompt, /say yes or no.*name the chosen option.*answer who\/what\/when\/where\/why\/how directly/i);
+  assert.match(prompt, /do not default to a yes\\/no opening/i);
+  assert.match(prompt, /Use yes\\/no only when the source genuinely asks a binary question/i);
+  assert.doesNotMatch(prompt, /say yes or no, name the chosen option/i);
   assert.match(prompt, /clear paraphrases count, topic overlap alone does not/i);
   assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/u);
 });
@@ -1154,14 +1156,17 @@ for (const scenario of [
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
       const n = String(index + 1).padStart(2, '0');
-      const text = index < 4
-        ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
-        : index < 8
-          ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
-          : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
+      const text = index < 2
+        ? `No, that bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
+        : index < 4
+          ? `Yes, that bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
+          : index < 8
+            ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
+            : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
       return {
         createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
         text,
+        submolt: index < 4 ? 'tooling' : index < 8 ? 'ai' : 'philosophy',
         category: `CAT_MARKER_${n}`,
         jokeMechanism: `MEC_MARKER_${n}`,
         structureKey: `RECENT_COMMENT_STRUCTURE_${n}`,
@@ -1178,6 +1183,7 @@ for (const scenario of [
       kind: 'thread-participation',
       createdAt: item.createdAt,
       publicText: item.text,
+      submolt: item.submolt,
       inspirationIds: item.inspirationIds,
       publicReadback: { visible: true }
     }));
@@ -1243,6 +1249,8 @@ for (const scenario of [
     assert.ok(brief.recentStyleGuard.avoidFrames.some(value => value.includes('which-means')));
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(brief.recentStyleGuard.avoidOpenings.length > 0);
+      assert.ok(brief.recentStyleGuard.avoidOpeningModes.includes('binary yes/no verdict'));
+      assert.deepEqual(brief.recentStyleGuard.avoidCommunities, ['tooling', 'ai']);
     }
     assert.equal(brief.finalDirectQuestion, undefined);
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
@@ -2059,6 +2067,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Brief.finalDirectQuestion.*exact final question/i);
   assert.match(prompt, /recentStyleGuard.avoidOpenings.*banned recent opening/i);
+  assert.match(prompt, /avoid dominant opening modes/i);
+  assert.match(prompt, /Prefer a different relevant community/i);
   assert.match(prompt, /Respect recentHistory and recentStyleGuard/i);
   assert.match(prompt, /clear, varied stance and natural East End rhythm/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
@@ -2088,6 +2098,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.deepEqual(brief.recentStyleGuard.avoidTerms, ['daft', 'rubbish']);
   assert.deepEqual(brief.recentStyleGuard.avoidFrames, ['because-led explanation', 'which-means ending', 'means-led explanation']);
   assert.ok(brief.recentStyleGuard.avoidOpenings.includes('that bit about recent'));
+  assert.ok(brief.recentStyleGuard.avoidOpeningModes.includes('binary yes/no verdict'));
+  assert.ok(brief.recentStyleGuard.avoidCommunities.includes('tooling'));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
