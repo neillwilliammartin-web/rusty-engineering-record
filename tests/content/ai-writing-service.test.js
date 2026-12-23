@@ -263,7 +263,7 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /one worthwhile contribution anchored in a precise source detail/u);
   assert.match(prompt, /precise distinction or fair contrast/u);
   assert.match(prompt, /do not manufacture agreement or disagreement/u);
-  assert.match(prompt, /do not default to a yes\\/no opener/i);
+  assert.match(prompt, /do not force a yes\\/no opening/i);
   assert.match(prompt, /vary it from recent comments/i);
   assert.match(prompt, /do not append a joke or question by habit/i);
   assert.match(prompt, /clear paraphrases count, topic overlap alone does not/i);
