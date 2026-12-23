@@ -1212,6 +1212,14 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
     ...currentDay,
     until: '2026-12-23T14:15:00.000Z',
     workflowActivatedOn: '2026-12-23T12:30:00.000Z',
+    cpuStart: '2026-12-21T14:15:00.000Z',
+    cpuUntil: '2026-12-23T14:15:00.000Z',
+    workflowCpuStart: '2026-12-23T08:15:00.000Z',
+    graphqlResponse: graphqlResponse({
+      cpuStart: '2026-12-21T14:15:00.000Z',
+      cpuUntil: '2026-12-23T14:15:00.000Z',
+      workflowCpuStart: '2026-12-23T08:15:00.000Z'
+    }),
     workflowResponse: activeRustyWorkflow({
       instances: {
         queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
