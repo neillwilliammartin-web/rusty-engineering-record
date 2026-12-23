@@ -1812,3 +1812,76 @@ test('legacy terminal visible outcome without rendered badge proof is rechecked 
     ['update-job', 'completed', 'public-readback-confirmed-during-recovery']
   ]);
 });
+
+
+test('prepared original post is deferred without submission when durable daily count is unavailable', async () => {
+  const calls = [];
+  const postJob = {
+    ...job,
+    id: 'post-count-unavailable',
+    idempotencyKey: 'moltbook:post-count-unavailable',
+    kind: 'post',
+    sourceId: '2026-12-22:09:00',
+    payload: { text: 'A scheduled original post.', postSlotKey: '2026-12-22:09:00' }
+  };
+  const postIntent = {
+    ...intent,
+    id: postJob.id,
+    idempotencyKey: postJob.idempotencyKey,
+    kind: 'post',
+    sourceId: postJob.sourceId,
+    payload: postJob.payload
+  };
+  const postMarker = {
+    ...marker,
+    actionId: postJob.id,
+    jobId: postJob.id,
+    idempotencyKey: postJob.idempotencyKey,
+    state: 'prepared',
+    startedAt: null,
+    preparedAt: now,
+    usageReservationId: 'usage-reservation:post'
+  };
+  const state = {
+    ...heartbeatState(),
+    postCountReadbackStatusByUtcDate: { '2026-12-22': 'unavailable' }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async getJob(id) { assert.equal(id, postJob.id); return postJob; },
+      async getPublicActionIntent(id) { assert.equal(id, postJob.id); return postIntent; },
+      async getPublicActionSubmission(id) { assert.equal(id, postJob.id); return postMarker; },
+      async updateJob(updated) { calls.push(['update-job', updated.reason, updated.nextAttemptAt]); return true; }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission() { calls.push(['begin-marker']); return { status: 'started' }; }
+      },
+      platform: {
+        async submit() { calls.push(['POST']); return { accepted: true, status: 201 }; }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  const result = await runPublicActionSubmissionStep({
+    step: durableStep(),
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: postJob.id, reservationId: 'usage-reservation:post' },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'deferred-before-submission');
+  assert.equal(result.job.reason, 'post-count-readback-unavailable');
+  assert.equal(result.job.nextAttemptAt, '2026-12-22T00:45:00.000Z');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(calls.some(call => call[0] === 'begin-marker'), false);
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+  assert.deepEqual(calls[0], ['update-job', 'post-count-readback-unavailable', '2026-12-22T00:45:00.000Z']);
+});
