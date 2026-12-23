@@ -939,7 +939,7 @@ export function buildHeartbeatReport({
     event.type === 'worker-step-finished' && event.details?.status === 'deferred' &&
     !['notification-reply-daily-limit', 'shared-comment-reply-daily-limit'].includes(event.details?.reason) &&
     !(publicVisible(event) && event.details?.reason === 'comment-visible-verification-pending'));
-  const onlyDailyCapacityPending = dailyCommentCapacity?.status === 'PASS' &&
+  const onlyDailyCapacityPending = !dailyPostCountUnavailable && dailyCommentCapacity?.status === 'PASS' &&
     counts.heldItems === 0 && counts.unclassifiedNotificationsHeld === 0 && counts.notificationRetirementFailures === 0 &&
     !['partial', 'unavailable'].includes(socialPulse.status) &&
     counts.initialCommentsDraftFailures === 0 && counts.notificationDraftFailures === 0 &&
@@ -956,8 +956,10 @@ export function buildHeartbeatReport({
     counts.commentActionsNotVisible > 0 ||
     counts.verificationChallengeFailures > 0 || ['FAIL', 'NOT VERIFIED'].includes(dailyCommentCapacity?.status) ||
     verificationPending || hasNonCapacityDeferredWork ||
-    (status === 'completed-with-holds' && !onlyDailyCapacityPending);
-  const outcome = heartbeatIsFinal ? (failedOutcome ? 'FAIL' : 'PASS') : null;
+    (status === 'completed-with-holds' && !onlyDailyCapacityPending && !dailyPostCountUnavailable);
+  const outcome = heartbeatIsFinal
+    ? (failedOutcome ? 'FAIL' : dailyPostCountUnavailable ? 'NOT VERIFIED' : 'PASS')
+    : null;
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
