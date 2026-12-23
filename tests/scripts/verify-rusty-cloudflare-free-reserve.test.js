@@ -964,6 +964,7 @@ test('fails closed on unfinished, errored, terminated or non-binding Workflow in
     { trigger_source: 'api' }
   ]) {
     assert.throws(() => evaluate({
+      workflowActivatedOn: null,
       workflowResponse: activeRustyWorkflow(),
       workflowInstancesResponse: workflowInstancesResponse([completeInstance(1, undefined, overrides)])
     }), /not complete|not created through the scheduled Worker binding|failed, paused, terminated or otherwise unsafe/);
@@ -1020,7 +1021,7 @@ test('requires current-day Workflow instances whenever the expected Workflow is 
 test('rejects Workflow instance data when the expected Workflow is absent', () => {
   assert.throws(() => evaluate({
     workflowInstancesResponse: workflowInstancesResponse([])
-  }), /supplied without the expected active Rusty Workflow/);
+  }), /supplied without the expected Rusty Workflow resource/);
 });
 
 test('requires the active Rusty Workflow to use the live Worker script and expected class', () => {
@@ -1082,6 +1083,7 @@ test('fails closed when another active Workflow could consume account step allow
 
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
   assert.throws(() => evaluate({
+    workflowActivatedOn: null,
     workflowResponse: workflowResponse([{
       id: 'rusty-workflow-resource-id',
       name: 'rusty-research-workflow',
