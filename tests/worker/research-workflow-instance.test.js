@@ -795,6 +795,155 @@ test('processes public notification posts and commits their cursors before resea
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
+test('continues protected research while the post queue has more work without advancing the inbox cursor', async () => {
+  const step = durableStepStore();
+  const events = [];
+  const researchRepository = {
+    async getNextJoinedConversationWorkUnit() { events.push('research-selection'); return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listResearchRecords() { return []; },
+    async getSchedule() { return '2026-12-22T00:00:00.000Z'; }
+  };
+  const runtimeFactory = (_env, options) => {
+    const currentSnapshot = options.subrequestBudgetSnapshot ??
+      budgetSnapshot(options.budgetScopeId, options.workProfile);
+    return {
+      repository: createHeartbeatReportRepository(),
+      researchRepository,
+      getSubrequestBudgetSnapshot: () => currentSnapshot,
+      ports: {
+        notifications: {
+          async getInboxPageCursorWorkUnit() { return null; },
+          async readInboxPageWorkUnit() {
+            return {
+              status: 'available',
+              page: {
+                publicItems: [{ id: 'inbox-event-1', type: 'comment_reply', post_id: 'post-queue-1' }],
+                nextCursor: 'saved-page-2',
+                hasMore: true
+              }
+            };
+          },
+          async persistInboxItemWorkUnit() {
+            return { status: 'persisted', category: 'comment_reply' };
+          },
+          async commitInboxPageWorkUnit() {
+            events.push('inbox-page-cursor-commit');
+            return { status: 'committed', pageCursorHasMore: false };
+          },
+          async selectPostQueueWorkUnit(input) {
+            events.push('post-queue-selection');
+            assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
+            return {
+              status: 'available',
+              posts: [{
+                postId: 'post-queue-1',
+                postNotifiedCommentIds: [],
+                homeReportedCount: 0,
+                homeLatestAt: null,
+                eventType: null,
+                pageCursor: null,
+                processedCommentIds: [],
+                pendingNotifications: [],
+                pendingNotificationCount: 0,
+                pendingNotificationsTruncated: false,
+                isPrioritizedRetry: false
+              }],
+              hasMore: true,
+              remainingCount: 1,
+              nextScanCursor: 'post-queue-1'
+            };
+          },
+          async processCommentWorkUnit() {
+            events.push('comment-work-unit');
+            return {
+              status: 'no-eligible-comment',
+              checkpoint: {
+                cursor: null,
+                nextCursor: null,
+                hasMoreSelected: false,
+                hasMorePages: false,
+                limit: 50
+              }
+            };
+          },
+          async commitCommentPageWorkUnit() {
+            events.push('comment-cursor-commit');
+            return {
+              status: 'committed',
+              committed: true,
+              cursor: null,
+              hasMorePages: false
+            };
+          },
+          async commitPostQueueWorkUnit(input) {
+            events.push('post-scan-cursor-commit');
+            assert.equal(input.nextScanCursor, 'post-queue-1');
+            return {
+              status: 'committed',
+              committed: true,
+              scanCursor: 'post-queue-1'
+            };
+          },
+          async selectReplyAcknowledgementWorkUnit() {
+            events.push('reply-acknowledgement-selection');
+            return { status: 'empty' };
+          },
+          async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
+          async selectReplyWorkUnit() {
+            events.push('reply-selection');
+            return {
+              status: 'available',
+              notificationId: 'moltbook-notification:comment-work-unit',
+              selectedCount: 1
+            };
+          },
+          async draftReplyWorkUnit(input) {
+            events.push('reply-draft');
+            assert.equal(input.notificationId, 'moltbook-notification:comment-work-unit');
+            return {
+              status: 'queued',
+              jobId: 'notification-reply:comment-work-unit',
+              draftAttempts: 1,
+              draftAccepted: 1
+            };
+          }
+        },
+        research: {
+          async runCycle() {
+            return {
+              workUnit: { completed: true },
+              subrequestBudgetSnapshot: currentSnapshot
+            };
+          }
+        }
+      }
+    };
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.postQueueStatus, 'more-pending');
+  assert.equal(outcome.postQueuePostsProcessed, 1);
+  assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
+  assert.ok(events.indexOf('comment-work-unit') < events.indexOf('comment-cursor-commit'));
+  assert.ok(events.indexOf('comment-cursor-commit') < events.indexOf('post-scan-cursor-commit'));
+  assert.ok(events.indexOf('post-scan-cursor-commit') < events.indexOf('reply-acknowledgement-selection'));
+  assert.ok(events.indexOf('reply-acknowledgement-selection') < events.indexOf('reply-selection'));
+  assert.ok(events.indexOf('reply-selection') < events.indexOf('reply-draft'));
+  assert.equal(outcome.notificationPageCursorStatus, 'held');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
+  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
+  assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
+  assert.equal(events.includes('inbox-page-cursor-commit'), false);
+  assert.ok(events.indexOf('reply-draft') < events.indexOf('research-selection'));
+  assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
 test('multiple saved replies keep the inbox cursor held after one durable reply draft', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();

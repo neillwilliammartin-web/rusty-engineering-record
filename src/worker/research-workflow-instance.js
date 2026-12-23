@@ -267,10 +267,11 @@ async function runResearchWorkflowWork({
     runtimeFactory
   });
 
-  // A held comment, failed cursor commit or exhausted step allowance keeps
-  // research behind the unfinished notification work for the next wake.
+  // An active/held notification work unit still blocks research. A fully
+  // checkpointed post-queue slice with more items does not: keep the inbox
+  // cursor held below, but let the independent research lane use its reserve.
   if (postQueueOutcome.envelope.workUnit !== null ||
-      !['complete', 'reply-work-pending'].includes(postQueueOutcome.status)) {
+      !['complete', 'reply-work-pending', 'more-pending'].includes(postQueueOutcome.status)) {
     return Object.freeze({
       status: postQueueOutcome.status,
       notificationStatus: notificationOutcome.status,
