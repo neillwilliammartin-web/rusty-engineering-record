@@ -356,7 +356,7 @@ jobs:
             exit 1
           fi
           echo "Candidate remains the exact release-branch head immediately before deployment."
-      - name: Capture the current production Worker version for manual emergency recovery
+      - name: Capture the current 100 percent Worker version as a manual emergency reference
         id: previous_version
         shell: bash
         env:
@@ -928,21 +928,41 @@ jobs:
             "$RUNNER_TEMP/rusty-postactivation-d1-daily-usage.json" \
             "$since" "$until"
           node scripts/verify-rusty-cloudflare-free-reserve.mjs
-          echo "Post-activation account-wide Free reserve and Cron CPU p95/max checks passed on genuine natural Workflow instances. Workflow failure outcomes and any complete, unsampled STEP_SUCCESS CPU samples are enforced against the existing 5 ms p95 / 10 ms max targets. If Cloudflare does not expose per-step samples, workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS) and is recorded for continued monitoring. Failed post-deploy checks leave the deployed candidate live for repair; automatic Worker rollback, Workflow termination and Workflow deletion are disabled."
-      - name: Record post-activation failure for repair-forward recovery
+          echo "Post-activation account-wide Free reserve and Cron CPU p95/max checks passed on genuine natural Workflow instances. Workflow failure outcomes and any complete, unsampled STEP_SUCCESS CPU samples are enforced against the existing 5 ms p95 / 10 ms max targets. If Cloudflare does not expose per-step samples, workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS) and does not by itself roll back the candidate; keep monitoring genuine heartbeats."
+
+      - name: Record failed post-promotion verification without changing production state
         if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
         shell: bash
         env:
           PREVIOUS_VERSION_ID: ${{ steps.previous_version.outputs.version_id }}
-          RELEASE_SHA: ${{ github.sha }}
-          RELEASE_RUN_ID: ${{ github.run_id }}
+          STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
+          CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
-          echo "RELEASE_STATE=repair-required"
-          echo "RELEASE_SHA=$RELEASE_SHA"
-          echo "RELEASE_RUN_ID=$RELEASE_RUN_ID"
-          echo "PREVIOUS_VERSION_ID=$PREVIOUS_VERSION_ID"
-          echo "The currently deployed Worker version has been left untouched for repair-forward recovery."
-          echo "Automatic rollback, Workflow termination and Workflow deletion are disabled by policy."
-          echo "If a manual emergency rollback is genuinely required, use .github/workflows/manual-emergency-rollback.yml with explicit owner confirmation and an exact target version ID."
-
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          echo "Post-promotion verification failed or was cancelled."
+          echo "Repair-forward policy: do not change production traffic automatically."
+          echo "Do not terminate natural Workflow instances."
+          echo "Do not delete or recreate the production Workflow resource."
+          echo "Manual emergency rollback is available only through the separate workflow_dispatch procedure."
+          if deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")" && \
+            jq -e '.success == true and (.result.deployments[0].versions | type == "array")' <<< "$deployments" >/dev/null; then
+            echo "Current production allocation (read-only):"
+            jq -r '.result.deployments[0].versions[] | "  version=" + .version_id + " traffic=" + (.percentage|tostring) + "%"' <<< "$deployments"
+          else
+            echo "::warning::Current deployment allocation could not be read. No automatic traffic change or Workflow mutation was attempted."
+          fi
+          {
+            echo "## Post-promotion failure — repair-forward policy"
+            echo "- Automatic rollback: **disabled**."
+            echo "- Natural Workflow termination: **disabled**."
+            echo "- Workflow resource deletion/recreation: **disabled**."
+            echo "- Previous version reference: ${PREVIOUS_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Staged version reference: ${STAGE_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Candidate version reference: ${CANDIDATE_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Current deployment allocation was read only; investigate and repair forward."
+            echo "- Emergency rollback requires a separate manual dispatch and exact version ID."
+          } >> "$GITHUB_STEP_SUMMARY"
