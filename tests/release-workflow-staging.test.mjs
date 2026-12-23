@@ -8,6 +8,10 @@ const releaseWorkflow = readFileSync(
   new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
   'utf8'
 );
+const cloudflareFreeReserveCli = readFileSync(
+  new URL('../scripts/verify-rusty-cloudflare-free-reserve.mjs', import.meta.url),
+  'utf8'
+);
 const productionConfig = JSON.parse(readFileSync(
   new URL('../wrangler.production-live.jsonc', import.meta.url),
   'utf8'
@@ -204,6 +208,23 @@ test('rollback deletes only the exact newly-created empty Workflow after Worker 
   );
 });
 
+test('account-wide Cloudflare Free reserve is checked before staging and again after activation', () => {
+  const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
+  const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
+  const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
+  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+
+  assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
+  assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.match(releaseWorkflow.slice(postActivation, rollback), /verify-rusty-cloudflare-free-reserve\.mjs/);
+  assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck/);
+  assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_API_TOKEN/);
+  assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
+  assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
+  assert.match(releaseWorkflow.slice(postActivation, rollback),
+    /every completed direct Workflow-step CPU sample are checked against the 5 ms p95 \/ 10 ms maximum targets/);
+});
+
 test('post-activation CPU evidence must come from a Workflow instance created after exact promotion time', () => {
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
@@ -221,6 +242,7 @@ test('post-activation CPU evidence must come from a Workflow instance created af
   assert.match(block, /metrics_ready_at/);
   assert.match(block, /d1\/insights\/databases/);
   assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
+  assert.match(block, /verify-rusty-cloudflare-free-reserve\.mjs/);
   assert.match(block, /no heartbeat or public action is triggered/);
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
