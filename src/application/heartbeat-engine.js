@@ -136,7 +136,8 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
       evidence.readbackSource.includes('+rendered-public-post-page');
   const renderedBadgeConfirmed = evidence?.renderedVerificationStatus === 'verified' &&
     evidence?.renderedBadgeEvidence?.found === true &&
-    evidence?.renderedBadgeEvidence?.verified === true;
+    evidence?.renderedBadgeEvidence?.verified === true &&
+    (!isComment || evidence.renderedBadgeEvidence.commentId === remoteId);
   const verificationConfirmed = isComment
     ? evidence?.verificationStatus === 'verified'
     : evidence?.verificationStatus === 'verified';
@@ -500,8 +501,11 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
     ((readback?.renderedBadgeEvidence?.found === true && readback?.renderedBadgeEvidence?.verified === true) ||
       (intent.kind === 'post' && readback?.profileListed === true &&
         readback?.renderedListed === true && postListingConfirmed));
+  const commentBadgeMatches = !commentAction ||
+    (typeof readback?.remoteId === 'string' &&
+      readback.renderedBadgeEvidence?.commentId === readback.remoteId);
   const verified = readback?.visible === true && readback?.verified === true &&
-    verificationConfirmed && renderedBadgeConfirmed &&
+    verificationConfirmed && renderedBadgeConfirmed && commentBadgeMatches &&
     postListingConfirmed && commentListingConfirmed;
   const publicReadback = definitiveNoPublicResult ? 'not-visible'
     : verified ? 'visible'
@@ -1413,6 +1417,8 @@ export async function readPublicActionWorkUnit({
       : null;
     const renderedBadgeConfirmed = result?.renderedVerificationStatus === 'verified' &&
       renderedBadgeEvidence?.found === true && renderedBadgeEvidence?.verified === true;
+    const commentBadgeMatches = !commentAction ||
+      (typeof result?.remoteId === 'string' && renderedBadgeEvidence?.commentId === result.remoteId);
     const postListingConfirmed = intent.kind !== 'post' || (
       result?.profileListed === true && result?.renderedListed === true &&
       ['anonymous-rendered-public-profile-posts-tab-and-api',
@@ -1422,7 +1428,7 @@ export async function readPublicActionWorkUnit({
       (result?.profileListed === true && result?.parentRelationConfirmed === true);
     const verifiedPublicResult = result?.visible === true &&
       result?.verified === true && verificationConfirmed &&
-      renderedBadgeConfirmed && postListingConfirmed && commentListingConfirmed;
+      renderedBadgeConfirmed && commentBadgeMatches && postListingConfirmed && commentListingConfirmed;
     const publicVerificationStatus = verifiedPublicResult
       ? 'verified'
       : (commentAction || intent.kind === 'post') && result?.verificationStatus === 'verified'
