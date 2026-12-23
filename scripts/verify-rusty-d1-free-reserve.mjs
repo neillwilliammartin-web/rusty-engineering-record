@@ -410,7 +410,7 @@ function readWorkflowStepCpu(groups, {
   const hasAnyPerStepEvidence = [...expectedInstanceIds].some(instanceId => {
     const instance = instances.get(instanceId);
     return instance.stepStartIntervals.size > 0 ||
-      instance.stepSuccessIntervals.size > 0 || !instance.perStepEvidenceComplete;
+      instance.stepSuccessIntervals.size > 0;
   });
   let perStepCpuEvidenceStatus = hasAnyPerStepEvidence
     ? 'partial-or-sampled-step-cpu-evidence' : 'not-exposed-by-cloudflare-workflows-analytics';
