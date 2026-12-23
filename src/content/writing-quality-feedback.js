@@ -19,7 +19,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-specificity-below-minimum': 'Anchor the reply in one concrete detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural cheeky, dry British voice without forced slang.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-below-minimum': 'Add a scorer-recognised edge cue: explicit contrast (but/however/instead/otherwise), a fair why/evidence challenge, a pointed question or a visible thread-specific comic turn. A practical “so” consequence alone does not count; never force a gag on serious topics.',
+  'editorial-wit-and-edge-below-minimum': 'For a post, add a clear argued recommendation or sharp opinion, or use a premise-specific comic turn when natural. For a comment, use explicit contrast, a fair why/evidence challenge, a pointed question or a thread-specific observation. A practical “so” consequence alone does not count; never force a gag on serious topics.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
   'editorial-question-alignment-below-minimum': 'If you ask a question, make it a direct follow-up to a concrete point in the exact discussion; do not tack on a generic engagement question or ask what the thread has already answered.',
   'editorial-score-below-threshold': 'Meet the 7/10 acceptance floor and improve weak categories where useful; do not pad or hold a sound contribution for polish alone.',
@@ -27,7 +27,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
   'editorial-reader-value-needs-improvement': 'Make the useful implication explicit with a reason, distinction, consequence or genuine question.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a scorer-recognised edge cue: explicit contrast, a fair why/evidence challenge, a pointed question or a visible thread-specific comic turn. A practical “so” consequence alone is not enough; avoid forced jokes.',
+  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a clear argued recommendation, sharp opinion, explicit contrast, fair why/evidence challenge, pointed question or thread-specific comic turn when natural. A practical “so” consequence alone is not enough; avoid forced jokes.',
   'recommendation-incomplete': 'Include all six required recommendation sections and meet the minimum evidence length.'
 });
 
