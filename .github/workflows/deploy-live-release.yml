@@ -860,7 +860,10 @@ jobs:
               fi
               pending_count="$(jq '[.[] | select(.status != "complete")] | length' <<< "$matches")"
               if (( pending_count == 0 )); then
-                latest_created_on="$(jq -r 'max_by(.created_on).created_on' <<< "$matches")"
+                # Start the ingestion buffer when completion is actually observed.
+                # A long-running instance may finish well after created_on; measuring
+                # from creation can query analytics before its final step events land.
+                completion_detected_epoch="$(date -u +%s)"
                 break
               fi
             fi
@@ -874,8 +877,7 @@ jobs:
             sleep 30
           done
 
-          latest_created_epoch="$(date -u -d "$latest_created_on" +%s)"
-          metrics_ready_at=$((latest_created_epoch + 15 * 60))
+          metrics_ready_at=$((completion_detected_epoch + 15 * 60))
           now_epoch="$(date -u +%s)"
           if (( metrics_ready_at > now_epoch )); then
             wait_seconds=$((metrics_ready_at - now_epoch))
