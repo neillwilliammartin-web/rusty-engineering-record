@@ -677,10 +677,14 @@ export async function runNotificationPostSelectionWorkflow({
   currentPagePostIds = [],
   limit = 9,
   maxSteps = 12,
+  maxNotificationSubrequests = 10,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
   if (!Number.isInteger(maxSteps) || maxSteps < 1 || maxSteps > HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     throw new TypeError('notification post queue maxSteps must be a bounded positive integer');
+  }
+  if (!Number.isInteger(maxNotificationSubrequests) || maxNotificationSubrequests < 0 || maxNotificationSubrequests > 10) {
+    throw new TypeError('notification post queue request reserve must be between zero and ten');
   }
   const initialStepCount = validateHeartbeatWorkflowEnvelope(envelope).stepCount;
   const selected = await runNotificationPostQueueSelectionStep({
@@ -704,9 +708,11 @@ export async function runNotificationPostSelectionWorkflow({
     return sum + (Number.isInteger(count) && count > 0 ? count : 0);
   }, 0);
   const stepBudgetReached = () => current.stepCount - initialStepCount >= maxSteps;
-  const morePending = () => Object.freeze({
+  const notificationBudgetReached = () =>
+    (current.subrequestBudgetSnapshot?.lanes?.notifications?.used ?? 0) >= maxNotificationSubrequests;
+  const morePending = (reason = 'notification-post-queue-step-budget-reached') => Object.freeze({
     status: 'more-pending',
-    reason: 'notification-post-queue-step-budget-reached',
+    reason,
     envelope: current,
     postsProcessed,
     replyWorkPendingCount,
@@ -716,6 +722,7 @@ export async function runNotificationPostSelectionWorkflow({
   });
   for (const post of selected.posts) {
     if (stepBudgetReached()) return morePending();
+    if (notificationBudgetReached()) return morePending('notification-post-queue-request-reserve-reached');
     const knownNotifiedCommentIds = new Set(
       Array.isArray(post.postNotifiedCommentIds) ? post.postNotifiedCommentIds : []
     );
@@ -723,6 +730,7 @@ export async function runNotificationPostSelectionWorkflow({
     let postComplete = false;
     while (!postComplete) {
       if (stepBudgetReached()) return morePending();
+      if (notificationBudgetReached()) return morePending('notification-post-queue-request-reserve-reached');
       if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
         return Object.freeze({
           status: 'step-ceiling',
@@ -808,9 +816,11 @@ export async function runNotificationPostSelectionWorkflow({
       }
       const commentCursor = current.cursor?.notificationComment;
       if (commentCursor?.hasMorePages === true) {
-        if (stepBudgetReached()) {
+        if (stepBudgetReached() || notificationBudgetReached()) {
           current = createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page', workUnit: null });
-          return morePending();
+          return morePending(notificationBudgetReached()
+            ? 'notification-post-queue-request-reserve-reached'
+            : 'notification-post-queue-step-budget-reached');
         }
         if (typeof commentCursor.pageCursor !== 'string' || !commentCursor.pageCursor.trim()) {
           return Object.freeze({
