@@ -28,6 +28,22 @@ function compareCandidates(a, b) {
     String(a.id).localeCompare(String(b.id));
 }
 
+function selectDiscoveryWorkUnit({ discoveryDue, discoveryScanId, discoverySources, completed }) {
+  if (discoveryDue !== true) return null;
+  if (typeof discoveryScanId !== 'string' || !discoveryScanId.trim() ||
+      discoveryScanId.length > 128 || /[^A-Za-z0-9:_-]/u.test(discoveryScanId)) {
+    throw new TypeError('discoveryScanId must be a stable safe identifier');
+  }
+  for (const source of discoverySources) {
+    if (!source || typeof source.sourceId !== 'string' || !source.sourceId.trim() ||
+        source.sourceId.length > 80) continue;
+    const unit = { kind: 'discussion-source', recordId: discoveryScanId + ':' + source.sourceId };
+    if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+  }
+  const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + discoveryScanId };
+  return completed.has(workUnitKey(unit)) ? null : Object.freeze(unit);
+}
+
 /**
  * Select exactly one durable research unit from records already loaded by the
  * current planning step. This helper performs no I/O and never advances a
@@ -61,6 +77,9 @@ export function selectNextResearchWorkUnit({
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
   const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
+  const discoveryUnit = selectDiscoveryWorkUnit({
+    discoveryDue, discoveryScanId, discoverySources, completed
+  });
   const conversation = workProfile === 'a' ? null : conversations
     .filter(item => recordId(item, 'conversation') &&
       !['closed', 'muted'].includes(item.status) &&
@@ -69,10 +88,6 @@ export function selectNextResearchWorkUnit({
         Date.parse(item.nextCheckAt) <= nowMs))
     .sort(compareDueConversations)
     .find(item => !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
-  if (conversation) {
-    return Object.freeze({ kind: 'conversation', recordId: conversation.id });
-  }
-
   const candidate = candidates
     .filter(item => recordId(item, 'discussion-candidate') &&
       item.kind === 'discussion-candidate' &&
@@ -81,23 +96,17 @@ export function selectNextResearchWorkUnit({
         Date.parse(item.nextAttemptAt) <= nowMs))
     .sort(compareCandidates)
     .find(item => !completed.has(workUnitKey({ kind: 'discussion-candidate', recordId: item.id })));
-  if (candidate) {
-    return Object.freeze({ kind: 'discussion-candidate', recordId: candidate.id });
-  }
 
-  if (discoveryDue === true) {
-    if (typeof discoveryScanId !== 'string' || !discoveryScanId.trim() ||
-        discoveryScanId.length > 128 || /[^A-Za-z0-9:_-]/u.test(discoveryScanId)) {
-      throw new TypeError('discoveryScanId must be a stable safe identifier');
-    }
-    for (const source of discoverySources) {
-      if (!source || typeof source.sourceId !== 'string' || !source.sourceId.trim() ||
-          source.sourceId.length > 80) continue;
-      const unit = { kind: 'discussion-source', recordId: discoveryScanId + ':' + source.sourceId };
-      if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
-    }
-    const unit = { kind: 'discussion-discovery', recordId: 'discussion-discovery:' + discoveryScanId };
-    if (!completed.has(workUnitKey(unit))) return Object.freeze(unit);
+  if (workProfile === 'b') {
+    // Protect all seven Profile B discovery reads, then use fresh thread reads
+    // before returning to joined-conversation follow-ups.
+    if (discoveryUnit) return discoveryUnit;
+    if (candidate) return Object.freeze({ kind: 'discussion-candidate', recordId: candidate.id });
+    if (conversation) return Object.freeze({ kind: 'conversation', recordId: conversation.id });
+  } else {
+    if (conversation) return Object.freeze({ kind: 'conversation', recordId: conversation.id });
+    if (candidate) return Object.freeze({ kind: 'discussion-candidate', recordId: candidate.id });
+    if (discoveryUnit) return discoveryUnit;
   }
 
   if (rssFeedDue === true && Array.isArray(rssFeedIds) && rssFeedIds.length > 0) {
