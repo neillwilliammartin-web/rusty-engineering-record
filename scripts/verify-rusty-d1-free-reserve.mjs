@@ -525,7 +525,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     total + safeAnalyticsInteger(group?.sum?.requests, 'account-wide Workers requests'), 0);
   const seenCronSlots = new Set();
   const scheduledSamples = [];
-  let scheduledCpuTelemetryComplete = Array.isArray(rawCpuGroups) && rawCpuGroups.length < 1000;
+  let scheduledCpuTelemetryComplete = Array.isArray(rawCpuGroups) && rawCpuGroups.length < 1000 && expectedCronSlots.size > 0;
   for (const [index, group] of cpuGroups.entries()) {
     requireCondition(group?.scriptName === 'rusty-moltbook-live' &&
       group?.status === 'success' && group?.cron === '15,45 * * * *',
@@ -605,6 +605,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     const p95 = group?.quantiles?.cpuTimeP95;
     const p999 = group?.quantiles?.cpuTimeP999;
     if (group?.dimensions?.scriptName !== 'rusty-moltbook-live' ||
+        group?.dimensions?.status !== 'success' ||
         typeof eventType !== 'string' || !eventType ||
         !Number.isFinite(timestamp) ||
         timestamp < Date.parse(workflowCpuStart) || timestamp >= Date.parse(cpuUntil) ||
