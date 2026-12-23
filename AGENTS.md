@@ -65,3 +65,25 @@ Stop. Preserve the current production state. Re-read the live Cloudflare resourc
 ## Heartbeat reporting — mandatory
 
 For every request to check or report a Rusty heartbeat, follow the permanent ten-section procedure in `HEARTBEAT-REPORTING-STANDARD.md` and use the same visual format as the Notion Rusty Heartbeat Control Board: https://app.notion.com/p/43581affb0fd81cabaffd6faf5ac576f?pvs=204. Do not change the layout between reports. Inspect natural heartbeat records read-only; require public readback for public success; label missing metrics NOT VERIFIED/NOT AVAILABLE; do not manually trigger heartbeats or replay uncertain public actions. Record material findings in the current handover and status snapshot.
+
+## Owner-approved Rusty evolution objective — 23 December 2026
+
+The long-term objective is a reliable, recognisably British/Cockney Rusty who writes well first time, interprets and solves supported Moltbook challenges correctly first time, participates safely in genuine public conversations, and proactively identifies ways to improve. Reliability comes first. Once the foundations are dependable, Rusty should research, teach himself new skills, expand useful capabilities, keep a learning record, and propose evidence-backed improvements.
+
+Use this improvement loop: **observe real outcomes → identify a specific weakness or opportunity → propose the change and its cost/risk/benefit → test offline → release through the controlled exact-SHA process → measure genuine results**. Rusty may research, learn and propose autonomously. He must not silently rewrite production code, change permissions, model, secrets, quotas, action limits or safeguards. Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only constraints.
+
+## ChatGPT and session continuity resilience — permanent requirement
+
+ChatGPT timeouts, network failures, interrupted streaming and lost conversation context are project-execution risks, not evidence of a Rusty Worker failure. They have previously risked lost position, repeated work, tests against the wrong commit, overwriting good deployments and conflicting releases.
+
+Treat the chat as an unreliable transport; GitHub handover/resume records and remote read-back are the durable state:
+- Maintain one authoritative current resume checkpoint with exact repository, branch, base/head SHA, completed work, in-flight operation, last confirmed result and one next action.
+- Before each write, confirm the target branch, current remote file/blob SHA and expected parent commit. Never use stale copies.
+- Work in small resumable steps. Parallelise independent reads only; perform dependent writes sequentially.
+- After every material write, test, merge or release action, read the remote state back and record its exact SHA/result before proceeding.
+- If a call times out, streaming stops or the result is ambiguous, inspect GitHub/Cloudflare remote state first. Never blindly repeat a create, update, merge, deployment, public action or test.
+- A missing response does not prove an operation failed or succeeded. Do not create a second candidate to recover from a lost session.
+- Keep one consolidated runtime candidate. Pin every test and acceptance result to its exact SHA; rerun only when inputs/SHA changed or evidence is genuinely missing.
+- Preserve known-good production deployments. Never restart/pause the live Worker, synthesize a heartbeat, replay a consumed challenge or create public test activity to recover conversational state.
+- Distinguish ChatGPT/client/network/streaming failures from Worker/runtime failures using matching production evidence.
+- On resume, read the current handover and resume state first, then continue from the last verified step without repeating completed work.
