@@ -939,6 +939,7 @@ test('a deferred Profile B search skips finalization for this wake and allows ot
   const repository = {
     async getSchedule(name) { return name === 'discussions' ? now : null; },
     async getResearchRecord(id) { return id === plan.id ? plan : null; },
+    async saveResearchRecord(record) { return record; },
     async listResearchRecords() { return []; },
     async getNextDiscussionCandidateWorkUnit({ completedWorkUnitKeys: keys }) {
       return keys.includes('discussion-candidate:' + candidate.id) ? null : candidate;
