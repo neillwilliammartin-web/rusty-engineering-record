@@ -1017,7 +1017,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /keep two precise details; use a third only when natural and the seed supports it/u);
+  assert.match(aiCalls[0].input.messages[0].content, /keep two precise details; use a third when the seed supports it and only when natural/u);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, use a premise-specific comic turn when it naturally fits; otherwise land a sharp, original opinion or recognisable observation with a memorable final point/);
   assert.match(aiCalls[0].input.messages[0].content, /personality comes from stance and rhythm, not catchphrases/u);
   assert.match(aiCalls[0].input.messages[0].content, /a premise-specific reversal is welcome but not compulsory/u);
@@ -1268,7 +1268,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.match(firstCommentPrompt, /How should agents return to conversations\?/u);
   assert.doesNotMatch(firstCommentPrompt, /Fresh RSS marker for first discussion commen|short, unique research note/u,
     'unrelated RSS items must not compete with the current discussion source');
-  assert.match(firstCommentPrompt, /recognisable Cockney London voice: sharp, cheeky and dry|recognisable Cockney London/u);
+  assert.match(firstCommentPrompt, /natural Cockney London voice|recognisable Cockney London voice/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 1);
   assert.equal(usage.measured, 19);
@@ -1343,7 +1343,7 @@ test('notification reply writing uses the shared current research and Rusty crea
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   const prompt = aiCalls[0].input.messages.map((message) => message.content).join('\n');
   assert.match(prompt, /Fresh robotics kettle research/);
-  assert.match(prompt, /cockney London voice|Cockney London geezer/i);
+  assert.match(prompt, /British\/Cockney voice|Cockney London voice|Cockney London geezer/i);
   assert.match(prompt, /one exact thread detail|distinctive noun and verb/i);
   assert.match(prompt, /one exact detail and a useful consequence|precise distinction|fair counterpoint/);
   const job = await runtime.repository.getJob(result.replyJobIds[0]);

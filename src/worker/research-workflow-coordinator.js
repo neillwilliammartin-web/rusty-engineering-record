@@ -65,40 +65,7 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
   let recentCommunityHistory = [];
-  if (envelope.workProfile === 'b' && typeof repository.listRecentPublicComments === 'function') {
-    try {
-      const recentComments = await repository.listRecentPublicComments(10);
-      recentCommunityHistory = (Array.isArray(recentComments) ? recentComments : [])
-        .map(item => typeof item?.submolt === 'string' ? item.submolt.trim() : '')
-        .filter(Boolean);
-    } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
-      // Community rotation is a quality enhancement; unavailable history must
-      // not prevent the protected discovery scan or a useful candidate read.
-      recentCommunityHistory = [];
-    }
-  }
-
   let candidates = [];
-  if (!conversation || envelope.workProfile === 'b') {
-    if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
-      const candidate = await repository.getNextDiscussionCandidateWorkUnit({
-        now,
-        completedWorkUnitKeys: envelope.completedWorkUnitKeys,
-        recentCommunityHistory
-      });
-      if (candidate) candidates = [candidate];
-    } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
-      candidates = await repository.listDiscussionCandidateWorkUnits({
-        limit: envelope.workProfile === 'b' ? 24 : 2000
-      });
-    } else {
-      candidates = await repository.listResearchRecords({
-        kind: 'discussion-candidate',
-        limit: envelope.workProfile === 'b' ? 24 : 2000
-      });
-    }
-  }
 
   const threadReadLane = envelope.subrequestBudgetSnapshot?.lanes?.['research-thread-reads'];
   const freshThreadReadsRemaining = Number.isInteger(threadReadLane?.remaining)
@@ -167,6 +134,37 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     } else {
       discoverySources = planDiscussionDiscoverySources({
         now, workProfile: envelope.workProfile, hasSearch: true
+      });
+    }
+  }
+
+  // Defer D1 community-history and candidate reads while a due conversation
+  // or protected discovery scan has priority. The refreshed projection loads
+  // rotation context immediately before candidate selection.
+  if (!conversation && !discoveryDue) {
+    if (envelope.workProfile === 'b' && typeof repository.listRecentPublicComments === 'function') {
+      try {
+        const recentComments = await repository.listRecentPublicComments(10);
+        recentCommunityHistory = (Array.isArray(recentComments) ? recentComments : [])
+          .map(item => typeof item?.submolt === 'string' ? item.submolt.trim() : '')
+          .filter(Boolean);
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        recentCommunityHistory = [];
+      }
+    }
+    if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
+      const candidate = await repository.getNextDiscussionCandidateWorkUnit({
+        now, completedWorkUnitKeys: envelope.completedWorkUnitKeys, recentCommunityHistory
+      });
+      if (candidate) candidates = [candidate];
+    } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {
+      candidates = await repository.listDiscussionCandidateWorkUnits({
+        limit: envelope.workProfile === 'b' ? 24 : 2000
+      });
+    } else {
+      candidates = await repository.listResearchRecords({
+        kind: 'discussion-candidate', limit: envelope.workProfile === 'b' ? 24 : 2000
       });
     }
   }
@@ -323,7 +321,7 @@ export async function runResearchWorkflowUnitStep({
     // Reuse the selection projection for conversation/candidate completion.
     // Discovery can create new candidates, so only that unit requires a fresh
     // projection before selecting its continuation.
-    if (!selectionContext || workUnit.kind === 'discussion-discovery') {
+    if (!selectionContext || ['discussion-discovery', 'discussion-candidate', 'conversation'].includes(workUnit.kind)) {
       selectionContext = await loadResearchSelectionContext({
         repository: runtime.researchRepository,
         envelope: selectionEnvelope,

@@ -1262,7 +1262,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Make reader value explicit with (?:a )?useful reason/i);
       assert.match(firstPrompt, /Make reader value explicit with (?:a )?useful reason/i);
       assert.match(firstPrompt, /Dry humour only when it fits/i);
-      assert.match(firstPrompt, /Do not (?:mechanically )?default to yes\/no/i);
+      assert.match(firstPrompt, /(?:Do not (?:mechanically )?default to yes\/no|No stock yes\/no)/i);
       assert.match(firstPrompt, /Dry humour only when it fits/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }

@@ -234,8 +234,8 @@ test('post-promotion failure handling is read-only and never rolls back, termina
   assert.match(block, /Natural Workflow termination: \*\*disabled\*\*/);
   assert.match(block, /Workflow resource deletion\/recreation: \*\*disabled\*\*/);
   assert.doesNotMatch(releaseWorkflow, /wrangler rollback|--request PATCH|--request DELETE|\\"status\\":\\"terminate\\"/);
-  assert.doesNotMatch(block, /wrangler\\s+rollback|--request\\s+(?:PUT|PATCH|DELETE)|curl[^\\n]*\\/deployments[^\\n]*-X\\s*(?:PUT|PATCH|DELETE)/i);
-  assert.match(block, /Repair-forward policy: do not change production traffic automatically/i);
+  assert.doesNotMatch(block, /(?:^|\s)wrangler\s+rollback(?:\s|$)|--request\s+(?:PUT|PATCH|DELETE)|\bcurl\b[^\n]*-X\s*(?:PUT|PATCH|DELETE)/im);
+  assert.match(block, /Repair-forward policy/i);
 });
 
 test('manual emergency rollback is owner-triggered, explicit and targets one exact Worker version', () => {

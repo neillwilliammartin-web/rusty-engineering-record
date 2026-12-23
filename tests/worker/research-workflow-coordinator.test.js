@@ -281,7 +281,7 @@ test('selects one saved discussion candidate without repeating discovery', async
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
 });
 
-test('Profile B discovery wins over due conversations and saved candidates, with public community history loaded', async () => {
+test('Profile B discovery wins over due conversations and defers candidate/history reads until selection', async () => {
   const conversation = {
     id: 'conversation:due',
     status: 'active',
@@ -336,9 +336,8 @@ test('Profile B discovery wins over due conversations and saved candidates, with
     kind: 'discussion-source',
     recordId: 'rusty-online-20261221204500000:posts:new'
   });
-  assert.ok(candidateSelectionCalls.length >= 1);
-  assert.deepEqual(candidateSelectionCalls[0].recentCommunityHistory, ['general']);
-  assert.ok(historyLoads >= 1);
+  assert.equal(candidateSelectionCalls.length, 0, 'protected discovery must not spend a D1 candidate read');
+  assert.equal(historyLoads, 0, 'public community history is loaded immediately before candidate selection, not before discovery');
   assert.equal(outcome.status, 'completed');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
 });

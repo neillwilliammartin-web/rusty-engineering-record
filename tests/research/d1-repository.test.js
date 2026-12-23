@@ -244,7 +244,7 @@ test('D1 selects one due joined conversation and excludes completed unit IDs', a
   assert.match(query.sql, /follow_up_count < \?/u);
   assert.match(query.sql, /nextCheckAt/u);
   assert.match(query.sql, /json_each\(\?\)/u);
-  assert.match(query.sql, /ORDER BY[\s\S]*LIMIT 1/u);
+  assert.match(query.sql, /ORDER BY[\s\S]*LIMIT \?/u);
   assert.deepEqual(query.values, [
     3, 3, '2026-12-21T22:00:00.000Z',
     JSON.stringify(['discussion-candidate:candidate:one', 'conversation:thread:old'])

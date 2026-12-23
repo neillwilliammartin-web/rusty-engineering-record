@@ -4964,6 +4964,7 @@ test('previous-day editorial rejection gets one fresh draft within the daily pos
   }, '2026-12-15T00:00:00.000Z');
   const h = createHarness({ now, visibleIds: [quality.id] });
   h.storage.listHeldJobs = async () => [quality, provider, over24Hours];
+  await Promise.all([quality, provider, over24Hours].map(item => h.ports.storage.saveJob(item)));
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
