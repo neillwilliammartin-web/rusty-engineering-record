@@ -1,3 +1,11 @@
+# Production rollback policy — manual emergency only
+
+Automatic production rollback is prohibited. If a post-promotion check fails, leave the current Worker version and all live Workflow instances/resources untouched. Record a HOLD with the exact failed gate and evidence, then repair forward. A Workflow orchestration failure is not, by itself, evidence that the Worker binary should be reverted; assess Worker CPU/runtime health separately.
+
+The sole rollback path is the owner-authorised manual workflow `.github/workflows/rusty-manual-emergency-rollback.yml`. It requires an explicit `workflow_dispatch`, the exact target Worker version ID and the typed confirmation `MANUAL-EMERGENCY-ROLLBACK`. Never trigger rollback automatically, terminate natural Workflow instances, or delete/recreate the production Workflow resource.
+
+---
+
 ## 21 December 2026 — existing-test discovery and restart-persistence evidence
 
 Before proposing a test, declaring a release-evidence gap or opening a PR, read the current `AGENTS.md` and `RUSTY-COMPLETION-REGISTER.md`, then inspect the exact commit's test inventory, test collector, local configs, workflow state and exact-SHA CI result.
