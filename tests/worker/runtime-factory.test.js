@@ -813,8 +813,10 @@ test('runtime verification challenge charges both AI parses to the shared daily 
 test('runtime wires due conversation returns through live thread reads and the Neuron-accounted AI writer', async () => {
   const now = '2001-01-02T02:00:00.000Z';
   const aiCalls = [];
+  const fetchCalls = [];
   const fakeFetch = async url => {
     const value = String(url);
+    fetchCalls.push(value);
     if (value.includes('/posts/runtime-thread/comments')) return new Response(JSON.stringify({ comments: [
       { id: 'old-comment', author_name: 'Rusty', content: 'My earlier point.' },
       { id: 'new-comment', author_name: 'AnotherAgent', content: 'I disagree because the evidence suggests a different conclusion.' }
@@ -842,7 +844,7 @@ test('runtime wires due conversation returns through live thread reads and the N
         : callIndex === 3 ? '[SKIP]'
           : 'That is fair, but there is another side to it.';
     return { response, usage: { neurons: 18 } };
-  } } }), { fetchImpl: fakeFetch, clock: { now: () => now } });
+  } } }), { fetchImpl: fakeFetch, clock: { now: () => now }, workProfile: 'b' });
   for (const lane of ['agents', 'discussions', 'feeds']) await runtime.researchRepository.setSchedule(lane, '2001-01-03T00:00:00.000Z');
   await runtime.researchRepository.saveResearchRecord({
     id: 'conversation:runtime-thread', kind: 'joined-conversation', lane: 'moltbook',
@@ -863,8 +865,20 @@ test('runtime wires due conversation returns through live thread reads and the N
   assert.ok(storedRssItems.some(item => item.id === 'rss-conversation-writing-proof'));
   assert.equal(storedRssItems.find(item => item.id === 'rss-conversation-writing-proof')?.lane, 'rusty_self',
     'D1 research storage must preserve the Rusty-self lane so its source enters the debate council');
-  const summary = await runtime.ports.research.runCycle({ now });
+  const summary = await runtime.ports.research.runCycle({
+    now,
+    workProfile: 'b',
+    getSubrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot
+  });
   assert.equal(summary.conversationsChecked, 1);
+  assert.equal(fetchCalls.length, 2, 'one optional post snapshot and one protected comments read are used');
+  assert.match(fetchCalls[0], /\/posts\/runtime-thread$/u);
+  assert.match(fetchCalls[1], /\/posts\/runtime-thread\/comments/u);
+  const researchBudget = runtime.getSubrequestBudgetSnapshot();
+  assert.equal(researchBudget.lanes['research-optional'].used, 1,
+    'the saved conversation uses one optional post snapshot');
+  assert.equal(researchBudget.lanes['research-thread-reads'].used, 1,
+    'live comments use one protected thread-read request');
   assert.equal(summary.conversationRepliesQueued, 1);
   assert.equal(summary.recommendationsCreated, 0, 'an unstructured generic AI reply must not become a private recommendation');
   assert.equal(summary.ownerRecommendationsCreated, 0, 'unstructured recommendation output must never become owner-facing advice');

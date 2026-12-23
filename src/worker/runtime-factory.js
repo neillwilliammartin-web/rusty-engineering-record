@@ -362,10 +362,10 @@ export function createRustyWorkerRuntime(env, {
     limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications',
     initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'notifications', WORKER_SUBREQUEST_BUDGET_PLAN.notifications)
   });
-  // Profile B's seven discovery sources and three fresh-thread reads have
-  // separate protected pools. Its optional conversation/RSS/follow pool is
-  // capped at one; Profile A retains four optional, four discovery and three
-  // fresh-thread requests. Neither profile can borrow from another lane.
+  // Profile B's seven discovery sources and three thread-comment reads have
+  // separate protected pools. Its optional conversation-post/RSS/follow pool
+  // is capped at one; Profile A retains four optional, four discovery and three
+  // thread-comment requests. Neither profile can borrow from another lane.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
@@ -400,7 +400,7 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchOptionalFetch,
-    // Optional conversations, RSS and follow research are bounded to four requests.
+    // Optional conversation post snapshots, RSS and follow research share this bounded pool.
     connectionRetries: 0
   });
   const researchThreadReadClient = createMoltbookReadClient({
@@ -488,18 +488,29 @@ export function createRustyWorkerRuntime(env, {
   const researchThreadReadSources = createMoltbookResearchSources({
     client: researchThreadReadClient, interests: researchInterests
   });
+  const researchOptionalSources = createMoltbookResearchSources({
+    client: researchReadClient, interests: researchInterests
+  });
   const researchSources = {
-    ...createMoltbookResearchSources({ client: researchReadClient, interests: researchInterests }),
-    // Discovery, fresh thread reads and optional RSS/follow research each have
-    // separate capacity. Optional work cannot consume the queued discussion's
-    // thread-read allowance.
+    ...researchOptionalSources,
+    // A joined conversation uses at most one optional post snapshot and one
+    // protected thread-read request for comments. This preserves full post
+    // context without exhausting Profile B's one-request optional pool.
+    async getDiscussionThread(postId, { post: suppliedPost = null } = {}) {
+      const suppliedPostHasBody = [suppliedPost?.content, suppliedPost?.body, suppliedPost?.text]
+        .some(value => typeof value === 'string' && value.trim());
+      let post = suppliedPostHasBody ? suppliedPost : null;
+      if (!post) {
+        const response = await researchOptionalSources.getFullPost(postId);
+        post = response?.post ?? response?.data?.post ?? response?.data ?? response;
+      }
+      return researchThreadReadSources.getDiscussionThread(postId, { post });
+    },
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
     getDiscussionThreadBudgetSnapshot: () => researchThreadReadSources.getBudgetSnapshot(),
     listDiscussions: researchDiscoverySources.listDiscussions,
     readDiscussionDiscoverySourceWorkUnit: researchDiscoverySources.readDiscussionDiscoverySourceWorkUnit,
     combineDiscussionDiscoverySourceResults: researchDiscoverySources.combineDiscussionDiscoverySourceResults,
-    // Optional joined-conversation and council reads stay on the optional pool.
-    // Only fresh candidate-comment reads consume the protected three-request lane.
     getFreshDiscussionComments: researchThreadReadSources.getDiscussionComments,
     readFeed: createRssFeedReader({ fetchImpl: researchOptionalFetch }),
     vote: communityActions ? input => communityActions.vote(input) : null
