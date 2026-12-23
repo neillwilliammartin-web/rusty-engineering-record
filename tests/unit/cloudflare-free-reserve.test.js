@@ -236,7 +236,7 @@ test('account-wide Workers request usage at the protected ceiling fails closed',
 
 test('post-activation acceptance requires a successful summary for every natural Workflow instance', () => {
   assert.throws(() => evaluate({ workflowPresent: true, omitWorkflowStepSlot: true }),
-    /missing the successful Workflow summary/);
+    /missing the successful Workflow event/);
 });
 
 test('post-activation reserve fails closed when Workflow-level CPU exists but direct per-step evidence is missing', () => {
