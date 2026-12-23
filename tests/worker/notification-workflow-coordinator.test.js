@@ -13,7 +13,9 @@ import {
   runNotificationReplyAcknowledgementStep,
   runNotificationReplySelectionStep,
   runNotificationReplyDraftStep,
-  notificationCommentWorkUnitId
+  notificationCommentWorkUnitId,
+  MAX_NOTIFICATION_POST_QUEUE_RESULT_BYTES,
+  notificationPostQueueResultByteLength
 } from '../../src/worker/notification-workflow-coordinator.js';
 
 function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'b', notificationUsed = 0, coreUsed = 0 } = {}) {
@@ -1007,20 +1009,44 @@ test('post queue selection is one zero-retry durable step and keeps post invento
   assert.equal(step.calls[0].options.retries.limit, 0);
   assert.deepEqual(factoryCalls[0].subrequestBudgetSnapshot, initialSnapshot);
   assert.equal(outcome.status, 'available');
-  assert.deepEqual(outcome.posts, posts);
+  assert.deepEqual(outcome.posts, [{
+    postId: 'home-post-1',
+    postNotifiedCommentIds: ['comment-1', 'comment-2'],
+    homeReportedCount: 2,
+    homeLatestAt: '2026-12-21T22:40:00.000Z',
+    eventType: 'comment_reply',
+    pageCursor: null,
+    pendingNotificationCount: 1,
+    isPrioritizedRetry: false,
+    pendingNotificationsTruncated: false
+  }]);
+  assert.equal(outcome.posts[0].pendingNotifications, undefined);
+  assert.equal(outcome.posts[0].processedCommentIds, undefined);
   assert.equal(outcome.hasMore, false);
   assert.equal(outcome.nextScanCursor, 'home-post-1');
   assert.equal(outcome.envelope.stepCount, initial.stepCount + 1);
   assert.equal(outcome.envelope.phase, 'notification-page');
   assert.equal(outcome.envelope.workUnit, null);
   assert.deepEqual(outcome.envelope.subrequestBudgetSnapshot, nextSnapshot);
-  assert.equal(outcome.posts[0].pendingNotifications[0].content, 'A saved public comment');
+  const durableResultBytes = notificationPostQueueResultByteLength({
+    status: outcome.status,
+    reason: outcome.reason,
+    posts: outcome.posts,
+    hasMore: outcome.hasMore,
+    remainingCount: outcome.remainingCount,
+    nextScanCursor: outcome.nextScanCursor,
+    pendingNotificationRecordsLoaded: outcome.pendingNotificationRecordsLoaded,
+    pendingNotificationsSelected: outcome.pendingNotificationsSelected,
+    retryStatesLoaded: outcome.retryStatesLoaded,
+    subrequestBudgetSnapshot: outcome.envelope.subrequestBudgetSnapshot
+  });
+  assert.ok(durableResultBytes <= MAX_NOTIFICATION_POST_QUEUE_RESULT_BYTES);
   assert.equal(JSON.stringify(outcome.envelope).includes('comment-1'), false);
   assert.equal(JSON.stringify(outcome.envelope).includes('home-post-1'), false);
   assert.equal(JSON.stringify(outcome.envelope).includes('A saved public comment'), false);
 });
 
-test('post queue saved-comment context is bounded across the whole durable inventory', async () => {
+test('post queue strips unbounded comment bodies and processed IDs before durable serialization', async () => {
   const initial = createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221224500000',
     scopeId: 'heartbeat-scope',
@@ -1031,23 +1057,28 @@ test('post queue saved-comment context is bounded across the whole durable inven
     cursor: { notificationPageCursor: null },
     subrequestBudgetSnapshot: snapshot()
   });
-  const posts = Array.from({ length: 2 }, (_, postIndex) => ({
+  const posts = Array.from({ length: 9 }, (_, postIndex) => ({
     postId: 'bounded-post-' + postIndex,
-    postNotifiedCommentIds: [],
+    postNotifiedCommentIds: Array.from({ length: 200 }, (_, commentIndex) => {
+      const suffix = String(commentIndex).padStart(10, '0');
+      return 'p' + postIndex + '-' + 'c'.repeat(160 - 2 - String(postIndex).length - suffix.length) + suffix;
+    }),
     homeReportedCount: 0,
     homeLatestAt: null,
     eventType: null,
     pageCursor: null,
-    processedCommentIds: [],
-    pendingNotificationCount: 25,
-    pendingNotifications: Array.from({ length: 25 }, (_, commentIndex) => ({
+    processedCommentIds: Array.from({ length: 500 }, (_, commentIndex) =>
+      'x'.repeat(150) + String(commentIndex).padStart(10, '0')),
+    pendingNotificationCount: 200,
+    pendingNotifications: postIndex < 3 ? Array.from({ length: 10 }, (_, commentIndex) => ({
       commentId: 'saved-' + postIndex + '-' + commentIndex,
       authorName: 'Public author',
-      content: 'Saved public comment ' + commentIndex,
+      content: 'x'.repeat(16_000),
       receivedAt: '2026-12-21T22:40:00.000Z',
       parentCommentId: null,
       eventType: 'comment_reply'
-    }))
+    })) : [],
+    pendingNotificationsTruncated: true
   }));
   const outcome = await runNotificationPostQueueSelectionStep({
     step: durableStep(),
@@ -1063,12 +1094,65 @@ test('post queue saved-comment context is bounded across the whole durable inven
       };
     }
   });
-  assert.equal(outcome.posts.reduce((sum, post) => sum + post.pendingNotifications.length, 0), 30);
-  assert.equal(outcome.posts[0].pendingNotifications.length, 25);
-  assert.equal(outcome.posts[0].pendingNotificationsTruncated, false);
-  assert.equal(outcome.posts[1].pendingNotifications.length, 5);
-  assert.equal(outcome.posts[1].pendingNotificationCount, 25);
-  assert.equal(outcome.posts[1].pendingNotificationsTruncated, true);
+  assert.equal(outcome.posts.length, 9);
+  assert.equal(outcome.posts.every(post => post.postNotifiedCommentIds.length === 200), true);
+  assert.equal(outcome.posts.every(post => post.pendingNotificationCount === 200), true);
+  assert.equal(outcome.posts.every(post => post.pendingNotifications === undefined), true);
+  assert.equal(outcome.posts.every(post => post.processedCommentIds === undefined), true);
+  assert.equal(outcome.posts.every(post => post.pendingNotificationsTruncated === true), true);
+  const durableResultBytes = notificationPostQueueResultByteLength({
+    status: outcome.status,
+    reason: outcome.reason,
+    posts: outcome.posts,
+    hasMore: outcome.hasMore,
+    remainingCount: outcome.remainingCount,
+    nextScanCursor: outcome.nextScanCursor,
+    pendingNotificationRecordsLoaded: outcome.pendingNotificationRecordsLoaded,
+    pendingNotificationsSelected: outcome.pendingNotificationsSelected,
+    retryStatesLoaded: outcome.retryStatesLoaded,
+    subrequestBudgetSnapshot: outcome.envelope.subrequestBudgetSnapshot
+  });
+  assert.ok(durableResultBytes <= MAX_NOTIFICATION_POST_QUEUE_RESULT_BYTES);
+});
+
+test('notification post queue uses UTF-8 byte length and rejects non-ASCII durable identifiers', async () => {
+  assert.ok(notificationPostQueueResultByteLength({ value: 'a'.repeat(131_072) }) < MAX_NOTIFICATION_POST_QUEUE_RESULT_BYTES);
+  assert.ok(notificationPostQueueResultByteLength({ value: '😀'.repeat(131_072) }) > MAX_NOTIFICATION_POST_QUEUE_RESULT_BYTES);
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261221224500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-21T22:45:00.000Z',
+    workProfile: 'b',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot()
+  });
+  await assert.rejects(() => runNotificationPostQueueSelectionStep({
+    step: durableStep(),
+    envelope: initial,
+    env: {},
+    now: '2026-12-21T22:45:01.000Z',
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot(),
+        ports: { notifications: { async selectPostQueueWorkUnit() {
+          return {
+            status: 'available',
+            posts: [{
+              postId: 'é'.repeat(80),
+              postNotifiedCommentIds: [],
+              homeReportedCount: 0,
+              pendingNotificationCount: 0
+            }],
+            hasMore: false,
+            remainingCount: 0,
+            nextScanCursor: null
+          };
+        } } }
+      };
+    }
+  }), /invalid post ID/u);
 });
 
 test('post selection processes one post through every comment page before committing the scan cursor', async () => {
@@ -1128,7 +1212,7 @@ test('post selection processes one post through every comment page before commit
             async processCommentWorkUnit(input) {
               commentReads += 1;
               assert.equal(input.postId, 'post-queue-1');
-              assert.deepEqual(input.pendingNotifications, pendingNotifications);
+              assert.equal(input.pendingNotifications, null);
               assert.deepEqual(input.postNotifiedCommentIds, ['saved-comment-1']);
               return {
                 status: 'processed',
