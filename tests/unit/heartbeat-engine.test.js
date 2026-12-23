@@ -673,6 +673,145 @@ test('visible but unverified public activity remains uncertain until the green b
   }
 });
 
+test('saved public outcomes are trusted only with exact rendered green badge evidence', async () => {
+  const now = '2026-12-23T12:00:00.000Z';
+  const scenarios = [
+    {
+      name: 'rendered-post',
+      kind: 'post',
+      sourceId: 'post-slot-rendered',
+      payload: { text: 'The exact saved public post.' },
+      remoteId: 'rendered-public-post',
+      evidence: {
+        available: true, visible: true, remoteId: 'rendered-public-post',
+        verificationStatus: 'verified', profileListed: true, renderedListed: true,
+        profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-profile-posts-tab-html', found: true, verified: true
+        },
+        readbackSource: 'anonymous-public-individual-post-api'
+      },
+      expectedReadbacks: 0
+    },
+    {
+      name: 'rendered-comment',
+      kind: 'ordinary-comment',
+      sourceId: 'parent-post-rendered',
+      payload: { postId: 'parent-post-rendered', text: 'The exact saved public comment.' },
+      remoteId: 'rendered-public-comment',
+      evidence: {
+        available: true, visible: true, remoteId: 'rendered-public-comment',
+        verificationStatus: 'verified', threadListed: true,
+        readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: true, verified: true,
+          commentId: 'rendered-public-comment'
+        }
+      },
+      expectedReadbacks: 0
+    },
+    {
+      name: 'api-only-post',
+      kind: 'post',
+      sourceId: 'post-slot-api-only',
+      payload: { text: 'The exact saved API-only post.' },
+      remoteId: 'api-only-public-post',
+      evidence: {
+        available: true, visible: true, remoteId: 'api-only-public-post',
+        verificationStatus: 'verified', profileListed: true, renderedListed: null,
+        profileReadbackSource: 'public-profile-api-only-fallback',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-profile-posts-tab-html', found: false, verified: false
+        },
+        readbackSource: 'anonymous-public-individual-post-api'
+      },
+      expectedReadbacks: 1
+    },
+    {
+      name: 'api-only-comment',
+      kind: 'ordinary-comment',
+      sourceId: 'parent-post-api-only',
+      payload: { postId: 'parent-post-api-only', text: 'The exact saved API-only comment.' },
+      remoteId: 'api-only-public-comment',
+      evidence: {
+        available: true, visible: true, remoteId: 'api-only-public-comment',
+        verificationStatus: 'verified', threadListed: true,
+        readbackSource: 'authenticated-thread-comments',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: false, verified: false
+        }
+      },
+      expectedReadbacks: 1
+    }
+  ];
+
+  for (const scenario of scenarios) {
+    const h = createHarness({ now });
+    const id = 'saved-outcome-' + scenario.name;
+    const idempotencyKey = 'moltbook:' + id;
+    const intent = createPublicActionIntent({
+      id, idempotencyKey, kind: scenario.kind, sourceId: scenario.sourceId,
+      payload: scenario.payload, createdAt: now
+    });
+    h.storage.intents.push(intent);
+    h.storage.outcomes.push({
+      actionId: id,
+      idempotencyKey,
+      transportOutcome: 'accepted',
+      publicReadback: 'visible',
+      publicReadbackEvidence: scenario.evidence,
+      submissionEvidence: {
+        status: 201, remoteId: scenario.remoteId, submittedAt: now,
+        verificationRequired: true, verificationStatus: 'verified', verified: true
+      },
+      recordedAt: now,
+      resolution: { state: 'visible', retryable: false, reason: 'public-readback-confirmed' }
+    });
+
+    const candidate = createJob({
+      id, idempotencyKey, priority: 2, state: 'queued',
+      reason: 'resume saved public outcome',
+      kind: scenario.kind, sourceId: scenario.sourceId,
+      payload: scenario.payload, createdAt: now
+    });
+    let readbackCalls = 0;
+    let submitCalls = 0;
+    h.ports.platform.readPublic = async () => {
+      readbackCalls += 1;
+      return {
+        available: false, visible: false, verified: false,
+        verificationStatus: 'unknown', evidence: 'readback-unavailable'
+      };
+    };
+    h.ports.platform.submit = async () => {
+      submitCalls += 1;
+      throw new Error('saved public outcomes must never be resubmitted');
+    };
+
+    const result = await engine.runHeartbeat({
+      runId: 'resume-' + scenario.name,
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState
+    }, h.ports);
+
+    assert.equal(readbackCalls, scenario.expectedReadbacks, scenario.name);
+    assert.equal(submitCalls, 0, scenario.name);
+    assert.equal(result.publicWrites, 0, scenario.name);
+    if (scenario.expectedReadbacks === 0) {
+      assert.equal(result.job.state, 'completed', scenario.name);
+      assert.equal(result.reason, 'public-readback-already-confirmed', scenario.name);
+    } else {
+      assert.notEqual(result.job.state, 'completed', scenario.name);
+      assert.equal(result.publicReadback, 'unavailable', scenario.name);
+    }
+  }
+});
+
 
 test('a publicly visible but unverified comment counts as visible usage while verification recovery continues', async () => {
   const now = '2026-12-07T12:05:00.000Z';
