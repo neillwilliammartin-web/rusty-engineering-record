@@ -283,7 +283,7 @@ function readWorkflowStepCpu(groups, {
       // New or unsupported telemetry shapes make CPU attribution incomplete,
       // not the live Workflow unhealthy. Actual failure events above remain blockers.
       instance.perStepEvidenceComplete = false;
-      aggregateCpuExact = false;
+      instance.cpuSamplesExact = false;
       continue;
     }
 
