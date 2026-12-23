@@ -421,7 +421,7 @@ jobs:
               .result.name == "rusty-research-workflow" and
               .result.script_name == "rusty-moltbook-live" and
               .result.class_name == "RustyResearchWorkflow" and
-              .result.script_deleted == false and
+              (.result.script_deleted // false) == false and
               ((.result.schedules // []) | length) == 0 and
               (.result.instances | type == "object") and
               ([.result.instances.queued, .result.instances.running, .result.instances.paused,
@@ -628,8 +628,12 @@ jobs:
             .result.name == "rusty-research-workflow" and
             .result.script_name == "rusty-moltbook-live" and
             .result.class_name == "RustyResearchWorkflow" and
-            .result.script_deleted == false and
-            ((.result.schedules // []) | length) == 0
+            (.result.script_deleted // false) == false and
+            ((.result.schedules // []) | length) == 0 and
+            (.result.instances | type == "object") and
+            ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+              .result.instances.waiting, .result.instances.unknown,
+              .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
           ' <<< "$workflow" >/dev/null
           deployments="$(curl --fail --silent --show-error -H "$auth" "$root/workers/scripts/rusty-moltbook-live/deployments?per_page=5")"
           jq -e --arg stage "$STAGE_VERSION_ID" '
@@ -768,7 +772,11 @@ jobs:
             (.result | any(.name == "rusty-research-workflow" and
               .script_name == "rusty-moltbook-live" and
               .class_name == "RustyResearchWorkflow" and
-              .script_deleted == false))
+              (.script_deleted // false) == false and
+              (.instances | type == "object") and
+              ([.instances.queued, .instances.running, .instances.paused,
+                .instances.waiting, .instances.unknown,
+                .instances.waitingForPause, .instances.rollingBack] | all(. == 0)))
           ' <<< "$workflows" >/dev/null
           echo "Verified the existing Worker-level usage_model setting and production D1/AI bindings, Rusty Workflow binding/resource/script/class, intended identity, live-action setting and test mode; account-wide Free reserve checks are separate."
         env:
@@ -1125,7 +1133,7 @@ jobs:
                 .result.name == "rusty-research-workflow" and
                 .result.script_name == "rusty-moltbook-live" and
                 .result.class_name == "RustyResearchWorkflow" and
-                .result.script_deleted == false and
+                (.result.script_deleted // false) == false and
                 ((.result.schedules // []) | length) == 0
               ' "$workflow_file" >/dev/null; then
                 echo "Preserved the Workflow resource because its identity no longer matches the exact resource created by this release."
