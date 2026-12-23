@@ -39,3 +39,11 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 ### 2026-12-23T20:39:40Z — timestamped handover/resume update
 - Added mandatory timestamp protocol and exact release checkpoint to `AGENTS.md`, `DECISION-LOG.md`, `OPERATOR-HANDBOOK.md`, `WORK-RESUME-STATE.md`, and `CURRENT-HANDOVER-2026-12-23-2039.md` on branch `docs/second-precision-event-ledger-20261223`.
 - Exact Git commit SHAs for each documentation write are available in GitHub commit history; record them here after read-back.
+
+### 2026-12-23T20:40:00Z — documentation commit references
+- `AGENTS.md`: commit `abe5946a9b7629c46bd2414586e8ede5ddd81715`.
+- `DECISION-LOG.md`: commit `0ea8a31d0c97ba1294e54d37e4408103c8178107`.
+- `OPERATOR-HANDBOOK.md`: commit `17615c7dc2dc013c3e631a73ad7c87a06c472528`.
+- `WORK-RESUME-STATE.md`: commit `1df0c0931e6126eb5be70064db34e3db554f7d8a`.
+- `CURRENT-HANDOVER-2026-12-23-2039.md`: commit `bbec6e3925747f2b2a2320e17f9371697377b6be`.
+- `ENGINEERING-EVENT-LEDGER.md` initial commit `b2e1df173b86891577a29cebf71e827443df82d7`; this append-only reference update is a separate subsequent commit.
