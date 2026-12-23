@@ -1,6 +1,6 @@
 ## 23 December 2026, 23:20 UTC — owner grants ChatGPT standing operational authority
 
-**Owner instruction recorded at `2026-12-23T23:20:27Z`.** ChatGPT may investigate, implement, test, merge and deploy safe Rusty fixes through existing connected GitHub/Cloudflare/Notion surfaces without repeated approval for each routine safe release.
+**Owner instruction received during this session; entered into the Control Board at `2026-12-23T23:20:27Z`.** ChatGPT may investigate, implement, test, merge and deploy safe Rusty fixes through existing connected GitHub/Cloudflare/Notion surfaces without repeated approval for each routine safe release.
 
 - Supersedes the earlier 23:06 Control Board restriction that PR #1131 must remain undeployed pending v362 natural acceptance and separate scope reconciliation.
 - Remove unnecessary process gates and stale approval dependencies. Do not hold an independently safe, exact-SHA candidate for unrelated post-release monitoring or an earlier heartbeat.

@@ -41,4 +41,4 @@ The owner authorised ChatGPT to investigate, implement, test, merge and deploy s
 4. Compare v364 behaviour with the two historical Workflow error classes and three pending notification replies. No blind retry.
 5. Continue from exact source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`, one consolidated runtime candidate at a time. Do not hold a completed safe fix for unrelated monitoring.
 
-**event_at:** `2026-12-23T23:25:29Z`; **recorded_at:** `2026-12-23T23:27:27Z`.
+**event_at:** `2026-12-23T23:25:29Z`; **prepared_at:** `2026-12-23T23:27:27Z`; **final-content commit_at:** `2026-12-23T23:30:09Z`; **merged_at:** `2026-12-23T23:30:32Z`.

@@ -8,7 +8,7 @@
 - Deployment is complete. Operational acceptance is pending the next natural 23:45 Profile B heartbeat / 00:00 UTC review.
 - The release uses a combined 50/day comment/reply budget, removes the prior 15/day notification sublimit and adds fair lane rotation/pacing. This is lower than the previously recorded 55/day ceiling and remains visible for follow-up.
 
-**Recorded_at:** `2026-12-23T23:27:27Z`.
+**prepared_at:** `2026-12-23T23:27:27Z`; **committed_at:** `2026-12-23T23:30:09Z`; **merged_at:** `2026-12-23T23:30:32Z`.
 
 ---
 
