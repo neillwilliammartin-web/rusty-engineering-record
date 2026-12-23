@@ -243,7 +243,7 @@ test('missing per-instance Workflow CPU summary is a diagnostic gap, not a rollb
 
 test('Workflow-level CPU without direct per-step evidence is retained as a diagnostic gap', () => {
   const result = evaluate({ workflowPresent: true, workflowCpuMs: 45 });
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
   assert.equal(result.workflowStepCpuTargetMet, null);
 });
 
