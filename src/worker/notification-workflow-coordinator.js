@@ -676,8 +676,13 @@ export async function runNotificationPostSelectionWorkflow({
   homeActivityRows = [],
   currentPagePostIds = [],
   limit = 9,
+  maxSteps = 12,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
+  if (!Number.isInteger(maxSteps) || maxSteps < 1 || maxSteps > HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+    throw new TypeError('notification post queue maxSteps must be a bounded positive integer');
+  }
+  const initialStepCount = validateHeartbeatWorkflowEnvelope(envelope).stepCount;
   const selected = await runNotificationPostQueueSelectionStep({
     step, envelope, env, now, homeActivityRows, currentPagePostIds, limit, runtimeFactory
   });
@@ -698,13 +703,26 @@ export async function runNotificationPostSelectionWorkflow({
     const count = post.pendingNotificationCount ?? post.pendingNotifications?.length ?? 0;
     return sum + (Number.isInteger(count) && count > 0 ? count : 0);
   }, 0);
+  const stepBudgetReached = () => current.stepCount - initialStepCount >= maxSteps;
+  const morePending = () => Object.freeze({
+    status: 'more-pending',
+    reason: 'notification-post-queue-step-budget-reached',
+    envelope: current,
+    postsProcessed,
+    replyWorkPendingCount,
+    hasMore: true,
+    remainingCount: Math.max(1, selected.remainingCount),
+    nextScanCursor: selected.nextScanCursor
+  });
   for (const post of selected.posts) {
+    if (stepBudgetReached()) return morePending();
     const knownNotifiedCommentIds = new Set(
       Array.isArray(post.postNotifiedCommentIds) ? post.postNotifiedCommentIds : []
     );
     let pageCursor = post.pageCursor ?? null;
     let postComplete = false;
     while (!postComplete) {
+      if (stepBudgetReached()) return morePending();
       if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
         return Object.freeze({
           status: 'step-ceiling',
@@ -790,6 +808,10 @@ export async function runNotificationPostSelectionWorkflow({
       }
       const commentCursor = current.cursor?.notificationComment;
       if (commentCursor?.hasMorePages === true) {
+        if (stepBudgetReached()) {
+          current = createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page', workUnit: null });
+          return morePending();
+        }
         if (typeof commentCursor.pageCursor !== 'string' || !commentCursor.pageCursor.trim()) {
           return Object.freeze({
             status: 'failed',
@@ -808,6 +830,14 @@ export async function runNotificationPostSelectionWorkflow({
       }
     }
     postsProcessed += 1;
+
+    // A completed prioritised retry has no forward scan cursor to commit, but
+    // its comment work unit must still leave the envelope ready for the next
+    // notification phase. The old path left phase=notification-comment here,
+    // so reply acknowledgement rejected an otherwise completed Workflow.
+    if (post.isPrioritizedRetry === true) {
+      current = createHeartbeatWorkflowEnvelope({ ...current, phase: 'notification-page', workUnit: null });
+    }
 
     // Match the legacy synchroniser: only a completed normal-scan post may
     // advance the forward cursor. Prioritised saved-notification/retry work is independent
