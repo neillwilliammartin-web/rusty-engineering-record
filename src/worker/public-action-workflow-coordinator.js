@@ -809,6 +809,17 @@ export async function runPublicActionReadbackStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
+    if (job.id !== actionId || intent.id !== actionId ||
+        job.idempotencyKey !== intent.idempotencyKey ||
+        job.kind !== intent.kind || job.sourceId !== intent.sourceId) {
+      throw new Error('public-action readback job and saved intent do not match exactly');
+    }
+    if (marker && (marker.actionId !== actionId || marker.jobId !== job.id ||
+        marker.idempotencyKey !== intent.idempotencyKey ||
+        !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(marker.state))) {
+      throw new Error('public-action readback submission marker conflicts with its exact job and intent');
+    }
+
     const now = validNow(runtime.ports.clock.now());
     const persistedHeartbeatState = await repository.getHeartbeatState();
     const currentHeartbeatState = heartbeatState?.activeRun?.runId === current.heartbeatId
@@ -823,6 +834,10 @@ export async function runPublicActionReadbackStep({
       };
     }
     const existingOutcome = await repository.getPublicOutcome(actionId);
+    if (existingOutcome && (existingOutcome.actionId !== actionId ||
+        existingOutcome.idempotencyKey !== intent.idempotencyKey)) {
+      throw new Error('public-action readback outcome conflicts with its exact saved intent');
+    }
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
       .includes(job.kind);
     const legacyVisibleWithoutBadge = existingOutcome?.resolution?.state === 'visible' &&
