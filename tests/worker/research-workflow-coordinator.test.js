@@ -142,7 +142,7 @@ test('selects and completes one due conversation as a durable bounded unit', asy
     nextCheckAt: '2026-12-21T20:30:00.000Z'
   };
   const repository = {
-    async listDueJoinedConversations() { conversationLoads += 1; return [conversation]; },
+    async listDueJoinedConversations() { return [conversation]; },
     async listResearchRecords() { return []; },
     async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
   };
