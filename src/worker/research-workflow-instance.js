@@ -684,18 +684,21 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const publicReadbackStatus = typeof item.publicReadback === 'string'
       ? item.publicReadback : 'unavailable';
     const resolution = item.resolution?.state ?? null;
-    const publicVerificationStatus = item.publicVerificationStatus ??
+    const rawPublicVerificationStatus = item.publicVerificationStatus ??
       saved?.verificationStatus ?? 'unknown';
     const renderedBadge = renderedBadgeEvidenceFor(saved);
     const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
       .includes(item.kind);
     const badgeConfirmed = !badgeRequired || (
-      publicVerificationStatus === 'verified' &&
+      rawPublicVerificationStatus === 'verified' &&
       hasExactRenderedBadge(item.kind, remoteId, saved, renderedBadge)
     );
     const visible = saved?.visible === true ||
       ['visible', 'visible-unverified'].includes(publicReadbackStatus);
+    const publicVerificationStatus = badgeRequired
+      ? badgeConfirmed ? 'verified' : visible ? 'unverified' : 'unknown'
+      : rawPublicVerificationStatus;
     const publicActionStatus = resolution === 'visible' && badgeConfirmed
       ? (badgeRequired ? 'verified' : 'confirmed') +
         (item.jobState === 'completed' ? '' : '-with-hold')
