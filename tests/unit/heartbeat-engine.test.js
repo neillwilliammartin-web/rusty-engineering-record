@@ -5847,13 +5847,19 @@ test('daily post-count aggregate also covers the following UTC date for a midnig
   assert.equal(heartbeatState.postCountReadbackStatusByUtcDate['2026-12-24'].status, 'available');
 });
 
-test('daily post-count reconciliation reuses same-day coverage within the same heartbeat', async () => {
+test('daily post-count reconciliation reuses next-day coverage when one heartbeat crosses UTC midnight', async () => {
   const heartbeatState = {
+    postCountByUtcDate: { '2026-12-23': 2, '2026-12-24': 1 },
     postCountReadbackStatusByUtcDate: {
       '2026-12-23': {
         status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0,
-        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'same-day-heartbeat',
+        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'midnight-crossing-heartbeat',
         nextUtcDate: '2026-12-24'
+      },
+      '2026-12-24': {
+        status: 'available', count: 1, submittedCount: 1, invalidStartedAtCount: 0,
+        checkedAt: '2026-12-23T23:45:00.000Z', heartbeatId: 'midnight-crossing-heartbeat',
+        nextUtcDate: null
       }
     }
   };
@@ -5863,12 +5869,13 @@ test('daily post-count reconciliation reuses same-day coverage within the same h
     storage: {
       async getSubmittedPostAttemptCountForUtcDate() {
         reads += 1;
-        throw new Error('same-day coverage should avoid a second aggregate read');
+        throw new Error('the adjacent-day snapshot is already covered by this heartbeat');
       }
     },
-    at: '2026-12-23T23:50:00.000Z',
-    heartbeatId: 'same-day-heartbeat'
+    at: '2026-12-24T00:15:00.000Z',
+    heartbeatId: 'midnight-crossing-heartbeat'
   });
   assert.equal(reads, 0);
-  assert.equal(status.count, 2);
+  assert.equal(status.count, 1);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 1);
 });

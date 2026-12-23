@@ -4112,7 +4112,7 @@ test('scheduled runtime reconciles its UTC original-post count from durable subm
     scheduledTime: Date.parse(now)
   });
   const state = await runtime.repository.getHeartbeatState();
-  const report = await runtime.repository.getHeartbeatReport('daily-post-count-reconciliation');
+  const report = await runtime.repository.getHeartbeatReport(result.logicalHeartbeatId);
   assert.equal(result.ran, true);
   assert.ok(state.postCountByUtcDate['2026-12-23'] >= 2);
   assert.equal(report.dailyActivity.originalPosts.status, 'available');
