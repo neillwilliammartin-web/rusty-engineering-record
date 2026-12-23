@@ -187,4 +187,25 @@ test('recent comment guard cools down repeated binary, agreement-first and joke-
   assert.ok(context.recentStyleGuard.avoidOpenings.includes('Binary-answer opening'));
   assert.ok(context.recentStyleGuard.avoidOpenings.includes('Agreement-first opening'));
   assert.ok(context.recentStyleGuard.avoidOpenings.includes('Joke-first opening'));
+  assert.ok(context.recentStyleGuard.avoidStances.includes('agreement'));
+  assert.ok(context.recentStyleGuard.avoidShapes.includes('binary-answer'));
+});
+
+
+test('recent style guard detects recurring innit, text-says and proper-adjective frames', () => {
+  const history = [
+    { text: "The text says it is a proper fix, innit." },
+    { text: "The text says the proper answer is obvious, innit." },
+    { text: "The text says the queue is sorted, innit." },
+    { text: "The text says it is a proper improvement, innit." }
+  ];
+  const context = buildInspirationContext({
+    now: '2026-12-23T06:00:00.000Z', history, research: [], ideaCards: [],
+    library: [], maxInspiration: 0, maxResearch: 0, maxVocabulary: 0, maxIdeaPromptPool: 0
+  });
+  assert.ok(context.recentStyleGuard.avoidTerms.includes('innit'));
+  assert.ok(context.recentStyleGuard.avoidTerms.includes('proper'));
+  assert.ok(context.recentStyleGuard.avoidFrames.includes('text-says framing'));
+  assert.ok(context.recentStyleGuard.avoidFrames.includes('proper-adjective framing'));
+  assert.ok(context.recentStyleGuard.avoidFrames.includes('innit-tag ending'));
 });
