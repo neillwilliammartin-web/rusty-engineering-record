@@ -674,7 +674,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
-  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.match(inputs[1].messages[0].content, /7\/10 acceptance floor/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
@@ -870,8 +870,8 @@ test('scheduled-post first pass targets 8/10 while preserving the 7/10 acceptanc
   assert.match(repairPrompt, /Choose the length and structure the premise deserves/i);
   assert.match(repairPrompt, /Use a premise-specific comic turn when it fits; otherwise land a sharp opinion or recognisable observation/i);
   assert.match(repairPrompt, /Entertainment and recognition count as reader value/i);
-  assert.match(repairPrompt, /Target 8\/10/i);
-  assert.match(repairPrompt, /Target 8\/10/i);
+  assert.match(repairPrompt, /Target 7\/10/i);
+  assert.match(repairPrompt, /Target 7\/10/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -1210,7 +1210,7 @@ for (const scenario of [
     assert.equal(result.repairAttempts, 1);
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\/10/iu);
+    assert.match(firstPrompt, /Target 7\/10/iu);
     assert.match(firstPrompt, /every category|each category/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /obey recentStyleGuard and failed-category lessons/i
@@ -1902,7 +1902,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
-  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 7\/10/i);
   assert.match(inputs[1].messages[0].content, /7\/10 acceptance floor/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
@@ -2075,7 +2075,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Make reader value explicit with a reason and one precise source detail/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
   assert.match(prompt, /one visible edge cue: a source-grounded contrast, fair evidence challenge or pointed question/i);
-  assert.match(prompt, /Target 8\/10; every category at least one/i);
+  assert.match(prompt, /Target 7\/10; every category at least one/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
@@ -2139,7 +2139,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/i);
   assert.match(systemPrompt, /anchored in one precise detail/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
-  assert.match(systemPrompt, /Target 8\/10; every category at least one/i);
+  assert.match(systemPrompt, /Target 7\/10; every category at least one/i);
   assert.match(systemPrompt, /thread-specific dry turn/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
@@ -2274,7 +2274,7 @@ for (const historical of [
     assert.equal(result.repairAttempts, historical.expectedRepairs);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
@@ -2354,7 +2354,7 @@ for (const historical of [
     assert.equal(result.repairAttempts, historical.expectedRepairs);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
       assert.ok(Array.isArray(historical.reasons) && historical.reasons.length > 0);
       const repairPrompt = prompts[1].messages[0].content;
@@ -2420,7 +2420,7 @@ for (const historical of [
     assert.equal(result.firstAttemptFailure ?? null, historical.expectedRepairs ? 'writing-quality-rejected' : null);
     assert.equal(prompts.length, historical.expectedRepairs + 1);
     if (historical.expectedRepairs === 0) {
-      assert.match(prompts[0].messages[0].content, /8\/10/u);
+      assert.match(prompts[0].messages[0].content, /7\/10/u);
     } else {
     const repairPrompt = prompts[1].messages[0].content;
     assert.match(repairPrompt, /make the useful point explicit/iu);
@@ -2465,7 +2465,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.match(prompt, /Reply to the exact notification/i);
   assert.match(prompt, /precise distinction|useful implication|fair counterpoint/i);
   assert.match(prompt, /first-person wording is optional/i);
-  assert.match(prompt, /Target 8\/10/i);
+  assert.match(prompt, /Target 7\/10/i);
   assert.match(prompt, /Choose length from the subject: one line or several sentences\/paragraphs/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
