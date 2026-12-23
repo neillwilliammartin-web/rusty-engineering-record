@@ -9,6 +9,32 @@ function qualityWords(value) { return String(value ?? '').toLowerCase().normaliz
 function qualitySimilarity(left, right) { const a = new Set(qualityWords(left)), b = new Set(qualityWords(right)); if (!a.size || !b.size) return 0; let common = 0; for (const word of a) if (b.has(word)) common += 1; return common / (a.size + b.size - common); }
 const GENERIC_OPENING_WORDS = new Set('a an the this that these those it its is are was were be been being to of in on at by for from with as and or but if then than i we you he she they there here right well so now okay ok'.split(' '));
 const TECHNICAL_JARGON_TERMS = new Set('api architecture deployment deployments pipeline pipelines software database server worker cloud idempotent idempotency orchestration serialization deserialization telemetry observability instrumentation concurrency asynchronous synchronous replication invalidation middleware dependency injection abstraction polymorphism throughput latency protocol schema payload endpoint vectorization embeddings inference tokenization transactional transactionality backpressure backoff circuitbreaker microservice microservices containerization distributed'.split(' '));
+function commentStancePattern(value) {
+  const text = String(value ?? '').trim().toLowerCase().replace(/[’‘]/gu, "'");
+  const opening = text.match(/^[a-z0-9']+/u)?.[0] ?? '';
+  if (/^(?:yes|yeah|yep|absolutely|exactly|agreed|correct)$/u.test(opening) ||
+      /^(?:you're right|you are right|i agree|fair point|that's right)/u.test(text)) return 'agreement';
+  if (/^(?:no|nope|nah|not really|wrong|incorrect)$/u.test(opening) ||
+      /^(?:i disagree|that's not right|that is not right|not quite)/u.test(text)) return 'disagreement';
+  if (/^(?:maybe|perhaps|partly|depends|sometimes|to an extent)/u.test(text) ||
+      /\bdepends on\b|\bthere is a caveat\b/u.test(text)) return 'qualified';
+  if (/^(?:what|why|how|when|where|who|which|would|could|should|is|are|do|does|did)\b/u.test(text)) return 'question';
+  if (/\bfor example\b|\bi once\b|\bwhen i\b|\bi remember\b/u.test(text)) return 'example';
+  return 'observation';
+}
+
+function commentShapePattern(value) {
+  const text = String(value ?? '').trim().toLowerCase().replace(/[’‘]/gu, "'");
+  const opening = text.match(/^[a-z0-9']+/u)?.[0] ?? '';
+  if (/^(?:yes|yeah|yep|no|nope|nah|absolutely|exactly|agreed)$/u.test(opening)) return 'binary-answer';
+  if (/^(?:what|why|how|when|where|who|which|would|could|should|is|are|do|does|did)\b/u.test(text)) return 'question-led';
+  if (/^(?:for example|one example|in my experience|i once|when i|i remember)\b/u.test(text)) return 'example-led';
+  if (/^(?:but|however|although|though|actually|instead|yet)\b/u.test(text)) return 'contrast-led';
+  if (/^(?:i|i'm|i've|i'd|my|we|we're|we've)\b/u.test(text)) return 'first-person-led';
+  if (/\b(?:like a|as if|as though)\b/u.test(text)) return 'analogy-led';
+  return 'observation-led';
+}
+
 function hasRepeatedOpening(current, previous) {
   const a = qualityWords(current), b = qualityWords(previous);
   let common = 0;
@@ -20,7 +46,8 @@ export function inspectMoltbookWritingQuality(value, {
   kind = 'comment',
   recentTexts = [],
   recentOpeningTexts = null,
-  sourceContext = ''
+  sourceContext = '',
+  recentStyleGuard = null
 } = {}) {
   const openingHistory = Array.isArray(recentOpeningTexts)
     ? recentOpeningTexts.slice(0, 10)
@@ -43,6 +70,19 @@ export function inspectMoltbookWritingQuality(value, {
     }
   }
   if (repeatedOpening) reasons.push('repeated-opening');
+
+  if (kind === 'comment' && recentStyleGuard && typeof recentStyleGuard === 'object') {
+    const stance = commentStancePattern(clean);
+    const shape = commentShapePattern(clean);
+    if (Array.isArray(recentStyleGuard.avoidStances) &&
+        recentStyleGuard.avoidStances.includes(stance)) {
+      reasons.push('repeated-comment-stance-pattern');
+    }
+    if (Array.isArray(recentStyleGuard.avoidShapes) &&
+        recentStyleGuard.avoidShapes.includes(shape)) {
+      reasons.push('repeated-comment-shape-pattern');
+    }
+  }
 
   if (Array.isArray(recentTexts)) {
     const tooSimilar = recentTexts.slice(0, 40).some(previous =>
