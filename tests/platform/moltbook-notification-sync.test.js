@@ -576,14 +576,20 @@ function makeRepository() {
       notifications.set(id, updated);
       return structuredClone(updated);
     },
-    async retireNotification(id, at, reason) {
+    async retireNotification(id, at, reason, category = null) {
       const current = notifications.get(id);
       if (!current) return null;
       if (current.retiredAt) return structuredClone(current);
       if (current.acknowledgedAt || current.replyJobId || current.expiredAt) {
         throw new Error('notification-is-already-linked-to-reply-or-terminal-state');
       }
-      const updated = { ...current, state: 'retired', retiredAt: at, retirementReason: reason };
+      const updated = {
+        ...current,
+        ...(category ? { category } : {}),
+        state: 'retired',
+        retiredAt: at,
+        retirementReason: reason
+      };
       notifications.set(id, updated);
       return structuredClone(updated);
     },
@@ -5517,6 +5523,7 @@ test('a previously saved unclassified new_follower is retired safely on the next
   assert.equal(result.persisted, true);
   assert.equal(result.category, 'follower');
   assert.equal(result.notification.state, 'retired');
+  assert.equal(result.notification.category, 'follower');
   assert.equal(result.notification.retirementReason, 'no-reply-needed-follower');
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });

@@ -784,6 +784,21 @@ export async function persistNotificationInboxItemWorkUnit({
     ? await repository.getNotification(recordId) : null;
   if (existing) {
     if (knownNoReplyCategory) {
+      const sameObservedEvent = existing.source === 'moltbook-inbox-event' &&
+        existing.eventType === type;
+      const categoryCompatible = existing.category === null || existing.category === undefined ||
+        existing.category === 'unclassified' || existing.category === knownNoReplyCategory;
+      if (!sameObservedEvent || !categoryCompatible) {
+        return Object.freeze({
+          status: 'persisted-unclassified',
+          persisted: true,
+          notificationId: recordId,
+          category: 'unclassified',
+          eventType: existing.eventType ?? type,
+          notification: existing,
+          reason: 'known-no-reply-notification-conflicts-with-existing-record'
+        });
+      }
       if (existing.retiredAt) {
         if (existing.state !== 'retired') {
           throw new Error('known no-reply notification has an inconsistent retired state');
@@ -793,7 +808,7 @@ export async function persistNotificationInboxItemWorkUnit({
           persisted: true,
           notificationId: recordId,
           category: knownNoReplyCategory,
-          eventType: existing.eventType ?? type,
+          eventType: type,
           notification: existing,
           retired: true
         });
@@ -813,9 +828,10 @@ export async function persistNotificationInboxItemWorkUnit({
         throw new TypeError('known no-reply notification requires durable retirement storage');
       }
       const retired = await repository.retireNotification(
-        recordId, checkedAt, 'no-reply-needed-' + knownNoReplyCategory
+        recordId, checkedAt, 'no-reply-needed-' + knownNoReplyCategory, knownNoReplyCategory
       );
-      if (!retired?.retiredAt || retired.state !== 'retired') {
+      if (!retired?.retiredAt || retired.state !== 'retired' ||
+          retired.category !== knownNoReplyCategory) {
         throw new Error('known no-reply notification retirement was not confirmed');
       }
       return Object.freeze({
@@ -823,7 +839,7 @@ export async function persistNotificationInboxItemWorkUnit({
         persisted: true,
         notificationId: recordId,
         category: knownNoReplyCategory,
-        eventType: existing.eventType ?? type,
+        eventType: type,
         notification: retired,
         retired: true
       });
@@ -867,9 +883,10 @@ export async function persistNotificationInboxItemWorkUnit({
       throw new TypeError('known no-reply notification requires durable retirement storage');
     }
     const retired = await repository.retireNotification(
-      recordId, checkedAt, 'no-reply-needed-' + knownNoReplyCategory
+      recordId, checkedAt, 'no-reply-needed-' + knownNoReplyCategory, knownNoReplyCategory
     );
-    if (!retired?.retiredAt || retired.state !== 'retired') {
+    if (!retired?.retiredAt || retired.state !== 'retired' ||
+        retired.category !== knownNoReplyCategory) {
       throw new Error('known no-reply notification retirement was not confirmed');
     }
     return Object.freeze({
@@ -3060,16 +3077,32 @@ export function createMoltbookNotificationSynchronizer({
               content
             });
           }
-          if (saved?.retiredAt) continue;
-          if (saved?.acknowledgedAt || saved?.replyJobId || saved?.expiredAt) {
+          const observedType = normalizedNotificationType(item);
+          const categoryCompatible = saved?.category === null || saved?.category === undefined ||
+            saved.category === 'unclassified' || saved.category === category;
+          if (!saved || saved.source !== 'moltbook-inbox-event' ||
+              saved.eventType !== observedType || !categoryCompatible) {
+            notificationRetirementBlocked = true;
+            notificationRetirementFailures += 1;
+            continue;
+          }
+          if (saved.retiredAt) {
+            if (saved.state !== 'retired') {
+              notificationRetirementBlocked = true;
+              notificationRetirementFailures += 1;
+            }
+            continue;
+          }
+          if (saved.acknowledgedAt || saved.replyJobId || saved.expiredAt) {
             notificationRetirementBlocked = true;
             notificationRetirementFailures += 1;
             continue;
           }
           const retired = await repository.retireNotification(
-            recordId, checkedAt, 'no-reply-needed-' + category
+            recordId, checkedAt, 'no-reply-needed-' + category, category
           );
-          if (!retired?.retiredAt || retired.state !== 'retired') {
+          if (!retired?.retiredAt || retired.state !== 'retired' ||
+              retired.category !== category) {
             throw new Error('notification-retirement-readback-not-confirmed');
           }
           retiredNotificationIds.push(recordId);
