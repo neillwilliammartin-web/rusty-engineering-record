@@ -1,6 +1,19 @@
 # Rusty Engineering Record
 
-## Current production checkpoint — 23 December 2026, 19:28 UTC
+## Current production status — 23 December 2026, 19:25 UTC
+
+**Worker v350 is RELEASED; operational validation is PENDING.** Version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic. Source commit `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release #51417475421 succeeded. Cron `15,45 * * * *` UTC unchanged.
+
+- The current handover is [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md).
+- PR #1073 contains the stale-reservation recovery repair and the permanent promotion-only release-lock correction.
+- One active code candidate only. Consolidate related fixes; deploy safe, independently ready work promptly after exact-SHA pre-deployment gates. Do not wait for unrelated post-release monitoring.
+- RELEASED and operational validation are separate states. Existing natural heartbeats, CPU/Observability and rendered public Moltbook evidence are reviewed through Notion/Canva. No separate observer job.
+- Main is the operator-documentation branch; `rusty-production-release-20261211` is the runtime source branch. Keep them intentionally separate.
+- Documentation reconciliations: PR #1074 (main operating records), PR #1075 (release-branch operating records), PR #1077 (README and plain-English guide). No runtime/code PR was open at this checkpoint.
+
+---
+
+## Verified deployment readback — 23 December 2026, 19:28 UTC
 
 - **Production release:** PR [#1073](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1073), merge/source SHA `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run [#51417475421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51417475421) completed successfully.
 - **Live Worker:** `rusty-moltbook-live`, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, **100% traffic**, confirmed by Cloudflare's deployment read-back during this documentation pass.
@@ -11,7 +24,7 @@
 - **Paperwork:** documentation PR #1074 is merged to `main` as `95dc0fc032479beb8aab4d5dc94aac95f9d809e5`. This tidy-up corrects the remaining stale README and plain-English guide summaries. No open PRs were present at the 19:28 UTC check.
 - **Safety:** £0 / Cloudflare Free / Gemma 4 26B; no production D1 writes/migrations, synthetic heartbeat, manual public action, challenge replay, Worker restart/pause, paid service or separate observer job.
 
-The [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) is the authoritative next-step record. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
+The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) is the authoritative next-step record. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
 
 ---
 
@@ -42,7 +55,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md) — **single current handover** for PR #1073 / the live Worker version, deployment evidence, operational-validation status and next safe checkpoint.
+1. [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md) — **single current handover** for PR #1073 / the live Worker version, deployment evidence, operational-validation status and next safe checkpoint.
 2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current checkpoint at the top, followed by the chronological production audit.
 3. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological resume history, with the current checkpoint first.
 4. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — completed releases and evidence, newest entry first.
@@ -65,7 +78,7 @@ A deployed Worker is not proof that Rusty is currently ONLINE or unlocked. Befor
 
 ---
 
-*Engineering documentation. The [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) contains the latest checked production version, open work and next natural checkpoints. Do not infer a heartbeat or watchdog result from its scheduled time; wait for the completed evidence. The release runbook remains the only approved release procedure. Historical snapshots are retained for audit, not as current instructions.*
+*Engineering documentation. The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) contains the latest checked production version, open work and next natural checkpoints. Do not infer a heartbeat or watchdog result from its scheduled time; wait for the completed evidence. The release runbook remains the only approved release procedure. Historical snapshots are retained for audit, not as current instructions.*
 
 
 ## Independent monitoring — three separate observers
