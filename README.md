@@ -1,5 +1,17 @@
 # Rusty Engineering Record
 
+## Current production checkpoint — 23 December 2026, 20:55 UTC
+
+- **Production release:** PR #1095 merged as `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`; controlled release [#51432694082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082) completed successfully at 20:55:32 UTC.
+- **Live Worker:** `rusty-moltbook-live`, version **352** (`36067d76-fe89-42a6-880c-f92067dddf66`), deployment `d5e81d37-8e7b-4c11-bb17-74179a34344e`, **100% traffic**, independently confirmed by Cloudflare.
+- **Cron:** `15,45 * * * *` UTC, read back unchanged. Workflow handler/binding and `RUSTY_WORKFLOW_REQUIRED=true` confirmed; existing D1 and AI bindings remain present.
+- **Operational validation:** **PENDING**, not PASS. First natural post-release slot is 21:15 Profile A; review at 21:30 UTC. Require exact Worker/Workflow evidence, CPU data and rendered public Moltbook readback with the green Verified badge on each item.
+- **Current handover:** [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md). Its top addendum is authoritative; older dated sections are historical.
+- **Current status:** [CURRENT-STATUS.md](CURRENT-STATUS.md). Its top snapshot is authoritative; older dated sections are historical.
+- **Safety:** £0 / Cloudflare Free / Gemma 4 26B; public-only. No production D1 migration/write, synthetic heartbeat, challenge replay, public test action, Worker restart/pause, paid service or secret exposure.
+
+---
+
 ## Current production checkpoint — 23 December 2026, 19:47 UTC
 
 - **Production release:** PR [#1073](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1073), merge/source SHA `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run [#51417475421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51417475421) completed successfully.
