@@ -1,6 +1,6 @@
 # Start Here — How Rusty Is Set Up
 
-> **Current-state summary — 23 December 2026, 14:40 UTC:** the current source is [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). Live Rusty is Worker v342 at 100% traffic (release source `d92d5c1`); post-activation natural Workflow/CPU acceptance is still pending at the 14:45 UTC heartbeat. PR #1067 is the sole open, mergeable repair-forward candidate and is not deployed. Older Cloudflare inventory and release snapshots below are historical only.
+> **Current-state summary — 23 December 2026, 19:28 UTC:** the current source and operator handover is [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). PR #1073 is RELEASED as Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` at 100% traffic; Cron `15,45 * * * *` is unchanged. Operational validation remains PENDING until the first qualifying natural post-release heartbeat at 19:45 Profile B and its 20:00 review. The release-promotion lock is scoped to the promotion job only; post-release monitoring cannot block future promotions. Older resource inventories and release snapshots below are historical only.
 
 
 This is the plain-English guide to the parts of Rusty that matter. If another old project or folder has a confusing name, use this guide to decide whether it is important.
@@ -23,12 +23,14 @@ This is the plain-English guide to the parts of Rusty that matter. If another ol
 
 Live Rusty currently runs on its scheduled 15- and 45-minute marks. Do not change its schedule, secrets, database or public-action settings as part of tidying names.
 
-## Current repository housekeeping — checked 23 December 2026, 14:40 UTC
+## Current repository housekeeping — checked 23 December 2026, 19:28 UTC
 
-- `main` is the home for the current handover and operator documentation.
-- `rusty-production-release-20261211` is the production source branch; current deployed source commit is `d92d5c1` (Worker v342). These branches are diverged; never merge or sync them as routine tidy-up.
-- The repository currently has 1 open PR: #1067, a mergeable stale-heartbeat-lease repair candidate with exact-head checks passed, not yet merged or deployed. The latest controlled release run #51355879495 is still waiting for post-activation Workflow/CPU acceptance. Do not start another release until that run is terminal.
-- **Branch inventory:** GitHub pagination returned exactly **1,005 branch names**; the next page was empty. Metadata shows 971 unique head commits and 20 duplicate-head groups covering 54 refs. No branches were deleted. PR-association search covers all 54 duplicate-head refs: 46 have directly associated PRs, eight have no exact result and remain unverified; 46 distinct PRs were checked (12 merged, 34 closed unmerged). Unique-commit reachability, tags, artifacts, release provenance and rollback value still need review before any branch can be considered for deletion. Do not clean up by age or branch prefix. Both key branches currently report `protected:false`; the repository rulesets query returned an empty list, but classic protection details were not accessible, so owner-level confirmation is still needed.
+- `main` is the canonical home for operator documentation, current handovers and coordination records. The latest documentation reconciliation is PR #1074, merge `95dc0fc032479beb8aab4d5dc94aac95f9d809e5`.
+- `rusty-production-release-20261211` is the production source branch; its deployed release head is `a3c13bf03a76791111e773cc609184d0d8923138` (PR #1073). The branches are intentionally diverged; never merge, rebase, cherry-pick or sync them as routine housekeeping.
+- Production Worker `rusty-moltbook-live` is at 100% traffic on version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`. Cron is still exactly `15,45 * * * *` UTC. Operational validation is separate and remains PENDING until natural heartbeat, CPU and rendered public evidence are checked.
+- The release workflow serializes only `validate-and-deploy` with the non-cancelling `rusty-controlled-production-promotion` job lock. It records RELEASED after exact version/100% traffic/Cron readback and ends. Existing Notion/Canva reporting provides operational monitoring; no separate observer job is used. Regression tests prohibit workflow-level concurrency and a separate observer job.
+- There is no open runtime/code candidate. Keep one consolidated runtime candidate at a time. Documentation-only housekeeping must not be confused with a runtime release.
+- **Historical branch inventory (not refreshed in this tidy-up):** an earlier GitHub pagination snapshot recorded 1,005 branch names, 971 unique head commits and 20 duplicate-head groups covering 54 refs. The earlier PR-association and protection observations are not a current inventory or current protection proof. Do not delete branches based on that snapshot, age or naming; any future cleanup requires a fresh complete reachability, PR, tag, artifact and rollback-value audit.
 
 ## Where the important things are
 
