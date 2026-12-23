@@ -870,12 +870,11 @@ test('runtime wires due conversation returns through live thread reads and the N
     workProfile: 'b'
   });
   assert.equal(summary.conversationsChecked, 1);
-  assert.equal(fetchCalls.length, 2, 'one optional post snapshot and one protected comments read are used');
-  assert.match(fetchCalls[0], /\/posts\/runtime-thread$/u);
-  assert.match(fetchCalls[1], /\/posts\/runtime-thread\/comments/u);
+  assert.equal(fetchCalls.length, 1, 'saved post identity/title avoids an optional refetch; one protected comments read is used');
+  assert.match(fetchCalls[0], /\/posts\/runtime-thread\/comments/u);
   const researchBudget = runtime.getSubrequestBudgetSnapshot();
-  assert.equal(researchBudget.lanes['research-optional'].used, 1,
-    'the saved conversation uses one optional post snapshot');
+  assert.equal(researchBudget.lanes['research-optional'].used, 0,
+    'a joined-conversation read must not depend on the optional pool when saved post metadata is available');
   assert.equal(researchBudget.lanes['research-thread-reads'].used, 1,
     'live comments use one protected thread-read request');
   assert.equal(summary.conversationRepliesQueued, 1);
