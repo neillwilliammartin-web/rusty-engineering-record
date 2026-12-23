@@ -781,6 +781,64 @@ test('one public post comment is one zero-retry Workflow unit and carries the bu
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
 
+test('a notification comment Workflow step persists only a bounded compact result for a large source page', async () => {
+  const step = {
+    calls: [],
+    async do(name, options, callback) {
+      const result = await callback();
+      this.calls.push({ name, options, result });
+      return result;
+    }
+  };
+  const largePageItems = Array.from({ length: 50 }, (_, index) => ({
+    id: 'comment-' + index,
+    content: 'x'.repeat(16_000)
+  }));
+  const largeProcessedIds = Array.from({ length: 200 }, (_, index) => 'processed-' + index);
+  await runNotificationCommentWorkUnitStep({
+    step,
+    envelope: commentEnvelope(),
+    postId: COMMENT_POST_ID,
+    now: '2026-12-21T22:45:02.000Z',
+    env: {},
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({ notificationUsed: 3 }),
+        ports: {
+          notifications: {
+            async processCommentWorkUnit() {
+              return {
+                status: 'processed',
+                reason: 'r'.repeat(10_000),
+                processed: {
+                  commentId: 'comment-1',
+                  notificationId: 'notification-comment:comment-1'
+                },
+                read: { page: { items: largePageItems } },
+                checkpoint: {
+                  cursor: 'comment-page-1',
+                  nextCursor: 'comment-page-2',
+                  processedCommentIds: largeProcessedIds,
+                  hasMoreSelected: false,
+                  hasMorePages: true,
+                  limit: 50
+                }
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+  const saved = step.calls[0].result;
+  assert.equal(saved.reason.length, 160);
+  assert.equal(saved.checkpoint.cursor, 'comment-page-1');
+  assert.equal(saved.checkpoint.nextCursor, 'comment-page-2');
+  assert.equal(saved.checkpoint.processedCommentIds, undefined);
+  assert.equal(saved.read, undefined);
+  assert.ok(new TextEncoder().encode(JSON.stringify(saved)).byteLength < 2_000);
+});
+
 test('a processed comment with more selected comments schedules the next deterministic comment unit', async () => {
   const outcome = await runNotificationCommentWorkUnitStep({
     step: durableStep(), envelope: commentEnvelope(), postId: COMMENT_POST_ID,
