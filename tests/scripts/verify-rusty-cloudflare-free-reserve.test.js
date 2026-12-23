@@ -329,6 +329,42 @@ function historicalErroredWorkflowDetails(overrides = {}) {
   };
 }
 
+const knownPreparedActionErroredInstanceId = 'rusty-online-20261223131500000';
+
+function preparedActionErroredInstance(overrides = {}) {
+  return {
+    id: knownPreparedActionErroredInstanceId,
+    created_on: '2026-12-23T13:15:48.400Z',
+    status: 'errored',
+    trigger_source: 'binding',
+    ...overrides
+  };
+}
+
+function preparedActionErroredWorkflowDetails(overrides = {}) {
+  return {
+    result: {
+      params: {
+        heartbeatId: knownPreparedActionErroredInstanceId,
+        scheduledAt: '2026-12-23T13:15:00.000Z',
+        workProfile: 'a'
+      },
+      trigger: { source: 'binding' },
+      versionId: 'f4995221-5d16-4885-899d-3ade5a728e14',
+      start: '2026-12-23T13:15:48.436Z',
+      end: '2026-12-23T13:16:19.281Z',
+      success: false,
+      status: 'errored',
+      step_count: 21,
+      error: {
+        name: 'TypeError',
+        message: 'prepared public action did not preserve its exact job, intent and reservation'
+      },
+      ...overrides
+    }
+  };
+}
+
 function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
     id: 'rusty-workflow-resource-id',
@@ -1124,38 +1160,48 @@ test('fails closed when another active Workflow could consume account step allow
   }), /Another active Cloudflare Workflow exists/);
 });
 
-test('permits only the exact independently verified historical v338 acknowledgement-ordering failure', () => {
+test('permits only the exact independently verified historical Workflow failures', () => {
   const result = evaluate({
     since: '2026-12-23T00:00:00.000Z',
-    until: '2026-12-23T12:10:00.000Z',
+    until: '2026-12-23T14:10:00.000Z',
     workflowActivatedOn: null,
     workflowResponse: activeRustyWorkflow({
       instances: {
-        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
         complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
       }
     }),
-    workflowInstancesResponse: workflowInstancesResponse([historicalErroredInstance()]),
-    verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
+    workflowInstancesResponse: workflowInstancesResponse([
+      historicalErroredInstance(), preparedActionErroredInstance()
+    ]),
+    verifiedHistoricalErroredWorkflowInstanceIds: [
+      knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId
+    ]
   });
-  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [knownHistoricalErroredInstanceId]);
-  assert.equal(result.accountWideWorkflowInstancesToday, 1);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 46);
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [
+    knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId
+  ]);
+  assert.equal(result.accountWideWorkflowInstancesToday, 2);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 92);
 });
 
 test('still blocks unknown, additional or post-activation errored Workflow instances', () => {
-  const workflowWithOneError = activeRustyWorkflow({
+  const workflowWithKnownErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
       complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
+  const knownErrors = [
+    historicalErroredInstance(), preparedActionErroredInstance()
+  ];
+  const knownIds = [knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId];
   const currentDay = {
     since: '2026-12-23T00:00:00.000Z',
-    until: '2026-12-23T12:10:00.000Z',
+    until: '2026-12-23T14:10:00.000Z',
     workflowActivatedOn: null,
-    workflowResponse: workflowWithOneError,
-    workflowInstancesResponse: workflowInstancesResponse([historicalErroredInstance()])
+    workflowResponse: workflowWithKnownErrors,
+    workflowInstancesResponse: workflowInstancesResponse(knownErrors)
   };
   assert.throws(() => evaluate(currentDay), /active or errored instances/);
   assert.throws(() => evaluate({
@@ -1166,36 +1212,36 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
     ...currentDay,
     workflowResponse: activeRustyWorkflow({
       instances: {
-        queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 3,
         complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
       }
     }),
-    verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
+    verifiedHistoricalErroredWorkflowInstanceIds: knownIds
   }), /active or errored instances/);
   assert.throws(() => evaluate({
     ...currentDay,
-    cpuStart: '2026-12-21T12:00:00.000Z',
-    cpuUntil: '2026-12-23T12:00:00.000Z',
-    workflowCpuStart: '2026-12-23T06:00:00.000Z',
+    cpuStart: '2026-12-21T14:10:00.000Z',
+    cpuUntil: '2026-12-23T14:10:00.000Z',
+    workflowCpuStart: '2026-12-23T08:10:00.000Z',
     graphqlResponse: graphqlResponse({
-      cpuStart: '2026-12-21T12:00:00.000Z',
-      cpuUntil: '2026-12-23T12:00:00.000Z',
-      workflowCpuStart: '2026-12-23T06:00:00.000Z'
+      cpuStart: '2026-12-21T14:10:00.000Z',
+      cpuUntil: '2026-12-23T14:10:00.000Z',
+      workflowCpuStart: '2026-12-23T08:10:00.000Z'
     }),
     workflowActivatedOn: '2026-12-23T06:00:00.000Z',
-    verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
+    verifiedHistoricalErroredWorkflowInstanceIds: knownIds
   }), /started after candidate activation/);
 });
 
-test('runCloudflareFreeReserveCheck verifies the exact historical failure through a read-only instance detail request', async () => {
+test('runCloudflareFreeReserveCheck verifies each exact historical failure through read-only instance detail requests', async () => {
   const calls = [];
-  const now = new Date('2026-12-23T12:10:00.000Z');
-  const cpuUntil = '2026-12-23T12:00:00.000Z';
-  const cpuStart = '2026-12-21T12:00:00.000Z';
-  const workflowCpuStart = '2026-12-23T06:00:00.000Z';
-  const workflowWithOneError = activeRustyWorkflow({
+  const now = new Date('2026-12-23T14:20:00.000Z');
+  const cpuUntil = '2026-12-23T14:10:00.000Z';
+  const cpuStart = '2026-12-21T14:10:00.000Z';
+  const workflowCpuStart = '2026-12-23T08:10:00.000Z';
+  const workflowWithKnownErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
       complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
@@ -1206,10 +1252,14 @@ test('runCloudflareFreeReserveCheck verifies the exact historical failure throug
       : String(url).endsWith('/settings')
         ? workerSettingsResponse()
         : String(url).includes('/instances?')
-          ? workflowInstancesResponse([historicalErroredInstance()])
+          ? workflowInstancesResponse([
+            historicalErroredInstance(), preparedActionErroredInstance()
+          ])
           : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
             ? historicalErroredWorkflowDetails()
-            : workflowWithOneError;
+            : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
+              ? preparedActionErroredWorkflowDetails()
+              : workflowWithKnownErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1221,10 +1271,14 @@ test('runCloudflareFreeReserveCheck verifies the exact historical failure throug
     fetchImpl,
     now
   });
-  assert.ok(calls.some(call =>
-    call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + knownHistoricalErroredInstanceId)
-  ));
-  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [knownHistoricalErroredInstanceId]);
+  for (const id of [knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId]) {
+    assert.ok(calls.some(call =>
+      call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + id)
+    ));
+  }
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [
+    knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId
+  ]);
 });
 
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
