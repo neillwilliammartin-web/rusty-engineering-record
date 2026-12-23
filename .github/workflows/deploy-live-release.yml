@@ -932,10 +932,8 @@ jobs:
           set -euo pipefail
           root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          deployments_readback_ok=true
           if ! deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")" || \
             ! jq -e '.success == true and (.result.deployments[0].versions | type == "array")' <<< "$deployments" >/dev/null; then
-            deployments_readback_ok=false
             echo "::warning::Could not read the current deployment allocation; attempting to restore the exact previous version because the release may have partially promoted."
             active_stage=1
             active_candidate=0
