@@ -81,7 +81,7 @@ test('writing context carries the Moltbook engagement evidence into both posts a
   assert.equal(context.performancePlaybook.evidence.measures.conversationsStoppingAfterFirstLevelRepliesPercent, 85.6);
   assert.equal(context.performancePlaybook.evidence.measures.authorsNotReturningPercent, 91.4);
   assert.equal(context.performancePlaybook.evidence.measures.commentsWithoutMeaningfulArgumentConnectionPercent, 64.6);
-  assert.ok(context.performancePlaybook.postRules.some(rule => rule.includes('Entertainment, recognition and a memorable point count as reader value')));
+  assert.ok(context.performancePlaybook.postRules.some(rule => rule.includes('A sharp observation, argued opinion, recognisable truth or pointed question can provide reader value without a joke')));
   assert.ok(context.performancePlaybook.commentRules.some(rule => rule.includes('actual point')));
   assert.ok(context.performancePlaybook.voice.some(rule => rule.includes('18+')));
   assert.ok(context.performancePlaybook.voice.some(rule => rule.includes('swearing are allowed')));
