@@ -1,23 +1,24 @@
-## 23 December 2026, 21:55 UTC — PR #1112 released as Worker v358
+## 23 December 2026, 22:00 UTC — v358 remains live; 21:45 Profile B read-back confirmed
 
-**Production release: RELEASED. Operational acceptance: PENDING.**
+**Live Worker:** v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic; exact source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`. PR #1112 release #51444143561 remains SUCCESS; no newer runtime candidate or open PR.
 
-- Exact source/release SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`; PR #1112 merged at `21:38:19Z`.
-- Controlled release [#51444143561](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51444143561) ran `21:38:22Z–21:55:19Z`, conclusion **SUCCESS**. Offline CPU profile passed; deployment steps 22–33 passed; failure-recording step 34 was skipped as expected.
-- Cloudflare confirms Worker `rusty-moltbook-live` **v358**, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, **100% traffic**. Deployment created `2026-12-23T21:55:11.944969Z`; annotation names exact source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`. Read-back confirmed by the `21:55:19Z` run-completion check.
-- Legacy-safe v357 staging deployment `265951cd-b360-4d83-963d-323891ffbb66` was at 100% from `21:55:05.434899Z` until final v358 promotion at `2026-12-23T21:55:11.944969Z`. This was the controlled sequence, not a competing release.
-- Exact bundle hash, live bindings and production Workflow resource gates passed. `RUSTY_RESEARCH_WORKFLOW`, D1 and AI bindings are present; Cron remains `15,45 * * * *`. No secret values read.
-- No D1 migration/write, Cron/secret/model/quota/action-limit change, paid service, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause or automatic rollback.
-- Operational acceptance is PENDING. The 21:45 Profile B heartbeat ran on v356 before this release. Review it at 22:00; first natural post-v358 heartbeat is 22:15 Profile A, review 22:30.
+### Natural 21:45 Profile B — independent evidence
+- Heartbeat `rusty-online-20261223214500000`, Worker v356 (version `0a27e087-3b9d-4a73-8fce-e65a098245a2`), Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`.
+- Cloudflare Workflow instance status `complete`, success `true`; queued `21:45:47.910Z`, started `21:45:48.592Z`, ended `21:46:07.931Z`. This is distinct from Rusty's heartbeat report: `completed-with-holds / FAIL`, protected research incomplete, 6/7 discovery sources, 7/7 discovery requests, optional 0/1, thread reads 0/3.
+- Cloudflare Observability query created `22:01:02.018Z` for exact heartbeat ID returned two info events only: scheduled start and Workflow outcome. Workflow event at `21:46:07.913Z`: 75ms CPU, 19,253ms wall, 21 RPC calls, outcome `ok`. No matching error event was returned.
+- Workflow output confirms notifications, post queue, reply work, public-action selection and readback all deferred. Zero public writes and zero notification/thread-read work. PostHog summary step returned `reported:true`; independent PostHog receipt is NOT VERIFIED.
+- Read-only D1 query of `rusty_research_records` confirms `submolt:memory` record saved at `21:46:07.347Z`, status `available`, 12 posts, reserved lane `research-discovery`, final discovery use 7/7, optional 0/1. No `submolt:builds` record was created because that request was held before send. The source record contains no retry/fallback diagnostic.
+- Therefore the two-request cause remains unproven. Public GET host fallback is a plausible code path, but this heartbeat did not persist evidence that it occurred.
 
-### 21:45 Profile B failure — next investigation
-- Heartbeat `rusty-online-20261223214500000`, Worker v356, completed `21:46:07.969Z` with `completed-with-holds / FAIL`: six of seven discovery sources, discovery budget 7/7, optional 0/1, no thread reads or public writes.
-- `submolt:memory` appears to have consumed two discovery requests (5→7), but the source diagnostic does not explain why. This cause remains unconfirmed.
-- Source review at `da5f0888265e606e213a19c8568d8d0cbc653cfb` shows discovery and optional pools are deliberately separate/non-borrowable. A public GET can switch hosts after a transport/5xx failure, but diagnostics do not preserve `retryAttempts` or `fallbackHostTried`.
-- Do not change lane limits or borrow optional capacity on this hypothesis. Next safe improvement: bounded per-source retry/fallback diagnostics and offline tests, preserving the 50-subrequest ceiling and lane separation.
-- Outstanding 21:15 post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` remains visible-unverified, with no green Verified badge; do not duplicate or replay.
+### Next safe fix
+- Current source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb` has separate discovery and optional request pools. The public GET client's internal switch from `www.moltbook.com` to `moltbook.com` currently uses the same fetch function as the primary request, so a fallback can consume a second discovery slot. The existing outer fallback path is already assigned to the optional pool.
+- Proposed narrow correction: route only the internal alternate-host fallback for Profile B discovery reads through the existing optional fetch pool; retain the seven-request discovery limit, one-request optional limit, three thread-read limit and global 50-request ceiling. Also persist bounded `retryAttempts`, `fallbackHostTried`, and safe budget-lane diagnostics on each source record.
+- Offline tests must prove: primary reads charge discovery; alternate-host fallback charges optional exactly once; exhausted optional lane prevents sending the fallback and never exceeds either lane; all seven source work units remain bounded; no raw error text or credentials are persisted.
+- Do not deploy until exact-SHA source/offline/CPU/first-pass gates pass. First natural post-v358 heartbeat is 22:15 Profile A; review at 22:30. Keep release-forward only; no manual heartbeat, D1 write, challenge replay, public test or Worker restart.
 
-**Event time:** `2026-12-23T21:55:19Z`. Exact documentation commit time will be recorded from GitHub.
+**Audit interval:** `2026-12-23T22:00:48Z–22:01:33Z`; individual read completion seconds were not exposed.
+
+---
 
 ---
 

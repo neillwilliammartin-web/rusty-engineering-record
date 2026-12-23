@@ -215,3 +215,19 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Decision: no lane-policy change or optional borrowing on current hypothesis. Next candidate: bounded per-source retry/fallback diagnostics and offline tests proving lane accounting; preserve the 50-request ceiling and lane isolation.
 - `event_at`: investigation interval `21:56:16Z–21:56:56Z`; individual read timestamps unavailable, so interval recorded rather than invented.
 
+
+### 2026-12-23T22:00:48Z–22:01:33Z — natural 21:45 Profile B read-back and D1 confirmation
+- Workflow `rusty-online-20261223214500000`, Worker v356, Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`: queued `21:45:47.910Z`, started `21:45:48.592Z`, ended `21:46:07.931Z`, Workflow status complete/success true. Rusty heartbeat remains completed-with-holds/FAIL; 6/7 discovery sources, discovery 7/7, optional 0/1, thread reads 0/3, zero public writes.
+- Observability query created `22:01:02.018Z`: 75ms CPU, 19,253ms wall, 21 RPC calls, outcome ok; two info events returned, no matching error event.
+- Read-only D1 query: memory source record updated `21:46:07.347Z`, status available, 12 posts, reserved lane discovery, snapshot discovery 7/7 and optional 0/1. No builds source record; it was not sent. Persisted diagnostic has no retry/fallback details.
+- PostHog Workflow step output `reported:true`; independent receipt NOT VERIFIED.
+- Code inspection shows internal public-host fallback currently uses the discovery client's own fetch pool; route-specific retry/fallback metadata is not persisted. This is a plausible explanation, not proven as the cause of the memory source's extra request.
+- Proposed next patch: route only the internal alternate-host fallback through the existing optional fetch pool, plus bounded per-source retry/fallback/budget diagnostics and offline tests. Preserve all lane limits and the 50-request cap.
+- No D1 write or public action; only read-only evidence retrieval.
+- Audit observation interval `22:00:48Z–22:01:33Z`; exact individual query completion times unavailable.
+
+### 2026-12-23T21:59:17Z — v358 release paperwork merged
+- Documentation PR #1115 merged to `main`, merge SHA `1690959943f4ab052ed425050458391fee8d6154`, PR head `ec25eb21800509ff051698cd83714a590c2471d5`.
+- Commit `ec25eb21800509ff051698cd83714a590c2471d5` recorded at `21:58:38Z`; four operator files updated, no runtime changes.
+- No open PR after merge verification.
+
