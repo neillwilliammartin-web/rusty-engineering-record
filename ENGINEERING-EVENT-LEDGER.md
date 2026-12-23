@@ -65,3 +65,12 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Release branch head remains `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
 - Attempt to fetch active job log for job 158929854060 returned GitHub 404 `BlobNotFound` at `2026-12-23T20:42:06.8343147Z`; active log artifact is not currently available. This is not evidence of a Worker fault or deployment failure. No blind retry and no production mutation.
 - Existing production deployment read-back still identifies v350 / `010cd77c-3d33-4619-8328-3c1d4c5d86e2` at 100%; candidate stage upload is not live production.
+
+
+### 2026-12-23T20:55:24Z — controlled release completed and independently read back
+- GitHub Actions run `51432694082`, started `2026-12-23T20:37:46Z`, completed `2026-12-23T20:55:32Z`, conclusion `success`; exact SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`. All 33 controlled release steps succeeded; offline CPU-profile job succeeded.
+- Cloudflare production deployment: `d5e81d37-8e7b-4c11-bb17-74179a34344e`, created `2026-12-23T20:55:24.411868Z`; version **352**, ID `36067d76-fe89-42a6-880c-f92067dddf66`, **100% traffic**. Annotation identifies exact release SHA.
+- Cloudflare version detail confirms `RustyResearchWorkflow` named handlers, Workflow binding `RUSTY_RESEARCH_WORKFLOW`, `RUSTY_WORKFLOW_REQUIRED=true`, existing D1 ID `7d3e71bd-77c5-4840-9e72-f38686a900b6`, and AI binding. Secret values were not read.
+- Cloudflare Cron read-back: `15,45 * * * *`, unchanged. Legacy-safe staging deployment `8086dc29-4a7f-4414-a321-9f4223ffb381` (v351) preceded final production promotion.
+- Independent Cloudflare read-back observation: `2026-12-23T20:56:34Z`. Record written: `2026-12-23T20:56:57Z`.
+- Outcome: **deployment confirmed; operational acceptance pending**. Next genuine heartbeat is 21:15 UTC; assess at 21:30 UTC. No manual heartbeat, challenge replay, synthetic activity, or duplicate public action.
