@@ -924,9 +924,9 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       continue;
     }
     if (nextDayRecovery && nowMs > scheduledAtMs + 24 * 60 * 60_000) continue;
-    // At most two bounded recovery attempts are safe while the original slot
-    // remains inside its explicit catch-up window.
-    // The existing UTC daily post cap still applies before any public write.
+    // Recover at most one held slot per natural heartbeat. Editorial retries
+    // remain bounded by the 48-wake/24-hour window; technical retries keep their
+    // tighter count. The UTC daily post cap still applies before every write.
 
     let savedIntent;
     try {
