@@ -512,6 +512,7 @@ jobs:
               "no heartbeat or public action is triggered",
               "promotion_epoch_ms",
               "assert_candidate_still_live",
+              "candidate_check_status == 2",
               "validation_status=superseded",
               "validation_status=pass",
           ]
