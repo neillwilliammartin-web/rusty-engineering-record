@@ -119,7 +119,7 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   assert.ok(verifyBundle < verifyBindings);
   assert.ok(verifyBindings < verifyTraffic);
   assert.ok(verifyTraffic < released);
-}
+});
 
 test('account-wide Cloudflare Free reserve is checked before staging and release status follows traffic verification', () => {
   const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
