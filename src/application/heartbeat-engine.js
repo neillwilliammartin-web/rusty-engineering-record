@@ -178,6 +178,8 @@ async function persistVerifiedWritingExample(ports, job, intent, publicReadback,
           ? evidence.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
         found: true,
         verified: true,
+        ...(typeof evidence.renderedBadgeEvidence.commentId === 'string'
+          ? { commentId: evidence.renderedBadgeEvidence.commentId.slice(0, 128) } : {}),
         ...(typeof evidence.renderedBadgeEvidence.evidence === 'string'
           ? { evidence: evidence.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
       },
@@ -515,6 +517,8 @@ export async function reconcileUncertainPublicAction(input, ports, job, intent, 
           ? readback.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
         found: readback.renderedBadgeEvidence.found === true,
         verified: readback.renderedBadgeEvidence.verified === true,
+        ...(typeof readback.renderedBadgeEvidence.commentId === 'string'
+          ? { commentId: readback.renderedBadgeEvidence.commentId.slice(0, 128) } : {}),
         ...(typeof readback.renderedBadgeEvidence.evidence === 'string'
           ? { evidence: readback.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
       }
@@ -1401,6 +1405,8 @@ export async function readPublicActionWorkUnit({
             ? result.renderedBadgeEvidence.source.slice(0, 80) : 'public-post-page-html',
           found: result.renderedBadgeEvidence.found === true,
           verified: result.renderedBadgeEvidence.verified === true,
+          ...(typeof result.renderedBadgeEvidence.commentId === 'string'
+            ? { commentId: result.renderedBadgeEvidence.commentId.slice(0, 128) } : {}),
           ...(typeof result.renderedBadgeEvidence.evidence === 'string'
             ? { evidence: result.renderedBadgeEvidence.evidence.slice(0, 180) } : {})
         }
