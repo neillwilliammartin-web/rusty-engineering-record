@@ -2440,10 +2440,19 @@ test('daily original-post count reconciles only durable post submissions for the
   });
   await f.repository.saveJob(queuedPost);
 
+  let countQueries = 0;
+  const originalPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('COUNT(*) AS count')) countQueries += 1;
+    return originalPrepare(sql);
+  };
   const state = await f.repository.getHeartbeatState();
+  const repeatedState = await f.repository.getHeartbeatState();
   assert.equal(state.postCountByUtcDate['2026-12-23'], 3);
   assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'available');
   assert.equal(state.postCountByUtcDate['2026-12-22'], undefined);
+  assert.equal(repeatedState.postCountByUtcDate['2026-12-23'], 3);
+  assert.equal(countQueries, 1, 'one authoritative count read is reused within the same natural heartbeat slot');
 });
 
 test('a transient submitted-post count read failure is marked unavailable, never zero', async () => {
@@ -2463,7 +2472,26 @@ test('a transient submitted-post count read failure is marked unavailable, never
     };
   };
 
+  let countQueries = 0;
+  const failedPrepare = f.db.prepare.bind(f.db);
+  f.db.prepare = sql => {
+    if (sql.includes('COUNT(*) AS count')) countQueries += 1;
+    const statement = failedPrepare(sql);
+    return {
+      bind(...args) { statement.bind(...args); return this; },
+      async first() {
+        if (sql.includes('COUNT(*) AS count')) throw new Error('temporary D1 read failure');
+        return statement.first();
+      },
+      async all() { return statement.all(); },
+      async run() { return statement.run(); }
+    };
+  };
+
   const state = await f.repository.getHeartbeatState();
+  const repeatedState = await f.repository.getHeartbeatState();
   assert.equal(state.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
   assert.equal(state.postCountByUtcDate?.['2026-12-23'], undefined);
+  assert.equal(repeatedState.postCountReadbackStatusByUtcDate['2026-12-23'], 'unavailable');
+  assert.equal(countQueries, 1, 'a failed count read is not retried repeatedly inside the same heartbeat');
 });
