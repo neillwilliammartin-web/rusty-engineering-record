@@ -1,3 +1,13 @@
+## 2026-12-23T05:21:22Z — PR #1047 is the sole active release candidate
+
+- **Production branch:** `rusty-production-release-20261211`, current merged source head `4be8c5256fae367bdc642a0412781dc104ae03ce` (PR #1041). PR #1041's exact-merge Source CI failed at workflow/default-branch parity; controlled release run #51254645052 stopped before candidate upload/staging. No Worker deployment followed.
+- **Live Worker:** v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, deployment `8b3a8709-3e6d-4c44-88e0-eb7828b7ff17`, 100% traffic; Cron `15,45 * * * *`.
+- **Open candidate:** [PR #1047](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1047), draft, branch `fix/rusty-cpu-gate-and-heartbeat-telemetry-20261223`. It restores hard Cron CPU p95/max, preserves the per-step telemetry NOT AVAILABLE rule, fixes PostHog multi-step counts and adds sanitised draft diagnostics. Exact-head checks are pending.
+- **Closed unmerged:** PR #1039 (superseded by #1041) and PR #1040 (unsafe diagnostic-only Cron CPU policy). **Merged but not deployed:** PR #1041. No other open PR is intended.
+- Preserve closed PRs and historical branches for audit; do not delete refs merely to tidy the repository.
+
+---
+
 ## 2026-12-21T13:39:40Z — PR #962 merged and v331 deployed
 
 - **Production branch:** `rusty-production-release-20261211`, merge commit `87492e866d6562e5f10b0c144e3fd4c9fb9dd280`. Subsequent documentation-only checkpoint commits do not alter Worker source.
