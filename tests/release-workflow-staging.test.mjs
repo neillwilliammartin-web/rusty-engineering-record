@@ -447,6 +447,7 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
 
 
 // Execute the exact jq expression from the production readback step to prevent syntax-only regressions.
+// This test runs on the Linux release runner, where jq is also used by the deployment workflow.
 test('final live Workflow binding verification contains valid jq and checks the exact registered resource', () => {
   const start = stepIndex('Verify the live Worker bindings and production Workflow resource');
   const end = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
