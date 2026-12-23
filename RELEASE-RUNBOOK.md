@@ -1,6 +1,8 @@
-# Current release policy and position — 23 December 2026, 19:40 UTC
+# Current release policy and position — 23 December 2026, 19:47 UTC
 
 **v350 is RELEASED; operational validation is PENDING.** Exact Worker version 010cd77c-3d33-4619-8328-3c1d4c5d86e2 and deployment 5a9a6c98-531f-456d-b713-e64fe9791436 are live at 100% traffic. Cron remains 15,45 * * * * UTC. Release run #51417475421 completed successfully from merged source a3c13bf03a76791111e773cc609184d0d8923138.
+
+**Paperwork:** PR #1089 consolidated the v350 operator documentation; PR #1090 (`cd33e98c7bcb8b5d6a334ab7c2095c2d28dcded4`) aligned the handbook's current-record references with `main`. Check live GitHub for the current branch head and PR queue.
 
 **Branch/source distinction:** deployed Worker source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`. The release branch tip is later because docs-only PR #1075 (`861273acaff8c59c12b824f63108f68b6412a259`) updated paperwork; that commit is not the deployed Worker source. `main` is the operator-docs branch. Never sync the diverged branches as housekeeping.
 
