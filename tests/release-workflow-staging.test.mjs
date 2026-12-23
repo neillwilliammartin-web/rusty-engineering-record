@@ -212,7 +212,10 @@ test('final Workflow-enabled promotion follows resource readback and a second sa
   assert.match(finalBlock, /wrangler\.production-live\.jsonc/);
   assert.match(finalBlock, /wrangler versions deploy/);
   assert.match(releaseWorkflow.slice(promoteFinal), /CANDIDATE_VERSION_ID/);
-  assert.match(releaseWorkflow.slice(promoteFinal), /promoted_at=\$\(date -u \+%Y-%m-%dT%H:%M:%S.%3NZ\)/);
+  const promotionStep = releaseWorkflow.slice(promoteFinal, stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact'));
+  assert.match(promotionStep, /candidate_promotion_started_at=/);
+  assert.ok(promotionStep.indexOf('candidate_promotion_started_at=') < promotionStep.indexOf('wrangler versions deploy'));
+  assert.match(promotionStep, /promoted_at=\$\(date -u \+%Y-%m-%dT%H:%M:%S.%3NZ\)/);
   assert.doesNotMatch(releaseWorkflow.slice(promoteStage, verifyResource), /stage_promotion_started_at/);
   assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
 });
@@ -242,7 +245,10 @@ test('rollback terminates only non-terminal natural candidate Workflow instances
   const terminateIndex = rollbackBlock.indexOf('--request PATCH');
   const deleteIndex = rollbackBlock.indexOf('--request DELETE');
 
-  assert.match(rollbackBlock, /PROMOTED_AT: \\$\\{\\{ steps\\.promote_candidate\\.outputs\\.promoted_at \\}\\}/);
+  assert.match(rollbackBlock, /PROMOTED_AT/);
+  assert.match(rollbackBlock, /CANDIDATE_PROMOTION_STARTED_AT/);
+  assert.match(rollbackBlock, /candidate_instance_cutoff_at="\$PROMOTED_AT"/);
+  assert.match(rollbackBlock, /candidate_instance_cutoff_at="\$CANDIDATE_PROMOTION_STARTED_AT"/);
   assert.match(rollbackBlock, /candidate_promotion_epoch_ms=/);
   assert.match(rollbackBlock, /created_epoch_ms > candidate_promotion_epoch_ms/);
   assert.match(rollbackBlock, /scheduled_minute.*"15".*"45"/s);
