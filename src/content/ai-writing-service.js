@@ -444,12 +444,22 @@ function buildRecentCommentStyleGuard(history) {
   const avoidTerms = [
     ['daft', /\bdaft\b/iu],
     ['rubbish', /\brubbish\b/iu],
-    ['nonsense', /\bnonsense\b/iu]
+    ['nonsense', /\bnonsense\b/iu],
+    ['innit', /\binnit\b/iu],
+    ['proper', /\bproper\b/iu],
+    ['mate', /\bmate\b/iu],
+    ['reckon', /\breckon\b/iu],
+    ['bloody', /\bbloody\b/iu],
+    ['cheeky', /\bcheeky\b/iu]
   ].filter(([, pattern]) => count(pattern) >= 2).map(([term]) => term);
   const avoidFrames = [];
   if (count(/\bbecause\b/iu) >= 3) avoidFrames.push('because-led explanation');
   if (count(/\bwhich\s+means\b/iu) >= 2) avoidFrames.push('which-means ending');
   if (count(/\bmeans\b/iu) >= 3) avoidFrames.push('means-led explanation');
+  if (count(/\bnot\b.{0,60}\bbut\b/iu) >= 2) avoidFrames.push('not-x-but-y contrast');
+  if (count(/\bthe text says\b/iu) >= 2) avoidFrames.push('text-says framing');
+  if (count(/\bit(?:'s| is) a proper\b/iu) >= 2) avoidFrames.push('proper-adjective framing');
+  if (count(/\binnit\b/iu) >= 2) avoidFrames.push('innit-tag ending');
   const avoidOpenings = [];
   for (const text of texts) {
     const opening = String(text).toLowerCase().normalize('NFKC')
