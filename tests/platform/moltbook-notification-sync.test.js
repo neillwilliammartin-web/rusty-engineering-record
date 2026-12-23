@@ -4620,6 +4620,51 @@ test('failed comment reads persist a retry marker and preserve the existing comm
   assert.equal(saved.readFailed, true);
 });
 
+test('a successful public thread retry clears the persisted read-failure marker', async () => {
+  const repository = makeRepository();
+  await repository.setNotificationCommentPageState('post-read-recovered', {
+    cursor: 'comment-page-4',
+    limit: 50,
+    processedCommentIds: ['comment-already-done'],
+    pendingCommentIds: [],
+    nextCursor: null,
+    hasMoreSelected: false,
+    hasMorePages: false,
+    retry: true,
+    readFailed: true
+  });
+  const result = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-already-done',
+          content: 'Already processed public comment',
+          author: { name: 'Ada' },
+          created_at: '2026-12-21T22:40:00.000Z'
+        }] };
+      }
+    },
+    repository,
+    postId: 'post-read-recovered',
+    limit: 50,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(result.status, 'no-eligible-comment');
+  assert.equal(result.checkpoint.readFailed, false);
+  assert.equal(result.checkpoint.retry, false);
+  const saved = await repository.getNotificationCommentPageState('post-read-recovered');
+  assert.equal(saved.readFailed, false);
+  assert.equal(saved.retry, false);
+
+  const committed = await commitNotificationPostCommentPageWorkUnit({
+    repository,
+    postId: 'post-read-recovered',
+    expectedCursor: 'comment-page-4'
+  });
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.cursor, null);
+});
+
 test('failed comment reads reload only selected recoverable public notifications from D1 and retain a full-thread retry marker', async () => {
   const repository = makeRepository();
   await persistNotificationCommentWorkUnit({
