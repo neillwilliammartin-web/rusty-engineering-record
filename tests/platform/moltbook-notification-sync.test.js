@@ -4620,16 +4620,27 @@ test('failed comment reads persist a retry marker and preserve the existing comm
   assert.equal(saved.readFailed, true);
 });
 
-test('failed comment reads process only saved public notifications and retain a full-thread retry marker', async () => {
+test('failed comment reads reload saved public notifications from D1 and retain a full-thread retry marker', async () => {
   const repository = makeRepository();
-  const pendingNotifications = [{
-    commentId: 'saved-public-comment',
-    authorName: 'Ada',
-    content: 'A previously captured public comment',
-    receivedAt: '2026-12-21T22:40:00.000Z',
-    parentCommentId: null,
+  await persistNotificationCommentWorkUnit({
+    repository,
+    postId: 'post-saved-fallback',
+    comment: {
+      id: 'saved-public-comment',
+      content: 'A previously captured public comment',
+      author: { name: 'Ada' },
+      created_at: '2026-12-21T22:40:00.000Z'
+    },
+    agentName: 'rustybollocks',
     eventType: 'comment_reply'
-  }];
+  });
+  let pendingReads = 0;
+  const listPendingNotificationsWithJobs = repository.listPendingNotificationsWithJobs.bind(repository);
+  repository.listPendingNotificationsWithJobs = async limit => {
+    pendingReads += 1;
+    assert.equal(limit, 500);
+    return listPendingNotificationsWithJobs(limit);
+  };
   const result = await processNotificationCommentWorkUnit({
     readClient: {
       async getPostComments() {
@@ -4639,11 +4650,13 @@ test('failed comment reads process only saved public notifications and retain a 
     repository,
     postId: 'post-saved-fallback',
     limit: 50,
-    pendingNotifications,
+    pendingNotifications: null,
+    checkedAt: '2026-12-21T22:45:01.000Z',
     postNotifiedCommentIds: ['saved-public-comment'],
     homeReportedCount: 1,
     agentName: 'rustybollocks'
   });
+  assert.equal(pendingReads, 1);
   assert.equal(result.status, 'processed');
   assert.equal(result.processed.commentId, 'saved-public-comment');
   assert.equal(result.checkpoint.readFailed, true);
