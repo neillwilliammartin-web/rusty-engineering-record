@@ -1,3 +1,17 @@
+## Decision — 23 December 2026 19:25 UTC — one candidate and prompt release
+
+Owner-approved operating decisions, reaffirmed and implemented in merged PR #1073:
+
+- **One active code candidate only.** All related fixes discovered in reports are consolidated into the same candidate. No parallel fix PRs/branches or scattered patches waiting for deployment.
+- **Deploy independently ready safe fixes promptly** after their own exact-SHA pre-deployment gates pass. Do not hold a ready fix while waiting for an unrelated earlier heartbeat or CPU result.
+- **RELEASED** is determined by exact final Worker version at 100% traffic plus unchanged Cron readback. Post-release heartbeat/CPU validation is a separate PENDING / PASS / FAILED operational state.
+- The controlled release workflow ends after it records RELEASED. No post-activation heartbeat/CPU wait and no separate observer job/service.
+- Serialize only actual production promotions under job-level rusty-controlled-production-promotion. A previous read-only monitor must not hold the next promotion lock. Retain safe Cron-overlap windows.
+- Failed live validation preserves the deployed Worker and is repaired forward; automatic rollback remains prohibited.
+- v350 is live at 100%, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, source a3c13bf03a76791111e773cc609184d0d8923138. Release run #51417475421 passed. Operational validation is pending first natural v350 heartbeat at 19:45 UTC.
+
+---
+
 ## Decision — 23 December 2026 19:27 UTC — promotion-only lock; release and validation states separated
 
 Owner-approved decision implemented in PR #1073:
