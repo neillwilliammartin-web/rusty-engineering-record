@@ -2378,7 +2378,7 @@ test('optional conversation reads cannot consume the protected three fresh-threa
   let capturedSources = null;
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
-    workProfile: 'a',
+    workProfile: 'b',
     fetchImpl: async input => {
       const url = typeof input === 'string' ? input : input.url;
       requests.push(new URL(url).pathname);
@@ -2395,25 +2395,26 @@ test('optional conversation reads cannot consume the protected three fresh-threa
 
   await runtime.ports.research.runCycle({
     now: '2026-12-20T21:30:00.000Z',
-    workProfile: 'a'
+    workProfile: 'b'
   });
 
   assert.ok(capturedSources);
   assert.equal(capturedSources.getDiscussionDiscoveryBudgetSnapshot().used, 0);
   assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0);
 
-  await capturedSources.getDiscussionThread('optional-thread');
-  assert.equal(capturedSources.getBudgetSnapshot().used, 2,
-    'optional joined-conversation reads must use the optional research pool');
+  await capturedSources.getDiscussionThread('optional-thread', {
+    post: { id: 'optional-thread', title: 'A useful discussion' }
+  });
+  assert.equal(capturedSources.getBudgetSnapshot().used, 1,
+    'a saved post snapshot lets Profile B read joined-conversation comments in its one-request optional pool');
   assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0,
     'optional reads must not consume the protected fresh-thread pool');
 
   await capturedSources.getFreshDiscussionComments('fresh-thread');
   assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
     'fresh candidate comment reads must consume the protected thread-read pool');
-  assert.equal(capturedSources.getBudgetSnapshot().used, 2);
+  assert.equal(capturedSources.getBudgetSnapshot().used, 1);
   assert.deepEqual(requests, [
-    '/api/v1/posts/optional-thread',
     '/api/v1/posts/optional-thread/comments',
     '/api/v1/posts/fresh-thread/comments'
   ]);
