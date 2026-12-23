@@ -951,7 +951,7 @@ export function buildHeartbeatReport({
     counts.heldItems > 0 || counts.unclassifiedNotificationsHeld > 0 || counts.notificationRetirementFailures > 0 ||
     ['partial', 'unavailable'].includes(socialPulse.status) ||
     counts.initialCommentsDraftFailures > 0 || counts.notificationDraftFailures > 0 ||
-    deferredByDailyAiExhaustion || dailyPostCountUnavailable || counts.errors > 0 ||
+    deferredByDailyAiExhaustion || counts.errors > 0 ||
     counts.publicActionsAttempted > counts.publicActionsVisible ||
     counts.commentActionsNotVisible > 0 ||
     counts.verificationChallengeFailures > 0 || ['FAIL', 'NOT VERIFIED'].includes(dailyCommentCapacity?.status) ||
