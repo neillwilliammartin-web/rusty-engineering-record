@@ -3919,6 +3919,8 @@ export function createMoltbookVerificationHandler({
     }
 
     const body = parseJson(raw) ?? {};
+    // Challenge success resolves only the challenge; public publication is a separate PASS that
+    // requires rendered profile/thread readback of the exact item and its green Verified badge.
     if (verificationResponse.ok && body.success === true) {
       return finish({
         status: 'verified',
