@@ -1,25 +1,26 @@
-# Current resume checkpoint — 2026-12-23T22:00:48Z
+# Current resume checkpoint — 2026-12-23T22:06:36Z
 
-**Next:** prepare one offline-only fix candidate for discovery fallback accounting. Do not change production before exact-SHA tests and release gates. First natural post-v358 heartbeat: 22:15 Profile A; review 22:30.
+**Next:** let controlled release #51449039433 continue its safe-gap wait; no manual trigger. Inspect natural 22:15 Profile A at 22:30. Then rebase PR #1121 diagnostics onto the final #1119 release SHA and rerun exact-head gates.
 
-## Production
-- Worker v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic; exact source `da5f0888265e606e213a19c8568d8d0cbc653cfb` (PR #1112). Controlled release #51444143561 SUCCESS at 21:55:19Z; exact bundle, Workflow binding/resource, D1/AI bindings and unchanged Cron verified. Cron `15,45 * * * *`.
-- Docs PR #1115 merged to main at 21:59:17Z, merge SHA `1690959943f4ab052ed425050458391fee8d6154`. Current status/resume/event ledger/handover refreshed; no open PR at that check.
+## Current production and release
+- Production remains Worker v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic; source `da5f0888265e606e213a19c8568d8d0cbc653cfb`.
+- PR #1119 merged at 22:04:53Z as `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`. Controlled release #51449039433 started 22:04:55Z.
+- Exact merged-SHA Source CI #51449039436 PASS at 22:06:09Z; first-pass #51449039370 PASS at 22:05:11Z; offline CPU profile #51449039433 PASS by 22:05:31Z. Release steps 1–21 PASS; step 22 safe-gap wait IN PROGRESS.
+- Candidate v359 `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded at 22:06:36.227210Z but **not deployed**. Cloudflare read-back still shows v358 at 100%.
+- Expected safe final sequence: 22:15 natural heartbeat on v358, review 22:30; next safe release window about 22:25. Never force the gate.
 
-## 21:45 Profile B audit
-- Heartbeat `rusty-online-20261223214500000`, Worker v356, Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`; Workflow complete/success true, started `21:45:48.592Z`, ended `21:46:07.931Z`.
-- Rusty report `completed-with-holds / FAIL`: 6/7 discovery sources, 7/7 discovery, optional 0/1, thread reads 0/3; no public writes/notifications/threads. Workflow output deferred all downstream work.
-- Observability query at `22:01:02.018Z`: 75ms CPU, 19,253ms wall, 21 RPC calls, outcome ok; two info events, no matching error event.
-- Read-only D1 record: `submolt:memory` available, 12 posts, reserved lane discovery, final discovery 7/7, optional 0/1; no `submolt:builds` record. No retry/fallback cause persisted. PostHog step `reported:true`, independent receipt NOT VERIFIED.
-- Do not claim the two-request source as proven.
+## Candidate choice and cleanup
+- PR #1116 closed unmerged at 22:04:22Z. Its full offline suite failed on Workflow budget fixture incompatibility `core-reads`. No budget reallocation was deployed.
+- PR #1119 is the single merged runtime fix: final Profile B submolt only may use the already-budgeted optional request after a proven local discovery-lane `notSent` hold, exact 7/7 discovery exhaustion, and exact unused 1/1 optional snapshot. No lane limit or global 50-request cap increase.
+- PR #1119 exact-head gates all passed: Source CI #51448600244, offline verification #51448600188, first-pass #51448600324, fast feedback #51448600186, CPU profile #51448601069.
+- PR #1121 is the only open runtime PR, diagnostics-only, exact head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b`, based on stale `da5f0888265e606e213a19c8568d8d0cbc653cfb`. Its five exact-head gates passed by 22:06:27Z. Do not merge stale base. Reapply/rebase after #1119 release and rerun all gates.
 
-## Candidate fix — exact scope
-- At source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`, public GET host fallback can consume a second request using the same discovery fetch pool. Route only that internal alternate-host fallback through the already-existing optional fetch pool; no limit increases, no additional request, no D1 schema change. Add bounded per-source retry/fallback/budget diagnostics.
-- Tests: primary discovery read charged once to discovery; alternate-host fallback charged once to optional; optional exhausted means no fallback send; no cross-lane overflow; all seven Profile B source units remain resumable; diagnostics redacted.
-- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / current public-action caps / 50 subrequests / no D1 writes/migrations / no Cron changes / no manual heartbeat or challenge replay / no Worker restart/pause / no paid services / no automatic rollback.
-- First natural post-v358 acceptance remains 22:15 Profile A, check 22:30.
+## Constraints
+£0 / Cloudflare Free / Gemma 4 26B / public-only / existing caps / no production D1 write or migration / no Cron, secret, model or quota change / no manual heartbeat or challenge replay / no Worker restart or pause / no paid services / no automatic rollback.
 
-**Audit interval:** `22:00:48Z–22:01:33Z`; **recorded_at:** exact commit timestamp for this checkpoint update.
+**Event interval:** `22:04:22Z–22:06:36.227210Z`; exact documentation commit timestamp will be recorded in GitHub metadata.
+
+---
 
 ---
 

@@ -1,22 +1,26 @@
-## 23 December 2026, 22:00 UTC — v358 remains live; 21:45 Profile B read-back confirmed
+## 23 December 2026, 22:06 UTC — PR #1119 merged; v359 uploaded, safe-gap wait active
 
-**Live Worker:** v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic; exact source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb`. PR #1112 release #51444143561 remains SUCCESS; no newer runtime candidate or open PR.
+**Production remains v358 at 100%. PR #1119 is merged; its controlled release is IN PROGRESS.**
 
-### Natural 21:45 Profile B — independent evidence
-- Heartbeat `rusty-online-20261223214500000`, Worker v356 (version `0a27e087-3b9d-4a73-8fce-e65a098245a2`), Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`.
-- Cloudflare Workflow instance status `complete`, success `true`; queued `21:45:47.910Z`, started `21:45:48.592Z`, ended `21:46:07.931Z`. This is distinct from Rusty's heartbeat report: `completed-with-holds / FAIL`, protected research incomplete, 6/7 discovery sources, 7/7 discovery requests, optional 0/1, thread reads 0/3.
-- Cloudflare Observability query created `22:01:02.018Z` for exact heartbeat ID returned two info events only: scheduled start and Workflow outcome. Workflow event at `21:46:07.913Z`: 75ms CPU, 19,253ms wall, 21 RPC calls, outcome `ok`. No matching error event was returned.
-- Workflow output confirms notifications, post queue, reply work, public-action selection and readback all deferred. Zero public writes and zero notification/thread-read work. PostHog summary step returned `reported:true`; independent PostHog receipt is NOT VERIFIED.
-- Read-only D1 query of `rusty_research_records` confirms `submolt:memory` record saved at `21:46:07.347Z`, status `available`, 12 posts, reserved lane `research-discovery`, final discovery use 7/7, optional 0/1. No `submolt:builds` record was created because that request was held before send. The source record contains no retry/fallback diagnostic.
-- Therefore the two-request cause remains unproven. Public GET host fallback is a plausible code path, but this heartbeat did not persist evidence that it occurred.
+- PR #1119 merged to `rusty-production-release-20261211` at `2026-12-23T22:04:53Z`, merge/source SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`. It permits only the final Profile B submolt source to use the existing one-request optional lane when the seven-request discovery lane is locally exhausted and the primary request is proven `notSent=true`; it also requires exact budget name/limit/usage and an unused optional reserve. No lane limits or the 50-request ceiling changed.
+- Exact PR-head gates all passed on `d97644b8c35567b1d73500c9d8c1426194ecc898`: Source CI #51448600244, offline verification #51448600188, first-pass writing #51448600324, fast feedback #51448600186 and offline CPU profile #51448601069.
+- PR #1116 closed unmerged at `22:04:22Z`; its full offline suite failed at the durable Workflow test with `request-budget snapshot lane is invalid or incompatible: core-reads`. It is superseded by #1119; no lane reallocation was deployed.
+- Controlled release [#51449039433](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51449039433) started `22:04:55Z`. Offline CPU profile passed by `22:05:31Z`; exact merged-SHA Source CI #51449039436 passed at `22:06:09Z`; first-pass writing #51449039370 passed at `22:05:11Z`.
+- Release steps 1–21 passed, including exact artifact/proof, production configuration dry-runs, no D1 modification, Free reserve checks, unchanged Cron and upload of the exact candidate. Step 22 is waiting for the next safe gap.
+- Candidate Worker v359 version `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` was uploaded at `2026-12-23T22:06:36.227210Z`, **not deployed**. Cloudflare read-back at that checkpoint still showed v358 `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic. Do not call v359 live.
+- Next natural heartbeat: **22:15 Profile A**, expected to run on v358; review at **22:30 UTC**. The release safe-gap window is expected around **22:25 UTC**. Do not force it.
 
-### Next safe fix
-- Current source SHA `da5f0888265e606e213a19c8568d8d0cbc653cfb` has separate discovery and optional request pools. The public GET client's internal switch from `www.moltbook.com` to `moltbook.com` currently uses the same fetch function as the primary request, so a fallback can consume a second discovery slot. The existing outer fallback path is already assigned to the optional pool.
-- Proposed narrow correction: route only the internal alternate-host fallback for Profile B discovery reads through the existing optional fetch pool; retain the seven-request discovery limit, one-request optional limit, three thread-read limit and global 50-request ceiling. Also persist bounded `retryAttempts`, `fallbackHostTried`, and safe budget-lane diagnostics on each source record.
-- Offline tests must prove: primary reads charge discovery; alternate-host fallback charges optional exactly once; exhausted optional lane prevents sending the fallback and never exceeds either lane; all seven source work units remain bounded; no raw error text or credentials are persisted.
-- Do not deploy until exact-SHA source/offline/CPU/first-pass gates pass. First natural post-v358 heartbeat is 22:15 Profile A; review at 22:30. Keep release-forward only; no manual heartbeat, D1 write, challenge replay, public test or Worker restart.
+### Next candidate — PR #1121 diagnostics
+- PR #1121 is the only open runtime PR. Exact head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b`; base `da5f0888265e606e213a19c8568d8d0cbc653cfb`, now behind merged #1119 and not mergeable.
+- Its six-file diagnostics-only patch records bounded retry counts, host-fallback flags, allow-listed request host and per-source budget-unit deltas; successful response metadata is non-enumerable. It adds no requests and changes no retry/fallback policy.
+- All five exact-head gates were SUCCESS by the `22:06:27Z` audit: Source CI, offline verification, first-pass writing, fast feedback and CPU profile.
+- Rebase/reapply only after #1119 release completes, onto the exact new production SHA; then rerun all exact-head gates. Do not merge the stale base or overlap promotions.
 
-**Audit interval:** `2026-12-23T22:00:48Z–22:01:33Z`; individual read completion seconds were not exposed.
+**Hard constraints:** £0 / Cloudflare Free / Gemma 4 26B / public-only; existing limits; no production D1 write/migration, Cron/secret/model/quota change, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause, paid service or automatic rollback.
+
+**Event times:** #1116 closed `22:04:22Z`; #1119 merged `22:04:53Z`; release started `22:04:55Z`; v359 uploaded `22:06:36.227210Z`. Exact documentation record time is in the commit metadata.
+
+---
 
 ---
 

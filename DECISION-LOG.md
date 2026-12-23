@@ -755,3 +755,21 @@ Documented in OPERATOR-HANDBOOK.md Edition 1.8, Section 7. Apply this format to 
 ## 2026-12-23T20:38:59Z — owner decision: second-precision UTC event ledger
 
 The owner requests exact-second timestamps for every build, decision, update, fix/patch, test, merge, deployment and handover. Adopt UTC ISO 8601 timestamps, distinguish event time from record time, preserve exact SHAs/run IDs/Worker versions, and maintain append-only records. Never fabricate precision unavailable from a source. Timeouts and interrupted streams must be recorded as unknown until remote state is read back; never blindly retry. This supports continuity and prevents duplicate work, wrong-SHA tests, overwritten known-good deployments and conflicting releases.
+
+### 2026-12-23T22:04:53Z — final Profile B submolt may use the existing optional reserve after proven local discovery exhaustion
+
+**Decision:** The final submolt descriptor in a persisted Profile B discovery scan may use the existing `research-optional` request only when all of the following are proven before any network send:
+1. Primary error code is `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`.
+2. `notSent === true`.
+3. Budget name is exactly `research-discovery`, limit exactly 7, and used >= 7.
+4. Optional snapshot is exactly `research-optional`, limit 1, used 0, remaining 1.
+5. The source is the final planned Profile B submolt; no earlier submolt, Profile A or search source may use this path.
+
+**Safety boundary:** This consumes an already-reserved optional request; it does not increase any lane limit or the 50 external-subrequest ceiling. It cannot bypass HTTP 403/permission denial, a genuine Cloudflare invocation-ceiling rejection, incomplete budget evidence or an exhausted optional lane. Any failed guard remains held/deferred. No retry, public-action or challenge policy changed.
+
+**Reason:** Preserve the final protected community discovery read when the discovery pool has been consumed by bounded source reads, without reallocating core reads or weakening the request ceiling. The 21:45 memory-source double charge remains causally unproven; this is a guarded fallback for the final source, not a claim about that cause.
+
+**Evidence:** PR #1119, merged `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; exact-head Source CI #51448600244, offline verification #51448600188, first-pass #51448600324, fast feedback #51448600186 and CPU profile #51448601069 all passed.
+
+**Event time:** `2026-12-23T22:04:53Z`.
+

@@ -231,3 +231,27 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Commit `ec25eb21800509ff051698cd83714a590c2471d5` recorded at `21:58:38Z`; four operator files updated, no runtime changes.
 - No open PR after merge verification.
 
+
+### 2026-12-23T22:04:22Z — PR #1116 closed unmerged
+- Superseded by #1119. #1116 reallocated one core-read slot to discovery; exact-head full offline test suite failed at durable Workflow fixture validation: `request-budget snapshot lane is invalid or incompatible: core-reads`. No budget reallocation was merged or deployed.
+
+### 2026-12-23T22:04:53Z — PR #1119 merged; Profile B final-source fallback fix
+- Merge/source SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; base production source `da5f0888265e606e213a19c8568d8d0cbc653cfb`; PR head `d97644b8c35567b1d73500c9d8c1426194ecc898`.
+- Only the final Profile B submolt source can use the existing optional request after exact local proof: discovery budget name `research-discovery`, limit 7, used >=7, `notSent=true`; optional snapshot exactly `research-optional`, limit 1, used 0, remaining 1. Earlier sources, Profile A, searches, HTTP permission denials, genuine Cloudflare invocation ceiling and exhausted optional lane remain held.
+- No request limit reallocation, no increase to 50 subrequests, no D1 schema/write, no Cron or public-action change.
+- Exact PR-head gates all SUCCESS: Source CI #51448600244, offline verification #51448600188, first-pass writing #51448600324, fast feedback #51448600186, CPU profile #51448601069.
+
+### 2026-12-23T22:04:55Z–22:06:36Z — controlled release #51449039433
+- Release started 22:04:55Z on exact merged SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`.
+- Offline CPU profile passed by 22:05:31Z; first-pass writing #51449039370 passed 22:05:11Z; exact merged-SHA Source CI #51449039436 passed 22:06:09Z.
+- Release steps 1–21 passed; step 22 is waiting for the safe gap. v359 `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded at 22:06:36.227210Z but not deployed.
+- Cloudflare read-back still shows v358 `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic. Do not label v359 live.
+- Next natural heartbeat 22:15 Profile A on v358, review 22:30; expected safe promotion window 22:25. No manual intervention.
+
+### 2026-12-23T22:06:27Z — PR #1121 diagnostics candidate reviewed
+- PR #1121 exact head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b`, based on now-superseded `da5f0888265e606e213a19c8568d8d0cbc653cfb`; GitHub reports not mergeable against new release branch.
+- Six files add bounded retry/host diagnostics to successful/failed reads and per-source request-lane deltas. Non-enumerable metadata; no request behaviour/limits changed.
+- Five exact-head gates SUCCESS by 22:06:27Z: Source CI #51448940968, offline verification #51448941054, first-pass #51448940967, fast feedback #51448940983, CPU profile #51448941441.
+- Keep as sole next runtime candidate, but reapply/rebase onto the final #1119 release SHA after current promotion completes; rerun all exact-head gates before merge.
+- No production changes from #1121.
+
