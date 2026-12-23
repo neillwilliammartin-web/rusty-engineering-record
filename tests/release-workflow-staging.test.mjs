@@ -1,6 +1,6 @@
 // This regression suite is part of the shared two-stage release Source CI contract.
 // Keep the source-CI push trigger anchored to this release regression test.
-// Guard Cloudflare's deployed-class requirement, legacy-safe staging and rollback across both versions.
+// Guard Cloudflare's deployed-class requirement, legacy-safe staging and manual emergency recovery.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -250,8 +250,8 @@ test('manual emergency rollback is a separate owner-confirmed workflow with an e
 
 test('post-activation CPU evidence must come from a Workflow instance created after exact promotion time', () => {
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
-  const rollback = releaseWorkflow.length;
-  const block = releaseWorkflow.slice(postActivation, rollback);
+  const releaseEnd = releaseWorkflow.length;
+  const block = releaseWorkflow.slice(postActivation, releaseEnd);
 
   assert.match(block, /PROMOTED_AT/);
   assert.match(block, /promotion_epoch_ms=/);
@@ -280,8 +280,8 @@ test('post-activation CPU evidence must come from a Workflow instance created af
 test('the release waits for the natural Workflow instance and checks the post-activation Free CPU thresholds', () => {
   const verified = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
-  const rollback = releaseWorkflow.length;
-  const block = releaseWorkflow.slice(postActivation, rollback);
+  const releaseEnd = releaseWorkflow.length;
+  const block = releaseWorkflow.slice(postActivation, releaseEnd);
 
   assert.ok(verified < postActivation);
   assert.ok(postActivation < releaseWorkflow.length);
@@ -358,7 +358,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
-  const rollback = releaseWorkflow.length;
+  const releaseEnd = releaseWorkflow.length;
 
   const preflightBlock = releaseWorkflow.slice(preflight, uploadStage);
   const verifyResourceBlock = releaseWorkflow.slice(verifyResource, uploadFinal);
@@ -377,9 +377,9 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
-  const rollback = releaseWorkflow.length;
+  const releaseEnd = releaseWorkflow.length;
   const reserveBlock = releaseWorkflow.slice(reserve, authorised);
-  const postActivationBlock = releaseWorkflow.slice(postActivation, rollback);
+  const postActivationBlock = releaseWorkflow.slice(postActivation, releaseEnd);
 
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ""'));
   assert.ok(postActivationBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}'));
