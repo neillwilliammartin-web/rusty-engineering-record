@@ -1257,4 +1257,12 @@ test('Profile B protected submolt reads can use the unused optional request lane
   assert.equal(result.status, 'available');
   assert.equal(result.diagnostic.requestLane, 'research-optional');
   assert.equal(result.posts[0].submolt_name, 'builds');
+  await assert.rejects(() => sources.readDiscussionDiscoverySourceWorkUnit({
+    source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
+    limit: 12,
+    workProfile: 'a',
+    useOptionalLane: true
+  }), /only available for Profile B/u);
+  assert.equal(discoveryReads, 0, 'Profile A must not borrow the Profile B optional reserve');
+  assert.equal(optionalReads, 1);
 });

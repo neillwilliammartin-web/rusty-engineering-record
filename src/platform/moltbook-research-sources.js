@@ -403,7 +403,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
       if (typeof useOptionalLane !== 'boolean') throw new TypeError('useOptionalLane must be boolean');
       const profileB = workProfile === 'b';
       if (useOptionalLane && (!profileB || source.type !== 'submolt' ||
-          fallbackClient === client || typeof fallbackClient.getPublicPosts !== 'function')) {
+          fallbackClient === client || typeof fallbackClient.getPublicPosts !== 'function' ||
+          typeof fallbackClient.getBudgetSnapshot !== 'function')) {
         throw new TypeError('the optional request lane is only available for Profile B public submolt reads');
       }
       const requestLane = useOptionalLane ? 'research-optional' : 'research-discovery';
