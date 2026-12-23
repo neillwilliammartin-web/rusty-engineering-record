@@ -444,3 +444,33 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ""'));
   assert.ok(postActivationBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}'));
 });
+
+
+test('final live Workflow binding verification contains valid jq and checks the exact registered resource', () => {
+  const start = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const end = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const block = releaseWorkflow.slice(start, end);
+  const match = block.match(/jq -e '([\\s\\S]*?)' <<< "\\$workflows"/);
+  assert.ok(match, 'final Workflow inventory jq expression must be present');
+
+  const fixture = {
+    success: true,
+    result_info: { count: 1, total_count: 1 },
+    result: [{
+      name: 'rusty-research-workflow',
+      script_name: 'rusty-moltbook-live',
+      class_name: 'RustyResearchWorkflow',
+      script_deleted: false,
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, unknown: 0,
+        waitingForPause: 0, rollingBack: 0
+      }
+    }]
+  };
+  const parsed = spawnSync('jq', ['-e', match[1]], {
+    input: JSON.stringify(fixture),
+    encoding: 'utf8'
+  });
+  assert.equal(parsed.error, undefined, `Could not start jq: ${parsed.error?.message}`);
+  assert.equal(parsed.status, 0, `final Workflow inventory jq must parse and accept the exact safe fixture:\\n${parsed.stderr}`);
+});
