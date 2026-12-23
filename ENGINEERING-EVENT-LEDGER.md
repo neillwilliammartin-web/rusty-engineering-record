@@ -108,3 +108,27 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Duplicate PRs #1099 and #1100 were closed unmerged. No competing candidate remains.
 - Controlled production release run 51437413495 started `2026-12-23T21:02:44Z` on exact merge SHA `8a843fed5f341a8e15a676c527802da776b2ef82`; still in progress at record time. Deployment is not claimed until Cloudflare independently confirms it.
 - Record written at `2026-12-23T21:03:04Z`.
+
+
+### 2026-12-23T21:04:27Z — PR #1098 controlled production release confirmed
+- PR #1098 exact release SHA `8a843fed5f341a8e15a676c527802da776b2ef82`, merged `21:02:41Z`; PR head `75ded8055c6de9bc4aa7a85f6cc1186998673d10`.
+- Exact PR-head gates passed: Source CI #51437177813, verification regression #51437177943, first-pass writing #51437178106, fast feedback #51437177808, offline CPU profile #51437177930.
+- Merged-SHA Source CI #51437413609 SUCCESS `21:03:42Z`; first-pass writing #51437413467 SUCCESS; controlled release #51437413495 SUCCESS `21:04:27Z`, all 33 deployment steps passed.
+- Cloudflare deployment `476ae41e-0762-428f-92d4-7845417cb386`, created `21:04:20.538447Z`; Worker v354 / version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, 100% traffic. Exact SHA named in deployment annotation.
+- Staging v353 deployment `f95759e3-a871-416e-a727-8a2edf5c8182` preceded v354. Workflow binding and named handlers confirmed; existing D1 and AI bindings remain; no secret values read.
+- Cron unchanged `15,45 * * * *`; no migration or production D1 mutation.
+- Duplicate PR #1100 closed unmerged as superseded; no open PR remains. No production change from duplicate branch.
+- Deployment confirmed; operational acceptance pending first genuine v354 heartbeat at 21:15 UTC, review 21:30 UTC.
+- Record written `2026-12-23T21:04:27Z`.
+
+### 2026-12-23T21:04:20Z — PR #1098 deployed as Worker v354
+- PR #1098 merged to `rusty-production-release-20261211` at `2026-12-23T21:02:41Z`; exact merge/source SHA `8a843fed5f341a8e15a676c527802da776b2ef82`; PR head `75ded8055c6de9bc4aa7a85f6cc1186998673d10`.
+- Exact PR-head gates all SUCCESS: Source CI #51437177813, offline verification regression #51437177943, first-pass writing #51437178106, fast feedback #51437177808, offline CPU profile #51437177930. Exact merged-SHA Source CI #51437413609 and first-pass writing #51437413467 also SUCCESS.
+- Controlled release run [#51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed SUCCESS at `2026-12-23T21:04:27Z`; all controlled release checks passed.
+- Cloudflare independent read-back: deployment `476ae41e-0762-428f-92d4-7845417cb386` created `2026-12-23T21:04:20.538447Z`, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa` (v354) at 100% traffic. Exact bundle hash, Workflow binding/resource and live bindings verified; Cron remains `15,45 * * * *`.
+- Staging v353 preceded Workflow-enabled v354 promotion in the approved safe gap. No production D1 migration/write, secret read, Cron change or paid service.
+- Diagnostic patch stores only bounded required decimal places, submitted decimal-place count and match flag; raw numeric feedback remains redacted and answer itself is not persisted. No solver/formatter/retry/public-action behaviour changed.
+- Duplicate PR #1100 was closed unmerged; its failing run is not the result for the canonical merged PR #1098.
+- Operational acceptance remains PENDING until the natural 21:15 Profile A heartbeat is assessed at 21:30 UTC.
+- `event_at`: `2026-12-23T21:04:20.538447Z`; `recorded_at`: `2026-12-23T21:05:04Z`.
+

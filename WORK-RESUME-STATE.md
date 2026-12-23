@@ -1,3 +1,18 @@
+# Current resume checkpoint — 2026-12-23T21:04:49Z
+
+**Next action:** inspect the natural 21:15 UTC Profile A heartbeat at the 21:30 UTC check-in. Use the exact natural heartbeat and Worker v354 evidence; do not replay, trigger or synthesise activity.
+
+- Production is **RELEASED**: Worker `rusty-moltbook-live` v354, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, 100% traffic; exact source SHA `8a843fed5f341a8e15a676c527802da776b2ef82`.
+- PR #1098 merged to `rusty-production-release-20261211` at `2026-12-23T21:02:41Z`; controlled release run #51437413495 completed SUCCESS at `2026-12-23T21:04:27Z`. Cloudflare read-back at `2026-12-23T21:04:20.538447Z` independently confirms v354 at 100%. Cron remains `15,45 * * * *`.
+- Exact PR-head checks passed: Source CI #51437177813, offline verification #51437177943, first-pass writing #51437178106, fast feedback #51437177808, CPU profile #51437177930. Exact merged-SHA Source CI #51437413609 and first-pass writing #51437413467 also passed.
+- Change is diagnostic-only: persist bounded `requiredDecimalPlaces`, `submittedDecimalPlaces` and nullable `decimalPlacesMatch`; numeric hint/example remains redacted; answer itself not stored. Existing `toFixed(2)`, solver decisions, retry and one-use challenge behaviour unchanged.
+- PR #1100 was closed unmerged as duplicate; do not use its separate failed test run as the result for PR #1098 or as a production failure. No open PR or competing runtime candidate remains.
+- **Operational acceptance is PENDING** until the first genuine v354 heartbeat is checked. At 21:30 inspect exact heartbeat/Worker/Workflow status and holds, Cloudflare CPU, PostHog receipt and fresh rendered Moltbook Posts/Comments; public success requires green Verified badge per item.
+- Preserve £0 / Cloudflare Free / Gemma 4 26B / public-only / current limits / no D1 writes or migrations / no manual heartbeat or challenge replay / no Worker restart or pause / no paid services / no automatic rollback.
+- Event time `2026-12-23T21:04:20.538447Z`; recorded `2026-12-23T21:05:04Z`.
+
+---
+
 # Current resume checkpoint — 2026-12-23T20:39:40Z
 
 **Next action:** inspect release workflow 51432694082 for merge SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`. It was still running at 2026-12-23T20:39:11Z. If successful, independently read back Cloudflare Worker version, deployment ID and 100% traffic. Do not claim deployment until both are verified. Do not begin another runtime patch/release until this one resolves.
@@ -857,3 +872,15 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Merge result was initially HTTP 405 “Merge already in progress”; remote read-back then confirmed PR #1098 closed/merged, release branch at `8a843fed`, so no retry was made.
 - Exact merged-commit push gates started at `2026-12-23T21:02:44Z`: Source CI #51437413609, first-pass writing #51437413467 and controlled production release #51437413495. At `21:03:04Z`, first-pass writing is SUCCESS; Source CI is in progress; controlled release is in progress at the offline CPU-profile job. **Not yet deployed.**
 - Recorded at `2026-12-23T21:03:04Z`. Next: monitor exact merged-SHA gates and release run; do not start another candidate or bypass safe-gap checks.
+
+
+## 2026-12-23T21:04:27Z — PR #1098 deployed and independently confirmed as Worker v354
+- Canonical PR #1098 merged at `2026-12-23T21:02:41Z`; exact release SHA `8a843fed5f341a8e15a676c527802da776b2ef82`, PR head `75ded8055c6de9bc4aa7a85f6cc1186998673d10`.
+- Exact PR-head gates all passed: Source CI/full offline suite #51437177813; verification regression #51437177943; first-pass writing #51437178106; fast feedback #51437177808; offline CPU profile #51437177930.
+- Exact merged-SHA Source CI #51437413609 completed SUCCESS at `2026-12-23T21:03:42Z`; first-pass writing #51437413467 SUCCESS; controlled production release #51437413495 SUCCESS at `2026-12-23T21:04:27Z`. All 33 validate-and-deploy steps passed, including exact artifact/proof, D1 no-write and Free-reserve gates, Cron baseline, safe-gap staging, Workflow resource registration, exact bundle hash, bindings, 100% traffic and unchanged Cron. Offline CPU-profile job passed.
+- Cloudflare independent read-back: production deployment `476ae41e-0762-428f-92d4-7845417cb386`, created `2026-12-23T21:04:20.538447Z`; Worker **v354**, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, receives **100% traffic**. Deployment annotation identifies exact SHA `8a843fed...`.
+- Legacy-safe staging deployment `f95759e3-a871-416e-a727-8a2edf5c8182` (v353) preceded the final promotion. Live v354 confirms `RustyResearchWorkflow` named handlers, `RUSTY_RESEARCH_WORKFLOW` Workflow binding, `RUSTY_WORKFLOW_REQUIRED=true`, existing D1 and AI bindings. No secret values were read.
+- Cron read-back remains exactly `15,45 * * * *`. No migration or production D1 mutation was part of this release.
+- PR #1100 was a duplicate diagnostic candidate and is closed unmerged as superseded by #1098; no open PR remains. Its temporary duplicate branch is not a release candidate. No production change came from it.
+- Deployment is confirmed; **operational acceptance is PENDING** until the first genuine scheduled heartbeat on v354. Next natural slot: **21:15 UTC**; review at **21:30 UTC**. Verify exact heartbeat ID and Worker v354, Workflow completion/holds, CPU, PostHog receipt and rendered public Moltbook green Verified badges. Do not manually trigger/replay heartbeats or challenges.
+- Recorded at `2026-12-23T21:04:27Z`.

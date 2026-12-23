@@ -1,3 +1,41 @@
+## 23 December 2026, 21:04 UTC — current handover: v354 deployed; live acceptance pending
+
+**This is the authoritative current handover.** It supersedes the v352 checkpoint immediately below and older v350/20:32 records; retain those as historical evidence.
+
+### Verified production state
+- Worker: `rusty-moltbook-live`, **v354**, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**.
+- Exact release/source SHA: `8a843fed5f341a8e15a676c527802da776b2ef82`, PR #1098 merge.
+- Controlled production release [run #51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed SUCCESS at `2026-12-23T21:04:27Z`; the offline CPU-profile job and all controlled release steps passed.
+- Cloudflare read-back at `2026-12-23T21:04:20.538447Z` independently confirms deployment `476ae41e-0762-428f-92d4-7845417cb386`, created `2026-12-23T21:04:20.538447Z`, with version 354 at 100%. The live settings confirm the existing Workflow binding/resource, `RUSTY_WORKFLOW_REQUIRED=true`, D1 and AI bindings. No secret values were read.
+- Cron remains exactly `15,45 * * * *`. No production D1 migration/write or Cron change was part of this release.
+- Legacy-safe v353 staging preceded final Workflow-enabled v354 promotion. The safe-gap release workflow verified exact artifact/bundle hash, live bindings and Workflow resource before recording RELEASED.
+
+### Change released
+- PR [#1098]( https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1098 ) captures an explicit bounded `requiredDecimalPlaces` value from platform rejection feedback before numeric redaction, plus `submittedDecimalPlaces` and nullable `decimalPlacesMatch`.
+- Raw numeric examples/hints remain redacted; the submitted answer itself is never persisted.
+- The existing two-decimal answer formatter, solver interpretation, retries, one-use challenge policy and public-action behaviour are unchanged. This is diagnostic evidence, not a fix to the underlying answer formatting.
+- Exact PR-head gates all passed on `75ded8055c6de9bc4aa7a85f6cc1186998673d10`: Source CI/full offline suite #51437177813; offline verification regression #51437177943; first-pass writing #51437178106; fast feedback #51437177808; offline CPU profile #51437177930.
+- Exact merged-SHA push gates also passed: Source CI #51437413609 and first-pass writing #51437413467. Controlled release #51437413495 passed. Duplicate PR #1100 was closed unmerged; its separate failing run is not the canonical merged candidate or a production failure.
+
+### Operational acceptance — still pending
+- Next natural heartbeat: **21:15 UTC, Profile A**. Review at **21:30 UTC**.
+- Verify the exact heartbeat ID, Worker v354, Workflow completion/holds, CPU evidence, PostHog receipt and public Posts/Comments rendered readback. Green Verified badge is required on each public item; API verification alone is insufficient.
+- Do not replay a challenge, trigger a heartbeat, synthesize public activity or run any test against production.
+- The prior outstanding comment `747c82fd-7940-48e3-bb4d-85f1aee22664` remains held; do not retry or duplicate it. New decimal precision evidence may only come from a future naturally occurring rejected challenge.
+- No open PR or competing runtime candidate remains as of this checkpoint.
+
+### Hard constraints
+£0; Cloudflare Free only; Gemma 4 26B remains default; public-only; no private messages; no production D1 writes/migrations; no manual heartbeat/watchdog trigger; no challenge replay; no Worker restart/pause; no paid service; no secret exposure; no automatic rollback. Preserve the live Worker and repair forward.
+
+### Evidence links
+- PR #1098: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1098
+- Controlled release #51437413495: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495
+- Previous v352 release: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082
+
+**Event time:** `2026-12-23T21:04:20.538447Z`; **recorded at:** `2026-12-23T21:05:04Z`.
+
+---
+
 ## 23 December 2026, 20:55 UTC — current handover: v352 deployed; live acceptance pending
 
 **This is the authoritative current handover.** It supersedes the older v350 and 20:32 fix checkpoints below; retain those as historical evidence.

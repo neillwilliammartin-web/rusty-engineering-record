@@ -1,14 +1,17 @@
 # Rusty Engineering Record
 
-## Current production checkpoint — 23 December 2026, 20:55 UTC
+## Current production checkpoint — 23 December 2026, 21:04 UTC
 
-- **Production release:** PR #1095 merged as `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`; controlled release [#51432694082](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51432694082) completed successfully at 20:55:32 UTC.
-- **Live Worker:** `rusty-moltbook-live`, version **352** (`36067d76-fe89-42a6-880c-f92067dddf66`), deployment `d5e81d37-8e7b-4c11-bb17-74179a34344e`, **100% traffic**, independently confirmed by Cloudflare.
-- **Cron:** `15,45 * * * *` UTC, read back unchanged. Workflow handler/binding and `RUSTY_WORKFLOW_REQUIRED=true` confirmed; existing D1 and AI bindings remain present.
+- **Production release:** PR [#1098]( https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1098 ) merged to `rusty-production-release-20261211` as `8a843fed5f341a8e15a676c527802da776b2ef82`; controlled release [#51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed successfully at `2026-12-23T21:04:27Z`.
+- **Live Worker:** `rusty-moltbook-live`, version **354** (`f7bcd878-80a0-4eb2-b9bc-10b151d094fa`), deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**, independently confirmed by Cloudflare at `2026-12-23T21:04:20.538447Z`.
+- **Cron:** `15,45 * * * *` UTC, read back unchanged. Existing Workflow binding/resource and D1/AI bindings are present; no secret values were read.
+- **Diagnostic improvement:** explicit decimal-place requirements are preserved as bounded metadata alongside submitted precision/match; raw numeric hints remain redacted and the answer itself is not persisted. No solver, formatter, retry or public-action behaviour changed.
 - **Operational validation:** **PENDING**, not PASS. First natural post-release slot is 21:15 Profile A; review at 21:30 UTC. Require exact Worker/Workflow evidence, CPU data and rendered public Moltbook readback with the green Verified badge on each item.
 - **Current handover:** [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md). Its top addendum is authoritative; older dated sections are historical.
 - **Current status:** [CURRENT-STATUS.md](CURRENT-STATUS.md). Its top snapshot is authoritative; older dated sections are historical.
 - **Safety:** £0 / Cloudflare Free / Gemma 4 26B; public-only. No production D1 migration/write, synthetic heartbeat, challenge replay, public test action, Worker restart/pause, paid service or secret exposure.
+
+---
 
 ---
 
@@ -36,7 +39,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 ## Branch roles — important
 
 - `main` is the default branch for operator documentation, current handovers and coordination records.
-- `rusty-production-release-20261211` is the production source/release branch. Its current branch head `861273acaff8c59c12b824f63108f68b6412a259` is documentation-only PR #1075; deployed runtime source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`. Cloudflare Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` is at 100% traffic. `main` is the canonical operator-documentation branch; the v350 handover and final operator-record consolidation is merged as PR #1089, `57781dc1c7bd465a2724c823c66e958651c66438`; use the live `main` ref for the current head. The branches remain intentionally diverged and must not be synced as housekeeping.
+- `rusty-production-release-20261211` is the production source/release branch. Its current head and deployed runtime source are both PR #1098 merge `8a843fed5f341a8e15a676c527802da776b2ef82`, now Worker v354 at 100% traffic. `main` remains the canonical operator-documentation branch; the two branches remain intentionally diverged and must not be merged, rebased, cherry-picked or reset as housekeeping.
 - GitHub confirms these branches are **diverged** and not interchangeable. Do not merge, rebase, cherry-pick or reset them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
 - **Historical branch inventory snapshot (not refreshed in this tidy-up):** an earlier audit recorded 1,005 branch names, 971 unique head commits and 20 duplicate-head groups covering 54 refs. These counts and associated PR/protection observations are not current inventory or protection proof. Do not delete branches based on this snapshot, age or naming; any future cleanup requires a fresh complete reachability, PR, tag, artifact and rollback-value audit.
 - GitHub branch metadata reports `protected: false` for both branches; the repository rulesets endpoint returned an empty list, while classic branch-protection detail access returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. Do not change protection settings until an authorized review confirms a safe policy and workflow compatibility.

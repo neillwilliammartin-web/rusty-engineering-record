@@ -1,3 +1,16 @@
+## 23 December 2026, 21:04 UTC — completed: PR #1098 released as Worker v354
+
+- **PR #1098** merged to `rusty-production-release-20261211` as exact release SHA `8a843fed5f341a8e15a676c527802da776b2ef82`.
+- Controlled production release [#51437413495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51437413495) completed SUCCESS at `2026-12-23T21:04:27Z`; all controlled release checks passed, including exact artifact/bundle hash, Workflow resource/bindings, 100% traffic and unchanged Cron. Offline CPU-profile job passed.
+- Cloudflare independently confirms Worker `rusty-moltbook-live` **v354**, version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`, deployment `476ae41e-0762-428f-92d4-7845417cb386`, **100% traffic**, created `2026-12-23T21:04:20.538447Z`.
+- Cron remains `15,45 * * * *`; no D1 migration/write, secret, model, quota, public-action-limit or Cron change.
+- The patch safely captures bounded required decimal precision, submitted precision and nullable match status from a rejected verification response. Numeric hints remain redacted; the submitted answer is not persisted. It does not change the answer formatter, solver decisions, retry policy or one-use challenge handling.
+- Exact PR-head gates passed: Source CI #51437177813; offline verification #51437177943; first-pass writing #51437178106; fast feedback #51437177808; offline CPU profile #51437177930. Exact merged-SHA Source CI #51437413609 and first-pass writing #51437413467 also passed.
+- **Operational acceptance: PENDING** until natural 21:15 Profile A heartbeat is reviewed at 21:30 UTC. A deployment success is not proof of live diagnostic operation.
+- Record written at `2026-12-23T21:05:04Z`.
+
+---
+
 ## 23 December 2026, 20:55 UTC — completed: PR #1095 released as Worker v352
 
 - **PR #1095** merged to `rusty-production-release-20261211` as exact release SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
