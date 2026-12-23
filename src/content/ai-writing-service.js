@@ -430,7 +430,7 @@ function buildRecentCommentStyleGuard(history) {
   if (count(/\bbecause\b/iu) >= 3) avoidFrames.push('because-led explanation');
   if (count(/\bwhich\s+means\b/iu) >= 2) avoidFrames.push('which-means ending');
   if (count(/\bmeans\b/iu) >= 3) avoidFrames.push('means-led explanation');
-  if (count(/\b(?:no|yes|yeah|yep|aye|fair|exactly|agreed|i agree)\b/iu) >= 4) {
+  if (count(/^(?:no|yes|yeah|yep|aye|fair|exactly|agreed|i agree)\b/iu) >= 4) {
     avoidFrames.push('stance-first-cycle');
   }
   if (count(/\b(?:the text|the post|the source|the point)\s+(?:says|shows|means)\b/iu) >= 2) {
