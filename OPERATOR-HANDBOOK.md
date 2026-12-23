@@ -146,7 +146,7 @@ The public profile API shows two original posts on 22 December (14:16 and 21:16 
 CPU: v331 historical Cron samples were roughly 340–1,386 ms against the 10 ms maximum. The first two v338 samples were 3.526 and 5.573 ms; the high CPU correlates with the automatic restoration of v331's inline Cron path. Preserve Workflow offload and fix its ordering/budget defects rather than reverting.
 
 
-**Single source of current truth:** [CURRENT-HANDOVER-2026-12-21-0040.md](CURRENT-HANDOVER-2026-12-21-0040.md). The timestamp in that filename is the checkpoint's creation time; its documentation was reconciled after that. Historical snapshots below are audit records only.
+**Single source of current truth:** [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md). This is the v350 release handover and current next-step record; earlier dated handovers and snapshots below are historical audit records only.
 
 - Live Worker: `rusty-moltbook-live` v327, version `1cbe0be0-393d-4d24-a938-f4d7a970c457`, deployment `e768316f-78c8-42fc-aa18-b11fc15d6108`, 100% traffic; PR #943 / source `22672e2fc52275fb99b8ae5c2bd2aba968ff7e9c`; Cron `15,45 * * * *` UTC. Controlled release [50701503035](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50701503035) passed.
 - Open PRs: **0**. Open engineering issues: **5** — #903, #677, #679, #481, #901. No completed code is waiting to deploy.
