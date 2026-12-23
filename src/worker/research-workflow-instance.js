@@ -264,6 +264,10 @@ async function runResearchWorkflowWork({
     now: payload.scheduledAt,
     homeActivityRows: [],
     currentPagePostIds: notificationOutcome.pagePostIds ?? [],
+    // Profile B protects seven discovery reads and three fresh-thread reads.
+    // Keep its notification comment scan to a short resumable slice so it
+    // cannot consume the Workflow step budget before protected discovery runs.
+    maxSteps: payload.workProfile === 'b' ? 8 : 12,
     runtimeFactory
   });
 
