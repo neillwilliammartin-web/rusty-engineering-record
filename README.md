@@ -2,7 +2,7 @@
 
 ## Current production status — 23 December 2026, 19:25 UTC
 
-Worker v350 is **RELEASED** at 100% traffic; operational validation is **PENDING**. Version 010cd77c-3d33-4619-8328-3c1d4c5d86e2; deployment 5a9a6c98-531f-456d-b713-e64fe9791436; source a3c13bf03a76791111e773cc609184d0d8923138. Cron 15,45 * * * * UTC unchanged. Next natural heartbeat: 19:45 Profile B, review at 20:00. PR #1073 merged; no open PRs. One candidate only; deploy when ready after exact pre-deployment gates; no post-release observer job or heartbeat/CPU release wait.
+Worker v350 is **RELEASED** at 100% traffic; operational validation is **PENDING**. Version 010cd77c-3d33-4619-8328-3c1d4c5d86e2; deployment 5a9a6c98-531f-456d-b713-e64fe9791436; source a3c13bf03a76791111e773cc609184d0d8923138. Cron 15,45 * * * * UTC unchanged. Next natural heartbeat: 19:45 Profile B, review at 20:00. PR #1073 merged; no open runtime/code candidate. This is a documentation-only paperwork update; one runtime candidate only. Deploy safe fixes after exact pre-deployment gates; no post-release observer job or heartbeat/CPU release wait.
 
 **Current handover:** [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md). **Notion Control Board:** https://app.notion.com/43581affb0fd81cabaffd6faf5ac576f
 
@@ -43,9 +43,9 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 ## Branch roles — important
 
 - `main` is the default branch for operator documentation, current handovers and coordination records.
-- `rusty-production-release-20261211` is the production release branch; its current head is the deployed source commit `24733ef6327bb484f524cef3657536bc21de09ee`. Cloudflare Worker v346 / version `cacd986a-88f7-4dae-8e05-616666e565b9` is at 100% traffic. Operational validation is pending in release run #51396229073; PR #1071 is the sole open code candidate and PR #1072 is this documentation-only reconciliation.
+- `rusty-production-release-20261211` is the production source/release branch; its current deployed source is `a3c13bf03a76791111e773cc609184d0d8923138` (PR #1073). Cloudflare Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` is at 100% traffic; operational validation remains separate and pending. `main` is the canonical operator-documentation branch; PR #1074 reconciled the core release paperwork. There is no open runtime/code candidate; this PR is documentation-only.
 - GitHub confirms these branches are **diverged** and not interchangeable. Do not merge, rebase, cherry-pick or reset them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
-- **Branch inventory:** exactly 1,005 names; 971 unique head commits; 20 duplicate-head groups covering 54 refs. No branches were deleted. PR association search covers all 54 refs (46 with associations, eight no-result/unverified; 50 PR records: 12 merged, 38 closed unmerged). Unique-commit reachability, tags/artifacts and rollback-value review remains outstanding.
+- **Historical branch inventory snapshot (not refreshed in this tidy-up):** an earlier audit recorded 1,005 branch names, 971 unique head commits and 20 duplicate-head groups covering 54 refs. These counts and associated PR/protection observations are not current inventory or protection proof. Do not delete branches based on this snapshot, age or naming; any future cleanup requires a fresh complete reachability, PR, tag, artifact and rollback-value audit.
 - GitHub branch metadata reports `protected: false` for both branches; the repository rulesets endpoint returned an empty list, while classic branch-protection detail access returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. Do not change protection settings until an authorized review confirms a safe policy and workflow compatibility.
 - Documentation tidy commits on `main` do not change production.
 
@@ -61,7 +61,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md) — **single current handover** for v346, deployment evidence, current findings and next safe checkpoint.
+1. [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md) — **single current handover** for the v350 production release, exact deployment evidence, separate operational-validation status and next safe checkpoint.
 2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current checkpoint at the top, followed by the chronological production audit.
 3. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological resume history, with the current checkpoint first.
 4. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — completed releases and evidence, newest entry first.
