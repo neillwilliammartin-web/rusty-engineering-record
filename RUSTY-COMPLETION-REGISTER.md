@@ -1,4 +1,20 @@
 ## 21 December 2026 02:35 UTC — v328 controlled release and post-deploy watch
+## Active candidate checkpoint — 2026-12-23 06:44:52 UTC
+
+**Status: INVESTIGATING / CANDIDATE IN PROGRESS / NOT DEPLOYED.**
+
+- Candidate branch: `candidate/consolidated-post-reliability-comment-variety-no-auto-rollback-20261223`.
+- Last known head: `a15c836fa1b8ff4852211700df370ec54e20e171`; re-check before continuing.
+- Fixes staged: prioritised-retry Workflow phase normalisation; bounded Profile B notification page/queue budgets; comment opening/phrase/community diversity; Gemma 4 26B 512-token post recovery version; automatic rollback removed and manual emergency rollback isolated in a separate workflow.
+- Regression tests staged for the acknowledgement failure, bounded Profile B cursor resumption, notification request reserve, comment variation and manual-only rollback.
+- CI has **not yet been verified**. No PR merge, deployment or release acceptance is claimed.
+- Production remains v331 at 100% traffic after automatic rollback at 06:16:42 UTC. Do not redeploy/rollback/restart manually.
+- Exact v338 failure: `rusty-online-20261223061500000`, `notification reply acknowledgement must follow completed post processing`.
+- Exact Profile B starvation: `rusty-online-20261223054500000`, 0/7 discovery, 0/3 fresh reads, 10/10 notification requests.
+- CPU: v331 340–1,386 ms; v338 3.526 and 5.573 ms. Preserve Workflow offload.
+- Public profile audit: 50 comments across 32 communities; repetitive openings/phrases confirmed. Public profile shows 2/5 original posts on 22 Dec, not 1/5; internal D1 draft failure reasons not read.
+- Next: main policy/workflow sync PR → merge after checks → candidate PR to production-release branch → exact-SHA Source CI and all gates → deploy only after pass → natural heartbeat readback.
+
 
 - **Release:** PR [#944](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/944) merged at 02:32:44 UTC as `46f72e497440f6dfcfb92d86ea6043355e20ffb6`. The controlled production release workflow [#50715005913](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005913) completed successfully. Exact merge-SHA Source CI [#50715005914](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/50715005914) passed.
 - **Independent Cloudflare readback:** `rusty-moltbook-live` is **v328**, version `419884e1-f77c-4e30-9ad9-29979dbb2ce0`, deployment `568fc847-c2e5-43f8-aa62-9d74856d5845`, 100% traffic, created 02:33:52 UTC. Script ETag `fff12018922097daa6caa02842bcc2b3334f4d56a09d6cf294b9e9533c35a28e`; independently verified Worker bundle SHA-256 `97b095b163d1fabe4a58b96dcf411d18f97c9cc1a7cba11e281b3458253318eb`. Cron remains `15,45 * * * *`. Version readback confirms the existing AI/D1/Moltbook/PostHog bindings, `RUSTY_LIVE_TEST_MODE=false`, and public actions enabled.
