@@ -142,7 +142,7 @@ test('selects and completes one due conversation as a durable bounded unit', asy
     nextCheckAt: '2026-12-21T20:30:00.000Z'
   };
   const repository = {
-    async listDueJoinedConversations() { return [conversation]; },
+    async listDueJoinedConversations() { conversationLoads += 1; return [conversation]; },
     async listResearchRecords() { return []; },
     async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
   };
@@ -296,6 +296,7 @@ test('Profile B discovery wins over due conversations and defers candidate/histo
   };
   const candidateSelectionCalls = [];
   let historyLoads = 0;
+  let conversationLoads = 0;
   let observedUnit;
   const repository = {
     async listDueJoinedConversations() { return [conversation]; },
@@ -336,6 +337,7 @@ test('Profile B discovery wins over due conversations and defers candidate/histo
     kind: 'discussion-source',
     recordId: 'rusty-online-20261221204500000:posts:new'
   });
+  assert.equal(conversationLoads, 0, 'protected discovery must not spend a due-conversation D1 read');
   assert.equal(candidateSelectionCalls.length, 0, 'protected discovery must not spend a D1 candidate read');
   assert.equal(historyLoads, 0, 'public community history is loaded immediately before candidate selection, not before discovery');
   assert.equal(outcome.status, 'completed');

@@ -33,37 +33,6 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     }
   }
 
-  let conversations = [];
-  if (envelope.workProfile !== 'a') {
-    if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
-      const conversation = await repository.getNextJoinedConversationWorkUnit({
-        now,
-        maxFollowUps: 3,
-        completedWorkUnitKeys: envelope.completedWorkUnitKeys
-      });
-      if (conversation) conversations = [conversation];
-    } else if (typeof repository.listDueJoinedConversations === 'function') {
-      conversations = await repository.listDueJoinedConversations({
-        now,
-        limit: 100,
-        maxFollowUps: 3
-      });
-    } else {
-      conversations = await repository.listResearchRecords({
-        kind: 'joined-conversation',
-        limit: 2000
-      });
-    }
-  }
-
-  const conversation = selectNextResearchWorkUnit({
-    now,
-    heartbeatId: envelope.heartbeatId,
-    workProfile: envelope.workProfile,
-    conversations,
-    candidates: [],
-    completedWorkUnitKeys: envelope.completedWorkUnitKeys
-  });
   let recentCommunityHistory = [];
   let candidates = [];
 
@@ -92,6 +61,38 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
   }
   const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
     nextDiscussionScanAt <= Date.parse(now);
+  // Profile B's protected discovery scan must not be delayed by even a due
+  // conversation lookup. Defer that D1 read until the next selection cycle.
+  let conversations = [];
+  if (envelope.workProfile !== 'a' && !(envelope.workProfile === 'b' && discoveryDue)) {
+    if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
+      const conversation = await repository.getNextJoinedConversationWorkUnit({
+        now,
+        maxFollowUps: 3,
+        completedWorkUnitKeys: envelope.completedWorkUnitKeys
+      });
+      if (conversation) conversations = [conversation];
+    } else if (typeof repository.listDueJoinedConversations === 'function') {
+      conversations = await repository.listDueJoinedConversations({
+        now,
+        limit: 100,
+        maxFollowUps: 3
+      });
+    } else {
+      conversations = await repository.listResearchRecords({
+        kind: 'joined-conversation',
+        limit: 2000
+      });
+    }
+  }
+  const conversation = selectNextResearchWorkUnit({
+    now,
+    heartbeatId: envelope.heartbeatId,
+    workProfile: envelope.workProfile,
+    conversations,
+    candidates: [],
+    completedWorkUnitKeys: envelope.completedWorkUnitKeys
+  });
   let discoveryScanId = envelope.heartbeatId;
   let discoverySources = [];
   if (discoveryDue) {
