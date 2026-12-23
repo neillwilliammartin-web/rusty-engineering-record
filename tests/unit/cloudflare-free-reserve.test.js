@@ -103,6 +103,17 @@ function workflowStepGroups({
             workflowName: 'rusty-research-workflow'
           }]
         : [];
+      const stepStartEvents = includePerStepCpu
+        ? Array.from({ length: 46 }, (_, stepIndex) => ({
+            cpuTime: 0,
+            datetime: new Date(slotEpoch + (stepIndex + 4) * 1000).toISOString(),
+            eventType: 'STEP_START',
+            instanceId,
+            stepCount: 1,
+            sampleInterval: 1,
+            workflowName: 'rusty-research-workflow'
+          }))
+        : [];
       const perStepEvents = includePerStepCpu
         ? Array.from({ length: 46 }, (_, stepIndex) => ({
             cpuTime: workflowStepOutlierMs !== null && stepIndex === 45
