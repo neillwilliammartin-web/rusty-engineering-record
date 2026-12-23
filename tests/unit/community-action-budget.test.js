@@ -37,29 +37,29 @@ test('follow reservations are atomic, idempotent and capped at three per UTC day
   assert.equal(snapshot.buckets.follow.remaining, 0);
 });
 
-test('joined discussion reservations can use the full shared 55-action ceiling', async () => {
+test('joined discussion reservations can use the full shared 50-action ceiling', async () => {
   const { repository } = fixture();
-  for (let i = 0; i < 55; i++) {
+  for (let i = 0; i < 50; i++) {
     const result = await repository.reserveCommunityAction({ idempotencyKey: `comment-${i}`, actionType: 'thread-participation', now: '2026-12-07T12:00:00Z' });
     assert.equal(result.ok, true);
   }
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'comment-overflow', actionType: 'thread-participation', now: '2026-12-07T12:00:00Z' });
   assert.equal(blocked.ok, false);
-  assert.equal(blocked.limit, 55);
+  assert.equal(blocked.limit, 50);
   const snapshot = await repository.getCommunityActionBudgetSnapshot('2026-12-07T12:00:00Z');
-  assert.equal(snapshot.buckets.ordinary_comment.committed, 55);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 50);
   assert.equal(snapshot.buckets.follow.committed, 0);
 });
 
 
-test('15 notification replies plus 40 joined comments exactly fill the shared 55-action ceiling', async () => {
+test('25 notification replies plus 25 joined comments exactly fill the shared 50-action ceiling', async () => {
   const { repository } = fixture();
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 25; i++) {
     const reserved = await repository.reserveUsage('notificationReplies', 1, 'notification-' + i, '2026-12-07T12:00:00Z');
     assert.equal(reserved.ok, true);
     await repository.settleUsage(reserved.reservation.id, 1);
   }
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 25; i++) {
     const reserved = await repository.reserveCommunityAction({ idempotencyKey: 'joined-' + i, actionType: 'thread-participation', now: '2026-12-07T12:00:00Z' });
     assert.equal(reserved.ok, true);
   }
