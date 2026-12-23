@@ -173,9 +173,6 @@ jobs:
           node --cpu-prof --cpu-prof-dir=profile/one-public-action-work-unit --test --test-concurrency=1 --test-name-pattern='Workflow public submission checkpoints the transport result before a separate GET-only readback' tests/unit/heartbeat-engine.test.js
           node --cpu-prof --cpu-prof-dir=profile/one-public-action-readback-workflow --test --test-concurrency=1 --test-name-pattern='readback step recovers a started marker with GET only and checkpoints heartbeat completion' tests/worker/public-action-workflow-coordinator.test.js
           node --cpu-prof --cpu-prof-dir=profile/one-notification-acknowledgement --test --test-concurrency=1 --test-name-pattern='acknowledges only selected rendered-verified replies before selecting new reply work' tests/worker/research-workflow-instance.test.js
-          mkdir -p profile/profile-b-notification-deferral profile/prioritised-retry-phase
-          node --cpu-prof --cpu-prof-dir=profile/profile-b-notification-deferral --test --test-concurrency=1 --test-name-pattern='continues Profile B protected discovery when a notification comment work unit is deferred' tests/worker/research-workflow-instance.test.js
-          node --cpu-prof --cpu-prof-dir=profile/prioritised-retry-phase --test --test-concurrency=1 --test-name-pattern='completed prioritised notification retries restore the page phase before reply acknowledgement' tests/worker/notification-workflow-coordinator.test.js
       - name: Profile one thread participation work unit
         run: |
           set -euo pipefail
