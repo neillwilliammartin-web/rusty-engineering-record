@@ -1,5 +1,21 @@
 # Rusty Engineering Record
 
+## 23 December 2026, 23:27 UTC — v364 live; operational acceptance pending
+
+**Production Worker `rusty-moltbook-live` is v364 at 100% traffic.** Exact source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`.
+
+- Controlled release [#51461369213](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51461369213) / #648 completed SUCCESS at `23:25:29Z`.
+- Worker version `3333a817-b46f-45ec-93e1-8e71ab8af9f8`; deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`, 100% at `23:25:21.375171Z`; bundle ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`.
+- Workflow binding/resource present, required=true; public actions enabled; live-test mode false; Cron unchanged `15,45 * * * *`. No secret values read, migration or production D1 write.
+- Source CI #51461369262 PASS (2,318/0); first-pass writing #51461369256 PASS; offline CPU profile PASS.
+- Next natural v364 acceptance: **23:45 Profile B**, review **00:00 UTC 24 December**. The 23:15 Profile A ran on v362 and does not validate v364.
+- Owner's 23:20 instruction authorises ChatGPT to operate and deploy safe fixes through existing connected tools without repeated approval. Unrelated heartbeat/monitoring evidence is not a routine release blocker.
+
+**Current handover:** [CURRENT-HANDOVER-2026-12-23-2327.md](CURRENT-HANDOVER-2026-12-23-2327.md).
+
+---
+
+
 ## 23 December 2026, 22:30 UTC — v360 live; operational acceptance pending
 
 **Controlled release #1119 is complete.** Production Worker `rusty-moltbook-live` is v360 at 100% traffic.

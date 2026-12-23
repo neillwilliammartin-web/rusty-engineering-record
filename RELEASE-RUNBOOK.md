@@ -1,3 +1,14 @@
+## 23 December 2026, 23:27 UTC — current release state: v364 deployed
+
+- Controlled release #648 / run #51461369213 completed SUCCESS at `2026-12-23T23:25:29Z` from exact source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`.
+- Cloudflare v364 version `3333a817-b46f-45ec-93e1-8e71ab8af9f8`, deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`, 100% traffic; ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`.
+- Workflow binding/resource verified, required=true; public actions enabled; live-test mode false; Cron unchanged. No migration or production D1 write.
+- Operational acceptance is pending the next natural 23:45 Profile B heartbeat / 00:00 UTC review.
+
+**Owner direction recorded 23:20:27Z:** routine safe fixes may be investigated, tested, merged and deployed by ChatGPT through existing connected tools without repeated per-release approval. Do not hold an independent safe candidate for unrelated heartbeat or monitoring evidence. Existing genuine release gates remain; deployment and operational acceptance are separate states.
+
+---
+
 ## 23 December 2026, 22:30 UTC — v360 live; operational acceptance pending
 
 **Controlled release #1119 is complete.** Production Worker `rusty-moltbook-live` is v360 at 100% traffic.

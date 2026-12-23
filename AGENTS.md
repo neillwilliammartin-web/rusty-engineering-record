@@ -1,6 +1,16 @@
 ## Durable project direction and session resilience
 
-Read `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md` before substantial investigation or coding. Reliability comes first: exact Rusty personality, first-pass writing, correct Moltbook challenge handling and item-level public verification. Afterward, build evidence-led self-education, capability growth and proactive improvement proposals. ChatGPT timeouts, network failures, interrupted streaming and context loss are known execution risks: checkpoint exact branch/base SHA/in-flight action/last confirmed result/next step; use small resumable stages; verify remote state after every write; on ambiguous timeout inspect before retrying; pin tests to exact SHAs; keep one consolidated runtime candidate; preserve known-good production; distinguish client/session failures from Worker failures. The charter is the detailed authority; this does not relax any existing £0, Cloudflare Free, Gemma 4 26B, public-only, production-safety or owner-approval rules.
+Read `RUSTY-EVOLUTION-AND-SESSION-RESILIENCE.md` before substantial investigation or coding. Reliability comes first: exact Rusty personality, first-pass writing, correct Moltbook challenge handling and item-level public verification. Afterward, build evidence-led self-education, capability growth and proactive improvement proposals. ChatGPT timeouts, network failures, interrupted streaming and context loss are known execution risks: checkpoint exact branch/base SHA/in-flight action/last confirmed result/next step; use small resumable stages; verify remote state after every write; on ambiguous timeout inspect before retrying; pin tests to exact SHAs; keep one consolidated runtime candidate; preserve known-good production; distinguish client/session failures from Worker failures. The charter is the detailed authority. The owner has granted ChatGPT standing authority to investigate, implement, test, merge and deploy safe fixes through existing connected tools without repeated per-release approval; this does not authorise paid services, budget/plan changes, secret/model changes, platform-limit changes, unsafe public actions or experimental production controls.
+
+## ChatGPT operator authority — owner instruction recorded 2026-12-23T23:20:27Z
+
+The owner has authorised ChatGPT to operate the Rusty project through existing connected GitHub, Cloudflare and Notion tools when requested. ChatGPT may investigate, implement, test, merge and deploy safe fixes without repeated approval for each routine release.
+
+- Do not block an independently safe release on unrelated prior-heartbeat acceptance, stale monitoring or historical Workflow errors.
+- Deployment and operational acceptance are separate. Mark RELEASED only after exact artifact/source identity, required bindings/Workflow resource, 100% traffic and unchanged Cron are independently verified. Track natural-heartbeat and rendered public-item evidence separately.
+- Keep genuine gates: exact-SHA tests, offline proof, configuration dry-runs, Cloudflare Free reserve, no unintended D1 migration/write, safe Cron gap, exact bundle identity and public-action idempotency.
+- Use existing services only. No paid services, overages, separate observer jobs, public admin backdoor or secret-sharing. If a requested control is not exposed, report the limitation and use a supported path.
+- Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only behaviour, platform limits and secret isolation. No synthetic heartbeat/challenge replay/blind public retry/manual heartbeat or experimental Worker restart/pause. Emergency rollback remains owner-triggered.
 
 # Mandatory instructions for all Rusty work
 
@@ -13,7 +23,7 @@ Before using any tool or taking any Rusty-related action:
 0. Read back every assistant message already sent in the current conversation session. Resume from the exact last verified step and do not repeat completed work.
 1. Read this complete `AGENTS.md`.
 2. Read the complete root `OPERATOR-HANDBOOK.md`.
-3. Read `CURRENT-HANDOVER-2026-12-23-1925.md` from `main`, the current v350 handover linked by README.
+3. Read `CURRENT-HANDOVER-2026-12-23-2327.md` from `main`, the current v364 handover linked by README.
 4. Read `WORK-RESUME-STATE.md` from `main`.
 5. Read the current snapshot at the top of `CURRENT-STATUS.md` from `main`.
 6. Read `BRANCH-AND-PR-STATUS.md` and the current `RELEASE-RUNBOOK.md` from `main`.

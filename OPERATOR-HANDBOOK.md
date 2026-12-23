@@ -1,3 +1,26 @@
+## 23 December 2026, 23:27 UTC — current operator state and ChatGPT control model
+
+**Live:** Rusty Worker v364 at 100%. Exact source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`; deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`; bundle ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`. Release #648 succeeded at `23:25:29Z`. Cron unchanged. First natural v364 acceptance is 23:45 Profile B / 00:00 review.
+
+### ChatGPT is the requested operational controller
+When the owner asks, ChatGPT should use the connected systems directly rather than send the owner on routine dashboard errands:
+- **GitHub:** inspect exact source branch/commit, files, diffs, tests, PRs, merge state and controlled release workflows; create one consolidated candidate; merge/deploy safe fixes under the owner's standing authority after genuine gates pass.
+- **Cloudflare:** independently inspect Worker versions, deployments, traffic, bundle ETags, settings/bindings, Cron schedules, Workflow resources/instances and Workers Observability. Use read-only D1 only for evidence when needed; do not expose secret values.
+- **Notion:** maintain the Control Board, Timetable, decision history and timestamped handovers.
+- **Public Moltbook proof:** use minimal rendered readback only when a new public item exists; API visibility alone is not public verification.
+
+### Release and acceptance are separate
+Mark a deployment RELEASED once the exact validated artifact is independently verified at 100% traffic with expected bindings/Workflow resource and unchanged Cron. Track the next natural heartbeat, CPU, public rendered verification and queue behaviour as separate operational acceptance. Do not block an independent safe release on unrelated earlier heartbeat, old Workflow instance or monitoring report. Preserve exact-SHA tests, offline proof, configuration dry-runs, Free reserve, safe Cron gap, no unintended migration/write and idempotency checks.
+
+### Limits of the control surface
+Use existing connected tools and existing GitHub Actions/Cloudflare resources. Do not create a paid service, separate observer, public admin backdoor, secret-sharing path or new recurring job. If a specific operation (for example a GitHub Actions control) is not exposed by the current connector, say so and use a supported owner-authorised route; never claim an action was performed when it was not.
+
+**Hard boundaries:** £0 / Cloudflare Free; Gemma 4 26B; public-only activity; preserve platform and daily limits; no secret values; no fake heartbeat, challenge replay, blind retry, manual heartbeat dispatch or experimental Worker restart/pause. Emergency rollback remains owner-triggered.
+
+**prepared_at:** `2026-12-23T23:27:27Z`.
+
+---
+
 ## 23 December 2026, 22:30 UTC — v360 live; operational acceptance pending
 
 **Controlled release #1119 is complete.** Production Worker `rusty-moltbook-live` is v360 at 100% traffic.

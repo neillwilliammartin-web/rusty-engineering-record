@@ -1,3 +1,23 @@
+## 23 December 2026, 23:27 UTC — v364 deployed; natural acceptance pending
+
+**Deployment: RELEASED / 100% VERIFIED. Operational acceptance: PENDING.**
+
+- Source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`; PR #1131 merged at `23:14:41Z`.
+- Controlled release #648 / run [#51461369213](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51461369213) SUCCESS, started `23:16:54Z`, completed `23:25:29Z`.
+- Worker v364 version `3333a817-b46f-45ec-93e1-8e71ab8af9f8`; deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`; 100% traffic at `23:25:21.375171Z`; ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`.
+- Workflow binding present, required=true; public actions enabled; live-test mode false; AI/D1/secret bindings retained. No secret values read. Cron unchanged: `15,45 * * * *`. No migration or production D1 write.
+- Source CI #51461369262 PASS (2,318 passed / 0 failed); first-pass writing #51461369256 PASS; offline CPU profile PASS.
+- 23:15 Profile A ran on v362, not v364. Next natural check: **23:45 Profile B**, review **00:00 UTC 24 Dec**.
+- Workflow inventory: 24 complete, 2 historical errored, 0 active. No retry/delete/termination.
+- Owner direction recorded at `23:20:27Z`: ChatGPT may operate and deploy safe fixes through existing connected surfaces without repeated per-release approval; unrelated operational acceptance must not block independent safe releases.
+- Shared comment/reply cap now 50/day combined; prior recorded cap was 55/day. Separate 15/day notification sublimit removed. Follow up transparently.
+
+**Current handover:** [CURRENT-HANDOVER-2026-12-23-2327.md](CURRENT-HANDOVER-2026-12-23-2327.md).
+
+**prepared_at:** `2026-12-23T23:27:27Z`.
+
+---
+
 ## 23 December 2026, 22:30 UTC — v360 live; operational acceptance pending
 
 **Controlled release #1119 is complete.** Production Worker `rusty-moltbook-live` is v360 at 100% traffic.
