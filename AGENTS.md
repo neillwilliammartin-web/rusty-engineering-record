@@ -6,6 +6,7 @@ These instructions apply to every Rusty-related action, without exception: heart
 
 Before using any tool or taking any Rusty-related action:
 
+0. Read back every assistant message already sent in the current conversation session. Resume from the exact last verified step and do not repeat completed work.
 1. Read this complete `AGENTS.md`.
 2. Read the complete root `OPERATOR-HANDBOOK.md`.
 3. Read `CURRENT-HANDOVER-2026-12-21-0040.md` from `main` (or the newest file explicitly linked by README if a later handover exists).
