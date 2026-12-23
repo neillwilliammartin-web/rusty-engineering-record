@@ -199,6 +199,19 @@ test('a new public submission remains pending until authoritative rendered readb
   assert.equal(event.details.publicVerificationStatus, 'unknown');
 });
 
+test('a submitted post records its required verification even before challenge metadata is available', () => {
+  const submission = {
+    status: 'submitted',
+    actionId: 'post-pending-verification',
+    publicWrites: 1,
+    job: { id: 'post-pending-verification', kind: 'post', state: 'running' }
+  };
+  const statuses = derivePublicActionWorkflowStatuses(submission, null);
+  const evidence = createWorkflowPublicActionEvidence(submission, null, statuses);
+  assert.equal(evidence.verificationRequired, true);
+  assert.equal(evidence.publicVerificationStatus, 'unknown');
+});
+
 test('a verified public readback produces a per-action green badge evidence event', () => {
   const submission = {
     status: 'submitted',
@@ -1464,6 +1477,71 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
     return instance;
   };
 }
+
+test('Workflow heartbeat report uses the actual completion time after its durable work', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const runId = 'rusty-online-20261221201500000';
+  const slot = '2026-12-21T20:15:00.000Z';
+  const state = {
+    activeRun: {
+      runId,
+      startedAt: slot,
+      leaseExpiresAt: '2026-12-21T21:15:00.000Z'
+    },
+    nextHeartbeatAt: null
+  };
+  const actualWorkflowFinish = '2026-12-21T20:15:12.000Z';
+  runtime.repository.getHeartbeatState = async () => state;
+  runtime.repository.listPendingPublicActionSubmissions = async () => [];
+  runtime.repository.listDueJobs = async () => [];
+  runtime.repository.getJob = async () => null;
+  runtime.repository.getPublicActionIntent = async () => null;
+  runtime.repository.getPublicActionSubmission = async () => null;
+  runtime.repository.updateJob = async () => true;
+  const factory = (_env, options) => {
+    const instance = runtime.factory(_env, options);
+    instance.ports.clock = { now: () => actualWorkflowFinish };
+    instance.ports.storage = {
+      async beginPublicActionSubmission() { return { status: 'started' }; },
+      async completeHeartbeat() { return true; }
+    };
+    return instance;
+  };
+  const pendingHeartbeatCompletion = {
+    finishedAt: '2026-12-21T20:15:05.000Z',
+    finalStatus: 'idle',
+    completionReason: 'idle',
+    deadlineReached: false
+  };
+  await runResearchWorkflowInstance({
+    event: {
+      payload: {
+        heartbeatId: runId,
+        scheduledAt: slot,
+        workProfile: 'a'
+      }
+    },
+    step,
+    env: {},
+    runtimeFactory: factory,
+    publicActionPreparationStep: async ({ envelope }) => ({
+      status: 'safe-work-pending',
+      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'research-discovery',
+        workUnit: null,
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      }),
+      pendingHeartbeatCompletion,
+      heartbeatState: state,
+      publicWrites: 0
+    })
+  });
+  const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(state.lastRun.finishedAt, actualWorkflowFinish);
+  assert.equal(reportEvent.at, actualWorkflowFinish);
+  assert.equal(runtime.repository.reports[0].finishedAt, actualWorkflowFinish);
+});
 
 test('safe-work-pending public action work does not starve independent research', async () => {
   const step = durableStepStore();

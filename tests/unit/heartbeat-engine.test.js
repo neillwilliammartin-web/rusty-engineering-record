@@ -2133,6 +2133,10 @@ test('heartbeat can defer research to a durable phase without releasing its leas
   const phase = await engine.runHeartbeatResearchPhase(input, h.ports, h.clock.now());
   assert.equal(phase.attempted, true);
   assert.equal(researchCalls, 1);
+  // The durable Workflow can continue with POST/readback and research after the
+  // public-work phase first produced its pending completion checkpoint.
+  const actualWorkflowFinish = '2026-12-11T03:45:05.000Z';
+  h.clock.set(actualWorkflowFinish);
   // Simulate a new Workflow isolate: only the returned durable completion
   // contract crosses the boundary, not the original mutable input object.
   delete input.pendingHeartbeatCompletion;
@@ -2142,6 +2146,9 @@ test('heartbeat can defer research to a durable phase without releasing its leas
   assert.deepEqual(completed.pendingHeartbeatCompletion, pending.pendingHeartbeatCompletion,
     'the returned completion checkpoint remains available after a fresh-isolate handoff');
   assert.equal(researchCalls, 1);
+  assert.equal(completed.heartbeatFinishedAt, actualWorkflowFinish);
+  assert.equal(h.heartbeatState.lastRun.finishedAt, actualWorkflowFinish,
+    'the heartbeat finish time must include durable Workflow work after the pending checkpoint');
   assert.equal(h.heartbeatState.activeRun, null, 'only finalization releases the lease');
   assert.equal(input.pendingHeartbeatCompletion, null);
 });
