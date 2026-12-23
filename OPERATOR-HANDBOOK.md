@@ -1,18 +1,20 @@
-## 23 December 2026, 19:25 UTC — current production and release policy
+## 23 December 2026, 19:40 UTC — current production, release and paperwork position
 
-- Production Worker rusty-moltbook-live is **v350**, version 010cd77c-3d33-4619-8328-3c1d4c5d86e2, deployment 5a9a6c98-531f-456d-b713-e64fe9791436, 100% traffic. Source commit a3c13bf03a76791111e773cc609184d0d8923138. Cron 15,45 * * * * UTC unchanged.
-- Controlled release #51417475421 completed successfully and recorded **RELEASED** after exact bundle, bindings, Workflow resource, traffic and Cron checks. Operational validation remains **PENDING** until natural v350 heartbeat/CPU evidence is reviewed.
-- PR #1073 merged as the sole consolidated code candidate. PR #1079 merged as the v350 handover sync (`480e5503bcda578d69f0bc8c9ad3060cbe9386ab`); PR #1083 merged the final paperwork correction (`300184f743de6a7a740377edaadb48deba30529d`). No open PRs or code candidates remain. One active code candidate only; no parallel runtime PRs/branches.
-- Ready safe fixes deploy promptly after exact-SHA pre-deployment gates; do not wait for unrelated post-release evidence.
-- The release workflow ends after RELEASED. No post-activation heartbeat/CPU wait and no separate observer job/service. Existing natural heartbeats, watchdogs and Notion/Canva reports provide monitoring. Actual promotions are serialized; safe Cron gaps remain.
-- If live validation fails, preserve the deployed Worker and repair forward. Automatic rollback is prohibited; manual emergency rollback only by explicit owner action.
-- Next natural run is 19:45 Profile B; review at 20:00. The 19:15 run was on v348, completed-with-holds, and is not v350 validation.
-
-Permanent limits remain £0 / Cloudflare Free only, Gemma 4 26B, public-only Moltbook activity, no private messages, no D1 production writes/migrations, no synthetic heartbeat/challenge replay, no manual Worker restart/pause, no paid service and no secret exposure.
+- Production Worker `rusty-moltbook-live` is **v350**, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, **100% traffic**. Deployed runtime source is PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`. Cron `15,45 * * * *` UTC unchanged.
+- Controlled release #51417475421 completed successfully and recorded **RELEASED** after exact bundle, bindings, Workflow resource, traffic and Cron checks. Operational validation remains **PENDING**, not PASS, until the first qualifying natural v350 heartbeat and CPU/public evidence are inspected.
+- The 19:15 Profile A heartbeat predates v350. First qualifying natural slot is 19:45 Profile B; review at 20:00 UTC. Do not manually trigger/replay it. Public success requires fresh rendered readback and the green Verified badge on each item.
+- Only `validate-and-deploy` owns the non-cancelling `rusty-controlled-production-promotion` concurrency lock. Monitoring is outside that lock; no separate observer job/service. Actual promotions remain serialized.
+- Main is the canonical operator-documentation/coordination branch; `rusty-production-release-20261211` is the runtime source branch. They are intentionally diverged and must not be synced as housekeeping. The release-branch tip includes docs-only PR #1075; deployed runtime source remains PR #1073 merge SHA above.
+- Latest main documentation merge is PR #1087, `ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`, which fixed the handbook/runbook current-handover links. GitHub audit at 19:40 UTC found zero open PRs and no open runtime/code candidate.
+- Keep the £0 / Cloudflare Free / Gemma 4 26B / public-only limits. No D1 production writes/migrations, secret/model/quota/Cron changes, synthetic activity, challenge replay, manual Worker restart/pause, paid services or secret exposure.
 
 ---
 
-## 23 December 2026 19:27 UTC — current production and release policy
+## Historical production/release snapshots — retained for audit only
+
+---
+
+## Historical snapshot — 23 December 2026 19:27 UTC (superseded)
 
 - Production release PR #1073 is **RELEASED**: merge/source commit `a3c13bf03a76791111e773cc609184d0d8923138`; Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *` unchanged.
 - Release run #51417475421 completed successfully. Exact-head PR gates all passed: Source CI/full 2,290-test offline suite and exact-SHA acceptance proof, fast PR feedback, first-pass writing regression, and offline CPU profile.
@@ -24,7 +26,7 @@ Permanent limits remain £0 / Cloudflare Free only, Gemma 4 26B, public-only Mol
 
 ---
 
-## 23 December 2026 18:17 UTC — latest exact-head candidate checks
+## Historical snapshot — 23 December 2026 18:17 UTC (superseded) — latest exact-head candidate checks
 
 - PR #1071 remains the sole open code candidate at exact head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, based on release branch `fcf9cf310e55f730cd3366e0133699108cfc5308`.
 - Exact-head fast-feedback: **PASS**. First-pass-writing: **PASS**. Test-and-dry-run: **FAIL / owner review required**. The failure is specifically the protected-workflow parity guard: `.github/workflows/deploy-live-release.yml` differs from the PR base, and that workflow change requires separate owner review. This is a policy gate, not evidence of a production failure. Do not bypass it; establish the required owner review and rerun all checks on the exact head.
@@ -390,8 +392,8 @@ At the start of every new Rusty task or session, use this order:
 
 1. Read the root `AGENTS.md`.
 2. Read this full `OPERATOR-HANDBOOK.md`.
-3. Read `WORK-RESUME-STATE.md` on `rusty-production-release-20261211`.
-4. Read the current snapshot at the top of `CURRENT-STATUS.md` on that same branch.
+3. Read `WORK-RESUME-STATE.md` on `main`.
+4. Read the current snapshot at the top of `CURRENT-STATUS.md` on `main`.
 5. Read `BRANCH-AND-PR-STATUS.md` and check the actual GitHub branches and open pull requests.
 6. Read `RELEASE-RUNBOOK.md`, `RESPONSIBILITIES.md`, `FROZEN-SPECIFICATION.md` and the relevant entries in `DECISION-LOG.md`.
 7. Only then inspect the relevant source, tests, Cloudflare resources or Dropbox archive.
@@ -836,7 +838,7 @@ The person making the change must update the Markdown master in GitHub, update `
 ## Quick reference: what to do when asked “Check Rusty's heartbeat”
 
 1. Read `AGENTS.md` and this handbook first.
-2. Read `WORK-RESUME-STATE.md` and the latest `CURRENT-STATUS.md` snapshot on the production-release branch.
+2. Read `WORK-RESUME-STATE.md` and the latest `CURRENT-STATUS.md` snapshot on `main`.
 3. Read Cloudflare's actual scheduled invocation and live operation mode for the requested UTC slot.
 4. Read the matching heartbeat report/events, profile A/B evidence, jobs, actions, notifications, research and usage records.
 5. Confirm public posts/comments/replies through exact public read-back.
