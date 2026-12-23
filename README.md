@@ -1,3 +1,13 @@
+## 23 December 2026 18:16 UTC — main paperwork reconciled; sole code candidate rechecking
+
+- Documentation PR #1072 merged into `main` as `dba7d7a9d77bf40b2aa910dd5b7f388cb558a434`. The canonical README, current status, resume state, handover, completion register, decision log, release runbook, branch/PR register and operator handbook now carry the v346 production position and preserve older entries as historical audit records.
+- PR #1071 is the **only open code candidate**: `Separate deployment release status from post-release monitoring`, branch `candidate/separate-release-monitor-lock-20261223`, current head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, base `fcf9cf310e55f730cd3366e0133699108cfc5308`. Its three exact-head checks (test-and-dry-run, fast-feedback and first-pass-writing) are currently IN PROGRESS. The prior head `b2ab735a` failed the protected-workflow parity gate; do not treat that failure as a result for the new head and do not bypass the owner-review gate.
+- PR #1072 is merged; no documentation PR remains open. No other code candidate is open. All fixes from the 18:15 report should be consolidated into PR #1071 if its scope and gates permit; do not create parallel code PRs.
+- Production remains v346 RELEASED at 100%; operational validation remains separate in run #51396229073. The 18:15 Profile A heartbeat is the next evidence to inspect at the 18:30 owner check-in.
+- No production Worker, Cloudflare configuration, D1, Cron, secrets, quotas or public Moltbook activity changed by the documentation merge.
+
+---
+
 # Rusty Engineering Record
 
 ## Current production checkpoint — 23 December 2026, 18:05 UTC
@@ -5,7 +15,7 @@
 - Production Worker v346 is RELEASED at 100% traffic; version `cacd986a-88f7-4dae-8e05-616666e565b9`, deployment `c56b0a3b-ebd4-40bf-970a-97d6a7b9a1ce`, source `24733ef6327bb484f524cef3657536bc21de09ee`.
 - Operational validation remains PENDING; controlled run #51396229073 is monitoring natural post-activation heartbeat and CPU evidence. This does not withhold the RELEASED status.
 - Cron remains `15,45 * * * *`; next natural checks are 18:15 Profile A and 18:45 Profile B.
-- PR #1069 is merged; PR #1070 is closed unmerged; PR #1071 is the sole open code candidate; PR #1072 is this documentation-only reconciliation. Keep one consolidated candidate only.
+- PR #1069 is merged; PR #1070 is closed unmerged; PR #1072's documentation reconciliation is merged into main; PR #1071 is the sole open code candidate. Keep one consolidated candidate only.
 - See the [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) for the 17:45 findings, exact evidence and next safe step.
 
 ## Historical checkpoint — 23 December 2026, 14:40 UTC (superseded by 18:05 v346 position)
