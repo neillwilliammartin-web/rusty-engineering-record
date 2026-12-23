@@ -1194,10 +1194,13 @@ export function createD1HeartbeatRuntime({
         };
       };
       const utcDay = finishedAt.slice(0, 10);
+      const postCountUnavailable = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDay] === 'unavailable';
       const postCount = Number(heartbeatState.postCountByUtcDate?.[utcDay] ?? 0);
       const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
       const dailyActivity = {
-        originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
+        originalPosts: postCountUnavailable
+          ? { used: null, limit: 5, remaining: null, status: 'unavailable' }
+          : { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
         communityComments: activityCounter(resources.ordinaryComments, 55),
         joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
         notificationReplies: activityCounter(resources.notificationReplies, 15),
