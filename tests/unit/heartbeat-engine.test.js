@@ -5790,3 +5790,33 @@ test('an unavailable UTC daily post count blocks posts but does not block ordina
   assert.deepEqual(h.platform.writes.map(write => write.kind), ['ordinary-comment']);
   assert.equal(post.state, 'queued');
 });
+
+test('an unavailable UTC post count prevents held scheduled-post recovery', async () => {
+  const now = '2026-12-23T22:15:00.000Z';
+  const h = createHarness({ now });
+  const heldPost = job('held-post-unknown-count', 'post', 1, now, now);
+  heldPost.state = 'held';
+  heldPost.reason = 'ai-post-writing-quality-rejected';
+  heldPost.payload = { ...(heldPost.payload ?? {}), postSlotKey: '2026-12-23:held-slot' };
+  let intentReads = 0;
+  h.ports.storage.getPublicActionIntent = async () => {
+    intentReads += 1;
+    return null;
+  };
+
+  await engine.runHeartbeat({
+    runId: 'held-post-unknown-daily-count',
+    logicalHeartbeatId: 'held-post-unknown-daily-count',
+    scheduledTime: Date.parse(now),
+    leaseMs: 60_000,
+    jobs: [],
+    scheduledPostRecoveryJobs: [heldPost],
+    heartbeatState: h.heartbeatState,
+    utcDateCountStatus: 'unavailable',
+    isContinuation: true,
+    profileCheckSummary: { available: true }
+  }, h.ports);
+
+  assert.equal(intentReads, 0);
+  assert.equal(h.platform.writes.length, 0);
+});
