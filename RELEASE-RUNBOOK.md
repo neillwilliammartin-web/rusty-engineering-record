@@ -8,7 +8,6 @@
 
 **Paperwork:** latest main merge PR #1087, `ac444a69fc73a61652ef518ef7a6114fe6ea5eaf`, corrected the handbook and runbook links. GitHub audit at 19:40 UTC found zero open PRs.
 
-
 ## Current owner-approved release rules
 
 - One active code candidate only; no parallel fix PRs/branches. All related fixes go into the same candidate.
