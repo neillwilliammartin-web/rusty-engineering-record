@@ -385,8 +385,8 @@ test('partial remaining budget that cannot fit one action defers until UTC reset
   const clock = createFakeClock('2026-12-07T23:50:00.000Z');
   const platform = createFakePlatform();
   const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform });
-  const used = await runtime.repository.reserveUsage('ordinaryComments', 55, 'prior-day-work', clock.now());
-  await runtime.repository.settleUsage(used.reservation.id, 54.5);
+  const used = await runtime.repository.reserveUsage('ordinaryComments', 50, 'prior-day-work', clock.now());
+  await runtime.repository.settleUsage(used.reservation.id, 49.5);
   const queued = createJob({
     id: 'last-comment', idempotencyKey: 'last-comment-key', priority: 2,
     reason: 'one more comment', kind: 'ordinary-comment',
@@ -3749,11 +3749,11 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   const report = await runtime.repository.getHeartbeatReport('heartbeat-report-joined-discussion-use');
   assert.equal(report.dailyActivity.joinedDiscussionComments.used, 0,
     'a reservation is not successful use until public readback confirms visibility');
-  assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 55);
+  assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 50);
   assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 49);
   assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.used, 0);
-  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 55);
+  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 50);
   assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 49);
   assert.equal(report.dailyActivity.combinedCommentReplies.heldOrInvisible, 1);
 });
