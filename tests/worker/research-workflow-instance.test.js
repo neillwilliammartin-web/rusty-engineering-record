@@ -476,7 +476,7 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.equal(outcome.envelope.scopeId, heartbeatId);
   assert.equal(outcome.envelope.scheduledAt, scheduledAt);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.equal(outcome.envelope.stepCount, 8);
+  assert.equal(outcome.envelope.stepCount, 9);
   assert.equal(step.calls.length, outcome.envelope.stepCount,
     'the durable step counter must include initialization as well as every later step');
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 7);

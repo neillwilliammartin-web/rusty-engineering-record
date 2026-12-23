@@ -254,19 +254,74 @@ async function runResearchWorkflowWork({
   // The release decision defers supplementary /home reads while the
   // primary inbox is being drained. This Workflow uses only the saved inbox,
   // current page IDs and durable comment retry markers for post selection.
+  // Profile B must spend its protected discovery and fresh-thread-read
+  // allowance before the notification lane gets a turn. The 11-unit slice
+  // covers seven discovery sources, their finalization, and three fresh reads.
+  // A selected-but-not-started next unit is reselected from durable completion
+  // keys after notifications; an incomplete unit is never retried in this run.
+  let protectedResearchOutcome = null;
+  let workflowEnvelope = envelope;
+  if (payload.workProfile === 'b') {
+    protectedResearchOutcome = await runResearchWorkflowLoop({
+      step,
+      envelope: workflowEnvelope,
+      env,
+      now: payload.scheduledAt,
+      runtimeFactory,
+      maxSteps: 11
+    });
+    workflowEnvelope = protectedResearchOutcome.envelope;
+    if (['incomplete', 'step-ceiling'].includes(protectedResearchOutcome.status)) {
+      return Object.freeze({
+        status: 'deferred-protected-research',
+        notificationStatus: 'deferred',
+        postQueueStatus: 'deferred',
+        postQueuePostsProcessed: 0,
+        replyWorkPendingCount: 0,
+        notificationReplyStatus: 'deferred',
+        notificationReplyAcknowledgementStatus: 'deferred',
+        notificationDeferredWorkUnits: [],
+        notificationLaneDeferredReason: 'protected-research-incomplete',
+        notificationPageCursorStatus: 'deferred',
+        publicActionStatus: 'deferred-protected-research',
+        publicActionReadbackStatus: 'not-run',
+        publicActionEvidence: null,
+        publicActionRecoveryEvidence: [],
+        heartbeatCompletionStatus: 'not-pending',
+        pendingHeartbeatCompletion: null,
+        heartbeatState: null,
+        researchPhaseCheckpointed: false,
+        protectedResearchStatus: protectedResearchOutcome.status,
+        protectedResearchSteps: protectedResearchOutcome.executedSteps,
+        heartbeatId: payload.heartbeatId,
+        workProfile: payload.workProfile,
+        executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+        envelope: workflowEnvelope
+      });
+    }
+    // runResearchWorkflowLoop may have selected the next research unit after
+    // completing the protected slice. It has not been started; clearing this
+    // pointer is safe because completedWorkUnitKeys and the repository cursor
+    // are durable, so the final research loop will select it again.
+    workflowEnvelope = createHeartbeatWorkflowEnvelope({
+      ...workflowEnvelope,
+      phase: 'notification-page',
+      workUnit: null
+    });
+  }
+
   const notificationOutcome = await runNotificationInboxPageWorkflow({
     step,
-    envelope,
+    envelope: workflowEnvelope,
     env,
     now: payload.scheduledAt,
     runtimeFactory,
-    // Keep Profile B's inbox slice resumable so notifications cannot consume
-    // the durable steps reserved for discovery and fresh-thread reads.
+    // Keep Profile B's inbox slice resumable so it cannot crowd out research.
     pageLimit: payload.workProfile === 'b' ? 5 : 10,
     deferCursorCommit: true
   });
 
-  let workflowEnvelope = notificationOutcome.envelope;
+  workflowEnvelope = notificationOutcome.envelope;
   const notificationDeferredWorkUnits = [];
   let notificationLaneDeferredReason = null;
   let postQueueOutcome = null;
@@ -564,6 +619,8 @@ async function runResearchWorkflowWork({
     pendingHeartbeatCompletion,
     heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
     researchPhaseCheckpointed: true,
+    protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
+    protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
     homeActivityStatus: 'deferred',
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
