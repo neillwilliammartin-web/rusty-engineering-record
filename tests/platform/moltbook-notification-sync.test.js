@@ -419,6 +419,27 @@ test('notification reply acknowledgement requires native rendered green Verified
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: 'different-comment-id',
+        found: true, verified: true
+      }
+    }
+  });
+  const mismatchedBadgeId = await synchronizer.acknowledgeReplyWorkUnit({
+    notificationId, replyJobId, acknowledgedAt: checkedAt
+  });
+  assert.equal(mismatchedBadgeId.status, 'held');
+  assert.equal(mismatchedBadgeId.reason, 'rendered-verified-public-readback-not-confirmed');
+  assert.equal((await repository.getNotification(notificationId)).acknowledgedAt, null);
+
+  await repository.setPublicOutcome(replyJobId, {
+    resolution: { state: 'visible' },
+    publicReadback: 'visible',
+    publicReadbackEvidence: {
+      ...baseEvidence,
+      verificationStatus: 'verified',
+      readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
+      renderedVerificationStatus: 'verified',
+      renderedBadgeEvidence: {
         source: 'public-post-page-html', commentId: 'reply-verified-ack', found: true, verified: true
       }
     }
