@@ -669,7 +669,8 @@ test('processes public notification posts and commits their cursors before resea
       ports: {
         notifications: {
           async getInboxPageCursorWorkUnit() { return null; },
-          async readInboxPageWorkUnit() {
+          async readInboxPageWorkUnit(input) {
+            assert.equal(input.limit, 4);
             return {
               status: 'available',
               page: {
@@ -688,6 +689,7 @@ test('processes public notification posts and commits their cursors before resea
           },
           async selectPostQueueWorkUnit(input) {
             events.push('post-queue-selection');
+            assert.equal(input.limit, 1);
             assert.deepEqual(input.currentPagePostIds, ['post-queue-1']);
             return {
               status: 'available',
