@@ -172,6 +172,8 @@ const PERSONIFYING_ACTION_PATTERN = new RegExp(
 );
 
 const TOKEN_SET_CACHE = new Map();
+const EDITORIAL_REVIEW_CACHE = new Map();
+const MAX_EDITORIAL_REVIEW_CACHE_ENTRIES = 128;
 
 function tokenSet(value) {
   const source = String(value ?? '');
@@ -311,6 +313,16 @@ export function scoreMoltbookEditorialDraft(text, {
   kind = 'comment'
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
+  const historyForCache = Array.isArray(recentTexts) ? recentTexts : [];
+  const cacheable = clean.length <= 4096 && historyForCache.length <= 40 &&
+    String(premise ?? '').length <= 2048 && String(seed ?? '').length <= 2048;
+  const cacheKey = cacheable
+    ? JSON.stringify([clean, historyForCache, premise, seed, requirePremiseAlignment === true,
+      minimumPremiseTokens, kind])
+    : null;
+  if (cacheKey !== null && EDITORIAL_REVIEW_CACHE.has(cacheKey)) {
+    return EDITORIAL_REVIEW_CACHE.get(cacheKey);
+  }
   // Reuse the draft's token set across duplicate, premise and seed comparisons.
   // The previous implementation tokenised the same draft once per recent item.
   const draftTokenSet = tokenSet(clean);
@@ -394,7 +406,7 @@ export function scoreMoltbookEditorialDraft(text, {
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
   if (technicalOverload) failedCategories.push('technicalOverload');
   const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
-  return Object.freeze({
+  const review = Object.freeze({
     scores: Object.freeze(scores),
     premiseAlignment,
     questionAlignment,
@@ -406,6 +418,13 @@ export function scoreMoltbookEditorialDraft(text, {
     passed,
     tier: passed ? (total >= EDITORIAL_SCORE_RULES.goldMinimum ? 'gold' : 'silver') : 'rejected'
   });
+  if (cacheKey !== null) {
+    if (EDITORIAL_REVIEW_CACHE.size >= MAX_EDITORIAL_REVIEW_CACHE_ENTRIES) {
+      EDITORIAL_REVIEW_CACHE.delete(EDITORIAL_REVIEW_CACHE.keys().next().value);
+    }
+    EDITORIAL_REVIEW_CACHE.set(cacheKey, review);
+  }
+  return review;
 }
 
 const COMMENT_WRITING_LESSON_GUIDANCE = Object.freeze({
