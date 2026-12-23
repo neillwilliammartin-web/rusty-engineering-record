@@ -2786,13 +2786,30 @@ function sanitisedFeedbackText(value, limit) {
   return safeText(value, limit)?.replace(/\b\d+(?:\.\d+)?\b/gu, '[number]') ?? null;
 }
 
+function requiredDecimalPlacesFromFeedback(...values) {
+  for (const value of values) {
+    const text = safeText(value, 240);
+    if (!text) continue;
+    const explicit = text.match(/\b(?:to|with)\s+(\d{1,2})\s+decimal\s+places?\b/iu);
+    if (explicit) {
+      const places = Number(explicit[1]);
+      if (Number.isInteger(places) && places >= 0 && places <= 12) return places;
+    }
+    const example = text.match(/\b(?:e\.g\.|example)\s*[:(]?\s*["'“]?-?\d+\.(\d{1,12})["'”]?/iu);
+    if (example) return example[1].length;
+  }
+  return null;
+}
+
 function summarizePlatformFeedback(body, statusCode) {
   const data = obj(body) ?? {};
   return {
     statusCode,
     error: sanitisedFeedbackText(data.error ?? data.code, 160),
     hint: sanitisedFeedbackText(data.hint, 240),
-    message: sanitisedFeedbackText(data.message, 160)
+    message: sanitisedFeedbackText(data.message, 160),
+    // Preserve only the bounded precision requirement, never the raw answer/example.
+    requiredDecimalPlaces: requiredDecimalPlacesFromFeedback(data.hint, data.message, data.error)
   };
 }
 

@@ -1217,6 +1217,7 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(Object.hasOwn(saved, 'answerSubmitted'), false);
   assert.equal(saved.reason, 'moltbook-rejected-verification');
   assert.equal(saved.platformFeedback.hint, 'Check the operation.');
+  assert.equal(saved.platformFeedback.requiredDecimalPlaces, null);
   assert.equal(logs.length, 1);
   assert.equal(logs[0].event, 'rusty-verification-result');
   const verificationLog = JSON.parse(logs[0].payload);
@@ -1241,6 +1242,35 @@ test('a rejected answer and feedback are saved for the next independent solve', 
   assert.equal(solverContexts[0].previousFailures[0].platformRejectedOperationCue, true);
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'platformFeedback'), false);
   assert.equal(Object.hasOwn(solverContexts[0].previousFailures[0], 'verifiedInterpretation'), false);
+});
+
+test('platform decimal-place feedback is retained as bounded metadata only', async () => {
+  let saved = null;
+  const writes = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'k',
+    clock: () => Date.parse('2026-12-08T01:59:00Z'),
+    saveAttempt: async record => { saved = record; return true; },
+    solveChallenge: async () => s,
+    fetchImpl: async (_url, options) => {
+      writes.push(JSON.parse(options.body));
+      return response({
+        success: false,
+        error: 'incorrect_answer',
+        hint: 'Your answer was incorrect. Double-check your math — answers must be to 2 decimal places (e.g., "12.34").'
+      }, 400);
+    }
+  });
+  const out = await handler({ success: true, data: { verification: c } }, {
+    actionId: 'challenge-precision-diagnostic', kind: 'post'
+  });
+  assert.equal(out.status, 'failed');
+  assert.equal(saved.platformFeedback.requiredDecimalPlaces, 2);
+  assert.equal(saved.platformFeedback.hint,
+    'Your answer was incorrect. Double-check your math — answers must be to [number] decimal places (e.g., "[number]").');
+  assert.equal(saved.platformFeedback.hint.includes('12.34'), false);
+  assert.equal(saved.platformFeedback.hint.includes('2 decimal'), false);
+  assert.equal(writes.length, 1, 'a rejected answer must not be blindly retried');
 });
 
 test('the solver prompt warns against repeating an answer from a recorded failure', async () => {
