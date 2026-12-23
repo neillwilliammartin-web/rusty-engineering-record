@@ -53,6 +53,43 @@ function stalePublicReadbackStatus(readback, actionKind) {
     ? 'visible' : 'visible-unverified';
 }
 
+function safeStalePublicReadbackEvidence(readback) {
+  if (!readback || typeof readback !== 'object' || Array.isArray(readback)) return null;
+  const result = {
+    available: readback.available === true,
+    authoritative: readback.authoritative === true,
+    visible: readback.visible === true,
+    verified: readback.verified === true
+  };
+  for (const field of [
+    'verificationStatus', 'renderedVerificationStatus', 'readbackSource',
+    'profileReadbackSource', 'evidence'
+  ]) {
+    if (typeof readback[field] === 'string') {
+      result[field] = readback[field].slice(0, field === 'evidence' ? 240 : 120);
+    }
+  }
+  if (typeof readback.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(readback.remoteId)) {
+    result.remoteId = readback.remoteId;
+  }
+  for (const field of ['threadListed', 'profileListed', 'renderedListed', 'parentRelationConfirmed']) {
+    if (typeof readback[field] === 'boolean') result[field] = readback[field];
+  }
+  const badge = readback.renderedBadgeEvidence;
+  if (badge && typeof badge === 'object' && !Array.isArray(badge)) {
+    result.renderedBadgeEvidence = {
+      source: typeof badge.source === 'string' ? badge.source.slice(0, 80) : 'public-post-page-html',
+      found: badge.found === true,
+      verified: badge.verified === true,
+      ...(typeof badge.commentId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(badge.commentId)
+        ? { commentId: badge.commentId } : {}),
+      ...(typeof badge.evidence === 'string' ? { evidence: badge.evidence.slice(0, 180) } : {})
+    };
+  }
+  return result;
+}
+
 function safeStepBudgetDiagnostic(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const actionKinds = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
@@ -401,17 +438,9 @@ export function createD1HeartbeatRuntime({
             await repository.recordPublicOutcome(action.actionId,{
               transportOutcome:'unknown-before-recovery',
               publicReadback:stalePublicReadbackStatus(publicReadback, action.intent.kind),
-              ...(publicReadback ? { publicReadbackEvidence: {
-                available: publicReadback.available === true,
-                authoritative: publicReadback.authoritative === true,
-                visible: publicReadback.visible === true,
-                verified: publicReadback.verified === true,
-                ...(typeof publicReadback.verificationStatus === 'string' ? { verificationStatus: publicReadback.verificationStatus } : {}),
-                ...(typeof publicReadback.readbackSource === 'string' ? { readbackSource: publicReadback.readbackSource } : {}),
-                ...(typeof publicReadback.evidence === 'string' ? { evidence: publicReadback.evidence } : {}),
-                ...(typeof publicReadback.parentRelationConfirmed === 'boolean' ? { parentRelationConfirmed: publicReadback.parentRelationConfirmed } : {}),
-                ...(publicReadback.renderedBadgeEvidence ? { renderedBadgeEvidence: publicReadback.renderedBadgeEvidence } : {})
-              } } : {}),
+              ...(publicReadback ? {
+                publicReadbackEvidence: safeStalePublicReadbackEvidence(publicReadback)
+              } : {}),
               resolution:uncertain
             });
           }
@@ -431,10 +460,13 @@ export function createD1HeartbeatRuntime({
           state:'visible',retryable:false,
           reason:'stale-action-recovered-by-positive-public-readback'
         };
-        if (action.resolution?.state !== 'visible') {
+        if (action.resolution?.state !== 'visible' || (badgeRequired && !savedProofConfirmed)) {
           await repository.recordPublicOutcome(action.actionId,{
             transportOutcome:'unknown-before-recovery',
             publicReadback:'visible',
+            ...(publicReadback ? {
+              publicReadbackEvidence: safeStalePublicReadbackEvidence(publicReadback)
+            } : {}),
             resolution
           });
         }
