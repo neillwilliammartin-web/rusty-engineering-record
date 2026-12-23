@@ -143,6 +143,8 @@ test('current-day held posts are recovered before older held backlog even when t
   });
   assert.equal(repository.jobs.get('scheduled-post:' + todaySlot.key).state, 'queued');
   assert.equal(repository.jobs.get('scheduled-post:' + todaySlot.key).reason, 'post-draft-recovery-version-updated');
+  assert.equal(repository.jobs.get('scheduled-post:' + todaySlot.key).priority, 3,
+    'recovery must not pre-empt current scheduled posts, comments or notification replies');
   assert.equal(repository.jobs.get('scheduled-post:' + oldSlot.key).state, 'held');
 });
 
