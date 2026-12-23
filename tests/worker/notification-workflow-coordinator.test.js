@@ -1426,14 +1426,16 @@ test('verified reply acknowledgement is one zero-retry durable step and persists
               return {
                 status: 'available',
                 notificationId: 'moltbook-notification:verified',
-                replyJobId: 'notification-reply:verified'
+                replyJobId: 'notification-reply:verified',
+                renderedReadbackEvidence: {"available":true,"authoritative":true,"visible":true,"verified":true,"verificationStatus":"verified","renderedVerificationStatus":"verified","renderedBadgeEvidence":{"source":"public-post-page-html","found":true,"verified":true}}
               };
             },
             async acknowledgeReplyWorkUnit(input) {
               assert.deepEqual(input, {
                 notificationId: 'moltbook-notification:verified',
                 replyJobId: 'notification-reply:verified',
-                acknowledgedAt: '2026-12-22T00:30:01.000Z'
+                acknowledgedAt: '2026-12-22T00:30:01.000Z',
+                renderedReadbackEvidence: {"available":true,"authoritative":true,"visible":true,"verified":true,"verificationStatus":"verified","renderedVerificationStatus":"verified","renderedBadgeEvidence":{"source":"public-post-page-html","found":true,"verified":true}}
               });
               return {
                 status: 'acknowledged',
