@@ -444,3 +444,43 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   assert.ok(reserveBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ""'));
   assert.ok(postActivationBlock.includes('RUSTY_WORKFLOW_ACTIVATED_AT: ${{ steps.promote_candidate.outputs.promoted_at }}'));
 });
+
+
+test('final Workflow inventory jq filter parses and rejects active instances', () => {
+  const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const traffic = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
+  const block = releaseWorkflow.slice(verifyBindings, traffic);
+  const workflowsStart = block.indexOf('workflows=');
+  const queryStart = block.indexOf("jq -e '", workflowsStart);
+  const queryEnd = block.indexOf("' <<< \"$workflows\"", queryStart);
+  assert.ok(workflowsStart >= 0 && queryStart > workflowsStart && queryEnd > queryStart,
+    'final Workflow inventory jq filter must be present and extractable');
+  const filter = block.slice(queryStart + "jq -e '".length, queryEnd).trim();
+  const fixture = {
+    success: true,
+    result_info: { count: 1, total_count: 1 },
+    result: [{
+      name: 'rusty-research-workflow',
+      script_name: 'rusty-moltbook-live',
+      class_name: 'RustyResearchWorkflow',
+      script_deleted: false,
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0,
+        unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }]
+  };
+  const evaluate = value => spawnSync(
+    'jq',
+    ['-n', '-e', '--argjson', 'input', JSON.stringify(value), '$input | ' + filter],
+    { encoding: 'utf8' }
+  );
+  const accepted = evaluate(fixture);
+  assert.equal(accepted.status, 0,
+    `valid inactive Workflow inventory must pass jq syntax and acceptance: ${accepted.stderr}`);
+  const active = JSON.parse(JSON.stringify(fixture));
+  active.result[0].instances.running = 1;
+  const rejected = evaluate(active);
+  assert.notEqual(rejected.status, 0,
+    'a Workflow with an active instance must fail the release gate');
+});
