@@ -967,6 +967,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!Number.isFinite(dayMs) || new Date(dayMs).toISOString().slice(0, 10) !== day) {
         throw new TypeError('utcDate must be a real calendar date');
       }
+      const nextDay = new Date(dayMs + 86_400_000).toISOString().slice(0, 10);
       const row = await first(
         "SELECT COUNT(*) AS submitted_count, " +
           "COALESCE(SUM(CASE WHEN " +
@@ -979,20 +980,26 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
               "json_extract(submission.payload_json,'$.startedAt') " +
             "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
-            "THEN 1 ELSE 0 END),0) AS utc_day_count " +
+            "THEN 1 ELSE 0 END),0) AS utc_day_count, " +
+          "COALESCE(SUM(CASE WHEN " +
+            "strftime('%Y-%m-%dT%H:%M:%fZ',json_extract(submission.payload_json,'$.startedAt')) = " +
+              "json_extract(submission.payload_json,'$.startedAt') " +
+            "AND substr(json_extract(submission.payload_json,'$.startedAt'),1,10)=? " +
+            "THEN 1 ELSE 0 END),0) AS next_utc_day_count " +
         "FROM rusty_runtime_records AS submission " +
         "JOIN rusty_runtime_records AS intent " +
           "ON intent.record_type='action_intent' AND intent.record_id=submission.record_id " +
         "WHERE submission.record_type='action_submission' " +
           "AND submission.state IN ('started','receipt-saved','readback-saved') " +
           "AND json_extract(intent.payload_json,'$.intent.kind')='post'",
-        day
+        day, nextDay
       );
       const submittedCount = Number(row?.submitted_count ?? 0);
       const invalidStartedAtCount = Number(row?.invalid_started_at_count ?? 0);
       const count = Number(row?.utc_day_count ?? 0);
-      if (![submittedCount, invalidStartedAtCount, count].every(Number.isSafeInteger) ||
-          submittedCount < 0 || invalidStartedAtCount < 0 || count < 0) {
+      const nextUtcDateCount = Number(row?.next_utc_day_count ?? 0);
+      if (![submittedCount, invalidStartedAtCount, count, nextUtcDateCount].every(Number.isSafeInteger) ||
+          submittedCount < 0 || invalidStartedAtCount < 0 || count < 0 || nextUtcDateCount < 0) {
         throw new Error('submitted-post-attempt-count-readback-invalid');
       }
       if (invalidStartedAtCount > 0) {
@@ -1004,7 +1011,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
           reason: 'submitted-post-started-at-invalid'
         };
       }
-      return { status: 'available', count, submittedCount, invalidStartedAtCount: 0 };
+      return {
+        status: 'available', count, submittedCount, invalidStartedAtCount: 0,
+        nextUtcDate: nextDay, nextUtcDateCount
+      };
     },
     async listPendingPublicActionSubmissions(limit = 9, at = now()) {
       const bounded = positive(limit, 'limit', 50);

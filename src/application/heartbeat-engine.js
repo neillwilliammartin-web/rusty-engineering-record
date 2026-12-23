@@ -49,8 +49,13 @@ export async function reconcileDailyPostCountReadback({
   const checkedAt = new Date(atMs).toISOString();
   const utcDate = checkedAt.slice(0, 10);
   const existing = heartbeatState.postCountReadbackStatusByUtcDate?.[utcDate];
+  const nextUtcDate = new Date(atMs - (atMs % 86_400_000) + 86_400_000).toISOString().slice(0, 10);
+  const hasAdjacentCoverage = Object.values(
+    heartbeatState.postCountReadbackStatusByUtcDate ?? {}
+  ).some(entry => entry?.heartbeatId === heartbeatId && entry.nextUtcDate === utcDate);
   if (existing?.heartbeatId === heartbeatId &&
-      ['available', 'unavailable'].includes(existing.status)) {
+      ['available', 'unavailable'].includes(existing.status) &&
+      (existing.nextUtcDate === nextUtcDate || hasAdjacentCoverage)) {
     return existing;
   }
 
@@ -95,8 +100,31 @@ export async function reconcileDailyPostCountReadback({
       submittedCount: readback.count,
       invalidStartedAtCount: 0,
       checkedAt,
-      heartbeatId
+      heartbeatId,
+      nextUtcDate
     };
+    if (readback.nextUtcDate === nextUtcDate && Number.isSafeInteger(readback.nextUtcDateCount) &&
+        readback.nextUtcDateCount >= 0) {
+      const nextPersistedCount = Number.isSafeInteger(storedCounts[nextUtcDate]) &&
+        storedCounts[nextUtcDate] >= 0 ? storedCounts[nextUtcDate] : 0;
+      const nextCount = Math.max(nextPersistedCount, readback.nextUtcDateCount);
+      heartbeatState.postCountByUtcDate = {
+        ...heartbeatState.postCountByUtcDate,
+        [nextUtcDate]: nextCount
+      };
+      heartbeatState.postCountReadbackStatusByUtcDate = {
+        ...(heartbeatState.postCountReadbackStatusByUtcDate ?? {}),
+        [nextUtcDate]: {
+          status: 'available',
+          count: nextCount,
+          submittedCount: readback.nextUtcDateCount,
+          invalidStartedAtCount: 0,
+          checkedAt,
+          heartbeatId,
+          nextUtcDate: null
+        }
+      };
+    }
   } else {
     const reason = typeof readback?.reason === 'string' &&
       /^[a-z0-9-]{1,80}$/u.test(readback.reason)
@@ -110,7 +138,8 @@ export async function reconcileDailyPostCountReadback({
         readback.invalidStartedAtCount >= 0 ? readback.invalidStartedAtCount : null,
       reason,
       checkedAt,
-      heartbeatId
+      heartbeatId,
+      nextUtcDate
     };
   }
   const existingStatuses = heartbeatState.postCountReadbackStatusByUtcDate &&
@@ -119,7 +148,15 @@ export async function reconcileDailyPostCountReadback({
     ? heartbeatState.postCountReadbackStatusByUtcDate : {};
   heartbeatState.postCountReadbackStatusByUtcDate = {
     ...existingStatuses,
-    [utcDate]: status
+    [utcDate]: status,
+    ...(status.status === 'unavailable' ? {
+      [nextUtcDate]: {
+        ...status,
+        count: null,
+        submittedCount: null,
+        nextUtcDate: null
+      }
+    } : {})
   };
   return status;
 }

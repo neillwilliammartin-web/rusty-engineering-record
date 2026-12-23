@@ -5821,3 +5821,28 @@ test('daily submitted-post reconciliation never lowers a persisted count and pro
     heartbeatId: 'post-count-d1-exhausted'
   }), error => error === exhausted);
 });
+
+test('daily post-count aggregate also covers the following UTC date for a midnight-crossing Workflow', async () => {
+  const heartbeatState = {};
+  const status = await engine.reconcileDailyPostCountReadback({
+    heartbeatState,
+    storage: {
+      async getSubmittedPostAttemptCountForUtcDate() {
+        return {
+          status: 'available',
+          count: 3,
+          submittedCount: 3,
+          invalidStartedAtCount: 0,
+          nextUtcDate: '2026-12-24',
+          nextUtcDateCount: 1
+        };
+      }
+    },
+    at: '2026-12-23T23:45:00.000Z',
+    heartbeatId: 'midnight-crossing-heartbeat'
+  });
+  assert.equal(status.count, 3);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-23'], 3);
+  assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 1);
+  assert.equal(heartbeatState.postCountReadbackStatusByUtcDate['2026-12-24'].status, 'available');
+});

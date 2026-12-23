@@ -2409,7 +2409,8 @@ test('submitted original-post count includes only started post submissions and f
 
   const valid = await repository.getSubmittedPostAttemptCountForUtcDate('2026-12-23');
   assert.deepEqual(valid, {
-    status: 'available', count: 3, submittedCount: 5, invalidStartedAtCount: 0
+    status: 'available', count: 3, submittedCount: 5, invalidStartedAtCount: 0,
+    nextUtcDate: '2026-12-24', nextUtcDateCount: 1
   });
 
   seed({ id: 'post-missing-started-at', state: 'started', includeStartedAt: false });

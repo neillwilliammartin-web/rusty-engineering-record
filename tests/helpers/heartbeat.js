@@ -104,7 +104,9 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
     status: 'available',
     count: heartbeatState.postCountByUtcDate[utcDate] ?? 0,
     submittedCount: heartbeatState.postCountByUtcDate[utcDate] ?? 0,
-    invalidStartedAtCount: 0
+    invalidStartedAtCount: 0,
+    nextUtcDate: new Date(Date.parse(utcDate + 'T00:00:00.000Z') + 86_400_000).toISOString().slice(0, 10),
+    nextUtcDateCount: 0
   });
   return { clock, events, platform, storage, ledger, heartbeatState, ports: { clock, platform, storage, ledger } };
 }
