@@ -1,6 +1,6 @@
-# Rusty current handover — 23 December 2026, 19:25 UTC
+# Rusty current handover — 23 December 2026, 19:36 UTC
 
-This is the single current operator handover. It supersedes earlier current-position snapshots; older entries remain historical audit evidence.
+This is the single current operator handover. It supersedes earlier current-position snapshots; older entries remain historical audit evidence. Documentation close-out PR #1083 merged to main as 300184f743de6a7a740377edaadb48deba30529d after PR #1079; the 19:36 UTC repository audit found no open PRs or code candidates.
 
 ## 1. Production truth
 
