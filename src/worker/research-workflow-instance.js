@@ -424,7 +424,11 @@ async function runResearchWorkflowWork({
       postQueuePostsProcessed: postQueueOutcome.postsProcessed,
       notificationReplyStatus: replyOutcome.status,
       notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-      notificationPageCursorStatus: pageCursorOutcome.status,
+      notificationDeferredWorkUnits,
+      notificationLaneDeferredReason,
+      notificationDeferredWorkUnits,
+    notificationLaneDeferredReason,
+    notificationPageCursorStatus: pageCursorOutcome.status,
       publicActionStatus: 'deferred-step-ceiling',
       heartbeatId: payload.heartbeatId,
       workProfile: payload.workProfile,
@@ -495,6 +499,8 @@ async function runResearchWorkflowWork({
       postQueuePostsProcessed: postQueueOutcome.postsProcessed,
       notificationReplyStatus: replyOutcome.status,
       notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
+      notificationDeferredWorkUnits,
+      notificationLaneDeferredReason,
       notificationPageCursorStatus: pageCursorOutcome.status,
       publicActionStatus: publicActionStatuses.publicActionStatus,
       publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
@@ -853,6 +859,16 @@ function workflowPendingWork(result, envelope, reportStatus) {
   if (envelope.workUnit) {
     pending.push('The saved ' + envelope.workUnit.kind +
       ' work unit remains unfinished and is retained for a later natural heartbeat.');
+  }
+  for (const item of Array.isArray(result?.notificationDeferredWorkUnits)
+    ? result.notificationDeferredWorkUnits : []) {
+    pending.push('Notification ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
+      ' remains deferred (' + item.reason + '); its page cursor was not advanced.');
+  }
+  if (result?.notificationLaneDeferredReason &&
+      !(result?.notificationDeferredWorkUnits?.length > 0)) {
+    pending.push('Notification work remains deferred (' + result.notificationLaneDeferredReason +
+      '); its page cursor was not advanced.');
   }
   for (const [label, value] of [
     ['Notification inbox', result?.notificationStatus],
