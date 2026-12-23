@@ -73,7 +73,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
-          npx wrangler rollback "$TARGET_VERSION_ID" --name rusty-moltbook-live --message "Owner-approved manual emergency rollback" --config wrangler.production-live.jsonc
+          npx wrangler rollback "$TARGET_VERSION_ID" --name rusty-moltbook-live --message "Owner-approved manual emergency rollback" --config wrangler.production-live.jsonc --env production
 
       - name: Verify the manual rollback without touching Workflow instances
         shell: bash
