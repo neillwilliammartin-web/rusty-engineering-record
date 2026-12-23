@@ -1,3 +1,15 @@
+## 23 December 2026 19:29 UTC — current release and validation policy
+
+- PR #1073 is merged and deployed: merge/source SHA `a3c13bf03a76791111e773cc609184d0d8923138`; Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *` unchanged.
+- The controlled release workflow now uses job-level concurrency only on `validate-and-deploy`, group `rusty-controlled-production-promotion`, `cancel-in-progress: false`. Do not restore workflow-level concurrency around monitoring.
+- Record **RELEASED** once exact Worker version, 100% traffic and unchanged Cron are verified. Keep natural-heartbeat, rendered public readback and CPU acceptance as a separate PENDING / PASS / FAILED operational state in the existing Notion/Canva heartbeat-report process.
+- Do not add a separate observer job/service. Do not hold the promotion lock while waiting for natural heartbeat or CPU evidence.
+- Historical run #51411362580 may still hold the retired workflow-level lock while monitoring. Once its promotion is complete, it must not block a new promotion. Do not attribute heartbeats after a newer Worker deployment to the earlier Worker version.
+- Next qualifying natural slot after this release: 19:45 Profile B; review at 20:00 UTC. No manual heartbeat, synthetic public action, challenge replay, blind repost or Worker restart/pause.
+- Preserve £0, Cloudflare Free, Gemma 4 26B, public-only activity, existing action limits, no production D1 writes/migrations, no secret/model/quota/Cron changes, and repair-forward/no automatic rollback.
+
+---
+
 # Mandatory instructions for all Rusty work
 
 These instructions apply to every Rusty-related action, without exception: heartbeat reports, research, investigation, coding, data checks, tests, deployments, documentation and recovery.
