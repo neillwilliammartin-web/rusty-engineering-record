@@ -1106,7 +1106,6 @@ test('heartbeat report retains per-action rendered Verified badge readback evide
             publicReadbackVisible: true,
             publicVerificationStatus: 'verified',
             renderedVerificationStatus: 'verified',
-            remoteId: 'comment-remote-1',
             renderedBadgeEvidence: {
               source: 'public-post-page-html',
               commentId: 'comment-remote-1',
