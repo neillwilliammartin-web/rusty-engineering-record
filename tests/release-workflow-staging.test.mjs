@@ -244,6 +244,7 @@ test('rollback terminates only non-terminal natural candidate Workflow instances
   const restoreIndex = rollbackBlock.indexOf('wrangler rollback "$PREVIOUS_VERSION_ID"');
   const terminateIndex = rollbackBlock.indexOf('--request PATCH');
   const deleteIndex = rollbackBlock.indexOf('--request DELETE');
+  const restoredReadbackIndex = rollbackBlock.indexOf('restored="$(curl');
 
   assert.match(rollbackBlock, /PROMOTED_AT/);
   assert.match(rollbackBlock, /CANDIDATE_PROMOTION_STARTED_AT/);
@@ -259,8 +260,11 @@ test('rollback terminates only non-terminal natural candidate Workflow instances
   assert.match(rollbackBlock, /rusty-online-\[0-9\]\{17\}/);
   assert.match(rollbackBlock, /--data '\{"status":"terminate","rollback":true\}'/);
   assert.match(rollbackBlock, /status == "rollingBack"/);
-  assert.match(rollbackBlock, /All non-terminal natural Workflow instances created after exact candidate promotion were terminated/);
+  assert.match(rollbackBlock, /All non-terminal natural Workflow instances created after the candidate promotion \(or its pre-deploy attempt cutoff\) were terminated/);
+  assert.match(rollbackBlock, /rollback_command_succeeded=false/);
+  assert.match(rollbackBlock, /for attempt in \$\(seq 1 3\)/);
   assert.ok(restoreIndex >= 0 && restoreIndex < terminateIndex);
+  assert.ok(terminateIndex < restoredReadbackIndex, 'candidate instances must be stopped before rollback readback can abort');
   assert.ok(terminateIndex < deleteIndex, 'candidate instances must be stopped before Workflow resource cleanup');
 });
 
