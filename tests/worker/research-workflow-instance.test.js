@@ -947,7 +947,7 @@ test('continues protected research while the post queue has more work without ad
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('continues Profile B protected discovery when a notification comment work unit is deferred', async () => {
+test('acknowledges only selected rendered-verified replies before selecting new reply work; continues Profile B protected discovery when a notification comment work unit is deferred', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
