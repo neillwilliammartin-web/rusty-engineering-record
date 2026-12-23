@@ -1,3 +1,13 @@
+## 23 December 2026 18:17 UTC — latest exact-head candidate checks
+
+- PR #1071 remains the sole open code candidate at exact head `871134ec0f40c927fc7c4b3a4f96d4c62fcbeae0`, based on release branch `fcf9cf310e55f730cd3366e0133699108cfc5308`.
+- Exact-head fast-feedback: **PASS**. First-pass-writing: **PASS**. Test-and-dry-run: **FAIL / owner review required**. The failure is specifically the protected-workflow parity guard: `.github/workflows/deploy-live-release.yml` differs from the PR base, and that workflow change requires separate owner review. This is a policy gate, not evidence of a production failure. Do not bypass it; establish the required owner review and rerun all checks on the exact head.
+- PR #1072 documentation-only reconciliation is merged into `main` as `dba7d7a9d77bf40b2aa910dd5b7f388cb558a434`. No docs PR remains open.
+- One code candidate only. Add the 18:15 report's proven runtime fixes to PR #1071 if compatible with its release-workflow scope; otherwise keep one consolidated candidate and do not open a parallel PR.
+- v346 remains RELEASED at 100%; operational monitoring remains separate. Inspect the natural 18:15 Profile A evidence at the 18:30 owner check-in. No production action was taken by this documentation update.
+
+---
+
 ## 23 December 2026 18:16 UTC — main paperwork reconciled; sole code candidate rechecking
 
 - Documentation PR #1072 merged into `main` as `dba7d7a9d77bf40b2aa910dd5b7f388cb558a434`. The canonical README, current status, resume state, handover, completion register, decision log, release runbook, branch/PR register and operator handbook now carry the v346 production position and preserve older entries as historical audit records.
