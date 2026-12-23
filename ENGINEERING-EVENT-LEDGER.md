@@ -168,3 +168,24 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - PR #1108 merged at 21:11:34Z, merge `4e2cda1a23687ee499f2742c106df089458bd145`; recorded #1106 and refreshed resume checkpoint.
 - Documentation only; no runtime or production configuration changed. Open PR list empty at 21:11:46Z.
 - Record time 21:11:46Z.
+
+
+### 2026-12-23T21:15:48Z — natural Profile A heartbeat and counter defect evidence
+- Heartbeat `rusty-online-20261223211500000`, Profile A, Worker v354 version `f7bcd878-80a0-4eb2-b9bc-10b151d094fa`; scheduled event `21:15:48.469Z`; report saved `21:16:46.655Z`; completed-with-holds, 24 Workflow steps, Workflow status incomplete.
+- Cloudflare Workflow event `21:17:00.024Z`: outcome ok, 360ms CPU, 70,990ms wall.
+- Scheduled post accepted `21:16:50.276Z`; actual model Gemma 4 26B, editorial review gold. Verification required; solver quarantined `force-direction-ambiguous`, zero answer attempts, no answer submitted.
+- Post `44c52dc2-ad01-4182-8a76-dc5c17572e2a` visible-unverified by individual-post API; exact rendered page had no green Verified badge; profile Posts list omitted it. Deferred for readback-only recovery, no duplicate/replay.
+- Persisted heartbeat state omitted the 21:15 daily post count and retained stale last-write/attempt timestamps despite one durable public write. PR #1112 fixes this; no retroactive D1 edit. Job reason said `public-comment-visible-verification-pending` for a post-kind job; inspect wording after current release.
+
+### 2026-12-23T21:32:31Z — PR #1110 deployed as Worker v356
+- Source SHA `f94cd92063b495abcfba29bb17c62fd1de51810f`; controlled release #51442661046 SUCCESS at 21:32:38Z.
+- `validate-and-deploy`: 36 SUCCESS, one failure-recording step SKIPPED; offline CPU profile SUCCESS.
+- Cloudflare deployment `49ece730-cb84-46d8-bfd8-6c9e1960dc37`, created `21:32:31.431167Z`, version `0a27e087-3b9d-4a73-8fce-e65a098245a2` (v356) at 100%; Cron `15,45 * * * *` unchanged.
+
+### 2026-12-23T21:38:18Z–21:44:47Z — PR #1112 merged; controlled release waiting safely
+- PR #1112 merged as `da5f0888265e606e213a19c8568d8d0cbc653cfb` at `21:38:18Z`. PR-head Source CI #51443899749, offline CPU #51443899735, fast feedback #51443899769, first-pass #51443899715 all SUCCESS. Merged-SHA Source CI #51444143559 and first-pass #51444143570 SUCCESS.
+- Controlled release #51444143561 started `21:38:22Z`, still IN PROGRESS at `2026-12-23T21:44:47Z`: 21 deployment steps SUCCESS; step 22 safe-gap wait. Offline CPU profile job SUCCESS.
+- Cloudflare v357 staging version `c9867ede-6834-43d6-a0f9-f3a202431872` uploaded `21:40:00.017184Z`; version upload only, NOT deployment. Latest deployment remains v356 `49ece730-cb84-46d8-bfd8-6c9e1960dc37` at 100%.
+- Safe gap >=600 seconds after prior Cron and >=600 seconds before next. After 21:45, first possible staging window 21:55. Second Workflow-enabled promotion has its own safe-gap check.
+- Open PR list empty at `2026-12-23T21:44:47Z`; no competing candidate. No D1 write/migration, Cron change, manual heartbeat, challenge replay or public test action.
+- `recorded_at`: `2026-12-23T21:44:47Z`.
