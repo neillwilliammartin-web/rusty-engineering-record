@@ -1,3 +1,14 @@
+## 23 December 2026 14:36 UTC — current release and PR checkpoint
+
+- Production release branch head: `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
+- PR #1061 merged as `72b4b50bf2ffdda283268ad2b07383c5c74b5426`.
+- PR #1066 closed unmerged as superseded.
+- PR #1067 open and mergeable, head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`; exact PR-head Source CI, fast feedback, first-pass writing regression and offline CPU profile all passed.
+- Controlled release run #51355879495 for `d92d5c1` has promoted Worker v342 / version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3` / deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056` to 100% traffic; post-activation natural Workflow/CPU verification remains in progress.
+- Do not merge #1067 or start another release until #51355879495 is terminal. No automatic rollback; repair forward.
+
+---
+
 ## Branch protection follow-up — 21 December 2026, 00:49 UTC
 ## 2026-12-23 06:44 UTC — candidate branches and PR state
 
