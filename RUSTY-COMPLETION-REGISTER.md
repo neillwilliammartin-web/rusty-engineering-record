@@ -1,3 +1,15 @@
+## 23 December 2026 19:29 UTC — PR #1073 completed and deployed
+
+- PR #1073 merged as `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run #51417475421 completed successfully.
+- Production Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *` unchanged.
+- Exact-head checks passed: Source CI/full 2,290-test offline suite and exact-SHA acceptance proof; reproducible build; fast feedback; first-pass writing regression; offline CPU profile.
+- Stale-run recovery correction is live: current-run reservations and owner-job activity are included in the expired run's bounded recovery; historical held/terminal reservations remain intact and no longer pin the current stale lease. Recovery remains GET-only.
+- Release lifecycle correction is live: job-level promotion-only lock `rusty-controlled-production-promotion`; release completion is independent of subsequent natural heartbeat/CPU validation; existing reports remain the monitoring source.
+- **State: RELEASED / operational validation PENDING.** The 19:15 Profile A heartbeat predates this deployment. Next natural post-release slot is 19:45 Profile B, review 20:00 UTC. Do not accept legacy run #51411362580's later evidence as proof for this Worker version.
+- No production D1 write/migration, secret/model/quota/Cron change, manual heartbeat, synthetic public action, challenge replay, Worker restart/pause, paid service or separate observer job.
+
+---
+
 ## 2026-12-23T17:59:35Z — v346 released; natural validation pending
 
 **Production deployment is confirmed. Operational validation is a separate pending state.** This checkpoint supersedes earlier current-version and candidate statements below; previous records remain historical audit evidence.
