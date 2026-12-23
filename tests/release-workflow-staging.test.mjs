@@ -309,7 +309,10 @@ test('post-activation CPU evidence must come from a Workflow instance created af
   assert.doesNotMatch(block, /promotion_cutoff/);
   assert.match(block, /trigger_source == "binding"/);
   assert.match(block, /status != "complete"/);
-  assert.match(block, /max_wait_seconds=3600/);
+  assert.match(block, /max_wait_seconds=5400/);
+  assert.match(block, /profile_a_count/);
+  assert.match(block, /profile_b_count/);
+  assert.match(block, /profile_a_count > 0 && profile_b_count > 0/);
   assert.match(block, /completion_detected_epoch="\$\(date -u \+%s\)"/);
   assert.match(block, /metrics_ready_at=\$\(\(completion_detected_epoch \+ 15 \* 60\)\)/);
   assert.doesNotMatch(block, /latest_created_epoch/);
@@ -330,11 +333,13 @@ test('the release waits for the natural Workflow instance and checks the post-ac
   assert.ok(postActivation < rollback);
   assert.match(releaseWorkflow, /timeout-minutes: 120/);
   assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT: \$\{\{ steps\.promote_candidate\.outputs\.promoted_at \}\}/);
-  assert.match(block, /max_wait_seconds=3600/);
+  assert.match(block, /max_wait_seconds=5400/);
   assert.match(block, /metrics_ready_at/);
   assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
   assert.match(block, /verify-rusty-cloudflare-free-reserve\.mjs/);
-  assert.ok(block.includes('15|16|45|46'));
+  assert.ok(block.includes('15|16'));
+  assert.ok(block.includes('45|46'));
+  assert.match(block, /waiting for the other profile/);
   assert.ok(!block.includes('wrangler workflows trigger'));
 });
 
