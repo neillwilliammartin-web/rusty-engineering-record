@@ -40,7 +40,8 @@ async function loadCreativeHistory(repository) {
       lane: 'public',
       createdAt: item.createdAt ?? null,
       text: item.publicText.slice(0, 1000),
-      category: 'public-comment'
+      category: 'public-comment',
+      submolt: typeof item.submolt === 'string' ? item.submolt.slice(0, 80) : null
     }));
   return [...(Array.isArray(creativeHistory) ? creativeHistory : []), ...publicHistory];
 }
