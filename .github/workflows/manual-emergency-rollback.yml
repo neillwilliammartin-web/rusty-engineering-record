@@ -1,0 +1,88 @@
+name: Manual emergency rollback (owner-confirmed)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_version_id:
+        description: Exact Cloudflare Worker version UUID to restore
+        required: true
+        type: string
+      confirm_emergency:
+        description: Confirm that this is an explicitly authorised emergency rollback
+        required: true
+        type: boolean
+        default: false
+      reason:
+        description: Brief reason for invoking the emergency rollback
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  emergency-rollback:
+    if: ${{ github.actor == 'neillwilliammartin-web' && inputs.confirm_emergency == true }}
+    runs-on: ubuntu-latest
+    environment: production-emergency-rollback
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact repository configuration
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install the locked Wrangler toolchain
+        run: npm ci
+
+      - name: Validate the exact target version
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_VERSION_ID: ${{ inputs.target_version_id }}
+          EMERGENCY_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_VERSION_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "Target must be an exact Worker version UUID."; exit 1; }
+          [[ -n "$EMERGENCY_REASON" ]] || { echo "A reason is required."; exit 1; }
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
+          target="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$root/versions/$TARGET_VERSION_ID")"
+          jq -e --arg target "$TARGET_VERSION_ID" '.success == true and .result.id == $target' <<<"$target" >/dev/null
+          deployments="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$root/deployments?per_page=5")"
+          jq -e '.success == true and (.result.deployments[0].versions | length) == 1 and .result.deployments[0].versions[0].percentage == 100' <<<"$deployments" >/dev/null
+          current_version="$(jq -r '.result.deployments[0].versions[0].version_id' <<<"$deployments")"
+          [[ "$current_version" != "$TARGET_VERSION_ID" ]] || { echo "Requested version is already live."; exit 1; }
+          echo "Validated exact target $TARGET_VERSION_ID; current live version is $current_version."
+          echo "Requested by: $GITHUB_ACTOR"
+          echo "Reason: $EMERGENCY_REASON"
+
+      - name: Perform explicitly authorised emergency rollback
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_VERSION_ID: ${{ inputs.target_version_id }}
+        run: |
+          set -euo pipefail
+          npx wrangler rollback "$TARGET_VERSION_ID" --config wrangler.production-live.jsonc
+
+      - name: Verify exact 100 percent restored Worker traffic
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_VERSION_ID: ${{ inputs.target_version_id }}
+          EMERGENCY_REASON: ${{ inputs.reason }}
+        run: |
+          set -euo pipefail
+          root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          deployments="$(curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$root/workers/scripts/rusty-moltbook-live/deployments?per_page=5")"
+          jq -e --arg target "$TARGET_VERSION_ID" '.success == true and ([.result.deployments[0].versions[]? | select(.version_id == $target and .percentage == 100)] | length) == 1' <<<"$deployments" >/dev/null
+          echo "Manual emergency rollback confirmed: exact target is at 100 percent."
+          echo "Reason: $EMERGENCY_REASON"
+          echo "No Workflow instances or Workflow resources were terminated or deleted."
