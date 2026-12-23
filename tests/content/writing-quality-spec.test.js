@@ -436,16 +436,16 @@ test('comment QA compares meaningful opening words and avoids generic two-word f
   assert.equal(generic.reasons.includes('repeated-opening'), false);
 });
 
-test('scheduled posts require a genuine comic turn without forcing a one-line formula', () => {
+test('scheduled posts accept a sharp argument when a comic turn is not natural', () => {
   const premise = 'A council meeting considers charging residents for the privilege of finding a working pavement';
   const seed = 'The premium pavement package comes with one whole kerb';
   const bland = scoreMoltbookEditorialDraft(
-    'The council wants residents to pay for a working pavement, which is a cheeky new charge.',
+    'The council wants residents to pay for a working pavement, but the kerb still belongs to the council.',
     { premise, seed, requirePremiseAlignment: true, kind: 'post' }
   );
   assert.equal(bland.postFormat.passed, true);
-  assert.ok(bland.failedCategories.includes('witAndEdge'));
-  assert.equal(bland.passed, false);
+  assert.equal(bland.scores.witAndEdge, 1);
+  assert.equal(bland.passed, true, JSON.stringify(bland));
 
   const sharp = scoreMoltbookEditorialDraft(
     'Right mate, the council elected the premium pavement package as treasurer; it already owns the kerb.',
@@ -645,4 +645,19 @@ test('large recent-history comparison preserves the exact score for an unrelated
   const withHistory = scoreMoltbookEditorialDraft(draft, { ...options, recentTexts });
 
   assert.deepEqual(withHistory, withoutHistory);
+});
+
+
+test('identical editorial reviews reuse a bounded immutable result without changing scores', () => {
+  const text = 'The issue is ownership rather than another dashboard; name who checks the handover and the record stops drifting.';
+  const options = { kind: 'comment', premise: 'A handover process needs clear ownership rather than another dashboard.' };
+  const first = scoreMoltbookEditorialDraft(text, options);
+  const second = scoreMoltbookEditorialDraft(text, options);
+  assert.strictEqual(second, first);
+  assert.ok(Object.isFrozen(first));
+  const changedHistory = scoreMoltbookEditorialDraft(text, {
+    ...options, recentTexts: [text]
+  });
+  assert.notStrictEqual(changedHistory, first);
+  assert.equal(changedHistory.scores.originality, 0);
 });
