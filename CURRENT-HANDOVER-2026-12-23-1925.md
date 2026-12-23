@@ -69,3 +69,11 @@ This is pre-v350 evidence. Do not attribute it to the new release.
 - PR #1073: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1073
 - Controlled release #51417475421: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51417475421
 - Historical v348 monitor #51411362580: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51411362580
+
+
+## Addendum — 23 December 2026, 19:34 UTC
+
+- Documentation PR #1079 merged to main as 480e5503bcda578d69f0bc8c9ad3060cbe9386ab.
+- The newer README/plain-English guide refresh from PR #1077 remains preserved. The stale-base draft PR #1078 was closed unmerged and superseded; no changes from it were lost.
+- There are now zero open PRs and no active code candidate. The one-candidate rule remains in force.
+- This was documentation-only on main. Production remains Worker v350 at 100% traffic with unchanged Cron; no production resources or runtime code changed.
