@@ -1,3 +1,16 @@
+# Branch and PR status — 23 December 2026, 23:27 UTC
+
+- Production branch `rusty-production-release-20261211` head: `51061bd6ba308bab1e5bb0b30e95a60f180fe53a` (PR #1131 merged).
+- Live Worker v364 / version `3333a817-b46f-45ec-93e1-8e71ab8af9f8`, deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`, 100% traffic; ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`.
+- Release #648 / run #51461369213 completed SUCCESS at `23:25:29Z`; Cron unchanged `15,45 * * * *`.
+- Main documentation branch at snapshot start: `8885d3f58f2f363fe5eddd6625afb6f4d7300ee0`. This docs update is based on that exact main SHA and does not touch production source.
+- PR #1131 merged; open PR list returned empty at `23:26:26Z`. No runtime candidate open. This branch contains documentation-only handover updates.
+- Next natural v364 acceptance: 23:45 Profile B / review 00:00 UTC on 24 Dec.
+
+**prepared_at:** `2026-12-23T23:27:27Z`. Older entries below are historical.
+
+---
+
 # Branch and PR status — 23 December 2026, 22:30 UTC
 
 - Production branch `rusty-production-release-20261211` head and deployed source SHA: `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`.

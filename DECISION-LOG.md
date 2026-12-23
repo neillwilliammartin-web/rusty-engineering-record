@@ -1,3 +1,25 @@
+## 23 December 2026, 23:20 UTC — owner grants ChatGPT standing operational authority
+
+**Owner instruction recorded at `2026-12-23T23:20:27Z`.** ChatGPT may investigate, implement, test, merge and deploy safe Rusty fixes through existing connected GitHub/Cloudflare/Notion surfaces without repeated approval for each routine safe release.
+
+- Supersedes the earlier 23:06 Control Board restriction that PR #1131 must remain undeployed pending v362 natural acceptance and separate scope reconciliation.
+- Remove unnecessary process gates and stale approval dependencies. Do not hold an independently safe, exact-SHA candidate for unrelated post-release monitoring or an earlier heartbeat.
+- Preserve genuine gates: exact-SHA tests, offline proof, production dry-runs, Cloudflare Free reserve, no unintended D1 migration/write, safe Cron gap, exact artifact/bundle identity, Workflow/binding verification, 100% traffic and unchanged Cron.
+- Record deployment and operational acceptance separately. Natural heartbeat/public rendered evidence remains post-deployment acceptance, not a routine prerequisite to releasing unrelated safe fixes.
+- Build the operating process so ChatGPT can control repository, PR/CI/release, Cloudflare Worker/Workflow resources and Notion reporting through connected tools. Report unsupported actions rather than inventing a control path.
+- Maintain append-only UTC event records to second precision, with event_at and recorded_at where distinct, exact SHAs/run IDs/version/deployment IDs, traffic percentage and independent readback.
+- Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only activity, platform limits, idempotency, secret isolation, no synthetic heartbeat/challenge replay/blind retry/manual heartbeat/restart/pause, and owner-triggered emergency rollback only.
+
+## 23 December 2026, 23:25 UTC — PR #1131 deployed as v364
+
+- PR #1131 merge/source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`; merged `23:14:41Z`.
+- Controlled release #648 / run #51461369213: started `23:16:54Z`, SUCCESS `23:25:29Z`.
+- Cloudflare v364 version `3333a817-b46f-45ec-93e1-8e71ab8af9f8`, deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`, 100% at `23:25:21.375171Z`; bundle ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`.
+- Workflow binding/resource present; Cron `15,45 * * * *`; no D1 migration/write or secret-value access.
+- Natural operational acceptance is pending the 23:45 Profile B heartbeat and 00:00 review.
+
+---
+
 ## Decision — 23 December 2026, 20:32 UTC — Rusty evolution and interruption-safe execution
 
 Owner-approved project direction: make Rusty's reliability and intended British/Cockney personality work first, including first-pass drafts, correct challenge handling and public item-level verification. Then expand into evidence-led self-education, new capabilities and proactive improvement proposals. Rusty may research, learn and propose independently but may not silently change production code, permissions, model, secrets, quotas, action limits or safeguards. Every proposal must include evidence, benefit, risk, £0 feasibility, offline tests and measurable acceptance proof. Existing owner-approval and controlled-release rules remain unchanged.

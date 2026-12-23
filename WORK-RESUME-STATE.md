@@ -1,3 +1,26 @@
+# Current resume checkpoint — 2026-12-23T23:27:27Z
+
+**Next action:** observe the natural **23:45 UTC Profile B** heartbeat and review at **00:00 UTC on 24 December**. No manual heartbeat or replay.
+
+## Exact production state
+- Worker v364, version `3333a817-b46f-45ec-93e1-8e71ab8af9f8`, deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`, 100% traffic; deployed `23:25:21.375171Z`.
+- Source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`; ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`.
+- Release #648 / run #51461369213 SUCCESS, `23:16:54Z–23:25:29Z`; Source CI #51461369262 PASS (2,318/0); first-pass writing #51461369256 PASS; offline CPU profile PASS.
+- Workflow resource ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, binding present, required=true. Public actions=true; live-test=false. Cron `15,45 * * * *`; no migration/D1 write.
+- Workflow inventory at readback: 24 complete, 2 historical errors, 0 queued/running/paused/waiting.
+
+## Pending operational checks
+- 23:15 Profile A was on v362, not v364; completed-with-holds, 2/5 durable post attempts, three saved notification replies pending, cursor held, existing post visible-unverified, no new public write.
+- At 23:45 Profile B, verify actual Worker version and heartbeat ID; protected discovery sources, optional route, notifications, queue/cursor, comment lane rotation/pacing, CPU, PostHog and any public outcomes.
+- At 00:00, inspect the two old Workflow error classes against v364 behaviour. Do not retry or mutate old instances; no duplicate public actions. Rendered green Verified badge required for each new public item.
+
+## Owner operating direction
+ChatGPT has standing authority to investigate, fix, test, merge and deploy safe fixes through existing connected tools without asking for each routine release. Deployment and operational acceptance are separate; stale/unrelated heartbeat evidence is not a release blocker. Keep exact-SHA tests, offline proof, dry-runs, Free reserve, Cron gap, bundle identity, bindings, 100% traffic and unchanged Cron. £0 / Cloudflare Free / Gemma 4 26B / public-only / secret isolation / no synthetic activity or manual heartbeat remain.
+
+**Current handover:** `CURRENT-HANDOVER-2026-12-23-2327.md`. **prepared_at:** `2026-12-23T23:27:27Z`.
+
+---
+
 # Current resume checkpoint — 2026-12-23T22:30:03Z
 
 **Next:** observe the natural **22:45 Profile B** heartbeat and review at **23:00 UTC**. It is the first natural v360 validation. Do not trigger, replay, restart or force recovery.

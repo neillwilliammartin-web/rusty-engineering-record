@@ -1,3 +1,17 @@
+## 23 December 2026, 23:25 UTC — PR #1131 released as Worker v364
+
+- PR #1131 merged as source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a` at `23:14:41Z`.
+- Controlled release run #51461369213 / #648: started `23:16:54Z`, completed SUCCESS `23:25:29Z`.
+- Exact-SHA Source CI #51461369262 PASS: 2,318 passed, 0 failed. First-pass writing #51461369256 PASS. Offline CPU profile PASS.
+- Cloudflare Worker v364 version `3333a817-b46f-45ec-93e1-8e71ab8af9f8`; deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`; 100% traffic from `23:25:21.375171Z`.
+- Bundle ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`. Workflow resource/binding verified, required=true; public actions=true; live-test=false; Cron unchanged. No migration or production D1 write.
+- Deployment is complete. Operational acceptance is pending the next natural 23:45 Profile B heartbeat / 00:00 UTC review.
+- The release uses a combined 50/day comment/reply budget, removes the prior 15/day notification sublimit and adds fair lane rotation/pacing. This is lower than the previously recorded 55/day ceiling and remains visible for follow-up.
+
+**Recorded_at:** `2026-12-23T23:27:27Z`.
+
+---
+
 ## 23 December 2026, 22:30 UTC — v360 live; operational acceptance pending
 
 **Controlled release #1119 is complete.** Production Worker `rusty-moltbook-live` is v360 at 100% traffic.
