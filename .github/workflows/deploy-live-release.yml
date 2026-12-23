@@ -932,16 +932,28 @@ jobs:
           set -euo pipefail
           root="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/rusty-moltbook-live"
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")"
-          active_stage="$(jq -r --arg stage "$STAGE_VERSION_ID" '
-            [.result.deployments[0].versions[]? | select(.version_id == $stage) | .percentage] | add // 0
-          ' <<< "$deployments")"
-          active_candidate="$(jq -r --arg candidate "$CANDIDATE_VERSION_ID" '
-            [.result.deployments[0].versions[]? | select(.version_id == $candidate) | .percentage] | add // 0
-          ' <<< "$deployments")"
-          active_previous="$(jq -r --arg previous "$PREVIOUS_VERSION_ID" '
-            [.result.deployments[0].versions[]? | select(.version_id == $previous) | .percentage] | add // 0
-          ' <<< "$deployments")"
+          deployments_readback_ok=true
+          if ! deployments="$(curl --fail --silent --show-error -H "$auth" "$root/deployments?per_page=5")" || \
+            ! jq -e '.success == true and (.result.deployments[0].versions | type == "array")' <<< "$deployments" >/dev/null; then
+            deployments_readback_ok=false
+            echo "::warning::Could not read the current deployment allocation; attempting to restore the exact previous version because the release may have partially promoted."
+            active_stage=1
+            active_candidate=0
+            active_previous=0
+            if [[ -n "$PROMOTED_AT" || -n "$CANDIDATE_PROMOTION_STARTED_AT" ]]; then
+              active_candidate=1
+            fi
+          else
+            active_stage="$(jq -r --arg stage "$STAGE_VERSION_ID" '
+              [.result.deployments[0].versions[]? | select(.version_id == $stage) | .percentage] | add // 0
+            ' <<< "$deployments")"
+            active_candidate="$(jq -r --arg candidate "$CANDIDATE_VERSION_ID" '
+              [.result.deployments[0].versions[]? | select(.version_id == $candidate) | .percentage] | add // 0
+            ' <<< "$deployments")"
+            active_previous="$(jq -r --arg previous "$PREVIOUS_VERSION_ID" '
+              [.result.deployments[0].versions[]? | select(.version_id == $previous) | .percentage] | add // 0
+            ' <<< "$deployments")"
+          fi
 
           if [[ "$active_stage" != "0" || "$active_candidate" != "0" ]]; then
             rollback_command_succeeded=false
