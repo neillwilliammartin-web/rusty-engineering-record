@@ -263,7 +263,9 @@ test('post-activation CPU evidence must come from a Workflow instance created af
   assert.match(block, /trigger_source == "binding"/);
   assert.match(block, /status != "complete"/);
   assert.match(block, /max_wait_seconds=3600/);
-  assert.match(block, /metrics_ready_at/);
+  assert.match(block, /completion_detected_epoch="\$\(date -u \+%s\)"/);
+  assert.match(block, /metrics_ready_at=\$\(\(completion_detected_epoch \+ 15 \* 60\)\)/);
+  assert.doesNotMatch(block, /latest_created_epoch/);
   assert.match(block, /d1\/insights\/databases/);
   assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
   assert.match(block, /verify-rusty-cloudflare-free-reserve\.mjs/);
