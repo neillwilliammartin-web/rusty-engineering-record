@@ -14,7 +14,7 @@ export const RECENT_FRAME_PATTERNS = new Map([
   ['which-means ending', /\bwhich means\b/u],
   ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u],
   ['text-says framing', /\bthe text says\b/u],
-  ['proper-adjective framing', /\bit(?:'s| is) a proper\b/u],
+  ['proper-adjective framing', /\bproper\b/u],
   ['innit-tag ending', /\binnit\b/u]
 ]);
 const RECENT_OPENING_PATTERNS = new Map([
