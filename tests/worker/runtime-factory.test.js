@@ -2374,7 +2374,7 @@ test('core profile check can complete all five required API reads within its pro
   ], 'the five core reads complete; the optional rendered profile fetch is deferred at the lane boundary');
 });
 
-test('optional conversation reads cannot consume the protected three fresh-thread reads', async () => {
+test('joined conversation reads use the protected three thread reads independently of optional research', async () => {
   let capturedSources = null;
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
@@ -2405,15 +2405,15 @@ test('optional conversation reads cannot consume the protected three fresh-threa
   await capturedSources.getDiscussionThread('optional-thread', {
     post: { id: 'optional-thread', title: 'A useful discussion' }
   });
-  assert.equal(capturedSources.getBudgetSnapshot().used, 1,
-    'a saved post snapshot lets Profile B read joined-conversation comments in its one-request optional pool');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 0,
-    'optional reads must not consume the protected fresh-thread pool');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 0,
+    'joined-conversation reads must not consume the optional research allowance');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
+    'joined-conversation reads must consume one protected thread-read request');
 
   await capturedSources.getFreshDiscussionComments('fresh-thread');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
-    'fresh candidate comment reads must consume the protected thread-read pool');
-  assert.equal(capturedSources.getBudgetSnapshot().used, 1);
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 2,
+    'fresh candidate comment reads must also consume the protected thread-read pool');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 0);
   assert.deepEqual(requests, [
     '/api/v1/posts/optional-thread/comments',
     '/api/v1/posts/fresh-thread/comments'

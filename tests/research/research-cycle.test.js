@@ -136,7 +136,8 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
       status: 'active', nextCheckAt: '2026-12-16T15:00:00.000Z'
     });
   }
-  let optionalRemaining = 1;
+  let optionalRemaining = 0;
+  let threadRemaining = 3;
   let discoveryRemaining = 7;
   let conversationReads = 0;
   let discussionReads = 0;
@@ -144,25 +145,30 @@ test('Profile B limits joined-thread reads to preserve seven requests for fresh 
     now, workProfile: 'b', settings: { interests: [] },
     sources: {
       getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1 - optionalRemaining, remaining: optionalRemaining }),
+      getDiscussionThreadBudgetSnapshot: () => ({
+        name: 'research-thread-reads', limit: 3, used: 3 - threadRemaining, remaining: threadRemaining
+      }),
       getDiscussionDiscoveryBudgetSnapshot: () => ({
         name: 'research-discovery', limit: 7, used: 7 - discoveryRemaining, remaining: discoveryRemaining
       }),
       async getDiscussionThread(id) {
         conversationReads += 1;
-        optionalRemaining -= 1;
+        threadRemaining -= 1;
         return { available: true, post: { id }, comments: [] };
       },
       async listDiscussions({ workProfile }) {
         discussionReads += 1;
         assert.equal(workProfile, 'b');
-        assert.equal(discoveryRemaining, 7, 'one optional joined-thread read must not spend the seven-source discovery reserve');
+        assert.equal(discoveryRemaining, 7, 'one joined-thread read must not spend the seven-source discovery reserve');
         discoveryRemaining = 0;
         return [];
       }
     },
     repository
   });
-  assert.equal(conversationReads, 1, 'Profile B checks only one old conversation before fresh discovery');
+  assert.equal(conversationReads, 1, 'Profile B checks one old conversation from the protected thread-read pool');
+  assert.equal(optionalRemaining, 0, 'optional research exhaustion must not gate a reserved conversation read');
+  assert.equal(threadRemaining, 2, 'the conversation must spend exactly one protected thread-read request');
   assert.equal(discussionReads, 1, 'fresh discovery still runs with its full seven-request reserve');
   assert.equal(result.conversationsChecked, 1);
 });

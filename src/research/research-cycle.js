@@ -1087,11 +1087,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       }
       const configuredConversationChecks = Number.isInteger(settings.maxConversationChecksPerCycle)
         ? settings.maxConversationChecksPerCycle : 20;
-      const researchBudget = typeof sources.getBudgetSnapshot === 'function'
-        ? sources.getBudgetSnapshot() : null;
-      // Profile B may check one joined thread from the optional research pool.
-      // Fresh discussion discovery has a separate seven-request client, so this
-      // optional work cannot spend or reduce its capacity.
+      const researchBudget = typeof sources.getDiscussionThreadBudgetSnapshot === 'function'
+        ? sources.getDiscussionThreadBudgetSnapshot()
+        : typeof sources.getBudgetSnapshot === 'function' ? sources.getBudgetSnapshot() : null;
+      // Joined-conversation checks use the dedicated thread-read pool. Optional
+      // RSS/follow research cannot consume or gate this independent allowance.
       const requestsAvailableForConversations = researchBudget &&
         Number.isFinite(researchBudget.remaining)
         ? researchBudget.remaining
