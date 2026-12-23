@@ -58,8 +58,7 @@ export async function reconcileDailyPostCountReadback({
   const nextUtcDate = new Date(atMs - (atMs % 86_400_000) + 86_400_000).toISOString().slice(0, 10);
   const hasAdjacentCoverage = Object.values(
     heartbeatState.postCountReadbackStatusByUtcDate ?? {}
-  ).some(entry => entry?.heartbeatId === heartbeatId && entry.nextUtcDate === utcDate &&
-    typeof entry.checkedAt === 'string' && entry.checkedAt.slice(0, 10) === utcDate);
+  ).some(entry => entry?.heartbeatId === heartbeatId && entry.nextUtcDate === utcDate);
   if (existing?.heartbeatId === heartbeatId &&
       ['available', 'unavailable'].includes(existing.status) &&
       (existing.nextUtcDate === nextUtcDate || hasAdjacentCoverage)) {

@@ -5847,7 +5847,7 @@ test('daily post-count aggregate also covers the following UTC date for a midnig
   assert.equal(heartbeatState.postCountReadbackStatusByUtcDate['2026-12-24'].status, 'available');
 });
 
-test('daily post-count reconciliation refreshes prior-day adjacent coverage after UTC midnight', async () => {
+test('daily post-count reconciliation reuses adjacent-day coverage within the same heartbeat', async () => {
   const heartbeatState = {
     postCountReadbackStatusByUtcDate: {
       '2026-12-23': {
@@ -5866,19 +5866,14 @@ test('daily post-count reconciliation refreshes prior-day adjacent coverage afte
   const status = await engine.reconcileDailyPostCountReadback({
     heartbeatState,
     storage: {
-      async getSubmittedPostAttemptCountForUtcDate(utcDate) {
+      async getSubmittedPostAttemptCountForUtcDate() {
         reads += 1;
-        assert.equal(utcDate, '2026-12-24');
-        return {
-          status: 'available', count: 2, submittedCount: 2, invalidStartedAtCount: 0,
-          nextUtcDate: '2026-12-25', nextUtcDateCount: 0
-        };
+        throw new Error('adjacent-day coverage should avoid a second aggregate read');
       }
     },
     at: '2026-12-24T00:15:00.000Z',
     heartbeatId: 'midnight-crossing-heartbeat'
   });
-  assert.equal(reads, 1);
-  assert.equal(status.count, 2);
-  assert.equal(heartbeatState.postCountByUtcDate['2026-12-24'], 2);
+  assert.equal(reads, 0);
+  assert.equal(status.count, 1);
 });
