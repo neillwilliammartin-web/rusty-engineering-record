@@ -2786,13 +2786,34 @@ function sanitisedFeedbackText(value, limit) {
   return safeText(value, limit)?.replace(/\b\d+(?:\.\d+)?\b/gu, '[number]') ?? null;
 }
 
+function submittedAnswerDecimalPlaces(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^[-+]?\d+(?:\.(\d+))?$/u.exec(value.trim());
+  return match ? (match[1]?.length ?? 0) : null;
+}
+
+function extractRequiredDecimalPlaces(...values) {
+  const counts = [];
+  for (const value of values) {
+    const text = safeText(value, 240);
+    if (!text) continue;
+    for (const match of text.matchAll(/\b(?:to|with|using)\s+(\d{1,2})\s+decimal\s+places?\b/giu)) {
+      const count = Number(match[1]);
+      if (Number.isInteger(count) && count >= 0 && count <= 20) counts.push(count);
+    }
+  }
+  const uniqueCounts = [...new Set(counts)];
+  return uniqueCounts.length === 1 ? uniqueCounts[0] : null;
+}
+
 function summarizePlatformFeedback(body, statusCode) {
   const data = obj(body) ?? {};
   return {
     statusCode,
     error: sanitisedFeedbackText(data.error ?? data.code, 160),
     hint: sanitisedFeedbackText(data.hint, 240),
-    message: sanitisedFeedbackText(data.message, 160)
+    message: sanitisedFeedbackText(data.message, 160),
+    requiredDecimalPlaces: extractRequiredDecimalPlaces(data.error ?? data.code, data.hint, data.message)
   };
 }
 
@@ -3460,6 +3481,7 @@ export function createMoltbookVerificationHandler({
           reason: result.reason ?? null,
           ...(result.sourceUnitDiagnostics ? { sourceUnitDiagnostics: result.sourceUnitDiagnostics } : {}),
           answerSubmissionAttempted: typeof answerSubmitted === 'string' && answerSubmitted.length > 0,
+          submittedDecimalPlaces: submittedAnswerDecimalPlaces(answerSubmitted),
           challengeText: challenge?.challengeText?.slice(0, 1200) ?? null,
           solverAttempts: verificationAttempts.map(sanitiseLearningAttempt),
           ...(result.status === 'verified' && verifiedInterpretation ? { verifiedInterpretation } : {}),
@@ -3467,7 +3489,8 @@ export function createMoltbookVerificationHandler({
             statusCode: platformFeedback.statusCode,
             error: platformFeedback.error,
             hint: platformFeedback.hint,
-            message: platformFeedback.message
+            message: platformFeedback.message,
+            requiredDecimalPlaces: platformFeedback.requiredDecimalPlaces
           } : null,
           learningEventId: 'final',
           recordedAt: new Date(clock()).toISOString()
@@ -3508,6 +3531,8 @@ export function createMoltbookVerificationHandler({
           statusCode: result.statusCode ?? platformFeedback?.statusCode ?? null,
           verificationHttpStatusCode: Number.isInteger(result.statusCode) ? result.statusCode : null,
           platformFeedbackStatusCode: platformFeedback?.statusCode ?? null,
+          submittedDecimalPlaces: submittedAnswerDecimalPlaces(answerSubmitted),
+          platformRequiredDecimalPlaces: platformFeedback?.requiredDecimalPlaces ?? null,
           attemptCount: verificationAttempts.length,
           challengeReliabilityClass,
           challengeSloEligible
