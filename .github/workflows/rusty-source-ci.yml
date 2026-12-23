@@ -266,7 +266,7 @@ jobs:
               raise SystemExit("Workflow-only changes must not trigger a live Worker deployment.")
           release_job = release_workflow["jobs"]["validate-and-deploy"]
           promotion_concurrency = release_job.get("concurrency") or {}
-          if promotion_concurrency.get("group") != "rusty-controlled-production-promotion" or promotion_concurrency.get("cancel-in-progress") != "false":
+          if promotion_concurrency.get("group") != "rusty-controlled-production-promotion" or promotion_concurrency.get("cancel-in-progress") is not False:
               raise SystemExit("Only the production promotion job may hold the non-cancelling promotion lock.")
           release_outputs = release_job.get("outputs") or {}
           if release_outputs.get("candidate_version_id") != "$" + "{{ steps.candidate_version.outputs.version_id }}":
@@ -278,7 +278,7 @@ jobs:
               raise SystemExit("Post-release monitoring must run after successful promotion with protected production credentials.")
           if monitor_job.get("concurrency") is not None:
               raise SystemExit("Post-release monitoring must not acquire or hold the production promotion lock.")
-          if monitor_job.get("timeout-minutes") != "120":
+          if monitor_job.get("timeout-minutes") != 120:
               raise SystemExit("Post-release monitoring must have a bounded 120-minute timeout.")
           if release_job.get("environment") != "production":
               raise SystemExit("Production release must retain the protected production environment.")
