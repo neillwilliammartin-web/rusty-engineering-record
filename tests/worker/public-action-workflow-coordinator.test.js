@@ -1857,7 +1857,8 @@ test('prepared original post is deferred without submission when durable daily c
     ports: {
       clock: { now: () => now },
       storage: {
-        async beginPublicActionSubmission() { calls.push(['begin-marker']); return { status: 'started' }; }
+        async beginPublicActionSubmission() { calls.push(['begin-marker']); return { status: 'started' }; },
+        async savePublicActionSubmissionReceipt() { calls.push(['receipt']); return true; }
       },
       platform: {
         async submit() { calls.push(['POST']); return { accepted: true, status: 201 }; }
