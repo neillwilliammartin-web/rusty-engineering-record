@@ -1,5 +1,18 @@
 # Rusty Engineering Record
 
+## 23 December 2026, 22:10 UTC — Control Board priority correction
+
+- Production v358 remains at 100%; PR #1119 merged at 22:04:53Z, release #51449039433 waiting at safe-gap step 22. v359 uploaded 22:06:36.227210Z but not deployed. Next 22:15 Profile A / 22:30 review; expected safe gap 22:25–22:35.
+- PR #1116 closed; #1119 merged; #1121 closed unmerged; #1122–#1125 closed unmerged; #1126 docs merged; #1127 docs merged; #1128 duplicate docs closed. No open runtime PR. The later #1121 head did not receive its own exact-head gate run; diagnostics deferred.
+- Next runtime candidate after #1119 release: **daily original-post count reconciliation only**. Count distinct `action_submission` rows joined to post-kind `action_intent`, only states started/receipt-saved/readback-saved, with `startedAt` inside exact UTC day. Exclude prepared-only intents, comments and other dates. Never count action intents alone.
+- Reconcile `max(persisted count, durable submitted count)`; never decrease. If readback unavailable, hold original posts and recovery drafts but allow ordinary comments; report NOT AVAILABLE, never zero. Read-only D1 aggregate; no schema/migration/write.
+- Use closed #1125 submitted-post TDD tests; do not reuse #1123's action-intent-only count. Defer #1125's Workflow finish-time test.
+- Early-defer `finishedAt` is the logical scheduled slot by design. Keep it unchanged; add separate actual `recordedAt`/`workflowEndedAt` in a later independent candidate.
+- £0 / Cloudflare Free / Gemma 4 26B / public-only / existing limits; no D1 writes, Cron/secret/model/quota changes, manual heartbeat, challenge replay, duplicate public action, Worker restart/pause, paid service or automatic rollback.
+
+---
+
+
 ## 23 December 2026, 22:09 UTC — PR #1121 and duplicate candidates closed; v359 release still pending
 
 **Production remains v358 at 100%.** The controlled PR #1119 release is still waiting at the safe-gap gate; v359 is staged only.

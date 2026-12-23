@@ -275,3 +275,18 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Commit `de8a7cf456da5aa6cc4afb4342bac37669bd128c` persisted the PR #1121/#1123–#1125 closure corrections and v358/v359 safe-gap resume point across nine Markdown files.
 - The source-state observation was prepared at `22:09:36Z`; the GitHub commit's authoritative author timestamp is `22:11:26Z`. The prior draft label `recorded_at=22:09:36Z` is corrected to `prepared_at=22:09:36Z` and `persisted_in_commit_at=22:11:26Z`.
 - Correction note prepared `22:11:43Z`; GitHub commit metadata is the authority for the correction commit's own timestamp.
+
+### 2026-12-23T22:10:00Z — Control Board priority correction (supersedes 22:09 plan)
+- The next runtime candidate after release #1119 is **daily original-post count reconciliation only**. Do not bundle Workflow finish-time reporting or diagnostics.
+- Count distinct `action_submission` rows joined to post-kind `action_intent`, states started/receipt-saved/readback-saved, `startedAt` within exact UTC date. Exclude prepared-only, comments and other dates. Do not count action intents alone.
+- Reconcile max(persisted, durable submitted count); never decrement. If unavailable, hold original posts and recovery drafts, allow ordinary comments, report NOT AVAILABLE not zero. Read-only D1 aggregate; no schema/write.
+- Use closed #1125 submitted-post tests; defer its Workflow finish-time test. #1123 action-intent-only count is not acceptable.
+- Early-defer `finishedAt` remains logical slot time; add separate actual recorded/end timestamp only in a later independent fix.
+- This supersedes the 22:09 resume's bundled timestamp + count + optional route candidate. Optional route is already part of merged #1119.
+- `prepared_at`: `2026-12-23T22:14:44Z`; `persisted_at`: exact GitHub commit timestamp.
+
+### 2026-12-23T22:13:21Z — docs PR #1127 merged; 22:09 checkpoint preserved
+- PR #1127 merged to main as `5eaa6692f12cb46eddadf32b893c9f38107eb84e`. Nine Markdown files; no runtime changes.
+- Its checkpoint preserves `prepared_at=22:09:36Z` and `persisted_in_commit_at=22:11:26Z`. The 22:10 Control Board correction was not yet in that merge and is appended above.
+- PR #1128 closed unmerged 22:14:37Z as duplicate/stale-base; no runtime changes.
+

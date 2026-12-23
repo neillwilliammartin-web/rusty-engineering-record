@@ -1,34 +1,17 @@
-# Current resume checkpoint — 2026-12-23T22:09:36Z
+# Current resume checkpoint — 2026-12-23T22:14:44Z
 
-**Next:** continue observing controlled release #51449039433 at safe-gap step 22. Do not manually trigger or promote. Check natural 22:15 Profile A at 22:30; safe gap expected 22:25–22:35; next Profile B 22:45, review 23:00.
+**Next:** continue release #51449039433 without manual intervention. Check natural 22:15 Profile A at 22:30. After #1119 release completes, build one candidate for daily original-post count reconciliation only.
 
-## Production and release
-- Live Worker v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic.
-- PR #1119 merged at 22:04:53Z as `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`. Controlled release #51449039433 remains IN PROGRESS at step 22; 21 previous steps passed, offline CPU profile passed, no failures.
-- v359 legacy-safe stage `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded 22:06:36.227210Z, not deployed. Cron unchanged `15,45 * * * *`.
-- Docs PR #1126 merged to main 22:08:56Z as `4fde63c8d2bc5a3eb09752da6ae5fd9c83688383`.
+- Production remains v358, version `5d514653-c047-40de-bb8c-3f438cba5057`, deployment `38ce145f-e3b8-4a23-a95f-275c7682af56`, 100% traffic. PR #1119 merge SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; release #51449039433 waiting at safe-gap step 22. v359 `b1302c6a-5c63-4eeb-be3b-9145ef973aa2` uploaded 22:06:36.227210Z, not live. Cloudflare read-back at 22:14:44Z confirms v358 remains 100%.
+- PR #1116 closed 22:04:22Z; #1119 merged 22:04:53Z; #1121 closed 22:06:55Z; #1122–#1125 closed 22:08:26Z–22:08:30Z; #1126 docs merged 22:08:56Z; #1127 docs merged 22:13:21Z; #1128 closed duplicate 22:14:37Z. No open runtime PR.
+- #1121 later head `cba56d1e63b7d1f1eb6b56f3d2dcc8c4c01aaf0b` did not receive exact-head gates; diagnostics deferred.
+- Next candidate scope: read-only count of distinct post-kind `action_submission` rows in states started/receipt-saved/readback-saved with `startedAt` in exact UTC day, joined to `action_intent`. Exclude prepared-only intents, comments and other dates; never count intent-only.
+- Reconcile max(persisted, durable count). If readback unavailable, block posts/recovery drafts, allow ordinary comments, and report NOT AVAILABLE, never zero. No D1 writes or schema changes.
+- Use closed #1125's submitted-post TDD tests; skip its Workflow finish-time test for now. #1123's action-intent-only implementation is unsafe.
+- Separate later candidate: add actual Workflow/report recorded time while preserving logical scheduled `finishedAt`.
+- Natural checks: 22:15 A / 22:30 review; 22:45 B / 23:00 review. Expected safe release window 22:25–22:35; verify exact Worker version before any claim.
 
-## Candidate/PR cleanup
-- #1116 closed unmerged (core-read reallocation failed an offline Workflow fixture gate).
-- #1119 is merged and in controlled release.
-- #1121 closed unmerged 22:06:55Z (diagnostics; stale base). #1123–#1125 closed unmerged 22:08:26–22:08:30Z. #1122 closed unmerged (test-only TDD draft). No open PRs at 22:09:08Z.
-- No new runtime candidate while the current release is pending.
-
-## Next consolidated runtime candidate — after release completion
-1. Keep the guarded optional-lane route only for the final saved Profile B submolt, only on exact local discovery-budget exhaustion before send and with the optional slot confirmed unused.
-2. Fix report timestamp semantics: preserve the logical scheduled/event timestamp for replay stability; set report/D1 `updatedAt` from the actual report-completion clock.
-3. Reconcile daily original-post count from durable submitted action records (`action_submission`, started/receipt-saved/readback-saved), not every `action_intent`. If count readback unavailable, hold new posts but allow ordinary comments; report NOT AVAILABLE, never zero.
-4. Use the stronger retained tests from the closed drafts; one consolidated PR, exact-SHA gates, then controlled release. Do not reuse the draft that counted all intents.
-
-## Natural validation
-- 22:15 Profile A / review 22:30: exact Worker version, Workflow, report timestamps/counters, notification/follower retirement, cursor, CPU, PostHog. Rendered public proof only if a public write occurred.
-- 22:45 Profile B / review 23:00: if v359 is live, verify `submolt:builds` resumes, all seven sources complete, then notifications run. Public success requires a green Verified badge per item.
-- Firecrawl balance 347/1,000; no capture without a new public item needing rendered proof.
-
-## Hard constraints
-£0; Cloudflare Free; Gemma 4 26B; public-only; current limits and 50-request ceiling; no D1 writes/migrations; no secret/model/quota/Cron change; no manual heartbeat/challenge replay/synthetic activity; no Worker restart/pause; no paid services; no automatic rollback.
-
-**prepared_at:** `2026-12-23T22:09:36Z`; **persisted_in_commit_at:** `2026-12-23T22:11:26Z`.
+**prepared_at:** `2026-12-23T22:14:44Z`; **persisted_at:** exact GitHub commit timestamp.
 
 ---
 

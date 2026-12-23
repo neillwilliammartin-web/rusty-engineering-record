@@ -773,3 +773,18 @@ The owner requests exact-second timestamps for every build, decision, update, fi
 
 **Event time:** `2026-12-23T22:04:53Z`.
 
+
+### 2026-12-23T22:10:00Z — daily original-post count reconciliation is next priority
+
+After the controlled PR #1119 release completes, the next consolidated runtime candidate must address only daily original-post count reconciliation. Diagnostics and Workflow finish-time reporting are deferred.
+
+- Count distinct `action_submission` rows joined to matching `action_intent` records with intent kind `post`.
+- Count only submission states `started`, `receipt-saved`, `readback-saved`, where payload `startedAt` is within the exact UTC day.
+- Exclude prepared-only intents/submissions, comments and other UTC dates. Never count `action_intent` rows alone.
+- Reconcile `max(persisted postCountByUtcDate, durable submitted count)`; never decrease.
+- If readback is unavailable, hold original posts and recovery drafts but allow ordinary comments; report `NOT AVAILABLE`, never zero.
+- One read-only D1 aggregate per heartbeat; no schema, migration or write. Use the retained submitted-post TDD tests from closed PR #1125. Do not reuse PR #1123's action-intent-only count.
+- Keep early-defer `finishedAt` as logical scheduled-slot time; actual recorded/end time is a separate later candidate.
+
+**Event time:** `2026-12-23T22:10:00Z`; **prepared_at:** `2026-12-23T22:14:44Z`.
+
