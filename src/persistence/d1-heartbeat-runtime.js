@@ -28,9 +28,12 @@ function hasCompleteRenderedPublicProof(evidence, actionKind) {
         'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
   }
   if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(actionKind)) {
+    const exactCommentId = typeof evidence.remoteId === 'string' &&
+      /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId) &&
+      badge.commentId === evidence.remoteId;
+    if (!exactCommentId) return false;
     const pageOnlyExactComment = evidence.readbackSource === 'public-post-page-html' &&
-      badge?.source === 'public-post-page-html' &&
-      typeof evidence.remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId);
+      badge?.source === 'public-post-page-html';
     return evidence.threadListed === true ||
       (evidence.profileListed === true && evidence.parentRelationConfirmed === true) ||
       pageOnlyExactComment;
