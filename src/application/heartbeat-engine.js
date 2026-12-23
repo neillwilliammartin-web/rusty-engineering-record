@@ -2443,6 +2443,8 @@ export async function runHeartbeat(input, ports) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
       delete input.notificationReplyBudgetDiagnostics;
       delete input.notificationReplyBudgetSnapshot;
+      input.notificationReplyBudgetHold = false;
+      input.notificationReplyBudgetHoldUntil = null;
       if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
         input.resourceBudgetDiagnostics = null;
       }
@@ -2453,7 +2455,7 @@ export async function runHeartbeat(input, ports) {
     if (!snapshot || !['exhausted', 'temporarily-held'].includes(holdStatus)) return;
 
     // This persisted hold is only for the notification-reply sublimit. The
-    // combined 55/day comment ceiling is checked fresh by each comment lane;
+    // combined 50/day comment ceiling is checked fresh by each comment lane;
     // an older shared-budget snapshot must never be attached to another job.
     const originalBuckets = Array.isArray(hold.limitingBuckets) ? hold.limitingBuckets : [];
     const committed = Number(snapshot.committed);
@@ -2471,6 +2473,8 @@ export async function runHeartbeat(input, ports) {
       delete input.heartbeatState.notificationReplyDailyLimitHold;
       delete input.notificationReplyBudgetDiagnostics;
       delete input.notificationReplyBudgetSnapshot;
+      input.notificationReplyBudgetHold = false;
+      input.notificationReplyBudgetHoldUntil = null;
       if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
         input.resourceBudgetDiagnostics = null;
       }
