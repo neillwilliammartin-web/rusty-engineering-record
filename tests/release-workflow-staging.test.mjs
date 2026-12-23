@@ -1,6 +1,6 @@
 // This regression suite is part of the shared two-stage release Source CI contract.
 // Keep the source-CI push trigger anchored to this release regression test.
-// Guard Cloudflare's deployed-class requirement, legacy-safe staging and rollback across both versions.
+// Guard Cloudflare's deployed-class requirement, legacy-safe staging and manual emergency rollback.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -22,8 +22,8 @@ const releaseWorkflow = readFileSync(
   new URL('../.github/workflows/deploy-live-release.yml', import.meta.url),
   'utf8'
 );
-const releaseRunbook = readFileSync(
-  new URL('../RELEASE-RUNBOOK.md', import.meta.url),
+const manualRollbackWorkflow = readFileSync(
+  new URL('../.github/workflows/rusty-manual-emergency-rollback.yml', import.meta.url),
   'utf8'
 );
 const productionConfig = JSON.parse(readFileSync(
@@ -87,7 +87,7 @@ test('both staged Worker versions retain existing secret bindings without exposi
 });
 
 test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workflow resource', () => {
-  const capturePrevious = stepIndex('Capture the currently active 100 percent Worker version for rollback');
+  const capturePrevious = stepIndex('Capture the current 100 percent Worker version as a manual emergency reference');
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
@@ -125,7 +125,7 @@ test('account-wide Cloudflare Free reserve is checked before staging and again a
   const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
-  const repair = stepIndex('Leave the promoted Worker and genuine Workflows live for repair (manual emergency rollback only)');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
 
   assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
   assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
@@ -225,26 +225,39 @@ test('final Workflow-enabled promotion follows resource readback and a second sa
   assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
 });
 
-test('post-activation failure leaves the Worker and genuine Workflow instances live; rollback is manual only', () => {
-  const repairStep = stepIndex('Leave the promoted Worker and genuine Workflows live for repair (manual emergency rollback only)');
-  const repairBlock = releaseWorkflow.slice(repairStep);
+test('post-promotion failure handling is read-only and never rolls back, terminates or deletes', () => {
+  const failureRecord = stepIndex('Record failed post-promotion verification without changing production state');
+  const block = releaseWorkflow.slice(failureRecord);
+  assert.match(block, /if:.*always\(\).*failure\(\).*cancelled\(\)/s);
+  assert.match(block, /Current production allocation \(read-only\)/);
+  assert.match(block, /Automatic rollback: \*\*disabled\*\*/);
+  assert.match(block, /Natural Workflow termination: \*\*disabled\*\*/);
+  assert.match(block, /Workflow resource deletion\/recreation: \*\*disabled\*\*/);
+  assert.doesNotMatch(releaseWorkflow, /wrangler rollback|--request PATCH|--request DELETE|\\"status\\":\\"terminate\\"/);
+  assert.doesNotMatch(releaseWorkflow, /terminate.*rollback|delete.*Workflow resource/i);
+});
 
-  assert.match(releaseWorkflow, /Capture the currently active 100 percent Worker version for rollback/);
-  assert.match(repairBlock, /PREVIOUS_VERSION_ID/);
-  assert.match(repairBlock, /left untouched/);
-  assert.match(repairBlock, /Automatic rollback, Workflow termination and Workflow deletion are disabled by policy/);
-  assert.doesNotMatch(repairBlock, /wrangler rollback/);
-  assert.doesNotMatch(repairBlock, /--request PATCH|--request DELETE/);
-  assert.doesNotMatch(repairBlock, /"status":"terminate"/);
-  assert.match(releaseRunbook, /Manual emergency rollback/i);
-  assert.match(releaseRunbook, /wrangler rollback/);
-  assert.match(releaseRunbook, /Automatic rollback is prohibited/i);
+test('manual emergency rollback is owner-triggered, explicit and targets one exact Worker version', () => {
+  assert.match(manualRollbackWorkflow, /workflow_dispatch/);
+  assert.match(manualRollbackWorkflow, /target_version_id/);
+  assert.match(manualRollbackWorkflow, /id: validate/);
+  assert.match(manualRollbackWorkflow, /confirmation/);
+  assert.match(manualRollbackWorkflow, /MANUAL-EMERGENCY-ROLLBACK/);
+  assert.match(manualRollbackWorkflow, /github\.actor == 'neillwilliammartin-web'/);
+  assert.match(manualRollbackWorkflow, /environment: production/);
+  assert.match(manualRollbackWorkflow, /workers\/scripts\/rusty-moltbook-live/);
+  assert.match(manualRollbackWorkflow, /versions\/\$TARGET_VERSION_ID/);
+  assert.match(manualRollbackWorkflow, /wrangler rollback "\$TARGET_VERSION_ID"/);
+  assert.match(manualRollbackWorkflow, /--env production/);
+  assert.match(manualRollbackWorkflow, /percentage == 100/);
+  assert.match(manualRollbackWorkflow, /No Workflow instances were terminated/);
+  assert.doesNotMatch(manualRollbackWorkflow, /--request PATCH|--request DELETE|status.*terminate/i);
 });
 
 test('post-activation CPU evidence must come from a Workflow instance created after exact promotion time', () => {
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
-  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
-  const block = releaseWorkflow.slice(postActivation, repair);
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
+  const block = releaseWorkflow.slice(postActivation, rollback);
 
   assert.match(block, /PROMOTED_AT/);
   assert.match(block, /promotion_epoch_ms=/);
@@ -273,7 +286,7 @@ test('post-activation CPU evidence must come from a Workflow instance created af
 test('the release waits for the natural Workflow instance and checks the post-activation Free CPU thresholds', () => {
   const verified = stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged');
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
-  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
   const block = releaseWorkflow.slice(postActivation, rollback);
 
   assert.ok(verified < postActivation);
@@ -351,7 +364,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
-  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
 
   const preflightBlock = releaseWorkflow.slice(preflight, uploadStage);
   const verifyResourceBlock = releaseWorkflow.slice(verifyResource, uploadFinal);
@@ -361,7 +374,7 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   assert.ok(preflightBlock.includes('(.result.script_deleted // false) == false'));
   assert.ok(verifyResourceBlock.includes('(.result.script_deleted // false) == false'));
   assert.ok(verifyBindingsBlock.includes('(.script_deleted // false) == false'));
-  assert.ok(rollbackBlock.includes('(.result.script_deleted // false) == false'));
+  assert.doesNotMatch(rollbackBlock, /--request DELETE|--request PATCH|wrangler rollback/);
   assert.ok(verifyResourceBlock.includes('.result.instances | type == "object"'));
   assert.ok(verifyBindingsBlock.includes('.instances | type == "object"'));
   assert.doesNotMatch(releaseWorkflow, /(?:\\.result)?\\.script_deleted == false/);
@@ -372,7 +385,7 @@ test('pre-deployment reserve check does not treat Workflow resource creation as 
   const reserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const authorised = stepIndex('Confirm the whole exact candidate is authorised for promotion');
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
-  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const rollback = stepIndex('Record failed post-promotion verification without changing production state');
   const reserveBlock = releaseWorkflow.slice(reserve, authorised);
   const postActivationBlock = releaseWorkflow.slice(postActivation, rollback);
 
