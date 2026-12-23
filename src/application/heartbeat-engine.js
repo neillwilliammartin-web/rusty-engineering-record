@@ -2416,7 +2416,8 @@ export async function runHeartbeat(input, ports) {
     const pacingBudget = await getSharedCommentReplyBudget(ports.storage, now);
     if (!pacingBudget.ok) {
       input.commentPacingHold = 'shared-comment-reply-budget-unavailable';
-    } else if (pacingBudget.committed >= pacedCommentAllowance(now)) {
+    } else if (pacingBudget.committed < COMMENT_POLICY.PER_DAY &&
+        pacingBudget.committed >= pacedCommentAllowance(now)) {
       input.commentPacingHold = 'comment-daily-pacing';
     }
     if (input.commentPacingHold) {
