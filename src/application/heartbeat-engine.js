@@ -1718,6 +1718,13 @@ function pacedCommentAllowance(now) {
     Math.max(1, Math.ceil(elapsed / (24 * 60 * 60_000) * COMMENT_POLICY.PER_DAY)));
 }
 
+function nextPacedCommentWake(now, committed) {
+  const dayStart = Date.parse(now.slice(0, 10) + 'T00:00:00.000Z');
+  const threshold = dayStart +
+    ((Math.max(0, Number(committed)) / COMMENT_POLICY.PER_DAY) * 24 * 60 * 60_000) + 1;
+  return nextOfficialCronWake(threshold);
+}
+
 /**
  * Select one eligible public action using the same priority and recovery order
  * as the heartbeat runner. Eligibility remains caller-owned so the scheduled
@@ -2071,7 +2078,9 @@ export async function runHeartbeat(input, ports) {
   // Defer remaining comments until the next official heartbeat.
   const commentCapReached = commentActionsUsed(input.heartbeatState, logicalHeartbeatId) >= MAX_COMMENT_ACTIONS_PER_HEARTBEAT;
   if (commentCapReached) {
-    const nextAttemptAt = nextOfficialCronWake(nowMs);
+    const nextAttemptAt = input.commentPacingHold === 'comment-daily-pacing'
+      ? nextPacedCommentWake(now, pacingBudget.committed)
+      : nextOfficialCronWake(nowMs);
     for (const candidate of [...input.jobs]) {
       if (!['ordinary-comment', 'thread-participation', 'notification-reply'].includes(candidate.kind) ||
           !['queued', 'deferred'].includes(candidate.state) || !isDue(candidate, nowMs)) continue;
