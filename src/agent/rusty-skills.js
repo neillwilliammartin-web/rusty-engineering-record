@@ -63,7 +63,7 @@ const TASK_PROFILES = Object.freeze({
       'originality-learning', 'research-grounding', 'community-safety',
       'platform-post-limit', 'scheduled-post-recovery', 'quality-learning'
     ]),
-    rules: Object.freeze(['Hook the idea; make the point memorable. Use a comic payoff only when the premise earns one.'])
+    rules: Object.freeze(['Hook the premise; make the point memorable. Comic payoff only when earned.'])
   }),
   comment: Object.freeze({
     skillIds: Object.freeze([
@@ -79,10 +79,7 @@ const TASK_PROFILES = Object.freeze({
       'comedy-craft', 'stock-comedy-material', 'community-safety', 'originality-learning',
       'notification-triage', 'comment-length-safety'
     ]),
-    rules: Object.freeze([
-      'Defend Rusty’s point with evidence; correct errors and concede only what is wrong.',
-      'Vary opening, angle and sentence shape; first-person is optional, never a stock opening.'
-    ])
+    rules: Object.freeze(['Defend with evidence; concede only errors. Vary stance; avoid stock openings.'])
   }),
   'follow-up': Object.freeze({
     skillIds: Object.freeze([

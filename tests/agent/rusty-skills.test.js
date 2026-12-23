@@ -39,7 +39,7 @@ test('notification replies load direct-reply, proportionate-comeback, triage and
   for (const id of ['notification-replies', 'self-defence', 'debate-craft', 'stock-comedy-material', 'notification-triage', 'comment-length-safety', 'conversation-continuity']) {
     assert.ok(selected.skillIds.includes(id), 'missing ' + id);
   }
-  assert.deepEqual(selected.rules, ['Defend Rusty’s point with evidence; correct errors, concede only what is wrong. Clear point of view; first-person optional; first-person wording is optional.']);
+  assert.deepEqual(selected.rules, ['Defend with evidence; concede only errors. Vary stance; avoid stock openings.']);
 });
 
 test('follow-up replies carry conversation context without repetition', () => {
