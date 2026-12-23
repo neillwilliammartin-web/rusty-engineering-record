@@ -16,9 +16,9 @@ import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
   aiCalls: { dailyLimit: null },
-  ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
-  notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-  commentReplyAttempts: { dailyLimit: 55 }
+  ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+  notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+  commentReplyAttempts: { dailyLimit: 50 }
 });
 const now = '2026-12-07T12:00:00.000Z';
 
@@ -292,7 +292,7 @@ test('readback-only thread recovery fails closed when its original reservation i
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('joined discussions borrow unused notification capacity but cannot exceed 55 combined actions', async () => {
+test('joined discussions can borrow unused capacity but cannot exceed 50 combined actions', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, { visible: ['community-shared-cap'] });
   for (let i = 0; i < 25; i++) {
@@ -967,7 +967,7 @@ test('a verified follow-up preserves the original conversation and increments it
 test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
-  for (let index = 0; index < 55; index += 1) {
+  for (let index = 0; index < 50; index += 1) {
     await repository.reserveCommunityAction({ idempotencyKey: `ordinary-${index}`, actionType: 'thread-participation', now });
   }
   const base = makeJob('thread-participation', 'midnight-followup', 3);
