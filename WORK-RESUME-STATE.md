@@ -1,3 +1,36 @@
+## 23 December 2026 14:36 UTC — v342 promoted; stale Workflow lease repair in review
+
+**Current state: production release promoted; post-activation acceptance still in progress. Do not start another release until run #51355879495 reaches a terminal result.**
+
+### Live Cloudflare state
+- Worker: `rusty-moltbook-live`, **v342**, version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`, **100% traffic**, created 14:28:51 UTC.
+- Release source commit: `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`. Cloudflare version annotation matches this SHA. Script ETag `737c9d8ae746cbca6f8d745330d97d37d027a583dcc14f0c827d7aea733af33c`; controlled release independently passed the exact deployed-bundle-hash check.
+- Production bindings verified by the controlled workflow; Cron remains `15,45 * * * *`; public actions enabled and live-test mode false.
+- Controlled release run [#51355879495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51355879495) is still waiting for post-activation natural Workflow/CPU evidence. No automatic rollback occurred or is permitted.
+
+### Outstanding production issue
+- Natural Profile A Workflow `rusty-online-20261223131500000` on the previous Worker version `f4995221-5d16-4885-899d-3ade5a728e14` errored at the prepared-public-action validation step. It left `heartbeat_state.activeRun` pointing to that run; lease expired at 13:45:52 UTC.
+- The 14:15 natural Profile A Workflow completed, but its public-action preparation step skipped because the Workflow coordinator did not call the existing bounded `recoverStaleRun` path. Read-only D1 evidence still shows the stale lease; no manual D1 mutation was made.
+- The 13:45 and 14:15 Workflow instances completed; the 13:15 and 06:15 instances are the two exact pre-release errors now verified individually by the release-reserve allowlist. Unknown, additional or post-activation errors remain release blockers.
+- Next natural slots: 14:45 Profile B, then 15:15 Profile A. Never manually trigger either heartbeat, watchdog, or a Workflow instance.
+
+### Repair-forward candidate
+- PR [#1067](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1067) is open against the current release head and mergeable. Exact head: `b1e11d29ab6023633ec48f39ec52ce02f33872ca`.
+- It calls the existing bounded GET-only stale-run inspection before Workflow public-action preparation. If the lease is still active or inspection fails, it returns safe-work-pending and performs no new public action. If recovery succeeds, it completes that wake as readback-only and defers new work to the next natural heartbeat.
+- Exact PR-head checks passed: Source CI **2,272/2,272** (run #51357628823), fast feedback **2,272/2,272** (run #51357628658), first-pass writing regression (run #51357628710), and offline CPU profile (run #51357628716).
+- PR #1061 merged as `72b4b50bf2ffdda283268ad2b07383c5c74b5426`; its release marker advanced the release branch to `d92d5c1`. PR #1066 was closed unmerged as superseded by #1067.
+
+### Next safe sequence
+1. Let controlled release run #51355879495 finish; do not overlap another release.
+2. Read only the natural 14:45 Profile B and 15:15 Profile A Workflow results and post-activation CPU evidence. Distinguish completed-with-holds from public-action recovery success.
+3. Once run #51355879495 is terminal, recheck PR #1067 exact head and checks, then merge under the standing owner authorization if still green.
+4. Let the new exact-merge-SHA Source CI and controlled release run. Verify the next natural wake invokes stale-run GET-only recovery, releases the expired lease only after inspection, and does not replay the uncertain post.
+5. Independently read back version, deployment, 100% traffic, bundle hash, bindings and Cron. Keep the promoted version live on any failed gate; repair forward only.
+
+**Safety:** £0 / Cloudflare Free only. No paid service, quota increase, D1 migration/write, public test action, challenge replay, manual heartbeat/watchdog, Workflow termination, or automatic rollback. The only rollback route is the separate owner-triggered manual emergency workflow with exact version and typed confirmation.
+
+---
+
 ## Current resume point — 21 December 2026, 01:00 UTC
 ## Active continuation checkpoint — 2026-12-23 06:44:52 UTC
 
