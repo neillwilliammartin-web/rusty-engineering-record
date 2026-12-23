@@ -1,6 +1,8 @@
-# Current release policy and position — 23 December 2026, 19:25 UTC
+# Current release policy and position — 23 December 2026, 19:38 UTC
 
 **v350 is RELEASED; operational validation is PENDING.** Exact Worker version 010cd77c-3d33-4619-8328-3c1d4c5d86e2 and deployment 5a9a6c98-531f-456d-b713-e64fe9791436 are live at 100% traffic. Cron remains 15,45 * * * * UTC. Release run #51417475421 completed successfully from merged source a3c13bf03a76791111e773cc609184d0d8923138.
+
+**Current branch/source distinction:** the deployed Worker source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`. The release branch tip is later because docs-only PR #1075 (`861273acaff8c59c12b824f63108f68b6412a259`) updated its documentation; that commit is not the deployed Worker source. Keep `main` as the operator-docs branch and never sync the two diverged branches as housekeeping.
 
 ## Current owner-approved release rules
 
