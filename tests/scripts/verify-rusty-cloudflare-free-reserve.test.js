@@ -1279,6 +1279,25 @@ test('runCloudflareFreeReserveCheck verifies each exact historical failure throu
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [
     knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId
   ]);
+
+  const mismatchedDetailsFetch = async (url, options) => {
+    if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
+      calls.push({ url: String(url), method: options?.method });
+      return new Response(JSON.stringify(preparedActionErroredWorkflowDetails({
+        error: { name: 'TypeError', message: 'unapproved error detail' }
+      })), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    return fetchImpl(url, options);
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: mismatchedDetailsFetch,
+    now
+  }), /does not match an exact approved pre-release incident/);
 });
 
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
