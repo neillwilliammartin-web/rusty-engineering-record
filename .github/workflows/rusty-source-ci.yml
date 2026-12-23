@@ -112,6 +112,18 @@ jobs:
               Path(".github/workflows/deploy-live-release.yml").read_text(encoding="utf-8"),
               Loader=yaml.BaseLoader,
           )
+          # Offline CPU comparisons are diagnostic only. Functional result equality
+          # remains checked, but no percentage reduction may block pre-deployment.
+          for benchmark_name in (
+              "scripts/benchmark-writing-quality.mjs",
+              "scripts/benchmark-idea-bank-normalisation.mjs",
+              "scripts/benchmark-london-time.mjs",
+          ):
+              benchmark_source = Path(benchmark_name).read_text(encoding="utf-8")
+              if "MINIMUM_REDUCTION_PERCENT" in benchmark_source or "if (!passed) process.exitCode = 1;" in benchmark_source:
+                  raise SystemExit(f"{benchmark_name} must not enforce a pre-deployment CPU improvement threshold.")
+              if "INFORMATIONAL ONLY" not in benchmark_source or "does not gate deployment" not in benchmark_source:
+                  raise SystemExit(f"{benchmark_name} must clearly report performance as informational only.")
           cpu_profile_path = Path(".github/workflows/rusty-candidate-offline-cpu-profile.yml")
           cpu_profile_workflow = yaml.load(cpu_profile_path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
           cpu_profile_events = set((cpu_profile_workflow.get("on") or {}).keys())
