@@ -1060,7 +1060,6 @@ async function runWorkflowHeartbeatReportStep({
         workflow: true,
         workProfile: current.workProfile,
         workflowStepCount: reportEnvelope.stepCount + 1,
-        expectedWorkflowStepCount: reportEnvelope.stepCount + 2,
         workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
@@ -1096,7 +1095,6 @@ async function runWorkflowHeartbeatReportStep({
         workflow: true,
         workProfile: current.workProfile,
         workflowStepCount: reportEnvelope.stepCount + 1,
-        expectedWorkflowStepCount: reportEnvelope.stepCount + 2,
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
         ...(result?.publicActionEvidence ? { publicActionEvidence: result.publicActionEvidence } : {}),
