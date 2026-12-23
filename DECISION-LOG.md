@@ -751,3 +751,7 @@ The previous heartbeat reports contained useful operational detail but made it d
 **Status**
 
 Documented in OPERATOR-HANDBOOK.md Edition 1.8, Section 7. Apply this format to the next natural heartbeat report and future owner-facing checks.
+
+## 2026-12-23T20:38:59Z — owner decision: second-precision UTC event ledger
+
+The owner requests exact-second timestamps for every build, decision, update, fix/patch, test, merge, deployment and handover. Adopt UTC ISO 8601 timestamps, distinguish event time from record time, preserve exact SHAs/run IDs/Worker versions, and maintain append-only records. Never fabricate precision unavailable from a source. Timeouts and interrupted streams must be recorded as unknown until remote state is read back; never blindly retry. This supports continuity and prevents duplicate work, wrong-SHA tests, overwritten known-good deployments and conflicting releases.
