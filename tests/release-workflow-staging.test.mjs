@@ -343,13 +343,15 @@ test('the release waits for natural Workflow instances and records CPU diagnosti
   assert.match(block, /RUSTY_WORKFLOW_ACTIVATED_AT: \\$\\{\\{ steps\\.promote_candidate\\.outputs\\.promoted_at \\}\\}/);
   assert.match(block, /max_wait_seconds=5400/);
   assert.match(block, /metrics_ready_at/);
-  assert.match(block, /verify-rusty-d1-free-reserve\\.mjs/);
-  assert.match(block, /verify-rusty-cloudflare-free-reserve\\.mjs/);
+  assert.match(block, /verify-rusty-d1-free-reserve\.mjs/);
+  assert.match(block, /verify-rusty-cloudflare-free-reserve\.mjs/);
   assert.ok(block.includes('15|16'));
   assert.ok(block.includes('45|46'));
   assert.match(block, /waiting for the other profile/);
   assert.ok(!block.includes('wrangler workflows trigger'));
-});test('release preserves the Worker usage_model field without presenting it as account Free-plan proof', () => {
+});
+
+test('release preserves the Worker usage_model field without presenting it as account Free-plan proof', () => {
   const compatibilityChecks = releaseWorkflow.match(
     /Preserve the live Worker-level usage_model value; this is not an account-plan check/g
   ) ?? [];
@@ -370,7 +372,9 @@ test('post-activation CPU telemetry is diagnostic-only and cannot automatically 
   assert.equal(d1ReserveCli.includes('workflowStepCpuTargetMet === true'), false);
   assert.match(d1ReserveCli, /workflowStepCpuEvidenceStatus/);
   assert.match(d1ReserveCli, /workflowStepCpuTargetMet/);
-});test('CPU telemetry retains separate aggregate and per-step diagnostics while genuine failures remain blockers', () => {
+});
+
+test('CPU telemetry retains separate aggregate and per-step diagnostics while genuine failures remain blockers', () => {
   assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
   assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
   assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
@@ -386,7 +390,9 @@ test('post-activation CPU telemetry is diagnostic-only and cannot automatically 
   assert.equal(d1ReserveCli.includes('workflowCpuAverageMsPerStep < FREE_PLAN_LIMITS.workerCpuLimitMs'), false,
     'aggregate CPU averages must never be treated as per-step CPU measurements');
   assert.match(d1ReserveCli, /Cloudflare recorded failed Workflow event/);
-});test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
+});
+
+test('D1 and account-wide Cloudflare reserve checks do not duplicate API queries', () => {
   const d1Cli = d1ReserveCli.slice(
     d1ReserveCli.indexOf("if (process.argv[1]?.endsWith('verify-rusty-d1-free-reserve.mjs')) {")
   );
