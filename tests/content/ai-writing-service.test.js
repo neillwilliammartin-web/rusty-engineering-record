@@ -1262,7 +1262,7 @@ for (const scenario of [
       assert.match(firstPrompt, /Make reader value explicit with (?:a )?useful reason/i);
       assert.match(firstPrompt, /Make reader value explicit with (?:a )?useful reason/i);
       assert.match(firstPrompt, /Dry humour only when it fits/i);
-      assert.match(firstPrompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+      assert.match(firstPrompt, /Clear point of view; first-person optional/i);
       assert.match(firstPrompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
@@ -1388,21 +1388,21 @@ test('initial discussion comments apply a rolling ten-comment vocabulary and sen
   assert.match(prompt, /"avoidOpenings":\[/);
   assert.match(prompt, /Vary (?:the )?opening, angle and sentence shape/i);
   assert.match(prompt, /because\/which-means explanations/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.doesNotMatch(prompt, /A practical “so” consequence alone does NOT earn wit\/edge/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast.*A thread-specific dry turn or fair cheeky challenge can work when the thread supports it/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike shortcuts/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
 });
 
@@ -2133,18 +2133,18 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Brief.finalDirectQuestion.*exact final question/i);
   assert.match(prompt, /recentStyleGuard.avoidOpenings.*banned recent opening/i);
   assert.match(prompt, /(?:Use|Respect) recentHistory and recentStyleGuard/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /Dry humour only when it fits/i);
   assert.doesNotMatch(prompt, new RegExp('as if/as though, formal complaint, on strike', 'i'));
   assert.doesNotMatch(prompt, /generic as-if, complaint and on-strike wording are not jokes/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /Challenge claims, not people/i);
-  assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice is welcome when it adds value/i);
+  assert.match(prompt, /Clear point of view; first-person optional/i);
   assert.match(prompt, /Never manufacture agreement or disagreement/i);
   assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a reason/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
