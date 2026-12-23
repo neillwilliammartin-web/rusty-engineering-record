@@ -827,13 +827,12 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     }
   }
   const todayLondon = getLondonDate(now);
-  // Recover bounded technical failures and one quality-rejected slot using its
-  // saved editorial feedback. The normal quality gate still decides whether
-  // any recovered draft can become a public action.
+  // Recover technical failures only. Editorial and structural failures have
+  // already received their bounded repair; a newer writing version reopens a
+  // missed quality-rejected slot once with its saved QA feedback.
   const recoverableReasons = new Set([
     'ai-post-ai-provider-error',
     'ai-post-ai-response-output-limited',
-    'ai-post-writing-quality-rejected',
     'scheduled-post-slot-expired'
   ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
