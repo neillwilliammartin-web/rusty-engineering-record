@@ -120,3 +120,10 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Duplicate PR #1100 closed unmerged as superseded; no open PR remains. No production change from duplicate branch.
 - Deployment confirmed; operational acceptance pending first genuine v354 heartbeat at 21:15 UTC, review 21:30 UTC.
 - Record written `2026-12-23T21:04:27Z`.
+
+
+### 2026-12-23T21:06:33Z — v354 documentation handover PR #1102 opened
+- PR #1102 (`docs: update operator handover to Worker v354`) opened at `2026-12-23T21:06:33Z` as a documentation-only reconciliation.
+- PR #1101 was closed unmerged at `2026-12-23T21:06:50Z`; PR #1102 supersedes it. PR #1099 and #1100 remain closed unmerged duplicates.
+- No runtime/code candidate is open. PR #1098 remains the deployed Worker v354 change.
+- Record written at `2026-12-23T21:08:03Z`.
