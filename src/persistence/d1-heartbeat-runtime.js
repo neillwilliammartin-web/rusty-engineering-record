@@ -1198,12 +1198,12 @@ export function createD1HeartbeatRuntime({
       const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
       const dailyActivity = {
         originalPosts: { used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0, limit: 5 },
-        communityComments: activityCounter(resources.ordinaryComments, 45),
-        joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true }),
+        communityComments: activityCounter(resources.ordinaryComments, 55),
+        joinedDiscussionComments: activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
         notificationReplies: activityCounter(resources.notificationReplies, 15),
         combinedCommentReplies: (() => {
           const shared = activityCounter(resources.commentReplyAttempts, 55);
-          const joined = activityCounter(joinedDiscussionSnapshot, 45, { settledIsVisible: true });
+          const joined = activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
           if (!shared || !joined) return null;
           const committed = shared.committed + joined.committed;
           return {
