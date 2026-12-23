@@ -309,9 +309,13 @@ async function runResearchWorkflowWork({
       runtimeFactory
     });
     workflowEnvelope = postQueueOutcome.envelope;
+    const postQueueHasPendingWork = ['more-pending', 'deferred', 'held', 'step-ceiling', 'failed']
+      .includes(postQueueOutcome.status) ||
+      postQueueOutcome.hasMore === true ||
+      (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
     if (workflowEnvelope.workUnit !== null) {
       deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? 'notification-post-work-pending');
-    } else if (postQueueOutcome.status !== 'complete') {
+    } else if (postQueueHasPendingWork) {
       // A bounded notification slice with more work is not a reason to spend
       // the remaining Workflow steps on acknowledgement instead of research.
       deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? `notification-post-${postQueueOutcome.status}`);
