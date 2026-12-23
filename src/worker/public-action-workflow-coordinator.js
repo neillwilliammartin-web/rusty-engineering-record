@@ -107,6 +107,28 @@ function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   return active?.runId === heartbeatId && Number.isFinite(expiry) && expiry > Date.parse(now);
 }
 
+function hasPersistedRenderedBadgeProof(kind, evidence) {
+  if (!evidence || evidence.available !== true || evidence.visible !== true ||
+      evidence.verificationStatus !== 'verified' ||
+      evidence.renderedVerificationStatus !== 'verified') return false;
+  const badge = evidence.renderedBadgeEvidence;
+  if (badge?.found !== true || badge?.verified !== true ||
+      typeof evidence.remoteId !== 'string' ||
+      !/^[A-Za-z0-9_-]{1,128}$/u.test(evidence.remoteId)) return false;
+  if (kind === 'post') {
+    return evidence.profileListed === true && evidence.renderedListed === true &&
+      ['anonymous-rendered-public-profile-posts-tab-and-api',
+        'rendered-public-profile-posts-tab-and-api'].includes(evidence.profileReadbackSource);
+  }
+  if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind)) {
+    return evidence.threadListed === true &&
+      typeof evidence.readbackSource === 'string' &&
+      evidence.readbackSource.includes('+rendered-public-post-page') &&
+      badge.commentId === evidence.remoteId;
+  }
+  return true;
+}
+
 function recoveredHeartbeatCompletion(current, now, resolution, existing = null) {
   if (existing && typeof existing === 'object') {
     if (!existing.deadlineReached && existing.finalStatus === 'deferred' &&
@@ -802,8 +824,13 @@ export async function runPublicActionReadbackStep({
       };
     }
     const existingOutcome = await repository.getPublicOutcome(actionId);
+    const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
+      .includes(job.kind);
+    const legacyVisibleWithoutBadge = existingOutcome?.resolution?.state === 'visible' &&
+      badgeRequired && !hasPersistedRenderedBadgeProof(job.kind, existingOutcome.publicReadbackEvidence);
     let outcome = null;
-    if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain') {
+    if (existingOutcome && existingOutcome.resolution?.state !== 'uncertain' &&
+        !legacyVisibleWithoutBadge) {
       const usageReservationId = existingOutcome.submissionEvidence?.usageReservationId ??
         marker?.usageReservationId ?? null;
       await settlePublicActionUsageWorkUnit({
@@ -875,27 +902,44 @@ export async function runPublicActionReadbackStep({
       const recoveryReason = marker
         ? 'public-action-submission-marker-recovery'
         : 'orphaned-public-action-intent-recovery';
-      const previousOutcome = existingOutcome ?? {
-        actionId,
-        idempotencyKey: intent.idempotencyKey,
-        transportOutcome: savedReceipt?.transportOutcome ?? 'unknown-before-recovery',
-        publicReadback: 'unavailable',
-        publicReadbackEvidence: {
-          available: false,
-          visible: false,
-          verificationStatus: 'unknown',
-          evidence: recoveryReason
-        },
-        submissionEvidence: {
-          ...(savedReceipt?.submissionResult ?? {}),
-          ...(marker?.usageReservationId ? { usageReservationId: marker.usageReservationId } : {})
-        },
-        resolution: {
-          state: 'uncertain',
-          retryable: false,
-          reason: recoveryReason
-        }
-      };
+      const previousOutcome = existingOutcome
+        ? legacyVisibleWithoutBadge
+          ? {
+              ...existingOutcome,
+              // The prior "visible" record predates the rendered green-badge
+              // requirement. Treat it as uncertain only for this GET-only
+              // reconciliation; never trust it as a verified success.
+              transportOutcome: ['accepted', 'timeout', 'unknown-before-recovery']
+                .includes(existingOutcome.transportOutcome)
+                ? existingOutcome.transportOutcome : 'unknown-before-recovery',
+              resolution: {
+                state: 'uncertain',
+                retryable: false,
+                reason: 'legacy-visible-outcome-without-rendered-badge-proof'
+              }
+            }
+          : existingOutcome
+        : {
+            actionId,
+            idempotencyKey: intent.idempotencyKey,
+            transportOutcome: savedReceipt?.transportOutcome ?? 'unknown-before-recovery',
+            publicReadback: 'unavailable',
+            publicReadbackEvidence: {
+              available: false,
+              visible: false,
+              verificationStatus: 'unknown',
+              evidence: recoveryReason
+            },
+            submissionEvidence: {
+              ...(savedReceipt?.submissionResult ?? {}),
+              ...(marker?.usageReservationId ? { usageReservationId: marker.usageReservationId } : {})
+            },
+            resolution: {
+              state: 'uncertain',
+              retryable: false,
+              reason: recoveryReason
+            }
+          };
       outcome = await reconcileUncertainPublicAction({
         jobs: [job],
         heartbeatState: currentHeartbeatState ?? heartbeatState ?? null,
