@@ -988,7 +988,7 @@ test('fails closed on unfinished, errored, terminated or non-binding Workflow in
       workflowActivatedOn: null,
       workflowResponse: activeRustyWorkflow(),
       workflowInstancesResponse: workflowInstancesResponse([completeInstance(1, undefined, overrides)])
-    }), /not complete|not created through the scheduled Worker binding|errored Rusty Workflow inventory counts do not match|paused, terminated or otherwise unsafe/);
+    }), /not complete|not created through the scheduled Worker binding|errored Rusty Workflow inventory counts do not match|errored after candidate activation or lacks a verified terminal timestamp|paused, terminated or otherwise unsafe/);
   }
 });
 
@@ -1089,7 +1089,7 @@ test('fails closed when a deleted Workflow still has active or errored instances
       script_deleted: true,
       instances: { queued: 0, running: 1, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }])
-  }), /active or errored instances/);
+  }), /active, paused, terminated or otherwise unsafe instances/);
 });
 
 test('fails closed when another active Workflow could consume account step allowance', () => {
@@ -1246,7 +1246,7 @@ test('post-activation acceptance still rejects paused or otherwise unsafe Rusty 
     workflowInstancesResponse: workflowInstancesResponse([
       completeInstance(0, '2026-12-22T02:45:00.000Z', { status: 'paused' })
     ])
-  }), /active or errored instances/);
+  }), /active, paused, terminated or otherwise unsafe instances/);
 });
 
 test('fails closed when Workflow inventory is incomplete or malformed', () => {
