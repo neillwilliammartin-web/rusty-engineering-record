@@ -238,7 +238,10 @@ async function runResearchWorkflowWork({
     env,
     now: payload.scheduledAt,
     runtimeFactory,
-    pageLimit: 10,
+    // Profile B leaves room in the ten-request notification lane for reply
+    // acknowledgement and bounded comment processing; its page cursor remains
+    // durable and is resumed on the next natural heartbeat.
+    pageLimit: payload.workProfile === 'b' ? 6 : 10,
     deferCursorCommit: true
   });
 
@@ -268,6 +271,7 @@ async function runResearchWorkflowWork({
     // Keep its notification comment scan to a short resumable slice so it
     // cannot consume the Workflow step budget before protected discovery runs.
     maxSteps: payload.workProfile === 'b' ? 8 : 12,
+    maxNotificationSubrequests: payload.workProfile === 'b' ? 8 : 10,
     runtimeFactory
   });
 
