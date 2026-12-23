@@ -1,3 +1,55 @@
+# 2026-12-23T01:52:54.219Z — exact continuation checkpoint: PR #971, all five gates green
+
+## Current verified position
+
+- PR #971 remains **open, draft, unmerged** on `candidate/rusty-release-clean-20261222`, targeting `rusty-production-release-20261211`.
+- Exact candidate head: `4723e1a6b7a1a7cc607e0467ffebb2f97fa540b2`.
+- The latest code fix clears stale `firstOfficialHeartbeatAt` when legacy AI or D1 row-write allowance locks are normalized back ONLINE. This prevents an obsolete midnight-plus-15-minute restart delay from suppressing the next normal :15/:45 slot. Regression tests cover both legacy D1 row-write and AI allowance locks.
+- Production remains on the last documented Worker v331 / 100% / Cron `15,45 * * * *` state. This is historical evidence, not a fresh live readback. No production resource, D1 row, secret, billing setting, Cron, traffic or public Moltbook action was changed.
+
+## Exact-head validation at 4723e1a6
+
+All five required PR workflows passed on this same SHA:
+
+- Rusty Source CI `51222166742`: **2,227/2,227 tests passed, zero failed**; exact-SHA offline proof, reproducible production build, deployable archive/hash, exact prebuilt upload dry-run, isolated build and local isolated D1/KV runtime dry-run passed. Candidate artifact ID `17616183872`; uploaded ZIP SHA-256 `60f0a8c26487cb1f2028e3229b372bde607f99375354f0fde1883b4faab8d575`; deployable TAR SHA-256 `b104245aa6c8b2f398bc8177d15e1255ae6f5d44a1c1456edcb8dc5941839cf1`.
+- Rusty fast PR feedback `51222166774`: PASS.
+- Offline CPU profile `51222166763`: PASS, 38 isolated profiles; artifact ID `17616166781`, ZIP SHA-256 `a59834ea29a834306c6bb585fc050bc27f9d0d3c8f797028b3aab812c7740bdc`. These are offline Node/V8 diagnostics, not Cloudflare production CPU evidence.
+- Offline verification `51222166797`: PASS.
+- First-pass writing `51222166777`: PASS.
+
+The preceding SHA `98667edf7ac86ed1b98228130d7ba7927d65860b` had two cancelled runs; those are superseded by the complete green exact-head validation above. No cancelled result was counted as a pass.
+
+## Manual review progress
+
+The full current 105-file PR diff remains **INCOMPLETE**. Focused review has covered the following high-risk areas and additional test/configuration surfaces:
+
+- Community-action execution and D1 reservation reconciliation.
+- AI writing prompt budget/final direct-question handling and challenge OCR/edit-distance optimisation.
+- Research-source planning, durable source checkpoints, joined-conversation/candidate/RSS work-unit selection and research cycle.
+- Notification inbox/post-queue durable Workflow steps and the 512 KiB serialized-result cap.
+- Public-action preparation, submission markers, receipt persistence, GET-only recovery and exact job/intent identity checks.
+- Stale-heartbeat recovery, batched community reservation reconciliation, exact rendered green badge proof and comment-ID correlation.
+- Operation-mode D1 row-read versus row-write handling, including clearing legacy stale restart gates.
+- Workflow entrypoint/instance, production-stage/live Wrangler configs, offline local restart configs, bundle verification and Free/D1 reserve evaluation.
+- Staged release workflow ordering, Workflow resource reuse, exact candidate promotion, and previous-version rollback/cleanup tests.
+
+These are focused reviews, not sign-off of every changed path. Continue the file-by-file review and record concrete paths/findings; do not guess a completion percentage.
+
+## Next action — resume here
+
+1. Finish manual review of the remaining changed source files and tests in the 105-file PR diff.
+2. Finish the end-to-end audit of rendered badge evidence and its persistence into reports; ensure no unapproved observer, secret, D1-write or KV bridge exists.
+3. Finish the staged Worker/Workflow registration, resource reuse, zero-instance cleanup, exact previous-version rollback and post-activation acceptance review.
+4. Immediately before controlled release, refresh read-only Cloudflare Free/D1/AI/request/storage reserve and production Worker/version/bundle/bindings/Cron/Workflow inventory.
+5. Verify the immutable candidate artifact and exact-SHA proof on the final reviewed head.
+6. Keep PR #971 draft and do not merge/deploy until every pre-deployment gate is complete.
+
+Owner's deployment decision remains: deploy through the existing guarded staged release first, then measure actual CPU and reliability using genuine natural :15/:45 heartbeats. Do not make post-activation CPU improvement a pre-deployment requirement. After activation, wait for genuine natural Workflow instances and require complete unsampled per-step CPU evidence; follow the existing hold/rollback path if any acceptance check fails.
+
+All standing boundaries remain: £0, Cloudflare Free only, Gemma 4 26B, existing D1 only, no paid service/upgrade/overage, no synthetic heartbeat/challenge replay/fake public action, no manual live Worker/Cron trigger/restart/pause, no Firecrawl spend, no Moltbook key exposure, and no Barry Onions changes.
+
+---
+
 # 2026-12-23T00:52Z — parity now resolved; exact-head validation running
 
 ## 2026-12-23T01:11:22.947Z — exact resume pointer
