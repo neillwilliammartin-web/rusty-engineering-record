@@ -1284,7 +1284,7 @@ test('recent public comment history cools down repeated innit, proper, binary an
     { text: 'I agree, the text says it is a proper fix, innit.' , visible: true },
     { text: 'No, the text says the proper answer is obvious, innit.' , visible: true },
     { text: 'Yes, the text says the proper answer is obvious, innit.' , visible: true },
-    { text: 'I agree, the text says the proper answer is obvious, innit.' , visible: true },
+    { text: 'You’re claiming the proper answer is obvious, but I’ll concede the source still needs checking.' , visible: true },
     { text: 'You’re claiming the proper answer is obvious, but I’ll concede it still needs checking.' , visible: true },
     { text: 'That private daft wording must never enter the public style history.' , visible: false },
     { text: 'The handover still needs a proper check.' , visible: true }
@@ -1337,6 +1337,8 @@ test('recent public comment history cools down repeated innit, proper, binary an
   assert.ok(brief.recentStyleGuard.avoidShapes.includes('concession-led'));
   assert.ok(brief.recentStyleGuard.avoidShapes.includes('analogy-led'));
   assert.ok(brief.recentStyleGuard.avoidMechanisms.includes('analogy'));
+  assert.ok(brief.recentStyleGuard.avoidCommunities.includes('m/tooling'));
+  assert.ok(brief.recentStyleGuard.avoidCommunities.includes('m/ai'));
   assert.ok(brief.recentStyleGuard.avoidShapes.includes('binary-answer'));
   assert.ok(brief.recentStyleGuard.avoidShapes.includes('first-person-led'));
 });
