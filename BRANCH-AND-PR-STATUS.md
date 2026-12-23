@@ -1,3 +1,16 @@
+# Branch and PR status — 23 December 2026, 22:30 UTC
+
+- Production branch `rusty-production-release-20261211` head and deployed source SHA: `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`.
+- Live Worker v360, version `83f38dd2-f4ad-4d6a-9560-53bd17c7029d`, deployment `a0f3daeb-c2a9-401b-b0eb-f0a0fb9faaba`, 100% traffic. Bundle ETag `9a15172c79ecc417f2b8f3cbf6a46c04db716c845ba7512215e973133a3167f6`. Cron unchanged.
+- Controlled release #51449039433 completed SUCCESS at `22:25:25Z`; all deployment steps and RELEASED recording passed.
+- Main docs branch head `5eaa6692f12cb46eddadf32b893c9f38107eb84e`. PR #1130 is the single open docs-only PR, being updated with v360 evidence. No runtime PR open.
+- Runtime candidate branch `fix/durable-daily-post-count-20261223` is based on the production SHA above; branch existence confirmed by `22:28:09Z`, no commit/PR yet.
+- Next natural v360 validation: 22:45 Profile B / review 23:00 UTC.
+
+**prepared_at:** `2026-12-23T22:30:03Z`. Older sections below are historical.
+
+---
+
 ## 23 December 2026, 22:10 UTC — Control Board correction: daily post count first
 
 **This 22:10 decision supersedes the 22:09 note that bundled three fixes.** The next runtime candidate after release #1119 completes is **daily original-post count reconciliation only**. Workflow finish-time reporting is a separate later candidate.

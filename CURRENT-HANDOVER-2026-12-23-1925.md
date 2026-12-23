@@ -1,3 +1,28 @@
+## 23 December 2026, 22:30 UTC — current handover: v360 released; daily-count fix next
+
+**Authoritative production state:** Worker v360 is live at 100%. Release #51449039433 completed SUCCESS at `22:25:25Z`.
+
+- Source SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; version `83f38dd2-f4ad-4d6a-9560-53bd17c7029d`; deployment `a0f3daeb-c2a9-401b-b0eb-f0a0fb9faaba`; deployed `22:25:17.944206Z`.
+- Bundle ETag `9a15172c79ecc417f2b8f3cbf6a46c04db716c845ba7512215e973133a3167f6`. Workflow binding/resource present, D1/AI bindings unchanged, `RUSTY_WORKFLOW_REQUIRED=true`, Cron `15,45 * * * *`. No secret values read.
+- v359 legacy-safe stage was promoted at `22:25:09.887102Z`, then v360 final Workflow-enabled candidate at `22:25:17.944206Z`. Both were controlled steps in run #51449039433.
+
+### 22:15 Profile A (v358), reviewed 22:30
+- Heartbeat `rusty-online-20261223221500000`; start `22:15:48.490Z`; end `22:16:02.653Z`; report completed-with-holds at `22:16:00.984Z`.
+- Workflow CPU157ms/wall14065ms; scheduled trigger CPU5ms/wall1003ms; zero error-level events.
+- No new public submission/write. Existing scheduled post readback visible-unverified only; no green badge. Three saved notification replies pending; cursor held.
+- Optimized D1 audit at `22:21:35Z`: actual 23 Dec UTC original-post count **2**, both receipt-saved, no missing/invalid startedAt, 7 rows read, 0 writes. Report 0/5 is false.
+
+### Next
+- First natural v360 validation: **22:45 Profile B**, review **23:00 UTC**. Check 7/7 protected sources, final optional fallback, exact Worker version, Workflow, CPU, holds, notification cursor and PostHog. Public success needs rendered green Verified badge per item.
+- Existing 22:15 readback lease expires `22:45:54.223Z`; next attempt `22:45:55.339Z`. Observe only; do not force recovery.
+- Next runtime candidate is **daily original-post count reconciliation only**. Use submitted `action_submission` rows joined to post-kind `action_intent`; states started/receipt-saved/readback-saved; exact UTC day. Missing/invalid startedAt => unavailable. Reconcile max(persisted,durable), never decrement. Generic failure holds original posts/recovery drafts but allows comments; report NOT AVAILABLE. Propagate D1 daily-limit errors. Both Workflow and legacy paths; per-day status persisted.
+- Timestamp reporting and diagnostics deferred. Optional-lane fallback already shipped in #1119/v360; do not change it.
+- Candidate branch `fix/durable-daily-post-count-20261223` exists from exact release SHA; no code commit or PR yet.
+
+**prepared_at:** `2026-12-23T22:30:03Z`.
+
+---
+
 ## 23 December 2026, 22:10 UTC — Control Board correction: daily post count first
 
 **This 22:10 decision supersedes the 22:09 note that bundled three fixes.** The next runtime candidate after release #1119 completes is **daily original-post count reconciliation only**. Workflow finish-time reporting is a separate later candidate.

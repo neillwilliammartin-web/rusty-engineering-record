@@ -1,3 +1,33 @@
+# Current resume checkpoint — 2026-12-23T22:30:03Z
+
+**Next:** observe the natural **22:45 Profile B** heartbeat and review at **23:00 UTC**. It is the first natural v360 validation. Do not trigger, replay, restart or force recovery.
+
+## Production
+- Release #51449039433 completed SUCCESS at `22:25:25Z`.
+- Worker v360, version `83f38dd2-f4ad-4d6a-9560-53bd17c7029d`, deployment `a0f3daeb-c2a9-401b-b0eb-f0a0fb9faaba`, 100% traffic. Source SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; bundle ETag `9a15172c79ecc417f2b8f3cbf6a46c04db716c845ba7512215e973133a3167f6`.
+- Workflow binding/resource present; D1/AI bindings unchanged; Cron `15,45 * * * *`.
+- Operational acceptance remains PENDING until natural v360 heartbeat.
+
+## 22:15 Profile A evidence (v358)
+- Heartbeat `rusty-online-20261223221500000`; started `22:15:48.490Z`, ended `22:16:02.653Z`; Workflow CPU157ms/wall14065ms; Cron trigger CPU5ms/wall1003ms; no error-level events.
+- Report completed-with-holds, updated/finished `22:16:00.984Z`; public writes0; existing post readback visible-unverified; 3 saved notification replies pending; cursor held.
+- Read-only D1 aggregate at `22:21:35Z`: 2 submitted original-post attempts, both receipt-saved, 0 missing/invalid timestamps, 7 rows read, 0 writes. Report 0/5 is false; true count 2/5.
+
+## Next runtime candidate — daily post count only
+- Branch `fix/durable-daily-post-count-20261223`, base exact release SHA `dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`; exists by `22:28:09Z`, no code commit or PR yet.
+- Count durable submitted post actions only; states started/receipt-saved/readback-saved; join action_intent kind=post; exact UTC day. Missing/invalid startedAt => unavailable.
+- Use max(persisted count, durable count); never decrement. Generic read failure => hold original posts/recovery drafts, comments continue, report NOT AVAILABLE. Propagate identified D1 daily-resource-limit errors. Apply in Workflow and legacy paths; persist per-day status.
+- Timestamp reporting, diagnostics and optional-lane changes excluded/deferred; optional lane already shipped in #1119.
+- Use retained tests from #1125 but fix missing-startedAt expectation; do not reuse #1123 intent-only count or #1118 catch-all error handling.
+
+## Next checks
+- 22:45 Profile B / review 23:00: exact v360, 7/7 protected sources, optional fallback, pending readback lease/attempt, Workflow, CPU, PostHog and public rendered proof if any new public item.
+- No Firecrawl capture unless a new public item needs rendered verification; current balance 347/1000.
+
+**prepared_at:** `2026-12-23T22:30:03Z`.
+
+---
+
 # Current resume checkpoint — 2026-12-23T22:14:44Z
 
 **Next:** continue release #51449039433 without manual intervention. Check natural 22:15 Profile A at 22:30. After #1119 release completes, build one candidate for daily original-post count reconciliation only.

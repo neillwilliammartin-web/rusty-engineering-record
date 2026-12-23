@@ -788,3 +788,12 @@ After the controlled PR #1119 release completes, the next consolidated runtime c
 
 **Event time:** `2026-12-23T22:10:00Z`; **prepared_at:** `2026-12-23T22:14:44Z`.
 
+
+## Decision confirmation — 23 December 2026, 22:30 UTC — daily post count only
+
+The 22:17 owner clarification remains authoritative after controlled release #1119 completed: the next runtime candidate is **daily original-post count reconciliation only**. Workflow report-recording timestamp changes and diagnostics remain separate deferred work. The optional-lane fallback is already in production v360 and must not be changed in this candidate.
+
+The first natural v360 validation is the 22:45 Profile B heartbeat, reviewed at 23:00 UTC. Do not merge/deploy the daily-count candidate before its exact-SHA gates and this natural validation are assessed.
+
+**prepared_at:** `2026-12-23T22:30:03Z`.
+
