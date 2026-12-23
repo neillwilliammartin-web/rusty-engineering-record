@@ -272,6 +272,26 @@ jobs:
               if required_gate not in release_condition:
                   raise SystemExit("Production release is missing its owner-only merge-push authorisation gate.")
           release_steps = release_job["steps"]
+
+          # No unattended release/watchdog workflow may roll back a Worker or
+          # terminate/delete the production Workflow. The one separately
+          # owner-triggered manual emergency workflow is validated below.
+          forbidden_automatic_actions = [
+              "wrangler rollback",
+              "wrangler versions rollback",
+              "--request PATCH",
+              "--request DELETE",
+              '"status":"terminate"',
+          ]
+          for workflow_path in Path(".github/workflows").glob("*.yml"):
+              if workflow_path.name in {"rusty-source-ci.yml", "rusty-manual-emergency-rollback.yml"}:
+                  continue
+              workflow_text = workflow_path.read_text(encoding="utf-8")
+              for forbidden_action in forbidden_automatic_actions:
+                  if forbidden_action in workflow_text:
+                      raise SystemExit(
+                          f"Automatic rollback/Workflow mutation is prohibited: {workflow_path} contains {forbidden_action}."
+                      )
           if "Authorize the owner-merged PR and verify the exact current release-branch head" not in [step.get("name", "") for step in release_steps]:
               raise SystemExit("Production promotion must verify the owner-merged PR and exact current branch head.")
           authorisation_step = next(step for step in release_steps if step.get("name", "") == "Authorize the owner-merged PR and verify the exact current release-branch head")
