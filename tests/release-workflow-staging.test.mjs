@@ -331,7 +331,7 @@ test('release preserves the Worker usage_model field without presenting it as ac
 
 test('CPU telemetry remains NOT AVAILABLE when unsampled and is not a release-completion gate', () => {
   assert.ok(d1ReserveCli.includes("per-step telemetry remains NOT AVAILABLE and cannot alone trigger rollback."));
-  assert.ok(d1ReserveCli.includes("Missing or partial per-step telemetry remains NOT AVAILABLE, not a measured"));
+  assert.ok(d1ReserveCli.includes("Missing or sampled per-step CPU telemetry is NOT AVAILABLE, not a measured"));
   assert.ok(d1ReserveCli.includes("not-exposed-by-cloudflare-workflows-analytics"));
   assert.ok(d1ReserveCli.includes("complete-unsampled-step-success"));
   assert.ok(d1ReserveCli.includes('Cron CPU p95/max'));
