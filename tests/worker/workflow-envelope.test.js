@@ -169,9 +169,9 @@ test('bounds the maximum completed work-unit keys to the 50-step envelope', () =
 });
 
 test('keeps the worst-case natural schedule within the Workers Free daily Workflow step allowance', () => {
-  const dailyMaximum = HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat * 48;
-  assert.equal(dailyMaximum, 2_400);
-  assert.equal(3_000 - dailyMaximum, 600);
+  const dailyMaximum = (HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat + 1) * 48;
+  assert.equal(dailyMaximum, 2_352);
+  assert.equal(3_000 - dailyMaximum, 648);
 });
 
 test('produces stable deterministic step names from heartbeat, sequence, phase and work-unit identity', () => {
