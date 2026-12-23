@@ -43,6 +43,7 @@ function workflowStepGroups({
   workflowCpuMs = 45,
   workflowSampleInterval = 1,
   includePerStepCpu = false,
+  includeStepStart = true,
   workflowStepSampleInterval = 1,
   workflowStepCpuMs = 2,
   workflowStepOutlierMs = null,
@@ -96,7 +97,7 @@ function workflowStepGroups({
       // timestamp interval, not an instance-wide count on WORKFLOW_SUCCESS.
       // One aggregate start interval keeps the fixture below the raw-event
       // GraphQL result ceiling while STEP_SUCCESS rows retain per-step CPU.
-      const stepStartEvent = {
+      const stepStartEvent = includeStepStart ? {
         cpuTime: 0,
         datetime: new Date(slotEpoch + 3500).toISOString(),
         eventType: 'STEP_START',
@@ -104,7 +105,7 @@ function workflowStepGroups({
         stepCount: 46,
         sampleInterval: 1,
         workflowName: 'rusty-research-workflow'
-      };
+      } : null;
       const perStepEvents = includePerStepCpu
         ? Array.from({ length: 46 }, (_, stepIndex) => ({
             cpuTime: workflowStepOutlierMs !== null && stepIndex === 45
@@ -126,7 +127,7 @@ function workflowStepGroups({
         sampleInterval: 1,
         workflowName: 'rusty-research-workflow'
       };
-      return [start, runningSteps, runningCpu, stepStartEvent, ...perStepEvents, workflowSuccess];
+      return [start, runningSteps, runningCpu, ...(stepStartEvent ? [stepStartEvent] : []), ...perStepEvents, workflowSuccess];
     });
 }
 
@@ -138,6 +139,7 @@ function fixture({
   workflowCpuMs = 45,
   workflowSampleInterval = 1,
   includePerStepCpu = false,
+  includeStepStart = true,
   workflowStepSampleInterval = 1,
   workflowStepCpuMs = 2,
   workflowStepOutlierMs = null,
@@ -171,6 +173,7 @@ function fixture({
               workflowCpuMs,
               workflowSampleInterval,
               includePerStepCpu,
+              includeStepStart,
               workflowStepSampleInterval,
               workflowStepCpuMs,
               workflowStepOutlierMs,
@@ -234,19 +237,25 @@ test('account-wide Workers request usage at the protected ceiling fails closed',
   assert.throws(() => evaluate({ workerRequests: 75_000 }), /exceeds the protected working limit/);
 });
 
-test('missing per-instance Workflow CPU summary is a diagnostic gap, not a rollback', () => {
-  const result = evaluate({ workflowPresent: true, omitWorkflowStepSlot: true });
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
-  assert.equal(result.workflowStepCpuTargetMet, null);
+test('post-activation acceptance requires a successful summary for every natural Workflow instance', () => {
+  assert.throws(() => evaluate({ workflowPresent: true, omitWorkflowStepSlot: true }),
+    /missing the successful Workflow event/);
 });
 
-
-test('Workflow-level CPU without direct per-step evidence is retained as a diagnostic gap', () => {
-  const result = evaluate({ workflowPresent: true, workflowCpuMs: 45 });
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+test('missing per-step Workflow CPU telemetry remains NOT AVAILABLE without rolling back', () => {
+  const result = evaluate({
+    workflowPresent: true,
+    workflowCpuMs: 45,
+    includeStepStart: false,
+    includePerStepCpu: false
+  });
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'not-exposed-by-cloudflare-workflows-analytics');
+  assert.equal(result.workflowStepCountTotal, null);
+  assert.equal(result.workflowStepCpuSampleCount, 0);
+  assert.equal(result.workflowStepCpuP95Ms, null);
+  assert.equal(result.workflowStepCpuMaxMs, null);
   assert.equal(result.workflowStepCpuTargetMet, null);
 });
-
 
 test('sampled Workflow aggregate CPU remains diagnostic when complete unsampled per-step evidence exists', () => {
   const result = evaluate({
@@ -265,16 +274,18 @@ test('a failed natural Workflow event blocks post-activation acceptance', () => 
     /recorded failed Workflow event WORKFLOW_FAILURE/);
 });
 
-test('sampled or incomplete STEP_SUCCESS rows do not automatically roll back a release', () => {
+test('sampled or incomplete STEP_SUCCESS rows remain NOT AVAILABLE rather than triggering rollback', () => {
   const result = evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepSampleInterval: 2
   });
   assert.equal(result.workflowStepCpuEvidenceStatus, 'partial-or-sampled-step-cpu-evidence');
+  assert.equal(result.workflowStepCpuSampleCount, 0);
+  assert.equal(result.workflowStepCpuP95Ms, null);
+  assert.equal(result.workflowStepCpuMaxMs, null);
   assert.equal(result.workflowStepCpuTargetMet, null);
 });
-
 
 test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actually supplies it', () => {
   const result = evaluate({ workflowPresent: true, includePerStepCpu: true, workflowStepCpuMs: 2 });
@@ -285,25 +296,19 @@ test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actu
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('per-step CPU above the working target is recorded without automatic rollback', () => {
-  const result = evaluate({
+test('complete per-step CPU evidence must remain below the protected 5 ms p95 target', () => {
+  assert.throws(() => evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepCpuMs: 5
-  });
-  assert.equal(result.workflowStepCpuP95Ms, 5);
-  assert.equal(result.workflowStepCpuTargetMet, false);
+  }), /per-step CPU p95/);
 });
 
-
-test('a per-step CPU sample at the 10 ms ceiling is recorded without automatic rollback', () => {
-  const result = evaluate({
+test('no individual Workflow step may reach the Cloudflare 10 ms CPU ceiling when direct evidence exists', () => {
+  assert.throws(() => evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
     workflowStepCpuMs: 2,
     workflowStepOutlierMs: 10
-  });
-  assert.equal(result.workflowStepCpuMaxMs, 10);
-  assert.equal(result.workflowStepCpuTargetMet, false);
+  }), /per-step CPU p95 .* max/);
 });
-
