@@ -3119,7 +3119,7 @@ test('daily AI quota exhaustion defers post drafting to midnight without spendin
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('heartbeat keeps output-limit failures technical, defers once and never attempts a public write', async () => {
+test('heartbeat keeps output-limit failures technical and retries on successive natural wakes without public writes', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -3176,7 +3176,7 @@ test('heartbeat keeps output-limit failures technical, defers once and never att
       async saveResearchRecord(record) { records.push(record); return record; }
     }
   });
-  assert.equal(retry.status, 'held', 'only one technical retry is allowed');
+  assert.equal(retry.status, 'deferred', 'transient output failures remain retryable until the available resource budget is exhausted');
   assert.deepEqual(requestedOutputTokens, [512, 512], 'technical retry stays bounded at the same full output ceiling');
 
   assert.equal(h.storage.intents.length, 0);
@@ -4629,13 +4629,13 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
     assert.equal(draftCalls, 1, reason);
     assert.equal(result.job.id, held.id, reason);
     assert.equal(result.job.idempotencyKey, held.idempotencyKey, reason);
-    assert.equal(result.job.state, 'held', 'a failed recovery draft is held instead of starting another editorial rewrite');
-    assert.equal(result.job.reason, 'ai-post-writing-quality-rejected', reason);
+    assert.equal(result.job.state, 'deferred', 'a failed recovery draft remains queued for the next natural heartbeat while repair budget remains');
+    assert.equal(result.job.reason, 'ai-post-writing-quality-repair-retry', reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 1, reason);
     assert.equal(result.job.payload.postSlotRecoveryPending, false, reason);
     assert.equal(result.job.payload.postSlotRecoveryAttemptedAt, now, reason);
-    assert.equal(result.job.payload.postDraftAttemptCount, 1, reason);
-    assert.equal(result.job.nextAttemptAt, null, reason);
+    assert.equal(result.job.payload.postDraftAttemptCount, 2, reason);
+    assert.equal(typeof result.job.nextAttemptAt, 'string', reason);
     assert.ok(h.storage.jobs.some(item =>
       item.id === held.id && item.idempotencyKey === held.idempotencyKey &&
       item.state === result.job.state && item.reason === result.job.reason), reason);
@@ -4644,7 +4644,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
   }
 });
 
-test('a new Gemma 4 recovery version allows one extra no-draft output-limit attempt without creating a public intent', async () => {
+test('output-limited scheduled posts remain retryable after prior recovery attempts and create no public intent', async () => {
   const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
@@ -4717,7 +4717,7 @@ test('a new Gemma 4 recovery version allows one extra no-draft output-limit atte
 
   const heldAfterAttempt = [...h.storage.jobs].reverse().find(item => item.id === held.id);
   assert.equal(draftCalls, 1, 'the revised model gets one bounded no-draft recovery attempt');
-  assert.equal(heldAfterAttempt.state, 'held');
+  assert.equal(heldAfterAttempt.state, 'deferred');
   assert.equal(heldAfterAttempt.idempotencyKey, held.idempotencyKey);
   assert.equal(heldAfterAttempt.payload.postSlotRecoveryAttemptCount, 3);
   assert.equal(heldAfterAttempt.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
@@ -4726,20 +4726,27 @@ test('a new Gemma 4 recovery version allows one extra no-draft output-limit atte
   assert.equal(h.storage.intents.length, 0);
 
   heldJobs = [heldAfterAttempt];
-  await engine.runHeartbeat({
-    runId: 'gemma-versioned-post-recovery-no-repeat',
+  h.clock.set('2026-12-16T15:15:00.000Z');
+  const second = await engine.runHeartbeat({
+    runId: 'gemma-versioned-post-recovery-next-natural-wake',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
   }, ports);
-  assert.equal(draftCalls, 1, 'the same recovery version cannot trigger another attempt');
+  assert.equal(draftCalls, 2, 'a previous recovery attempt does not create an arbitrary retry ceiling');
+  assert.equal(second.job.state, 'deferred');
+  assert.equal(second.job.payload.postDraftTechnicalRetryCount, 2);
+  assert.equal(second.job.payload.postSlotRecoveryAttemptCount, 4);
   assert.equal(h.platform.writes.length, 0);
   assert.equal(h.storage.intents.length, 0);
 });
  
-test('same-day held scheduled-post recovery fails closed when a draft, public intent or two prior recoveries exist', async () => {
+test('held post recovery skips saved drafts and public intents but does not stop after two prior recovery attempts', async () => {
   const { createDailyPostSlots, POST_DRAFT_RECOVERY_VERSION } = await import('../../src/domain/post-slots.js');
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
   const now = '2026-12-16T09:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
   const makeHeld = (id, payload) => createJob({
@@ -4757,7 +4764,9 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
   });
   const withIntent = makeHeld('held-post-with-intent', {});
   const withDraft = makeHeld('held-post-with-draft', { postDraftId: 'saved-draft-123' });
-  const alreadyRecovered = makeHeld('held-post-already-recovered', { postSlotRecoveryAttemptCount: 2, postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION });
+  const alreadyRecovered = makeHeld('held-post-already-recovered', {
+    postSlotRecoveryAttemptCount: 2, postDraftRecoveryVersion: POST_DRAFT_RECOVERY_VERSION
+  });
   const h = createHarness({ now });
   h.storage.intents.push(createPublicActionIntent({
     id: withIntent.id,
@@ -4768,17 +4777,49 @@ test('same-day held scheduled-post recovery fails closed when a draft, public in
     createdAt: now
   }));
   h.storage.listHeldJobs = async () => [withIntent, withDraft, alreadyRecovered];
-
-  await engine.runHeartbeat({
-    runId: 'same-day-post-recovery-fail-closed',
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
+  let draftCalls = 0;
+  const writing = { async draftPost() {
+    draftCalls += 1;
+    return {
+      accepted: false,
+      reason: 'writing-quality-rejected',
+      repairAttempts: 0,
+      draftDiagnostics: { reasons: ['editorial-score-below-threshold'] },
+      responseDiagnostics: {
+        responseShape: 'text', failureClass: 'content-candidate',
+        completionState: 'complete', textCharacters: 200
+      }
+    };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-day-post-recovery-retry-after-two',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
-  }, h.ports);
+  }, {
+    ...h.ports, ideaRepository, ideaCards, writing,
+    researchRepository: {
+      async listResearchRecords() { return []; },
+      async saveResearchRecord(record) { return record; }
+    }
+  });
 
-  assert.equal(h.storage.jobs.length, 0);
-  assert.equal(h.storage.intents.length, 1);
+  assert.equal(draftCalls, 1, 'a slot with two prior recoveries is still retried while resources remain');
+  assert.equal(result.job.id, alreadyRecovered.id);
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'ai-post-writing-quality-repair-retry');
+  assert.equal(result.job.payload.postSlotRecoveryAttemptCount, 3);
+  assert.equal(h.storage.jobs.length, 1);
+  assert.equal(h.storage.intents.length, 1, 'the existing public intent remains protected');
   assert.equal(h.platform.writes.length, 0);
 });
 
@@ -4923,8 +4964,11 @@ test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot
   assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true, 'the recovered slot completes after public readback');
 });
 
-test('same-day scheduled-post recovery expires a missed slot after the six-hour window', async () => {
+test('same-day scheduled-post recovery remains available after six hours within the 24-hour recovery window', async () => {
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
+  const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
+  const { createLimitTable } = await import('../../src/domain/limits.js');
+  const { ideaCards } = await import('../../src/content/idea-cards.js');
   const now = '2026-12-16T15:15:00.000Z';
   const slot = createDailyPostSlots('2026-12-16')[0];
   const held = createJob({
@@ -4940,22 +4984,40 @@ test('same-day scheduled-post recovery expires a missed slot after the six-hour 
     scheduledAt: slot.scheduledAtUtc,
     createdAt: slot.scheduledAtUtc
   });
-  const h = createHarness({ now });
+  const h = createHarness({ now, visibleIds: [held.id] });
   h.storage.listHeldJobs = async () => [held];
+  const limits = createLimitTable({
+    aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
+    aiCalls: { dailyLimit: null },
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
+  });
+  const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   let draftCalls = 0;
-  const writing = { async draftPost() { draftCalls += 1; return { accepted: true, text: 'A harmless post.' }; } };
-  await engine.runHeartbeat({
-    runId: 'same-day-post-recovery-window-expired',
+  const writing = { async draftPost(input) {
+    draftCalls += 1;
+    return { accepted: true, text: makePremiseAlignedPost(input) };
+  } };
+  const result = await engine.runHeartbeat({
+    runId: 'same-day-post-recovery-after-six-hours',
     leaseMs: 60_000,
     jobs: [],
     heartbeatState: h.heartbeatState,
     utcDateCount: 0
-  }, { ...h.ports, writing });
+  }, {
+    ...h.ports, ideaRepository, ideaCards, writing,
+    researchRepository: {
+      async listResearchRecords() { return []; },
+      async saveResearchRecord(record) { return record; }
+    }
+  });
 
-  assert.equal(draftCalls, 0, 'an expired slot must never be published late');
-  assert.equal(h.storage.jobs.some(job => job.id === held.id && job.state === 'held' && job.reason === 'scheduled-post-slot-expired'), true);
-  assert.equal(h.platform.writes.length, 0);
-  assert.equal(h.storage.intents.length, 0);
+  assert.equal(draftCalls, 1, 'a missed slot is retried while still inside its recovery window');
+  assert.equal(result.job.state, 'completed');
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 1);
+  assert.equal(h.storage.intents.length, 1);
 });
 
 test('previous-day editorial rejection gets one fresh draft within the daily post cap', async () => {
@@ -5021,8 +5083,8 @@ test('previous-day editorial rejection gets one fresh draft within the daily pos
   assert.equal(draftCalls, 1, 'only one recovered post is drafted in this heartbeat');
   assert.equal(writingInput.repairAttempt, 0, 'recovery starts a fresh first draft using the current Gemma prompt');
   assert.equal(writingInput.writingBrief.instruction.includes('A joke is optional, not a mandatory format.'), true);
-  assert.equal(writingInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('A joke is optional, not a mandatory format.')), true,
-    'the saved editorial rejection feeds into the new draft without weakening the 7/10 gate');
+  assert.equal(writingInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('6/10')), true,
+    'the saved editorial rejection feeds into the new draft while the 6/10 floor remains clear');
   assert.equal(result.job.priority, 2, 'previous-day recovery is below today’s due original posts in the work queue');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
@@ -5030,8 +5092,9 @@ test('previous-day editorial rejection gets one fresh draft within the daily pos
   assert.equal(h.storage.intents.some(intent => intent.id === quality.id), true, 'the recovered editorial slot creates exactly one public intent');
   assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1 &&
     job.payload.postDraftRecoveryPreviousAttemptCount === 1), true, 'the quality-rejected slot records one fresh recovery attempt');
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'held'), true,
-    'the ordinary daily post cap prevents an additional recovery from exceeding five posts');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'deferred' &&
+    job.reason === 'utc-daily-post-limit-reached'), true,
+    'the ordinary daily post cap defers the additional recovery rather than exceeding five posts');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
 
