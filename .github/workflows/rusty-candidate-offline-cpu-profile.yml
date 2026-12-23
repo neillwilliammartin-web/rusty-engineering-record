@@ -8,6 +8,11 @@ on:
       - rusty-production-release-20261211
     paths:
       - 'src/research/**'
+      - 'src/persistence/d1-heartbeat-repository.js'
+      - 'tests/persistence/d1-heartbeat-runtime.test.js'
+      - '.github/workflows/deploy-live-release.yml'
+      - '.github/workflows/rusty-source-ci.yml'
+      - 'tests/release-workflow-staging.test.mjs'
       - 'tests/research/**'
       - 'src/domain/time.js'
       - 'tests/unit/time.test.js'
