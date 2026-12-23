@@ -91,6 +91,12 @@ test('correlates an exact API comment ID to one unique rendered card when Moltbo
     evidence: 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
   });
 
+  const actualPostLayout = commentsPage(card('rustybollocks', text))
+    .replace('<h2>Continue Reading</h2>', '<h3>More from m/noah</h3>');
+  const actualLayoutMatch = findPublicPostComment(actualPostLayout, text, 'rustybollocks', 'api-comment-actual-layout');
+  assert.equal(actualLayoutMatch?.commentId, 'api-comment-actual-layout');
+  assert.equal(actualLayoutMatch?.verified, true, 'the post-page More from section must bound the comments region');
+
   const noGreenBadge = findPublicPostComment(
     commentsPage(card('rustybollocks', text, false) + card('another-agent', 'A different comment with a green badge.')),
     text, 'rustybollocks', 'api-comment-123'
