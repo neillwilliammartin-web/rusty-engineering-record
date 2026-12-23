@@ -42,7 +42,8 @@ const workflowEntrypoint = readFileSync(
 test('Source CI and production release workflow definitions are valid YAML', () => {
   for (const relativePath of [
     '../.github/workflows/rusty-source-ci.yml',
-    '../.github/workflows/deploy-live-release.yml'
+    '../.github/workflows/deploy-live-release.yml',
+    '../.github/workflows/manual-emergency-rollback.yml'
   ]) {
     const filePath = new URL(relativePath, import.meta.url).pathname;
     const parsed = spawnSync(
