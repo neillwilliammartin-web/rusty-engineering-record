@@ -177,6 +177,7 @@ test('conversation research work units process one durable record and skip unrel
     await repository.saveResearchRecord({
       id: recordId, kind: 'joined-conversation', lane: 'moltbook',
       subjectId: threadId, threadId,
+      title: recordId === 'conversation:selected' ? 'Selected conversation title' : 'Other conversation title',
       joinedAt: '2026-12-21T18:00:00.000Z',
       createdAt: '2026-12-21T18:00:00.000Z',
       lastCheckedAt: '2026-12-21T18:00:00.000Z',
@@ -197,6 +198,7 @@ test('conversation research work units process one durable record and skip unrel
     }
   });
   const threadReads = [];
+  const suppliedThreadPosts = [];
   let discoveryReads = 0;
   let feedReads = 0;
   let agentReads = 0;
@@ -208,9 +210,10 @@ test('conversation research work units process one durable record and skip unrel
       feeds: [{ id: 'must-not-run', lane: 'owner_factory', url: 'https://example.invalid/feed' }]
     },
     sources: {
-      async getDiscussionThread(id) {
+      async getDiscussionThread(id, { post } = {}) {
         threadReads.push(id);
-        return { available: true, post: { id }, comments: [] };
+        suppliedThreadPosts.push(post);
+        return { available: true, post, comments: [] };
       },
       async listDiscussions() { discoveryReads += 1; throw new Error('discovery must be a separate work unit'); },
       async readFeed() { feedReads += 1; throw new Error('feed scanning must be a separate work unit'); },
@@ -221,6 +224,8 @@ test('conversation research work units process one durable record and skip unrel
   });
 
   assert.deepEqual(threadReads, ['selected-thread']);
+  assert.deepEqual(suppliedThreadPosts, [{ id: 'selected-thread', title: 'Selected conversation title' }],
+    'reuse the persisted post identity/title so the optional lane spends one request on comments');
   assert.equal(selectedRecordReads, 1, 'load only the selected conversation record');
   assert.equal(result.conversationsChecked, 1);
   assert.deepEqual(result.workUnit, {
