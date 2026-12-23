@@ -1850,12 +1850,16 @@ function isExplicitTwoClawScalarTotal(challengeText) {
     !normalizeEvidence(raw.slice(attachedAndOperator.index + attachedAndOperator[0].length))
       .startsWith('theotherclaw'));
   const explicitStandalonePlus = explicitPlus && !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
-  // A bare conjunction is only the Moltbook scalar-addition grammar when it
-  // explicitly says "and the other claw" and both claws exert the forces.
-  // OCR hyphens before "the other claw" are separators; an attached plus is not.
-  const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw') &&
-    !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
-  if (!explicitStandalonePlus && !(plainAndOtherClaw && exertionCount >= 2)) return false;
+  // A bare conjunction is only the Moltbook scalar-addition grammar when
+  // the first claw is explicit and the second clause clearly refers to "the
+  // other" claw. Natural English may elide the repeated noun: "one lobster
+  // claw exerts X and the other exerts Y". Require both exertion verbs and
+  // exactly two force magnitudes; an attached plus is still not an operator.
+  const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw');
+  const plainAndOtherExertion = betweenUnits.includes('andtheotherexerts');
+  const explicitOtherClawPair = (plainAndOtherClaw || plainAndOtherExertion) &&
+    exertionCount >= 2 && !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
+  if (!explicitStandalonePlus && !explicitOtherClawPair) return false;
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
   const otherClawIndex = otherTokenIndex >= 0
@@ -1892,7 +1896,8 @@ function deriveExplicitTwoClawScalarTotal(challengeText) {
   if (!first || !second || first.number <= 0 || second.number <= 0) return null;
   const aE = first.display + ' newtons';
   const bE = second.display + ' newtons';
-  const opE = 'and the other claw exerts';
+  const opE = raw.match(/\band\s+the\s+other(?:\s+claw)?\s+exerts?\b/iu)?.[0] ??
+    'and the other claw exerts';
   if (!evidenceOccursInSource(raw, aE) || !evidenceOccursInSource(raw, bE) ||
       !evidenceOccursInSource(raw, opE) ||
       !normalizeEvidence(question).includes('totalforce')) return null;
