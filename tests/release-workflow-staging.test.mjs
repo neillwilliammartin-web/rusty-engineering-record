@@ -321,16 +321,16 @@ test('release preserves the Worker usage_model field without presenting it as ac
   assert.match(releaseWorkflow, /account-wide Free reserve checks are separate/);
 });
 
-test('post-activation success text treats absent per-step CPU telemetry as NOT AVAILABLE', () => {
-  assert.ok(releaseWorkflow.includes('workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS)'));
-  assert.ok(releaseWorkflow.includes('does not by itself roll back the candidate'));
-  assert.ok(releaseWorkflow.includes('Cron CPU p95/max'));
-  assert.equal(releaseWorkflow.includes('fails closed if per-step evidence is missing'), false);
+test('CPU telemetry remains NOT AVAILABLE when unsampled and is not a release-completion gate', () => {
+  assert.ok(d1ReserveCli.includes('workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS)'));
+  assert.ok(d1ReserveCli.includes('does not by itself roll back the candidate'));
+  assert.ok(d1ReserveCli.includes('Cron CPU p95/max'));
+  assert.equal(d1ReserveCli.includes('fails closed if per-step evidence is missing'), false);
   assert.equal(d1ReserveCli.includes('workflowStepCpuEvidenceStatus === \'complete-unsampled-step-success\''), false);
-  assert.equal(releaseWorkflow.includes('Workflow-step p95/p99.9'), false);
+  assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
 });
 
-test('post-activation gate enforces exact per-step CPU samples when exposed and never substitutes aggregate CPU', () => {
+test('D1 reserve verifier enforces exact per-step CPU samples when exposed and never substitutes aggregate CPU', () => {
   assert.match(d1ReserveCli, /WORKFLOW_RUNNING/);
   assert.match(d1ReserveCli, /WORKFLOW_SUCCESS/);
   assert.match(d1ReserveCli, /WORKFLOW_FAILURE/);
