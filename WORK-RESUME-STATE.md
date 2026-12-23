@@ -1,3 +1,15 @@
+## 2026-12-23 — owner decision reaffirmed — correct deployment sequence (supersedes contradictory pre-deploy CPU hold)
+
+**Owner's explicit decision:** deploy the candidate first through the existing controlled, staged release and rollback safeguards, then measure whether the fixes improve real production performance. Do not require post-activation Workflow CPU evidence before activation: it cannot exist until genuine natural candidate Workflows have run.
+
+- The old v331 Cron CPU figures are the **pre-deployment baseline**, not a reason to block the candidate indefinitely. Keep them for before/after comparison.
+- Complete the engineering prerequisites before release: full changed-file review, exact-head CI, workflow parity, exact artifact/build checks, release workflow/rollback review, and fresh read-only Cloudflare Free-plan reserve plus production resource/config preflight.
+- Use the existing staged activation, natural :15/:45 heartbeats only, exact previous-version rollback, and existing post-activation evidence gate. No synthetic triggers, heartbeat replays, fake public activity, paid services, upgrades, overages, or Barry Onions changes.
+- After activation, collect genuine Worker invocation and complete Workflow step CPU telemetry, compare with the v331 baseline, and verify reliability plus rendered Moltbook posts/comments and individual green Verified badges.
+- **Post-deployment acceptance:** Cron launcher p95 <5 ms / max <10 ms; Workflow step CPU p95 <5 ms / max <10 ms, with complete unsampled evidence. If telemetry is absent/incomplete, Workflow execution fails, CPU thresholds are missed, or public work is not correctly verified, follow the release workflow's hold/rollback path and fix from evidence.
+- CPU improvement is a **post-deployment acceptance test**, not a pre-deployment proof requirement. This does not waive pre-deployment engineering, CI, Free-plan budget, staging, safety, or rollback gates.
+- Workflow parity correction PR #1006 is open: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1006. Keep PR #971 unmerged until all pre-deployment prerequisites and exact-head CI are satisfied.
+
 ## 2026-12-23T00:37:42.524Z — exact continuation point
 
 - PR #971 remains draft/open/unmerged. Current code-bearing SHA reviewed: `eac2fa313cce53b954ed57b13bae7a919b8d36d0`. Previous fully validated code SHA `cfeece8ae9894794b1cb70ecb6e63427951cd22d` is superseded by 83 commits / 29 changed files; overall PR diff is 101 files.
