@@ -191,8 +191,9 @@ async function readPublicPostsWithFallback(client, options, { fallbackClient = c
     return await primaryRead.call(client, options);
   } catch (primaryError) {
     if (!isPublicFeedFallbackEligible(primaryError) || typeof fallbackClient?.getPublicPosts !== 'function') throw primaryError;
-    // A fallback uses only its separate lower-priority request lane. It never
-    // borrows from the protected discovery pool; supplementary work stays deferred.
+    // Transient-error fallback uses only the separate optional lane. The
+    // research cycle may explicitly route only its final protected Profile B
+    // submolt read here when discovery is exhausted; lane limits never change.
     const budget = typeof fallbackClient.getBudgetSnapshot === 'function'
       ? fallbackClient.getBudgetSnapshot() : null;
     if (budget && Number.isFinite(budget.remaining) && budget.remaining < 1) throw primaryError;
@@ -403,7 +404,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         if (requestLane === 'research-optional') {
           if (!profileB || source.type !== 'submolt' || fallbackClient === client ||
               typeof fallbackClient?.getPublicPosts !== 'function') {
-            throw new TypeError('optional request lane is restricted to final Profile B submolt sources');
+            throw new TypeError('optional request lane is restricted to Profile B submolt sources');
           }
           const optionalBudget = typeof fallbackClient.getBudgetSnapshot === 'function'
             ? fallbackClient.getBudgetSnapshot() : null;
@@ -426,7 +427,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
         source: source.sourceId,
         status: error?.code === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ? 'deferred' : 'unavailable',
         itemCount: 0,
-        requestLane,
+        ...(requestLane === 'research-optional' ? { requestLane } : {}),
         errorCode: error?.code ?? error?.name ?? 'read-failed',
         ...(Number.isInteger(error?.status) ? { errorStatus: error.status } : {}),
         ...(typeof error?.failureCategory === 'string' ? { failureCategory: error.failureCategory } : {}),
@@ -503,7 +504,7 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
           source: source.sourceId,
           status: 'available',
           itemCount: posts.length,
-          requestLane,
+          ...(requestLane === 'research-optional' ? { requestLane } : {}),
           ...(fallback ? {
             fallbackUsed: true,
             fallbackErrorCode: fallback.errorCode

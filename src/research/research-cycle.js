@@ -919,7 +919,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         status: 'pending',
         itemCount: 0,
         reason: 'source-read-reserved-before-network-request',
-        requestLane
+        ...(requestLane === 'research-optional' ? { requestLane } : {})
       },
       posts: [],
       reservedRequestLane: requestLane,
