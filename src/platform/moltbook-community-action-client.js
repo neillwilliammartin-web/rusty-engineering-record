@@ -232,7 +232,7 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
   const uniqueCards = [];
   for (const candidate of candidates) {
     if (uniqueCards.some(card =>
-      candidate.start >= card.start && candidate.end <= card.end)) continue;
+      card.start >= candidate.start && card.end <= candidate.end)) continue;
     uniqueCards.push(candidate);
   }
   if (uniqueCards.length !== 1) return null;
