@@ -54,9 +54,13 @@ function normalizeDailyActivity(value, updatedAt) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const normalize = (item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
-    const used = Number(item.used ?? item.committed);
     const limit = Number(item.limit ?? item.dailyLimit);
-    if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return null;
+    if (!Number.isFinite(limit) || limit <= 0) return null;
+    if (item.status === 'unavailable' || item.used === null || item.committed === null) {
+      return { used: null, limit: Math.floor(limit), remaining: null, status: 'unavailable' };
+    }
+    const used = Number(item.used ?? item.committed);
+    if (!Number.isFinite(used) || used < 0) return null;
     const wholeUsed = Math.floor(used);
     const wholeLimit = Math.floor(limit);
     const remainingValue = item.remaining;
