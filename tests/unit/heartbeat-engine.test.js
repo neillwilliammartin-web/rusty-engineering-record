@@ -4545,7 +4545,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
         postSlotName: slot.name,
         postSlotKey: slot.key,
         postDraftAttemptCount: 0,
-        postDraftTechnicalRetryCount: reason === 'ai-post-ai-provider-error' ? 1 : 1,
+        postDraftTechnicalRetryCount: 1,
         postSlotRecoveryAttemptCount: 0
       },
       scheduledAt: slot.scheduledAtUtc,
