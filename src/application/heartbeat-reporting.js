@@ -77,6 +77,7 @@ function normalizeDailyActivity(value, updatedAt) {
     const heldOrInvisible = heldOrInvisibleValue !== undefined && heldOrInvisibleValue !== null &&
       Number.isFinite(Number(heldOrInvisibleValue)) ? Math.max(0, Math.floor(Number(heldOrInvisibleValue))) : 0;
     return {
+      ...(item.status === 'available' ? { status: 'available' } : {}),
       used: wholeUsed,
       limit: wholeLimit,
       remaining,
