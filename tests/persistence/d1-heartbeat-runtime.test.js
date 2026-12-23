@@ -1634,7 +1634,9 @@ test('stale recovery resumes safely when the public outcome was saved before the
       available: true, authoritative: true, visible: true, verified: true,
       remoteId: 'saved-rendered-badge-comment-id',
       commentId: 'saved-rendered-badge-comment-id',
-      readbackSource: 'public-post-page-html',
+      readbackSource: 'public-thread-comments+rendered-public-post-page',
+      threadListed: true,
+      threadReadbackSource: 'public-thread-comments',
       verificationStatus: 'verified',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
@@ -2571,7 +2573,9 @@ test('stale recovery settles an uncertain community reservation when its saved o
       available: true, authoritative: true, visible: true, verified: true,
       verificationStatus: 'verified',
       remoteId: 'saved-rendered-badge-comment-id',
-      readbackSource: 'public-post-page-html',
+      readbackSource: 'public-thread-comments+rendered-public-post-page',
+      threadListed: true,
+      threadReadbackSource: 'public-thread-comments',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
         source: 'public-post-page-html', commentId: 'saved-rendered-badge-comment-id',
