@@ -443,7 +443,7 @@ test('keeps legacy Worker invocation CPU as a baseline before Workflow activatio
   assert.equal(result.workerInvocationCpuP999MaxMs, 650);
 });
 
-test('Workflow success step totals are never presented as per-step CPU measurements', () => {
+test('Workflow success step totals cannot substitute for missing per-step CPU samples', () => {
   const workflowLevelEvents = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-21T20:30:00.000Z',
     cpuUntil: '2026-12-22T02:30:00.000Z',
@@ -524,7 +524,7 @@ test('matches the actual completed step count rather than assuming every heartbe
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('partial STEP_SUCCESS rows are labelled incomplete and never produce per-step percentiles', () => {
+test('partial STEP_SUCCESS rows fail closed and never produce a successful reserve result', () => {
   const events = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-21T20:30:00.000Z',
     cpuUntil: '2026-12-22T02:30:00.000Z',
@@ -540,7 +540,7 @@ test('partial STEP_SUCCESS rows are labelled incomplete and never produce per-st
   }), /per-step Workflow CPU evidence is missing, incomplete or sampled/);
 });
 
-test('sampled Workflow aggregate CPU remains diagnostic and is not promoted to per-step proof', () => {
+test('sampled Workflow aggregate CPU remains diagnostic while unsampled per-step evidence is used', () => {
   const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
