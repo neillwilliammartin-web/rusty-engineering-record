@@ -3763,9 +3763,8 @@ test('a search source deferred in an earlier heartbeat can be atomically retried
 });
 
 
-test('source reads use the persisted plan profile after a heartbeat profile change', async t => {
+test('source reads reject a persisted plan from another profile before any public read', async t => {
   const { repository } = await temporaryRepository(t, 'persisted-source-profile.json');
-  const now = '2026-12-22T01:15:00.000Z';
   const scanId = 'scan-1797885000000';
   const source = { sourceId: 'submolt:philosophy', type: 'submolt', submolt: 'philosophy' };
   await repository.saveResearchRecord({
@@ -3778,14 +3777,14 @@ test('source reads use the persisted plan profile after a heartbeat profile chan
     workProfile: 'a',
     sources: [source]
   });
-  let received = null;
-  const result = await runAutonomousResearchCycle({
-    now,
+  let readerCalls = 0;
+  await assert.rejects(() => runAutonomousResearchCycle({
+    now: '2026-12-22T01:15:00.000Z',
     settings: {},
     sources: {
       getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
-      async readDiscussionDiscoverySourceWorkUnit(input) {
-        received = input;
+      async readDiscussionDiscoverySourceWorkUnit() {
+        readerCalls += 1;
         return {
           sourceId: source.sourceId,
           status: 'available',
@@ -3799,14 +3798,11 @@ test('source reads use the persisted plan profile after a heartbeat profile chan
     workProfile: 'b',
     heartbeatId: 'heartbeat-current-b',
     workUnit: { kind: 'discussion-source', recordId: scanId + ':' + source.sourceId }
-  });
+  }), /scan ID and profile/u);
 
-  assert.equal(result.workUnit.completed, true);
-  assert.equal(received.source.sourceId, 'submolt:philosophy');
-  assert.equal(received.workProfile, 'a');
-  const saved = await repository.getResearchRecord('discussion-source:' + scanId + ':submolt:philosophy');
-  assert.equal(saved.workProfile, 'a');
-  assert.equal(saved.requestHeartbeatId, 'heartbeat-current-b');
+  assert.equal(readerCalls, 0);
+  assert.equal(await repository.getResearchRecord('discussion-source:' + scanId + ':submolt:philosophy'), null);
+  assert.equal((await repository.getResearchRecord('discussion-source-plan:' + scanId)).workProfile, 'a');
 });
 
 
