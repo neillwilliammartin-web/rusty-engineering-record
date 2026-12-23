@@ -914,7 +914,10 @@ test('closes a queued action with an already-confirmed public outcome for each r
     transportOutcome: 'accepted',
     publicReadback: 'visible',
     publicReadbackEvidence: {
-      available: true, visible: true, threadListed: true,
+      available: true, visible: true,
+      ...(readbackSource === 'public-agent-profile-comments+rendered-public-post-page'
+        ? { profileListed: true, parentRelationConfirmed: true }
+        : { threadListed: true }),
       readbackSource,
       verificationStatus: 'verified', remoteId: 'moltbook-comment-queued-reply',
       renderedVerificationStatus: 'verified',
