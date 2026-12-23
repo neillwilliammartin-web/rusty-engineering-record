@@ -765,7 +765,10 @@ function fitCompactWritingBrief(value, maxChars, {
         avoidTerms: briefStrings(compact.recentStyleGuard.avoidTerms, 2, 24),
         avoidFrames: briefStrings(compact.recentStyleGuard.avoidFrames, 2, 36),
         avoidOpenings: briefStrings(compact.recentStyleGuard.avoidOpenings, 1, 36),
-        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 48)
+        avoidStances: briefStrings(compact.recentStyleGuard.avoidStances, 2, 20),
+        avoidShapes: briefStrings(compact.recentStyleGuard.avoidShapes, 2, 20),
+        avoidInspirationIds: briefStrings(compact.recentStyleGuard.avoidInspirationIds, 2, 48),
+        avoidMechanisms: briefStrings(compact.recentStyleGuard.avoidMechanisms, 2, 24)
       };
     }
     if (JSON.stringify(compact).length > maxChars && compact.research?.length && !compactNotificationPrompt) delete compact.research;
@@ -1418,9 +1421,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             avoidTerms: briefStrings(guard.avoidTerms, 1, 18),
             avoidFrames: briefStrings(guard.avoidFrames, 1, 26),
             avoidOpenings: briefStrings(guard.avoidOpenings, 1, 24),
+            avoidStances: briefStrings(guard.avoidStances, 2, 20),
+            avoidShapes: briefStrings(guard.avoidShapes, 2, 20),
             avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 1, 40),
             avoidCategories: briefStrings(guard.avoidCategories, 1, 18),
-            avoidMechanisms: briefStrings(guard.avoidMechanisms, 1, 18)
+            avoidMechanisms: briefStrings(guard.avoidMechanisms, 2, 20)
           } } : {})
         };
       }
@@ -1838,9 +1843,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         avoidTerms: briefStrings(recentCommentStyleGuard.avoidTerms, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 20 : compactNotificationPrompt ? 16 : 24),
         avoidFrames: briefStrings(recentCommentStyleGuard.avoidFrames, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 3 : 5, compactDiscussionPrompt ? 28 : compactNotificationPrompt ? 28 : 36),
         avoidOpenings: briefStrings(recentCommentStyleGuard.avoidOpenings, compactDiscussionPrompt ? 5 : compactNotificationPrompt ? 2 : 5, compactDiscussionPrompt ? 22 : compactNotificationPrompt ? 20 : 36),
+        avoidStances: briefStrings(recentCommentStyleGuard.avoidStances, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 4, 18),
+        avoidShapes: briefStrings(recentCommentStyleGuard.avoidShapes, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 4, 18),
         avoidInspirationIds: briefStrings(recentCommentStyleGuard.avoidInspirationIds, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 2 : 6, compactDiscussionPrompt ? 48 : compactNotificationPrompt ? 32 : 64),
         avoidCategories: briefStrings(recentCommentStyleGuard.avoidCategories, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 1 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 18 : 40),
-        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 4 : compactNotificationPrompt ? 1 : 6, compactDiscussionPrompt ? 32 : compactNotificationPrompt ? 18 : 40)
+        avoidMechanisms: briefStrings(recentCommentStyleGuard.avoidMechanisms, compactDiscussionPrompt ? 3 : compactNotificationPrompt ? 2 : 4, compactDiscussionPrompt ? 24 : compactNotificationPrompt ? 18 : 32)
       };
       compactBrief.recentStyleGuard = boundedStyleGuard;
       brief.recentStyleGuard = boundedStyleGuard;
@@ -1902,7 +1909,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
               avoidTerms: briefStrings(guard.avoidTerms, 2, 16),
               avoidFrames: briefStrings(guard.avoidFrames, 2, 24),
               avoidOpenings: briefStrings(guard.avoidOpenings, 1, 20),
-              avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 2, 36)
+              avoidStances: briefStrings(guard.avoidStances, 2, 18),
+              avoidShapes: briefStrings(guard.avoidShapes, 2, 18),
+              avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 2, 36),
+              avoidMechanisms: briefStrings(guard.avoidMechanisms, 2, 20)
             }
           } : {}),
           writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, 2, 60)
@@ -2020,7 +2030,10 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             window: Math.max(0, Math.min(10, Number(guard.window) || 0)),
             avoidTerms: briefStrings(guard.avoidTerms, 1, 12),
             avoidOpenings: briefStrings(guard.avoidOpenings, 1, 14),
-            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 1, 24)
+            avoidStances: briefStrings(guard.avoidStances, 2, 16),
+            avoidShapes: briefStrings(guard.avoidShapes, 2, 16),
+            avoidInspirationIds: briefStrings(guard.avoidInspirationIds, 1, 24),
+            avoidMechanisms: briefStrings(guard.avoidMechanisms, 1, 16)
           }
         } : {})
       };
