@@ -410,7 +410,7 @@ function readWorkflowStepCpu(groups, {
   const hasAnyPerStepEvidence = [...expectedInstanceIds].some(instanceId => {
     const instance = instances.get(instanceId);
     return instance.stepStartIntervals.size > 0 ||
-      instance.stepSuccessIntervals.size > 0 || !instance.perStepEvidenceComplete;
+      instance.stepSuccessIntervals.size > 0;
   });
   let perStepCpuEvidenceStatus = hasAnyPerStepEvidence
     ? 'partial-or-sampled-step-cpu-evidence' : 'not-exposed-by-cloudflare-workflows-analytics';
@@ -458,8 +458,9 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // A registered Workflow resource is not proof that the Worker has been
   // promoted with its binding. Before the exact promotion timestamp is
   // supplied, this remains a legacy CPU baseline. After promotion,
-  // readWorkflowStepCpu requires complete unsampled evidence for every step
-  // of every expected natural Cron instance.
+  // readWorkflowStepCpu enforces the existing per-step thresholds whenever
+  // exact unsampled STEP_SUCCESS samples are exposed. Missing or partial
+  // per-step telemetry remains NOT AVAILABLE and cannot alone trigger rollback.
   const cpuGroups = accounts[0]?.workersInvocationsScheduled;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
@@ -490,12 +491,12 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     activationTimestamp,
     expectedCronSlots: expectedWorkflowCpuCronSlots
   });
-  if (!allowLegacyCpuOverTarget) {
-    requireCondition(
-      workflowStepCpu?.perStepCpuEvidenceStatus === 'complete-unsampled-step-success',
-      'Cloudflare per-step Workflow CPU evidence is missing, incomplete or sampled; post-activation acceptance fails closed.'
-    );
-  }
+  // Cloudflare may expose only Workflow-level analytics for this account.
+  // Missing or sampled per-step CPU telemetry is NOT AVAILABLE, not a measured
+  // CPU regression. Keep Cron CPU p95/max, Workflow failure outcomes and
+  // account-wide Free reserve checks mandatory. When complete unsampled
+  // STEP_SUCCESS samples exist, readWorkflowStepCpu still enforces the
+  // existing per-step p95 and max thresholds.
   requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
     `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
@@ -636,7 +637,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     workflowCpuAggregateSampleCount: workflowStepCpu?.sampleCount ?? 0,
     workflowCpuInstanceCount: workflowStepCpu?.instanceCount ?? 0,
     workflowCpuAggregateTotalMs: workflowStepCpu?.workflowCpuTotalMs ?? null,
-    workflowStepCountTotal: workflowStepCpu?.workflowStepCountTotal ?? 0,
+    workflowStepCountTotal: workflowStepCpu?.workflowStepCountTotal ?? null,
     workflowCpuAverageMsPerStep: workflowStepCpu?.workflowCpuAverageMsPerStep ?? null,
     workflowCpuAggregateExact: workflowStepCpu?.workflowCpuAggregateExact ?? false,
     workflowCpuSampleIntervalMax: workflowStepCpu?.workflowCpuSampleIntervalMax ?? null,
@@ -877,9 +878,6 @@ export function evaluateCloudflareFreeReserve({
   if (workflowIsActivated) {
     requireCondition(workflow.expectedWorkflowPresent,
       'A Workflow activation timestamp was supplied without the expected Rusty Workflow resource.');
-    requireCondition(workflowStepCpuEvidenceStatus === 'complete-unsampled-step-success' &&
-      workflowStepCpuTargetMet === true,
-    'Cloudflare per-step Workflow CPU evidence is missing, incomplete or sampled; release fails closed until every natural step has an exact unsampled STEP_SUCCESS CPU sample.');
     requireCondition(workflowInstancesResponse !== null,
       'Cloudflare omitted current-day Rusty Workflow instances; reserve check fails closed.');
   } else if (!workflow.expectedWorkflowPresent) {
