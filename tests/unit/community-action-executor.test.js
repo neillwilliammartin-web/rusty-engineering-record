@@ -16,9 +16,9 @@ import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
   aiCalls: { dailyLimit: null },
-  ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-  notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-  commentReplyAttempts: { dailyLimit: 50 }
+  ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
+  notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+  commentReplyAttempts: { dailyLimit: 55 }
 });
 const now = '2026-12-07T12:00:00.000Z';
 

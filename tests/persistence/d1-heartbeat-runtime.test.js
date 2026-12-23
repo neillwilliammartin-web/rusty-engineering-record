@@ -42,9 +42,9 @@ function limits() {
   return createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 50 }
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 55 }
   });
 }
 
@@ -3235,9 +3235,9 @@ test('an exhausted shared AI pool holds AI-dependent work without switching off 
   const runtimeLimits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
-    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 50 }
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 55 }
   });
   const runtime = createD1HeartbeatRuntime({
     db,
@@ -3322,9 +3322,9 @@ test('an exhausted verification budget holds verification-dependent work without
   const runtimeLimits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
-    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 50 }
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 55 }
   });
   const runtime = createD1HeartbeatRuntime({
     db,

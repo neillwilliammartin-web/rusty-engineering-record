@@ -2305,7 +2305,7 @@ export async function runHeartbeat(input, ports) {
     if (!snapshot || !['exhausted', 'temporarily-held'].includes(holdStatus)) return;
 
     // This persisted hold mirrors the notification-reply ledger. The
-    // combined 50/day comment ceiling is checked fresh by each comment lane;
+    // combined 55/day comment ceiling is checked fresh by each comment lane;
     // an older shared-budget snapshot must never be attached to another job.
     const originalBuckets = Array.isArray(hold.limitingBuckets) ? hold.limitingBuckets : [];
     const committed = Number(snapshot.committed);
@@ -2373,7 +2373,7 @@ export async function runHeartbeat(input, ports) {
   };
 
   const applyCommentDailyPacing = async () => {
-    // Pace the combined 50/day allowance across UTC day. The ceiling grows
+    // Pace the combined 55/day allowance across UTC day. The ceiling grows
     // by roughly one action per natural :15/:45 wake; unused capacity carries
     // forward, while lane selection alternates notification and discussion.
     input.commentPacingHold = null;
