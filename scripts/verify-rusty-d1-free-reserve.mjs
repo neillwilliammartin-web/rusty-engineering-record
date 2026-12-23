@@ -458,8 +458,9 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // A registered Workflow resource is not proof that the Worker has been
   // promoted with its binding. Before the exact promotion timestamp is
   // supplied, this remains a legacy CPU baseline. After promotion,
-  // readWorkflowStepCpu requires complete unsampled evidence for every step
-  // of every expected natural Cron instance.
+  // readWorkflowStepCpu enforces the existing per-step thresholds whenever
+  // exact unsampled STEP_SUCCESS samples are exposed. Missing or partial
+  // per-step telemetry remains NOT AVAILABLE and cannot alone trigger rollback.
   const cpuGroups = accounts[0]?.workersInvocationsScheduled;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
