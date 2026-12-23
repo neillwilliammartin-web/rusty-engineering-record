@@ -929,4 +929,20 @@ jobs:
             "$since" "$until"
           node scripts/verify-rusty-cloudflare-free-reserve.mjs
           echo "Post-activation account-wide Free reserve and Cron CPU p95/max checks passed on genuine natural Workflow instances. Workflow failure outcomes and any complete, unsampled STEP_SUCCESS CPU samples are enforced against the existing 5 ms p95 / 10 ms max targets. If Cloudflare does not expose per-step samples, workflowStepCpuEvidenceStatus remains NOT AVAILABLE (not PASS) and is recorded for continued monitoring. Failed post-deploy checks leave the deployed candidate live for repair; automatic Worker rollback, Workflow termination and Workflow deletion are disabled."
+      - name: Record post-activation failure for repair-forward recovery
+        if: ${{ always() && (failure() || cancelled()) && steps.stage_version.outcome == 'success' }}
+        shell: bash
+        env:
+          PREVIOUS_VERSION_ID: ${{ steps.previous_version.outputs.version_id }}
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          echo "RELEASE_STATE=repair-required"
+          echo "RELEASE_SHA=$RELEASE_SHA"
+          echo "RELEASE_RUN_ID=$RELEASE_RUN_ID"
+          echo "PREVIOUS_VERSION_ID=$PREVIOUS_VERSION_ID"
+          echo "The currently deployed Worker version has been left untouched for repair-forward recovery."
+          echo "Automatic rollback, Workflow termination and Workflow deletion are disabled by policy."
+          echo "If a manual emergency rollback is genuinely required, use .github/workflows/manual-emergency-rollback.yml with explicit owner confirmation and an exact target version ID."
 
