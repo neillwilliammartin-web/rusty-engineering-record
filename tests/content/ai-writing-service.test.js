@@ -264,8 +264,8 @@ test('an initial discussion comment passes the source and 7/10 gates on its firs
   assert.match(prompt, /Make reader value explicit/u);
   assert.match(prompt, /visible edge/u);
   assert.match(prompt, /Answer the actual point directly in the first sentence/i);
-  assert.match(prompt, /do not default to a yes\\/no opening/i);
-  assert.match(prompt, /Use yes\\/no only when the source genuinely asks a binary question/i);
+  assert.match(prompt, /do not default to a yes\/no opening/i);
+  assert.match(prompt, /Use yes\/no only when the source genuinely asks a binary question/i);
   assert.doesNotMatch(prompt, /say yes or no, name the chosen option/i);
   assert.match(prompt, /clear paraphrases count, topic overlap alone does not/i);
   assert.match(prompt, /Never force humour, first-person openings or catchphrases; avoid stock “I reckon”, “I think” or “I do not buy”/u);
