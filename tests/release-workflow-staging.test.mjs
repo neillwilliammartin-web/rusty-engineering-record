@@ -125,7 +125,7 @@ test('account-wide Cloudflare Free reserve is checked before staging and again a
   const accountReserve = stepIndex('Verify account-wide Cloudflare Free reserve and legacy Cron CPU baseline');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
-  const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
+  const repair = stepIndex('Leave the promoted Worker and genuine Workflows live for repair (manual emergency rollback only)');
 
   assert.ok(accountReserve < uploadStage, 'account-wide Free reserve must pass before any staged version is uploaded');
   assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /verify-rusty-cloudflare-free-reserve\.mjs/);
@@ -244,7 +244,7 @@ test('post-activation failure leaves the Worker and genuine Workflow instances l
 test('post-activation CPU evidence must come from a Workflow instance created after exact promotion time', () => {
   const postActivation = stepIndex('Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU');
   const rollback = stepIndex('Restore the previous Worker version if any post-upload stage left the candidate active');
-  const block = releaseWorkflow.slice(postActivation, rollback);
+  const block = releaseWorkflow.slice(postActivation, repair);
 
   assert.match(block, /PROMOTED_AT/);
   assert.match(block, /promotion_epoch_ms=/);
