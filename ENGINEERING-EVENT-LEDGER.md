@@ -47,3 +47,15 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - `WORK-RESUME-STATE.md`: commit `1df0c0931e6126eb5be70064db34e3db554f7d8a`.
 - `CURRENT-HANDOVER-2026-12-23-2039.md`: commit `bbec6e3925747f2b2a2320e17f9371697377b6be`.
 - `ENGINEERING-EVENT-LEDGER.md` initial commit `b2e1df173b86891577a29cebf71e827443df82d7`; this append-only reference update is a separate subsequent commit.
+
+### 2026-12-23T20:41:31Z — continuity documentation merged
+- PR #1096 merged to `main`; merge commit `b662e9e6b8008b1472c880d0687416dc8e0766b6`.
+- Exact PR head SHA: `2395d8d88d9820e9736fe43d58d6be5b04c42a7e`.
+- Files now authoritative on main: `AGENTS.md`, `DECISION-LOG.md`, `OPERATOR-HANDBOOK.md`, `WORK-RESUME-STATE.md`, `CURRENT-HANDOVER-2026-12-23-2039.md`, `ENGINEERING-EVENT-LEDGER.md`.
+- Notion Control Board and Heartbeat Timetable appended with timestamp rules at `2026-12-23T20:39:04.470Z` and `2026-12-23T20:39:07.300Z` respectively.
+
+### 2026-12-23T20:41:04Z — release state rechecked
+- GitHub run 51432694082 remains `in_progress`; active step is `Wait for a safe gap before activating the legacy-safe staging Worker`.
+- Release branch remains exact SHA `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
+- Cloudflare read-only Worker settings show uploaded staging version annotation for that SHA, tagged `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb-stage`; production deployment list still shows existing v350 version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` at 100% traffic, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`. Staging is not proof of production deployment.
+- Next action: wait for this same workflow, then verify the deployment list, version, bundle and traffic independently. No competing runtime release.
