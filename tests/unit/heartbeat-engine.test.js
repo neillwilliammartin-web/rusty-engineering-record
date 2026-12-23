@@ -124,7 +124,7 @@ test('public submission and API readback are independent bounded work units', as
         remoteId: 'remote-comment-1', threadListed: true,
         readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
         renderedVerificationStatus: 'verified',
-        renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+        renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'remote-comment-1', found: true, verified: true },
         metrics: { likes: 2 }, evidence: 'exact public comment and rendered green badge found'
       };
     }
@@ -271,7 +271,8 @@ test('Workflow readback does not promote a page-only green badge without exact t
         threadListed: false,
         renderedVerificationStatus: 'verified',
         renderedBadgeEvidence: {
-          source: 'public-post-page-html', found: true, verified: true,
+          source: 'public-post-page-html', commentId: 'page-only-comment',
+          found: true, verified: true,
           evidence: 'exact comment card contains green Verified badge'
         }
       };
@@ -355,7 +356,7 @@ test('Workflow public submission checkpoints the transport result before a separ
       threadListed: true,
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+      renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'workflow-public-comment', found: true, verified: true },
       evidence: 'exact public comment and rendered green badge found'
     };
   };
@@ -629,7 +630,7 @@ test('readback-only recovery returns public verification status separately from 
       threadListed: true,
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+      renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'recovered-verified-comment', found: true, verified: true },
       evidence: 'public-badge-confirmed'
     };
   };
@@ -3025,7 +3026,7 @@ test('verified reply examples require exact public thread readback and completed
       threadListed: true,
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
-      renderedBadgeEvidence: { source: 'public-post-page-html', found: true, verified: true },
+      renderedBadgeEvidence: { source: 'public-post-page-html', commentId: 'public-comment-' + scenario.name, found: true, verified: true },
       evidence: 'exact comment id, parent thread, author, text, timestamp and rendered green badge matched'
     });
     h.ports.researchRepository = {
@@ -5229,7 +5230,8 @@ test('readback recovery reuses the saved submission receipt and settles its orig
       readbackSource: 'anonymous-public-thread-comments+rendered-public-post-page',
       renderedVerificationStatus: 'verified',
       renderedBadgeEvidence: {
-        source: 'public-post-page-html', found: true, verified: true
+        source: 'public-post-page-html', commentId: 'remote-marker-recovery',
+        found: true, verified: true
       }
     };
   };
