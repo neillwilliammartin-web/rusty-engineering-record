@@ -54,6 +54,11 @@ function normalizeDailyActivity(value, updatedAt) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const normalize = (item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const limit = Number(item.limit ?? item.dailyLimit);
+    if (item.status === 'unavailable') {
+      if (!Number.isFinite(limit) || limit <= 0) return null;
+      return { status: 'unavailable', used: null, limit: Math.floor(limit), remaining: null };
+    }
     const used = Number(item.used ?? item.committed);
     const limit = Number(item.limit ?? item.dailyLimit);
     if (!Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return null;
@@ -149,6 +154,12 @@ function dailyActivityLines(report) {
     lines.push(`The shared daily ceiling of ${activity.combinedCommentReplies.limit} comment/reply actions across ordinary comments, joined discussions and notification replies has been reached.`);
   }
   for (const [label, item] of entries) {
+    if (item.status === 'unavailable') {
+      lines.push(label === 'Original post slots'
+        ? '- Original posts: NOT AVAILABLE (submitted-post count readback could not be verified).'
+        : '- ' + label + ': NOT AVAILABLE.');
+      continue;
+    }
     if (item.publiclyVisible !== undefined || item.unverified > 0 || item.heldOrInvisible > 0) {
       lines.push(`- ${label}: ${item.publiclyVisible ?? 'not confirmed'} publicly visible; ${item.unverified ?? 0} legacy/unattributed; ${item.heldOrInvisible ?? 0} pending/uncertain; ${item.remaining} remaining (${item.used}/${item.limit} settled).`);
     } else {

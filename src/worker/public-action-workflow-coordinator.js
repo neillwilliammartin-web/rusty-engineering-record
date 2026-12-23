@@ -1,6 +1,7 @@
 import {
   completeHeartbeatAfterResearch,
   persistPublicActionOutcomeWorkUnit,
+  reconcileDailyPostCountReadback,
   reconcileUncertainPublicAction,
   runHeartbeat,
   settlePublicActionUsageWorkUnit,
@@ -30,6 +31,34 @@ const PUBLIC_ACTION_KINDS = new Set([
   'thread-participation',
   'follow-agent'
 ]);
+
+function mergeWorkflowPostCountReadbackState(persistedState, observedState, heartbeatId) {
+  const merged = { ...(persistedState ?? {}) };
+  const observedStatuses = observedState?.postCountReadbackStatusByUtcDate;
+  if (!observedStatuses || typeof observedStatuses !== 'object' || Array.isArray(observedStatuses)) {
+    return merged;
+  }
+  const statuses = { ...(merged.postCountReadbackStatusByUtcDate ?? {}) };
+  const counts = { ...(merged.postCountByUtcDate ?? {}) };
+  for (const [utcDate, candidate] of Object.entries(observedStatuses)) {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(utcDate) ||
+        candidate?.heartbeatId !== heartbeatId ||
+        !['available', 'unavailable'].includes(candidate.status) ||
+        !Number.isFinite(Date.parse(candidate.checkedAt ?? ''))) continue;
+    statuses[utcDate] = candidate;
+    if (candidate.status === 'available') {
+      const observedCount = observedState.postCountByUtcDate?.[utcDate] ?? candidate.count;
+      const persistedCount = Number.isSafeInteger(counts[utcDate]) && counts[utcDate] >= 0
+        ? counts[utcDate] : 0;
+      if (Number.isSafeInteger(observedCount) && observedCount >= 0) {
+        counts[utcDate] = Math.max(persistedCount, observedCount);
+      }
+    }
+  }
+  merged.postCountReadbackStatusByUtcDate = statuses;
+  merged.postCountByUtcDate = counts;
+  return merged;
+}
 
 function consumeWorkflowRequestLane(snapshot, previousSnapshot, laneName, amount = 1) {
   if (!snapshot?.lanes || !previousSnapshot?.lanes ||
@@ -440,6 +469,12 @@ export async function runPublicActionPreparationStep({
     }
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
       (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
+    await reconcileDailyPostCountReadback({
+      heartbeatState,
+      storage: runtime.repository,
+      at: now,
+      heartbeatId: current.heartbeatId
+    });
     if (jobs.length === 0) {
       return {
         status: 'no-due-public-action',
@@ -453,6 +488,7 @@ export async function runPublicActionPreparationStep({
         readbackOnlyRecovery: false,
         lastPublicWriteAt: current.lastPublicWriteAt,
         pendingHeartbeatCompletion: null,
+        heartbeatState,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
@@ -557,6 +593,7 @@ export async function runPublicActionPreparationStep({
         ? updatedHeartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt
         : current.lastPublicWriteAt,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+      heartbeatState,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
   });
@@ -622,6 +659,7 @@ export async function runPublicActionSubmissionStep({
   step,
   envelope,
   env,
+  heartbeatState: workflowHeartbeatState = null,
   pendingHeartbeatCompletion = null,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
@@ -673,7 +711,10 @@ export async function runPublicActionSubmissionStep({
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
-    const heartbeatState = await runtime.repository.getHeartbeatState();
+    const persistedHeartbeatState = await runtime.repository.getHeartbeatState();
+    const heartbeatState = mergeWorkflowPostCountReadbackState(
+      persistedHeartbeatState, workflowHeartbeatState, current.heartbeatId
+    );
     if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
       throw new Error('public-action heartbeat lease was lost before its submission step');
     }

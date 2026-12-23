@@ -1,5 +1,8 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
-import { completeHeartbeatAfterResearch } from '../application/heartbeat-engine.js';
+import {
+  completeHeartbeatAfterResearch,
+  reconcileDailyPostCountReadback
+} from '../application/heartbeat-engine.js';
 import { saveHeartbeatProgress, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import {
@@ -520,6 +523,7 @@ async function runResearchWorkflowWork({
         step,
         envelope: workflowEnvelope,
         env,
+        heartbeatState: publicActionOutcome.heartbeatState ?? null,
         pendingHeartbeatCompletion: publicActionOutcome.pendingHeartbeatCompletion ?? null,
         runtimeFactory
       });
@@ -1018,8 +1022,15 @@ async function workflowHeartbeatResourceUsage(repository, at) {
   return resources;
 }
 
-async function workflowHeartbeatDailyActivity(repository, heartbeatState, resources, at) {
-  if (!heartbeatState || typeof heartbeatState !== 'object') return null;
+async function workflowHeartbeatDailyActivity(repository, heartbeatState, resources, at, heartbeatId) {
+  const state = heartbeatState && typeof heartbeatState === 'object' && !Array.isArray(heartbeatState)
+    ? heartbeatState : {};
+  const postCountReadback = await reconcileDailyPostCountReadback({
+    heartbeatState: state,
+    storage: repository,
+    at,
+    heartbeatId
+  });
   let communityBudgetSnapshot = null;
   if (typeof repository.getCommunityActionBudgetSnapshot === 'function') {
     try {
@@ -1029,7 +1040,7 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
       communityBudgetSnapshot = null;
     }
   }
-  const postCount = Number(heartbeatState.postCountByUtcDate?.[String(at).slice(0, 10)] ?? 0);
+  const postCount = postCountReadback.status === 'available' ? postCountReadback.count : null;
   const joinedDiscussionSnapshot = communityBudgetSnapshot?.buckets?.ordinary_comment;
   const shared = workflowActivityCounter(resources.commentReplyAttempts, 55);
   const joined = workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
@@ -1046,10 +1057,9 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
     };
   }
   return {
-    originalPosts: {
-      used: Number.isFinite(postCount) && postCount >= 0 ? postCount : 0,
-      limit: 5
-    },
+    originalPosts: postCountReadback.status === 'available'
+      ? { used: postCount, limit: 5, status: 'available' }
+      : { used: null, limit: 5, remaining: null, status: 'unavailable' },
     communityComments: workflowActivityCounter(resources.ordinaryComments, 55),
     joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
     notificationReplies: workflowActivityCounter(resources.notificationReplies, 15),
@@ -1083,12 +1093,36 @@ function mergeWorkflowHeartbeatCounter(current, candidate, heartbeatId) {
  * authoritative active-run lease.
  */
 function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, heartbeatId) {
-  if (!persistedState || persistedState.activeRun?.runId !== heartbeatId ||
-      !workflowState || workflowState.activeRun?.runId !== heartbeatId) {
-    return persistedState;
+  if (!persistedState && !workflowState) return null;
+  const merged = { ...(persistedState ?? {}) };
+  const observedStatuses = workflowState?.postCountReadbackStatusByUtcDate;
+  if (observedStatuses && typeof observedStatuses === 'object' && !Array.isArray(observedStatuses)) {
+    const statuses = { ...(persistedState?.postCountReadbackStatusByUtcDate ?? {}) };
+    const postCounts = { ...(persistedState?.postCountByUtcDate ?? {}) };
+    for (const [utcDate, candidate] of Object.entries(observedStatuses)) {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(utcDate) ||
+          candidate?.heartbeatId !== heartbeatId ||
+          !['available', 'unavailable'].includes(candidate.status) ||
+          !Number.isFinite(Date.parse(candidate.checkedAt ?? ''))) continue;
+      const existing = statuses[utcDate];
+      if (existing?.heartbeatId === heartbeatId &&
+          Date.parse(existing.checkedAt ?? '') > Date.parse(candidate.checkedAt)) continue;
+      statuses[utcDate] = candidate;
+      if (candidate.status === 'available') {
+        const candidateCount = workflowState.postCountByUtcDate?.[utcDate] ?? candidate.count;
+        const previous = Number.isSafeInteger(postCounts[utcDate]) && postCounts[utcDate] >= 0
+          ? postCounts[utcDate] : 0;
+        if (Number.isSafeInteger(candidateCount) && candidateCount >= 0) {
+          postCounts[utcDate] = Math.max(previous, candidateCount);
+        }
+      }
+    }
+    merged.postCountReadbackStatusByUtcDate = statuses;
+    merged.postCountByUtcDate = postCounts;
   }
-
-  const merged = { ...persistedState };
+  const ownsLease = persistedState?.activeRun?.runId === heartbeatId &&
+    workflowState?.activeRun?.runId === heartbeatId;
+  if (!ownsLease) return merged;
   const lastPublicWriteAt = laterWorkflowStateTimestamp(
     persistedState.lastPublicWriteAt, workflowState.lastPublicWriteAt
   );
@@ -1233,8 +1267,11 @@ async function runWorkflowHeartbeatReportStep({
     } else {
       currentHeartbeatState = heartbeatState;
     }
+    currentHeartbeatState = mergeWorkflowPublicActionHeartbeatState(
+      currentHeartbeatState ?? {}, heartbeatState, current.heartbeatId
+    );
     const dailyActivity = await workflowHeartbeatDailyActivity(
-      repository, currentHeartbeatState, resources, at
+      repository, currentHeartbeatState, resources, at, current.heartbeatId
     );
     const reportStatus = workflowHeartbeatReportStatus(result, current, completionStatus);
     const pendingWork = workflowPendingWork(result, current, reportStatus);
