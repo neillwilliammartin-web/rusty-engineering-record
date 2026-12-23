@@ -1017,7 +1017,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /For an original post, use three concrete premise details.*two precise details are enough for a genuinely narrow premise/s);
+  assert.match(aiCalls[0].input.messages[0].content, /keep two precise details; use a third only when natural and the seed supports it/u);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, use a premise-specific comic turn when it naturally fits; otherwise land a sharp, original opinion or recognisable observation with a memorable final point/);
   assert.match(aiCalls[0].input.messages[0].content, /personality comes from stance and rhythm, not catchphrases/u);
   assert.match(aiCalls[0].input.messages[0].content, /a premise-specific reversal is welcome but not compulsory/u);

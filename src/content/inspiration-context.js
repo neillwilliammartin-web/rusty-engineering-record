@@ -79,7 +79,10 @@ export function buildRecentStyleGuard(history = []) {
     ['because-led explanation', /\bbecause\b/u],
     ['means-led explanation', /\bmeans\b/u],
     ['which-means explanation', /\bwhich means\b/u],
-    ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u]
+    ['not-x-but-y contrast', /\bnot\b.{0,60}\bbut\b/u],
+    ['text-says framing', /\bthe text says\b/u],
+    ['proper-adjective framing', /\bproper\b/u],
+    ['innit-tag ending', /\binnit\b/u]
   ].filter(([, pattern]) => countFrame(pattern) >= 2 || draftTexts.some(text => pattern.test(text)))
     .map(([label]) => label);
   const openingRules = [

@@ -51,13 +51,14 @@ function fakeD1() {
               return { results: [...records.values()]
                 .filter(x => x.kind === 'discussion-candidate')
                 .sort((a,b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
-                .slice(0, values[0])
+                .slice(0, Number(values.at(-1)))
                 .map(x => {
                   const payload = JSON.parse(x.payload_json);
                   return {
                     id: x.id,
                     score: payload.score ?? null,
                     first_discovered_at: payload.firstDiscoveredAt ?? null,
+                    submolt: payload.submolt ?? null,
                     created_at: x.created_at,
                     status: payload.status ?? null,
                     last_draft_reason: payload.lastDraftReason ?? null,
@@ -278,7 +279,8 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',
-    JSON.stringify(['conversation:thread:one', 'discussion-candidate:candidate:old'])
+    JSON.stringify(['conversation:thread:one', 'discussion-candidate:candidate:old']),
+    1
   ]);
   await assert.rejects(repo.getNextDiscussionCandidateWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
 });

@@ -1002,7 +1002,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   assert.ok(writerInput.writingBrief.recentStyleGuard.avoidOpenings.includes('That-opening'));
   assert.ok(writerInput.writingBrief.voice.some(rule => rule.includes('18+')));
   assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('useful implication')));
-  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('scorer-recognised edge cue')));
+  assert.ok(writerInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('explicit contrast') && rule.includes('fair why/evidence challenge')));
   assert.equal(queued.length, 1);
   assert.equal(queued[0].kind, 'thread-participation');
   assert.equal(queued[0].payload.parentCommentId, null);
