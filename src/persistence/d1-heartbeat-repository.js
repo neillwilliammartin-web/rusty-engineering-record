@@ -368,9 +368,41 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       return result.map(parse);
     },
     async getHeartbeatState() {
-      return (await get('heartbeat_state','singleton')) ?? {
-        activeRun:null,recoveryAlarm:null,nextHeartbeatAt:null,lastRun:null,holds:[]
+      const utcDate = iso(now(), 'current time').slice(0, 10);
+      const prefix = \`scheduled-post:\${utcDate}:\`;
+      const row = await first(
+        \`SELECT
+          (SELECT payload_json FROM rusty_runtime_records
+           WHERE record_type='heartbeat_state' AND record_id='singleton') AS payload_json,
+          (SELECT COUNT(*) FROM rusty_runtime_records
+           WHERE record_type='action_intent' AND record_id>=? AND record_id<?)
+            AS scheduled_post_intent_count\`,
+        prefix,
+        \`\${prefix}\\uFFFF\`
+      );
+      const state = parse(row) ?? {
+        activeRun:null,recoveryAlarm:null,nextHeartbeatAt:null,lastRun:null,holds:[],postCountByUtcDate:{}
       };
+      const rawCounts = state.postCountByUtcDate;
+      if (rawCounts !== undefined && rawCounts !== null &&
+          (typeof rawCounts !== 'object' || Array.isArray(rawCounts))) {
+        throw new TypeError('heartbeat state postCountByUtcDate must be an object');
+      }
+      const postCounts = rawCounts ?? {};
+      const storedCount = Number(postCounts[utcDate] ?? 0);
+      const intentCount = Number(row?.scheduled_post_intent_count ?? 0);
+      if (!Number.isSafeInteger(storedCount) || storedCount < 0) {
+        throw new TypeError('heartbeat state daily post count must be a non-negative integer');
+      }
+      if (!Number.isSafeInteger(intentCount) || intentCount < 0) {
+        throw new TypeError('scheduled-post intent count must be a non-negative integer');
+      }
+      // Action intents are the durable evidence of scheduled post attempts.
+      // Reconcile as a read-only floor; the next normal heartbeat completion persists it.
+      state.postCountByUtcDate = intentCount > storedCount
+        ? { ...postCounts, [utcDate]: intentCount }
+        : postCounts;
+      return state;
     },
     async inspectStaleRun(at) {
       const timestamp=iso(at??now(),'now');

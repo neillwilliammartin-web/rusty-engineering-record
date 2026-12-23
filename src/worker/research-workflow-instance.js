@@ -1278,10 +1278,13 @@ async function runWorkflowHeartbeatReportStep({
         ...(completionErrorFrame ? { completionErrorFrame } : {})
       }
     };
+    const reportAt = validNow(runtime.ports.clock.now());
+    if (!reportAt) throw new TypeError('Workflow report clock returned an invalid timestamp');
     const saved = await saveHeartbeatProgress(repository, {
       heartbeatId: current.heartbeatId,
       startedAt: current.scheduledAt,
       at,
+      reportAt,
       status: reportStatus,
       scheduledSlot: current.scheduledAt,
       event,

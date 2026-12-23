@@ -1322,10 +1322,12 @@ test('main research Workflow keeps Profile B read-only when no community recover
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const events = [];
+  const reportRepository = createHeartbeatReportRepository();
+  const reportAt = '2026-12-21T20:45:19.253Z';
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.repository = {
-      ...createHeartbeatReportRepository(),
+      ...reportRepository,
       async getHeartbeatState() {
         return { activeRun: null, lastPublicWriteAt: null };
       },
@@ -1351,7 +1353,7 @@ test('main research Workflow keeps Profile B read-only when no community recover
     instance.ports.storage.savePublicActionPreparation = async () => ({ status: 'prepared' });
     instance.ports.storage.getPendingUsageReservationForJob = async () => ({ status: 'not-found', reservation: null });
     instance.ports.storage.markUsageUncertain = async () => true;
-    instance.ports.clock = { now: () => scheduledAt };
+    instance.ports.clock = { now: () => reportAt };
     return instance;
   };
 
@@ -1366,6 +1368,18 @@ test('main research Workflow keeps Profile B read-only when no community recover
   assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
+  assert.equal(outcome.heartbeatReport.finishedAt, reportAt);
+  assert.equal(reportRepository.reports[0].finishedAt, reportAt);
+  assert.equal(reportRepository.reports[0].updatedAt, reportAt);
+  const reportEvent = reportRepository.events.find(event => event.id === heartbeatId + ':workflow-report-updated');
+  assert.equal(reportEvent.at, scheduledAt,
+    'the report event retains its logical slot timestamp for idempotent replay');
+  const replay = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step, env: {}, runtimeFactory: factory
+  });
+  assert.equal(replay.heartbeatReport.finishedAt, reportAt);
+  assert.equal(reportRepository.events.length, 1);
   assert.deepEqual(events, [['pending-submissions', 1], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');

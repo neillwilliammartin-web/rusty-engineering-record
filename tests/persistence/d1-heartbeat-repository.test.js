@@ -2381,3 +2381,47 @@ test('prepared submission claim refuses stale job, terminal outcome and mismatch
   )).status, 'outcome-exists');
   assert.equal((await f.repository.getPublicActionSubmission(secondIntent.id)).state, 'prepared');
 });
+
+
+test('getHeartbeatState reconciles scheduled post intents as a read-only daily count floor', async () => {
+  const f = fixture();
+  const today = '2026-12-23';
+  const at = '2026-12-23T21:48:00.000Z';
+  f.setNow(at);
+  const insert = f.database.prepare(`
+    INSERT INTO rusty_runtime_records (record_type, record_id, created_at, updated_at, payload_json)
+    VALUES (?, ?, ?, ?, ?)
+  `);
+  for (const id of [
+    'scheduled-post:2026-12-23:interesting-discovery',
+    'scheduled-post:2026-12-23:everyday-verdict',
+    'scheduled-post:2026-12-22:previous-day-slot',
+    'notification-reply:2026-12-23:reply-one'
+  ]) {
+    insert.run('action_intent', id, at, at, JSON.stringify({ id }));
+  }
+
+  const reconciled = await f.repository.getHeartbeatState();
+  assert.equal(reconciled.postCountByUtcDate[today], 2);
+  assert.equal(f.database.prepare(
+    "SELECT COUNT(*) AS count FROM rusty_runtime_records WHERE record_type='heartbeat_state'"
+  ).get().count, 0, 'a read-only reconciliation must not write heartbeat state');
+
+  const storedState = {
+    activeRun: null,
+    recoveryAlarm: null,
+    nextHeartbeatAt: null,
+    lastRun: null,
+    holds: [],
+    postCountByUtcDate: { [today]: 5 }
+  };
+  insert.run('heartbeat_state', 'singleton', at, at, JSON.stringify(storedState));
+  const preserved = await f.repository.getHeartbeatState();
+  assert.equal(preserved.postCountByUtcDate[today], 5,
+    'a higher persisted count must never be reduced by the intent-derived floor');
+  const persistedRow = f.database.prepare(
+    "SELECT payload_json, updated_at FROM rusty_runtime_records WHERE record_type='heartbeat_state' AND record_id='singleton'"
+  ).get();
+  assert.equal(JSON.parse(persistedRow.payload_json).postCountByUtcDate[today], 5);
+  assert.equal(persistedRow.updated_at, at, 'getHeartbeatState must remain read-only');
+});
