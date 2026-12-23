@@ -733,16 +733,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       ? heartbeatId.trim() : prefix;
     const currentBudgetSnapshot = () =>
       typeof getSubrequestBudgetSnapshot === 'function' ? getSubrequestBudgetSnapshot() : null;
-    const chargeReservedDiscoveryRequest = snapshot => {
+    const chargeReservedDiscoveryRequest = (snapshot, reservedRequestLane = null) => {
       if (!snapshot || !snapshot.lanes || !snapshot.lanes['research-discovery']) return snapshot;
       const lanes = { ...snapshot.lanes };
-      const lanesToCharge = source.type === 'search'
-        ? ['research-discovery']
-        : ['research-discovery', 'research-optional'];
+      const lanesToCharge = ['research-discovery', 'research-optional'].includes(reservedRequestLane)
+        ? [reservedRequestLane]
+        : source.type === 'search'
+          ? ['research-discovery']
+          : ['research-discovery', 'research-optional'];
       for (const laneName of lanesToCharge) {
         const lane = lanes[laneName];
-        // Search is a single request. Public-feed and submolt reads may use
-        // the optional fallback lane, so charge it conservatively on replay.
+        // A known reservation charges its recorded lane. Legacy or ambiguous
+        // public-feed/submolt reservations charge both to avoid undercounting.
         if (!lane || !Number.isInteger(lane.used) || !Number.isInteger(lane.limit) ||
             lane.used >= lane.limit) continue;
         lanes[laneName] = {
@@ -754,6 +756,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       return { ...snapshot, lanes };
     };
     const existing = await loadRecord(checkpointId);
+    const retryingDeferredSearch = source.type === 'search' &&
+      existing?.status === 'deferred' &&
+      existing.diagnostic?.reason === 'supplementary-search-budget-reserved' &&
+      existing.requestHeartbeatId !== requestHeartbeatId;
+    const retryingDeferredBudgetSource = source.type === 'submolt' &&
+      existing?.status === 'deferred' &&
+      existing.reservedRequestLane === 'research-optional' &&
+      existing.diagnostic?.errorCode === 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' &&
+      existing.requestHeartbeatId !== requestHeartbeatId;
+    const retryingDeferredSource = retryingDeferredSearch || retryingDeferredBudgetSource;
     if (existing && existing.workProfile !== workProfile) {
       throw new Error('discussion source checkpoint belongs to a different work profile');
     }
@@ -766,7 +778,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         (existing.subrequestBudgetSnapshot?.scopeId &&
           existing.subrequestBudgetSnapshot.scopeId === current?.scopeId);
       const snapshot = sameHeartbeat
-        ? chargeReservedDiscoveryRequest(existing.subrequestBudgetSnapshot ?? current)
+        ? chargeReservedDiscoveryRequest(existing.subrequestBudgetSnapshot ?? current, existing.reservedRequestLane)
         : current;
       const uncertain = await repository.saveResearchRecord({
         ...existing,
@@ -789,10 +801,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         ...(snapshot ? { subrequestBudgetSnapshot: snapshot } : {})
       };
     }
-    if (existing && !(source.type === 'search' &&
-        existing.status === 'deferred' &&
-        existing.diagnostic?.reason === 'supplementary-search-budget-reserved' &&
-        existing.requestHeartbeatId !== requestHeartbeatId)) {
+    if (existing && !retryingDeferredSource) {
       const current = currentBudgetSnapshot();
       const sameHeartbeat = existing.requestHeartbeatId === requestHeartbeatId ||
         (existing.subrequestBudgetSnapshot?.scopeId &&
@@ -945,15 +954,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       };
     };
     let reservation = null;
-    const retryingDeferredSearch = source.type === 'search' &&
-      existing?.status === 'deferred' &&
-      existing.diagnostic?.reason === 'supplementary-search-budget-reserved' &&
-      existing.requestHeartbeatId !== requestHeartbeatId;
-    if (retryingDeferredSearch && typeof repository.claimDeferredResearchRecordRetry === 'function') {
+    if (retryingDeferredSource && typeof repository.claimDeferredResearchRecordRetry === 'function') {
       const claimed = await repository.claimDeferredResearchRecordRetry(reservationRecord);
       if (!claimed?.claimed) return await resolveLostReservation(claimed?.record ?? await loadRecord(checkpointId));
       reservation = claimed.record;
-    } else if (retryingDeferredSearch) {
+    } else if (retryingDeferredSource) {
       reservation = await repository.saveResearchRecord(reservationRecord);
     } else if (typeof repository.createResearchRecordIfAbsent === 'function') {
       const claimed = await repository.createResearchRecordIfAbsent(reservationRecord);
@@ -1025,7 +1030,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       observedAt,
       discussionDiscoveryCompleted: false,
       discussionSourceDiagnostics: [saved.diagnostic],
-      workUnit: { completed: true },
+      workUnit: { completed: sourceResult.status !== 'deferred' },
       ...(budgetSnapshot ? { subrequestBudgetSnapshot: budgetSnapshot } : {})
     };
   }
