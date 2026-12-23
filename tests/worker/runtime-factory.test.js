@@ -434,7 +434,7 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
   assert.match(postPrompt, /developed multi-paragraph post, story or argument/u);
-  assert.match(postPrompt, /build a visible comic turn from setup to a premise-specific payoff/iu);
+  assert.match(postPrompt, /A premise-specific comic turn is welcome but not compulsory/iu);
   assert.match(postPrompt, /Give readers an instantly recognisable truth or memorable laugh/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
@@ -1019,7 +1019,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
   assert.match(aiCalls[0].input.messages[0].content, /keep two precise details and use a third only when the seed supports it/iu);
   assert.match(aiCalls[0].input.messages[0].content, /For an original post, use a premise-specific comic turn when it naturally fits; otherwise land a sharp, original opinion or recognisable observation with a memorable final point/);
-  assert.match(aiCalls[0].input.messages[0].content, /personality comes from stance and rhythm, not catchphrases/u);
+  assert.match(aiCalls[0].input.messages[0].content, /Take a cheeky, distinctive point of view in natural East End rhythm/u);
   assert.match(aiCalls[0].input.messages[0].content, /a premise-specific reversal is welcome but not compulsory/u);
   assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
   assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 7\/10/i);
