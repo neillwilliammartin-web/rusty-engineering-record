@@ -501,8 +501,8 @@ test('separates pre-activation Cron baseline from post-activation launcher CPU a
   assert.equal(result.scheduledCpuBaselineOnly, false);
 });
 
-test('missing post-activation Cron CPU samples remain diagnostic-only', () => {
-  const result = evaluate({
+test('fails closed when a natural post-activation Cron CPU sample is missing', () => {
+  assert.throws(() => evaluate({
     workflowActivatedOn: '2026-12-22T02:30:00.000Z',
     workflowResponse: activeRustyWorkflow({ created_on: '2026-12-22T02:30:00.000Z' }),
     workflowInstancesResponse: workflowInstancesResponse([]),
@@ -510,10 +510,7 @@ test('missing post-activation Cron CPU samples remain diagnostic-only', () => {
       workflowCpuRequestsPerGroup: 45,
       workflowCpuEventType: 'worker_rpc'
     })
-  });
-  assert.equal(result.scheduledCpuPostActivationSampleCount, 0);
-  assert.equal(result.scheduledCpuTargetMet, null);
-  assert.equal(result.workflowStepCpuEvidenceStatus, 'telemetry-unavailable');
+  }), /must contain all .* expected natural Cron invocations/);
 });
 
 test('fails closed when an active Workflow omits its creation timestamp', () => {
@@ -523,28 +520,28 @@ test('fails closed when an active Workflow omits its creation timestamp', () => 
   }), /no valid creation timestamp/);
 });
 
-test('records an above-target scheduled launcher CPU p95 without automatically rolling back', () => {
-  const result = evaluate({
+test('fails closed when the Workflow is active and scheduled launcher CPU p95 is not below the 5 ms protected target', () => {
+  assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
       cpuSamples: Array.from({ length: 96 }, () => 6_000),
       workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc'
     })
-  });
-  assert.equal(result.scheduledCpuP95Ms, 6);
-  assert.equal(result.scheduledCpuTargetMet, false);
+  }), /Rusty Cron CPU p95/);
 });
 
-test('records a scheduled launcher CPU sample at 10 ms without using it as a rollback trigger', () => {
+test('fails closed when an active Workflow launcher CPU sample reaches the 10 ms Free limit', () => {
   const samples = [...Array.from({ length: 95 }, () => 1_000), 10_000];
-  const result = evaluate({
+  assert.throws(() => evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
-    graphqlResponse: graphqlResponse({ cpuSamples: samples, workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc' })
-  });
-  assert.equal(result.scheduledCpuMaxMs, 10);
-  assert.equal(result.scheduledCpuTargetMet, false);
+    graphqlResponse: graphqlResponse({
+      cpuSamples: samples,
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc'
+    })
+  }), /Rusty Cron CPU max/);
 });
 
 test('keeps legacy Worker invocation CPU as a baseline before Workflow activation', () => {
