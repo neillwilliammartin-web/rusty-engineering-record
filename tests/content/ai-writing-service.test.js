@@ -1250,7 +1250,7 @@ for (const scenario of [
     if (scenario.purpose === 'initial-discussion-comment') {
       assert.ok(brief.recentStyleGuard.avoidOpenings.length > 0);
       assert.ok(brief.recentStyleGuard.avoidOpeningModes.includes('binary yes/no verdict'));
-      assert.deepEqual(brief.recentStyleGuard.avoidCommunities, ['tooling', 'ai']);
+      assert.deepEqual(brief.recentStyleGuard.avoidCommunities, ['ai', 'tooling']);
     }
     assert.equal(brief.finalDirectQuestion, undefined);
     assert.ok(brief.recentStyleGuard.avoidInspirationIds.includes('comedy-tech-02'), 'the newest repeated inspiration card is cooled down first');
@@ -2019,14 +2019,17 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   ];
   const recentHistory = Array.from({ length: 10 }, (_, index) => {
     const n = String(index + 1).padStart(2, '0');
-    const text = index < 4
-      ? `That bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
-      : index < 8
-        ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
-        : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
+    const text = index < 2
+      ? `No, that bit about RECENT_COMMENT_TEXT_${n} is daft because the same explanation keeps turning up.`
+      : index < 4
+        ? `Yes, that bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
+        : index < 8
+          ? `That bit about RECENT_COMMENT_TEXT_${n} is rubbish, which means the same ending is back again.`
+          : `That bit about RECENT_COMMENT_TEXT_${n} needs a fresh angle.`;
     return {
       createdAt: new Date(Date.parse('2026-12-07T00:00:00.000Z') + index * 60_000).toISOString(),
       text,
+      submolt: index < 4 ? 'tooling' : index < 8 ? 'ai' : 'philosophy',
       category: `RECENT_COMMENT_CATEGORY_${n}`,
       jokeMechanism: `RECENT_COMMENT_MECHANISM_${n}`,
       structureKey: 'comment-observation',
