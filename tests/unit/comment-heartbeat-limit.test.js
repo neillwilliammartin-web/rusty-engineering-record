@@ -40,3 +40,16 @@ test('shared comment action count resets on a new logical heartbeat', () => {
   assert.equal(commentActionsUsed(state, 'new-heartbeat'), 1);
   assert.equal(notificationReplyActionsUsed(state, 'new-heartbeat'), 1);
 });
+
+
+test('comment attempts record the last served category for same-day fair rotation', () => {
+  const state = {};
+  recordCommentActionAttempt(state, 'hb-notification', 'notification-reply', '2026-12-23T10:00:00.000Z');
+  assert.deepEqual(state.lastCommentLane, {
+    dayUtc: '2026-12-23', lane: 'notification', at: '2026-12-23T10:00:00.000Z'
+  });
+  recordCommentActionAttempt(state, 'hb-discussion', 'thread-participation', '2026-12-23T10:30:00.000Z');
+  assert.deepEqual(state.lastCommentLane, {
+    dayUtc: '2026-12-23', lane: 'discussion', at: '2026-12-23T10:30:00.000Z'
+  });
+});
