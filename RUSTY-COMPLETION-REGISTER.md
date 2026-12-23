@@ -1,3 +1,19 @@
+## 2026-12-23 14:40 UTC — v342 promoted; stale Workflow lease recovery follow-up ready
+
+**Production status:** controlled release run #51355879495 has promoted Worker v342 to 100% traffic. Its post-activation acceptance is still waiting for genuine natural Profile A (:15) and Profile B (:45) Workflow instances and the CPU analytics ingestion buffer. Do not start or merge another release while that run is active.
+
+- Release source commit: `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
+- Live Worker version: `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`; deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`; 100% traffic; created 14:28:51 UTC. Exact artifact hash, production bindings, 100% traffic and unchanged Cron checks passed. Script ETag: `737c9d8ae746cbca6f8d745330d97d37d027a583dcc14f0c827d7aea733af33c`.
+- The earlier controlled release run #51354024068 failed before promotion on the 13:15 errored Workflow instance; it did not change production. A later release marker triggered #51355879495, which promoted v342. No automatic rollback occurred; automatic rollback remains prohibited.
+- Read-only D1 inspection shows `heartbeat_state.activeRun` still points to `rusty-online-20261223131500000`, with lease expiry 13:45:52 UTC. The 14:15 natural Profile A Workflow completed, but its public-action preparation step skipped because the Workflow coordinator did not call the existing stale-run recovery method. No manual D1 write or public action was performed.
+- The 06:15 and 13:15 failures are individually identified and exact-detail-verified by the current release branch's historical-error allowlist. Unknown, additional and post-activation errors remain blockers.
+- PR [#1067](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1067) is open, mergeable, and all exact-head gates passed at `b1e11d29ab6023633ec48f39ec52ce02f33872ca`: Source CI **2,272/2,272**, fast feedback **2,272/2,272**, first-pass writing regression and offline CPU profile. It calls the bounded GET-only stale-run recovery before Workflow public-action preparation; if recovery is incomplete it returns safe-work-pending and sends no new public action; if recovery succeeds it defers new work until the next natural heartbeat.
+- PR #1061 merged as `72b4b50bf2ffdda283268ad2b07383c5c74b5426`. PR #1066 was closed unmerged as superseded.
+- Next: let #51355879495 reach terminal status; inspect the natural 14:45 Profile B and 15:15 Profile A results and post-activation CPU evidence; only then merge #1067 under the standing authorization. Its controlled release must verify stale-lease GET-only recovery on a natural wake, no duplicate public action, exact bundle/bindings/traffic/Cron, and post-activation CPU.
+- £0 / Cloudflare Free only. No paid service, quota increase, D1 migration/manual write, manual heartbeat/watchdog, synthetic challenge, public test action, Workflow termination or automatic rollback. Keep v342 live on failed gates and repair forward.
+
+---
+
 ## CURRENT POSITION — 2026-12-23 14:38 UTC
 
 **Production is promoted; release acceptance remains PENDING.** This snapshot supersedes all older status statements below that identify v331, v327, PR #1050 or an earlier release candidate as current.
