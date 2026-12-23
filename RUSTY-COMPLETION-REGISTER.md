@@ -1,3 +1,16 @@
+# 2026-12-23T01:52:54.219Z — PR #971 exact-head completion checkpoint
+
+- Candidate head `4723e1a6b7a1a7cc607e0467ffebb2f97fa540b2`; PR #971 remains draft/open/unmerged.
+- All five exact-head gates PASS: Source CI `51222166742` (2,227/2,227, zero failures); fast feedback `51222166774`; offline verification `51222166797`; first-pass writing `51222166777`; offline CPU profile `51222166763` (38 isolated profiles only).
+- Source artifact ID `17616183872`; ZIP SHA-256 `60f0a8c26487cb1f2028e3229b372bde607f99375354f0fde1883b4faab8d575`; deployable TAR SHA-256 `b104245aa6c8b2f398bc8177d15e1255ae6f5d44a1c1456edcb8dc5941839cf1`. CPU profile artifact ID `17616166781`; ZIP SHA-256 `a59834ea29a834306c6bb585fc050bc27f9d0d3c8f797028b3aab812c7740bdc`.
+- Latest fix clears stale `firstOfficialHeartbeatAt` from legacy AI and D1 row-write allowance locks when normalized ONLINE; exact-head tests assert the next normal :15/:45 slot can start.
+- Manual review remains partial across the 105-file PR diff. Focused review has covered the workflow orchestration, research work-unit selection, notification queue cap, public-action GET-only recovery, rendered badge correlation, stale-heartbeat reservation recovery, D1 row-write/read distinction, production stage/live configs, Free/D1 reserve scripts and staged release/rollback tests.
+- Production remains on the last documented v331 / 100% / Cron :15/:45 state; this is historical, not fresh live readback. No live resource or public action was mutated.
+- Next: finish all changed-file reviews; close rendered badge/report and observer/secret/D1-write audit; finish staging/rollback review; refresh read-only Cloudflare Free/D1/Worker preflight immediately before release. Keep PR draft and deployment blocked until every gate passes.
+- Owner's agreed sequence remains guarded staged deployment first, then genuine natural heartbeat CPU/reliability measurement. No pre-deployment CPU improvement requirement. £0 / Cloudflare Free / Gemma 4 26B and all production safety boundaries remain fixed.
+
+---
+
 # 2026-12-23T00:52Z — parity now resolved; exact-head validation running
 
 ## 2026-12-23T01:11:22.947Z — verified candidate completion checkpoint
