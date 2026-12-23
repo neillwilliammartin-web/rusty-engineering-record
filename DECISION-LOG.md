@@ -1,3 +1,14 @@
+## Decision — 23 December 2026, 19:38 UTC — one current handover and one paperwork candidate
+
+- `main` is the single canonical home for current operator documentation. The production release branch remains separate and must not be merged, rebased, cherry-picked or reset as routine housekeeping.
+- The README points to one current handover. The handover's top block is authoritative; older dated release notes and status snapshots remain historical evidence and must be labelled as such rather than rewritten or treated as competing current instructions.
+- Keep at most one docs-only housekeeping PR open. Build it from the latest `main` head, verify its base/head and exact changed files before updating or merging, and consolidate all related paperwork corrections into it. Do not open a second correction PR while the first is open; do not copy stale PR counts into new docs. Runtime/code work remains limited to one consolidated candidate.
+- Never describe a branch tip as the deployed runtime source when the branch contains docs-only commits. Verify the exact deployed source SHA separately from both branch tips.
+- The permanent release-lock invariant remains: only the `validate-and-deploy` promotion job holds `rusty-controlled-production-promotion`; monitoring stays outside the lock. Tests must fail if workflow-level concurrency or a separate observer job is introduced.
+- This is a documentation/process decision only; no Worker, D1, Cron, secrets, model, quotas or public Moltbook settings change.
+
+---
+
 ## Decision — 23 December 2026 19:25 UTC — one candidate and prompt release
 
 Owner-approved operating decisions, reaffirmed and implemented in merged PR #1073:
