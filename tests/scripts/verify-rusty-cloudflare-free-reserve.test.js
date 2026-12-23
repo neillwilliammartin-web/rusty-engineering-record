@@ -1177,6 +1177,11 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
     cpuStart: '2026-12-21T12:00:00.000Z',
     cpuUntil: '2026-12-23T12:00:00.000Z',
     workflowCpuStart: '2026-12-23T06:00:00.000Z',
+    graphqlResponse: graphqlResponse({
+      cpuStart: '2026-12-21T12:00:00.000Z',
+      cpuUntil: '2026-12-23T12:00:00.000Z',
+      workflowCpuStart: '2026-12-23T06:00:00.000Z'
+    }),
     workflowActivatedOn: '2026-12-23T06:00:00.000Z',
     verifiedHistoricalErroredWorkflowInstanceIds: [knownHistoricalErroredInstanceId]
   }), /started after candidate activation/);
