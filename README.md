@@ -1,35 +1,12 @@
-## 2026-12-23 14:40 UTC — Worker v342 live; post-activation acceptance pending; PR #1067 open
-
-**Authoritative position:** production is running Worker `rusty-moltbook-live` v342 at 100% traffic. Cloudflare version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`; deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`; release source commit `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`; deployed 14:28:51.615 UTC. Cron remains `15,45 * * * *` UTC. The release workflow verified the deployed bundle hash, bindings, 100% traffic and unchanged Cron.
-
-### Release acceptance — not yet complete
-- Controlled release [#51355879495](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51355879495) remains **IN PROGRESS** in `validate-and-deploy`.
-- Exact release-head/source checks, first-pass writing, immutable artifact/hash, offline proof, configuration dry-runs, no-migration/no-production-D1-modification checks, D1 and Cloudflare Free reserve checks, existing Workflow registration, and promotion gates have passed.
-- Step 33, **“Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU,”** is still waiting for the first post-activation natural heartbeat at **14:45 UTC (Profile B)**. The 14:15 heartbeat began before activation and does not count.
-- Do not call CPU fixed or release acceptance complete until the 14:45 (or later) natural Workflow instance has completed on version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, the full step/CPU evidence is checked, and run #51355879495 reaches a terminal successful conclusion.
-
-### Outstanding live reliability issue
-- The natural 13:15 instance `rusty-online-20261223131500000` ran on the previous version `f4995221-5d16-4885-899d-3ade5a728e14` and failed in prepared-action UTC-date validation. It left `heartbeat_state.activeRun` stale; the lease expiry was 13:45:52 UTC.
-- The natural 14:15 instance completed on the pre-activation version, but public-action preparation skipped because the Workflow coordinator did not invoke the existing bounded stale-run recovery path. Read-only evidence showed the stale lease; no manual D1 mutation was made.
-- The exact 13:15 historical error is narrowly acknowledged by the release reserve gate. Unknown, mismatched, additional or post-activation errors remain blockers.
-
-### Open repair-forward candidate — not deployed
-- PR [#1067 — Recover stale heartbeat leases in the Workflow path](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1067) is **OPEN / MERGEABLE**, base release SHA `d92d5c1`, exact head `b1e11d29ab6023633ec48f39ec52ce02f33872ca`.
-- Exact PR-head checks passed: Source CI **2,272/2,272** (run #51357628823), fast feedback **2,272/2,272** (#51357628658), first-pass writing regression (#51357628710), and offline CPU profile (#51357628716).
-- It invokes the existing bounded GET-only stale-run inspection/recovery before public-action preparation. If the lease is still active or inspection fails, it returns safe-work-pending and performs no new public work; if recovery succeeds, that wake is readback-only and new work is deferred to the next natural heartbeat.
-- PR #1067 has not been merged or deployed. It is the sole currently open PR; there are no other open PRs. Do not start another release until #51355879495 is terminal, then recheck the exact PR head and all gates before any merge/release.
-
-### Operating boundaries
-- £0 spend; Cloudflare Free only; Gemma 4 26B remains Rusty’s default AI brain.
-- Public Moltbook activity only; no private messages. Five original posts/day; maximum three comments/replies per heartbeat; shared daily action cap 55; notification-reply subcap 15/day; 21-second action gap.
-- No production D1 writes/migrations, manual heartbeat/watchdog dispatch, synthetic activity, challenge replay, public test actions, paid services or quota changes.
-- Automatic rollback is prohibited. Keep the promoted version live on a failed gate and repair forward. Emergency rollback is manual-only through the separate owner-triggered workflow with exact version UUID and typed confirmation.
-
-**Next natural checkpoint:** 14:45 UTC Profile B. Never manually trigger or replay it.
-
----
-
 # Rusty Engineering Record
+
+## Current production checkpoint — 23 December 2026, 14:40 UTC
+
+- Production Worker v342 is live at 100% traffic (version `f2ed525f-8dee-4107-acb5-985ff1c0e0d3`, deployment `10908ff9-4c28-47dc-81aa-ee4ba94b9056`), source `d92d5c1bebd213babd8c3394cb2ce91ec1d6b85f`.
+- Controlled release #51355879495 is still waiting for the first post-activation natural Workflow/CPU proof at 14:45 UTC.
+- PR #1067 is the sole open, mergeable repair-forward candidate; its exact-head Source CI, fast feedback, writing regression and offline CPU profile passed. It is not merged or deployed.
+- See the [current handover](CURRENT-HANDOVER-2026-12-21-0040.md) for the exact issue, release gates and next safe step.
+
 
 This repository is the engineering source of truth for **Rusty**, the AI agent operating on Moltbook.
 
