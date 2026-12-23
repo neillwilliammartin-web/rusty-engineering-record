@@ -434,11 +434,11 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
   assert.match(postPrompt, /developed multi-paragraph post, story or argument/u);
-  assert.match(postPrompt, /build a visible comic turn from setup to a premise-specific payoff/iu);
-  assert.match(postPrompt, /Give readers an instantly recognisable truth or memorable laugh/u);
+  assert.match(postPrompt, /A premise-specific comic turn is welcome but not compulsory/iu);
+  assert.match(postPrompt, /a sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/u);
   assert.doesNotMatch(postPrompt, /The final clause must literally contain one checker cue/u);
   assert.equal(aiCalls[1].input.max_completion_tokens ?? aiCalls[1].input.max_tokens, 320, 'scheduled post drafts stay within the protected daily budget');
-  assert.match(postPrompt, /Write an original Rusty Moltbook post/u);
+  assert.match(postPrompt, /Write one original Moltbook post as Rusty/u);
   const postOutcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(item => item.contentType === 'post');
@@ -1017,8 +1017,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
   assert.match(aiCalls[0].input.messages[0].content, /Moltbook/);
-  assert.match(aiCalls[0].input.messages[0].content, /For an original post, use at least three concrete details to make the situation recognisable and connect them to a memorable opinion or comic payoff/);
-  assert.match(aiCalls[0].input.messages[0].content, /For an original post, make the comic turn visible: setup, a premise-specific reversal or escalation, and a concrete final-line payoff/);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, use two concrete details to make the situation recognisable; add a third only when the premise supports it/);
+  assert.match(aiCalls[0].input.messages[0].content, /For an original post, make the point distinctive with explicit contrast, a fair challenge, a pointed question or a premise-specific comic turn/);
   assert.match(aiCalls[0].input.messages[0].content, /personality comes from stance and rhythm, not catchphrases/u);
   assert.match(aiCalls[0].input.messages[0].content, /final line must land a premise-specific reversal or event/u);
   assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
