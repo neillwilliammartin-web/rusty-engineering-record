@@ -1758,7 +1758,7 @@ export function selectRunnablePublicActionJob({
     if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
     return candidate.priority;
   };
-  const preferredLane = lastServedLane === 'notification' ? 'discussion' : 'notification';
+  const preferredLane = lastServedLane === 'discussion' ? 'notification' : 'discussion';
   const laneFor = candidate => candidate.kind === 'notification-reply' ? 'notification' :
     ['ordinary-comment', 'thread-participation'].includes(candidate.kind) ? 'discussion' : null;
   return candidates.map((candidate, index) => ({
