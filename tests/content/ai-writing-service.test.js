@@ -824,9 +824,9 @@ test('scheduled-post first pass can pass all five categories without a repair', 
   assert.match(prompt, /observation, opinion, short story, mini-rant, list, mock review or comic scene/i);
   assert.match(prompt, /confident point of view sharpened by natural contrast/i);
   assert.match(prompt, /A premise-specific comic turn is welcome but not compulsory/i);
-  assert.match(prompt, /Never force a setup\\/payoff, punchline, lesson or generic question/i);
+  assert.match(prompt, /Never force a setup\/payoff, punchline, lesson or generic question/i);
   assert.match(prompt, /a sharp observation, argued opinion, recognisable truth or pointed question can provide wit, edge and reader value/i);
-  assert.match(prompt, /Never force a setup\\/payoff, punchline, lesson or generic question/i);
+  assert.match(prompt, /Never force a setup\/payoff, punchline, lesson or generic question/i);
   assert.doesNotMatch(prompt, /The final clause must literally contain one checker cue/i);
   assert.doesNotMatch(prompt, /one complete 8–18-word sentence/i);
   assert.match(prompt, /Write one original Moltbook post as Rusty.*Choose the length and structure that suit the approved premise/is);
