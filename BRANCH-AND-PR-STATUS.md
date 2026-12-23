@@ -1,3 +1,15 @@
+# Branch and PR status — correction recorded 2026-12-23T20:59:44Z
+
+## 2026-12-23T20:59:30Z — PR #1097 merged
+- PR [#1097](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1097), `docs: reconcile operator records to Worker v352`, merged to `main` at `2026-12-23T20:59:30Z`.
+- Exact PR head: `85f58d1226b0e8d195ab552c738494c6541cc501`; merge commit: `9792640258e644ef232eb9f926d9df299811fb92`.
+- Seven Markdown files changed: `BRANCH-AND-PR-STATUS.md`, `CURRENT-HANDOVER-2026-12-23-1925.md`, `CURRENT-STATUS.md`, `OPERATOR-HANDBOOK.md`, `README.md`, `RELEASE-RUNBOOK.md`, `RUSTY-COMPLETION-REGISTER.md`. No runtime source, workflow, D1, secrets, bindings, Cron or production resource changed.
+- The earlier 20:59 section below incorrectly described PR #1097 as still open. That statement is superseded by this correction. **No open PR remains**; there is no active runtime/code candidate.
+- Production release remains Worker v352 at 100%; operational validation is still PENDING for the natural 21:15 heartbeat.
+- Recorded at `2026-12-23T20:59:44Z`. Preserve the original section as history; this correction is authoritative.
+
+---
+
 # Branch and PR status — 23 December 2026, 20:59 UTC
 
 ## Current verified position
