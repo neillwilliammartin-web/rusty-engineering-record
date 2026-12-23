@@ -154,6 +154,28 @@ function validateWorkflowPayload(event) {
  * through Workflow params. The first durable step creates the authoritative
  * zero-use budget snapshot; subsequent unit steps restore and carry it.
  */
+function releaseNotificationWorkUnitForResearch(envelope, reason) {
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const active = current.workUnit;
+  if (active && !String(active.kind ?? '').startsWith('notification-')) {
+    throw new Error('Only a deferred notification work unit may be released to the independent research lane.');
+  }
+  const safeReason = String(reason ?? 'notification-work-deferred').slice(0, 96);
+  const deferredWorkUnit = active ? Object.freeze({
+    kind: active.kind,
+    recordId: active.recordId ?? null,
+    reason: safeReason
+  }) : null;
+  const nextEnvelope = current.workUnit === null && current.phase === 'notification-page'
+    ? current
+    : createHeartbeatWorkflowEnvelope({
+        ...current,
+        phase: 'notification-page',
+        workUnit: null
+      });
+  return Object.freeze({ envelope: nextEnvelope, deferredWorkUnit, reason: safeReason });
+}
+
 async function runResearchWorkflowWork({
   event,
   step,
@@ -215,24 +237,7 @@ async function runResearchWorkflowWork({
   );
 
   // Older durable instances may replay the original bare envelope output.
-  // Their original initialise step was not included in stepCount, so count it
-  // once when upgrading that persisted envelope before any further step runs.
-  const persistedInitialEnvelope = initial?.envelope ?? initial;
-  const initialEnvelope = persistedInitialEnvelope?.stepCount === 0
-    ? advanceHeartbeatWorkflowEnvelope(persistedInitialEnvelope, {
-        subrequestBudgetSnapshot: persistedInitialEnvelope.subrequestBudgetSnapshot
-      })
-    : persistedInitialEnvelope;
-  const publicActionWorkflowAvailable = initial?.publicActionWorkflowAvailable === true;
-  const envelope = validateHeartbeatWorkflowEnvelope(initialEnvelope, {
-    heartbeatId: payload.heartbeatId,
-    scopeId: payload.scopeId,
-    workProfile: payload.workProfile
-  });
-  // The release decision defers supplementary /home reads while the
-  // primary inbox is being drained. This Workflow uses only the saved inbox,
-  // current page IDs and durable comment retry markers for post selection.
-  const notificationOutcome = await runNotificationInboxPageWorkflow({
+  // Their original initialise step was not included in stepCou  const notificationOutcome = await runNotificationInboxPageWorkflow({
     step,
     envelope,
     env,
@@ -242,160 +247,151 @@ async function runResearchWorkflowWork({
     deferCursorCommit: true
   });
 
-  // An unfinished notification unit (for example, an unclassified event whose
-  // page cursor must remain open) is never handed to the research coordinator.
-  if (notificationOutcome.envelope.workUnit !== null) {
-    return Object.freeze({
-      status: notificationOutcome.status,
-      notificationStatus: notificationOutcome.status,
-      homeActivityStatus: 'deferred',
-      homeActivityPostsAvailable: 0,
-      heartbeatId: payload.heartbeatId,
-      workProfile: payload.workProfile,
-      executedSteps: notificationOutcome.envelope.stepCount - envelope.stepCount,
-      envelope: notificationOutcome.envelope
-    });
-  }
-
-  const postQueueOutcome = await runNotificationPostSelectionWorkflow({
-    step,
-    envelope: notificationOutcome.envelope,
-    env,
-    now: payload.scheduledAt,
-    homeActivityRows: [],
-    currentPagePostIds: notificationOutcome.pagePostIds ?? [],
-    runtimeFactory
-  });
-
-  // An active/held notification work unit still blocks research. A fully
-  // checkpointed post-queue slice with more items does not: keep the inbox
-  // cursor held below, but let the independent research lane use its reserve.
-  if (postQueueOutcome.envelope.workUnit !== null ||
-      !['complete', 'reply-work-pending', 'more-pending'].includes(postQueueOutcome.status)) {
-    return Object.freeze({
-      status: postQueueOutcome.status,
-      notificationStatus: notificationOutcome.status,
-      postQueueStatus: postQueueOutcome.status,
-      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-      homeActivityStatus: 'deferred',
-      homeActivityPostsAvailable: 0,
-      heartbeatId: payload.heartbeatId,
-      workProfile: payload.workProfile,
-      executedSteps: postQueueOutcome.envelope.stepCount - envelope.stepCount,
-      envelope: postQueueOutcome.envelope
-    });
-  }
-
-  const replyAcknowledgementOutcome = await runNotificationReplyAcknowledgementStep({
-    step,
-    envelope: postQueueOutcome.envelope,
-    env,
-    now: payload.scheduledAt,
-    runtimeFactory
-  });
-  if (replyAcknowledgementOutcome.status === 'step-ceiling') {
-    return Object.freeze({
-      status: replyAcknowledgementOutcome.status,
-      notificationStatus: notificationOutcome.status,
-      postQueueStatus: postQueueOutcome.status,
-      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-      homeActivityStatus: 'deferred',
-      homeActivityPostsAvailable: 0,
-      heartbeatId: payload.heartbeatId,
-      workProfile: payload.workProfile,
-      executedSteps: replyAcknowledgementOutcome.envelope.stepCount - envelope.stepCount,
-      envelope: replyAcknowledgementOutcome.envelope
-    });
-  }
-
-  const replySelectionOutcome = await runNotificationReplySelectionStep({
-    step,
-    envelope: replyAcknowledgementOutcome.envelope,
-    env,
-    now: payload.scheduledAt,
-    runtimeFactory
-  });
-  if (replySelectionOutcome.status === 'step-ceiling' ||
-      (replySelectionOutcome.status !== 'available' &&
-       replySelectionOutcome.envelope.workUnit !== null)) {
-    return Object.freeze({
-      status: replySelectionOutcome.status,
-      notificationStatus: notificationOutcome.status,
-      postQueueStatus: postQueueOutcome.status,
-      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-      notificationReplyStatus: replySelectionOutcome.status,
-      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-      homeActivityStatus: 'deferred',
-      homeActivityPostsAvailable: 0,
-      heartbeatId: payload.heartbeatId,
-      workProfile: payload.workProfile,
-      executedSteps: replySelectionOutcome.envelope.stepCount - envelope.stepCount,
-      envelope: replySelectionOutcome.envelope
-    });
-  }
-
+  let workflowEnvelope = notificationOutcome.envelope;
+  const notificationDeferredWorkUnits = [];
+  let notificationLaneDeferredReason = null;
+  let postQueueOutcome = null;
+  let replyAcknowledgementOutcome = { status: 'deferred', envelope: workflowEnvelope };
+  let replySelectionOutcome = { status: 'deferred', selectedCount: 0, envelope: workflowEnvelope };
   let replyOutcome = replySelectionOutcome;
-  if (replySelectionOutcome.status === 'available') {
-    replyOutcome = await runNotificationReplyDraftStep({
+  let pageCursorOutcome = null;
+
+  const deferNotificationLane = (nextEnvelope, reason) => {
+    const released = releaseNotificationWorkUnitForResearch(nextEnvelope, reason);
+    workflowEnvelope = released.envelope;
+    if (released.deferredWorkUnit) notificationDeferredWorkUnits.push(released.deferredWorkUnit);
+    notificationLaneDeferredReason = released.reason;
+    return workflowEnvelope;
+  };
+
+  // Notification reads and cursor commits are independent of public discovery.
+  // If this lane is held or exhausts its protected request budget, keep its
+  // durable cursor uncommitted and release only the in-memory work-unit lease;
+  // the saved D1 item/page is retried by the next natural heartbeat.
+  if (workflowEnvelope.workUnit !== null) {
+    deferNotificationLane(workflowEnvelope, 'notification-inbox-work-unit-pending');
+    postQueueOutcome = Object.freeze({
+      status: 'deferred',
+      reason: 'notification-inbox-work-unit-pending',
+      envelope: workflowEnvelope,
+      postsProcessed: 0,
+      replyWorkPendingCount: 0,
+      hasMore: true,
+      remainingCount: 1,
+      nextScanCursor: null
+    });
+  } else {
+    postQueueOutcome = await runNotificationPostSelectionWorkflow({
       step,
-      envelope: replySelectionOutcome.envelope,
+      envelope: workflowEnvelope,
+      env,
+      now: payload.scheduledAt,
+      homeActivityRows: [],
+      currentPagePostIds: notificationOutcome.pagePostIds ?? [],
+      limit: payload.workProfile === 'b' ? 2 : 3,
+      runtimeFactory
+    });
+    workflowEnvelope = postQueueOutcome.envelope;
+    if (workflowEnvelope.workUnit !== null) {
+      deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? 'notification-post-work-pending');
+    } else if (postQueueOutcome.status !== 'complete') {
+      // A bounded notification slice with more work is not a reason to spend
+      // the remaining Workflow steps on acknowledgement instead of research.
+      deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? `notification-post-${postQueueOutcome.status}`);
+    }
+  }
+
+  if (!notificationLaneDeferredReason) {
+    replyAcknowledgementOutcome = await runNotificationReplyAcknowledgementStep({
+      step,
+      envelope: workflowEnvelope,
       env,
       now: payload.scheduledAt,
       runtimeFactory
     });
-    if (replyOutcome.envelope.workUnit !== null ||
-        replyOutcome.status === 'step-ceiling') {
-      return Object.freeze({
-        status: replyOutcome.status,
-        notificationStatus: notificationOutcome.status,
-        postQueueStatus: postQueueOutcome.status,
-        postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-        notificationReplyStatus: replyOutcome.status,
-        notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-        notificationReplyJobId: replyOutcome.jobId ?? null,
-        notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
-        notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
-        homeActivityStatus: 'deferred',
-        homeActivityPostsAvailable: 0,
-        heartbeatId: payload.heartbeatId,
-        workProfile: payload.workProfile,
-        executedSteps: replyOutcome.envelope.stepCount - envelope.stepCount,
-        envelope: replyOutcome.envelope
+    workflowEnvelope = replyAcknowledgementOutcome.envelope;
+    if (workflowEnvelope.workUnit !== null ||
+        ['step-ceiling', 'held', 'deferred', 'failed'].includes(replyAcknowledgementOutcome.status)) {
+      deferNotificationLane(workflowEnvelope, replyAcknowledgementOutcome.reason ?? `notification-ack-${replyAcknowledgementOutcome.status}`);
+    }
+  }
+
+  if (!notificationLaneDeferredReason) {
+    replySelectionOutcome = await runNotificationReplySelectionStep({
+      step,
+      envelope: workflowEnvelope,
+      env,
+      now: payload.scheduledAt,
+      runtimeFactory
+    });
+    workflowEnvelope = replySelectionOutcome.envelope;
+    if (workflowEnvelope.workUnit !== null ||
+        ['step-ceiling', 'held', 'deferred', 'failed'].includes(replySelectionOutcome.status)) {
+      deferNotificationLane(workflowEnvelope, replySelectionOutcome.reason ?? `notification-reply-selection-${replySelectionOutcome.status}`);
+    } else if (replySelectionOutcome.status === 'available') {
+      replyOutcome = await runNotificationReplyDraftStep({
+        step,
+        envelope: workflowEnvelope,
+        env,
+        now: payload.scheduledAt,
+        runtimeFactory
+      });
+      workflowEnvelope = replyOutcome.envelope;
+      if (workflowEnvelope.workUnit !== null ||
+          ['step-ceiling', 'held', 'deferred', 'failed'].includes(replyOutcome.status)) {
+        deferNotificationLane(workflowEnvelope, replyOutcome.reason ?? `notification-reply-draft-${replyOutcome.status}`);
+      }
+    } else {
+      replyOutcome = replySelectionOutcome;
+    }
+  }
+
+  if (notificationLaneDeferredReason) {
+    pageCursorOutcome = Object.freeze({
+      status: 'held',
+      reason: notificationLaneDeferredReason,
+      envelope: workflowEnvelope,
+      persistedPageCursor: null
+    });
+  } else {
+    const postWorkRemains = postQueueOutcome.status === 'more-pending' ||
+      postQueueOutcome.hasMore === true ||
+      (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
+    const replyWorkRemains = replySelectionOutcome.status === 'available' &&
+      (!Number.isInteger(replySelectionOutcome.selectedCount) ||
+        replySelectionOutcome.selectedCount > 1);
+    pageCursorOutcome = notificationOutcome.pageCommit &&
+        !postWorkRemains && !replyWorkRemains
+      ? await runNotificationInboxPageCursorCommitStep({
+          step,
+          envelope: workflowEnvelope,
+          pageCommit: notificationOutcome.pageCommit,
+          env,
+          runtimeFactory
+        })
+      : Object.freeze({
+          status: notificationOutcome.pageCommit ? 'held' : 'skipped',
+          reason: postWorkRemains
+            ? 'notification-post-work-remains'
+            : replyWorkRemains ? 'notification-reply-work-remains' : null,
+          envelope: workflowEnvelope,
+          persistedPageCursor: null
+        });
+    workflowEnvelope = pageCursorOutcome.envelope;
+    if (workflowEnvelope.workUnit !== null ||
+        ['step-ceiling', 'failed'].includes(pageCursorOutcome.status)) {
+      deferNotificationLane(workflowEnvelope, pageCursorOutcome.reason ?? `notification-cursor-${pageCursorOutcome.status}`);
+      pageCursorOutcome = Object.freeze({
+        ...pageCursorOutcome,
+        status: 'held',
+        reason: notificationLaneDeferredReason,
+        envelope: workflowEnvelope,
+        persistedPageCursor: null
       });
     }
   }
 
-  const postWorkRemains = postQueueOutcome.status === 'more-pending' ||
-    postQueueOutcome.hasMore === true ||
-    (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
-  const replyWorkRemains = replySelectionOutcome.status === 'available' &&
-    (!Number.isInteger(replySelectionOutcome.selectedCount) ||
-      replySelectionOutcome.selectedCount > 1);
-  const pageCursorOutcome = notificationOutcome.pageCommit &&
-      !postWorkRemains && !replyWorkRemains
-    ? await runNotificationInboxPageCursorCommitStep({
-        step,
-        envelope: replyOutcome.envelope,
-        pageCommit: notificationOutcome.pageCommit,
-        env,
-        runtimeFactory
-      })
-    : Object.freeze({
-        status: notificationOutcome.pageCommit ? 'held' : 'skipped',
-        reason: postWorkRemains
-          ? 'notification-post-work-remains'
-          : replyWorkRemains ? 'notification-reply-work-remains' : null,
-        envelope: replyOutcome.envelope,
-        persistedPageCursor: null
-      });
-
-  if (pageCursorOutcome.envelope.workUnit !== null ||
-      pageCursorOutcome.status === 'step-ceiling' ||
-      pageCursorOutcome.status === 'failed') {
-    return Object.freeze({
-      status: pageCursorOutcome.status,
-      notificationStatus: pageCursorOutcome.status,
+  workflowEnvelope = pageCursorOutcome.envelope;      notificationStatus: pageCursorOutcome.status,
       postQueueStatus: postQueueOutcome.status,
       postQueuePostsProcessed: postQueueOutcome.postsProcessed,
       replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
