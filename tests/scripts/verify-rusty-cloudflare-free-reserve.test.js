@@ -1108,6 +1108,59 @@ test('fails closed while the Rusty Workflow has active or errored instances in i
   }), /invalid Workflow errored instance count/);
 });
 
+test('allows a naturally scheduled next heartbeat to remain in progress during post-activation analytics ingestion', () => {
+  const workflowActivatedOn = '2026-12-22T02:15:00.000Z';
+  const result = evaluate({
+    until: '2026-12-22T02:55:00.000Z',
+    cpuUntil: '2026-12-22T02:30:00.000Z',
+    workflowCpuStart: '2026-12-21T20:30:00.000Z',
+    workflowActivatedOn,
+    workflowResponse: activeRustyWorkflow({
+      created_on: workflowActivatedOn,
+      instances: {
+        queued: 0, running: 1, paused: 0, waiting: 0, errored: 0,
+        complete: 1, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0, '2026-12-22T02:15:00.000Z'),
+      completeInstance(1, '2026-12-22T02:45:00.000Z', { status: 'running' })
+    ])
+  });
+  assert.equal(result.accountWideWorkflowInstancesToday, 2);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 92);
+  assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
+  assert.equal(result.workflowStepCpuTargetMet, true);
+});
+
+test('post-activation active Workflow counts must match the natural current-day instance list', () => {
+  assert.throws(() => evaluate({
+    workflowActivatedOn: '2026-12-22T02:15:00.000Z',
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 1, paused: 0, waiting: 0, errored: 0,
+        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([])
+  }), /active Rusty Workflow inventory counts do not match/);
+});
+
+test('post-activation acceptance still rejects paused or otherwise unsafe Rusty Workflow instances', () => {
+  assert.throws(() => evaluate({
+    workflowActivatedOn: '2026-12-22T02:15:00.000Z',
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 1, waiting: 0, errored: 0,
+        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([
+      completeInstance(0, '2026-12-22T02:45:00.000Z', { status: 'paused' })
+    ])
+  }), /active or errored instances/);
+});
+
 test('fails closed when Workflow inventory is incomplete or malformed', () => {
   assert.throws(() => evaluate({
     workflowResponse: { success: false, result: [], result_info: { total_count: 0 } }
