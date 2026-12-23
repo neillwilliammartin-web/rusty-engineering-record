@@ -145,9 +145,10 @@ test('a quality-rejected missed post is recovered once after a new writing versi
   assert.equal(recovered.idempotencyKey, oldJob.idempotencyKey);
   assert.equal(recovered.payload.postDraftRecoveryVersion, POST_DRAFT_RECOVERY_VERSION);
   assert.equal(recovered.payload.postDraftAttemptCount, 0);
+  assert.deepEqual(recovered.payload.postDraftQaFeedback, oldJob.payload.postDraftQaFeedback, 'the recovery keeps the prior editorial rejection lessons');
   assert.equal(recovered.payload.postSlotRecoveryPending, true);
   assert.equal(recovered.payload.postSlotRecoveryAttemptCount, 1);
-  assert.equal(recovered.priority, 2, 'a previous-day recovery must not outrank today's due posts');
+  assert.equal(recovered.priority, 2, "a previous-day recovery must not outrank today's due posts");
   assert.equal(repository.slots.get(slot.key).state, 'queued');
   await ensureDailyPostJobs({
     repository, at: '2026-12-19T00:30:00.000Z',
