@@ -520,7 +520,7 @@ jobs:
           if manual_job.get("environment") != "production-emergency-rollback":
               raise SystemExit("Manual emergency rollback must use the production environment gate.")
           manual_steps = manual_job.get("steps") or []
-          manual_script = "\\n".join(step.get("run", "") for step in manual_steps)
+          manual_script = "\n".join(step.get("run", "") for step in manual_steps)
           if manual_inputs.get("target_version_id", {}).get("required") != "true" or manual_inputs.get("confirm_emergency", {}).get("required") != "true" or manual_inputs.get("confirm_emergency", {}).get("type") != "boolean":
               raise SystemExit("Manual emergency rollback must require an exact version ID and a typed boolean confirmation.")
           for required_text in [
