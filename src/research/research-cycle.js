@@ -666,8 +666,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       ? await repository.getResearchRecord(finalizationId)
       : (await repository.listResearchRecords({ kind: 'discussion-discovery-finalized', limit: 2000 }))
         .find(item => item.id === finalizationId);
-    if (finalization?.heartbeatId === heartbeatId &&
-        ['a', 'b', 'all'].includes(finalization.workProfile)) {
+    if (finalization && (finalization.heartbeatId !== heartbeatId ||
+        finalization.workProfile !== workProfile)) {
+      throw new Error('discussion discovery finalization is incompatible with its scan profile');
+    }
+    if (finalization?.heartbeatId === heartbeatId && finalization.workProfile === workProfile) {
       if (typeof repository.deleteDiscussionDiscoveryCheckpoints === 'function') {
         try { await repository.deleteDiscussionDiscoveryCheckpoints(heartbeatId); }
         catch (error) { summary.warnings.push('discussion-checkpoint-cleanup:' + (error?.code ?? error?.name ?? 'Error')); }
@@ -706,16 +709,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       return records.find(item => item.id === id) ?? null;
     };
     let planCheckpoint = await loadRecord(planCheckpointId);
+    if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
+        planCheckpoint.workProfile !== workProfile)) {
+      throw new Error('discussion source plan checkpoint is incompatible with its scan ID and profile');
+    }
     const descriptors = Array.isArray(planCheckpoint?.sources)
       ? planCheckpoint.sources
       : planDiscussionDiscoverySources({ now: observedAt, workProfile, hasSearch: true });
     const source = descriptors.find(item => item?.sourceId === sourceId);
     if (!source || typeof sources.readDiscussionDiscoverySourceWorkUnit !== 'function') {
       throw new TypeError('discussion source work unit does not match a supported persisted source plan');
-    }
-    if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
-        !['a', 'b', 'all'].includes(planCheckpoint.workProfile))) {
-      throw new Error('discussion source plan checkpoint is incompatible with its scan ID');
     }
     const requestHeartbeatId = typeof heartbeatId === 'string' && heartbeatId.trim()
       ? heartbeatId.trim() : prefix;
@@ -742,6 +745,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       return { ...snapshot, lanes };
     };
     const existing = await loadRecord(checkpointId);
+    if (existing && existing.workProfile !== workProfile) {
+      throw new Error('discussion source checkpoint belongs to a different work profile');
+    }
     if (existing?.status === 'reserved') {
       // The reservation may belong to an earlier heartbeat. Reuse its request
       // charge only when its saved budget scope matches this runtime; otherwise
@@ -822,18 +828,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         });
       } else {
         if (planCheckpoint.heartbeatId !== prefix ||
-            !['a', 'b', 'all'].includes(planCheckpoint.workProfile)) {
-          throw new Error('discussion source search preflight checkpoint is incompatible');
+            planCheckpoint.workProfile !== workProfile) {
+          throw new Error('discussion source search preflight checkpoint is incompatible with its scan profile');
         }
         allowSearches = planCheckpoint.allowSearches;
       }
     }
     if (planCheckpoint && (planCheckpoint.scanId !== prefix ||
-        !['a', 'b', 'all'].includes(planCheckpoint.workProfile))) {
+        planCheckpoint.workProfile !== workProfile)) {
       throw new Error('discussion source plan is incompatible with its scan ID');
     }
-    // A scan can span multiple natural heartbeats. Keep its original profile
-    // for the source transport even when the current heartbeat profile changes.
+    // The schedule anchor, plan and source checkpoints are profile-scoped.
+    // Never carry another profile's source rotation into this heartbeat.
     const sourceWorkProfile = planCheckpoint?.workProfile ?? workProfile;
     const beforeBudget = typeof sources.getDiscussionDiscoveryBudgetSnapshot === 'function'
       ? sources.getDiscussionDiscoveryBudgetSnapshot()
@@ -1457,8 +1463,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         const sourcePlan = Array.isArray(plan?.sources)
           ? plan.sources
           : planDiscussionDiscoverySources({ now: observedAt, workProfile, hasSearch: true });
-        if (plan && (plan.scanId !== scanId || !['a', 'b', 'all'].includes(plan.workProfile))) {
-          throw new Error('discussion discovery plan is incompatible with its scan ID');
+        if (plan && (plan.scanId !== scanId || plan.workProfile !== workProfile)) {
+          throw new Error('discussion discovery plan is incompatible with its scan ID and profile');
         }
         discussionPlanWorkProfile = plan?.workProfile ?? workProfile;
         const sourceResults = [];
@@ -1469,7 +1475,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             : (await repository.listResearchRecords({ kind: 'discussion-discovery-source', limit: 2000 }))
               .find(item => item.id === checkpointId);
           if (!checkpoint || checkpoint.heartbeatId !== scanId ||
-              checkpoint.sourceId !== source.sourceId || !Array.isArray(checkpoint.posts)) {
+              checkpoint.workProfile !== workProfile || checkpoint.sourceId !== source.sourceId ||
+              !Array.isArray(checkpoint.posts)) {
             throw new Error('discussion discovery cannot finalise before every source checkpoint is durable: ' + source.sourceId);
           }
           sourceResults.push(checkpoint);
