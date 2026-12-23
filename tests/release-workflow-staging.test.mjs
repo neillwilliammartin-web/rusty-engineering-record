@@ -1,6 +1,6 @@
 // This regression suite is part of the shared two-stage release Source CI contract.
 // Keep the source-CI push trigger anchored to this release regression test.
-// Guard Cloudflare's deployed-class requirement, legacy-safe staging and rollback across both versions.
+// Guard Cloudflare's deployed-class requirement, legacy-safe staging and manual emergency rollback.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -240,6 +240,7 @@ test('post-promotion failure handling is read-only and never rolls back, termina
 test('manual emergency rollback is owner-triggered, explicit and targets one exact Worker version', () => {
   assert.match(manualRollbackWorkflow, /workflow_dispatch/);
   assert.match(manualRollbackWorkflow, /target_version_id/);
+  assert.match(manualRollbackWorkflow, /id: validate/);
   assert.match(manualRollbackWorkflow, /confirmation/);
   assert.match(manualRollbackWorkflow, /MANUAL-EMERGENCY-ROLLBACK/);
   assert.match(manualRollbackWorkflow, /github\.actor == 'neillwilliammartin-web'/);
