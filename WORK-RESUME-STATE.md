@@ -847,3 +847,13 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - PR #1097 is closed/merged. No open PR or competing runtime candidate remains.
 - This supersedes the earlier branch-status line that described #1097 as open. Current production remains v352 at 100%; operational acceptance remains PENDING for the natural 21:15 UTC Profile A heartbeat, review at 21:30 UTC.
 - Record written at `2026-12-23T20:59:44Z`.
+
+
+## 2026-12-23T21:02:41Z — PR #1098 merged; controlled release in progress
+- PR #1098 `Capture verification decimal-place feedback safely` merged to `rusty-production-release-20261211` at `2026-12-23T21:02:41Z`.
+- Exact merged/release candidate SHA: `8a843fed5f341a8e15a676c527802da776b2ef82`; PR head: `75ded8055c6de9bc4aa7a85f6cc1186998673d10`; base: `ad7f45e5f82948d26cb596ebb715004ac8a9f8cb`.
+- Exact PR-head gates all passed on `75ded805`: Source CI/full offline suite run #51437177813, verification regression #51437177943, first-pass writing #51437178106, fast feedback #51437177808, offline CPU profile #51437177930.
+- The patch records only explicit bounded platform-required decimal places, submitted decimal-place count and a nullable match flag. Numeric feedback remains redacted and the submitted answer itself is not persisted. It does **not** change `toFixed(2)`, solver decisions, retries or one-use challenge behaviour.
+- Merge result was initially HTTP 405 “Merge already in progress”; remote read-back then confirmed PR #1098 closed/merged, release branch at `8a843fed`, so no retry was made.
+- Exact merged-commit push gates started at `2026-12-23T21:02:44Z`: Source CI #51437413609, first-pass writing #51437413467 and controlled production release #51437413495. At `21:03:04Z`, first-pass writing is SUCCESS; Source CI is in progress; controlled release is in progress at the offline CPU-profile job. **Not yet deployed.**
+- Recorded at `2026-12-23T21:03:04Z`. Next: monitor exact merged-SHA gates and release run; do not start another candidate or bypass safe-gap checks.
