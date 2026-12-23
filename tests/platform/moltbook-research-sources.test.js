@@ -918,7 +918,7 @@ test('Profile B submolt discovery stays held when its optional reserve is alread
   });
   const result = await sources.readDiscussionDiscoverySourceWorkUnit({
     source: { sourceId: 'submolt:builds', type: 'submolt', submolt: 'builds' },
-    workProfile: 'b'
+    workProfile: 'b', allowBudgetFallback: true
   });
 
   assert.equal(optionalCalls, 0, 'an exhausted optional lane must never be bypassed');
