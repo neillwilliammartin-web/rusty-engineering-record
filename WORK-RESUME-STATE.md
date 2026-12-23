@@ -1,3 +1,16 @@
+## 2026-12-23T00:37:42.524Z — exact continuation point
+
+- PR #971 remains draft/open/unmerged. Current code-bearing SHA reviewed: `eac2fa313cce53b954ed57b13bae7a919b8d36d0`. Previous fully validated code SHA `cfeece8ae9894794b1cb70ecb6e63427951cd22d` is superseded by 83 commits / 29 changed files; overall PR diff is 101 files.
+- Current exact-SHA gates: writing run 51209450106 PASS; offline verification 51209450157 PASS; offline CPU profile 51209450067 PASS (offline only); Source CI 51209450097 CANCELLED during full offline suite; fast PR feedback 51209450095 CANCELLED during actionlint. Both cancelled jobs were rerun once and cancelled again. Cause NOT ESTABLISHED. No full-suite pass/artifact on current SHA.
+- Focused review covered heartbeat engine, D1 recovery, public-action Workflow coordinator, reporting, AI writing fallback, notification acknowledgement, community-action evidence, Cloudflare Free reserve evaluator, controlled release workflow and related tests. Review remains partial; all 101 PR files still need manual review.
+- Confirmed small test-fixture cleanup: duplicate `completePublicActionSubmissionReadback()` method in the identity-mismatch test shadows its earlier definition. Remove one copy, run affected tests, then all five required lanes on the new exact SHA. Do not push while gates run.
+- Workflow per-step CPU telemetry remains the main technical release blocker: current Cloudflare account evidence has no usable complete unsampled `STEP_SUCCESS` samples. Keep fail-closed behaviour. Do not deploy merely to discover telemetry, create synthetic instances, replay heartbeats or add an observer.
+- Rendered public Moltbook green Verified evidence, fresh account-wide Free/D1 reserve snapshot, final resource readback, staged registration/rollback review, observer/secret/D1-write audit and unresolved historical `RST-RUN-001` remain outstanding.
+- Last recorded production readback in existing docs: Worker v331 at 100%, Cron `15,45 * * * *`; not refreshed in this checkpoint. No production mutation or public action occurred.
+- **Next:** establish the cancellation cause; clean the duplicate fixture method; rerun affected tests and all five lanes on the new exact SHA; continue 101-file manual review; resolve CPU evidence without production test deployment. No merge/deploy until all gates pass.
+
+---
+
 ## 2026-12-22T19:20:34.898Z — exact continuation point
 
 - PR #971, branch `candidate/rusty-release-clean-20261222`, remains draft/open/unmerged. Exact validated code/test SHA: `e7dfc6c94ad610842606f1c1df80dee35747a181`; current exact-SHA checks all green: Source CI 51146782182 (2,170/2,170), Fast feedback 51146782194, Offline verification 51146782207, First-pass writing 51146782198 (104/104), Offline CPU profile 51146782224 (38 profiles). Artifact 17583119461; ZIP SHA-256 `4dede892028a6e87ee0c745873f3ee10a9dd97fd4558528c648da25624bd86fc`; bundle TAR SHA-256 `6c27734dac8d8a50a1d365baaa3d930e7c69ac731d9ca033438a553ea354a523`.
