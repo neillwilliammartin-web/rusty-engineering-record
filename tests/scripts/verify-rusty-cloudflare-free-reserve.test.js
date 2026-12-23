@@ -53,6 +53,15 @@ function buildWorkflowStepEvents({
       sampleInterval,
       workflowName: 'rusty-research-workflow'
     };
+    const stepStartEvents = Array.from({ length: stepsPerInstance }, (_, index) => ({
+      cpuTime: 0,
+      datetime: new Date(slotMs + (index + 2) * 1000).toISOString(),
+      eventType: 'STEP_START',
+      instanceId,
+      stepCount: 1,
+      sampleInterval: stepSampleInterval,
+      workflowName: 'rusty-research-workflow'
+    }));
     const stepEvents = includePerStepCpu
       ? Array.from({ length: stepsPerInstance }, (_, index) => ({
         cpuTime: stepCpuMs,
@@ -75,7 +84,7 @@ function buildWorkflowStepEvents({
       sampleInterval: 1,
       workflowName: 'rusty-research-workflow'
     };
-    return [workflowStart, workflowRunning, ...stepEvents, workflowSuccess];
+    return [workflowStart, workflowRunning, ...stepStartEvents, ...stepEvents, workflowSuccess];
   });
 }
 
@@ -87,10 +96,13 @@ test('raw STEP_SUCCESS counts are interval-local; WORKFLOW_SUCCESS is not an ins
     stepsPerInstance: 12,
     includePerStepCpu: true
   });
+  const stepStartEvents = events.filter(event => event.eventType === 'STEP_START');
   const stepEvents = events.filter(event => event.eventType === 'STEP_SUCCESS');
   const workflowSuccess = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
+  assert.equal(stepStartEvents.length, 12);
   assert.equal(stepEvents.length, 12);
   assert.ok(stepEvents.every(event => event.stepCount === 1));
+  assert.equal(stepStartEvents.reduce((total, event) => total + event.stepCount, 0), 12);
   assert.equal(stepEvents.reduce((total, event) => total + event.stepCount, 0), 12);
   assert.equal(workflowSuccess.stepCount, 1,
     'the success row reports only the final timestamp interval');
@@ -546,11 +558,14 @@ test('fails closed when a STEP_SUCCESS interval aggregates multiple operations',
     activationTimestamp: '2026-12-20T02:30:00.000Z',
     stepsPerInstance: 12
   });
+  const stepStartEvents = events.filter(event => event.eventType === 'STEP_START');
   const stepEvents = events.filter(event => event.eventType === 'STEP_SUCCESS');
   const sharedInterval = stepEvents[0].datetime;
-  stepEvents[0].stepCount = 2;
-  stepEvents[1].datetime = sharedInterval;
-  stepEvents[1].stepCount = 2;
+  for (const intervalEvents of [stepStartEvents, stepEvents]) {
+    intervalEvents[0].stepCount = 2;
+    intervalEvents[1].datetime = sharedInterval;
+    intervalEvents[1].stepCount = 2;
+  }
   const success = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
   success.datetime = sharedInterval;
   success.stepCount = 2;
