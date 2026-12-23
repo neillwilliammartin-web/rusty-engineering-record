@@ -832,6 +832,12 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     }
   }
   const todayLondon = getLondonDate(now);
+  const utcDate = now.slice(0, 10);
+  const dailyPostCount = input.heartbeatState.postCountByUtcDate?.[utcDate] ?? input.utcDateCount ?? 0;
+  if (!Number.isInteger(dailyPostCount) || dailyPostCount >= 5) return;
+  let recoveredThisHeartbeat = 0;
+  // Recover one held slot per heartbeat so retries cannot crowd out today's
+  // five scheduled originals or queue past the remaining daily allowance.
   // Technical failures get at most two bounded retries. An editorially rejected
   // slot gets one fresh Gemma draft with its saved QA feedback and the new
   // optional-comedy prompt. The normal 7/10 gate, daily cap and no-intent guard
@@ -846,6 +852,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     'scheduled-post-slot-expired'
   ]);
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
+    if (recoveredThisHeartbeat >= 1) break;
     const payload = candidate?.payload ?? {};
     const draftAttempts = Number(payload.postDraftAttemptCount ?? 0);
     const technicalRetries = Number(payload.postDraftTechnicalRetryCount ?? 0);
@@ -957,6 +964,7 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       }
     });
     await replaceAndSave(input, ports, candidate, recovered);
+    recoveredThisHeartbeat += 1;
   }
 }
 
