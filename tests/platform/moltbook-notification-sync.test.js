@@ -882,14 +882,14 @@ test('failed retry-marker persistence keeps the previous post cursor so the fail
   assert.deepEqual(visited, ['post-one', 'post-one']);
 });
 
-test('unconfirmed reaction and follower event types remain held without public replies', async () => {
+test('unconfirmed reactions remain held while an observed new_follower is retired with no public reply', async () => {
   const repository = makeRepository();
   let commentReads = 0;
   let draftCalls = 0;
   const sync = createMoltbookNotificationSynchronizer({
     repository,
     agentName: 'Rusty',
-    clock: { now: () => '2026-12-19T16:15:00.000Z' },
+    clock: { now: () => '2026-12-23T20:45:01.000Z' },
     readClient: {
       async getNotifications() {
         return { notifications: [
@@ -897,35 +897,42 @@ test('unconfirmed reaction and follower event types remain held without public r
             id: 'unconfirmed-upvote-event',
             type: 'upvote',
             post_id: 'rusty-post-1',
-            created_at: '2026-12-19T16:14:00.000Z'
+            created_at: '2026-12-23T20:17:00.000Z'
           },
           {
-            id: 'unconfirmed-follower-event',
+            id: 'observed-follower-event',
             type: 'new_follower',
-            created_at: '2026-12-19T16:14:30.000Z'
+            created_at: '2026-12-23T20:17:04.970Z'
           }
         ] };
       },
       async getPostComments() {
         commentReads += 1;
-        throw new Error('Unconfirmed event types must not trigger comment scans');
+        throw new Error('No-reply or unclassified events must not trigger comment scans');
       }
     },
     async draftReply() {
       draftCalls += 1;
-      throw new Error('Unconfirmed event types must not trigger reply drafts');
+      throw new Error('No-reply or unclassified events must not trigger reply drafts');
     }
   });
 
   const result = await sync.sync();
-  assert.equal(result.unclassifiedNotificationsHeld, 2);
-  assert.equal(result.postsRemainingInPage, true);
-  assert.equal(result.noReplyNotificationsRetired, 0);
+  assert.equal(result.unclassifiedNotificationsHeld, 1);
+  assert.equal(result.postsRemainingInPage, true,
+    'the unconfirmed upvote remains held and prevents cursor advancement');
+  assert.equal(result.noReplyNotificationsRetired, 1);
+  assert.deepEqual(result.notificationsRetiredByCategory, { follower: 1 });
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(commentReads, 0);
   assert.equal(draftCalls, 0);
   assert.equal(await repository.getNotification('moltbook-inbox-notification:unconfirmed-upvote-event'), null);
-  assert.equal(await repository.getNotification('moltbook-inbox-notification:unconfirmed-follower-event'), null);
+  const follower = await repository.getNotification('moltbook-inbox-notification:observed-follower-event');
+  assert.equal(follower.eventType, 'new_follower');
+  assert.equal(follower.category, 'follower');
+  assert.equal(follower.state, 'retired');
+  assert.ok(follower.retiredAt);
+  assert.equal(follower.retirementReason, 'no-reply-needed-follower');
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });
 
@@ -5247,18 +5254,19 @@ test('notification inbox page work unit defers before network access when its pr
   assert.equal(reads, 0);
 });
 
-test('notification inbox page classification is pure, deduplicated and separates private and unknown typed events', () => {
+test('notification inbox page classification separates confirmed no-reply, reply, private and unknown event types', () => {
   const mention = { id: 'mention-1', type: 'mention', post_id: 'post-1', comment_id: 'comment-1' };
+  const follower = { id: 'follower-1', type: 'new_follower', created_at: '2026-12-23T20:17:04.970Z' };
   const unknown = { id: 'unknown-1', type: 'new_reaction_type', post_id: 'post-2', comment_id: 'comment-2' };
   const privateMessage = { id: 'private-1', type: 'direct_message', message_id: 'message-1' };
-  const page = [mention, { ...mention }, unknown, privateMessage];
+  const page = [mention, { ...mention }, follower, unknown, privateMessage];
 
   const result = classifyNotificationInboxPage(page);
 
-  assert.deepEqual(result.notifications, [mention, unknown, privateMessage]);
-  assert.deepEqual(result.noReplyNotifications, []);
+  assert.deepEqual(result.notifications, [mention, follower, unknown, privateMessage]);
+  assert.deepEqual(result.noReplyNotifications, [{ item: follower, category: 'follower' }]);
   assert.deepEqual(result.unclassifiedTypedNotifications, [unknown]);
-  assert.deepEqual(page, [mention, { ...mention }, unknown, privateMessage],
+  assert.deepEqual(page, [mention, { ...mention }, follower, unknown, privateMessage],
     'classification does not mutate the fetched page');
   assert.throws(() => classifyNotificationInboxPage(null), /must be an array/);
 });
@@ -5456,6 +5464,61 @@ test('inbox item persistence records unknown typed events as unclassified, not a
   assert.equal(repository.notifications.get(result.notificationId).eventType, 'future_event_type');
   assert.equal(repository.notifications.get(result.notificationId).content, null,
     'unknown event content is not persisted while the page remains held');
+});
+
+test('observed new_follower inbox items are durably retired without a public follow-back', async () => {
+  const repository = makeRepository();
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: {
+      id: 'observed-follower-event',
+      type: 'new_follower',
+      created_at: '2026-12-23T20:17:04.970Z'
+    },
+    checkedAt: '2026-12-23T20:45:01.000Z'
+  });
+  assert.equal(result.status, 'persisted-and-retired');
+  assert.equal(result.persisted, true);
+  assert.equal(result.category, 'follower');
+  assert.equal(result.retired, true);
+  assert.equal(result.notification.eventType, 'new_follower');
+  assert.equal(result.notification.state, 'retired');
+  assert.equal(result.notification.retirementReason, 'no-reply-needed-follower');
+  assert.equal(result.notification.content, null);
+  assert.equal(result.notification.replyJobId, null);
+  assert.equal((await repository.listPendingNotifications()).length, 0);
+});
+
+test('a previously saved unclassified new_follower is retired safely on the next workflow read', async () => {
+  const repository = makeRepository();
+  await repository.saveNotification({
+    id: 'moltbook-inbox-notification:observed-follower-event',
+    receivedAt: '2026-12-23T20:17:04.970Z',
+    source: 'moltbook-inbox-event',
+    eventId: 'observed-follower-event',
+    eventType: 'new_follower',
+    category: 'unclassified',
+    postId: null,
+    commentId: null,
+    authorName: null,
+    authorId: null,
+    content: null
+  });
+  const result = await persistNotificationInboxItemWorkUnit({
+    repository,
+    item: {
+      id: 'observed-follower-event',
+      type: 'new_follower',
+      created_at: '2026-12-23T20:17:04.970Z'
+    },
+    checkedAt: '2026-12-23T20:45:01.000Z'
+  });
+  assert.equal(result.status, 'already-persisted-retired');
+  assert.equal(result.persisted, true);
+  assert.equal(result.category, 'follower');
+  assert.equal(result.notification.state, 'retired');
+  assert.equal(result.notification.retirementReason, 'no-reply-needed-follower');
+  assert.equal((await repository.listPendingNotifications()).length, 0);
 });
 
 test('inbox item persistence excludes private messages without storing their content', async () => {

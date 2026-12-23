@@ -65,10 +65,14 @@ function isPrivateMessageNotification(item) {
   return !hasPublicCommentTarget && Boolean(item.message_id ?? item.messageId ?? item.conversation_id ?? item.conversationId);
 }
 
-// Keep this empty until exact no-reply event names and fields are backed by
-// an observed Moltbook response fixture or an authoritative API contract.
-// Unconfirmed typed events are deliberately held and keep the inbox page open.
-const NO_REPLY_NOTIFICATION_TYPES = new Map();
+// Keep this list limited to exact no-reply event names confirmed by an
+// observed Moltbook response fixture or an authoritative API contract.
+// A live 2026-12-23 inbox response contained `new_follower` with a stable ID
+// and timestamp but no post/comment target. Record and retire it as a follower
+// notice; never turn it into a follow-back or public reply.
+const NO_REPLY_NOTIFICATION_TYPES = new Map([
+  ['new_follower', 'follower']
+]);
 const REPLY_NOTIFICATION_TYPES = new Set([
   'mention', 'comment', 'reply', 'comment_reply',
   'reply_to_post', 'reply_to_comment', 'post_comment'
@@ -732,8 +736,9 @@ export async function readNotificationPostWorkUnit({
 
 /**
  * Persist exactly one public inbox event as a deterministic notification row.
- * This unit does not retire, reply to, or advance any cursor; a Workflow caller
- * records its completion before scheduling the next inbox item.
+ * A confirmed no-reply event is retired after the durable save in this same
+ * Workflow step. Unknown typed events remain unclassified and keep the page
+ * cursor held; this unit never replies, follows back, or advances a cursor.
  */
 export async function persistNotificationInboxItemWorkUnit({
   repository,
@@ -778,6 +783,51 @@ export async function persistNotificationInboxItemWorkUnit({
   const existing = typeof repository.getNotification === 'function'
     ? await repository.getNotification(recordId) : null;
   if (existing) {
+    if (knownNoReplyCategory) {
+      if (existing.retiredAt) {
+        if (existing.state !== 'retired') {
+          throw new Error('known no-reply notification has an inconsistent retired state');
+        }
+        return Object.freeze({
+          status: 'already-retired',
+          persisted: true,
+          notificationId: recordId,
+          category: knownNoReplyCategory,
+          eventType: existing.eventType ?? type,
+          notification: existing,
+          retired: true
+        });
+      }
+      if (existing.acknowledgedAt || existing.replyJobId || existing.expiredAt) {
+        return Object.freeze({
+          status: 'persisted-unclassified',
+          persisted: true,
+          notificationId: recordId,
+          category: 'unclassified',
+          eventType: existing.eventType ?? type,
+          notification: existing,
+          reason: 'known-no-reply-notification-conflicts-with-existing-reply-state'
+        });
+      }
+      if (typeof repository.retireNotification !== 'function') {
+        throw new TypeError('known no-reply notification requires durable retirement storage');
+      }
+      const retired = await repository.retireNotification(
+        recordId, checkedAt, 'no-reply-needed-' + knownNoReplyCategory
+      );
+      if (!retired?.retiredAt || retired.state !== 'retired') {
+        throw new Error('known no-reply notification retirement was not confirmed');
+      }
+      return Object.freeze({
+        status: 'already-persisted-retired',
+        persisted: true,
+        notificationId: recordId,
+        category: knownNoReplyCategory,
+        eventType: existing.eventType ?? type,
+        notification: retired,
+        retired: true
+      });
+    }
     return Object.freeze({
       status: 'already-persisted',
       persisted: true,
@@ -811,6 +861,26 @@ export async function persistNotificationInboxItemWorkUnit({
   }
   if (saved === false || !confirmed) {
     throw new Error('durable inbox notification save was not confirmed');
+  }
+  if (knownNoReplyCategory) {
+    if (typeof repository.retireNotification !== 'function') {
+      throw new TypeError('known no-reply notification requires durable retirement storage');
+    }
+    const retired = await repository.retireNotification(
+      recordId, checkedAt, 'no-reply-needed-' + knownNoReplyCategory
+    );
+    if (!retired?.retiredAt || retired.state !== 'retired') {
+      throw new Error('known no-reply notification retirement was not confirmed');
+    }
+    return Object.freeze({
+      status: 'persisted-and-retired',
+      persisted: true,
+      notificationId: recordId,
+      category: knownNoReplyCategory,
+      eventType: type,
+      notification: retired,
+      retired: true
+    });
   }
   return Object.freeze({
     status: category === 'unclassified' ? 'persisted-unclassified' : 'persisted',
