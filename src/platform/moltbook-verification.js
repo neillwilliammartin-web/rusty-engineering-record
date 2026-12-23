@@ -3484,7 +3484,8 @@ export function createMoltbookVerificationHandler({
             statusCode: platformFeedback.statusCode,
             error: platformFeedback.error,
             hint: platformFeedback.hint,
-            message: platformFeedback.message
+            message: platformFeedback.message,
+            requiredDecimalPlaces: platformFeedback.requiredDecimalPlaces
           } : null,
           learningEventId: 'final',
           recordedAt: new Date(clock()).toISOString()
