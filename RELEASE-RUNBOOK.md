@@ -1,12 +1,18 @@
-## 23 December 2026 19:29 UTC — promotion-only concurrency and RELEASED/validation separation
+## 2026-12-23T19:26:10Z — release lifecycle update: promotion-only concurrency
 
-- **Release status:** Record **RELEASED** after the exact candidate Worker version is verified at 100% traffic and the existing Cron is read back unchanged. Record source SHA, Worker version, deployment ID and controlled release run.
-- **Operational validation:** Keep a separate PENDING / PASS / FAILED state. Natural heartbeats, Workflow instances, CPU evidence and rendered public Moltbook Posts/Comments are checked through the existing Notion/Canva heartbeat-report process. Do not hold release completion or the next promotion while waiting for these observations.
-- **Concurrency:** Use job-level concurrency only on `validate-and-deploy`, group `rusty-controlled-production-promotion`, `cancel-in-progress: false`. Do not use workflow-level concurrency and do not put monitoring/reporting inside the locked job.
-- **Legacy transition:** Older runs may still hold the retired workflow-level group `rusty-controlled-production-release` while monitoring. If their promotion is complete, they must not block new promotions. Verify no legacy run is actively promoting before relying on the new distinct group. Do not cancel a historical monitor just to release the new promotion.
-- **Protected promotion sequence:** exact-SHA Source CI and first-pass writing gates; offline CPU profile; Cloudflare Free reserve and Cron baseline; safe gap around natural Cron slots; exact legacy-safe staging Worker; verify Cron fallback; create/verify Workflow resource; promote exact Workflow-enabled candidate; verify bundle/bindings/100% traffic/Cron; record RELEASED / VALIDATION PENDING.
-- No synthetic heartbeat, manual Workflow trigger, challenge replay, public test action, Worker restart/pause, blind repost, production D1 write/migration, secret/model/quota change, paid service or separate observer job. Cloudflare Free / £0 only; Gemma 4 26B remains default.
-- **Failure policy:** preserve deployed production and repair forward; no automatic rollback. A monitoring failure does not rewrite a verified deployment as undeployed. Report release and validation states separately.
+### Promotion and release status
+- Production promotion is serialized on the `validate-and-deploy` job only, using `rusty-controlled-production-promotion` with `cancel-in-progress: false`. Do not add workflow-level concurrency that spans post-release work.
+- Keep all existing exact-SHA gates, owner-merged PR authorization, offline CPU profile, Source CI/first-pass checks, Free-resource reserves, D1 no-write/migration checks, safe Cron gaps, exact artifact/version verification, 100% traffic readback and unchanged Cron readback.
+- After the exact candidate is at 100% traffic and Cron is verified unchanged, record **RELEASED**. Operational validation is separate and remains PENDING until genuine natural evidence is reviewed.
+- Do not add a separate observer job. Live heartbeat and CPU monitoring remains in the existing Notion/Canva heartbeat-report process. The release lock ends with the promotion job and must not be held by monitoring.
+- A historical release run may still be executing its old post-activation monitor. A new promotion must not be blocked by that monitor. If a newer Worker version activates first, any later heartbeat/CPU evidence collected by the older monitor is superseded for the older version; never count it as PASS.
+- Failed promotion verification remains repair-forward: preserve the deployed Worker and Workflow, record the failure, do not automatically roll back, terminate or delete the Workflow, and do not manually trigger a heartbeat.
+
+### 23 December 2026 deployment record
+- PR #1073, exact merge commit `a3c13bf03a76791111e773cc609184d0d8923138`, deployed by run #51417475421.
+- Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, 100% traffic, Cron `15,45 * * * *`.
+- All 36 deployment-job steps passed. Existing Workflow resource `rusty-research-workflow` was verified/reused. No production D1 write or migration.
+- Next natural acceptance slot: 19:45 Profile B; normal review 20:00 UTC. Earlier 19:15 Profile A is pre-deployment and cannot validate this version.
 
 ---
 
