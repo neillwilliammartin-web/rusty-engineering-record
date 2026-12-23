@@ -675,17 +675,19 @@ test('stale recovery reconciles the expired run before older queued readback-onl
 
 test('stale recovery ignores historical reservations on held jobs but waits for current-run reservations', async () => {
   const clock = createFakeClock('2026-12-07T17:00:00.000Z');
-  const basePlatform = createFakePlatform();
+  const platform = createFakePlatform();
   const readbacks = [];
-  const platform = {
-    ...basePlatform,
-    async readPublic(actionId, intent) {
-      readbacks.push(actionId);
-      return basePlatform.readPublic(actionId, intent);
+  const communityActions = {
+    async readback(intent) {
+      readbacks.push(intent.id);
+      return { available: false, authoritative: false, visible: false };
+    },
+    async submit() {
+      throw new Error('stale recovery must never resubmit an interrupted action');
     }
   };
   const runtime = createD1HeartbeatRuntime({
-    db: createD1(), limits: limits(), clock, platform
+    db: createD1(), limits: limits(), clock, platform, communityActions
   });
 
   const older = createJob({
