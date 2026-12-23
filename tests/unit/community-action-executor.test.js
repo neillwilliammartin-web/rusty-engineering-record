@@ -71,7 +71,26 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
       calls.readbacks.push(intent.id);
       calls.readbackSubmissions.push(structuredClone(submission));
       calls.readbackOptions.push(structuredClone(options));
-      return readback ? readback(intent, submission, options) : { available: true, authoritative: true, visible: visibleIds.has(intent.id), actionId: intent.id };
+      if (readback) return readback(intent, submission, options);
+      const remoteId = typeof submission?.remoteId === 'string'
+        ? submission.remoteId : 'community-comment-' + intent.id;
+      return {
+        available: true,
+        authoritative: true,
+        visible: visibleIds.has(intent.id),
+        verified: true,
+        actionId: intent.id,
+        remoteId,
+        threadListed: true,
+        readbackSource: 'authenticated-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          found: true,
+          verified: true,
+          commentId: remoteId
+        }
+      };
     }
   };
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
@@ -834,7 +853,26 @@ test('a definitely unsent action releases its slot and can retry after 21 second
   let submits = 0;
   const { ports, repository } = communityPorts(h, {
     submit: async () => (++submits === 1 ? { notSent: true } : { accepted: true }),
-    readback: async () => ({ available: true, authoritative: true, visible: submits > 1 })
+    readback: async (intent, submission) => {
+      const remoteId = typeof submission?.remoteId === 'string'
+        ? submission.remoteId : 'community-retry-comment';
+      return {
+        available: true,
+        authoritative: true,
+        visible: submits > 1,
+        verified: true,
+        remoteId,
+        threadListed: true,
+        readbackSource: 'authenticated-thread-comments+rendered-public-post-page',
+        renderedVerificationStatus: 'verified',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html',
+          found: true,
+          verified: true,
+          commentId: remoteId
+        }
+      };
+    }
   });
   const jobs = [makeJob()];
   let result = await runHeartbeat({ runId: 'retry-community-1', leaseMs: 60_000, jobs, heartbeatState: h.heartbeatState }, ports);
