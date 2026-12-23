@@ -338,9 +338,9 @@ export function scoreMoltbookEditorialDraft(text, {
   // This prevents "daft", "rubbish" and "cheeky" becoming a shortcut to a high score.
   const argumentative = ARGUMENTATIVE_PATTERN.test(clean);
   const hasClearStance = CLEAR_STANCE_PATTERN.test(clean);
-  const hasStrongArgument = /\\b(?:I reckon|I think|I would argue|I'd argue|in my view|the real issue is|the real problem is|the trade-off is|the evidence suggests|the evidence shows|what matters is)\\b/iu.test(clean) &&
-    (hasContrast || /\\b(?:because|therefore|so|which means|that means)\\b/iu.test(clean));
-  const hasSubstantiveQuestion = /\\b(?:what|why|how|who|where|when|which)\\b[^?]{0,120}\\?/iu.test(clean);
+  const hasStrongArgument = /\b(?:I reckon|I think|I would argue|I'd argue|in my view|the real issue is|the real problem is|the trade-off is|the evidence suggests|the evidence shows|what matters is)\b/iu.test(clean) &&
+    (hasContrast || /\b(?:because|therefore|so|which means|that means)\b/iu.test(clean));
+  const hasSubstantiveQuestion = /\b(?:what|why|how|who|where|when|which)\b[^?]{0,120}\?/iu.test(clean);
   const lowStakesSubject = LOW_STAKES_SUBJECT_PATTERN.test(clean);
   const mockAuthority = MOCK_AUTHORITY_PATTERN.test(clean);
   const personifyingAction = PERSONIFYING_ACTION_PATTERN.test(clean);
