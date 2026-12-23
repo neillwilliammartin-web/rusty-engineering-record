@@ -1697,8 +1697,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                   }
                 : { text: briefText(item?.text, inputLimit <= 5_000 ? 24 : 32) });
               const postFeedback = Array.isArray(compactBriefSource.writingFeedbackRules)
-                ? compactBriefSource.writingFeedbackRules.slice(0, inputLimit <= 5_000 ? 5 : 6)
-                    .map(item => briefText(item, inputLimit <= 2_000 ? 35 : inputLimit <= 5_000 ? 80 : 220))
+                ? compactBriefSource.writingFeedbackRules.slice(0, 4)
+                    .map(item => briefText(item, inputLimit <= 2_000 ? 35 : inputLimit <= 2_500 ? 80 : 220))
                 : [];
               if (inputLimit <= 2_000) {
                 return {
@@ -1711,19 +1711,19 @@ export function createAccountedAiWritingService({ ai, repository, clock,
                 ['comedian-technique', 'comedy-technique'].includes(item?.kind));
               return {
                 kind: 'post',
-                instruction: safeSourceContext(compactBriefSource.instruction, inputLimit <= 5_000 ? 220 : 420),
-                repairInstruction: safeSourceContext(compactBriefSource.repairInstruction, inputLimit <= 5_000 ? 100 : 180),
+                instruction: safeSourceContext(compactBriefSource.instruction, inputLimit <= 2_500 ? 220 : inputLimit <= 5_000 ? 300 : 420),
+                repairInstruction: safeSourceContext(compactBriefSource.repairInstruction, inputLimit <= 2_500 ? 100 : 180),
                 voice: Array.isArray(compactBriefSource.voice)
-                  ? compactBriefSource.voice.slice(0, 1).map(item => briefText(item, inputLimit <= 5_000 ? 48 : 72)) : [],
+                  ? compactBriefSource.voice.slice(0, 1).map(item => briefText(item, inputLimit <= 2_500 ? 48 : 72)) : [],
                 rules: Array.isArray(compactBriefSource.rules)
-                  ? compactBriefSource.rules.slice(0, 2).map(item => briefText(item, inputLimit <= 5_000 ? 56 : 80)) : [],
+                  ? compactBriefSource.rules.slice(0, 2).map(item => briefText(item, inputLimit <= 2_500 ? 56 : 80)) : [],
                 writingFeedbackRules: postFeedback,
-                successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, inputLimit <= 5_000 ? 80 : 120),
+                successfulExamples: compactVerifiedWritingExamples(compactBriefSource.successfulExamples, 1, inputLimit <= 2_500 ? 80 : 120),
                 inspiration: postTechnique ? [{
                   kind: briefText(postTechnique.kind, 24),
-                  guidance: briefText(postTechnique.guidance, inputLimit <= 5_000 ? 48 : 64)
+                  guidance: briefText(postTechnique.guidance, inputLimit <= 2_500 ? 48 : 64)
                 }] : [],
-                research: inputLimit <= 5_000 ? [] : researchItems.slice(0, 1).map(item => ({
+                research: inputLimit <= 2_500 ? [] : researchItems.slice(0, 1).map(item => ({
                   title: briefText(item?.title, 48), summary: briefText(item?.summary, 72)
                 })).filter(item => item.title || item.summary),
                 cockneyVocabulary: Array.isArray(compactBriefSource.cockneyVocabulary)
@@ -1737,8 +1737,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? {
               kind: 'comment',
               instruction: briefText(brief.instruction, 300),
+              finalDirectQuestion: briefText(brief.finalDirectQuestion, 100),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
-                ? brief.writingFeedbackRules.slice(0, 3).map(item => briefText(item, 40)) : [],
+                ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 52)) : [],
               ...(brief.recentStyleGuard ? { recentStyleGuard: {
                 avoidOpeningModes: briefStrings(brief.recentStyleGuard.avoidOpeningModes, 3, 24),
                 avoidFrames: briefStrings(brief.recentStyleGuard.avoidFrames, 3, 28),
