@@ -1,5 +1,18 @@
 # Branch and PR status — correction recorded 2026-12-23T21:08:03Z
 
+## 2026-12-23T21:07:32Z–21:07:58Z — PR #1103 merged; duplicate documentation PRs closed
+- PR [#1103](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1103), `docs: reconcile operator records to Worker v354`, merged to `main` at `2026-12-23T21:07:32Z`; merge commit `b1df58ab9ba501767ce257f34e2a54ef530f6e1a`.
+- PR #1103 reconciles README, CURRENT-HANDOVER, RUSTY-COMPLETION-REGISTER, OPERATOR-HANDBOOK and RELEASE-RUNBOOK. Documentation-only; no runtime or production configuration changed.
+- PR #1101 closed unmerged at `21:06:50Z` due conflicts with newer main documentation. PR #1102 closed unmerged at `21:07:45Z` as superseded by #1103. Retain both branches as historical; do not retry their merges.
+- GitHub open-PR list independently returned empty at `2026-12-23T21:07:58Z`. **Open PRs: 0. Open runtime/code candidates: 0.**
+- Production remains Worker v354 at 100%, exact SHA `8a843fed5f341a8e15a676c527802da776b2ef82`; operational acceptance remains pending the natural 21:15 heartbeat.
+- This correction supersedes the immediately preceding 21:08:03 entry that incorrectly described PR #1102 as open. The older entry is retained as history.
+- Recorded at `2026-12-23T21:08:03Z`.
+
+---
+
+# Branch and PR status — correction recorded 2026-12-23T21:08:03Z
+
 ## 2026-12-23T21:06:33Z–21:06:50Z — documentation PR handover
 - PR #1101 (v354 documentation reconciliation) was closed unmerged at `2026-12-23T21:06:50Z`; its work is superseded by PR [#1102](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1102).
 - PR #1102, `docs: update operator handover to Worker v354`, is the sole open PR. It is documentation-only; no runtime/code candidate is open.
