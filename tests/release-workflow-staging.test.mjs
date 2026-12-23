@@ -186,6 +186,18 @@ test('pre-existing Workflow resources are reused without a PUT update', () => {
   assert.match(registration, /exit 0/);
 });
 
+test('preflight refuses to stage over a pre-existing Workflow with active or unknown instances', () => {
+  const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
+  const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
+  const preflightBlock = releaseWorkflow.slice(preflight, uploadStage);
+  assert.match(preflightBlock, /\.result\.instances \| type == "object"/);
+  for (const status of ['queued', 'running', 'paused', 'waiting', 'unknown', 'waitingForPause', 'rollingBack']) {
+    assert.ok(preflightBlock.includes(`.result.instances.${status}`), `preflight must reject active ${status} instances`);
+  }
+  assert.match(preflightBlock, /active\/unknown instances/);
+  assert.doesNotMatch(preflightBlock, /\.result\.instances\.(complete|errored|terminated)/);
+});
+
 test('final Workflow-enabled promotion follows resource readback and a second safe Cron gap', () => {
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
