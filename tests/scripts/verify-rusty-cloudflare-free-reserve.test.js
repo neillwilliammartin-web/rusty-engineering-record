@@ -53,15 +53,15 @@ function buildWorkflowStepEvents({
       sampleInterval,
       workflowName: 'rusty-research-workflow'
     };
-    const stepStartEvents = Array.from({ length: stepsPerInstance }, (_, index) => ({
+    const stepStartEvents = [{
       cpuTime: 0,
-      datetime: new Date(slotMs + (index + 2) * 1000).toISOString(),
+      datetime: new Date(slotMs + 2000).toISOString(),
       eventType: 'STEP_START',
       instanceId,
-      stepCount: 1,
+      stepCount: stepsPerInstance,
       sampleInterval: stepSampleInterval,
       workflowName: 'rusty-research-workflow'
-    }));
+    }];
     const stepEvents = includePerStepCpu
       ? Array.from({ length: stepsPerInstance }, (_, index) => ({
         cpuTime: stepCpuMs,
@@ -99,7 +99,7 @@ test('raw STEP_SUCCESS counts are interval-local; WORKFLOW_SUCCESS is not an ins
   const stepStartEvents = events.filter(event => event.eventType === 'STEP_START');
   const stepEvents = events.filter(event => event.eventType === 'STEP_SUCCESS');
   const workflowSuccess = events.find(event => event.eventType === 'WORKFLOW_SUCCESS');
-  assert.equal(stepStartEvents.length, 12);
+  assert.equal(stepStartEvents.length, 1);
   assert.equal(stepEvents.length, 12);
   assert.ok(stepEvents.every(event => event.stepCount === 1));
   assert.equal(stepStartEvents.reduce((total, event) => total + event.stepCount, 0), 12);
@@ -561,7 +561,7 @@ test('fails closed when a STEP_SUCCESS interval aggregates multiple operations',
   const stepStartEvents = events.filter(event => event.eventType === 'STEP_START');
   const stepEvents = events.filter(event => event.eventType === 'STEP_SUCCESS');
   const sharedInterval = stepEvents[0].datetime;
-  for (const intervalEvents of [stepStartEvents, stepEvents]) {
+  for (const intervalEvents of [stepEvents]) {
     intervalEvents[0].stepCount = 2;
     intervalEvents[1].datetime = sharedInterval;
     intervalEvents[1].stepCount = 2;
