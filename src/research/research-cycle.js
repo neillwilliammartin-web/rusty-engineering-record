@@ -867,8 +867,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     const discoveryCanReserve = !beforeBudget || !Number.isFinite(beforeBudget.remaining) ||
       beforeBudget.remaining >= 1;
     const useOptionalFallback = !discoveryCanReserve && source.type === 'submolt' &&
-      workProfile === 'b' && fallbackBudget && Number.isFinite(fallbackBudget.remaining) &&
-      fallbackBudget.remaining >= 1;
+      workProfile === 'b' && fallbackBudget?.name === 'research-optional' &&
+      Number.isFinite(fallbackBudget.remaining) && fallbackBudget.remaining >= 1;
     const requestCanBeReserved = canSendRequest && (discoveryCanReserve || useOptionalFallback);
     if (!canSendRequest || !requestCanBeReserved) {
       const diagnostic = {
