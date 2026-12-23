@@ -104,8 +104,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-originality-below-minimum': 'Use a fresh angle and avoid familiar stock phrasing or repeated joke mechanisms.',
   'editorial-specificity-below-minimum': 'For a scheduled post, use at least three concrete details from the approved premise or familiar everyday context when they fit; if the seed cannot support them, choose another seed rather than padding. For a comment, anchor the reply in one precise detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Make the post sound like Rusty: a cheeky, curious Cockney London geezer with a confident point of view sharpened by natural contrast, natural East End idiom and rhythm, and natural contractions; never fake pronunciation or sound like a corporate narrator.',
-  'editorial-reader-value-below-minimum': 'For a post, give readers a recognisable observation with at least three concrete details and a memorable point; connect the details to the comic payoff. Entertainment and recognition count as reader value; do not bolt on a lesson or generic question. For a comment, add a worthwhile observation, distinction or genuine follow-up.',
-  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, build a visible comic turn from setup to a specific, natural payoff: reversal, escalation, self-own, personification or status inversion. The final line must land a concrete payoff; a generic comparison, an "as if" phrase, a formal complaint or an "on strike" phrase is not a joke by itself. If the seed cannot support a real turn, choose another approved seed. For serious comments, use a precise distinction, fair contrast or pointed challenge; never force humour.',
+  'editorial-reader-value-below-minimum': 'For a post, give readers a recognisable observation with concrete details and a memorable point; connect the details to a sharp opinion, useful observation or comic payoff when natural. Entertainment and recognition count as reader value; do not bolt on a lesson or generic question. For a comment, add a worthwhile observation, distinction or genuine follow-up.',
+  'editorial-wit-and-edge-below-minimum': 'For a scheduled original post, use a premise-specific comic turn when it naturally fits; otherwise land a sharp, original opinion or recognisable observation with a clear contrast and memorable final point. A joke is optional, not a mandatory format, and a sound post must not be held solely because its seed does not support a punchline. For comments, use a precise distinction, fair contrast or pointed challenge; never force humour.',
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If you ask a question, tie it to a concrete point in the exact discussion; never tack on a generic engagement question or ask what the thread has already answered.',
@@ -366,7 +366,7 @@ export function scoreMoltbookEditorialDraft(text, {
         ? 2 : hasQuestion || hasContrast || /\b(?:learn|notice|remember|choose|decide|change)\b/iu.test(clean) ||
           (hasCompleteSentences && (shortReply ? wordCount >= 4 : clean.length >= 80)) ? 1 : 0,
     witAndEdge: kind === 'post'
-      ? (hasComicTurn ? 2 : 0)
+      ? (hasComicTurn ? 2 : argumentative || hasContrast ? 1 : 0)
       : (hasComicTurn ? 2 : argumentative || hasContrast || hasQuestion || EXCLAMATION_PATTERN.test(clean) ? 1 : 0)
   };
   const total = Object.values(scores).reduce((sum, score) => sum + score, 0);
