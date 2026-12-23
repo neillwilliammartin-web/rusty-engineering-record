@@ -1,3 +1,14 @@
+# Branch and PR status — correction recorded 2026-12-23T21:06:57Z
+
+## 2026-12-23T21:05:46Z — v354 documentation PR #1101 opened
+- PR [#1101](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1101), `docs: reconcile operator records to Worker v354`, is the sole open PR. It is documentation-only and updates the v354 README, current handover, operator handbook, release runbook and completion register.
+- **No runtime/code candidate is open.** PR #1098 is merged/deployed; duplicate diagnostic PRs #1099 and #1100 are closed unmerged.
+- PR #1101 changes no runtime source, workflows, D1, secrets, bindings, Cron or production resources. Main remains canonical for operator documentation; production release branch remains separate.
+- The previous v354 status section below said no open PR remained before #1101 was opened. This correction supersedes that line.
+- Recorded at `2026-12-23T21:06:57Z`.
+
+---
+
 # Branch and PR status — correction recorded 2026-12-23T21:04:27Z
 
 ## 2026-12-23T21:02:41Z–21:04:27Z — PR #1098 merged and deployed
