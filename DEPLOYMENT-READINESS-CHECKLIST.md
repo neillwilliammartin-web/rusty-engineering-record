@@ -1,3 +1,55 @@
+# 2026-12-23T00:31:00Z — current final-release checkpoint
+
+**Decision: DO NOT MERGE OR DEPLOY YET.** This is the current top-level checkpoint; older entries below are retained as history and must not override it.
+
+- Production remains Worker `rusty-moltbook-live` v331, version `9afebf6d-2c5c-41b1-b0df-b7020212c747`, 100% traffic; Cron remains `15,45 * * * *`.
+- Active candidate is draft PR [#971 — durable heartbeat Workflow and CPU slicing](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/971). Historical PR #963 is closed unmerged and superseded.
+- Latest recorded final candidate head before this documentation update: `cfeece8ae9894794b1cb70ecb6e63427951cd22d`. All five required validation lanes passed on that exact head (Source CI, fast feedback, offline CPU profile, offline verification and first-pass writing). Source CI code snapshot passed 2,204 tests / 0 failures. Those results do **not** transfer automatically to this new documentation commit; all required lanes must be confirmed again on the new exact head.
+- The candidate remains blocked by: (1) full manual review of all 101 changed files; (2) a supported source of complete, unsampled Workflow per-step CPU records; (3) fresh account-wide Cloudflare Free/D1 reserve and production Worker/Cron/Workflow preflight; (4) final staged Workflow registration and exact rollback review; (5) exact rendered public Moltbook verification evidence including each item's green Verified badge; and (6) final audit for any unapproved observer, secret or D1-write bridge.
+- The strict post-activation acceptance targets remain Workflow step p95 <5 ms / max <10 ms and Cron launcher p95 <5 ms / max <10 ms, measured only from complete genuine natural post-activation samples. Missing or incomplete telemetry, failed instances or over-limit CPU must fail closed and trigger the documented rollback. Do not infer per-step CPU from workflow-level CPU or divide by step count.
+- Owner approval to create/reuse the Workflow resource and binding was recorded on 22 December. It is **not** permission to create a disconnected resource or bypass the controlled deployment; the resource must be registered through the controlled Worker release after the class is uploaded.
+- Historical `RST-RUN-001` root cause remains unproven. Do not mark fixed.
+- Preserve £0 / Cloudflare Free, Gemma 4 26B, live production resources, natural :15/:45 schedule, public-only actions, notification cursor/idempotency safeguards and all no-replay/no-synthetic/no-blind-retry rules. Cloudflare's `Standard` label is the known mislabel for the user's Free account. Do not touch Barry Onions.
+
+## Final deployment checklist
+
+### A. Candidate review
+- [ ] Complete manual review of all 101 changed PR files and record reviewed paths/findings.
+- [ ] Confirm the candidate introduces no unapproved observer, secret, credential exposure, D1 write or migration.
+- [ ] Confirm one coherent candidate remains; no duplicate repair PRs.
+- [ ] Confirm all five required validation lanes pass on the new exact PR head after this documentation update.
+
+### B. Workflow and CPU proof
+- [ ] Establish supported, accurate, complete, unsampled per-step Workflow CPU telemetry; no usable `STEP_SUCCESS` evidence is currently available.
+- [ ] Verify the evaluator's p95/max thresholds and fail-closed handling.
+- [ ] Review the staging sequence, safe reuse of existing Workflow resources, exact prior Worker capture and rollback/cleanup proof.
+- [ ] Keep legacy pre-activation Cron CPU as baseline only; do not claim it proves post-activation compliance or a Free-plan breach by itself.
+- [ ] Keep `RST-RUN-001` explicitly unresolved.
+
+### C. Public verification and account safety
+- [ ] Obtain exact rendered Moltbook evidence for relevant public actions, including each item's green Verified badge; API success/profile-only visibility is insufficient.
+- [ ] Resolve the observer acknowledgement bridge only under its separate explicit approval and £0-safe design.
+- [ ] Take a fresh read-only account-wide Cloudflare Free/D1/AI/request/storage reserve snapshot immediately before release.
+- [ ] Re-read production Worker version/bundle, bindings, Workflow inventory, Cron and traffic immediately before release.
+- [ ] Confirm no migration, D1/KV write, secret read/change, paid service, upgrade, overage or billing change.
+
+### D. Controlled deployment
+- [ ] Confirm exact reviewed SHA, owner-merged PR authorization, immutable artifact/provenance and controlled workflow eligibility.
+- [ ] Merge only the exact candidate whose required gates are green.
+- [ ] Run the controlled production release workflow; stop on any failed, missing or mismatched gate.
+- [ ] Independently read back deployed source/bundle hash, Worker version/deployment, intended bindings, Workflow resource, 100% traffic and unchanged Cron.
+
+### E. Natural post-release acceptance
+- [ ] Observe genuine natural :15/:45 heartbeats and Workflow instances only.
+- [ ] Require complete unsampled per-step CPU samples meeting the post-activation thresholds and healthy Cron launcher measurements.
+- [ ] Roll back to the exact prior Worker version if required evidence is missing, incomplete, failed or over limit.
+- [ ] Verify public actions individually through rendered pages and green Verified badges; keep uncertain items held and never resend blindly.
+- [ ] Update the GitHub completion register, work-resume handover and Notion Rusty Heartbeat Control Board with exact SHAs, run IDs, UTC timestamps and evidence.
+
+**Next action:** continue the full manual review of PR #971 and resolve the Workflow per-step CPU evidence and rendered public-verification holds. No merge or deployment while any blocker remains.
+
+---
+
 ## 2026-12-22T19:20:34.898Z — refreshed release gate status
 
 <badge>NOT READY TO MERGE</badge>
