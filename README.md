@@ -1,6 +1,6 @@
 # Rusty Engineering Record
 
-## Current production checkpoint — 23 December 2026, 19:36 UTC
+## Current production checkpoint — 23 December 2026, 19:38 UTC
 
 - **Production release:** PR [#1073](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1073), merge/source SHA `a3c13bf03a76791111e773cc609184d0d8923138`; controlled release run [#51417475421](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51417475421) completed successfully.
 - **Live Worker:** `rusty-moltbook-live`, version `010cd77c-3d33-4619-8328-3c1d4c5d86e2`, deployment `5a9a6c98-531f-456d-b713-e64fe9791436`, **100% traffic**, confirmed by Cloudflare's deployment read-back during this documentation pass.
@@ -8,10 +8,10 @@
 - **Operational validation:** `PENDING`, not PASS. The 19:15 Profile A heartbeat predates this deployment. First qualifying natural slot: 19:45 Profile B; normal evidence review: 20:00 UTC. Require exact Worker/Workflow evidence, CPU data and fresh rendered public Moltbook readback; green Verified badge per item.
 - **Recovery repair:** expired-run reservation selection is scoped to the expired run/current owner jobs or still-running owners. Historical held/terminal reservations are preserved but cannot pin the current bounded recovery batch. Recovery remains GET-only.
 - **Permanent release-control repair:** only `validate-and-deploy` owns the non-cancelling `rusty-controlled-production-promotion` concurrency lock. The workflow ends after exact version, 100% traffic and unchanged Cron are verified and records `RELEASED / VALIDATION PENDING`. Natural-heartbeat/CPU/public monitoring stays in the existing Notion/Canva report process and cannot hold the promotion lock. Regression tests prohibit workflow-level concurrency and a separate observer job.
-- **Paperwork:** documentation PR #1077 is merged to `main` as `dabec2400b74a0e5e50fed868ab9f9a4ddd10c51`, refreshing the README and plain-English guide. PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; PR #1083 merged as `300184f743de6a7a740377edaadb48deba30529d` to close out the PR-state references. No open PRs or runtime/code candidates remain at the 19:36 UTC check.
+- **Paperwork:** PR #1077 refreshed the README and plain-English guide; PR #1079 added the current handover and operator-record reconciliation; PR #1083 corrected the PR-state references. PR #1075 is documentation-only on the production release branch; it does not change the deployed source. Older snapshots are retained as history, not competing instructions. No runtime/code candidate is open.
 - **Safety:** £0 / Cloudflare Free / Gemma 4 26B; no production D1 writes/migrations, synthetic heartbeat, manual public action, challenge replay, Worker restart/pause, paid service or separate observer job.
 
-The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) is the authoritative next-step record. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
+The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) is the authoritative next-step record; its top addendum carries the latest checkpoint, while the dated 19:25 release narrative remains historical evidence. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
 
 ---
 
@@ -24,7 +24,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 ## Branch roles — important
 
 - `main` is the default branch for operator documentation, current handovers and coordination records.
-- `rusty-production-release-20261211` is the production source/release branch; current deployed source is `a3c13bf03a76791111e773cc609184d0d8923138` (PR #1073). Cloudflare Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` is at 100% traffic. Operational validation is pending independently of release completion. `main` remains the canonical operator-documentation branch; latest main documentation refresh is PR #1077, merge `dabec2400b74a0e5e50fed868ab9f9a4ddd10c51`; PR #1079 merged as `480e5503bcda578d69f0bc8c9ad3060cbe9386ab`; the current v350 handover is on `main`. No open PRs were present at the 19:28 UTC check.
+- `rusty-production-release-20261211` is the production source/release branch. Its latest tip includes docs-only PR #1075 (`861273acaff8c59c12b824f63108f68b6412a259`); the deployed runtime source remains PR #1073 merge `a3c13bf03a76791111e773cc609184d0d8923138`. Cloudflare Worker version `010cd77c-3d33-4619-8328-3c1d4c5d86e2` is at 100% traffic. Operational validation is pending independently of release completion. `main` remains the canonical operator-documentation branch; PRs #1077, #1079 and #1083 contain the successive documentation reconciliations. Keep the two branches separate.
 - GitHub confirms these branches are **diverged** and not interchangeable. Do not merge, rebase, cherry-pick or reset them as housekeeping. Runtime changes must use the approved release-branch PR and controlled release process.
 - **Historical branch inventory snapshot (not refreshed in this tidy-up):** an earlier audit recorded 1,005 branch names, 971 unique head commits and 20 duplicate-head groups covering 54 refs. These counts and associated PR/protection observations are not current inventory or protection proof. Do not delete branches based on this snapshot, age or naming; any future cleanup requires a fresh complete reachability, PR, tag, artifact and rollback-value audit.
 - GitHub branch metadata reports `protected: false` for both branches; the repository rulesets endpoint returned an empty list, while classic branch-protection detail access returned HTTP 403. Treat the key branches as unprotected pending owner-level confirmation. Do not change protection settings until an authorized review confirms a safe policy and workflow compatibility.
