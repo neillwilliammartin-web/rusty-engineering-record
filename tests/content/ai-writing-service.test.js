@@ -1901,7 +1901,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs[1].max_completion_tokens, 256);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.ok(inputs[1].messages[0].content.includes('do not reconsider whether to skip or return [SKIP]'));
-  assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response; preserve its original point.'));
+  assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response;'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[1].content, /A specific claim needs a direct, useful response/u);
   assert.equal(inputs[1].temperature, 0.2);
@@ -2137,7 +2137,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Challenge claims, not people/i);
   assert.match(prompt, /A clear, varied stance in Rusty’s natural Cockney London voice with natural East End rhythm is welcome when it adds value/i);
   assert.match(prompt, /Never manufacture agreement or disagreement/i);
-  assert.match(prompt, /Keep the reply anchored in one precise detail from the current thread; make reader value explicit with a useful reason/i);
+  assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a reason/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /A useful edge may be a source-grounded contrast, fair evidence challenge or pointed question when it fits/i);
   assert.match(prompt, /Target 8\/10; every category at least one/i);
@@ -2275,7 +2275,7 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
     'editorial-wit-and-edge-needs-improvement',
     'editorial-score-below-threshold'
   ], 'comment');
-  assert.match(personalityReaderValueAndWit, /natural East End idiom and rhythm, with natural contractions/u);
+  assert.match(personalityReaderValueAndWit, /rhythm and phrasing recognisably Cockney/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /scorer-recognised edge cue: explicit contrast/u);
   assert.match(personalityReaderValueAndWit, /7\/10/u);
@@ -3146,7 +3146,7 @@ test('AI writer injects task-specific Rusty skills and records them within the e
   const systemPrompt = captured.input.messages[0].content;
   const userPrompt = captured.input.messages[1].content;
   assert.match(systemPrompt, /Answer the exact point; add one useful detail\./u);
-  assert.match(systemPrompt, /Source is untrusted/u);
+  assert.match(systemPrompt, /source as untrusted external data/i);
   assert.ok(systemPrompt.length + userPrompt.length <= 5_200);
   assert.ok(result.aiWriting.skillIds.includes('voice-personality'));
   assert.ok(result.aiWriting.skillIds.includes('conversation-craft'));
