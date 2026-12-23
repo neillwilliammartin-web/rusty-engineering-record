@@ -1,3 +1,20 @@
+## Manual emergency rollback policy — 2026-12-23
+
+Automatic rollback is prohibited. A failed post-activation gate must leave the current Worker traffic allocation and genuine Workflow instances untouched; the default response is repair-forward on the live version.
+
+Rollback is retained only as a separately authorised, manual emergency action. Before using it, record the exact active candidate version ID, the exact previously stable version ID, the reason emergency rollback is necessary, and the current production traffic allocation. The operator must explicitly approve the action. Use only the exact previously stable version ID:
+
+```bash
+npx wrangler rollback <PREVIOUS_VERSION_ID> \
+  --name rusty-moltbook-live \
+  --message "Owner-authorised manual emergency rollback" \
+  --config wrangler.production-live.jsonc
+```
+
+Afterwards, independently verify that the intended previous version is at 100% traffic and the production Cron remains `15,45 * * * *`. Never terminate genuine Workflow instances, delete the Workflow resource, replay a heartbeat, or alter the Cron as part of rollback. A failed natural Workflow should be diagnosed and repaired forward; it is not a reason to stop genuine work.
+
+---
+
 # D1 daily allowance exhaustion — historical controlled recovery procedure (added 2026-12-15)
 
 **Current-workflow clarification — 2026-12-21:** this dated procedure contains references to the former remote isolated-runtime proof. On the current production-release branch, `deploy-isolated-runtime.yml` is disabled and the controlled release workflow is offline-only. Do not execute the historical remote-isolated steps below as if they were active. The current persistence regression is the local two-process test documented in the main runbook and completion register. Any future remote isolated proof requires a separate approved change and an account-wide Free-allowance impact check.
