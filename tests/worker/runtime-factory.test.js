@@ -242,6 +242,55 @@ test('resumable research refuses to run before a stable heartbeat budget scope i
     'the runtime must fail before any research request or durable work is attempted');
 });
 
+test('joined conversation reads use the protected thread-read pool, independent of optional research exhaustion', async () => {
+  const requests = [];
+  let observed;
+  const runtime = createTestRuntime(env(), {
+    workProfile: 'b',
+    budgetScopeId: 'thread-read-lane-test',
+    fetchImpl: async input => {
+      requests.push(String(input));
+      return new Response(JSON.stringify({ comments: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    },
+    researchCycle: async ({ sources }) => {
+      const optionalBefore = sources.getBudgetSnapshot();
+      const threadBefore = sources.getDiscussionThreadBudgetSnapshot();
+      const snapshot = await sources.getDiscussionThread('joined-thread', {
+        post: { id: 'joined-thread', title: 'A joined discussion' }
+      });
+      observed = {
+        snapshot,
+        optionalBefore,
+        optionalAfter: sources.getBudgetSnapshot(),
+        threadBefore,
+        threadAfter: sources.getDiscussionThreadBudgetSnapshot()
+      };
+      return { warnings: [] };
+    }
+  });
+
+  await runtime.ports.research.runCycle({
+    now: '2026-12-23T16:45:30.000Z',
+    workProfile: 'b',
+    workUnit: { kind: 'conversation', recordId: 'conversation:joined-thread' }
+  });
+
+  assert.equal(observed.snapshot.available, true);
+  assert.deepEqual(observed.snapshot.comments, []);
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].includes('/posts/joined-thread/comments'));
+  assert.equal(observed.optionalBefore.remaining, 1);
+  assert.equal(observed.optionalAfter.used, observed.optionalBefore.used,
+    'a joined conversation must not spend the optional research allowance');
+  assert.equal(observed.threadBefore.remaining, 3);
+  assert.equal(observed.threadAfter.used, 1);
+  assert.equal(observed.threadAfter.remaining, 2,
+    'the joined conversation must spend exactly one reserved thread-read request');
+});
+
 test('runtime connects D1, all authored post ideas, live Moltbook readers and a separate private research budget without making a request at construction', async () => {
   let requests = 0;
   const runtime = createTestRuntime(env(), {
