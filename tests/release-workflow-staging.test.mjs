@@ -88,7 +88,7 @@ test('both staged Worker versions retain existing secret bindings without exposi
 });
 
 test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workflow resource', () => {
-  const capturePrevious = stepIndex('Capture the current production Worker version for manual emergency recovery');
+  const capturePrevious = stepIndex('Capture the current 100 percent Worker version as a manual emergency reference');
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
