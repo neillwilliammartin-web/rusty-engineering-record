@@ -695,7 +695,7 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
   assert.equal(first.envelope.stepCount, 1);
   assert.deepEqual(first.envelope.workUnit, {
     kind: 'discussion-source',
-    recordId: 'scan-' + Date.parse(now) + ':posts:hot'
+    recordId: 'scan-' + Date.parse(now) + '-b:posts:hot'
   });
   assert.equal(first.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 1);
 
@@ -730,8 +730,8 @@ test('durable Workflow loop replays one source checkpoint without repeating its 
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-discovery'].used, 7);
   assert.equal(resumed.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 1);
   assert.deepEqual(resumed.envelope.completedWorkUnitKeys, [
-    ...sourcePlan.map(source => 'discussion-source:scan-' + Date.parse(now) + ':' + source.sourceId),
-    'discussion-discovery:discussion-discovery:scan-' + Date.parse(now),
+    ...sourcePlan.map(source => 'discussion-source:scan-' + Date.parse(now) + '-b:' + source.sourceId),
+    'discussion-discovery:discussion-discovery:scan-' + Date.parse(now) + '-b',
     'discussion-candidate:' + candidate.id
   ]);
   assert.equal(sourceRuns, 7);
