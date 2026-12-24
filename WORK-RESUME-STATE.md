@@ -1,3 +1,13 @@
+## 2026-12-24T02:51:37.340Z — 138 archive refs fully indexed; seven more exact heads reconciled
+
+- Archive-prefix scan returned 138 refs, all indexed. 136 exact source/recorded-PR-head matches and two orphaned documentation snapshots.
+- Added five exact-SHA candidate snapshots, one duplicate alias for the first-pass-seven-source current head, and the closed-unmerged PR #1227 documentation head. All seven comparisons are identical; the alias adds no new commit history.
+- Candidate inventory: 97 branches compared; 84 contain candidate-only commits and 13 are production ancestors covered by seven archives. Seventy-six unique-candidate histories have detailed records; eight remain for individual review.
+- PR #1227 closed unmerged; exact head preserved. No original refs deleted or rewritten; no production/runtime or live Moltbook activity changed.
+- Next: review the remaining eight unique candidate histories, then assess whether any archived merged/stale source refs can be removed once a supported auditable delete-ref action exists. Preserve #895 and #880.
+
+---
+
 ## 2026-12-24T02:48:37.507Z — 97 candidate refs compared; 19 more unique histories documented
 
 - Compared all 97 `candidate/` refs with current production: 84 have candidate-only commits and 13 are production ancestors covered by seven exact-SHA archive snapshots.
