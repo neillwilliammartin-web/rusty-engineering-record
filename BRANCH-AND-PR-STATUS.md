@@ -1,3 +1,192 @@
+# Branch and PR status — fresh recycle-bin audit (2026-12-24T06:00:00Z)
+
+- Exact PR branch head before this checkpoint: `29e9d21d8143f0ed85b183f5c72be3c0204e163c` (PR #1295; open, draft, unmerged).
+- Live refs: 3,226 total; 1,732 `archive/recycle-bin/` refs; 1,494 non-archive refs.
+- All 1,732 live archive ref names are represented in `RECYCLE-BIN.md`; no missing or extra archive ref names.
+- Exact-SHA archive coverage of non-archive branch heads is 1,492/1,494. The only uncovered heads are `main` and this active PR #1295 branch. No other source branch currently needs an archive snapshot.
+- PR #1293 remains closed unmerged; its original branch remains intact and its exact head is preserved by the separately recorded archive ref.
+- PR #1295 remains documentation-only. Its observed head has zero check runs and zero commit statuses; this is not a CI pass. Keep draft/unmerged pending review and any repository-required checks.
+- No original source branch was deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — current archive-only position (2026-12-24T05:59:36.695Z)
+
+- Live GitHub refs: **3,226** total; **1,732** recycle-bin refs; **1,494** non-archive refs.
+- Exact-SHA archive coverage: **1,492/1,494** non-archive heads. The only uncovered heads are `main` and this active PR #1295 branch; both remain intentionally unsnapshotted.
+- `RECYCLE-BIN.md` represents all **1,732/1,732** live archive refs. All **1,731** table mappings match their live archive SHAs; the separately itemized PR #1293 head archive also matches its exact SHA. Zero missing refs or SHA mismatches.
+- PR #1293 is closed unmerged; original branch retained; exact head `57e5bca9167450ade12ab22e5abd7a085c5a0313` preserved at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`.
+- PR #1295 is open/draft/unmerged. Head observed at this checkpoint: `9e48f3cccb3ca500aa5462770bd94624b6ac6d43`; 73 commits ahead of `main`, 0 behind. Three documentation files changed, no deletions. Zero check runs and zero commit statuses; this is not a CI pass.
+- Preserved 172 individual mappings plus one shared-head mapping, 14 additional distinct exact mappings recovered from #1293, and unique historical status/resume excerpts. One of the 172 original source heads advanced; the old SHA remains archived and the newer #1293 head is separately preserved.
+- No source branch deletion, movement or rewrite; no production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity.
+
+---
+
+# Branch and PR status — current archive-only position (2026-12-24T05:58:58.447Z)
+
+- Live branch refs: **3,226** total; **1,732** `archive/recycle-bin/` refs and **1,494** non-archive refs, read directly from GitHub.
+- Exact-SHA coverage: **1,492/1,494** non-archive branch heads have an archive ref at the identical commit SHA. The only uncovered heads are `main` and the active PR #1295 branch `archive-register/index-all-1091-refs-20261224`. Do not snapshot either as routine cleanup.
+- Register coverage: all **1,732/1,732** live archive ref names are represented in `RECYCLE-BIN.md`. All **1,731** table mappings match their live archive-ref SHAs; the remaining PR #1293 head is itemized separately and independently exact-SHA verified. Zero SHA mismatches, missing refs or extra refs.
+- PR #1293 is **closed unmerged**. Its original branch remains intact; its head `57e5bca9167450ade12ab22e5abd7a085c5a0313` is preserved at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`.
+- PR #1295 is the active consolidated documentation PR: open, draft, unmerged; latest head before this checkpoint `2ccb2b32f63696cc76153bf741015cc6af58e2f3`. Its three documentation files contain no deletions. Latest observed check-runs/status: zero; not a CI pass.
+- Consolidation retained 172 individually attributed mappings plus one shared-head mapping covering three branches, 14 further distinct exact archive mappings recovered from #1293, and all unique historical status/resume excerpts. One of the original 172 source branches had advanced; its earlier SHA remains archived and the newer #1293 head is separately preserved.
+- No original source branch was deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — verified archive-only reconciliation (2026-12-24T04:43:34.239Z)
+
+- Live `archive/recycle-bin/` refs: **1731**.
+- Non-archive branch refs: **1493**; three intentionally excluded refs are `main` and the heads of open documentation PRs #1293 and #1295.
+- In-scope original branch heads checked: **1490**; exact-SHA archive coverage: **1490**; uncovered: **0**.
+- `RECYCLE-BIN.md` exact comparison: **1731/1731** live archive refs represented; **0** missing, **0** SHA mismatches, **0** extra register refs.
+- All archive refs remain reversible exact-SHA pins. Original source refs remain present and unchanged; no deletion, movement or rewrite.
+- PR #1295 remains draft. Its current head has 0 check runs and 0 commit statuses; this is not a CI pass. Review remains required.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron or live Moltbook actions were performed.
+
+---
+
+# Branch and PR status — latest archive reconciliation (2026-12-24T04:42:31.554Z)
+
+- Live archive refs: 1731; prior distinct register entries: 1717; additional refs indexed: 14; total represented: 1731.
+- Non-archive branches: 1494; exact-SHA archive coverage: 1491; remaining without archive: 3.
+- Remaining branches are held for separate review: main, open documentation work, and a small set of exact-head verification/workflow control branches.
+- Original refs remain intact; no deletion, movement or rewrite. No production/runtime or live Moltbook changes.
+- PR #1295 remains draft; diff review and repository-required checks still needed.
+
+---
+
+# Branch and PR status — latest archive reconciliation (2026-12-24T04:42:06.497Z)
+
+- Live archive refs: 1717; prior indexed refs: 1702; newly indexed: 15; total represented: 1717.
+- Non-archive source branches: 1494; exact-SHA coverage: 1477; retained without archive snapshot: 17.
+- Remaining unarchived refs are the active archive-register PR branch, the other open documentation PR branch, main, and sync/verification/workflow-control branches held for separate review.
+- Original refs remain intact; no deletion, movement or rewrite. No production/runtime or live Moltbook changes.
+- PR #1295 remains draft; review diffs and confirm required checks before merge.
+
+---
+
+# Branch and PR status — live archive reconciliation (2026-12-24T04:41:40.715Z)
+
+- Live archive refs: 1702; previously indexed distinct refs: 1689; newly indexed: 13; total represented: 1702.
+- Non-archive branches: 1494; exact-SHA archive coverage: 1462; retained without snapshot: 32.
+- Remaining unarchived source refs are held for separate review, chiefly main, open documentation work and operational release/safety/workflow controls.
+- Original refs remain intact; no deletion, movement or rewrite. No production/runtime or live Moltbook changes.
+- PR #1295 remains draft; review all diffs and required checks before merge.
+
+---
+
+# Branch and PR status — latest live archive reconciliation (2026-12-24T04:41:13.826Z)
+
+- Live archive refs: 1689; prior distinct register entries: 1678; additional refs indexed: 11; total indexed: 1689.
+- Non-archive source branches: 1494; exact-SHA archive coverage: 1449; remaining uncovered: 45.
+- Uncovered refs are held for separate review where they are production/release controls, safety controls, workflow/verification branches, open PR work or main.
+- Original source refs remain intact; no deletion, movement or rewrite. No production/runtime or live Moltbook changes.
+- PR #1295 remains draft; review diffs and confirm required checks before merge.
+
+---
+
+# Branch and PR status — live archive reconciliation (2026-12-24T04:40:48.076Z)
+
+- Live archive refs: 1678; prior distinct index entries: 1665; late refs added: 13; total indexed: 1678.
+- Non-archive source branches: 1494; exact-SHA archive coverage: 1438; uncovered: 56.
+- Remaining uncovered refs are retained for separate review, including main, the active archive-register PR branch, a second open documentation PR branch, release/production gates, safety controls, and workflow/sync/verification branches.
+- No original branch deleted, moved or rewritten. No production/runtime or live Moltbook changes.
+- PR #1295 remains draft; review all three file diffs and confirm repository-required checks before merge.
+
+---
+
+# Branch and PR status — source archive coverage (2026-12-24T04:40:22.488Z)
+
+- Live archive refs: 1665; distinct refs previously indexed: 1288; additional refs indexed: 377; total indexed: 1665.
+- Non-archive source branches: 1494; branches with an exact-SHA archive snapshot: 1425; branches without an exact-SHA snapshot: 69.
+- This batch adds exact-SHA archive snapshots only for the low-risk unprefixed historical `rusty-*` branches selected after excluding release/production, backup/D1, automation, manual-gate, workflow, current/live, safety and other operationally sensitive names.
+- All original source refs remain present and unchanged. No deletion, movement or rewrite.
+- PR #1295 remains draft and documentation-only; do not merge until the complete diff and repository-required checks are reviewed.
+- No production, Worker, Cloudflare, D1, secrets, model, quota or live Moltbook changes.
+
+---
+
+# Branch and PR status — latest archive reconciliation (2026-12-24T04:33:48.695Z)
+
+- Live archive refs read: 1288; previously indexed distinct refs: 1283; additional late-arriving refs indexed: 5; total represented: 1288.
+- Each additional archive ref matches one or more currently existing source refs by exact SHA.
+- Original branches remain intact; no deletion, movement or rewrite.
+- PR #1295 remains draft; review and required checks remain before merge. The live inventory is changing, so repeat the exact comparison immediately before any merge.
+- No production/runtime or live Moltbook changes.
+
+---
+
+# Branch and PR status — live archive reconciliation (2026-12-24T04:30:07.525Z)
+
+- Live `archive/recycle-bin/` refs read directly from GitHub: 1203.
+- Distinct archive refs previously indexed: 1152; additional exact-SHA refs now indexed: 51; total distinct refs represented: 1203.
+- Every additional archive ref matched one or more still-existing non-archive source branches by identical commit SHA; all matching source refs are recorded in the register.
+- All previously indexed archive entries passed exact archive-ref SHA comparison. Additional entries were independently matched against live source refs by SHA.
+- PR #1295 remains draft and documentation-only. Do not merge until a fresh inventory check, all three file diffs, and required checks are reviewed.
+- No production, Worker, Cloudflare, D1, secret, model, quota or live Moltbook changes.
+
+---
+
+# Branch and PR status — latest archive reconciliation (2026-12-24T04:26:26.708Z)
+
+- Live archive refs read: 1152; 18 additional late-arriving refs indexed in PR #1295.
+- Previously indexed SHAs: no mismatches.
+- PR #1295 remains draft and documentation-only. Final merge gate is a stable live-ref reconciliation plus review of all three file diffs and required checks.
+- Original branches remain untouched; no deletion, movement, rewrite, production or live Moltbook activity.
+- Source/PR attribution remains provisional where archive names normalised slashes or independent evidence is absent.
+
+---
+
+# Branch and PR status — archive register snapshot (2026-12-24T04:25:34.690Z)
+
+- Live archive refs read: 1134; 11 late-arriving refs added to PR #1295 in this pass.
+- Previously indexed refs: 1123; no SHA mismatches found.
+- PR #1295 remains a draft documentation-only change; do not merge until a final pre-merge reconciliation is clean.
+- Original source branches remain untouched. No deletion, movement, rewrite, production or live Moltbook activity.
+- Source and PR associations are provisional where archive naming normalised slashes or independent evidence is absent.
+
+---
+
+# Branch and PR status — archive register snapshot (2026-12-24T04:24:57.170Z)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`.
+- Live archive refs read: 1123; all were represented by exact target SHAs at this reconciliation point. 8 late-arriving refs were added.
+- No mismatching SHA was found among previously indexed refs.
+- Archive-only scope: original refs remain; no deletion, movement, rewrite, production or live Moltbook activity.
+- Source/PR associations remain provisional where archive naming normalised slashes or independent evidence is absent.
+
+---
+
+# Branch and PR status — live archive index (2026-12-24T04:24:29.071Z)
+
+- Live archive refs: 1115; all 1115 unique archive refs and exact SHAs are indexed. 8 late-arriving refs added in this pass.
+- Archive-only scope: no original branch deleted, moved or rewritten; no production or live Moltbook activity changed.
+- Source and PR mappings remain provisional where slash normalisation or independent evidence is unavailable.
+
+---
+
+# Branch and PR status — complete archive-ref index (2026-12-24T04:24:01.035Z)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`.
+- Live archive refs: 1107; register now includes all 1107 unique archive names and exact target commit SHAs. 12 refs appearing during the previous reconciliation were added in this pass.
+- Source inventory at last read: 380 fix, 357 docs and 97 candidate branches. All 380 current fix heads have exact-SHA archive coverage.
+- Source names and PR associations are marked provisional where the archive naming scheme normalised slashes or no independent PR mapping was captured.
+- Archive-only scope: no original refs deleted, moved or rewritten; no production/runtime or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — complete archive-ref index (2026-12-24T04:23:28.162Z)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`; base main SHA: `c9a58f21897c29d5aaea4a85d02935b972994c46`.
+- Live `archive/recycle-bin/` refs: 1095. The register now indexes all 1095 names with their exact target commit SHAs; 388 previously unindexed archive refs were added in this pass.
+- Live source inventories: 380 `fix/*`, 357 `docs/*`, and 97 `candidate/*` refs.
+- All 380 current `fix/*` branch heads have exact-SHA archive coverage. Candidate inventory is retained from the earlier reconciliation; no original source refs were deleted or moved.
+- The new generic rows identify archive refs and exact target SHAs. Source branch names are encoded in the archive ref; slash-normalised names and PR relationships are not asserted as fully reconciled where evidence is absent.
+- Archive-only scope: no original branch deletion, movement, rewrite, production release, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — latest-main archive reconciliation (2026-12-24T04:04:07.904Z)
 
 - Base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
@@ -1911,3 +2100,75 @@ No new archive refs were required. All four branch refs are already represented 
 - Decision: retain both refs; verification-regression evidence remains unique.
 
 All six shared-head archives already exist; no new archive refs were required. The held-post-intent pair is the only group in this batch marked as a source-level cleanup shortlist, still subject to tag/workflow/protection checks. No source refs deleted, moved or rewritten; no production/runtime or live Moltbook changes.
+
+
+## Recycle-bin archive checkpoint — 2026-12-24
+
+Fresh live GitHub readback: **1732** recycle-bin archive refs; **1494** non-recycle-bin branch refs; **1492** have exact-SHA archives. The **2** refs intentionally retained without snapshots are `archive-register/index-all-1091-refs-20261224` and `main`. The register now represents **1732/1732** archive refs. Original refs remain untouched. No branch deletion, ref movement, force update, production deployment, Worker, D1, Cloudflare, secret, Cron or live Moltbook action was performed.
+
+
+## Archive documentation consolidation — 2026-12-24
+
+- PR #1293's unique source-to-archive attribution has been carried into the current archive-register PR #1295: 172 individual branch mappings plus one shared-head row covering three branches. Fifteen other rows were already represented and were not duplicated.
+- The 172 individual source heads and all three refs in the shared-head row were read back at the exact recorded SHA. Their archive refs also resolve to those exact SHAs.
+- PR #1293 head `57e5bca9167450ade12ab22e5abd7a085c5a0313` is preserved at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`; its original branch remains intact.
+- PR #1295 remains the single consolidated documentation candidate, open and draft. Its latest head has no check runs or commit statuses; this is not a CI pass and it has not been merged.
+- Live inventory at this readback: 1,732 archive refs; 1,494 non-archive refs; 1,492 exact-SHA covered. The two refs without snapshots remain `main` and the active PR #1295 branch. All 1,732 live archive refs are represented in the register.
+- Archive-only scope remains in force: no original source ref deletion, movement or rewrite; no production/runtime or live Moltbook actions.
+
+
+# Branch and PR status — PR #1293 mapping reconciliation (2026-12-24)
+
+- PR #1293's explicit source-branch-to-archive attribution has been carried into PR #1295's canonical register: 172 individual mapping rows plus one shared-head row covering three source branches.
+- The 172 individual mappings were reconciled against live Git refs: 171 source heads still match their recorded archive SHA; one source branch has advanced. Its historical SHA remains pinned, and its newer PR #1293 head is separately archived.
+- The shared-head row's three source refs and its archive ref were independently read back at the same exact SHA.
+- Live inventory at this checkpoint: 3,226 branch refs total; 1,732 recycle-bin refs; 1,494 non-archive refs. Register lists 1,732 unique archive refs, all 1,732 present live.
+- PR #1295 remains draft/open; mergeability is reported true, but the latest head has zero check runs and zero commit statuses. This is not a CI pass. PR #1293 remains open; neither PR has been merged or closed.
+- Original branch refs remain in place. No branch deletion, movement, force update, production/runtime, Worker, D1, Cloudflare, secrets, Cron, model, quota or live Moltbook activity occurred.
+
+
+## Historical checkpoint excerpts retained from closed PR #1293 — superseded
+
+The following records are preserved as historical evidence only. Their archive counts describe earlier points in the 2026-12-24 reconciliation and are superseded by the latest inventory. Any statement that PR #1293 was active, or any instruction to merge it, is obsolete; PR #1293 is now closed unmerged and its historical head is separately archived.
+
+# Branch and PR status — archive-only scope; 880 live archive refs (2026-12-24T04:13:19.091Z)
+- Live archive enumeration: 880 refs. Previous register snapshot: 877 unique names. This pass adds three remaining `fix/*` refs.
+- All three new entries match their current source branch heads at exact SHA.
+- No original source refs deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 remains the sole active documentation-only reconciliation PR, based on current main. GitHub reports it mergeable; checks must complete before merge.
+# Branch and PR status — archive-only scope; 860 live archive refs (2026-12-24T04:12:13.038Z)
+- Live archive enumeration: 860 refs. Previous register snapshot: 857 unique names. This pass adds three remaining `fix/*` archive refs.
+- All three additions match their current source branch heads at exact SHA.
+- No original source refs deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 remains the single active documentation-only reconciliation PR, based on current main. GitHub reports mergeable; checks must complete successfully before merge.
+# Branch and PR status — archive-only scope; 833 live archive refs (2026-12-24T04:11:20.024Z)
+- Live archive enumeration: 833 refs. Previous register snapshot: 831 unique names. This pass adds the final two currently unindexed `fix/*` refs.
+- Both new entries match their current source branch heads at exact SHA.
+- No original source refs deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 is the active documentation-only register reconciliation; base is current main and GitHub currently reports it mergeable. Required checks must still pass before merge.
+# Branch and PR status — archive-only scope; 821 live archive refs (2026-12-24T04:10:32.349Z)
+- Live archive enumeration: 821 refs. The preceding register snapshot contained 815 unique archive names; this pass adds six more `fix/*` archive refs.
+- All six new entries match their current source branch heads at the exact same SHA.
+- All original source branches remain intact. No source refs deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 remains the active documentation-only reconciliation PR; do not force merge or alter production resources.
+# Branch and PR status — live archive reconciliation (2026-12-24T04:08:45.574Z)
+- Live archive refs observed: 791; current PR register before this pass: 771; newly indexed: 20; existing recorded SHA mismatches: 0.
+- All newly indexed entries are `fix/*` branches with archive refs independently read back at the exact current source head SHA. Original source branches remain present and untouched.
+- PR #1293 remains documentation-only and has been reconciled onto current main. No force-push or forced merge.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner direction remains archive-only; no branch deletion is part of this work.
+# Branch and PR status — live archive reconciliation (2026-12-24T04:07:43.658Z)
+- Live archive refs observed: 771; canonical main register before this pass: 707; newly indexed: 64; existing recorded SHA mismatches: 0.
+- All newly indexed archive refs were independently read back at their exact 40-character SHAs. Where a current `fix/*` or `docs/*` source branch exists, its head was checked; historical source-head advances are distinguished from exact current-head matches.
+- PR #1293 is the existing documentation-only reconciliation. Its branch is being brought up to current main using a two-parent merge commit; no force-push or forced merge.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner direction remains archive-only; no branch deletion is part of this work.
+
+
+# Branch and PR status — PR #1293 history reconciled into #1295 (2026-12-24)
+
+- PR #1293 is closed unmerged. Its exact head `57e5bca9167450ade12ab22e5abd7a085c5a0313` remains preserved at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`; the original branch was not deleted or rewritten.
+- PR #1295 now carries the 14 distinct exact source-to-archive mappings found missing from its earlier register, plus the superseded historical status/resume notes from #1293. Duplicate alternate wording for one identical mapping was not duplicated.
+- Live December recycle-bin refs: 1,732. All 1,732 ref names are represented in this register. 1,731 standard table mappings were checked against live ref SHAs with zero mismatches; the remaining PR #1293 head is itemized separately and its archive ref was independently read back at the exact SHA above.
+- PR #1295 remains open and draft, unmerged; current head: `d04fa4b52a8623a644c7f6f286907c647cfb9ebe`. Three documentation files changed, +1,779 / -0. Its current head has zero check runs and zero commit statuses; this is not a CI pass.
+- No original source refs were deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
