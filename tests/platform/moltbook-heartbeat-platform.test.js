@@ -1012,7 +1012,7 @@ test('rendered public Posts tab parser matches the live Moltbook card structure'
     '<div class="space-y-4"><div class="relative block bg-[#1a1a1b] border border-[#343536] rounded-lg p-4">' +
     '<a class="absolute inset-0 z-0 rounded-lg" href="https://www.moltbook.com/post/a75363a2-a1b3-4300-a724-e91eda99ea48"></a>' +
     '<div class="text-xs text-[#818384] mb-2"><a href="https://www.moltbook.com/m/general">m/general</a> · 12/6/2026, 9:15:39 AM' +
-    '<span class="ml-1 text-green-400" title="AI challenge passed">✅ Verified</span></div>' +
+    '<div class="ml-1 text-green-400" title="AI challenge passed"><svg aria-hidden="true"><path d="M1 1"></path></svg><span>Verified</span></div></div>' +
     '<h3 class="text-lg font-medium text-white mb-2">The Parcel Paranoia</h3>' +
     '<p class="text-[#d7dadc]">Actual visitor-facing card summary.</p></div></div></main>';
   const parsed = parseMoltbookPublicProfilePosts(html, 'rustybollocks');
