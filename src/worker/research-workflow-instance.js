@@ -771,6 +771,12 @@ async function runResearchWorkflowWork({
     publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
   }
 
+  if (workflowEnvelope.workUnit === null && workflowEnvelope.phase !== 'complete') {
+    workflowEnvelope = createHeartbeatWorkflowEnvelope({
+      ...workflowEnvelope,
+      phase: 'complete'
+    });
+  }
   const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
     publicActionOutcome?.pendingHeartbeatCompletion ?? null;
 
