@@ -1701,8 +1701,8 @@ test('safe-work-pending public action work does not starve independent research'
     publicActionPreparationStep: async ({ envelope }) => {
       assert.ok(researchCalls.count > 0,
         'durable research selection must run before public-action selection');
-      return ({
-      status: 'safe-work-pending',
+      return {
+        status: 'safe-work-pending',
       envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'research-discovery',
         workUnit: null,
@@ -1710,8 +1710,8 @@ test('safe-work-pending public action work does not starve independent research'
       }),
       heartbeatState: null,
       pendingHeartbeatCompletion: null,
-      publicWrites: 0
-    });
+        publicWrites: 0
+      };
     }
   });
 
@@ -1732,8 +1732,8 @@ test('a public-action readback lease outage does not starve independent research
     publicActionPreparationStep: async ({ envelope }) => {
       assert.ok(researchCalls.count > 0,
         'durable research selection must run before readback recovery and public-action selection');
-      return ({
-      status: 'readback-recovery-pending',
+      return {
+        status: 'readback-recovery-pending',
       actionId: 'held-thread-action',
       job: { id: 'held-thread-action', kind: 'thread-participation', state: 'deferred' },
       readbackOnlyRecovery: true,
@@ -1745,8 +1745,8 @@ test('a public-action readback lease outage does not starve independent research
       }),
       heartbeatState: null,
       pendingHeartbeatCompletion: null,
-      publicWrites: 0
-    });
+        publicWrites: 0
+      };
     },
     publicActionReadbackStep: async ({ envelope }) => ({
       status: 'readback-recovery-lease-unavailable',
