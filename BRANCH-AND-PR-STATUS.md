@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only scope; 642 refs indexed (2026-12-24T03:57:30.763Z)
+
+- Live readback: 642 archive/recycle-bin refs; 38 previously unindexed refs are added in this reconciliation, bringing the register to 642 names.
+- All 97 candidate branches remain exact-SHA archived; original candidate refs remain untouched.
+- Historical documentation branch snapshots and PR-head refs are recorded by exact stored SHA. Current source-head matches are distinguished from older snapshots where branches advanced.
+- PR #1285 remains closed unmerged; PR #1288 head snapshot is separately retained and is not merged by this cleanup.
+- Archive-only direction: no original source-ref deletion, movement or rewriting. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 604 refs reconciled (2026-12-24T03:55:40.931Z)
 
 - Owner direction: recycling-bin cleanup means reversible archive refs only. Deletion is not a goal; do not delete, move or rewrite original source branches.
