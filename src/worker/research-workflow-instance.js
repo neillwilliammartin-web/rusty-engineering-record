@@ -1609,27 +1609,98 @@ async function runWorkflowHeartbeatReportStep({
   return Object.freeze({ ...persisted, envelope: next, stepName });
 }
 
-export async function runResearchWorkflowInstance(input = {}) {
-  const result = await runResearchWorkflowWork(input);
-  const finalization = await runWorkflowHeartbeatReportStep({
-    step: input.step,
-    envelope: result.envelope,
-    env: input.env,
-    runtimeFactory: input.runtimeFactory ?? createRustyWorkerRuntime,
-    result,
-    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
-    heartbeatState: result.heartbeatState ?? null,
-    researchPhaseCheckpointed: result.researchPhaseCheckpointed === true
-  });
-  if (finalization.heartbeatCompletionStatus === 'failed') {
-    throw new Error('heartbeat-completion-not-confirmed');
+async function persistFailedWorkflowHeartbeatReport(input, error) {
+  try {
+    const payload = validateWorkflowPayload(input?.event);
+    const runtimeFactory = input?.runtimeFactory ?? createRustyWorkerRuntime;
+    if (typeof runtimeFactory !== 'function') return false;
+    const runtime = runtimeFactory(input?.env, {
+      workProfile: payload.workProfile,
+      budgetScopeId: payload.scopeId
+    });
+    const repository = runtime?.repository;
+    if (typeof repository?.getHeartbeatState !== 'function') return false;
+    const state = await repository.getHeartbeatState();
+    const activeRun = state?.activeRun;
+    const nowValue = runtime?.ports?.clock?.now?.() ?? new Date().toISOString();
+    const nowMs = Date.parse(nowValue);
+    const leaseExpiresAt = Date.parse(activeRun?.leaseExpiresAt ?? '');
+    if (activeRun?.runId !== payload.heartbeatId ||
+        !Number.isFinite(nowMs) || !Number.isFinite(leaseExpiresAt) || leaseExpiresAt <= nowMs) {
+      return false;
+    }
+    const errorCode = safeErrorSourceCodeFromError(error);
+    const errorFrame = safeErrorSourceFrameFromError(error);
+    const event = {
+      id: payload.heartbeatId + ':workflow-failure-reported',
+      heartbeatId: payload.heartbeatId,
+      at: payload.scheduledAt,
+      type: 'heartbeat-workflow-failed',
+      description: 'The Workflow failed before its normal report step. A redacted failure report was saved while its exact lease remained active.',
+      details: {
+        workerRunId: payload.heartbeatId,
+        wakeSlot: payload.scheduledAt,
+        workflowFailure: true,
+        workProfile: payload.workProfile,
+        errorCode,
+        errorFrame
+      }
+    };
+    await saveHeartbeatProgress(repository, {
+      heartbeatId: payload.heartbeatId,
+      startedAt: activeRun.startedAt ?? payload.scheduledAt,
+      at: payload.scheduledAt,
+      reportAt: new Date(nowMs).toISOString(),
+      status: 'failed',
+      scheduledSlot: payload.scheduledAt,
+      event,
+      pendingWork: [
+        'The Workflow stopped before finalization; remaining work stays in its durable queues and action markers.',
+        'Activity counts that would have been captured by the normal report are NOT AVAILABLE.'
+      ],
+      problems: [
+        'Workflow failed before finalization (' + errorCode + '). Raw exception text was not stored.'
+      ],
+      evidence: {
+        workflowFailure: true,
+        workProfile: payload.workProfile,
+        errorCode,
+        errorFrame
+      }
+    });
+    return true;
+  } catch {
+    // Failure reporting is best-effort only. Never mask the original Workflow error.
+    return false;
   }
-  return Object.freeze({
-    ...result,
-    heartbeatReportStatus: finalization.reportStatus,
-    heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
-    heartbeatReport: finalization.heartbeatReport,
-    envelope: finalization.envelope,
-    executedSteps: result.executedSteps + 1
-  });
+}
+
+export async function runResearchWorkflowInstance(input = {}) {
+  try {
+    const result = await runResearchWorkflowWork(input);
+    const finalization = await runWorkflowHeartbeatReportStep({
+      step: input.step,
+      envelope: result.envelope,
+      env: input.env,
+      runtimeFactory: input.runtimeFactory ?? createRustyWorkerRuntime,
+      result,
+      pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+      heartbeatState: result.heartbeatState ?? null,
+      researchPhaseCheckpointed: result.researchPhaseCheckpointed === true
+    });
+    if (finalization.heartbeatCompletionStatus === 'failed') {
+      throw new Error('heartbeat-completion-not-confirmed');
+    }
+    return Object.freeze({
+      ...result,
+      heartbeatReportStatus: finalization.reportStatus,
+      heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
+      heartbeatReport: finalization.heartbeatReport,
+      envelope: finalization.envelope,
+      executedSteps: result.executedSteps + 1
+    });
+  } catch (error) {
+    await persistFailedWorkflowHeartbeatReport(input, error);
+    throw error;
+  }
 }
