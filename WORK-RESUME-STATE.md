@@ -2660,3 +2660,14 @@ Check PR mergeability and CI. Merge only if GitHub reports it clean; then perfor
 - Next: open/review the documentation-only PR for exact content and mergeability; keep archive-only scope. Do not delete original refs.
 
 **event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
+
+
+## 2026-12-24T09:11:23Z — final PR #1310/#1311 branch heads archived
+
+- PR #1310 closed unmerged; PR #1311 merged at 09:10:14Z. Both original branches point to final commit `960d32668e4966fe425b27d30bb51821fe189ed7`.
+- Created and independently verified two archive refs for the two original branch names. The previous #1310 head `fad357f08f016f0618504278bd63c64d507c8d5d` is the parent of the final commit and remains reachable.
+- Total incremental catch-up since prior baseline: 19 archive refs (14 closed PR heads + 3 advanced current-head snapshots + 2 #1310/#1311 branch-identity snapshots); all exact-SHA readbacks passed.
+- Open-PR listing returned none at this checkpoint. No original source branch was deleted or changed.
+- Recycle-bin register and branch-status record updated on `docs/archive-closed-prs-1296-1309-20261224`. Production deployment was not changed by this documentation work; PR #1311 release acceptance is separate.
+
+**event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
