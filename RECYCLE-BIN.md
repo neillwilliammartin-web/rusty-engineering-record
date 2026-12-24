@@ -2268,3 +2268,26 @@ The live refs readback returned **1689** archive refs. The following **11** addi
 | `archive/recycle-bin/2026-12/branch-sync-isolated-secret-health-main-20261217-b4d3f90d` | `sync-isolated-secret-health-main-20261217` | `b4d3f90d612b14ebfd13d4f517f67b9311514d71` | Exact live SHA match; source refs retained |
 
 No original source ref was deleted, moved or rewritten.
+
+
+## Latest archive refs reconciled — 2026-12-24T04:41:40.715Z
+
+The live Git refs readback returned **1702** archive refs. The following **13** refs were not yet indexed; each matches one or more currently existing source refs by exact commit SHA.
+
+| Archive ref | Original source branch ref(s) | Exact commit SHA | Verification |
+|---|---|---|---|
+| `archive/recycle-bin/2026-12/branch-sync-global-manual-only-rollback-guard-20261223-13e32ea0` | `sync/global-manual-only-rollback-guard-20261223` | `13e32ea07555d0afaabc6fd537e5831c77c30156` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-isolated-runtime-diagnostics-main-b629a5c7` | `sync/isolated-runtime-diagnostics-main` | `b629a5c7ca2c75963e202bc83f3d3b6395110dbe` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-live-release-rollback-safety-20261223-189503e0` | `sync/live-release-rollback-safety-20261223` | `189503e0a9f99e48eebda31e3811a8b24db97e21` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-manual-only-rollback-policy-20261223-87f9c82f` | `sync/manual-only-rollback-policy-20261223` | `87f9c82ff20a2ec87600676bf5519532315d1698` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-production-release-workflows-main-v2-20261216-07943a98` | `sync/production-release-workflows-main-v2-20261216` | `07943a98a2525b6906b816736c4a53ac3be7a195` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-release-100-percent-production-proof-gate-20261216-72d07697` | `sync/release-100-percent-production-proof-gate-20261216` | `72d076971ef656b3a294728b2860c8446a61696e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-release-first-pass-gate-main-4f239747` | `sync/release-first-pass-gate-main` | `4f239747dce1049ab449d07976c7ffedd46489a9` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-release-free-reserve-gate-20261222-b7c87cb0` | `sync/release-free-reserve-gate-20261222` | `b7c87cb0602977add9250c45135dc875a59cd658` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-release-workflow-definitions-to-main-20261216-7d65f382` | `sync/release-workflow-definitions-to-main-20261216` | `7d65f382d77fa83c099cb17976addffbac95c2f4` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-cpu-profile-workflow-20261222-2a61218c` | `sync/rusty-cpu-profile-workflow-20261222` | `2a61218c1a9d0798b5930fc5a84c91f9acb2ac2f` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-expression-guard-tests-20261222-7b63ccd0` | `sync/rusty-expression-guard-tests-20261222` | `7b63ccd09bfdf167009012b74645207c3e6ddc6e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-isolated-job-proof-comments-main-20261216-d322f029` | `sync/rusty-isolated-job-proof-comments-main-20261216` | `d322f0297f160216cf68423c055e7dad3f7bcc36` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-postactivation-free-cpu-gate-20261222-35e6e5b2` | `sync/rusty-postactivation-free-cpu-gate-20261222` | `35e6e5b2f1a8bd8bb7880083f103eafae41b91ae` | Exact live SHA match; source refs retained |
+
+No original source ref was deleted, moved or rewritten.
