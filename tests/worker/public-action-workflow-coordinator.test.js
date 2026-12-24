@@ -647,6 +647,161 @@ test('a quarantined post with matching visible readback is isolated while only i
   ]);
 });
 
+test('a visible-unverified accepted thread comment is isolated while independent comments and replies proceed', async () => {
+  const step = durableStep();
+  const calls = [];
+  const remoteId = 'moltbook-visible-comment';
+  const pendingActionId = 'thread-participation:visible-unverified';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: 'thread-participation:visible-unverified',
+    priority: 2, kind: 'thread-participation', sourceId: 'thread-visible-unverified',
+    state: 'held', reason: 'comment-visible-verification-pending', attempt: 1,
+    payload: { threadId: 'thread-visible-unverified', commentText: 'Already accepted publicly.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const pendingIntent = {
+    id: pendingActionId, idempotencyKey: pendingJob.idempotencyKey,
+    state: 'intent-saved', kind: 'thread-participation', sourceId: pendingJob.sourceId,
+    payload: pendingJob.payload
+  };
+  const pendingSubmission = {
+    actionId: pendingActionId, jobId: pendingActionId,
+    idempotencyKey: pendingJob.idempotencyKey, state: 'receipt-saved',
+    receipt: { transportOutcome: 'accepted' }
+  };
+  const pendingOutcome = {
+    actionId: pendingActionId, idempotencyKey: pendingJob.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, authoritative: true, found: true, visible: true, verified: false,
+      remoteId, commentId: remoteId, threadListed: true, profileListed: false,
+      parentRelationConfirmed: false, verificationStatus: 'pending',
+      renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: null, found: false, verified: false,
+        evidence: 'rendered-green-verified-badge-not-confirmed'
+      }
+    },
+    submissionEvidence: {
+      accepted: true, verificationRequired: true, verificationStatus: 'quarantined',
+      verificationReason: 'force-direction-ambiguous', verificationAttemptCount: 0,
+      submittedAt: scheduledAt, remoteId
+    },
+    resolution: {
+      state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending'
+    },
+    recordedAt: now
+  };
+  const independentReply = {
+    id: 'notification-reply:independent-comment',
+    idempotencyKey: 'moltbook:notification-reply:independent-comment',
+    priority: 3, kind: 'notification-reply', sourceId: 'post-independent-comment',
+    state: 'queued', attempt: 0,
+    payload: { notificationId: 'notification-independent', postId: 'post-independent', parentCommentId: 'parent-independent', text: 'A separate public reply.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const independentComment = {
+    ...independentReply, id: 'ordinary-comment:independent-comment',
+    idempotencyKey: 'moltbook:ordinary-comment:independent-comment',
+    kind: 'ordinary-comment'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: pendingSubmission, job: pendingJob, intent: pendingIntent, outcome: pendingOutcome }];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pendingJob, independentReply, independentComment];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const reservationId = 'usage-reservation:independent-comment';
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.deepEqual(input.jobs.map(item => item.id), [independentReply.id, independentComment.id],
+        'the uncertain prior comment must be excluded while unrelated comments and replies proceed');
+      return {
+        status: 'prepared', job: independentReply,
+        preparedPublicAction: {
+          actionId: independentReply.id, kind: independentReply.kind,
+          reservationId, utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentReply.id);
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['save-preparation', independentReply.id, now, reservationId]
+  ]);
+});
+
+test('a visible-unverified comment with retryable resolution remains readback-only', async () => {
+  const step = durableStep();
+  const pendingActionId = 'thread-participation:retryable-visible';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: pendingActionId,
+    kind: 'thread-participation', state: 'held'
+  };
+  const pendingIntent = {
+    id: pendingActionId, idempotencyKey: pendingJob.idempotencyKey, kind: 'thread-participation'
+  };
+  const pendingSubmission = {
+    actionId: pendingActionId, jobId: pendingActionId,
+    idempotencyKey: pendingJob.idempotencyKey, state: 'receipt-saved',
+    receipt: { transportOutcome: 'accepted' }
+  };
+  const pendingOutcome = {
+    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, authoritative: true, found: true, visible: true, verified: false,
+      remoteId: 'remote-comment', commentId: 'remote-comment', threadListed: true
+    },
+    submissionEvidence: {
+      accepted: true, verificationRequired: true, verificationStatus: 'quarantined',
+      verificationReason: 'force-direction-ambiguous', verificationAttemptCount: 0,
+      remoteId: 'remote-comment'
+    },
+    resolution: { state: 'uncertain', retryable: true, reason: 'comment-visible-verification-pending' },
+    recordedAt: now
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() {
+        return [{ submission: pendingSubmission, job: pendingJob, intent: pendingIntent, outcome: pendingOutcome }];
+      },
+      async listDueJobs() { throw new Error('retryable uncertain markers must remain readback-only'); }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime
+  });
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.actionId, pendingActionId);
+  assert.equal(result.readbackOnlyRecovery, true);
+});
+
 test('a non-matching quarantined-post receipt keeps all due public work in readback-only recovery', async () => {
   const step = durableStep();
   const calls = [];
