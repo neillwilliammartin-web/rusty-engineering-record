@@ -1,3 +1,18 @@
+## 24 December 2026, 00:10 UTC — merged fixes pending controlled release
+
+- Current live Worker remains v366 / version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`, 100% traffic. Cron unchanged `15,45 * * * *`.
+- PR #1136 badge parser merged `00:08:13Z` (SHA `9a3f4bc81b6b927766d0b96ba04b15568bb2d5a0`); PR #1135 approved 55/15 limits merged `00:09:42Z`; production branch head `1db06615fa8ab38e8e86c237dfac007be2b94ee7`.
+- Both fixes are in source, **not yet deployed**. Parser-only release #51470076164 is waiting at safe-gap step22. Combined release #51470310183 has Source CI #51470310295 PASS, first-pass writing #51470310203 PASS and offline CPU profile PASS; deploy job queued behind the first release.
+- 00:15 Profile A should run on v366; review at 00:30. The 48-step capacity fix is live; parser and 55/15 changes are not yet live.
+- 00:30 acceptance: check v366 exact identity, held work resume, prepared post job/intent/reservation reload, durable daily count, queued notification reply state and exact rendered green Verified badge.
+- Expected next safe window `00:25–00:35Z`; no manual trigger, replay, synthetic activity, D1 mutation or blind retry.
+
+**Current handover:** [CURRENT-HANDOVER-2026-12-24-0010.md](CURRENT-HANDOVER-2026-12-24-0010.md).
+
+**prepared_at:** `2026-12-24T00:10:40Z`.
+
+---
+
 ## 23 December 2026, 23:59 UTC — v366 deployed; next natural acceptance pending
 
 **Deployment: RELEASED / 100% VERIFIED. Operational acceptance: PENDING.**
