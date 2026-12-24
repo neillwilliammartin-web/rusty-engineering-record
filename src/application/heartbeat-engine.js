@@ -1752,6 +1752,17 @@ export function selectRunnablePublicActionJob({
   const fresh = withoutThreadRecovery.filter(candidate => !isReadbackRecoveryJob(candidate));
   const candidates = fresh.length ? fresh : withoutThreadRecovery;
   const effectivePriority = candidate => {
+    // A recovered scheduled post has already consumed at least one editorial
+    // attempt. Keep it eligible, but let fresh public conversation work take
+    // the next available slot rather than allowing repeated recovery drafts to
+    // monopolise the single-action selector.
+    if (candidate.kind === 'post' &&
+        (Number.isInteger(candidate.payload?.postSlotRecoveryAttemptCount) &&
+          candidate.payload.postSlotRecoveryAttemptCount > 0 ||
+          Number.isInteger(candidate.payload?.postDraftAttemptCount) &&
+          candidate.payload.postDraftAttemptCount > 0)) {
+      return Math.max(candidate.priority, 4);
+    }
     // Preserve priority 1/2 work, but age a waiting notification reply into
     // the ordinary-comment band after one official :15/:45 interval.
     if (candidate.kind === 'notification-reply') {
