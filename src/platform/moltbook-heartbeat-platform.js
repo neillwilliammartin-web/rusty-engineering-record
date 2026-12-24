@@ -667,6 +667,40 @@ export function createMoltbookHeartbeatPlatform({
     let agentStatus = null;
     let agentStatusError = null;
     let agentStatusReadbackStatus = 'deferred-until-profile-readback';
+    let renderedProfileReadback = null;
+    async function readAgentStatusIfAvailable() {
+      if (typeof readClient.getAgentStatus !== 'function') {
+        agentStatusReadbackStatus = 'capability-unavailable';
+        return;
+      }
+      const latestCoreBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
+      const latestPublicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
+        ? readbackClient.getBudgetSnapshot() : null;
+      const latestProfileReadsUsed = latestCoreBudget && latestPublicBudget
+        ? latestCoreBudget.used + latestPublicBudget.used : null;
+      if (renderedProfileReadback?.attempted) {
+        agentStatusReadbackStatus = 'skipped-rendered-profile-priority';
+        return;
+      }
+      if (latestProfileReadsUsed !== null && latestProfileReadsUsed >= 5) {
+        agentStatusReadbackStatus = 'skipped-profile-read-budget-exhausted';
+        return;
+      }
+      try {
+        const statusResponse = await readClient.getAgentStatus();
+        const statusRoot = rootData(statusResponse);
+        const rawStatus = statusRoot?.status ?? statusRoot?.agent?.status ?? null;
+        agentStatus = {
+          status: typeof rawStatus === 'string' ? rawStatus.slice(0, 48).toLowerCase() : null,
+          claimed: rawStatus === 'claimed' ? true : rawStatus === 'pending_claim' ? false : null
+        };
+        agentStatusReadbackStatus = 'read';
+      } catch (error) {
+        agentStatusError = platformErrorDiagnostics(error);
+        agentStatusReadbackStatus = 'failed';
+      }
+    }
     try {
       const ownResponse = await readClient.getOwnProfile();
       const own = ownAgent(ownResponse);
@@ -729,7 +763,7 @@ export function createMoltbookHeartbeatPlatform({
         ? coreBudget.used + publicBudget.used : null;
       const optionalPageAllowed = profileReadsUsed === null || profileReadsUsed < 5;
       const pageCapabilityAvailable = typeof readClient.getPublicAgentProfilePage === 'function';
-      let renderedProfileReadback = renderedProfileReadbackDiagnostic({
+      renderedProfileReadback = renderedProfileReadbackDiagnostic({
         reason: !pageCapabilityAvailable
           ? 'profile-page-read-capability-unavailable'
           : (!postsRoot.posts.length
@@ -760,38 +794,7 @@ export function createMoltbookHeartbeatPlatform({
         }
       }
 
-      // Account status is useful but supplementary. Read it only if the
-      // rendered page did not use the final profile slot (for example, when
-      // the Posts tab is empty or the HTML capability is unavailable).
-      if (typeof readClient.getAgentStatus === 'function') {
-        const latestCoreBudget = typeof readClient.getBudgetSnapshot === 'function'
-          ? readClient.getBudgetSnapshot() : null;
-        const latestPublicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
-          ? readbackClient.getBudgetSnapshot() : null;
-        const latestProfileReadsUsed = latestCoreBudget && latestPublicBudget
-          ? latestCoreBudget.used + latestPublicBudget.used : null;
-        if (renderedProfileReadback.attempted) {
-          agentStatusReadbackStatus = 'skipped-rendered-profile-priority';
-        } else if (latestProfileReadsUsed !== null && latestProfileReadsUsed >= 5) {
-          agentStatusReadbackStatus = 'skipped-profile-read-budget-exhausted';
-        } else {
-          try {
-            const statusResponse = await readClient.getAgentStatus();
-            const statusRoot = rootData(statusResponse);
-            const rawStatus = statusRoot?.status ?? statusRoot?.agent?.status ?? null;
-            agentStatus = {
-              status: typeof rawStatus === 'string' ? rawStatus.slice(0, 48).toLowerCase() : null,
-              claimed: rawStatus === 'claimed' ? true : rawStatus === 'pending_claim' ? false : null
-            };
-            agentStatusReadbackStatus = 'read';
-          } catch (error) {
-            agentStatusError = platformErrorDiagnostics(error);
-            agentStatusReadbackStatus = 'failed';
-          }
-        }
-      } else {
-        agentStatusReadbackStatus = 'capability-unavailable';
-      }
+      await readAgentStatusIfAvailable();
       const renderedById = new Map((renderedProfile?.posts ?? []).map(item => [String(item.id), item]));
       const profileItem = (item, kind) => {
         const value = publicProfileActivityItem(item, kind, expectedAgentId ?? publicId, expectedAgent);
@@ -886,6 +889,9 @@ export function createMoltbookHeartbeatPlatform({
           agentStatus?.status === 'claimed' ? 'claimed' : 'unknown'
       };
     } catch (error) {
+      if (agentStatusReadbackStatus === 'deferred-until-profile-readback') {
+        await readAgentStatusIfAvailable();
+      }
       return {
         available: false,
         reason: error?.code === 'RATE_LIMITED' ? 'profile-check-rate-limited' : 'public-profile-check-failed',
