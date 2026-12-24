@@ -1,3 +1,13 @@
+## 2026-12-24T02:54:00Z — 119 archive refs; all duplicate heads preserved
+
+- Added an exact-SHA archive for the shared head of `docs/index-98-recycle-bin-refs-20261224` and `docs/recycle-bin-103-postmerge-audit-20261224`. Both original refs remain intact; their shared commit is an ancestor of current main.
+- Canonical register now contains 119 archive refs: 117 extant source/PR-head matches and two orphaned documentation snapshots.
+- All 22 duplicate-head groups now have exact-SHA archive snapshots; no unarchived duplicate-head group remains.
+- No original refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Continue only with individual review of remaining unique candidate branches. Keep #895 and #880 active while their heads contain unique commits not present in production.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
