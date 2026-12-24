@@ -1,13 +1,16 @@
-# Branch and PR status — 24 December 2026, 1,271-ref recycle-bin continuation
+# Branch and PR status — 24 December 2026, complete recycle-bin reconciliation
 
-- Fresh paginated scan: 1,271 branch refs; 21 duplicate-head groups, including groups already represented in the archive register.
-- The register now records 31 exact-SHA archive refs. Eleven shared-head archive refs were verified identical to their source SHAs (0 ahead / 0 behind); this includes the previously existing Gemma/inbox archive ref omitted from main after PR #1161 closed unmerged.
-- Ten additional shared-head refs were created in this continuation. Closed PR histories were reviewed; all original source aliases remain untouched. Candidate/diagnostic entries are historical preservation only, not production releases.
-- PRs #1161 and #1166 closed unmerged; neither contributes changes to main.
-- Connected GitHub actions expose no supported delete-ref operation. No original ref was deleted or rewritten. Production/release, D1 backup and automation refs remain untouched.
-- No Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Recycle-bin control PRs #1149–#1152, #1154–#1155, #1157–#1158, #1160, #1162, #1164, #1165 and #1167 are merged. PRs #1161, #1163 and #1166 were closed unmerged; their exact documentation heads are preserved in archive refs.
+- The canonical register `RECYCLE-BIN.md` records 33 exact-SHA archive refs. All 33 archive refs have been compared against their exact source SHA and returned identical.
+- The latest full scan covers 1,286 branch refs across 13 populated pages and identifies 31 duplicate-head groups. All 31 groups have exact-SHA archive snapshots. Two additional refs preserve earlier documentation-branch snapshots after those source branches advanced.
+- Eleven candidate/diagnostic groups have archive snapshots for recovery only. Their original branches remain active and are not considered retired or obsolete.
+- Four `temp/rusty-candidate-sync*` branches remain untouched because their divergent histories contain extensive unique source and documentation.
+- The connected GitHub actions do not expose a supported delete-ref action. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during reconciliation; their prior exact heads are preserved in archive refs.
+- Production/release, D1 backup, automation and explicitly protected future-work refs remain outside the recycle bin.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 # Branch and PR status — 24 December 2026, recycle-bin control complete
 
