@@ -14,7 +14,7 @@
 - event_at: 2026-12-24T06:33:23.443268Z deployment; release completed 06:33:28Z. recorded_at follows the GitHub documentation commit.
 
 ---
-## 2026-12-24T06:34:05Z — v375 RELEASED; operational validation pending
+## 2026-12-24T06:34:05Z — v376RELEASED; operational validation pending
 
 - PR #1296 merged at 06:31:35Z as exact production source/merge commit `ba177df866644eae31b3864d3b75b0074bda4b7b`; tested PR head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`.
 - Controlled release [#51527340610](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51527340610) completed SUCCESS at 06:33:28Z.
