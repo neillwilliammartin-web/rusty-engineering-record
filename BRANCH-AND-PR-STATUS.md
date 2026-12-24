@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, 1,368-ref scan (2026-12-24T02:20:52Z)
+
+- Fresh paginated scan: 1,368 branch refs across 14 pages; 85 recycle-bin archive refs are present and all 85 are indexed in RECYCLE-BIN.md. Eighty-three archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to the exact recorded commit SHAs.
+- Four additional merged production branches are now indexed: #852, #851, #848 and #847. Each source branch exactly matches its merged PR head; each PR merge commit is an ancestor of current production; all four source-to-archive comparisons returned identical. No matching tag or workflow reference found; branch-protection status unavailable through the connected GitHub API.
+- One additional stale-base documentation PR head is indexed: #1192, closed unmerged after main advanced. Its exact source/archive SHA is preserved.
+- Duplicate-head inventory: 22 groups. Twenty-one historical candidate groups have exact-SHA archive snapshots; the remaining group is main plus the current documentation working branch sharing the current main SHA.
+- Earlier archived history remains intact, including the four notification-retry/candidate-sync branches, five first-attempt SLO branches, six recent merged production branches and the five merged documentation checkpoints. Branches #895 and #880 remain active because their heads contain unique commits not present in production.
+- No original branch ref was deleted or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,355-ref scan (2026-12-24T02:18:31Z)
 
 - Fresh paginated scan: 1,355 branch refs across 14 pages; 78 recycle-bin archive refs are present and all 78 are indexed in RECYCLE-BIN.md. Seventy-six archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to their exact recorded commit SHAs.
