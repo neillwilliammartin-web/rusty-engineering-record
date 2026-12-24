@@ -325,6 +325,10 @@ test('release guard reconciles the exact 13:45 settled-reservation recovery fail
   );
   assert.ok(expected);
   assert.equal(expected.resolvedByCommit, 'c4a04e1efbeac6a8b06f814409edfc3a491c324e');
+  assert.equal(expected.jobId, 'notification-reply:88a355c4-aec9-4cc5-8146-54cffed5d32c');
+  assert.equal(expected.usageReservationId, 'usage-8342af06-4aca-4e5b-bb5f-349044edc99e');
+  assert.equal(expected.measuredActual, 1);
+  assert.equal(expected.usageSource, 'measured');
   assert.match(expected.resolution, /already settled with measured usage 1/u);
   const instance = {
     params: {
@@ -361,6 +365,10 @@ test('release guard reconciles the exact 22:45 settled-reservation recovery fail
   );
   assert.ok(expected);
   assert.equal(expected.resolvedByCommit, 'c4a04e1efbeac6a8b06f814409edfc3a491c324e');
+  assert.equal(expected.jobId, 'notification-reply:e7c49b5b-f9b8-412b-ba43-b3f3ab61ca8b');
+  assert.equal(expected.usageReservationId, 'usage-94b4e1ad-be7c-44d1-ba51-b6bc3b061df0');
+  assert.equal(expected.measuredActual, 1);
+  assert.equal(expected.usageSource, 'measured');
   assert.match(expected.resolution, /Settled usage reservations are now terminal and idempotent/u);
   const instance = {
     params: {

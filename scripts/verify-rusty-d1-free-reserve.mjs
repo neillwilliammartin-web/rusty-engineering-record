@@ -157,19 +157,6 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolution: 'The same pre-deployment Profile B fresh-action selection defect; fixed in source but not yet deployed.'
   }),
   Object.freeze({
-    id: 'rusty-online-20261224224500000',
-    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
-    scheduledAt: '2026-12-24T22:45:00.000Z',
-    startedAt: '2026-12-24T22:45:49.960Z',
-    endedAt: '2026-12-24T22:46:26.330Z',
-    workProfile: 'b',
-    errorName: 'Error',
-    errorMessage: 'reservation is not pending',
-    stepCount: 20,
-    resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
-    resolution: 'Settled usage reservations are now terminal and idempotent; a later uncertain readback preserves the earlier measured charge instead of aborting recovery.'
-  }),
-  Object.freeze({
     id: 'rusty-online-20261224134500000',
     versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
     scheduledAt: '2026-12-24T13:45:00.000Z',
@@ -179,8 +166,29 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'Error',
     errorMessage: 'reservation is not pending',
     stepCount: 20,
+    jobId: 'notification-reply:88a355c4-aec9-4cc5-8146-54cffed5d32c',
+    usageReservationId: 'usage-8342af06-4aca-4e5b-bb5f-349044edc99e',
+    measuredActual: 1,
+    usageSource: 'measured',
     resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
     resolution: 'The prior notification-reply reservation was already settled with measured usage 1; later unavailable public readback attempted to downgrade it. The settled-reservation fix makes this recovery idempotent.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261224224500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T22:45:00.000Z',
+    startedAt: '2026-12-24T22:45:49.960Z',
+    endedAt: '2026-12-24T22:46:26.330Z',
+    workProfile: 'b',
+    errorName: 'Error',
+    errorMessage: 'reservation is not pending',
+    stepCount: 20,
+    jobId: 'notification-reply:e7c49b5b-f9b8-412b-ba43-b3f3ab61ca8b',
+    usageReservationId: 'usage-94b4e1ad-be7c-44d1-ba51-b6bc3b061df0',
+    measuredActual: 1,
+    usageSource: 'measured',
+    resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
+    resolution: 'Settled usage reservations are now terminal and idempotent; a later uncertain readback preserves the earlier measured charge instead of aborting recovery.'
   })
 ]);
 
