@@ -1,3 +1,12 @@
+# Branch and PR status — 72 archive refs indexed (2026-12-24T02:22:00Z)
+
+- Five additional merged documentation-only branch heads have exact-SHA archive snapshots: #1096, #1097, #1126, #1127 and #1133. All source branches remain present and unprotected; each archive ref was read back and matches its source SHA exactly.
+- Their comparisons against current main show 109–177 commits ahead and 0–7 behind; the changed paths are documentation/operator records only. PRs are merged. Default-branch code search found no exact references to the five branch names. Tag enumeration is unavailable through the connected GitHub actions, so tag status is not assumed clear.
+- Canonical register now contains 72 archive refs: 70 match extant source/recorded PR-head SHAs; two older documentation snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- No original branch ref deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 67 archive refs indexed (2026-12-24T02:20:00Z)
 
 - Fresh full scan immediately before this update: 1,341 branch refs and 67 archive refs. RECYCLE-BIN.md indexed 66; the only missing entry was the exact closed-unmerged PR #1184 head. This change records it, bringing the register to all 67 archive refs.
