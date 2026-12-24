@@ -1671,6 +1671,72 @@ test('Workflow heartbeat report preserves durable counters and separates complet
     'per-heartbeat notification replies must not be lost during finalization');
   assert.equal(runtime.repository.reports[0].dailyActivity.originalPosts.used, 1);
   assert.equal(runtime.repository.reports[0].proof.publicActionEvidence.verificationRequired, true);
+  const workflowSummary = reportEvent.details.workflowSummary;
+  assert.equal(workflowSummary.workflowStepCount, reportEvent.details.workflowStepCount);
+  assert.equal(workflowSummary.workProfile, 'a');
+  assert.equal(workflowSummary.notificationPagesRead, 1);
+  assert.equal(workflowSummary.notificationReadAttempts, 1);
+  assert.equal(workflowSummary.notificationPagePostCount, 0);
+  assert.equal(typeof workflowSummary.postQueueStatus, 'string');
+  assert.equal(runtime.repository.reports[0].counts.workflowSteps, workflowSummary.workflowStepCount);
+});
+
+test('a failed Workflow writes a safe failed D1 report without changing its active lease or recovery alarm', async () => {
+  const step = durableStepStore();
+  const repository = createHeartbeatReportRepository();
+  const heartbeatState = {
+    activeRun: {
+      runId: 'rusty-online-20261224224500000',
+      startedAt: '2026-12-24T22:45:00.000Z',
+      leaseExpiresAt: '2026-12-24T23:16:20.830Z'
+    },
+    recoveryAlarm: {
+      scheduledAt: '2026-12-24T23:16:20.830Z',
+      alarmId: 'existing-recovery-alarm'
+    }
+  };
+  repository.getHeartbeatState = async () => structuredClone(heartbeatState);
+  let runtimeFactoryCalls = 0;
+  const runtimeFactory = () => {
+    runtimeFactoryCalls += 1;
+    if (runtimeFactoryCalls === 1) throw new Error('reservation is not pending');
+    return {
+      repository,
+      ports: { clock: { now: () => '2026-12-24T22:46:30.000Z' } }
+    };
+  };
+
+  await assert.rejects(runResearchWorkflowInstance({
+    event: {
+      payload: {
+        heartbeatId: 'rusty-online-20261224224500000',
+        scheduledAt: '2026-12-24T22:45:00.000Z',
+        workProfile: 'b',
+        scopeId: 'rusty-online-20261224224500000'
+      }
+    },
+    step,
+    env: {},
+    runtimeFactory
+  }), /reservation is not pending/u);
+
+  assert.equal(repository.events.length, 1);
+  assert.equal(repository.events[0].type, 'error-detected');
+  assert.equal(repository.events[0].details.workflow, true);
+  assert.equal(repository.events[0].details.workflowStatus, 'errored');
+  assert.equal(repository.events[0].details.leasePreserved, true);
+  assert.equal(repository.events[0].details.recoveryAlarmState, 'present');
+  assert.equal(repository.events[0].details.leaseExpiresAt, heartbeatState.activeRun.leaseExpiresAt);
+  assert.equal(repository.reports.length, 1);
+  assert.equal(repository.reports[0].status, 'failed');
+  assert.equal(repository.reports[0].counts.errors, 1);
+  assert.equal(repository.reports[0].proof.leasePreserved, true);
+  assert.equal(repository.reports[0].proof.recoveryAlarmState, 'present');
+  assert.doesNotMatch(JSON.stringify(repository.reports[0]), /reservation is not pending/u,
+    'raw exception text must not be copied into durable D1 reporting');
+  assert.deepEqual(await repository.getHeartbeatState(), heartbeatState,
+    'failure reporting must not release or mutate the existing lease or recovery alarm');
+  assert.ok(step.calls.some(call => call.name.endsWith(':failure-report')));
 });
 
 test('safe-work-pending public action work does not starve independent research', async () => {
@@ -1925,97 +1991,6 @@ test('Profile A continues public actions after readback-only thread recovery and
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
   assert.ok(outcome.publicActionRecoveryEvidence.some(item => item.actionId === oldActionId));
   assert.equal(outcome.envelope.phase, 'complete');
-});
-
-test('a Workflow exception saves a redacted failed report only while its exact heartbeat lease is active', async () => {
-  const repository = createHeartbeatReportRepository();
-  const activeRun = {
-    runId: heartbeatId,
-    startedAt: scheduledAt,
-    leaseExpiresAt: '2026-12-21T21:15:00.000Z'
-  };
-  repository.getHeartbeatState = async () => ({ activeRun });
-  const runtime = {
-    repository,
-    ports: { clock: { now: () => '2026-12-21T20:46:00.000Z' } }
-  };
-  const originalError = new Error('sensitive provider response must not be persisted');
-  let factoryCalls = 0;
-  const runtimeFactory = () => {
-    factoryCalls += 1;
-    if (factoryCalls === 1) throw originalError;
-    return runtime;
-  };
-  const step = {
-    async do(_name, _options, callback) {
-      return callback();
-    }
-  };
-
-  await assert.rejects(
-    () => runResearchWorkflowInstance({
-      event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
-      step,
-      env: {},
-      runtimeFactory
-    }),
-    error => error === originalError
-  );
-
-  assert.equal(factoryCalls, 2);
-  assert.equal(repository.reports.length, 1);
-  const report = repository.reports[0];
-  assert.equal(report.heartbeatId, heartbeatId);
-  assert.equal(report.status, 'failed');
-  assert.equal(report.startedAt, scheduledAt);
-  assert.equal(report.stoppedAt, '2026-12-21T20:46:00.000Z');
-  assert.equal(report.evidence.workflowFailure, true);
-  assert.match(report.problems.join(' '), /Raw exception text was not stored/u);
-  assert.match(report.pendingWork.join(' '), /NOT AVAILABLE/u);
-  assert.doesNotMatch(JSON.stringify(report), /sensitive provider response must not be persisted/u);
-  assert.equal(repository.events.length, 1);
-  assert.equal(repository.events[0].type, 'heartbeat-workflow-failed');
-  assert.deepEqual((await repository.getHeartbeatState()).activeRun, activeRun,
-    'failure reporting must not clear or alter the active lease');
-});
-
-test('a Workflow exception does not write a failure report when the exact heartbeat lease is no longer owned', async () => {
-  const repository = createHeartbeatReportRepository();
-  repository.getHeartbeatState = async () => ({
-    activeRun: {
-      runId: 'rusty-online-20261221201500000',
-      startedAt: scheduledAt,
-      leaseExpiresAt: '2026-12-21T21:15:00.000Z'
-    }
-  });
-  const runtime = {
-    repository,
-    ports: { clock: { now: () => '2026-12-21T20:46:00.000Z' } }
-  };
-  const originalError = new Error('original failure remains authoritative');
-  let factoryCalls = 0;
-  const runtimeFactory = () => {
-    factoryCalls += 1;
-    if (factoryCalls === 1) throw originalError;
-    return runtime;
-  };
-  const step = {
-    async do(_name, _options, callback) {
-      return callback();
-    }
-  };
-
-  await assert.rejects(
-    () => runResearchWorkflowInstance({
-      event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
-      step,
-      env: {},
-      runtimeFactory
-    }),
-    error => error === originalError
-  );
-  assert.equal(repository.reports.length, 0);
-  assert.equal(repository.events.length, 0);
 });
 
 test('an incomplete protected Profile B research unit is carried forward without starving notifications', async () => {
