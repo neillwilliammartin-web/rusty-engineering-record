@@ -1,10 +1,9 @@
-## 2026-12-24T04:33:20.501Z — late-arriving archive refs reconciled
+## 2026-12-24T04:33:48.695Z — latest archive refs indexed
 
-- Live archive refs read directly from GitHub: 1283.
-- 15 additional refs discovered since the preceding register update; each matched one or more still-existing source refs at the exact same commit SHA.
-- Total distinct archive refs indexed: 1283.
-- Original source branches remain intact; no deletion, movement or rewrite.
-- PR #1295 remains draft; no merge or production/runtime change.
+- Live archive refs read: 1288; 5 late-arriving refs added; total distinct refs represented: 1288.
+- Every added ref matches one or more current source branches by exact commit SHA.
+- Original branches remain intact; no deletion, movement, rewrite, production/runtime or live Moltbook change.
+- PR #1295 remains draft; do not merge without final live-ref check and review of required checks.
 
 ---
 
