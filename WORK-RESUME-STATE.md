@@ -1,3 +1,14 @@
+## 2026-12-24T02:02:07Z — four historical candidate-sync snapshots archived
+
+- Repository: neillwilliammartin-web/rusty-engineering-record; documentation branch: docs/recycle-bin-temp-sync-snapshots-20261224, based on main SHA 2d85b9bd68186c48cd13f034943ff6fe5b62a51a.
+- Created exact-SHA archive refs for all four temp/rusty-candidate-sync branches. Source-to-archive comparisons all returned identical, 0 ahead / 0 behind. The four original refs remain unchanged; no branch deletion or rewrite occurred.
+- The four historical candidates diverge from the current production release by 426–433 commits ahead and 3,344 behind. Their shared code changes include a GPT-OSS primary writing-model switch and altered AI workload/resource limits, conflicting with current Gemma 4 26B and budget rules. They are preserved for historical recovery only, not release candidates.
+- No associated PR, tag or explicit workflow reference was found; branch protection reports false. No Worker, Cloudflare, D1, secret, Cron, model, quota or public Moltbook change was made.
+- Fresh scan after creating the four archive refs and this documentation branch: 1,299 refs across 13 pages; 21 candidate duplicate-head groups remain fully represented by archive refs, plus the main/documentation-branch same-head pair. Canonical register: 39 archive refs (38 match an extant source/PR-head SHA; one orphaned docs archive).
+- Next: continue reviewing individual unique historical branches for genuine supersession and future-work value. Do not delete refs, merge the temp/ histories, or disturb the ten retained candidate/diagnostic groups without separate evidence-based review.
+
+---
+
 ## 24 December 2026 — final thirty-five-ref ledger checkpoint
 
 PR #1170 merged at `74f1f65d7c3b17154d0cda81213324f5f2ca732a`. The canonical recycle-bin register has one clean table of thirty-five archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned docs archive has no current source branch, but its archive ref and Git commit object agree.
