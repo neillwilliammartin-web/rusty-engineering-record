@@ -1681,9 +1681,21 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(runtime.repository.reports[0].counts.workflowSteps, workflowSummary.workflowStepCount);
 });
 
-test('a failed Workflow writes a safe failed D1 report before propagating its original error', async () => {
+test('a failed Workflow writes a safe failed D1 report without changing its active lease or recovery alarm', async () => {
   const step = durableStepStore();
   const repository = createHeartbeatReportRepository();
+  const heartbeatState = {
+    activeRun: {
+      runId: 'rusty-online-20261224224500000',
+      startedAt: '2026-12-24T22:45:00.000Z',
+      leaseExpiresAt: '2026-12-24T23:16:20.830Z'
+    },
+    recoveryAlarm: {
+      scheduledAt: '2026-12-24T23:16:20.830Z',
+      alarmId: 'existing-recovery-alarm'
+    }
+  };
+  repository.getHeartbeatState = async () => structuredClone(heartbeatState);
   let runtimeFactoryCalls = 0;
   const runtimeFactory = () => {
     runtimeFactoryCalls += 1;
@@ -1712,11 +1724,18 @@ test('a failed Workflow writes a safe failed D1 report before propagating its or
   assert.equal(repository.events[0].type, 'error-detected');
   assert.equal(repository.events[0].details.workflow, true);
   assert.equal(repository.events[0].details.workflowStatus, 'errored');
+  assert.equal(repository.events[0].details.leasePreserved, true);
+  assert.equal(repository.events[0].details.recoveryAlarmState, 'present');
+  assert.equal(repository.events[0].details.leaseExpiresAt, heartbeatState.activeRun.leaseExpiresAt);
   assert.equal(repository.reports.length, 1);
   assert.equal(repository.reports[0].status, 'failed');
   assert.equal(repository.reports[0].counts.errors, 1);
+  assert.equal(repository.reports[0].proof.leasePreserved, true);
+  assert.equal(repository.reports[0].proof.recoveryAlarmState, 'present');
   assert.doesNotMatch(JSON.stringify(repository.reports[0]), /reservation is not pending/u,
     'raw exception text must not be copied into durable D1 reporting');
+  assert.deepEqual(await repository.getHeartbeatState(), heartbeatState,
+    'failure reporting must not release or mutate the existing lease or recovery alarm');
   assert.ok(step.calls.some(call => call.name.endsWith(':failure-report')));
 });
 
