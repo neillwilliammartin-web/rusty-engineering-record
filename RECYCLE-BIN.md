@@ -16,6 +16,8 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `candidate/rusty-final-20261221` (current head after merged PR #962) | `c01e3943f11c7bf6d24ccc8351837f1daa7dd26f` | `archive/recycle-bin/2026-12/candidate-rusty-final-20261221-current-head` | PR #962 merged; exact earlier PR head separately archived | Exact current source/archive comparison identical. Current branch has four commits beyond the merged PR #962 head; both histories are independently recoverable. | Original ref retained; unique follow-up work preserved |
+| 2026-12-24 | `docs/index-138-pr1227-snapshot-20261224` | `f30f4853613fb23f957841de59a92e1a248b574d` | `archive/recycle-bin/2026-12/pr-1233-head-docs-index-138-pr1227-snapshot-20261224` | [#1233](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1233), closed unmerged | Exact source/archive comparison identical. PR #1233's documentation-only index head was closed unmerged; preserve its exact state for audit/recovery. | Original ref retained; no deletion |
 | 2026-12-24 | `docs/archive-five-writing-candidates-20261224` | `7851ca28d834f4e1463722948a5fcfa4bb15be4c` | `archive/recycle-bin/2026-12/pr-1227-head-docs-archive-five-writing-candidates-20261224` | [#1227](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1227), closed unmerged as stale-base | Documentation-only archive/index PR closed after main advanced. Exact source/archive comparison is identical (0 ahead / 0 behind); the five candidate snapshots and secondary alias are indexed separately. | Original ref retained; no deletion |
 |---|---|---|---|---|---|---|
 | 2026-12-24 | `candidate/2026-12-17-first-pass-writing-precision` | `64b53b8310ad5294d6dbc514bb525a757b8f1c56` | `archive/recycle-bin/2026-12/candidate-2026-12-17-first-pass-writing-precision` | No exact PR association found | Exact source/archive compare identical. Two candidate-only commits relative to production; changes are confined to first-pass writing service and its tests. Preserve pending semantic review. | Original ref retained; unique work preserved |
@@ -193,8 +195,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; one hundred and thirty-eight archive refs have been created.
-- **Verify archive refs:** available; one hundred and thirty-six archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; one hundred and forty archive refs have been created.
+- **Verify archive refs:** available; one hundred and thirty-eight archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -459,3 +461,21 @@ These nineteen candidates were re-compared with `rusty-production-release-202612
 | `candidate/2026-12-21-first-pass-seven-source` | `2c2be2c126df1a96dcb6727c803dea91493215d9` | 102 | Records the single tested Rusty release candidate and CPU/public-proof status | PR #944 merged; exact PR head is archived separately, current branch is 1 commit beyond that PR head | Retain — preserve the later branch head separately from the merged PR snapshot. |
 
 No source branch in this batch was deleted, moved or rewritten. The exact PR #944 head is preserved separately from the one-commit-newer current branch. The four candidate snapshots already listed in the archive table remain exact and recoverable. No candidate is approved for deployment by this audit.
+
+
+### Final unique-candidate audit — eight remaining histories (24 December 2026)
+
+These eight current candidate heads complete the review of the 84 branches with candidate-only commits. Each count is from an exact comparison with `rusty-production-release-20261211`. Merged PR status is distinguished from later source-branch work.
+
+| Candidate branch | Current exact head SHA | Candidate-only commits | Evidence / PR history | Decision |
+|---|---|---:|---|---|
+| `candidate/accurate-public-comment-accounting-20261221` | `a98020312b53e9d2aa02dfc760fa7a678ad93852` | 7 | Distinguishes attempted public comments from confirmed publicly visible comments | PR #957 merged; merge commit is an ancestor of production; exact source archive indexed | Merged implementation; exact source head retained. |
+| `candidate/consolidated-scheduler-and-capacity-20261223` | `87220e5ba64720f3a3c23194d3c90ba279de78f7` | 90 | Fair daily posting/comment scheduling and Workflow capacity | PR #1131 merged; merge commit is an ancestor of production; exact source archive indexed | Retain substantial historical scheduler/workflow implementation. |
+| `candidate/engineering-workflow-timestamps-20261213` | `c327570692d91e5495619c7a905e641e281143e9` | 2 | Exact PR and implementation timestamps in engineering handover records | PR #187 merged; merge commit is an ancestor of production; documentation-only archive indexed | Retain documentation history; no runtime source changed. |
+| `candidate/fix-research-profile-log-nesting-20261218` | `6577738e2eef1c97673acfce649092434ece743c` | 2 | Research profile logging/nesting correction | No exact PR association found; exact source archive indexed | Retain unique diagnostics candidate; no deletion recommendation. |
+| `candidate/rusty-final-20261221` | `c01e3943f11c7bf6d24ccc8351837f1daa7dd26f` | 4 | Later current-head work beyond merged PR #962 | PR #962 merged; current branch is four commits beyond PR head; both PR-head and current-head snapshots indexed | Retain both exact histories; current-head archive is separate from merged PR snapshot. |
+| `candidate/rusty-lazy-posthog-import-20261223` | `cbd4402f5743861a102c0dbb8d76ead8ccc16d8b` | 41 | Lazy PostHog import and Cron CPU/joined-thread reliability | PR #1069 merged; merge commit is an ancestor of production; exact source archive indexed | Retain substantial historical runtime candidate. |
+| `candidate/2026-12-17-first-pass-writing-and-budget` | `e07e094bcd301d04c3d703618fa76ff88184dbb1` | 9 | First-pass writing and budget regression history | No exact PR association found | Retain unique first-pass writing/budget tests and policy history. |
+| `candidate/2026-12-17-post-recovery-and-heartbeat-fixes` | `456ce9a37c1524bbf796759e6a29400a0e1fe9d2` | 6 | Post-recovery and heartbeat reliability changes | No exact PR association found | Retain unique heartbeat/recovery follow-up history. |
+
+The 97-branch inventory is now fully classified: 84 unique-work candidates have individual records; thirteen production ancestors are covered by seven exact-SHA snapshots. No source candidate is approved for deletion by this audit.
