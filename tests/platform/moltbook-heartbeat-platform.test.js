@@ -1053,6 +1053,12 @@ test('rendered public Posts tab requires the exact card and the visible green ve
   const nonGreenParsed = parseMoltbookPublicProfilePosts(nonGreenHtml, 'rustybollocks');
   assert.equal(nonGreenParsed.posts[0].verificationStatus, 'unverified',
     'a tooltip and Verified label without green styling are not a green Verified badge');
+  const noChallengeHintHtml = renderProfilePage('rustybollocks', [
+    { id: 'green-without-challenge-hint', title: 'Green label only', created_at: '12/9/2026, 5:00:00 PM', verification_status: 'verified' }
+  ]).replace(' title="AI challenge passed"', '');
+  const noChallengeHintParsed = parseMoltbookPublicProfilePosts(noChallengeHintHtml, 'rustybollocks');
+  assert.equal(noChallengeHintParsed.posts[0].verificationStatus, 'unverified',
+    'green styling and a Verified word without the challenge hint must not pass');
   assert.equal(parsed.posts[1].id, 'pending-two');
   assert.equal(parsed.posts[1].verificationStatus, 'unverified');
 });
