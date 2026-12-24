@@ -647,6 +647,43 @@ test('a quarantined post with matching visible readback is isolated while only i
   ]);
 });
 
+test('public-action continuation fails closed when the saved lease tuple no longer matches', async () => {
+  const step = durableStep();
+  let repositoryReads = 0;
+  let heartbeatCalls = 0;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() {
+        repositoryReads += 1;
+        throw new Error('an invalid lease continuation must stop before queue selection');
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    leaseContinuation: {
+      runId: heartbeatId,
+      startedAt: '2026-12-22T00:29:00.000Z',
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    },
+    heartbeatRunner: async () => {
+      heartbeatCalls += 1;
+      throw new Error('invalid lease continuation must not run heartbeat actions');
+    }
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'heartbeat-lease-continuation-invalid');
+  assert.equal(repositoryReads, 0);
+  assert.equal(heartbeatCalls, 0);
+});
+
 test('public-action continuation reuses only the exact active heartbeat lease and profile check', async () => {
   const step = durableStep();
   const calls = [];
