@@ -1,13 +1,14 @@
-# Final lifecycle review — 223 archive refs reconciled (2026-12-24T03:01:00Z)
+# Final lifecycle review — 225 archive refs indexed (2026-12-24T03:12:00Z)
 
-- Direct Git refs readback returned 223 `archive/recycle-bin/` refs; all 223 are now indexed in RECYCLE-BIN.md and all archive ref SHAs match their recorded exact SHAs.
-- Two entries were added: PR #1240's closed-unmerged lifecycle-review documentation head, and PR #600's historical merge commit. PR #600's merge commit is not an ancestor of current production, so its exact result is preserved separately.
-- Candidate lifecycle: 97 candidate branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
-- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory is 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts, detailed in RECYCLE-BIN.md.
-- No connected GitHub delete-ref action is available. No original source ref has been deleted, moved or rewritten; no ref-update workaround will be used.
+- All 97 candidate branches remain classified: 84 contain unique candidate-only commits and must be preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
+- Fresh repository reference readback: tags [], releases [], rulesets []. Classic branch-protection read returned HTTP 403, so protection remains unverified.
+- Actions artifact inventory: 4,339 total across 44 pages. Seven of thirteen zero-unique branch names have non-expired workflow artifacts; their evidence links are recorded in RECYCLE-BIN.md. Preserve those workflow evidence links.
+- Archive inventory: 225 refs, all indexed; 223 exact source/recorded-PR-head/merge SHA matches and two older documentation snapshots with no current source ref. Closed-unmerged PR #1245 and #1246 heads are preserved.
+- No delete-ref action is exposed by connected GitHub tools. No original source branch has been deleted, moved or rewritten; no workaround via ref update will be used.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 # Final lifecycle review — thirteen zero-unique candidates identified (2026-12-24T02:59:00Z)
 
