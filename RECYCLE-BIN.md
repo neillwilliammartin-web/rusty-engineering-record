@@ -16,6 +16,10 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `candidate/single-source-offline-validation-20261213` | `42a66463396d5fab59b90e458855551982f0f832` | `archive/recycle-bin/2026-12/candidate-single-source-offline-validation-20261213` | PR history pending | Exact source/archive comparison identical (0 ahead / 0 behind); original source branch remains present. PR/release/rollback value still needs individual review. | Original ref retained; no deletion |
+| 2026-12-24 | `candidate/manual-resume-allowance-lock-tests-v2-20261212` | `e98400d538126e9686af76a7460e502a35326619` | `archive/recycle-bin/2026-12/candidate-manual-resume-allowance-lock-tests-v2-20261212` | PR history pending | Exact source/archive comparison identical (0 ahead / 0 behind); original source branch remains present. PR/release/rollback value still needs individual review. | Original ref retained; no deletion |
+| 2026-12-24 | `candidate/editorial-repair-feedback-20261213` | `1aa90d7cbbdfb14bf09fb8c68177c549084c6ae6` | `archive/recycle-bin/2026-12/candidate-editorial-repair-feedback-20261213` | PR history pending | Exact source/archive comparison identical (0 ahead / 0 behind); original source branch remains present. PR/release/rollback value still needs individual review. | Original ref retained; no deletion |
+| 2026-12-24 | `candidate/durable-ai-quota-lock-20261212` | `38197fbb331d4ba9e3f2d645132c57cdbd5e89e5` | `archive/recycle-bin/2026-12/candidate-durable-ai-quota-lock-20261212` | PR history pending | Exact source/archive comparison identical (0 ahead / 0 behind); original source branch remains present. PR/release/rollback value still needs individual review. | Original ref retained; no deletion |
 | 2026-12-24 | `candidate/rusty-final-20261221` (PR #962 head) | `e6d885fd4c135bb0abf77901aa49105d681191fc` | `archive/recycle-bin/2026-12/pr-962-head-candidate-rusty-final-20261221` | [#962](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/962), merged | Exact PR-head SHA preserved. Current source branch has advanced four commits beyond this archived PR head; the archive is intentionally the merged PR snapshot, not the current branch head. | Current source ref retained; archived PR head retained |
 | 2026-12-24 | `candidate/first-pass-seven-source-2026-12-21` (PR head; source branch no longer present) | `e55d47b8fbe98eaa2758690c22817a72cdb45c33` | `archive/recycle-bin/2026-12/pr-944-head-candidate-2026-12-21-first-pass-seven-source` | [#944](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/944), merged | Exact recorded PR-head SHA preserved; source branch no longer appears. | Original source ref not present; merged PR head retained |
 | 2026-12-24 | `candidate/fix-frozen-runtime-test-ports-20261221` | `d595ad22d826c9f98e8d4fb5ca98fbd29a00d321` | `archive/recycle-bin/2026-12/candidate-fix-frozen-runtime-test-ports-20261221` | [#954](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/954), merged | Exact source/archive comparison identical (0 ahead / 0 behind); offline replay test-port fix. | Original ref retained; no deletion |
@@ -181,8 +185,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; one hundred and twenty-seven archive refs have been created.
-- **Verify archive refs:** available; one hundred and twenty-five archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; one hundred and thirty-one archive refs have been created.
+- **Verify archive refs:** available; one hundred and twenty-nine archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -406,3 +410,11 @@ The three release-candidate branches (`rusty-one-release-20261218`, `rusty-relea
 - A fresh paginated scan returned 127 archive refs; three additional refs were reconciled.
 - `candidate/fix-frozen-runtime-test-ports-20261221` matches its archive exactly and is associated with merged PR #954. The PR #944 first-pass seven-source head is preserved at exact SHA `e55d47b8fbe98eaa2758690c22817a72cdb45c33`; its source branch is no longer present. The PR #962 head is preserved at exact SHA `e6d885fd4c135bb0abf77901aa49105d681191fc`; its current source branch has advanced four commits beyond that archived PR head.
 - Canonical inventory is now 127 refs: 125 exact source/recorded-PR-head matches and two older orphaned documentation snapshots. No source refs deleted, moved or rewritten; no production/runtime changes.
+
+
+### Archive-register reconciliation — four additional candidate snapshots (24 December 2026)
+
+- The latest paginated scan returned 131 archive refs; four further candidate snapshots were missing from the table.
+- `candidate/durable-ai-quota-lock-20261212`, `candidate/editorial-repair-feedback-20261213`, `candidate/manual-resume-allowance-lock-tests-v2-20261212` and `candidate/single-source-offline-validation-20261213` are all still present. Each archive ref compares identical with its exact source branch (0 ahead / 0 behind).
+- Their existence as archives does not make the source branches disposable. PR/release/rollback/tag/workflow review remains separate; no source ref was deleted or rewritten.
+- Canonical inventory is now 131 refs: 129 exact source/recorded-head matches and two older orphaned documentation snapshots.
