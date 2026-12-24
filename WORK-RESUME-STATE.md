@@ -1,3 +1,14 @@
+## 2026-12-24T02:57:42Z — final lifecycle review: 13 production ancestors, no safe delete capability
+
+- Archive inventory remains 140 refs: 138 exact live source/recorded-head matches and two orphaned documentation snapshots.
+- All 97 candidate refs classified: 84 unique-work histories retained; 13 production ancestors grouped under seven exact-SHA archives. Exact SHA, production ancestry and archive refs are recorded in RECYCLE-BIN.md.
+- Retirement checks: zero Git tags; repository rulesets empty; all 12 current workflow files scanned with no candidate branch literals. Classic branch-protection read returned 403 (not accessible to the GitHub integration); no delete-ref action is exposed.
+- Decision: no original candidate refs are deletion-ready through this connection. Do not infer unprotected from the 403. Keep all source refs until protection can be authoritatively checked and a supported auditable deletion operation is available.
+- No source refs deleted, moved or rewritten; no production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/live-Moltbook changes.
+- Next: obtain an admin-capable branch-protection read and supported delete-ref operation before any source cleanup. Preserve #895 and #880.
+
+---
+
 ## 2026-12-24T02:54:44.008Z — 140 archive refs indexed; all 97 candidate branches classified
 
 - Archive register: 140 refs, all indexed; 138 exact source/recorded-head matches and two orphaned documentation snapshots.
