@@ -295,6 +295,19 @@ function canSpendOptionalRead(client) {
   return !snapshot || !Number.isFinite(snapshot.remaining) || snapshot.remaining > 0;
 }
 
+function renderedProfileReadbackDiagnostic({ attempted = false, status = 'not-attempted',
+  reason = null, html, posts, error } = {}) {
+  return {
+    attempted: attempted === true,
+    status,
+    reason: typeof reason === 'string' ? reason : null,
+    htmlChars: typeof html === 'string' ? html.length : null,
+    postsParsed: Array.isArray(posts) ? posts.length : null,
+    errorCode: typeof error?.code === 'string' ? error.code : null,
+    errorStatus: Number.isFinite(error?.status) ? error.status : null
+  };
+}
+
 function rowsOf(response, key) {
   const root = rootData(response);
   // Moltbook has returned both comments and recentComments for comment feeds,
@@ -724,14 +737,33 @@ export function createMoltbookHeartbeatPlatform({
       const profileReadsUsed = coreBudget && publicBudget
         ? coreBudget.used + publicBudget.used : null;
       const optionalPageAllowed = profileReadsUsed === null || profileReadsUsed < 5;
-      if (optionalPageAllowed && typeof readClient.getPublicAgentProfilePage === 'function') {
+      const pageCapabilityAvailable = typeof readClient.getPublicAgentProfilePage === 'function';
+      let renderedProfileReadback = renderedProfileReadbackDiagnostic({
+        reason: !pageCapabilityAvailable
+          ? 'profile-page-read-capability-unavailable'
+          : (!optionalPageAllowed ? 'optional-profile-page-read-budget-exhausted' : 'profile-page-read-not-attempted')
+      });
+      if (optionalPageAllowed && pageCapabilityAvailable) {
         try {
           const pageResponse = await readClient.getPublicAgentProfilePage(expectedAgent);
           const candidate = parseMoltbookPublicProfilePosts(pageResponse?.html, expectedAgent);
+          renderedProfileReadback = renderedProfileReadbackDiagnostic({
+            attempted: true,
+            status: candidate.available ? 'parsed' : 'parse-rejected',
+            reason: candidate.available ? null : candidate.reason ?? 'rendered-profile-parser-rejected-without-reason',
+            html: pageResponse?.html,
+            posts: candidate.posts
+          });
           if (candidate.available) renderedProfile = candidate;
-        } catch {
-          // The public API lists remain authoritative; a failed optional HTML
-          // cross-check must not turn a healthy public profile into an outage.
+        } catch (error) {
+          renderedProfileReadback = renderedProfileReadbackDiagnostic({
+            attempted: true,
+            status: 'fetch-failed',
+            reason: 'profile-page-read-threw',
+            error
+          });
+          // The public API lists remain authoritative; the diagnostic records why
+          // the optional rendered cross-check was unavailable.
         }
       }
 
@@ -808,6 +840,7 @@ export function createMoltbookHeartbeatPlatform({
           postsReturnedByApiProfile: postsRoot.posts.length,
           postsReturnedByPublicProfileList: postsRoot.posts.length,
           postsReturnedByRenderedProfile: renderedProfile ? renderedProfile.posts.length : null,
+          renderedProfileReadback,
           postsNotListedOnRenderedProfile: renderedProfile
             ? posts.filter(item => item.id && !item.renderedListed).map(item => item.id) : null,
           postsWithoutVisibleVerifiedMark: posts.filter(item => item.publiclyListed && !item.verificationPassed).map(item => item.id),
@@ -886,13 +919,33 @@ export function createMoltbookHeartbeatPlatform({
     }
 
     let renderedProfile = null;
-    if (typeof readbackClient.getPublicAgentProfilePage === 'function' && canSpendOptionalRead(readbackClient)) {
+    const profilePageCapabilityAvailable = typeof readbackClient.getPublicAgentProfilePage === 'function';
+    const optionalPageReadAllowed = profilePageCapabilityAvailable && canSpendOptionalRead(readbackClient);
+    let renderedProfileReadback = renderedProfileReadbackDiagnostic({
+      reason: !profilePageCapabilityAvailable
+        ? 'profile-page-read-capability-unavailable'
+        : (!optionalPageReadAllowed ? 'optional-profile-page-read-budget-exhausted' : 'profile-page-read-not-attempted')
+    });
+    if (optionalPageReadAllowed) {
       try {
         const page = await readbackClient.getPublicAgentProfilePage(expectedAgent);
         const candidate = parseMoltbookPublicProfilePosts(page?.html, expectedAgent);
+        renderedProfileReadback = renderedProfileReadbackDiagnostic({
+          attempted: true,
+          status: candidate.available ? 'parsed' : 'parse-rejected',
+          reason: candidate.available ? null : candidate.reason ?? 'rendered-profile-parser-rejected-without-reason',
+          html: page?.html,
+          posts: candidate.posts
+        });
         if (candidate.available) renderedProfile = candidate;
-      } catch {
-        // The anonymous API remains authoritative when the client-rendered page is only an app shell.
+      } catch (error) {
+        renderedProfileReadback = renderedProfileReadbackDiagnostic({
+          attempted: true,
+          status: 'fetch-failed',
+          reason: 'profile-page-read-threw',
+          error
+        });
+        // The anonymous API remains authoritative; keep the safe failure reason.
       }
     }
     return {
@@ -900,6 +953,7 @@ export function createMoltbookHeartbeatPlatform({
       posts: listRoot.posts,
       rendered: Boolean(renderedProfile),
       renderedPosts: renderedProfile?.posts ?? null,
+      renderedProfileReadback,
       source: renderedProfile ? 'anonymous-rendered-public-profile-posts-tab-and-api' : 'anonymous-public-profile-api-only',
       profileUrl: API_ORIGIN + '/u/' + encodeURIComponent(expectedAgent),
       apiPosts: listRoot.posts
@@ -995,6 +1049,7 @@ export function createMoltbookHeartbeatPlatform({
       profileListed,
       renderedListed,
       profileReadbackSource: profile?.source ?? 'public-profile-unavailable',
+      renderedProfileReadback: profile?.renderedProfileReadback ?? null,
       readbackSource: result.readbackSource,
       evidence: verified
         ? (profile?.rendered
