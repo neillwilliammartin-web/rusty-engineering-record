@@ -1,3 +1,14 @@
+## 2026-12-24T02:30:37.270Z — 98 archive refs fully indexed
+
+- Complete branch enumeration: 1,397 refs across 15 pages; 98 recycle-bin refs, all 98 indexed in RECYCLE-BIN.md. Ninety-six match extant source branches or recorded PR heads; two older documentation snapshots have no current source branch but retain exact commit objects.
+- Added four exact-SHA snapshots for extant documentation branches and one for PR #1206's stale/redundant PR head. All five archive comparisons are identical (0 ahead / 0 behind). No original source refs deleted or rewritten.
+- PR #1206 closed unmerged as redundant after PR #1205 merged. Its exact head is now retained at `archive/recycle-bin/2026-12/docs-reconcile-93-archive-refs-20261224`.
+- Four additional documentation sources have no exact PR association; their branch-vs-main positions are recorded in BRANCH-AND-PR-STATUS.md. They remain recovery snapshots only, not release candidates.
+- No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook changes. Tag enumeration and branch-protection checks remain unavailable through the connected actions; no deletion-readiness claim is made.
+- Next: continue candidate-by-candidate review of unique candidate branches, checking PR history, tags, workflow references, branch protection and recovery value before considering any source-ref removal. Preserve #895 and #880.
+
+---
+
 ## 2026-12-24T02:28:35Z — 93 archive refs fully reconciled
 
 - Fresh scan: 1,389 branch refs across 14 pages; 93 archive refs, all indexed in RECYCLE-BIN.md. Ninety-one archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
