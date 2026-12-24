@@ -365,6 +365,78 @@ function preparedActionErroredWorkflowDetails(overrides = {}) {
   };
 }
 
+const knownProfileB0645ErroredInstanceId = 'rusty-online-20261224064500000';
+
+function profileB0645ErroredInstance(overrides = {}) {
+  return {
+    id: knownProfileB0645ErroredInstanceId,
+    created_on: '2026-12-24T06:45:48.917Z',
+    status: 'errored',
+    trigger_source: 'binding',
+    ...overrides
+  };
+}
+
+function profileB0645ErroredWorkflowDetails(overrides = {}) {
+  return {
+    result: {
+      params: {
+        heartbeatId: knownProfileB0645ErroredInstanceId,
+        scheduledAt: '2026-12-24T06:45:00.000Z',
+        workProfile: 'b'
+      },
+      trigger: { source: 'binding' },
+      versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+      start: '2026-12-24T06:45:49.006Z',
+      end: '2026-12-24T06:46:43.066Z',
+      success: false,
+      status: 'errored',
+      step_count: 19,
+      error: {
+        name: 'Error',
+        message: 'Profile B attempted work outside GET-only community-action recovery'
+      },
+      ...overrides
+    }
+  };
+}
+
+const knownProfileB0845ErroredInstanceId = 'rusty-online-20261224084500000';
+
+function profileB0845ErroredInstance(overrides = {}) {
+  return {
+    id: knownProfileB0845ErroredInstanceId,
+    created_on: '2026-12-24T08:45:48.182Z',
+    status: 'errored',
+    trigger_source: 'binding',
+    ...overrides
+  };
+}
+
+function profileB0845ErroredWorkflowDetails(overrides = {}) {
+  return {
+    result: {
+      params: {
+        heartbeatId: knownProfileB0845ErroredInstanceId,
+        scheduledAt: '2026-12-24T08:45:00.000Z',
+        workProfile: 'b'
+      },
+      trigger: { source: 'binding' },
+      versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+      start: '2026-12-24T08:45:48.270Z',
+      end: '2026-12-24T08:46:55.497Z',
+      success: false,
+      status: 'errored',
+      step_count: 26,
+      error: {
+        name: 'Error',
+        message: 'Profile B attempted work outside GET-only community-action recovery'
+      },
+      ...overrides
+    }
+  };
+}
+
 const knownCompletedKeyLimitErroredInstanceId = 'rusty-online-20261224004500000';
 
 function completedKeyLimitErroredInstance(overrides = {}) {
@@ -1284,15 +1356,15 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
   }), /started after candidate activation/);
 });
 
-test('runCloudflareFreeReserveCheck verifies all three exact historical failures through read-only instance detail requests', async () => {
+test('runCloudflareFreeReserveCheck verifies all five exact historical failures through read-only instance detail requests', async () => {
   const calls = [];
-  const now = new Date('2026-12-24T01:05:00.000Z');
-  const cpuUntil = '2026-12-24T00:55:00.000Z';
-  const cpuStart = '2026-12-22T00:55:00.000Z';
-  const workflowCpuStart = '2026-12-23T18:55:00.000Z';
-  const workflowWithThreeErrors = activeRustyWorkflow({
+  const now = new Date('2026-12-24T09:00:00.000Z');
+  const cpuUntil = '2026-12-24T08:55:00.000Z';
+  const cpuStart = '2026-12-22T08:55:00.000Z';
+  const workflowCpuStart = '2026-12-24T02:55:00.000Z';
+  const workflowWithFiveErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 3,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 5,
       complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
@@ -1303,14 +1375,22 @@ test('runCloudflareFreeReserveCheck verifies all three exact historical failures
       : String(url).endsWith('/settings')
         ? workerSettingsResponse()
         : String(url).includes('/instances?')
-          ? workflowInstancesResponse([completedKeyLimitErroredInstance()])
+          ? workflowInstancesResponse([
+              completedKeyLimitErroredInstance(),
+              profileB0645ErroredInstance(),
+              profileB0845ErroredInstance()
+            ])
           : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
             ? historicalErroredWorkflowDetails()
             : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
               ? preparedActionErroredWorkflowDetails()
               : String(url).endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
                 ? completedKeyLimitErroredWorkflowDetails()
-                : workflowWithThreeErrors;
+                : String(url).endsWith('/instances/' + knownProfileB0645ErroredInstanceId)
+                  ? profileB0645ErroredWorkflowDetails()
+                  : String(url).endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
+                    ? profileB0845ErroredWorkflowDetails()
+                    : workflowWithFiveErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1322,16 +1402,19 @@ test('runCloudflareFreeReserveCheck verifies all three exact historical failures
     fetchImpl,
     now
   });
-  for (const id of [knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId, knownCompletedKeyLimitErroredInstanceId]) {
+  const expectedIds = [
+    knownHistoricalErroredInstanceId,
+    knownPreparedActionErroredInstanceId,
+    knownCompletedKeyLimitErroredInstanceId,
+    knownProfileB0645ErroredInstanceId,
+    knownProfileB0845ErroredInstanceId
+  ];
+  for (const id of expectedIds) {
     assert.ok(calls.some(call =>
       call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + id)
     ));
   }
-  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [
-    knownHistoricalErroredInstanceId,
-    knownPreparedActionErroredInstanceId,
-    knownCompletedKeyLimitErroredInstanceId
-  ]);
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
   assert.equal(result.projectedWorkflowStepsToday, 2_303);
 
@@ -1352,7 +1435,7 @@ test('runCloudflareFreeReserveCheck verifies all three exact historical failures
     accountId: 'test-account',
     fetchImpl: mismatchedDetailsFetch,
     now
-  }), /does not match an exact approved pre-release incident/);
+  }), /does not match an exact approved historical incident/u);
 });
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
   assert.throws(() => evaluate({
