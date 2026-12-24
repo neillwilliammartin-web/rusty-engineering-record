@@ -1,3 +1,16 @@
+# Final lifecycle review — 241 archive refs reconciled (2026-12-24T03:13:13.988Z)
+
+- Fresh live Git refs readback returned 241 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 241 exact ref names and SHAs.
+- Seven newly indexed refs preserve four documentation PR heads: merged PR #1260 (`579b4c01467281bdfbb49554b373132cc2dccbea`); closed-unmerged PR #1261 (`f35dbdd00fc18aee9da0a411e1d5839ebda61682`, two aliases); PR #1262 (`470c902307017c41639ee1126a5ba3802f4eda83`, two aliases); and PR #1263 (`059303b666a22fa00f17d263203d9f6e9f6b75bf`, two aliases). All seven archive refs match their exact current source branch heads.
+- 239 archive refs match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source ref. Duplicate aliases are counted as refs, not unique commit histories.
+- Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots. All 91 distinct candidate-head SHAs remain recoverable.
+- Held-post-intent pair: two source refs share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expire 12 January 2027; keep refs and artifacts through expiry.
+- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
+- No connected GitHub delete-ref action is available. No original source ref has been deleted, moved or rewritten; no ref-update workaround will be used.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 234 archive refs indexed (2026-12-24T03:11:30.814Z)
 
 - Archive-prefix scan returned 234 refs; RECYCLE-BIN.md now indexes all 234. Two hundred and thirty-two match exact live-source or recorded PR-head/merge-commit SHAs; two older documentation snapshots remain orphaned but recoverable.
