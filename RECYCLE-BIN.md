@@ -16,6 +16,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `docs/index-pr1240-head-20261224` | `a402526bc2c47f3039173c477b8df34b91be445d` | `archive/recycle-bin/2026-12/pr-1245-head-docs-index-pr1240-20261224-a402526bc2` | [#1245](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1245), closed unmerged | Exact PR-head SHA preserved for the documentation-only index of PR #1240's lifecycle review head. | Original ref retained; no deletion |
 | 2026-12-24 | `PR #600 merge commit` (historical merge result; not the current branch head) | `7f51354ef5139adbed5e2f978f455decf240bbc3` | `archive/recycle-bin/2026-12/pr-600-merge-commit-first-pass-writing-7f51354ef5139adbed5e2f978f455decf240bbc3` | [#600](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/600), recorded merged | Exact merge-commit SHA preserved. This merge commit is not an ancestor of today's production release (30 commits ahead / 2,087 behind), so it is retained separately from the current candidate head and from the release branch. | Current candidate source ref retained; historical merge result archived |
 | 2026-12-24 | `docs/lifecycle-review-13-ancestor-candidates-20261224` | `5957a2a638006af6407dcd1544b21693519085cd` | `archive/recycle-bin/2026-12/pr-1240-head-docs-lifecycle-review-13-ancestor-candidates-20261224` | [#1240](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1240), closed unmerged | Exact source/archive SHA match; preserves the documentation-only lifecycle eligibility review head. | Original ref retained; no deletion |
 |---|---|---|---|---|---|---|
@@ -613,3 +614,10 @@ The thirteen zero-unique candidate branches remain only a *future* retirement sh
 - Added PR #1240's closed-unmerged documentation head at exact SHA `5957a2a638006af6407dcd1544b21693519085cd`; the source branch remains present and the archive points to the same SHA.
 - Added PR #600's historical merge commit at exact SHA `7f51354ef5139adbed5e2f978f455decf240bbc3`. The merge commit is not an ancestor of current production (30 ahead / 2,087 behind), so it remains separately recoverable and is not conflated with the current candidate branch head.
 - All 223 live archive refs are now represented in the table, and all 223 archive ref SHAs match their recorded 40-character SHAs. The two older orphaned documentation snapshots remain recoverable. No original source branch was deleted, moved or rewritten.
+
+
+### Live archive inventory reconciliation — PR #1245 head (24 December 2026)
+
+- A fresh refs readback returned 224 archive refs; one was missing from the canonical table: `archive/recycle-bin/2026-12/pr-1245-head-docs-index-pr1240-20261224-a402526bc2`.
+- Added the exact closed-unmerged PR #1245 documentation head `a402526bc2c47f3039173c477b8df34b91be445d`. The archive ref resolves to the same SHA as the recorded PR head.
+- The canonical table now indexes 224 live archive refs. No original source branch was deleted, moved or rewritten; no runtime or production changes.
