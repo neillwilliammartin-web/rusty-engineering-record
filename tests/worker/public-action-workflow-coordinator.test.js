@@ -2623,6 +2623,25 @@ test('legacy anonymous-thread readbacks isolate accepted non-retryable replies w
     ['due-jobs', now, 500],
     ['save-preparation', independentReply.id, now, reservationId]
   ]);
+
+  const mismatchedReservation = structuredClone(pending[0]);
+  mismatchedReservation.outcome.submissionEvidence.usageReservationId = 'different-reservation';
+  const mismatchedRuntime = {
+    ...runtime,
+    repository: {
+      ...runtime.repository,
+      async listPendingPublicActionSubmissions() { return [mismatchedReservation]; },
+      async listDueJobs() { throw new Error('mismatched reservation evidence must stay readback-only'); }
+    }
+  };
+  const blocked = await runPublicActionPreparationStep({
+    step: durableStep(), envelope: envelope(), env: {},
+    runtimeFactory: () => mismatchedRuntime,
+    heartbeatRunner: async () => { throw new Error('mismatched reservation evidence must never submit'); }
+  });
+  assert.equal(blocked.status, 'readback-recovery-pending');
+  assert.equal(blocked.actionId, mismatchedReservation.submission.actionId);
+  assert.equal(blocked.publicWrites, 0);
 });
 
 test('an accepted comment with a verified receipt remains readback-only after its recovery cooldown expires', async () => {
