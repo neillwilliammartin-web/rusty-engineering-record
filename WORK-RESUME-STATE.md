@@ -1,3 +1,22 @@
+## 2026-12-24T06:06:03Z — recycle-bin cleanup merged and verified
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; canonical branch `main`.
+- PR #1295 merged by squash at `2026-12-24T06:06:03Z`; merge commit `fc55faaef97cd0027bb16c7183440711f137b232`; exact PR head `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`; base `c9a58f21897c29d5aaea4a85d02935b972994c46`.
+- Post-merge GitHub readback: `main` points to the merge commit; PR #1295 is closed/merged. Its working branch remains present at the exact original head SHA and is now contained in main history.
+- Final live inventory: 3,226 refs total; 1,732 recycle-bin refs; 1,494 non-archive refs. All 1,732 live archive names are represented in `RECYCLE-BIN.md`; 1,731 standard table rows match exact live archive SHAs, and the separately itemized PR #1293 head archive exact-matches.
+- 1,492/1,494 non-archive heads have exact-SHA archive pins. The only two without separate pins are `main` and the merged PR #1295 branch; the latter's exact head is preserved in main history.
+- PR #1293 remains closed unmerged, its original branch remains, and its exact head remains archived.
+- PR #1295 changed only three documentation files, with 1,870 additions and zero deletions. Manual review and live-ref reconciliation completed. No check runs/statuses/workflow runs were present because the Rusty Source CI pull-request path filters exclude documentation-only changes; no CI pass is claimed. No independent GitHub review submission exists.
+- No original source refs were deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity.
+- `event_at`: `2026-12-24T06:06:03Z`; `recorded_at`: write request timestamp recorded in the GitHub commit metadata for this checkpoint.
+
+### Next
+- Archive-index work is complete. Do not create additional archive refs unless a new eligible non-archive source head appears in a fresh live inventory.
+- Preserve the merged PR branch and all original refs; do not delete or rewrite branches under the archive-only instruction.
+- No further action is required for this cleanup.
+
+---
+
 ## 2026-12-24T06:00:00Z — fresh recycle-bin audit and next action
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; active documentation branch: `archive-register/index-all-1091-refs-20261224`; PR #1295 is open/draft/unmerged.
