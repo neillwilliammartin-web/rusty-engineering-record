@@ -1608,3 +1608,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Fourteen further candidate branches were compared with `rusty-production-release-20261211`; each has 1–616 candidate-only commits and distinct source/test/config/workflow history. All remain preserved pending PR, tag, workflow-reference, protection and rollback-value review.
 - Pairwise comparisons confirm the three 18 December release candidates diverge; the GPT6-named candidate's inspected unique paths are tests only, and no model change is inferred.
 - Archive inventory remains 104 refs, all indexed; 102 independently verified and two orphaned documentation snapshots. No original refs deleted, moved or rewritten; no production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+
+
+## 2026-12-24 — 118-ref archive reconciliation checkpoint
+
+- Main base used: `db1c68cb50373dd417f839c944f3ea04292a35e9`.
+- A fresh de-duplicated paginated scan returned 118 archive refs; fourteen additional archive refs were added to the canonical table. Each was compared directly with its still-present source branch and matched exactly (0 ahead / 0 behind).
+- These source branches remain intact. Do not infer they are obsolete or safe to delete from the existence of an archive snapshot; individual PR, release, rollback, tag and workflow review remains necessary.
+- Canonical inventory: 118 refs, 116 exact source/recorded-head matches and two older orphaned documentation snapshots. No source refs deleted, moved or rewritten; no production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
