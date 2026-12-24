@@ -1,3 +1,15 @@
+# Branch and PR status — 398 archive refs indexed; archive-only scope (2026-12-24T03:42:25.296Z)
+
+- Owner direction: recycling-bin cleanup means reversible exact-SHA archive refs only. Deletion is not a pending objective. No original branch is to be removed, moved or rewritten.
+- Live Git ref readback: 398 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 398. 396 refs match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source branch but remain recoverable.
+- Candidate inventory: 97 current candidate branches, 91 distinct head SHAs. All 97 have canonical named per-branch archive refs at exact matching source SHAs. All 97 original candidate refs remain present and unchanged.
+- Additional documentation housekeeping group: 73 `docs/index-*` branches, 71 distinct heads. All 73 now have their own canonical archive aliases, each verified against its exact live source SHA. Duplicate aliases intentionally preserve separate branch identities.
+- These documentation-index refs are historical bookkeeping snapshots. Original source branches remain unchanged. Other engineering branch families (`fix/`, `feat/`, `release/`, `automation/`, `observer/`, backups and similar) have not been swept into the archive; they need separate evidence-based classification.
+- Candidate classification remains descriptive only: 84 contain candidate-only commits and thirteen are production ancestors. Both groups remain preserved; no branch is queued for deletion.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed. Branch protection access remains unverified where GitHub returned HTTP 403; no deletion is planned.
+
+---
+
 # Branch and PR status — 325 archive refs indexed and reconciled (2026-12-24T03:34:15.830Z)
 
 - PR #1283 merged at `2026-12-24T03:33:37Z` as main commit `2bf7a20aaa1b4c993c74c36e991dace1deaa0c29`; this final checkpoint confirms the merged main state.
