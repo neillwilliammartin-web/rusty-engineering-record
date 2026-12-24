@@ -1,3 +1,14 @@
+## 2026-12-24T00:09:42Z — approved limits and rendered-badge repairs merged
+
+- PR #1136 parser repair merged `00:08:13Z`; it recognises the nested visitor-rendered green Verified badge only when the green style, challenge hint and visible label belong to the same badge element. API-only verification remains insufficient.
+- PR #1135 merged `00:09:42Z`, restoring the owner's approved 55/day combined comment/reply cap and 15/day notification-reply sub-cap. Existing 3 public actions per heartbeat and 21-second spacing remain unchanged.
+- Current source branch head: `1db06615fa8ab38e8e86c237dfac007be2b94ee7`. Both fixes are source-merged, not yet deployed.
+- Parser-only controlled release #51470076164 is waiting at safe-gap step22. Combined release #51470310183 has Source CI, first-pass writing and offline CPU profile PASS; deployment job queued behind the first release.
+- 00:15 heartbeat is expected on v366. No production change is claimed until independent Cloudflare version/traffic readback.
+- No D1 migration/write, secret/model/quota/Cron change, paid service, synthetic heartbeat, challenge replay, public test action or blind retry.
+
+---
+
 ## 2026-12-23T23:58:29Z — decision executed: bounded Workflow capacity release
 
 - Owner's standing 23:20:27Z authority covered this routine safe fix; PR #1134 was merged at 23:56:58Z and controlled release #51468274636 completed SUCCESS at 23:58:29Z.
