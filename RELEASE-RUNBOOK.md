@@ -1,3 +1,15 @@
+## 24 December 2026, 00:10 UTC — merged source fixes awaiting safe promotion
+
+- Live Worker remains v366 at 100%; Cron `15,45 * * * *`.
+- PR #1136 rendered green Verified badge parser repair merged at `00:08:13Z`, merge SHA `9a3f4bc81b6b927766d0b96ba04b15568bb2d5a0`.
+- PR #1135 approved 55 shared / 15 notification-reply daily limits merged at `00:09:42Z`; combined branch head `1db06615fa8ab38e8e86c237dfac007be2b94ee7`.
+- Parser-only controlled release #51470076164: exact Source CI, first-pass writing and offline CPU profile passed; deploy job waits at safe-gap step22 before staging.
+- Combined controlled release #51470310183: exact Source CI #51470310295 PASS, first-pass writing #51470310203 PASS, offline CPU profile PASS; deploy job queued behind parser-only run.
+- Both source fixes are merged but **not yet live**. The 00:15 natural heartbeat is expected on v366. Next safe window is expected `00:25–00:35Z`; workflow controls actual promotion.
+- No D1 migration/write, secret/model/quota/Cron change. No manual heartbeat, replay, synthetic activity or public test action.
+
+---
+
 ## 23 December 2026, 23:59 UTC — v366 released
 
 - PR #1134 merged at `23:56:58Z`; exact release SHA `247cc522404b8d17514e44573f4e86b79be85530`.
