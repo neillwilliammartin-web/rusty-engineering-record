@@ -270,6 +270,8 @@ export async function runPublicActionPreparationStep({
   envelope,
   env,
   notificationSyncSummary = null,
+  leaseContinuation = null,
+  profileCheckSummary = null,
   runtimeFactory = createRustyWorkerRuntime,
   heartbeatRunner = runHeartbeat
 } = {}) {
@@ -298,6 +300,30 @@ export async function runPublicActionPreparationStep({
     let heartbeatState = await runtime.repository.getHeartbeatState();
     const activeRunBelongsToCurrentHeartbeat =
       heartbeatState?.activeRun?.runId === current.heartbeatId;
+    const leaseContinuationMatches = leaseContinuation !== null &&
+      leaseContinuation !== undefined &&
+      leaseContinuation.runId === current.heartbeatId &&
+      activeRunBelongsToCurrentHeartbeat &&
+      leaseContinuation.startedAt === heartbeatState.activeRun.startedAt &&
+      leaseContinuation.leaseExpiresAt === heartbeatState.activeRun.leaseExpiresAt &&
+      Number.isFinite(Date.parse(heartbeatState.activeRun.leaseExpiresAt)) &&
+      Date.parse(heartbeatState.activeRun.leaseExpiresAt) > Date.parse(now);
+    if (leaseContinuation !== null && leaseContinuation !== undefined && !leaseContinuationMatches) {
+      return {
+        status: 'safe-work-pending',
+        reason: 'heartbeat-lease-continuation-invalid',
+        detail: 'The exact active heartbeat lease no longer matches the continuation checkpoint; no public action was attempted.',
+        job: null,
+        actionId: null,
+        receipt: null,
+        publicWrites: 0,
+        readbackOnlyRecovery: true,
+        lastPublicWriteAt: heartbeatState.lastPublicWriteAt ?? current.lastPublicWriteAt,
+        pendingHeartbeatCompletion: null,
+        heartbeatState,
+        subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
+      };
+    }
     if (heartbeatState?.activeRun && !activeRunBelongsToCurrentHeartbeat &&
         typeof runtime.recoverStaleRun !== 'function') {
       return {
@@ -592,6 +618,8 @@ export async function runPublicActionPreparationStep({
       heartbeatState,
       workProfile: current.workProfile,
       isContinuation: true,
+      leaseContinuation: leaseContinuationMatches ? leaseContinuation : null,
+      profileCheckSummary,
       notificationSyncSummary: notificationSyncSummary ?? {
         available: false,
         durableBacklogAvailable: false
@@ -648,6 +676,7 @@ export async function runPublicActionPreparationStep({
           utcDate: prepared.utcDate
         }),
         heartbeatState: updatedHeartbeatState,
+        profileCheckSummary: result.profileCheck ?? profileCheckSummary ?? null,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
@@ -683,6 +712,7 @@ export async function runPublicActionPreparationStep({
         ? updatedHeartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt
         : current.lastPublicWriteAt,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+      profileCheckSummary: result.profileCheck ?? profileCheckSummary ?? null,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
   });
