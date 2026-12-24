@@ -1959,8 +1959,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const id=text(reservationId,'reservationId');
       const row=await first('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
       if(!row) throw new Error('reservation not found');
-      if(row.status==='unknown') return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),
-        estimate:row.estimate,actual:row.actual,jobId:row.job_id,dayUtc:row.day_utc,status:'unknown'};
+      // Readback recovery can revisit an action whose usage was already
+      // settled by an earlier authoritative result. Preserve that settlement;
+      // uncertainty marking must never downgrade a settled reservation.
+      if(row.status==='unknown' || row.status==='settled') return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),
+        estimate:row.estimate,actual:row.actual,jobId:row.job_id,dayUtc:row.day_utc,status:row.status};
       if(row.status!=='pending') throw new Error('reservation is not pending');
       const timestamp=now();
       const result=await run("UPDATE rusty_usage_reservations SET status='unknown',updated_at=? WHERE id=? AND status='pending'",timestamp,id);

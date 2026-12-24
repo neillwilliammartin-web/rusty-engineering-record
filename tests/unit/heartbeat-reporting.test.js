@@ -61,6 +61,90 @@ test('report gives a plain-English result with counts, pending work, allowance a
   assert.match(report.plainEnglish, /Latest public comment: 2026-12-08T21:20:00.000Z \(ID public-comment-2\)/);
 });
 
+test('Workflow report exposes real step and notification metrics instead of legacy zero counters', () => {
+  const heartbeat = 'rusty-online-20261224161500000';
+  const replyJob = 'notification-reply:workflow-summary-reply';
+  const event = createHeartbeatEvent({
+    id: heartbeat + ':workflow-report-updated',
+    heartbeatId: heartbeat,
+    at: '2026-12-24T16:15:00.000Z',
+    type: 'heartbeat-report-updated',
+    description: 'The durable Workflow heartbeat report was saved.',
+    details: {
+      workerRunId: heartbeat,
+      wakeSlot: '2026-12-24T16:15:00.000Z',
+      workflow: true,
+      workProfile: 'a',
+      workflowSummary: {
+        workProfile: 'a',
+        workflowStatus: 'incomplete',
+        workflowStepCount: 31,
+        notificationInboxReadStatus: 'available',
+        notificationReadAttempts: 1,
+        notificationPagesRead: 1,
+        notificationsSeen: 10,
+        notificationItemsProcessed: 10,
+        notificationItemsPersisted: 10,
+        notificationUnclassifiedItems: 0,
+        notificationCategoryCounts: { reply: 4, mention: 3, comment: 3 },
+        notificationPageHasMore: true,
+        notificationPageFullyProcessed: true,
+        notificationPageCursorStatus: 'held',
+        notificationPostsChecked: 3,
+        notificationCommentWorkUnitsProcessed: 3,
+        notificationReplyDraftAttempts: 1,
+        notificationReplyDraftAccepted: 1,
+        notificationReplyJobsPersisted: 1,
+        notificationReplyJobId: replyJob,
+        replyWorkPendingCount: 3,
+        researchStepStatus: 'step-limit',
+        researchStepsExecuted: 11,
+        researchPhaseCheckpointed: false,
+        protectedResearchStatus: 'step-limit',
+        protectedResearchSteps: 11,
+        publicWrites: 0,
+        researchItemsSaved: null,
+        requestBudgets: {
+          optionalResearch: { used: 0, limit: 1 },
+          discussionDiscovery: { used: 7, limit: 7 },
+          freshThreadReads: { used: 3, limit: 3 }
+        },
+        jobIds: [replyJob]
+      }
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: heartbeat,
+    startedAt: '2026-12-24T16:15:00.000Z',
+    updatedAt: '2026-12-24T16:16:00.000Z',
+    finishedAt: '2026-12-24T16:16:00.000Z',
+    scheduledSlot: '2026-12-24T16:15:00.000Z',
+    status: 'completed-with-holds',
+    events: [event],
+    pendingWork: ['Three notification replies remain queued.']
+  });
+
+  assert.equal(report.counts.workerRuns, 1);
+  assert.equal(report.counts.workflowRuns, 1);
+  assert.equal(report.counts.workflowSteps, 31);
+  assert.equal(report.counts.notificationsSeen, 10);
+  assert.equal(report.counts.notificationPagesRead, 1);
+  assert.equal(report.counts.notificationPostsChecked, 3);
+  assert.equal(report.counts.notificationDraftAttempts, 1);
+  assert.equal(report.counts.notificationReplyDraftsAccepted, 1);
+  assert.equal(report.counts.notificationReplyJobsPersisted, 1);
+  assert.equal(report.counts.researchItemsSaved, null);
+  assert.equal(report.counts.researchProfilesAttempted, 1);
+  assert.equal(report.counts.researchProfilesCompleted, 0);
+  assert.equal(report.scheduledWakes[0].workflowSteps, 31);
+  assert.equal(report.scheduledWakes[0].notificationsSeen, 10);
+  assert.equal(report.proof.jobIds.includes(replyJob), true);
+  assert.equal(report.proof.researchProfiles[0].outcome, 'step-limit');
+  assert.equal(report.proof.notificationInbox[0].notificationCategoryCounts.reply, 4);
+  assert.match(report.plainEnglish, /Workflow steps: 31/u);
+  assert.match(report.plainEnglish, /Research items saved: NOT AVAILABLE/u);
+});
+
 test('report refuses to call in-progress work completed and records no evidence as unknown', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-2', startedAt: '2026-12-07T14:15:00.000Z',

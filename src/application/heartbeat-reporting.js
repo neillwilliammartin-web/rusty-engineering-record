@@ -446,6 +446,8 @@ function buildScheduledWakeSummaries(events) {
         wakeSlot: new Date(Date.parse(slot)).toISOString(),
         workerRunIds: [],
         workerSteps: 0,
+        workflowRuns: 0,
+        workflowSteps: 0,
         profileChecks: 0,
         researchProfiles: [],
         internalActionBudgets: [],
@@ -488,6 +490,30 @@ function buildScheduledWakeSummaries(events) {
       wake.notificationCommentsChecked += Number(event.details?.commentsChecked ?? 0);
     }
     if (event.type === 'notification-seen') wake.notificationsSeen += 1;
+    if (event.details?.workflow === true && event.details?.workflowSummary &&
+        typeof event.details.workflowSummary === 'object') {
+      const summary = event.details.workflowSummary;
+      wake.workflowRuns += 1;
+      wake.workflowSteps += Number.isSafeInteger(summary.workflowStepCount) ? summary.workflowStepCount : 0;
+      wake.notificationChecks += Number.isSafeInteger(summary.notificationReadAttempts) ? summary.notificationReadAttempts : 0;
+      wake.notificationPagesRead += Number.isSafeInteger(summary.notificationPagesRead) ? summary.notificationPagesRead : 0;
+      wake.notificationsSeen += Number.isSafeInteger(summary.notificationsSeen) ? summary.notificationsSeen : 0;
+      wake.notificationPostsChecked += Number.isSafeInteger(summary.notificationPostsChecked) ? summary.notificationPostsChecked : 0;
+      wake.notificationCommentsChecked += Number.isSafeInteger(summary.notificationCommentWorkUnitsProcessed)
+        ? summary.notificationCommentWorkUnitsProcessed : 0;
+      if (typeof summary.workProfile === 'string') {
+        wake.researchProfiles.push({
+          profile: summary.workProfile,
+          outcome: summary.workflowStatus === 'errored' ? 'failed'
+            : summary.researchPhaseCheckpointed === true ? 'completed'
+              : summary.researchStepStatus ?? 'incomplete',
+          workflowSteps: summary.workflowStepCount ?? null,
+          researchStepsExecuted: summary.researchStepsExecuted ?? 0,
+          protectedResearchStatus: summary.protectedResearchStatus ?? null,
+          protectedResearchSteps: summary.protectedResearchSteps ?? 0
+        });
+      }
+    }
     if (['public-action-attempted', 'public-action-confirmed', 'public-action-held', 'public-action-readback-updated'].includes(event.type)) {
       const details = event.details ?? {};
       const actionId = details.actionId ?? details.intentId ?? details.publicActionId ?? details.jobId;
@@ -686,6 +712,28 @@ export function buildHeartbeatReport({
   const normalizedEvents = events.map(event =>
     normalizePublicActionVerification(createHeartbeatEvent(event))
   );
+  const workflowSummaryEvents = normalizedEvents
+    .filter(event => event.details?.workflow === true &&
+      event.details?.workflowSummary && typeof event.details.workflowSummary === 'object' &&
+      !Array.isArray(event.details.workflowSummary))
+    .map(event => ({ event, summary: event.details.workflowSummary }));
+  const workflowSummary = workflowSummaryEvents.at(-1)?.summary ?? null;
+  const sumWorkflowMetric = key => workflowSummaryEvents.reduce((total, item) => {
+    const value = item.summary?.[key];
+    return total + (Number.isSafeInteger(value) && value >= 0 ? value : 0);
+  }, 0);
+  const hasWorkflowMetric = key => workflowSummaryEvents.some(item =>
+    Number.isSafeInteger(item.summary?.[key]) && item.summary[key] >= 0
+  );
+  const workflowCategoryCounts = workflowSummaryEvents.reduce((totals, item) => {
+    const categories = item.summary?.notificationCategoryCounts;
+    if (!categories || typeof categories !== 'object' || Array.isArray(categories)) return totals;
+    for (const [category, value] of Object.entries(categories)) {
+      if (!/^[a-z][a-z0-9_-]{0,63}$/u.test(category) || !Number.isSafeInteger(value) || value < 0) continue;
+      totals[category] = (totals[category] ?? 0) + value;
+    }
+    return totals;
+  }, {});
   const workflowPublicActionEvents = normalizedEvents
     .filter(event => event.type === 'heartbeat-report-updated')
     .flatMap(event => {
@@ -786,8 +834,14 @@ export function buildHeartbeatReport({
   const scheduledPostEditorialScores = normalizedEvents
     .filter(event => event.type === 'worker-step-finished' && event.details?.scheduledPostEditorialScores)
     .map(event => event.details.scheduledPostEditorialScores).at(-1) ?? null;
+  const workflowRuns = workflowSummaryEvents.length;
+  const workflowSteps = hasWorkflowMetric('workflowStepCount') ? sumWorkflowMetric('workflowStepCount') : null;
+  const workflowResearchItemsAvailable = hasWorkflowMetric('researchItemsSaved');
+  const savedResearchItemsFromEvents = countEvents(normalizedEvents, event => event.type === 'research-item-saved');
   const counts = {
-    workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished'),
+    workerRuns: countEvents(normalizedEvents, (event) => event.type === 'worker-step-finished') + workflowRuns,
+    workflowRuns,
+    workflowSteps,
     scheduledPostQaFailures: sumWorkerStepMap('scheduledPostQaFailures'),
     scheduledPostFailedCategories: sumWorkerStepMap('scheduledPostFailedCategories'),
     scheduledPostModels,
@@ -821,7 +875,13 @@ export function buildHeartbeatReport({
     profileChecks: countEvents(normalizedEvents, (event) => ['profile-check-completed', 'profile-check-unavailable'].includes(event.type)),
     profileChecksVerified: countEvents(normalizedEvents, (event) => event.type === 'profile-check-completed'),
     profileChecksUnavailable: countEvents(normalizedEvents, (event) => event.type === 'profile-check-unavailable'),
-    notificationsSeen: countEvents(normalizedEvents, (event) => event.type === 'notification-seen'),
+    notificationsSeen: countEvents(normalizedEvents, (event) => event.type === 'notification-seen') +
+      sumWorkflowMetric('notificationsSeen'),
+    notificationReadAttempts: sumWorkflowMetric('notificationReadAttempts'),
+    notificationItemsProcessed: sumWorkflowMetric('notificationItemsProcessed'),
+    notificationItemsPersisted: sumWorkflowMetric('notificationItemsPersisted'),
+    notificationUnclassifiedItems: sumWorkflowMetric('notificationUnclassifiedItems'),
+    notificationCategoryCounts: workflowCategoryCounts,
     notificationsReplied: countEvents(normalizedEvents, (event) => event.type === 'notification-reply-confirmed'),
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
     notificationsRetired: countEvents(normalizedEvents, (event) => event.type === 'notification-retired'),
@@ -834,15 +894,22 @@ export function buildHeartbeatReport({
     notificationRetirementFailures: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationRetirementFailures'),
     unclassifiedNotificationsHeld: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'unclassifiedNotificationsHeld'),
     unreadNotificationsReported: maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'unreadCount'),
-    notificationPagesRead: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRead'),
-    notificationPageContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRemaining'),
+    notificationPagesRead: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRead') +
+      sumWorkflowMetric('notificationPagesRead'),
+    notificationPageContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRemaining') +
+      workflowSummaryEvents.filter(item => item.summary.notificationPageHasMore === true).length,
     notificationPostsAvailable: maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsAvailableInPage'),
     notificationPostsSelected: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsSelected'),
-    notificationPostsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsChecked'),
+    notificationPostsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsChecked') +
+      sumWorkflowMetric('notificationPostsChecked'),
+    notificationCommentWorkUnitsProcessed: sumWorkflowMetric('notificationCommentWorkUnitsProcessed'),
     notificationPostContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsRemainingInPage'),
     notificationCommentsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
     notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
-    notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts'),
+    notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts') +
+      sumWorkflowMetric('notificationReplyDraftAttempts'),
+    notificationReplyDraftsAccepted: sumWorkflowMetric('notificationReplyDraftAccepted'),
+    notificationReplyJobsPersisted: sumWorkflowMetric('notificationReplyJobsPersisted'),
     notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected|reply draft failed/iu.test(event.description ?? '')),
     initialCommentsDraftFailures: sumResearchProfileDetail('initialCommentsDraftFailures'),
     initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted', { missingAsNull: true }),
@@ -851,20 +918,39 @@ export function buildHeartbeatReport({
     initialCommentDraftFailureReasons: sumResearchProfileMap('initialCommentDraftFailureReasons'),
     initialCommentDraftQaFailures: sumResearchProfileMap('initialCommentDraftQaFailures'),
     notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
-    notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork'),
+    notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork') +
+      sumWorkflowMetric('replyWorkPendingCount'),
     notificationWarnings: Math.max(
       sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'warnings'),
       countEvents(normalizedEvents, isNotificationWarningEvent)
     ),
     notificationDraftCooldownPauses: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftingPausedByCooldown'),
-    researchItemsSaved: countEvents(normalizedEvents, (event) => event.type === 'research-item-saved'),
+    researchItemsSaved: workflowSummaryEvents.length && !workflowResearchItemsAvailable && savedResearchItemsFromEvents === 0
+      ? null
+      : savedResearchItemsFromEvents + sumWorkflowMetric('researchItemsSaved'),
+    researchStepsExecuted: sumWorkflowMetric('researchStepsExecuted'),
+    researchProfilesAttempted: countEvents(normalizedEvents, (event) =>
+      ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) +
+      workflowRuns,
+    researchProfilesCompleted: countEvents(normalizedEvents, event =>
+      event.type === 'research-profile-completed' ||
+      (event.type === 'research-profile-execution' && event.details?.status !== 'failed' &&
+       event.details?.completed !== false && event.details?.outcome !== 'failed')) +
+      workflowSummaryEvents.filter(item => item.summary.researchPhaseCheckpointed === true).length,
+    researchProfilesFailed: countEvents(normalizedEvents, event =>
+      event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' ||
+      (event.type === 'research-profile-execution' && (event.details?.status === 'failed' ||
+       event.details?.completed === false || event.details?.outcome === 'failed'))) +
+      workflowSummaryEvents.filter(item => item.summary.workflowStatus === 'errored' ||
+        item.summary.researchStepStatus === 'failed').length,
     researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning' && !isNotificationWarningEvent(event)),
     researchProfilesAttempted: countEvents(normalizedEvents, (event) => ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)),
     researchProfilesCompleted: countEvents(normalizedEvents, (event) => event.type === 'research-profile-completed' || (event.type === 'research-profile-execution' && event.details?.status !== 'failed' && event.details?.completed !== false && event.details?.outcome !== 'failed')),
     researchProfilesFailed: countEvents(normalizedEvents, (event) => event.type === 'research-profile-failed' || event.type === 'research-profile-execution-failed' || (event.type === 'research-profile-execution' && (event.details?.status === 'failed' || event.details?.completed === false || event.details?.outcome === 'failed'))),
     heldItems: countHeldItems(actionEvents, status),
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
-    resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {}))
+    resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {})),
+    workflowErrors: workflowSummaryEvents.filter(item => item.summary.workflowStatus === 'errored').length
   };
   const firstPassMetricsAvailable = counts.initialCommentsFirstPassAccepted !== null &&
     counts.initialCommentsFirstPassFailures !== null;
@@ -1124,9 +1210,57 @@ export function buildHeartbeatReport({
     dailyActivity: activitySnapshot ? structuredClone(activitySnapshot) : null,
     workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
     actionIds: actionEvents.map((event) => event.details?.actionId).filter(Boolean),
-    jobIds: normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
+    jobIds: [...new Set([
+      ...normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
+      ...workflowSummaryEvents.flatMap(item => Array.isArray(item.summary.jobIds) ? item.summary.jobIds : [])
+    ].filter(value => typeof value === 'string' && value.trim()))],
+    workflowSummary: workflowSummary ? structuredClone(workflowSummary) : null,
     ...(evidence && typeof evidence === 'object' ? structuredClone(evidence) : {})
   };
+  if (workflowSummary?.workProfile) {
+    proof.researchProfiles.push({
+      profile: workflowSummary.workProfile,
+      outcome: workflowSummary.workflowStatus === 'errored' ? 'failed'
+        : workflowSummary.researchPhaseCheckpointed === true ? 'completed'
+          : workflowSummary.researchStepStatus ?? 'incomplete',
+      workerRunId: heartbeatId.trim(),
+      workflowSteps: workflowSummary.workflowStepCount ?? null,
+      researchStepsExecuted: workflowSummary.researchStepsExecuted ?? 0,
+      protectedResearchStatus: workflowSummary.protectedResearchStatus ?? null,
+      protectedResearchSteps: workflowSummary.protectedResearchSteps ?? 0,
+      requestBudgets: workflowSummary.requestBudgets ?? {}
+    });
+    proof.notificationInbox.push({
+      wakeSlot: scheduledSlot,
+      unreadCount: null,
+      notificationPagesRead: workflowSummary.notificationPagesRead ?? 0,
+      notificationPagesRemaining: workflowSummary.notificationPageHasMore === true,
+      postsAvailableInPage: workflowSummary.notificationPagePostCount ?? 0,
+      postsSelected: workflowSummary.notificationPostsChecked ?? 0,
+      postsChecked: workflowSummary.notificationPostsChecked ?? 0,
+      postsRemainingInPage: workflowSummary.notificationPageHasMore === true,
+      commentsChecked: workflowSummary.notificationCommentWorkUnitsProcessed ?? 0,
+      notificationInboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus),
+      pendingNotificationRecordsLoaded: workflowSummary.notificationItemsPersisted ?? 0,
+      pendingNotificationReplyJobs: workflowSummary.notificationReplyJobsPersisted ?? 0,
+      draftAttempts: workflowSummary.notificationReplyDraftAttempts ?? 0,
+      replyJobsCreated: workflowSummary.notificationReplyJobsPersisted ?? 0,
+      pendingWork: workflowSummary.replyWorkPendingCount ?? 0,
+      warnings: workflowSummary.notificationUnclassifiedItems ?? 0,
+      notificationCategoryCounts: structuredClone(workflowSummary.notificationCategoryCounts ?? {})
+    });
+    proof.notificationInboxDiagnostics.push({
+      at: scheduledSlot,
+      available: workflowSummary.notificationInboxReadStatus === 'available',
+      inboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus),
+      inboxReadDeferredForBudget: workflowSummary.notificationInboxReadStatus === 'deferred',
+      durableBacklogAvailable: workflowSummary.notificationPageHasMore === true,
+      notificationReplyProcessingHeld: workflowSummary.replyWorkPendingCount > 0,
+      pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed',
+      pageCursorAdvanced: workflowSummary.notificationPageCursorStatus === 'committed',
+      pageCursorHasMore: workflowSummary.notificationPageHasMore === true
+    });
+  }
   const notificationWarnings = normalizedEvents
     .filter(isNotificationWarningEvent)
     .map(event => ({
@@ -1210,6 +1344,7 @@ export function buildHeartbeatReport({
     outcome,
     ...(resourceLock ? { resourceLock } : {}),
     counts,
+    workflowSummary: workflowSummary ? structuredClone(workflowSummary) : null,
     whatHappened: descriptions,
     scheduledWakes,
     stillWaiting: cleanPending,
@@ -1300,7 +1435,9 @@ export function formatHeartbeatReport(report) {
       const profiles = (wake.researchProfiles ?? []).map(item =>
         `Profile ${String(item.profile ?? '?').toUpperCase()} ${item.outcome ?? 'unknown'}`
       );
-      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s); ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 0} inbox check(s), ${wake.notificationsSeen ?? 0} notifications seen; ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification.`);
+      const workflowActivity = wake.workflowRuns > 0
+        ? `; ${wake.workflowSteps} Workflow step(s)` : '';
+      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 0} inbox check(s), ${wake.notificationsSeen ?? 0} notifications seen; ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification.`);
       for (const budget of wake.internalActionBudgets ?? []) {
         const shared = budget.sharedBudget;
         if (shared) {
@@ -1504,7 +1641,14 @@ export function formatHeartbeatReport(report) {
   lines.push(`- Public profile feed: ${Number.isInteger(profileFeed.publicRecentPostsCount) ? profileFeed.publicRecentPostsCount : 'not confirmed'} recent posts; ${Number.isInteger(profileFeed.publicRecentCommentsCount) ? profileFeed.publicRecentCommentsCount : 'not confirmed'} recent comments`);
   lines.push(`- Latest public post: ${profileFeed.latestPublicPostAt ?? 'not confirmed'}${profileFeed.latestPublicPostId ? ` (ID ${profileFeed.latestPublicPostId})` : ''}`);
   lines.push(`- Latest public comment: ${profileFeed.latestPublicCommentAt ?? 'not confirmed'}${profileFeed.latestPublicCommentId ? ` (ID ${profileFeed.latestPublicCommentId})` : ''}`);
+  lines.push(`- Workflow runs: ${report.counts?.workflowRuns ?? 0}; Workflow steps: ${report.counts?.workflowSteps ?? 'NOT AVAILABLE'}`);
   lines.push(`- Notifications seen: ${report.counts?.notificationsSeen ?? 0}`);
+  lines.push(`- Notifications processed: ${report.counts?.notificationItemsProcessed ?? 0}; persisted: ${report.counts?.notificationItemsPersisted ?? 0}; unclassified: ${report.counts?.notificationUnclassifiedItems ?? 0}`);
+  const notificationCategories = report.counts?.notificationCategoryCounts ?? {};
+  if (Object.keys(notificationCategories).length) {
+    lines.push('- Notification categories: ' + Object.entries(notificationCategories).map(([category, count]) => `${category} ${count}`).join(', '));
+  }
+  lines.push(`- Notification reply drafts accepted: ${report.counts?.notificationReplyDraftsAccepted ?? 0}; reply jobs persisted: ${report.counts?.notificationReplyJobsPersisted ?? 0}`);
   lines.push(`- Notification replies confirmed: ${report.counts?.notificationsReplied ?? 0}`);
   lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 0}`);
   lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 0}`);
@@ -1518,7 +1662,10 @@ export function formatHeartbeatReport(report) {
   }
   lines.push(`- Notifications held because their type was not recognised: ${report.counts?.unclassifiedNotificationsHeld ?? 0}`);
   lines.push(`- Notifications that could not be safely retired: ${report.counts?.notificationRetirementFailures ?? 0}`);
-  lines.push(`- Research items saved: ${report.counts?.researchItemsSaved ?? 0}`);
+  lines.push(`- Research items saved: ${report.counts?.researchItemsSaved ?? 'NOT AVAILABLE'}`);
+  if (report.workflowSummary) {
+    lines.push(`- Research Workflow: ${report.workflowSummary.researchStepStatus ?? 'not recorded'}; ${report.workflowSummary.researchStepsExecuted ?? 0} research step(s); checkpointed: ${report.workflowSummary.researchPhaseCheckpointed === true ? 'yes' : 'no'}; protected lane: ${report.workflowSummary.protectedResearchStatus ?? 'not applicable'} (${report.workflowSummary.protectedResearchSteps ?? 0} step(s)).`);
+  }
   const researchProfiles = Array.isArray(report.proof?.researchProfiles) ? report.proof.researchProfiles : [];
   if (researchProfiles.length) {
     lines.push('', 'RESEARCH REQUEST BUDGETS AND SOURCES');
