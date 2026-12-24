@@ -1479,8 +1479,8 @@ test('runCloudflareFreeReserveCheck verifies all seven exact historical failures
     knownCompletedKeyLimitErroredInstanceId,
     knownProfileB0645ErroredInstanceId,
     knownProfileB0845ErroredInstanceId,
-    knownReservationRecoveryErroredInstanceId,
-    knownProfileB1345ErroredInstanceId
+    knownProfileB1345ErroredInstanceId,
+    knownReservationRecoveryErroredInstanceId
   ];
   for (const id of expectedIds) {
     assert.ok(calls.some(call =>
