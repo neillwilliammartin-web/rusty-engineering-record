@@ -16,6 +16,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `docs/reconcile-103-archive-refs-20261224` | `df992850b2528ad8108468a821f7930d0b9a38ab` | `archive/recycle-bin/2026-12/docs-reconcile-103-archive-refs-20261224` | PR #1211, closed unmerged | Documentation-only stale-base reconciliation of the 103-ref archive inventory. The PR was closed unmerged after main advanced; its exact head is preserved. Archive/source comparison is identical (0 ahead / 0 behind), and the commit resolves to the recorded SHA. The main branch already contains the canonical 103-ref inventory, so this archive preserves the discarded working head without replaying duplicate changes. | Original branch retained; exact PR-head archive verified |
 | 2026-12-24 | `docs/recycle-bin-87-ref-index-stale-base-20261224` | `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a` | `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224` | PR #1201, closed unmerged as redundant | Stale-base documentation-only PR head; exact archive ref compares identical to the recorded PR head (0 ahead / 0 behind). No distinct production changes. | Source branch no longer present; exact PR-head archive retained |
 | 2026-12-24 | `docs/correct-v354-release-step-counts-20261223` | `b955d4a91c907c7eee68078f6a47ff484f39bf7f` | `archive/recycle-bin/2026-12/docs-correct-v354-release-step-counts-20261223` | No exact PR association found | Documentation checkpoint: moved the current v354 resume checkpoint to the top and recorded the natural-heartbeat follow-up. Archive/source comparison is identical (0 ahead / 0 behind). | Original ref retained; no deletion |
 | 2026-12-24 | `docs/readme-branch-status-20261223` | `1b045c9dd43fb5360f6b633539baed39b822f348` | `archive/recycle-bin/2026-12/docs-readme-branch-status-20261223` | No exact PR association found | Documentation checkpoint: reconciled the v342 release handover and open repair-candidate status. Archive/source comparison is identical (0 ahead / 0 behind). | Original ref retained; no deletion |
@@ -157,8 +158,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; one hundred and three archive refs have been created.
-- **Verify archive refs:** available; one hundred and one archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; one hundred and four archive refs have been created.
+- **Verify archive refs:** available; one hundred and two refs match extant source or recorded PR-head SHAs; two older orphaned documentation snapshots have no current source branch but retain their exact commit objects.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -284,3 +285,12 @@ The following eight older candidate branches were compared with `rusty-productio
 | `candidate/isolated-runtime-gate-20261212` | `0b50df6b678aa366626fa53c00ce91af15244d82` | 199 | Isolated/live deployment workflows and recovered-artifact verification workflow | Retain — substantial unique release-gate history. |
 
 No exact PR associations were found for these eight branch names in the GitHub PR search. Tag enumeration and branch-protection inspection remain unavailable through the connected actions. No candidate ref was deleted, moved or rewritten.
+
+
+### Candidate branch retention audit — 24 December 2026
+
+- The complete candidate-prefix inventory contains 97 branch refs. Twenty-seven branch names already have explicit entries in the register; the remaining 70 previously unindexed candidates were each compared against the recorded production-release baseline `rusty-production-release-20261211`.
+- All 70 comparisons returned at least one candidate-only commit (range: 1–1,306 commits). None was an exact duplicate or a zero-unique-commit ancestor of that baseline. Changed paths include source, tests, workflows and, in some cases, operational documentation. Several candidates contain substantial unreleased work; divergence and age alone are not deletion evidence.
+- Decision: preserve all 70 original candidate refs. Do not archive them as obsolete or delete them. Their exact heads remain discoverable in GitHub; tag and branch-protection enumeration remain unavailable through the connected actions, so those checks are not claimed complete.
+- This audit is a retention screen, not a release recommendation or merge approval. It does not establish that every candidate should be merged. Individual PR, workflow, tag, branch-protection and recovery-value review is still required before any future retirement decision.
+- No candidate ref was moved, rewritten or deleted. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
