@@ -1,3 +1,12 @@
+# Branch and PR status — archive-only reconciliation (2026-12-24T04:00:51.811Z)
+
+- Live Git refs readback: 692 `archive/recycle-bin/` refs; 687 unique refs indexed before this pass. 5 further historical refs/aliases are now registered.
+- Each entry maps to an existing `docs/*` source branch. Current-head matches and advanced-source historical snapshots are explicitly distinguished; aliases do not imply extra commit history.
+- Documentation-only changes. No archive/source refs created, deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner scope remains archive-only; no bulk archival of release, fix, automation, observer or backup branches without separate review.
+
+---
+
 # Branch and PR status — archive-only reconciliation (2026-12-24T04:00:20.385Z)
 
 - Live Git refs readback: 687 `archive/recycle-bin/` refs; 669 unique archive refs were indexed before this pass. 18 missing refs are now registered.
