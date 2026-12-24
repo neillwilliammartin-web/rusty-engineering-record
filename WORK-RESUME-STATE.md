@@ -1,3 +1,15 @@
+## 2026-12-24T05:59:36.695Z — current archive-only resume checkpoint
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch `archive-register/index-all-1091-refs-20261224`; PR #1295 open/draft/unmerged. Branch head immediately before this checkpoint update: `730a430610cc60219b3db4cb2c011a80411e4a4c` (the status checkpoint above records the independently observed PR head `9e48f3cccb3ca500aa5462770bd94624b6ac6d43`).
+- Latest live inventory: 3,226 branch refs; 1,732 archive refs; 1,494 non-archive refs. Exact-SHA coverage: 1,492/1,494; only `main` and the active PR branch remain without archive snapshots.
+- All 1,732 live archive ref names are represented in `RECYCLE-BIN.md`; 1,731 standard table mappings match live archive SHAs and the separately listed PR #1293 head archive also exact-matches. No missing archive refs or SHA mismatches.
+- PR #1293 is closed unmerged; its source branch remains, and its exact head is archived at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`.
+- Consolidation retained 172 individual mappings plus one shared-head row, 14 additional exact mappings from #1293, and the unique historical status/resume excerpts. One original source head advanced; its old SHA remains as a historical snapshot.
+- PR #1295 is 73 commits ahead of main and 0 behind; three documentation files, no deletions. Zero check runs/statuses means CI is not proven. Keep draft/unmerged pending final review and any repository-required checks.
+- Next: perform final documentation consistency and live-ref/SHA readback, then leave the PR awaiting review/check evidence. Do not merge, delete or move original refs. No production/runtime/Worker/Cloudflare/D1/Cron/secrets/model/quota/live Moltbook action.
+
+---
+
 ## 2026-12-24T05:58:58.447Z — current archive-only resume checkpoint
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`; PR #1295 remains open/draft/unmerged. Previous head at checkpoint: `2ccb2b32f63696cc76153bf741015cc6af58e2f3`.
