@@ -135,7 +135,16 @@ test('Workflow report exposes real step and notification metrics instead of lega
   assert.equal(report.counts.notificationPostContinuations, 1);
   assert.equal(report.counts.notificationPostsAvailable, 3);
   assert.equal(report.counts.notificationCommentWorkUnitsProcessed, 3);
-  assert.equal(report.counts.notificationCommentsChecked, 0);
+  assert.equal(report.counts.notificationCommentsChecked, null);
+  assert.equal(report.counts.notificationRetirementFailures, null);
+  assert.equal(report.counts.unclassifiedNotificationsHeld, 0);
+  assert.equal(report.counts.unreadNotificationsReported, null);
+  assert.equal(report.counts.notificationPostsSelected, null);
+  assert.equal(report.counts.notificationCommentsMatched, null);
+  assert.equal(report.counts.notificationDraftCooldownPauses, null);
+  assert.equal(report.counts.notificationsAcknowledged, null);
+  assert.equal(report.counts.notificationsRetired, null);
+  assert.equal(report.counts.notificationsRetiredByCategory, null);
   assert.equal(report.counts.notificationDraftAttempts, 1);
   assert.equal(report.counts.notificationReplyDraftsAccepted, 1);
   assert.equal(report.counts.notificationReplyJobsPersisted, 1);
@@ -2696,4 +2705,40 @@ test('planned comment pacing is reported as not verified rather than a failure',
   assert.equal(report.outcome, 'NOT VERIFIED');
   assert.match(report.plainEnglish, /deliberately paced across the shared daily allowance/u);
   assert.doesNotMatch(report.plainEnglish, /Result: FAIL/u);
+});
+
+
+test('Workflow-only reports keep absent first-pass metrics unavailable', () => {
+  const heartbeat = 'rusty-online-20261225001500000';
+  const event = createHeartbeatEvent({
+    id: heartbeat + ':workflow-report-updated',
+    heartbeatId: heartbeat,
+    at: '2026-12-25T00:15:00.000Z',
+    type: 'heartbeat-report-updated',
+    description: 'The durable Workflow heartbeat report was saved.',
+    details: {
+      workerRunId: heartbeat,
+      wakeSlot: '2026-12-25T00:15:00.000Z',
+      workflow: true,
+      workProfile: 'a',
+      workflowSummary: {
+        workProfile: 'a',
+        workflowStatus: 'completed',
+        workflowStepCount: 12,
+        researchPhaseCheckpointed: true
+      }
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: heartbeat,
+    startedAt: '2026-12-25T00:15:00.000Z',
+    updatedAt: '2026-12-25T00:16:00.000Z',
+    status: 'completed',
+    events: [event]
+  });
+  assert.equal(report.counts.initialCommentsFirstPassAccepted, null);
+  assert.equal(report.counts.initialCommentsFirstPassFailures, null);
+  assert.equal(report.counts.initialCommentsRepairedAccepted, null);
+  assert.equal(report.counts.initialCommentsFirstPassAcceptancePercent, null);
+  assert.match(report.plainEnglish, /initial comments first pass accepted: not available/iu);
 });
