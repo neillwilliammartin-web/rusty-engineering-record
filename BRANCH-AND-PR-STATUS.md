@@ -1,3 +1,15 @@
+# Branch and PR status — current archive-only position (2026-12-24T05:59:36.695Z)
+
+- Live GitHub refs: **3,226** total; **1,732** recycle-bin refs; **1,494** non-archive refs.
+- Exact-SHA archive coverage: **1,492/1,494** non-archive heads. The only uncovered heads are `main` and this active PR #1295 branch; both remain intentionally unsnapshotted.
+- `RECYCLE-BIN.md` represents all **1,732/1,732** live archive refs. All **1,731** table mappings match their live archive SHAs; the separately itemized PR #1293 head archive also matches its exact SHA. Zero missing refs or SHA mismatches.
+- PR #1293 is closed unmerged; original branch retained; exact head `57e5bca9167450ade12ab22e5abd7a085c5a0313` preserved at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`.
+- PR #1295 is open/draft/unmerged. Head observed at this checkpoint: `9e48f3cccb3ca500aa5462770bd94624b6ac6d43`; 73 commits ahead of `main`, 0 behind. Three documentation files changed, no deletions. Zero check runs and zero commit statuses; this is not a CI pass.
+- Preserved 172 individual mappings plus one shared-head mapping, 14 additional distinct exact mappings recovered from #1293, and unique historical status/resume excerpts. One of the 172 original source heads advanced; the old SHA remains archived and the newer #1293 head is separately preserved.
+- No source branch deletion, movement or rewrite; no production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity.
+
+---
+
 # Branch and PR status — current archive-only position (2026-12-24T05:58:58.447Z)
 
 - Live branch refs: **3,226** total; **1,732** `archive/recycle-bin/` refs and **1,494** non-archive refs, read directly from GitHub.
