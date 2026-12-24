@@ -1,3 +1,23 @@
+## 23 December 2026, 23:59 UTC — v366 deployed; next natural acceptance pending
+
+**Deployment: RELEASED / 100% VERIFIED. Operational acceptance: PENDING.**
+
+- PR #1134 merged at `23:56:58Z`; exact source SHA `247cc522404b8d17514e44573f4e86b79be85530`.
+- Controlled release #51468274636 SUCCESS, started `23:57:01Z`, completed `23:58:29Z`.
+- Worker v366 / version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`; deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`; 100% traffic from `23:58:25.101352Z`.
+- Bundle SHA-256 `1138353dc03fd9f7ff0af77d50720c1b9c83dbd825610f5dc3c9aea17695ca03`; ETag `6d7a6a7fb7419f37829a545eb5acf1b3a439836b96b84cdaf22aa945e5986961`.
+- Source CI #51468274707 PASS; first-pass writing #51468274817 PASS; offline CPU profile PASS. Free/D1 reserve, Cron CPU baseline, exact artifact, bindings, Workflow resource, 100% traffic and unchanged Cron all passed.
+- Workflow capacity: 43 → 48 work steps; 50 total envelope. Conservative Free calculation 2,352/3,000 daily Workflow steps, leaving 648. CPU profile produced 33 profiles but no comparative CPU improvement is claimed.
+- Workflow binding/resource retained; public actions true; live-test false; Cron `15,45 * * * *`; no production D1 migration/write, secret/model/quota/Cron change.
+- 23:45 Profile B ran on v364 and completed-with-holds; one conversation unit remained held at the old 43-step ceiling. The parser false-negative remains separately held despite external rendered green Verified proof.
+- Next natural heartbeat: **00:15 UTC 24 Dec Profile A on v366**, review **00:30 UTC**. Validate held work, prepared post job/intent/reservation reload, daily count and queued reply. No manual trigger or blind retry.
+
+**Current handover:** [CURRENT-HANDOVER-2026-12-23-2359.md](CURRENT-HANDOVER-2026-12-23-2359.md).
+
+**prepared_at:** `2026-12-23T23:59:53Z`.
+
+---
+
 ## 23 December 2026, 23:27 UTC — v364 deployed; natural acceptance pending
 
 **Deployment: RELEASED / 100% VERIFIED. Operational acceptance: PENDING.**
