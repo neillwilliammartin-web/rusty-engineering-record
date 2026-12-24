@@ -1,3 +1,12 @@
+# Branch and PR status — 138 archive refs indexed (2026-12-24T02:52:18.145Z)
+
+- Current archive-prefix scan returned 138 refs; all 138 are indexed in RECYCLE-BIN.md. One hundred and thirty-six match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
+- PR #1227 closed unmerged after main advanced; its exact documentation-only head is now indexed at `archive/recycle-bin/2026-12/pr-1227-head-docs-archive-five-writing-candidates-20261224`. The five writing candidate snapshots and the secondary current-head alias are already indexed and independently verified.
+- Candidate inventory: all 97 branches compared with `rusty-production-release-20261211`; 84 have candidate-only commits and 13 are production ancestors covered by seven exact-SHA archives. RECYCLE-BIN.md contains 76 detailed unique-candidate records; eight unique-work branches remain for individual written review.
+- No original source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Candidate audit checkpoint — 97 candidate refs compared (24 December 2026)
 
 - All 97 current `candidate/` branches have been compared with `rusty-production-release-20261211`: 84 have candidate-only commits; 13 are already ancestors of production and are covered by seven exact-SHA archive snapshots.
