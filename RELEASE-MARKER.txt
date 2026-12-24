@@ -1,3 +1,19 @@
+## 2026-12-24 23:58:13 UTC — final safe-readback and lease-hardening release trigger
+
+**Current live baseline:** Cloudflare confirms Worker version e46a6419-1137-4126-807a-ac6fb5783d63 (version number 384) at 100% traffic, deployment c097c4f7-2632-45e8-982c-7dae115f91bd, created 2026-12-24T23:56:21.636993Z, from release commit b459d36fff09ece0d1b6bdc99673ca8852fcf51b. PR #1327 merged at 23:54:26 UTC and deployed the detailed Workflow report aggregation and best-effort redacted failure-report code. The v384 live baseline does not yet include the final unexpired-lease guard or D1-shaped notification-reply recovery isolation.
+
+**Final candidate must include and prove:**
+- Failure reports require the exact active heartbeat run ID and an unexpired lease at the report timestamp. If the lease has expired or ownership differs, do not write the failure report; preserve the existing lease and recovery alarm and rethrow the original error.
+- Visible-but-unverified notification replies can be isolated only when the anonymous public-thread readback source is recorded, the thread lists the exact matching durable remote ID, the rendered green Verified badge is not confirmed, the receipt is accepted, and the quarantine is non-retryable. Keep the item readback-only; never retry or replay a challenge.
+- An accepted, published and verified notification reply with a later unavailable readback can be isolated only when the durable accepted receipt and remote ID match, the readback is explicitly unavailable, and the resolution is non-retryable. Keep it readback-only; never resubmit it.
+- Profile A may continue bounded research after notification-reply readback recovery only with the accepted durable receipt, matching remote ID, non-retryable resolution, zero public writes, and the exact active heartbeat lease.
+- Regression tests cover actual D1 evidence shape, mismatched/unpublished fail-closed cases, cooldown/readback-only recovery, continuation, and expired/mismatched lease handling.
+
+**Release restrictions:** no D1 migration or manual production D1 write; no public-action retry, challenge replay, synthetic heartbeat, manual Worker restart, lease mutation, secret exposure, paid resource, quota change, model change or Cron change. Preserve Gemma 4 26B, Cloudflare Free/£0, public-only rules, 55/15 caps and the natural :15/:45 timetable.
+
+**Promotion gates:** exact-SHA Source CI, first-pass writing regression, fast PR feedback, offline CPU profile, Cloudflare Free/D1 reserve, immutable artifact and binding verification, unchanged Cron, safe-heartbeat window, exact release-head check, and independent Cloudflare confirmation of the exact deployed version at 100% traffic. This is the final forward-only release trigger; do not roll back v384.
+
+---
 ## 2026-12-24 23:49:22 UTC — correction and final Workflow reporting release trigger
 
 **Correction to the 23:45:46 marker:** it prematurely attributed Workflow exception/failure-report persistence to PR #1313. The verified source history is:
