@@ -1,3 +1,18 @@
+## 2026-12-24T03:34:15.830Z — PR #1283 merged; 325 archive refs indexed on main
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; main now points to merge commit `2bf7a20aaa1b4c993c74c36e991dace1deaa0c29`. PR #1283 merged at `2026-12-24T03:33:37Z`.
+- Archive inventory: 325 live `archive/recycle-bin/` refs and all 325 indexed in RECYCLE-BIN.md. 323 match exact current-source/recorded-PR-head SHAs; two older documentation snapshots have no current source branch but remain recoverable.
+- Candidate inventory: 97 branches, 91 distinct head SHAs. All 97 have canonical named archive refs at exact matching SHAs. This pass created 72 aliases; 25 already existed.
+- All 97 original candidate refs remain present and unchanged. The owner has chosen archive-only cleanup; deletion is not a pending objective. Archive copies do not imply obsolescence, mergeability or release approval.
+- 84 candidate branches retain unique work and remain preserved; 13 are production ancestors. No candidate code was changed, merged or deployed.
+- Earlier `03:54:00Z` top checkpoint was future-dated relative to its containing GitHub commit (`03:25:30Z`) and observed clock; the correction is recorded in BRANCH-AND-PR-STATUS.md. This entry records the final PR merge and readback.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+### Next action
+Archive future candidate branches with the same exact-SHA named-ref pattern and update the register. No deletion work is required.
+
+---
+
 ## 2026-12-24T03:32:43.170Z — all 97 candidate branches have canonical recycle-bin refs; index reconciliation in progress
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; documentation branch: `docs/archive-325-candidate-refs-20261224`; base main SHA: `9d2716a09aa8b320be73460bab57e8a48a7d5bcb`.
