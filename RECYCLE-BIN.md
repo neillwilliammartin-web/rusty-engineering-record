@@ -137,7 +137,7 @@ All four archive refs were independently read back and matched the source SHA ex
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
 - **Create exact-SHA archive refs:** available; eighty-five archive refs have been created.
-- **Verify archive refs:** available; seventy-two archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref, and six additional archive refs remain to be reconciled.
+- **Verify archive refs:** available; eighty-three archive refs match their original branch or recorded PR-head SHA exactly; two orphaned documentation archives have no current source ref, but each archive ref resolves to its recorded exact commit SHA.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
