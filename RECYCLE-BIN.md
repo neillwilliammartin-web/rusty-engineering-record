@@ -337,3 +337,27 @@ Pairwise comparisons show the two saved-draft branches diverge (11 commits on v2
 - `candidate/engineering-workflow-timestamps-20261213` (`c327570692d91e5495619c7a905e641e281143e9`) was a documentation-only branch associated with merged PR #187. Its changes affect the PR template, engineering/decision logs, operator handbook, README and release runbook; the commit explicitly records no runtime code, tests, production D1 or Worker configuration changes.
 - Created `archive/recycle-bin/2026-12/candidate-engineering-workflow-timestamps-20261213` at the exact source SHA. Direct source/archive comparison is identical (0 ahead / 0 behind). Original branch remains present; no deletion.
 - Archive inventory is now 104 refs: 102 independently verified source/PR-head matches and two orphaned documentation snapshots.
+
+
+### Further candidate triage — fourteen additional branches retained (24 December 2026)
+
+These fourteen candidates were compared with `rusty-production-release-20261211`. Each has candidate-only commits and distinct source, test, configuration or workflow paths. They are preserved for detailed PR, rollback, tag and workflow-reference review; none is classified as safe to remove.
+
+| Candidate branch | Exact head SHA | Candidate-only commits | Candidate-only paths / evidence | Decision |
+|---|---|---:|---|---|
+| `candidate/use-original-allowance-lock-date-20261212` | `950d44b9d2a4ad42037593fadbd4364fbeb4f6fc` | 5 | Operation-mode state, Worker index and tests | Retain — distinct allowance-lock date handling. |
+| `candidate/two-state-online-offline-20261213` | `e02ee0b9b59f3e8a10491dc0722c95bd53aa8864` | 16 | Isolated restart proof, heartbeat/reporting/scheduler, D1 runtime/repository, notification sync, Worker entry points and tests | Retain — substantial online/offline runtime state history. |
+| `candidate/validate-auto-exact-release-main-20261212` | `cb6ca08dc7bf7b9e156814116b5594751008d08d` | 224 | Isolated/live deployment workflows and runtime-config tests | Retain — substantial exact-release validation gate history. |
+| `candidate/verification-visibility-rebased-20261212` | `d6e3879cc636cc3f885a1050ac7fdf01e1082fa8` | 21 | Community-action executor, heartbeat engine, public-action state, verification parser and tests | Retain — distinct rebased public-visibility implementation. |
+| `candidate/verification-cache-hit-20261221` | `6a0c5d8b6244e48bef5f8e382e5a4186fb796532` | 1 | Moltbook verification parser | Retain — unique verification cache-hit change. |
+| `candidate/heartbeat-comment-diagnostics-cpu-20261218` | `00d96183c858c66325ae17c9468916303e2307ae` | 12 | Heartbeat engine/scheduler, D1 repository, research cycle, scheduled handler and tests | Retain — distinct diagnostics and CPU attribution work. |
+| `candidate/heartbeat-reporting-cpu-diagnostics-20261221` | `22f90fb72a3d04074d48ed46d9abe3c9dcfd99c0` | 1 | Writing-quality specification | Retain — unique reporting/CPU diagnostic specification. |
+| `candidate/notification-retry-marker-regression-20261213` | `47a3eef4901de56fca89cb920ff155afd503aac6` | 4 | Notification-sync regression tests | Retain — distinct retry-marker regression coverage. |
+| `candidate/split-public-activity-schedule-20261218` | `0da4f177677d84c323615ede67ff90873201fbf5` | 616 | Public-activity/Cron watchdog workflows, scripts, verification, and tests | Retain — substantial schedule/watchdog history; not a routine stale branch. |
+| `candidate/refresh-release-marker-isolated-gate-20261212` | `4dd6751b658104a5714096f882ec309cd65032dc` | 2 | No source/test/workflow paths in the production-release compare; exact changed paths still require inspection | Retain — release-marker/gate branch; do not archive pending automation-reference review. |
+| `candidate/rusty-one-release-20261218-gpt6-final` | `d9396856ddced7592a57f5309d03ed3253b1662b` | 2 | Test helpers and community-action executor tests | Retain — historical candidate tests; branch name alone is not evidence of a model change. Do not adopt any model change without the Gemma 4 26B decision check. |
+| `candidate/rusty-one-release-20261218` | `52609c2c5ad5fdf68a6b3855898b46edd9d42da8` | 35 | Public-activity watchdog workflow/script, AI writing service and replay/runtime tests | Retain — distinct reliability/watchdog candidate. |
+| `candidate/rusty-release-20261218-final` | `88392eb71b0f1f337eccf57b94c7503f0e03ee88` | 5 | Heartbeat engine, D1 heartbeat repository, notification sync and tests | Retain — distinct release candidate history. |
+| `candidate/rusty-release-20261218-frozen-v1` | `a007058280b9aa355fb4347f980557db6bb097f3` | 15 | D1 research repository, in-memory repository and tests | Retain — distinct frozen-v1 persistence/replay history. |
+
+The three release-candidate branches (`rusty-one-release-20261218`, `rusty-release-20261218-final`, and `rusty-release-20261218-frozen-v1`) were pairwise compared and diverge from one another; they are not simple aliases. The GPT6-named candidate's inspected unique paths are test files, not a model configuration change. PR/tag/workflow/protection reconciliation for these fourteen is still pending; no source refs were deleted, moved or rewritten.
