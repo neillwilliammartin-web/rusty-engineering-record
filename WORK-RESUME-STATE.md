@@ -1622,3 +1622,10 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Main base used: `e90fc05997190624d20359f02c14943b93c4ce54`.
 - Five additional archive refs are indexed and each compares identical with its still-present source branch (0 ahead / 0 behind). PR/release/rollback value remains to be reviewed; source refs are retained.
 - Canonical inventory is now 124 refs: 122 verified and two orphaned documentation snapshots. No source refs deleted, moved or rewritten; no production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+
+
+## 2026-12-24 — 127-ref archive checkpoint
+
+- Main base used: `81fc4afa6f961c7412ae8aaaa80fe9e7c7b3645d`.
+- Three additional refs were reconciled: exact source/archive match for PR #954; exact merged PR-head snapshot for #944; and exact merged PR-head snapshot for #962, whose live source branch is four commits ahead.
+- Canonical inventory is now 127 refs: 125 verified and two orphaned documentation snapshots. No original source refs deleted, moved or rewritten; no production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
