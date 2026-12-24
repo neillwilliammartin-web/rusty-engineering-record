@@ -466,14 +466,6 @@ function reservationRecovery1345ErroredWorkflowDetails(overrides = {}) {
       step_count: 20,
       error: { name: 'Error', message: 'reservation is not pending' },
       steps: [{
-        name: 'rusty-online-20261224224500000:18:public-readback:public-readback:fd8d4615-1',
-        success: false,
-        attempts: [{
-          success: false,
-          error: { name: 'Error', message: 'reservation is not pending' }
-        }]
-      }],
-      steps: [{
         name: 'rusty-online-20261224134500000:18:public-readback:public-readback:759faffd-1',
         success: false,
         attempts: [{
@@ -514,6 +506,14 @@ function reservationRecoveryErroredWorkflowDetails(overrides = {}) {
       status: 'errored',
       step_count: 20,
       error: { name: 'Error', message: 'reservation is not pending' },
+      steps: [{
+        name: 'rusty-online-20261224224500000:18:public-readback:public-readback:fd8d4615-1',
+        success: false,
+        attempts: [{
+          success: false,
+          error: { name: 'Error', message: 'reservation is not pending' }
+        }]
+      }],
       ...overrides
     }
   };
