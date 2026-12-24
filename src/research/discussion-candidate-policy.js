@@ -5,7 +5,8 @@ const TERMINAL_SKIP_REASONS = new Set([
   'comment-self-check-failed',
   'writing-quality-rejected',
   'comment-incomplete-or-unpunctuated',
-  'comment-too-long'
+  'comment-too-long',
+  'discussion-expired'
 ]);
 
 export function isPromptRevisionRetryCandidate(item) {
@@ -37,6 +38,15 @@ export function isTerminallySkippedDiscussionCandidate(item) {
  * Keep candidate scheduling and candidate execution aligned with the
  * existing editorial retry/cooldown policy. nowMs is epoch milliseconds.
  */
+export function isDiscussionCandidateExpired(item, nowMs, maxAgeHours = 72) {
+  if (!item || typeof item !== 'object' || !Number.isFinite(nowMs)) return false;
+  const maxAge = Number.isFinite(maxAgeHours) && maxAgeHours > 0 ? maxAgeHours : 72;
+  const candidateAt = [item.sourceCreatedAt, item.firstDiscoveredAt, item.createdAt]
+    .map(value => Date.parse(value ?? ''))
+    .find(Number.isFinite);
+  return Number.isFinite(candidateAt) && nowMs - candidateAt > maxAge * 60 * 60_000;
+}
+
 export function isDiscussionCandidateTemporarilySkipped(item, nowMs) {
   if (!item || typeof item !== 'object' || !Number.isFinite(nowMs)) return true;
   if (item.status === 'join-queued' || isTerminallySkippedDiscussionCandidate(item)) return true;
