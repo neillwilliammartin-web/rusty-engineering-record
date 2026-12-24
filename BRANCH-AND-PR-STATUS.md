@@ -1,48 +1,83 @@
-# Branch and PR status — archive-only reconciliation (2026-12-24T04:01:45.273Z)
+# Branch and PR status — current-main archive reconciliation (2026-12-24T04:05:16.447Z)
 
-- Live Git refs readback: 696 `archive/recycle-bin/` refs; 692 unique archive refs were indexed before this pass. 4 additional refs are now registered.
-- Newly indexed docs snapshots: 3 match current source heads exactly; 1 are historical snapshots whose source branches have advanced. Archive and current source heads are both retained. Secondary aliases do not imply additional unique history.
-- Documentation-only change. No archive refs or source refs were created, deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
-- Owner scope remains archive-only; no bulk archival of release, fix, automation, observer or backup branches without separate review.
-
----
-
-# Branch and PR status — archive-only reconciliation (2026-12-24T04:00:51.811Z)
-
-- Live Git refs readback: 692 `archive/recycle-bin/` refs; 687 unique refs indexed before this pass. 5 further historical refs/aliases are now registered.
-- Each entry maps to an existing `docs/*` source branch. Current-head matches and advanced-source historical snapshots are explicitly distinguished; aliases do not imply extra commit history.
-- Documentation-only changes. No archive/source refs created, deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
-- Owner scope remains archive-only; no bulk archival of release, fix, automation, observer or backup branches without separate review.
+- Live archive refs observed: 719. Canonical main register before this pass: 707 unique archive refs; 12 newly observed refs added at their exact live SHAs; existing SHA mismatches: 0.
+- New entries distinguish exact current docs-branch matches, historical snapshots where source branches have advanced, and temporary candidate-sync snapshots for which no current source branch was found. No inference of deletion eligibility from missing source refs.
+- PR #1291 is documentation-only. It is being reconciled with current main; no force merge has been attempted.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner direction remains archive-only; no branch deletion is part of this work.
 
 ---
 
-# Branch and PR status — archive-only reconciliation (2026-12-24T04:00:20.385Z)
+# Branch and PR status — latest-main archive reconciliation (2026-12-24T04:04:07.904Z)
 
-- Live Git refs readback: 687 `archive/recycle-bin/` refs; 669 unique archive refs were indexed before this pass. 18 missing refs are now registered.
-- Newly reconciled docs snapshots: 15 match current source heads exactly; 3 are historical snapshots whose source branch has since advanced. Archive and current source heads are both retained. Secondary aliases do not imply additional unique history.
-- This pass only updates documentation. No archive refs or source refs were created, deleted, moved or rewritten.
-- Owner scope remains archive-only. Do not bulk-archive release, fix, automation, observer or backup branches without separate review.
-- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
-
----
-
-# Branch and PR status — archive-only reconciliation (2026-12-24T03:59:00.144Z)
-
-- Live Git refs readback: 669 `archive/recycle-bin/` refs; 656 unique archive refs were indexed before this pass. 13 exact-SHA historical documentation refs are added to the canonical register.
-- Every newly indexed entry was independently matched against its current `docs/*` source branch at the exact same commit SHA.
-- This pass only updates documentation. No archive refs or source refs were created, deleted, moved or rewritten.
-- Owner scope remains archive-only. Do not bulk-archive release, fix, automation, observer or backup branches without separate review.
-- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
+- Live archive refs readback: 707; latest-main register before this pass: 692; 15 missing entries are now added.
+- Each newly added entry is an existing archive ref. Previously verified records were carried forward; new docs entries were mapped to current source branches and their exact SHAs compared. 15 of 15 match current source heads; the remainder are historical snapshots with later source advancement or archive aliases.
+- Documentation-only change. No source/archive refs created, deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 
 ---
 
-# Branch and PR status — archive-only reconciliation (2026-12-24T03:58:17.376Z)
+# Branch and PR status — archive-only scope; 696 live archive refs (2026-12-24T04:02:08.747Z)
 
-- Live Git refs readback: 656 `archive/recycle-bin/` refs; 600 unique archive refs were indexed in the current-main register before this pass. 56 missing refs are now added.
-- Of the newly indexed docs-branch entries, 48 match their current source heads exactly; 3 are historical snapshots whose source branches have since advanced. Both archive and current source heads remain preserved. PR #1288 is a merged PR-head snapshot. Four temporary candidate-sync snapshots have no matching live source refs and are retained by their archive refs.
-- This pass only updates documentation. No archive refs or source refs were created, deleted, moved or rewritten.
-- Owner scope remains archive-only. Do not bulk-archive release, fix, automation, observer or backup branches without separate review.
-- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner direction: archive-only; do not delete, move or rewrite original source branches.
+- Live readback: 696 archive refs; this update adds 6 previously unindexed historical head snapshots at exact archived SHAs.
+- Candidate inventory: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact current source heads.
+- Original source refs remain intact. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — archive-only scope; 690 live archive refs (2026-12-24T04:00:39.491Z)
+
+- Owner direction: archive-only; do not delete, move or rewrite original source branches.
+- Live readback: 690 archive refs; this update indexes 10 additional historical branch/PR-head snapshots at their exact SHAs.
+- Candidate inventory: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact current source heads.
+- Original source refs remain intact. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — archive-only scope; 680 live archive refs (2026-12-24T03:59:43.109Z)
+
+- Owner direction: archive-only; do not delete, move or rewrite original source branches.
+- Live readback: 680 archive refs; this update indexes 5 newly observed exact-SHA refs.
+- Candidate inventory: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact current source heads.
+- Original source refs remain intact. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — archive-only scope; 675 live archive refs (2026-12-24T03:59:11.744Z)
+
+- Owner direction: archive-only; do not delete, move or rewrite original source branches.
+- Live readback: 675 archive refs; this update adds 12 newly observed exact-SHA refs to the register.
+- Candidate inventory: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact current source heads.
+- No original source ref was deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — archive-only scope; 663 live archive refs (2026-12-24T03:58:37.777Z)
+
+- Owner direction: archive-only; do not delete, move or rewrite original source branches.
+- Live readback: 663 archive refs; this update indexes 8 newly observed refs at their exact SHA.
+- Candidate inventory: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact current source heads.
+- Original source refs remain intact. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — archive-only scope; 655 live archive refs (2026-12-24T03:58:03.659Z)
+
+- Owner direction: archive-only; do not delete, move or rewrite original source branches.
+- Live readback: 655 archive refs. This update adds 14 newly observed exact-SHA refs to the register.
+- Candidate inventory: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact current source heads.
+- Original source refs remain intact. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
+# Branch and PR status — archive-only scope; 641 live archive refs (2026-12-24T03:57:28.543Z)
+
+- Owner direction: archive-only. Do not delete, move or rewrite original source branches.
+- Live readback: 641 `archive/recycle-bin/` refs. Latest main register had 604 unique names; this change adds 37 additional live refs, recording each exact archive SHA.
+- New entries distinguish current exact-source matches from older historical snapshots. No archive SHA is substituted with a current branch head.
+- Candidate inventory: 97 `candidate/*` branches / 91 distinct heads. All 97 canonical candidate archive refs match their current source heads.
+- No original source branch was deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 
 ---
 
