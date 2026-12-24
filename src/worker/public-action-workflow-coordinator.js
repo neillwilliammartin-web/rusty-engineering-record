@@ -150,13 +150,26 @@ function isSafelyIsolatedQuarantinedPost(pending) {
     submissionEvidence?.verificationAnswerWasSubmitted === false;
 }
 
-function hasSafeAcceptedCommentIdentity(pending, remoteId) {
+function isSafelyIsolatedVisibleUnverifiedComment(pending) {
   const submission = pending?.submission;
+  const receipt = submission?.receipt;
+  const submissionResult = receipt?.submissionResult;
   const outcome = pending?.outcome;
+  const evidence = outcome?.publicReadbackEvidence;
   const submissionEvidence = outcome?.submissionEvidence;
   const actionId = submission?.actionId;
   const idempotencyKey = submission?.idempotencyKey;
+  const remoteId = evidence?.remoteId ?? submissionResult?.remoteId;
   const kind = pending?.intent?.kind;
+  const sourceBackedThreadReadback =
+    evidence?.readbackSource === 'anonymous-public-thread-comments' &&
+    evidence?.threadListed === true;
+  const authoritative = evidence?.authoritative === true || sourceBackedThreadReadback;
+  const found = evidence?.found === true || sourceBackedThreadReadback;
+  const commentId = evidence?.commentId ?? evidence?.remoteId;
+  const renderedBadgeNotVerified = evidence?.verified === false ||
+    (evidence?.renderedBadgeEvidence?.found === false &&
+      evidence?.renderedBadgeEvidence?.verified === false);
   return typeof actionId === 'string' && actionId.trim() &&
     submission?.jobId === actionId &&
     pending?.intent?.id === actionId &&
@@ -165,109 +178,83 @@ function hasSafeAcceptedCommentIdentity(pending, remoteId) {
     pending?.intent?.idempotencyKey === idempotencyKey &&
     pending?.job?.idempotencyKey === idempotencyKey &&
     submission?.state === 'receipt-saved' &&
-    submission?.receipt?.transportOutcome === 'accepted' &&
     ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind) &&
-    pending?.intent?.kind === kind &&
     pending?.job?.kind === kind &&
+    receipt?.transportOutcome === 'accepted' &&
+    submissionResult?.accepted === true &&
+    submissionResult?.remoteKind === 'comment' &&
     outcome?.transportOutcome === 'accepted' &&
-    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
-    submissionEvidence?.remoteId === remoteId &&
-    (typeof submission?.usageReservationId !== 'string' ||
-      typeof submissionEvidence?.usageReservationId !== 'string' ||
-      submission.usageReservationId === submissionEvidence.usageReservationId);
-}
-
-function isSafelyIsolatedVisibleUnverifiedComment(pending) {
-  const outcome = pending?.outcome;
-  const evidence = outcome?.publicReadbackEvidence;
-  const submissionEvidence = outcome?.submissionEvidence;
-  const receiptResult = pending?.submission?.receipt?.submissionResult;
-  const remoteId = evidence?.remoteId;
-  const canonicalThreadEvidence = evidence?.authoritative === true &&
-    evidence?.found === true &&
-    evidence?.verified === false &&
-    evidence?.commentId === remoteId &&
-    (evidence?.threadListed === true ||
-      (evidence?.profileListed === true && evidence?.parentRelationConfirmed === true));
-  // Older anonymous Moltbook readbacks persist threadListed + remoteId and
-  // the rendered badge result, but do not emit the newer authoritative/found/
-  // commentId aliases. Require the exact public thread source and a negative
-  // rendered badge result before treating that legacy shape as isolatable.
-  const legacyAnonymousThreadEvidence =
-    evidence?.readbackSource === 'anonymous-public-thread-comments' &&
-    evidence?.threadListed === true &&
-    evidence?.verificationStatus === 'pending' &&
-    evidence?.renderedVerificationStatus === 'unknown' &&
-    evidence?.renderedBadgeEvidence?.source === 'public-post-page-html' &&
-    evidence?.renderedBadgeEvidence?.found === false &&
-    evidence?.renderedBadgeEvidence?.verified === false &&
-    evidence?.evidence === 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed';
-  const acceptedQuarantinedReceipt = submissionEvidence?.verificationRequired === true &&
-    submissionEvidence?.verificationStatus === 'quarantined' &&
-    submissionEvidence?.verificationReason === 'force-direction-ambiguous' &&
-    submissionEvidence?.verificationAnswerWasSubmitted !== true &&
-    (submissionEvidence?.verificationAttemptCount === undefined ||
-      submissionEvidence.verificationAttemptCount === 0) &&
-    (submissionEvidence?.accepted === true || receiptResult?.accepted === true) &&
-    (!receiptResult || (
-      receiptResult.accepted === true &&
-      receiptResult.verified === false &&
-      receiptResult.published === false &&
-      receiptResult.remoteId === remoteId &&
-      receiptResult.remoteKind === 'comment' &&
-      receiptResult.verificationRequired === true &&
-      receiptResult.verificationStatus === 'quarantined' &&
-      receiptResult.verificationReason === 'force-direction-ambiguous' &&
-      receiptResult.answerSubmissionAttempted === false &&
-      receiptResult.verificationAttemptCount === 0
-    ));
-  return hasSafeAcceptedCommentIdentity(pending, remoteId) &&
     outcome?.publicReadback === 'visible-unverified' &&
     outcome?.resolution?.state === 'uncertain' &&
     outcome?.resolution?.retryable === false &&
     outcome?.resolution?.reason === 'comment-visible-verification-pending' &&
     evidence?.available === true &&
+    authoritative &&
+    found &&
     evidence?.visible === true &&
-    (canonicalThreadEvidence || legacyAnonymousThreadEvidence) &&
-    acceptedQuarantinedReceipt;
+    renderedBadgeNotVerified &&
+    evidence?.renderedVerificationStatus !== 'verified' &&
+    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    commentId === remoteId &&
+    (evidence.threadListed === true ||
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true)) &&
+    (submissionEvidence?.accepted === true || submissionResult?.accepted === true) &&
+    submissionEvidence?.verificationRequired === true &&
+    submissionEvidence?.verificationStatus === 'quarantined' &&
+    submissionEvidence?.verificationReason === 'force-direction-ambiguous' &&
+    submissionEvidence?.remoteId === remoteId &&
+    submissionEvidence?.verificationAnswerWasSubmitted !== true &&
+    (submissionEvidence?.verificationAttemptCount === undefined ||
+      submissionEvidence.verificationAttemptCount === 0);
 }
 
-function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
+function isSafelyIsolatedAcceptedPublishedActionWithUnavailableReadback(pending) {
+  const submission = pending?.submission;
+  const receipt = submission?.receipt;
+  const submissionResult = receipt?.submissionResult;
   const outcome = pending?.outcome;
   const evidence = outcome?.publicReadbackEvidence;
   const submissionEvidence = outcome?.submissionEvidence;
-  const receiptResult = pending?.submission?.receipt?.submissionResult;
-  const remoteId = evidence?.remoteId;
-  return hasSafeAcceptedCommentIdentity(pending, remoteId) &&
+  const actionId = submission?.actionId;
+  const idempotencyKey = submission?.idempotencyKey;
+  const remoteId = submissionResult?.remoteId;
+  return typeof actionId === 'string' && actionId.trim() &&
+    submission?.jobId === actionId &&
+    pending?.intent?.id === actionId &&
+    pending?.job?.id === actionId &&
+    typeof idempotencyKey === 'string' && idempotencyKey.trim() &&
+    pending?.intent?.idempotencyKey === idempotencyKey &&
+    pending?.job?.idempotencyKey === idempotencyKey &&
+    submission?.state === 'receipt-saved' &&
+    pending?.intent?.kind === 'notification-reply' &&
+    pending?.job?.kind === 'notification-reply' &&
+    receipt?.transportOutcome === 'accepted' &&
+    submissionResult?.accepted === true &&
+    submissionResult?.published === true &&
+    submissionResult?.verified === true &&
+    submissionResult?.verificationStatus === 'verified' &&
+    submissionResult?.remoteKind === 'comment' &&
+    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    outcome?.transportOutcome === 'accepted' &&
     outcome?.publicReadback === 'unavailable' &&
     outcome?.resolution?.state === 'uncertain' &&
     outcome?.resolution?.retryable === false &&
     outcome?.resolution?.reason === 'public-readback-unavailable' &&
     evidence?.available === false &&
     evidence?.visible === false &&
+    evidence?.remoteId === remoteId &&
     evidence?.readbackSource === 'anonymous-public-thread-comments' &&
     evidence?.evidence === 'anonymous-public-comment-read-failed' &&
     Number.isFinite(Date.parse(evidence?.readbackAt ?? '')) &&
-    submissionEvidence?.verificationRequired === true &&
-    submissionEvidence?.verificationStatus === 'verified' &&
+    submissionEvidence?.remoteId === remoteId &&
     submissionEvidence?.verified === true &&
-    receiptResult?.accepted === true &&
-    receiptResult?.verified === true &&
-    receiptResult?.published === true &&
-    receiptResult?.remoteId === remoteId &&
-    receiptResult?.remoteKind === 'comment' &&
-    receiptResult?.verificationRequired === true &&
-    receiptResult?.verificationStatus === 'verified';
-}
-
-function isSafelyIsolatedAcceptedComment(pending) {
-  return isSafelyIsolatedVisibleUnverifiedComment(pending) ||
-    isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending);
+    submissionEvidence?.verificationStatus === 'verified';
 }
 
 function pendingSubmissionNeedsRecovery(pending, now) {
   if (!isSafelyIsolatedQuarantinedPost(pending) &&
-      !isSafelyIsolatedAcceptedComment(pending)) return true;
+      !isSafelyIsolatedVisibleUnverifiedComment(pending) &&
+      !isSafelyIsolatedAcceptedPublishedActionWithUnavailableReadback(pending)) return true;
   // D1 records the most recent outcome timestamp even when older readback
   // adapters did not persist readbackAt inside publicReadbackEvidence.
   const readbackAt = pending?.outcome?.publicReadbackEvidence?.readbackAt ??
@@ -656,7 +643,8 @@ export async function runPublicActionPreparationStep({
       pendingSubmissions.length < 50 &&
       pendingSubmissions.every(pending =>
         isSafelyIsolatedQuarantinedPost(pending) ||
-        isSafelyIsolatedAcceptedComment(pending));
+        isSafelyIsolatedVisibleUnverifiedComment(pending) ||
+        isSafelyIsolatedAcceptedPublishedActionWithUnavailableReadback(pending));
     const permittedKinds = canIsolatePendingPublicActions
       ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
       : null;
