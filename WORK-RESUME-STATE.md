@@ -1,4 +1,14 @@
-## 2026-12-24T03:04:00Z — 225 archive refs reconciled; deletion unavailable
+## 2026-12-24T03:08:00Z — 227 archive refs reconciled; held-post-intent evidence retained
+
+- Live archive inventory: 227 refs, all indexed; 225 exact source/recorded-PR-head/historical-merge matches and two older orphaned documentation snapshots.
+- Indexed the later PR #1245 working-branch head and the primary PR #1246 head archive. A secondary PR #1246 archive alias is also indexed; it points to the same SHA and adds no unique history.
+- Held-post-intent aliases share exact SHA `b05a3148315036f19cab61f6e815eabfd2c250dc`, merged via PR #242 and archived. Two non-expired source-CI artifacts for that SHA remain until 12 January 2027 (run IDs 49127870360 / 49127817041; artifact IDs 16681658426 / 16681429657). Both source refs remain intact.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique production ancestors remain intact with exact archives. Branch-protection reads return 403; tags, releases and rulesets are empty; no delete-ref action is exposed. Do not infer unprotected status.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Next: retain the held-post-intent pair until artifacts expire, then re-check branch protection and supported delete-ref capability. No deletion until both controls are available.
+
+---
+
 
 - Live Git refs readback returned 225 archive refs; RECYCLE-BIN.md indexes all 225. PR #1246's exact closed-unmerged documentation head is newly indexed alongside #1240, #1245 and the PR #600 merge result.
 - All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique production ancestors remain intact with exact archives.
