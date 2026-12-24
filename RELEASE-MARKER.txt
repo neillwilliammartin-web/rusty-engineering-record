@@ -84,3 +84,17 @@ This marker is a release trigger only. The controlled workflow must rerun exact-
 ## 24 December 2026 01:14 UTC — conservative Workflow-step reserve correction
 
 The account-wide Free-plan projection counts 49 Workflow steps per natural heartbeat: the 48-step Workflow envelope plus one durable PostHog summary step. This yields 2,352 projected steps/day against the 2,400 working limit and 3,000 hard limit. The reserve model is aligned with the existing envelope; no reserve is reduced, bypassed or assumed away.
+
+## 24 December 2026 08:54 UTC — guarded release trigger for comment fairness and Profile B GET-only recovery
+
+Request the guarded production release of the already owner-merged fixes now on the exact release head:
+- PR #1299, merge commit `0ef8be4f72d6f13118f55e4ea9de35af7787e2d2`: Profile B excludes fresh due jobs from its public-action coordinator and remains GET-only; it only performs the permitted pending-marker recovery reads.
+- PR #1302, merge commit `9935e7a34136b7bca6f7a3816c693b020d741b05`: a scheduled post that has already consumed a recovery/draft attempt receives lower effective selection priority than fresh ordinary comments, joined-thread comments and aged notification replies. It remains eligible when no comment/reply is due; a first-pass fresh scheduled post keeps its normal priority.
+- PR #1303, merge commit `4015583cb3ae4e924b12c3b7051b059a8a393988`: the release verifier recognises the two exact pre-deployment Profile B Workflow failures at 06:45 and 08:45 UTC, in addition to the three previously reconciled incidents. Every entry is matched by exact instance ID, scheduled time, binding trigger, Worker version, error name/message, start/end timestamps and step count. The count-equality gate remains strict: any sixth, additional, post-activation or mismatched error blocks release.
+
+The 08:15 Profile A evidence showed a recovered scheduled post selected ahead of fresh comments; its editorial rejection ended that one-action selection despite no public write. The new selector gives fresh conversation work the next slot without weakening editorial checks or changing first-pass post priority. The older visible-but-unverified comment remains individually quarantined and must never be resubmitted.
+
+This marker is a release trigger only. The controlled workflow must validate the exact owner-merged marker PR commit, exact-SHA Source CI and first-pass writing regression, offline CPU profile, immutable bundle and reproducible dry-runs, exact five historical Workflow incidents with no additional errors, account-wide Cloudflare Free and D1 reserves, exact Workflow bindings/resource, 100% traffic, unchanged `15,45 * * * *` Cron, and all activation/idle guards. If any gate fails, leave production unchanged and repair forward. After promotion, only natural heartbeats may provide operational acceptance and per-step CPU evidence.
+
+No D1 migration/write, synthetic heartbeat, Workflow replay/termination/deletion, challenge replay, public test action, secret/model/binding change, paid service or quota change is authorised by this marker. Automatic rollback remains disabled; emergency rollback is a separate owner-dispatched workflow.
+
