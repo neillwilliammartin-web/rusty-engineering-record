@@ -379,7 +379,7 @@ test('agent status uses the remaining fifth profile read when no rendered post b
   const result = await platform.checkPublicProfile();
   assert.equal(pageCalls, 0, 'an empty Posts tab does not need a rendered badge read');
   assert.equal(statusCalls, 1, 'the remaining read is retained for account status');
-  assert.equal(coreUsed + publicUsed, 3);
+  assert.equal(coreUsed + publicUsed, 5, 'the five-read ceiling remains in force');
   assert.equal(result.agentStatus.status, 'claimed');
   assert.equal(result.publicFeed.agentStatusReadbackStatus, 'read');
 });
