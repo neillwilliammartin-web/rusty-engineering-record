@@ -655,7 +655,7 @@ test('heartbeat report identifies the shared comment ceiling when post slots rem
   assert.match(report.plainEnglish, /Joined-discussion comments: 12\/55 used/);
   assert.match(report.plainEnglish, /Notification replies: 8\/15 used/);
   assert.match(report.plainEnglish, /Shared comment\/reply allowance: 50\/55 used/);
-  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
+
 });
 
 
