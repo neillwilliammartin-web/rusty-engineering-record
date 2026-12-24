@@ -1,12 +1,15 @@
-# Branch and PR status — 234 archive refs indexed (2026-12-24T03:11:30.814Z)
+# Final lifecycle review — 241 archive refs reconciled (2026-12-24T03:40:00Z)
 
-- Archive-prefix scan returned 234 refs; RECYCLE-BIN.md now indexes all 234. Two hundred and thirty-two match exact live-source or recorded PR-head/merge-commit SHAs; two older documentation snapshots remain orphaned but recoverable.
-- PR #1259 closed unmerged after stale-base divergence; its exact documentation head is archived. PR #1255 merged; #1256/#1257 closed unmerged and their exact heads remain archived.
-- All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four contain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
-- Held-post-intent pair remains preserved with two non-expired source-CI artifacts expiring 12 January 2027. Branch-protection read remains 403; tags/releases/rulesets empty; no delete-ref action exposed.
-- No original source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Held-post-intent pair: two source refs share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expire 12 January 2027; keep refs and artifacts through expiry.
+- Live Git refs readback returned 241 `archive/recycle-bin/` refs; RECYCLE-BIN.md now indexes all 241 exact ref names and SHAs.
+- The latest additions preserve exact heads for PRs #1260–#1263, including duplicate aliases for #1261, #1262 and #1263. Two older documentation snapshots have no current source branch and remain recoverable.
+- Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and must be preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots. All 91 distinct candidate-head SHAs remain recoverable.
+- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
+- No connected GitHub delete-ref action is available. No original source branch has been deleted, moved or rewritten; no ref-update workaround will be used.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 # Final lifecycle review — 233 archive refs reconciled (2026-12-24T03:28:00Z)
 
