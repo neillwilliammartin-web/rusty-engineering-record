@@ -1092,3 +1092,11 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Current archive accounting: **50 total**, **48 matching source/PR-head refs**, and **two orphaned closed-unmerged documentation PR-head snapshots** (#1175 and #1177).
 - PRs #1180 and #1181 were closed unmerged after concurrent main updates; their documentation branches remain intact for recovery. PR #1182 is merged.
 - No source branch refs deleted, moved or rewritten. No runtime/production/Cloudflare/D1/secrets/Cron/model/quota/public Moltbook changes.
+
+
+## 24 December 2026 — branch cleanup continuation
+
+- Archived `candidate/stale-reservation-scope-20261223` at exact SHA `23dff9092e272c45b5359fb24f5b95f124dbc263`; its commit is already reachable from the current production release branch (release is 41 commits ahead, zero candidate-only commits). Archive/source comparison is identical.
+- The documentation-only PR #1193 became non-mergeable after `main` advanced. Its exact head `d6f303c93ecce62d095090fa5247e7f6ef4bd91d` is preserved at `archive/recycle-bin/2026-12/docs-recycle-bin-stale-reservation-scope-stale-base-20261224`; archive/source comparison is identical. PR #1193 was closed unmerged; clean-base replacement is #1194.
+- PR associations, tags/workflow references and branch-protection status for the stale-reservation source branch remain unconfirmed. Original source ref remains retained; no delete-ref action is available.
+- Recent divergent commenting/notification candidates contain unique commits and remain retained. No runtime or production changes.
