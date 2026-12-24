@@ -1,3 +1,13 @@
+## 24 December 2026 — retained-candidate register merged
+
+PR #1164 merged at `aac1a66065cfda9ec504d1f2b6e8b1ae19c7ecb1`. The canonical register now lists all twenty verified archive refs and the eleven duplicate-head groups deliberately retained for review. The retained list identifies the exact SHAs, PR context and reasons not to archive yet.
+
+Latest full scan before the docs-only PR: 1,271 branch refs, 13 populated pages, 30 duplicate-head groups. Four divergent temporary sync branches remain untouched. All twenty archive refs compare identical to their source SHA.
+
+The current GitHub connector has no branch-ref deletion action. Project instructions prohibit adding a public admin backdoor or separate workflow to bypass that limit. Therefore ChatGPT can autonomously inspect, archive, verify, index and restore, but original branch refs cannot be removed through the present control surface. No production/runtime/public activity changed.
+
+---
+
 ## 24 December 2026 — retained-candidate register added
 
 PR #1162 merged at `2e1e45c904ff0cddf1dfbab9e6dc1df74a7ccd75`. The canonical recycle-bin index now includes all twenty verified archive refs and an explicit list of the eleven remaining duplicate-head groups that must be preserved for review: adaptive-length, held-post recovery/CPU, public-activity schedule, Cockney voice, Cockney diagnostics, draft SLO, Gemma inbox/research quality, first-pass comment quality, discussion repair, Moltbook read recovery and verification speed/unit parsing.

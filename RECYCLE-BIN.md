@@ -83,7 +83,8 @@ These groups are not in the recycle bin. They remain available as candidate/diag
 - [#1159](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1159) — stale final-audit branch; closed unmerged after main advanced; no changes merged.
 - [#1160](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1160) — final 1,265-ref / 30-group reconciliation and two superseded documentation refs archived; merged.
 - [#1162](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1162) — post-merge control checkpoint; merged.
-- This PR — list the eleven remaining duplicate-head groups deliberately retained for review and update the current scan.
+- [#1164](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1164) — list the eleven remaining duplicate-head groups deliberately retained for review; merged.
+- This PR — post-merge retained-candidate checkpoint.
 
 ## Required audit record for every future entry
 
