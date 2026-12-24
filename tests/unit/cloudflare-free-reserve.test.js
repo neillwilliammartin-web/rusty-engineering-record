@@ -457,3 +457,46 @@ test('Free-plan Workflow projection counts 48 envelope steps plus one PostHog su
   assert.equal(FREE_PLAN_LIMITS.workflowStepsPerDay, 3_000);
   assert.equal(FREE_PLAN_LIMITS.workflowStepsWorkingLimit, 2_400);
 });
+
+
+for (const incidentId of [
+  'rusty-online-20261224134500000',
+  'rusty-online-20261224224500000'
+]) {
+  test('release guard attests the exact pre-release settled-reservation failure ' + incidentId, () => {
+    const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item => item.id === incidentId);
+    assert.ok(expected);
+    assert.equal(expected.errorMessage, 'reservation is not pending');
+    assert.equal(expected.stepCount, 20);
+    const instance = {
+      params: { heartbeatId: expected.id, scheduledAt: expected.scheduledAt, workProfile: 'b' },
+      trigger: { source: 'binding' },
+      versionId: expected.versionId,
+      status: 'errored',
+      success: false,
+      error: { name: expected.errorName, message: expected.errorMessage },
+      step_count: expected.stepCount,
+      start: expected.startedAt,
+      end: expected.endedAt,
+      steps: [{
+        name: expected.failedStepName,
+        success: false,
+        attempts: [{
+          success: false,
+          error: { name: expected.errorName, message: expected.errorMessage }
+        }]
+      }]
+    };
+    assert.equal(
+      verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:40:00.000Z'),
+      expected.id
+    );
+    assert.throws(
+      () => verifyHistoricalWorkflowInstance({
+        ...instance,
+        steps: [{ ...instance.steps[0], name: instance.steps[0].name + '-mismatch' }]
+      }, expected, '2026-12-24T23:40:00.000Z'),
+      /exact approved historical incident/u
+    );
+  });
+}
