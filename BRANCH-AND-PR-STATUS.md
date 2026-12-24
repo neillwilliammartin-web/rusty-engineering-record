@@ -1020,3 +1020,12 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - For the five SLO refs: all branches unprotected, no current workflow references, no matching tag refs. Their PR histories and exact heads were reviewed; archive is historical preservation only, not a claim of current runtime status.
 - Archive refs now total **46**: 45 match a live source/recorded PR-head SHA, plus one older orphaned documentation snapshot whose Git object remains intact.
 - No source branch was deleted, moved or rewritten; no runtime or production changes were made.
+
+### Recycle-bin continuation — notification diagnostics and stale docs alias (2026-12-24 02:07 UTC)
+
+- Fresh full paginated scan before the documentation PR handoff: **1,314 branch refs**, **49 archive refs**, and **21 duplicate-head groups** among non-archive refs. All 21 duplicate groups are represented in the canonical register.
+- Two notification-retry diagnostic branches with no direct PRs were preserved by exact-SHA archive refs: the test-only retry-attempt coverage branch (`fe407fb1...`) and the source retry-count propagation branch (`de758fe3...`). Both are one-commit diagnostics on heavily divergent historical lines; their original refs remain for review.
+- One stale documentation alias at former main SHA `49a79392...` was archived exactly. `docs/recycle-bin-33-ref-reconciliation-20261224` advanced independently to `0d6d3067...`; that updated branch was not changed or archived.
+- Archive refs now total **49**: 47 match live source/recorded PR-head SHAs and two closed-unmerged documentation PR-head snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- PR #1180 was closed unmerged because main advanced; its documentation branch remains intact at its exact head. A clean-base follow-up is recorded separately.
+- `fix/utc-post-attempt-reconciliation-20261223` remains explicitly deferred and untouched. No source refs were deleted, moved or rewritten. No runtime/production/Cloudflare/D1/secrets/Cron/model/quota/public Moltbook changes.
