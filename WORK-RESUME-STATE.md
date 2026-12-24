@@ -1,3 +1,14 @@
+## 2026-12-24T04:43:34.239Z — archive-only branch cleanup reconciled
+
+- Fresh GitHub inventory: 1731 archive refs; 1493 non-archive refs.
+- Excluded from bulk archiving: `main` and the two open documentation PR heads (#1293 and #1295).
+- All 1490 in-scope original branch heads have exact-SHA archive coverage; 0 uncovered.
+- Register readback: 1731 live archive refs = 1731 distinct indexed refs; 0 missing, 0 SHA mismatches, 0 extras.
+- PR #1295 remains a draft; current head has no check runs or commit statuses. Do not treat this as CI passing or merge without review and required checks.
+- Original branches remain untouched. No production/runtime or live Moltbook activity.
+
+---
+
 ## 2026-12-24T04:42:31.554Z — latest archive reconciliation
 
 - Live archive refs: 1731; 14 late refs indexed; total represented: 1731.
