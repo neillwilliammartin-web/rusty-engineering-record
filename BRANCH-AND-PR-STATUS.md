@@ -1,3 +1,18 @@
+# Branch and PR status — final recycle-bin coverage (2026-12-24T06:07:54Z)
+
+- PR #1295 merged by squash at `2026-12-24T06:06:03Z`; merge commit `fc55faaef97cd0027bb16c7183440711f137b232`; original PR head `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`.
+- Important ancestry correction: the squash merge does **not** make the original PR head an ancestor of `main`. The original branch remains at its exact SHA and has now been independently pinned in the recycle bin.
+- New exact archive ref: `archive/recycle-bin/2026-12/branch-archive-register-index-all-1091-refs-20261224-head-09c9a855` → `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`. Live GitHub readback confirmed exact equality.
+- Original branch `archive-register/index-all-1091-refs-20261224` remains present and unchanged at the same SHA. No source ref was deleted, moved or rewritten.
+- Final live inventory after this pin: **3,227** refs total; **1,733** recycle-bin refs; **1,494** non-archive refs. Exact-SHA archive coverage: **1,493/1,494** non-archive heads; only `main` remains without a separate archive pin.
+- `RECYCLE-BIN.md` now represents **1,733/1,733** live archive refs. **1,732** standard table rows match their live archive SHAs; PR #1293's separately itemized head archive independently exact-matches. Zero missing names, extra names or table SHA mismatches.
+- PR #1293 remains closed unmerged, original branch retained, exact head archived.
+- PR #1295 was documentation-only (three files, 1,870 additions, zero deletions). Manual review and live-ref reconciliation completed. Rusty Source CI did not trigger because its PR path filter excludes docs-only files; no CI pass is claimed. No independent GitHub review submission was recorded.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity.
+- Archive pin creation timestamp was not returned by the GitHub create-ref response (event-time precision unavailable); exact ref/SHA was verified and recorded in commit `8e65f1cc006c157fef12c95ad3e74a4392b5d9b8` at `2026-12-24T06:07:54Z`.
+
+---
+
 # Branch and PR status — recycle-bin cleanup merged (2026-12-24T06:06:03Z)
 
 - **PR #1295 merged:** squash merge commit `fc55faaef97cd0027bb16c7183440711f137b232`; exact reviewed PR head `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`; base was `c9a58f21897c29d5aaea4a85d02935b972994c46`.
