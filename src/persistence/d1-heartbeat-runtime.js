@@ -1206,7 +1206,7 @@ export function createD1HeartbeatRuntime({
         notificationReplies: activityCounter(resources.notificationReplies, 15),
         combinedCommentReplies: (() => {
           const shared = activityCounter(resources.commentReplyAttempts, 55);
-          const joined = activityCounter(joinedDiscussionSnapshot, 50, { settledIsVisible: true });
+          const joined = activityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true });
           if (!shared || !joined) return null;
           const committed = shared.committed + joined.committed;
           return {
