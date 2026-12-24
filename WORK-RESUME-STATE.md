@@ -1509,3 +1509,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Fresh archive-ref search returned 89 actual refs. The previously unindexed PR #1201 stale documentation head is preserved at `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`, exact SHA `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`.
 - Direct compare of the archive ref with the recorded PR-head SHA returned identical (0 ahead / 0 behind). PR #1201 is closed unmerged as redundant and the source branch no longer appears in branch search.
 - Canonical register now lists all 89 refs: 87 independently verified and two orphaned documentation snapshots. Do not delete original refs; connected GitHub actions still do not expose an auditable delete-ref operation. Continue with individually reviewed older unique candidate branches. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+
+
+## 2026-12-24 — 93-ref archive reconciliation checkpoint
+
+- Main base used: `9156270fb8276fdd80bf3b3a4110b471fdae7a29`.
+- Fresh archive-ref enumeration returned 93 refs; four were missing from the canonical table. Three source candidate branches (`candidate/rusty-combined-20261221-r2`, `candidate/rusty-consolidated-20261223`, `candidate/rusty-followup-20261221`) were compared to their exact archive refs and each matched 0 ahead / 0 behind. Each source is already fully reachable from `rusty-production-release-20261211` (0 candidate-only commits).
+- PR #1203's stale documentation head (`3cc43b9cf66cdf123f308e1c8f796ae81847f6ee`) was compared directly with its archive ref and matched exactly.
+- Canonical accounting is now 93 refs: 91 independently verified and two orphaned documentation snapshots. Original refs remain intact; no delete-ref operation is available. Continue reviewing older unique candidates; no production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
