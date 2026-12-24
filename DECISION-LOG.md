@@ -1,3 +1,19 @@
+## Decision — 24 December 2026 — reversible branch recycle bin
+
+Owner direction: use a reversible recycle-bin/archive lifecycle for obsolete Rusty branches rather than immediate deletion, and make ChatGPT the operator of the process without routine manual GitHub steps.
+
+- Archive each candidate by creating a ref at its exact original commit SHA; verify exact equality before recording it.
+- Record original branch, SHA, archive ref, UTC date, related PR, reachability/unique-commit evidence, tag/workflow/protection checks, rollback/future-work assessment and original-ref status.
+- Preserve production/release, D1 backup, automation and explicitly retained future-work branches unless separately reviewed.
+- Restore by creating a branch from the exact recorded SHA.
+- The current GitHub connector exposes exact-SHA branch creation and read-only verification but no delete-branch/delete-ref action. Therefore original refs remain; no unsupported deletion workaround is permitted.
+- Three initial archives are listed in `RECYCLE-BIN.md`; all archive refs compared identical to their source SHAs. This is branch housekeeping only and does not change runtime source or production resources.
+- Use existing connected tools only: no paid service, separate observer, new recurring job, public admin backdoor or secret-sharing route.
+
+Exact instruction timestamp is not exposed in the repository tools; GitHub commit timestamps provide the recorded persistence time.
+
+---
+
 ## Decision — 24 December 2026, 01:18:55 UTC — abolish artificial notification cooldown; stop exhausted Profile B reads
 
 Owner direction: remove the application-imposed notification draft cooldown. Effective in deployed Worker v374.

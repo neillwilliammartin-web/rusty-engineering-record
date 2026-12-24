@@ -1,3 +1,18 @@
+## 24 December 2026 — reversible branch recycle-bin checkpoint
+
+A documentation-only recycle-bin control has been prepared on `docs/recycle-bin-control-20261224`, based on `main` at `9b3ef1cc12bb5bb08aedb8dcd6b44dfdcfc00804`. It does not touch the production source branch, Worker, Cloudflare resources, D1, secrets, Cron or public Moltbook activity.
+
+Three exact-SHA archive refs were created and independently compared as identical:
+- `release-marker/profile-b-comment-fairness-20261224` → `78fa354fd44be59130d6822ac1c19cfaf0c806b6`
+- `candidate/rusty-0045-boundary-and-notification-retry-20261224` → `9f13bfd5979afd734134914b5a470d09711550c7`
+- `candidate/rusty-commenting-recovery-consolidated-20261224` → `3b1b28a6e9b215fe0d7de992db37e7161c0c6172`
+
+Canonical register: `RECYCLE-BIN.md`. All three original refs remain in place because the connected GitHub actions do not expose a supported branch/ref deletion operation. Do not move refs to simulate deletion or claim that originals were removed. Archive and restore are available; deletion is a documented capability gap. Continue the fresh per-branch reachability, PR, tag, workflow-reference, protection and rollback-value review before archiving further branches. Preserve protected release/production, D1 backup, automation and explicitly retained future-work branches.
+
+PR #1149 (`docs/recycle-bin-control-20261224`, head `2541890aed9b0fa0d0be55ce32992748acd5ed82`) is the documentation-only PR to add the index and operator records to `main`; GitHub reports it mergeable/clean. No new workflow, recurring job, paid service, public admin backdoor or external observer is being introduced.
+
+---
+
 # Current resume checkpoint — 2026-12-24T01:23:22Z
 
 Next: observe natural 01:45 UTC Profile B on v374; review at 02:00 UTC. No manual heartbeat.
