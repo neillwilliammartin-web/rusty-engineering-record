@@ -89,6 +89,8 @@ test('Workflow report exposes real step and notification metrics instead of lega
         notificationCategoryCounts: { reply: 4, mention: 3, comment: 3 },
         notificationPageHasMore: true,
         notificationPageFullyProcessed: true,
+        notificationPagePostCount: 3,
+        postQueueStatus: 'more-pending',
         notificationPageCursorStatus: 'held',
         notificationPostsChecked: 3,
         notificationCommentWorkUnitsProcessed: 3,
@@ -130,6 +132,10 @@ test('Workflow report exposes real step and notification metrics instead of lega
   assert.equal(report.counts.notificationsSeen, 10);
   assert.equal(report.counts.notificationPagesRead, 1);
   assert.equal(report.counts.notificationPostsChecked, 3);
+  assert.equal(report.counts.notificationPostContinuations, 1);
+  assert.equal(report.counts.notificationPostsAvailable, 3);
+  assert.equal(report.counts.notificationCommentWorkUnitsProcessed, 3);
+  assert.equal(report.counts.notificationCommentsChecked, 0);
   assert.equal(report.counts.notificationDraftAttempts, 1);
   assert.equal(report.counts.notificationReplyDraftsAccepted, 1);
   assert.equal(report.counts.notificationReplyJobsPersisted, 1);
@@ -141,6 +147,9 @@ test('Workflow report exposes real step and notification metrics instead of lega
   assert.equal(report.proof.jobIds.includes(replyJob), true);
   assert.equal(report.proof.researchProfiles[0].outcome, 'step-limit');
   assert.equal(report.proof.notificationInbox[0].notificationCategoryCounts.reply, 4);
+  assert.equal(report.proof.notificationInbox[0].commentsChecked, null);
+  assert.equal(report.proof.notificationInbox[0].notificationCommentWorkUnitsProcessed, 3);
+  assert.equal(report.proof.notificationInbox[0].postQueueMorePending, true);
   assert.match(report.plainEnglish, /Workflow steps: 31/u);
   assert.match(report.plainEnglish, /Research items saved: NOT AVAILABLE/u);
 });

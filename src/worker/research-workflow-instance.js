@@ -810,8 +810,10 @@ async function runResearchWorkflowWork({
     notificationPageHasMore: notificationOutcome.pageHasMore === true || notificationOutcome.pageCommit?.hasMore === true,
     notificationPageFullyProcessed: notificationOutcome.pageFullyProcessed === true ||
       notificationOutcome.pageCommit?.pageFullyProcessed === true,
+    notificationPagePostCount: notificationOutcome.pagePostCount ?? 0,
     notificationPostsChecked: postQueueOutcome.postsProcessed ?? 0,
     notificationCommentWorkUnitsProcessed: postQueueOutcome.commentWorkUnitsProcessed ?? 0,
+    postQueueStatus: postQueueOutcome.status,
     notificationReplyJobsPersisted: typeof replyOutcome.jobId === 'string' && replyOutcome.jobId.trim() ? 1 : 0,
     notificationPageCursorStatus: pageCursorOutcome.status,
     publicActionStatus: publicActionStatuses.publicActionStatus,
@@ -1538,6 +1540,9 @@ async function runWorkflowHeartbeatReportStep({
       notificationCategoryCounts,
       notificationPageHasMore: result?.notificationPageHasMore === true,
       notificationPageFullyProcessed: result?.notificationPageFullyProcessed === true,
+      notificationPagePostCount: Number.isSafeInteger(result?.notificationPagePostCount)
+        ? result.notificationPagePostCount : 0,
+      postQueueStatus: typeof result?.postQueueStatus === 'string' ? result.postQueueStatus.slice(0, 64) : 'not-recorded',
       notificationPageCursorStatus: typeof result?.notificationPageCursorStatus === 'string'
         ? result.notificationPageCursorStatus.slice(0, 64) : 'not-recorded',
       notificationPostsChecked: Number.isSafeInteger(result?.notificationPostsChecked) ? result.notificationPostsChecked : 0,

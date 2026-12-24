@@ -1676,6 +1676,8 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(workflowSummary.workProfile, 'a');
   assert.equal(workflowSummary.notificationPagesRead, 1);
   assert.equal(workflowSummary.notificationReadAttempts, 1);
+  assert.equal(workflowSummary.notificationPagePostCount, 0);
+  assert.equal(typeof workflowSummary.postQueueStatus, 'string');
   assert.equal(runtime.repository.reports[0].counts.workflowSteps, workflowSummary.workflowStepCount);
 });
 
