@@ -774,7 +774,7 @@ jobs:
           seconds_since_previous=$((now - previous_slot))
           seconds_until_next=$((next_slot - now))
           if (( seconds_since_previous < 90 || seconds_until_next < 90 )); then
-            echo "::error::Release is too close to a natural Cron boundary. No deployment was made; retry after the heartbeat has settled."
+            echo "::error::Release is too close to a natural Cron boundary. No final promotion was made; the legacy-safe staging Worker remains live."
             exit 1
           fi
 
@@ -792,7 +792,7 @@ jobs:
               .result.instances.waiting, .result.instances.unknown,
               .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
           ' <<< "$workflow" >/dev/null || {
-            echo "::error::A Rusty Workflow instance is active/unknown or the Workflow resource identity is not exact. No deployment was made."
+            echo "::error::A Rusty Workflow instance is active/unknown or the Workflow resource identity is not exact. No final promotion was made; the legacy-safe staging Worker remains live."
             exit 1
           }
           echo "Heartbeat-idle guard passed: at least 90 seconds clear of the previous/next Cron boundary and zero active/unknown Workflow instances."
