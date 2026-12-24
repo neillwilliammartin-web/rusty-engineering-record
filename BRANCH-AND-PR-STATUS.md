@@ -1,18 +1,18 @@
 # Branch and PR status — 24 December 2026, 1,293-ref reconciliation
 
 - Recycle-bin PRs #1149–#1152, #1154, #1155, #1157, #1158, #1160, #1162, #1164, #1165, #1168 and #1170 are merged.
-- PRs #1153, #1156, #1159, #1161, #1163, #1166, #1167 and #1169 were closed unmerged after being superseded; their exact commits are preserved by archive refs where recorded.
+- PRs #1153, #1156, #1159, #1161, #1163, #1166, #1169 and #1171 were closed unmerged after being superseded; their exact commits are preserved by archive refs where recorded.
 - The canonical register `RECYCLE-BIN.md` records thirty-five archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned documentation archive has no current source ref, but its archive ref and Git commit object agree.
 - Latest complete scan: 1,293 branch refs across 13 populated pages; 33 duplicate-head groups, all with archive refs. Ten working candidate/diagnostic groups remain active in their original refs with archive snapshots. The Gemma/inbox group is superseded by merged PRs #456/#458.
 - Four `temp/rusty-candidate-sync*` branches remain untouched because their divergent histories contain extensive unique source and documentation.
-- The connected GitHub actions do not expose a supported delete-ref action. No original branch has been deleted or rewritten. ChatGPT can discover, assess, archive, verify, index and restore autonomously, but cannot remove original refs through the current connector.
+- The connected GitHub actions do not expose a supported delete-ref action. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs. ChatGPT can discover, assess, archive, verify, index and restore autonomously, but cannot remove original refs through the current connector.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
 
 # Branch and PR status — 24 December 2026, 1,291-ref reconciliation
 
-- Recycle-bin PRs #1149–#1152, #1154, #1155, #1157, #1158, #1160, #1162, #1164, #1165 and #1168 are merged.
+- Recycle-bin PRs #1149–#1152, #1154, #1155, #1157, #1158, #1160, #1162, #1164, #1165, #1167, #1168, #1170 and #1172 are merged.
 - PRs #1153, #1156, #1159, #1161, #1163, #1166, #1167 and #1169 were closed unmerged after being superseded; their exact commits are preserved by archive refs where recorded.
 - The canonical register `RECYCLE-BIN.md` records thirty-five archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned documentation archive has no current source ref, but its archive ref and Git commit object agree.
 - Latest complete scan: 1,291 branch refs across 13 populated pages; 33 duplicate-head groups, all with archive refs. Ten working candidate/diagnostic groups remain active in their original refs with archive snapshots. The Gemma/inbox group is superseded by merged PRs #456/#458.
