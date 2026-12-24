@@ -1,3 +1,19 @@
+## 24 December 2026 — eighteen exact-SHA archives
+
+The canonical recycle-bin register now records eighteen archive refs. All eighteen archive refs have been compared with their source SHAs and returned identical.
+
+Six additional refs were archived:
+- Test-only initial-comment capacity regression, merged PR #267.
+- Exact 04:45 OCR-noisy ambiguous-force safe-hold regression, merged PR #845.
+- D1 Free-reserve gate and release workflow test, merged PR #881; no Worker deployment was triggered.
+- Marker-only guarded release trigger, merged PR #1058.
+- Superseded marker-only guarded release trigger, closed PR #1059, replaced by #1064.
+- Final repair-forward release marker, merged PR #1064.
+
+The four `temp/rusty-candidate-sync*` branches were deliberately left untouched: their divergent histories contain extensive unique repository source and documentation, so the `temp/` prefix alone is not sufficient evidence of obsolescence. Original refs remain because the connected GitHub actions still do not expose supported branch deletion. No production runtime or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — wider branch scan and twelve verified archives
 
 The first 1,252 repository branch refs have been scanned. There are 24 duplicate-head groups across that range. Twelve commit groups are now preserved in the recycle bin under exact-SHA archive refs; all twelve comparisons returned identical.
