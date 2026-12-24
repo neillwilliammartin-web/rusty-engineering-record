@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, 1,355-ref scan (2026-12-24T02:18:31Z)
+
+- Fresh paginated scan: 1,355 branch refs across 14 pages; 78 recycle-bin archive refs are present and all 78 are indexed in RECYCLE-BIN.md. Seventy-six archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to their exact recorded commit SHAs.
+- Duplicate-head inventory: 22 groups. Twenty-one historical candidate groups have exact-SHA archive snapshots; the remaining group is main plus the current documentation working branch sharing the current main SHA.
+- Six additional archive refs are now indexed: the merged notification-atomic integration branch (#875), plus five documentation branches (#1104, #1114, #1115, #1128 and #1130). All six source/archive SHAs match. Three docs PRs merged; #1104 and #1128 closed unmerged as superseded variants.
+- The notification-atomic branch is an ancestor of current production; no matching tag or workflow reference was found. Branch-protection status was unavailable through the connected GitHub API. The other five entries are documentation-only checkpoints; originals remain untouched.
+- Preserve branches #895 and #880: their current heads contain unique commits not present in production (17 commits of D1 repository/watchdog/research changes in #895; one maintainer-skill documentation commit in #880). They are not classified as obsolete.
+- No original branch ref was deleted or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 72 archive refs indexed (2026-12-24T02:22:00Z)
 
 - Five additional merged documentation-only branch heads have exact-SHA archive snapshots: #1096, #1097, #1126, #1127 and #1133. All source branches remain present and unprotected; each archive ref was read back and matches its source SHA exactly.
