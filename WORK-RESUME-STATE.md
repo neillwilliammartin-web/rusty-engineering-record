@@ -1,3 +1,11 @@
+## 2026-12-24T02:52:30.370Z — corrected first-pass writing PR history
+
+- #612 and #609 are closed unmerged, and each current source head exactly matches its recorded PR head. Their exact archive snapshots remain present; keep the original branches.
+- #944 is merged at older head `e55d47b...`; its source branch still exists one documentation-only commit later at `2c2be2...`. The current source head is archived under two aliases and the older PR head is separately archived.
+- Updated the recycle-bin and branch-status records to correct the PR associations and source-branch status. No refs deleted or moved; no runtime or production changes.
+
+---
+
 ## 2026-12-24T02:50:51Z — 137 archive refs indexed; five writing candidates protected
 
 - Archive inventory: 137 refs, all indexed; 135 exact source/recorded-PR-head matches and two orphaned documentation snapshots.
