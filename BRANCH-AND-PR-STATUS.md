@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, 1,315-ref scan (2026-12-24T02:09:25Z)
+
+- Fresh paginated scan: 1,315 branch refs across 14 pages; 49 recycle-bin archive refs are present and indexed in RECYCLE-BIN.md. Forty-seven archive SHAs match current original branch refs; two orphaned documentation snapshots have no source branch, but their archive refs resolve to their exact recorded commit SHAs.
+- The scan shows 21 duplicate-head groups; each historical candidate group has an exact-SHA archive snapshot. The 49 archive refs are now all indexed. No production/release branch is an archive candidate.
+- Three additional archive refs are now documented: two 13 Dec notification-retry diagnostic branches (one test-only, one source-and-test) and one superseded documentation working branch. Both diagnostic source branches remain present and exact-SHA matched. They diverge from production by 4 and 13 commits ahead respectively and 3,693 behind; no associated PR, matching tag or explicit workflow reference was found. Branch-protection status could not be retrieved through the connected GitHub API. These are historical recovery snapshots, not release recommendations.
+- The four temp/rusty-candidate-sync branches remain untouched; their four archive snapshots preserve exact original SHAs. Their histories diverge materially from production and contain unique source/docs, so they remain recoverable historical work.
+- Five first-attempt SLO branches remain indexed and verified against current source SHAs. PRs #411 and #415 merged; #408, #413 and #414 closed unmerged as superseded variants.
+- No original branch ref was deleted or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,311-ref scan (2026-12-24T02:07:29Z)
 
 - Fresh paginated scan: 1,311 branch refs across 14 pages; 46 recycle-bin archive refs are present and all 46 are indexed in RECYCLE-BIN.md. Of these, 44 match a current original branch SHA; two are orphaned documentation PR snapshots whose original source refs are no longer present. Their archive refs still resolve to the exact recorded commit SHAs.

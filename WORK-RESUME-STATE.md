@@ -1,3 +1,14 @@
+## 2026-12-24T02:09:25Z — 49 archive refs indexed
+
+- Fresh scan: 1,315 branch refs across 14 pages; 49 archive refs, all 49 indexed in RECYCLE-BIN.md. Forty-seven archive SHAs match current original branch refs; two orphaned documentation snapshots have no source branch but retain exact commit objects.
+- Duplicate-head inventory: 21 groups, all historical candidate groups archived.
+- Newly indexed: test-only notification retry diagnostic branch (4 commits ahead / 3,693 behind production); source-and-test notification retry candidate (13 ahead / 3,693 behind); and the stale documentation working branch at SHA 49a79392d5679c2d37468f1258cd750100fcad6b. All three archive refs match exact source SHAs.
+- No PR, matching tag or explicit workflow reference was found for the two notification-retry branches; branch-protection status was not available through the connected GitHub API. Preserve originals; do not treat these historical candidates as production-ready.
+- The four temp candidate-sync branches and five first-attempt SLO branches remain preserved and indexed. No original refs deleted or rewritten; no production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+- Next: review other unique historical branches by actual PR/source supersession and future rollback value. Do not archive solely by age; do not delete original refs.
+
+---
+
 ## 2026-12-24T02:07:29Z — 46 archive refs reconciled
 
 - Fresh scan: 1,311 branch refs across 14 pages; 46 archive refs, all 46 indexed in RECYCLE-BIN.md. Forty-four archive SHAs match current original branch refs; two orphaned documentation snapshots have no source branch but their archive refs resolve to their exact recorded commits.
