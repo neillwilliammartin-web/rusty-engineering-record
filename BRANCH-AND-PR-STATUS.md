@@ -1,9 +1,9 @@
 # Branch and PR status — 24 December 2026, expanded recycle-bin audit
 
-- Recycle-bin control PRs #1149–#1152 and corrected-register PRs #1154–#1155 are merged.
+- Recycle-bin control PRs #1149–#1152, corrected-register PRs #1154–#1155, and expanded archive PR #1157 are merged. PR #1156 updates the alias count and final scan.
 - PR #1153 was closed unmerged because main advanced while it was being prepared; no changes from #1153 were merged.
 - The canonical register `RECYCLE-BIN.md` now records eighteen exact-SHA archive refs. All eighteen archive refs were created and independently compared with their source SHA; every comparison returned identical.
-- The wider repository scan covered 1,252 refs and identified 24 duplicate-head groups before the latest six archive refs were added. Further scan pagination is required after the added refs; no claim is made that this count is the final current repository total.
+- The complete scan covers 1,262 branch refs across 13 populated pages and identifies 29 duplicate-head groups. Eighteen groups are represented in the recycle bin; eleven remain under review because they include unmerged candidate work, diagnostic/test branches or potentially valuable future work.
 - Six additional test-only / release-marker refs were archived after verifying their PRs were merged or explicitly superseded. The four temporary sync branches were not archived because their divergent histories contain extensive unique repository content and need separate review.
 - All original refs remain. The connected GitHub actions do not expose a supported delete-ref operation; no original branch has been deleted or rewritten.
 - Production/release, D1 backup, automation and explicitly retained future-work refs remain outside the recycle bin.
