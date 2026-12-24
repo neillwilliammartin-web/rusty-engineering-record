@@ -2459,4 +2459,4 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 
 ## Recycle-bin archive checkpoint — 2026-12-24
 
-Fresh live GitHub readback: **1731** recycle-bin archive refs; **1490** in-scope original branch refs; **0** uncovered source branches by exact commit SHA. The register reconciliation identified 0 refs absent from its prior snapshot and recorded their exact archive refs, source mappings and SHAs. Original refs remain untouched. No branch deletion, ref movement, force update, production deployment, Worker, D1, Cloudflare, secret, Cron or live Moltbook action was performed.
+Fresh live GitHub readback: **1731** recycle-bin archive refs; **1494** non-recycle-bin branch refs; **1491** have an exact-SHA archive. The **3** intentionally retained refs without snapshots are `main`, the active archive-register PR head, and the separate open documentation PR head. The register represents **1731/1731** archive refs, with **0** missing. Original refs remain untouched. No branch deletion, ref movement, force update, production deployment, Worker, D1, Cloudflare, secret, Cron or live Moltbook action was performed.
