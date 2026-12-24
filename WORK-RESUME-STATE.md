@@ -1474,3 +1474,12 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - `candidate/rusty-0045-boundary-and-notification-retry-20261224` and `candidate/rusty-commenting-recovery-consolidated-20261224` have zero candidate-only commits relative to production and are already represented in the exact-SHA archive index. Keep their original refs; deletion remains unavailable.
 - Several older candidate branches still have unique commits (1–27 in the sampled set); keep them until each is individually reconciled. Tag enumeration and branch-protection status are unavailable; do not infer clearance.
 - Continue by reconciling the six archive refs awaiting verification, then review older candidate branches with unique history. Do not delete original refs, and do not touch production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity.
+
+
+## 2026-12-24 — documentation snapshot archive checkpoint
+
+- Archived two docs-only branch heads already reachable from main: `docs/correct-v354-release-step-counts-20261223` (`b955d4a91c907c7eee68078f6a47ff484f39bf7f`) and `docs/readme-branch-status-20261223` (`1b045c9dd43fb5360f6b633539baed39b822f348`). Exact-SHA archive comparisons are identical.
+- Preserved stale PR #1197's exact documentation head `3bbb09fbfa543fdbe0b8468dc9251576889007fe` at its archive ref and closed #1197 unmerged after main advanced. Clean-base replacement PR #1198 carries the current index.
+- Original source refs remain untouched. PR association, tag/workflow and protection checks remain unconfirmed for the two docs branches; no deletion action is available.
+- Canonical archive accounting: 88 refs total; 86 independently verified; two orphaned documentation snapshots.
+- No runtime, Worker, production, Cloudflare, D1, secret, Cron, model, quota or Moltbook changes.
