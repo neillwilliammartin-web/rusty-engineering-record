@@ -224,7 +224,7 @@ export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
     if (href) {
       const titleMatch = block.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/iu);
       const verifiedBadge = hasRenderedGreenVerifiedBadge(block);
-      const postDateMatch = block.match(/(?:·|•)\s*([^<]{4,80})(?:<span|<\/div)/iu);
+      const postDateMatch = block.match(/(?:·|•)\s*([^<]{4,80})(?:<span|<div|<\/div)/iu);
       const dateText = postDateMatch ? stripHtml(postDateMatch[1]) : null;
       const isoDate = dateText && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/u.test(dateText)
         ? Date.parse(dateText) : NaN;
