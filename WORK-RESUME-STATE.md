@@ -1,3 +1,12 @@
+## 2026-12-24T02:20:00Z — final 67-ref index reconciliation
+
+- Full scan: 1,341 branch refs and 67 recycle-bin archive refs. The main register had 66 entries; the only missing entry was the exact stale PR #1184 head. It is now indexed, bringing the register to 67/67.
+- Sixty-five archive SHAs match extant original branch/PR-head refs; two orphaned documentation snapshots have no current source ref but retain exact commit objects. PR #1184 archive/source SHA is identical at 7e7221eee02287e32b5b333f0c92d48f9ef4a77f.
+- No original refs deleted, moved or rewritten. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Continue with review of other merged and superseded branches. Keep release, automation, D1 backup and explicitly deferred work out of scope unless separately reviewed. Do not delete original refs.
+
+---
+
 ## 2026-12-24T02:14:13Z — 66 archive refs indexed
 
 - Fresh scan: 1,339 branch refs across 14 pages; 66 archive refs, all indexed in RECYCLE-BIN.md. Sixty-four archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
