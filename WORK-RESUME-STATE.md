@@ -1463,3 +1463,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - `candidate/rusty-0045-boundary-and-notification-retry-20261224` and `candidate/rusty-commenting-recovery-consolidated-20261224` have zero candidate-only commits relative to production and are already represented in the exact-SHA archive index. Keep their original refs; deletion remains unavailable.
 - Several older candidate branches still have unique commits (1–27 in the sampled set); keep them until each is individually reconciled. Tag enumeration and branch-protection status are unavailable; do not infer clearance.
 - Continue by reconciling the six archive refs awaiting verification, then review older candidate branches with unique history. Do not delete original refs, and do not touch production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity.
+
+
+## 2026-12-24 — documentation snapshot archive checkpoint
+
+- Archived two documentation-only branch heads already reachable from `main`: `docs/correct-v354-release-step-counts-20261223` (`b955d4a91c907c7eee68078f6a47ff484f39bf7f`, main 140 commits ahead) and `docs/readme-branch-status-20261223` (`1b045c9dd43fb5360f6b633539baed39b822f348`, main 221 commits ahead).
+- Both exact-SHA archive refs were read back and compared identical. Original refs remain unchanged. PR association, tags/workflow references and protection status were not confirmed; do not delete.
+- Canonical archive register now records 82 refs total, 74 independently verified, two orphaned documentation snapshots and six refs awaiting reconciliation.
+- No runtime, Worker, production, Cloudflare, D1, secret, Cron, model, quota or Moltbook changes.
