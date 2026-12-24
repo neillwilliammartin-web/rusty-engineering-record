@@ -1,3 +1,12 @@
+# Branch and PR status — fix archive index reconciliation (2026-12-24T04:10:30.165Z)
+
+- Live archive refs: 824; prior register coverage: 812; 12 further existing fix refs indexed.
+- Each new archive entry maps to a current `fix/*` branch and records its exact archive SHA; any current-head difference is stated.
+- Documentation-only change. No source/archive refs created, deleted, moved or rewritten. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Original fix branches remain intact; indexing is not approval to retire them.
+
+---
+
 # Branch and PR status — fix archive index reconciliation (2026-12-24T04:09:52.735Z)
 
 - Live archive refs: 812; prior register coverage: 801; 11 additional fix-branch refs indexed.
