@@ -1359,9 +1359,9 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 test('runCloudflareFreeReserveCheck verifies all five exact historical failures through read-only instance detail requests', async () => {
   const calls = [];
   const now = new Date('2026-12-24T09:00:00.000Z');
-  const cpuUntil = '2026-12-24T00:55:00.000Z';
-  const cpuStart = '2026-12-22T00:55:00.000Z';
-  const workflowCpuStart = '2026-12-23T18:55:00.000Z';
+  const cpuUntil = '2026-12-24T08:55:00.000Z';
+  const cpuStart = '2026-12-22T08:55:00.000Z';
+  const workflowCpuStart = '2026-12-24T02:55:00.000Z';
   const workflowWithFiveErrors = activeRustyWorkflow({
     instances: {
       queued: 0, running: 0, paused: 0, waiting: 0, errored: 5,
@@ -1415,8 +1415,8 @@ test('runCloudflareFreeReserveCheck verifies all five exact historical failures 
     ));
   }
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
-  assert.equal(result.projectedWorkflowStepsToday, 2_303);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 147);
+  assert.equal(result.projectedWorkflowStepsToday, 1_617);
 
   const mismatchedDetailsFetch = async (url, options) => {
     if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
