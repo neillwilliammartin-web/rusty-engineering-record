@@ -16,6 +16,8 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `docs/correct-v354-release-step-counts-20261223` | `b955d4a91c907c7eee68078f6a47ff484f39bf7f` | `archive/recycle-bin/2026-12/docs-correct-v354-release-step-counts-20261223` | PR association not confirmed | Documentation-only v354 resume checkpoint; commit is already reachable from `main` (main is 140 commits ahead, zero branch-only commits). Exact archive/source comparison is identical. Tag/workflow/protection checks not confirmed. | Retained; delete action unavailable |
+| 2026-12-24 | `docs/readme-branch-status-20261223` | `1b045c9dd43fb5360f6b633539baed39b822f348` | `archive/recycle-bin/2026-12/docs-readme-branch-status-20261223` | PR association not confirmed | Documentation-only v342 release-handover reconciliation; commit is already reachable from `main` (main is 221 commits ahead, zero branch-only commits). Exact archive/source comparison is identical. Tag/workflow/protection checks not confirmed. | Retained; delete action unavailable |
 | 2026-12-24 | `candidate/stale-reservation-scope-20261223` | `23dff9092e272c45b5359fb24f5b95f124dbc263` | `archive/recycle-bin/2026-12/candidate-stale-reservation-scope-20261223` | PR association not confirmed | `test(release): assert monitor cannot hold promotion lock`; source head is an ancestor of the current production release branch (release is 41 commits ahead; zero unique commits on this branch). Exact archive/source comparison is identical. Tag/workflow-reference and branch-protection checks remain unavailable, so the original ref is retained. | Retained; delete action unavailable |
 | 2026-12-24 | `docs/recycle-bin-stale-reservation-scope-20261224` | `d6f303c93ecce62d095090fa5247e7f6ef4bd91d` | `archive/recycle-bin/2026-12/docs-recycle-bin-stale-reservation-scope-stale-base-20261224` | PR #1193, closed unmerged | Stale-base documentation-only reconciliation branch; PR #1193 became non-mergeable after main advanced. Exact working head archived and verified identical before closing. The clean-base replacement is PR #1194. | Retained; delete action unavailable |
 |---|---|---|---|---|---|---|
@@ -131,8 +133,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; eighty archive refs have been created.
-- **Verify archive refs:** available; seventy-two archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref, and six additional archive refs remain to be reconciled.
+- **Create exact-SHA archive refs:** available; eighty-two archive refs have been created.
+- **Verify archive refs:** available; seventy-four archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref, and six additional archive refs remain to be reconciled.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -208,3 +210,12 @@ Two additional branches were confirmed as already represented in the recycle-bin
 Earlier candidate checks found two aliases sharing exact head `aec42a6051f34acd5301b09cd53d8746d163d618`; that shared head is already indexed. Several other older candidates retain 1–27 candidate-only commits and remain outside archive/deletion scope until their individual PR, tag, workflow and recovery-value checks are complete.
 
 No candidate source refs were deleted, moved or rewritten. Tag enumeration and branch-protection status remain unavailable through the connected GitHub actions. This is a read-only candidate triage plus documentation record; no runtime, production, Worker, Cloudflare, D1, secret, Cron, model, quota or Moltbook activity changed.
+
+
+### Recycle-bin continuation — merged documentation snapshots (24 December 2026)
+
+- `docs/correct-v354-release-step-counts-20261223` at `b955d4a91c907c7eee68078f6a47ff484f39bf7f` is a documentation-only v354 resume checkpoint. `main` is 140 commits ahead and the branch has zero unique commits. Its exact archive `archive/recycle-bin/2026-12/docs-correct-v354-release-step-counts-20261223` was read back and compared identical.
+- `docs/readme-branch-status-20261223` at `1b045c9dd43fb5360f6b633539baed39b822f348` records the v342 release handover across operator docs. `main` is 221 commits ahead and the branch has zero unique commits. Its exact archive `archive/recycle-bin/2026-12/docs-readme-branch-status-20261223` was read back and compared identical.
+- PR associations, tags/workflow references and branch-protection status were not confirmed for these two source refs. Both originals remain untouched; no deletion is proposed.
+- Archive accounting: 82 refs total; 74 independently verified; two orphaned documentation snapshots; six additional archive refs awaiting reconciliation.
+- No runtime or production changes.
