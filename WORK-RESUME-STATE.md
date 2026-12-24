@@ -1685,3 +1685,12 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Adaptive-length group: two branch refs share `b96e294d4459725b148bacfae18317f0601cef9e`; exact archive exists. The head is 171 commits ahead / 986 behind production with unique heartbeat, writing, guidance and test changes. PRs #827/#828 closed unmerged. Retain both refs.
 - No new archive refs required; no source refs deleted or rewritten; no production/runtime or live Moltbook activity changed.
 - Next: continue through the remaining duplicate-head groups, beginning with post-variety candidates. Keep closed-unmerged PR heads and any merged-but-not-currently-reachable history preserved.
+
+
+## 2026-12-24 — three further duplicate-head groups reviewed
+
+- Post-variety concise-humour group: two refs share `dd965d93fe691958f02a19f4757dae0fe8503f3f`, already archived; 11 candidate-only commits. PRs #347/#348 closed unmerged; #345 closed unmerged at a head one commit behind current. Retain.
+- Post-variety humour-routing group: two refs share `5df89834bb38e761b0d70b0b20a38f979bbe870f`, already archived; 44 candidate-only commits. PR #343 merge commit is in production, but #344's current 44-commit head is closed unmerged and remains unique. Retain.
+- Specialist-AI group: two refs share `72f6f0ef2f862799682fb8979398bbf3a5edf27e`, already archived; 16 candidate-only commits. PRs #521/#530 closed unmerged. Their diffs contain an automatic promotion workflow path; do not adopt, as current production policy remains manual exact-SHA owner dispatch. Retain.
+- No new archive refs required; no source refs deleted or rewritten; no production/runtime or live Moltbook activity changed.
+- Next: review remaining duplicate-head groups, prioritising CPU/held-post recovery and voice/quality branches; preserve any closed-unmerged or non-ancestor history.
