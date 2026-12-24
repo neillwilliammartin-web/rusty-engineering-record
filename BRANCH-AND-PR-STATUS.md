@@ -2236,3 +2236,14 @@ The following records are preserved as historical evidence only. Their archive c
 - No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 
 **event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
+
+
+# Additional recycle-bin catch-up — PRs #1310 and #1311 — 2026-12-24T09:11:23Z
+
+- PR #1310 closed unmerged at 09:08:45Z as superseded by PR #1311. PR #1311 merged at 09:10:14Z. Both source branch refs resolve to the same final head `960d32668e4966fe425b27d30bb51821fe189ed7`; the earlier PR #1310 head `fad357f08f016f0618504278bd63c64d507c8d5d` is the parent of the final commit.
+- Created two archive refs, one for each original branch name, and independently read both back at the exact SHA (2/2).
+- Open-PR listing returned no open PRs at this checkpoint. Original refs remain intact; no deletion, movement, rewrite or force-update.
+- Incremental inventory now 1,752 archive refs and 1,510 non-recycle source refs (from 1,733 / 1,494 prior baseline).
+- PR #1311 is merged to the production source line but is not declared deployed by this archive record. Release and natural-heartbeat acceptance remain separate.
+
+**event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
