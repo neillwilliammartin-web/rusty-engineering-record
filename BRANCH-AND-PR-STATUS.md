@@ -1315,3 +1315,23 @@ The following seven currently present candidate refs were read directly from Git
 This refines the earlier 15-alias inventory: these seven are confirmed members of that same shared-head group. The three merged PRs preserve their distinct historical PR-head SHAs and production merge commits; do not confuse those historical PR heads with the current candidate refs, which all point to the shared baseline. The four unmatched branch names remain unassociated with a PR; absence of a search result is not proof that no related PR exists.
 
 No archive ref needed to be created because the exact shared-head archive already exists. No original branch was deleted, moved or rewritten. Tag/workflow/protection checks remain unavailable or unconfirmed; no deletion approval is recorded.
+
+
+## 24 December 2026 — first-pass writing and adaptive-length duplicate-head groups
+
+### Three first-pass writing aliases — preserve the 29-commit candidate history
+
+- `rusty-first-pass-writing-quality-candidate-final-20261217`, `rusty-first-pass-writing-quality-final-v2-20261217` and `rusty-writing-candidate-isolated-20261217` all currently point to `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d`.
+- Their exact shared-head snapshot is already preserved at `archive/recycle-bin/2026-12/shared-head-cd94d337b9d6a1bd799e2c7f2162ef9b641b370d`; archive and source comparisons are identical.
+- Compared with current `rusty-production-release-20261211`, the shared candidate head has **29 candidate-only commits** and is **2,087 commits behind**. It changes release workflows, the writing service, tests and operator/completion documentation. It is not a stale ancestor and must be retained.
+- PR #600 is recorded as merged and PR #599 as closed unmerged; both record the same exact head SHA. However, PR #600's merge commit `7f51354ef5139adbed5e2f978f455decf240bbc3` is not an ancestor of today's production release: compare returns 30 commits ahead / 2,087 behind. Therefore “merged” in the historical PR record is not evidence that this exact work remains in current production. PR #599's recorded merge commit is also not in current production. `rusty-writing-candidate-isolated-20261217` has no exact head-branch PR result.
+- Decision: retain all three branch refs and the exact shared archive; do not collapse or delete. Reconcile why the historical merged PR commit is absent from the current release before any later cleanup decision.
+
+### Adaptive-length group — preserve the 171-commit candidate history
+
+- `adaptive-length-candidate-20261219` and `adaptive-length-ci-final-20261219` both point to `b96e294d4459725b148bacfae18317f0601cef9e`; exact archive already exists at `archive/recycle-bin/2026-12/shared-head-b96e294d4459725b148bacfae18317f0601cef9e`.
+- The shared head is **171 commits ahead / 986 behind** current production and changes heartbeat writing, AI writing service, comment drafting, writing-quality guidance/feedback, runtime factory and regression tests.
+- PRs #827 and #828 are both closed unmerged, each recording the same head SHA and 171 commits. Their historical merge-commit fields do not establish integration; the branch history remains unique relative to current production.
+- Decision: retain both branch refs and the existing exact archive. Do not delete or merge by name similarity. Review the 171-commit diff and any successor/replacement branch before any future disposition.
+
+No new archive refs were needed; both shared heads are already in the canonical recycle-bin register. No original branch was deleted, moved or rewritten. No production/runtime changes.
