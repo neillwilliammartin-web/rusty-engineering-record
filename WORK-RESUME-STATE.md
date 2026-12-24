@@ -1694,3 +1694,13 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Specialist-AI group: two refs share `72f6f0ef2f862799682fb8979398bbf3a5edf27e`, already archived; 16 candidate-only commits. PRs #521/#530 closed unmerged. Their diffs contain an automatic promotion workflow path; do not adopt, as current production policy remains manual exact-SHA owner dispatch. Retain.
 - No new archive refs required; no source refs deleted or rewritten; no production/runtime or live Moltbook activity changed.
 - Next: review remaining duplicate-head groups, prioritising CPU/held-post recovery and voice/quality branches; preserve any closed-unmerged or non-ancestor history.
+
+
+## 2026-12-24 — held recovery, watchdog and voice duplicate-head groups reviewed
+
+- Held-post recovery group: two refs share `6095e2e222d550a2725dfd708ce04d3087c43579`, exact archive exists; 12 candidate-only commits relative to production. PRs #934/#939 closed unmerged. Retain.
+- Public-activity watchdog group: two refs share `c9533928d9f0684f211c66a8bbadcdbeb16383d0`, exact archive exists. This head is 607 ahead of production but only two commits ahead of current main; those two unique changes are the watchdog workflow and its tests. PRs #702/#703 closed unmerged. Retain.
+- Cockney voice group: two refs share `b0de8ace791dcde40a781524c606157db2b0dffc`, 15 ahead of production; #721 closed unmerged at current head and #718 closed unmerged three commits earlier. Retain.
+- Voice diagnostics group: two refs share `66f4aadf1d3a3a5909c35a3f7db20174563a9bee`, 10 ahead of production; #726 closed unmerged at current head and #724 closed unmerged one commit earlier. Retain.
+- Exact archive refs already exist for all four heads; no new archive refs required. No source refs deleted or rewritten; no production/runtime or live Moltbook changes.
+- Next: continue through remaining duplicate-head groups. Keep watchdog, recovery, voice and release-gate history until any successor is proven to contain the same unique behaviour and tests.
