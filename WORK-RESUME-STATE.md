@@ -1,3 +1,14 @@
+## 2026-12-24T04:24:29.071Z — final live archive reconciliation
+
+- Live archive refs: 1115; all 1115 exact names and target SHAs indexed. 8 late-arriving refs added.
+- Existing indexed SHAs checked: no mismatches.
+- Original source refs remain untouched; archive-only scope remains in force.
+
+### Next
+Run final comparison against main and open a docs-only PR. Do not delete source refs.
+
+---
+
 ## 2026-12-24T04:24:01.035Z — live archive register caught up
 
 - Live `archive/recycle-bin/` refs: 1107; all 1107 unique names and exact target SHAs are now indexed in RECYCLE-BIN.md.
