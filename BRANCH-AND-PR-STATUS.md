@@ -1,3 +1,12 @@
+# Branch and PR status — archive-only scope; 675 live archive refs (2026-12-24T03:59:11.744Z)
+
+- Owner direction: archive-only; do not delete, move or rewrite original source branches.
+- Live readback: 675 archive refs; this update adds 12 newly observed exact-SHA refs to the register.
+- Candidate inventory: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact current source heads.
+- No original source ref was deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 663 live archive refs (2026-12-24T03:58:37.777Z)
 
 - Owner direction: archive-only; do not delete, move or rewrite original source branches.
