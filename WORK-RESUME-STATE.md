@@ -1,3 +1,18 @@
+## 2026-12-24T03:32:43.170Z — all 97 candidate branches have canonical recycle-bin refs; index reconciliation in progress
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; documentation branch: `docs/archive-325-candidate-refs-20261224`; base main SHA: `9d2716a09aa8b320be73460bab57e8a48a7d5bcb`.
+- Current candidate refs: 97 branches, 91 distinct head SHAs. All 97 have a canonical `archive/recycle-bin/2026-12/candidate-...` ref. Fresh ref readback confirms every archive SHA exactly equals its current source branch SHA.
+- This pass created 72 missing named aliases; 25 already existed. Live archive inventory is 325 refs. This PR branch indexes all 325: 323 exact current-source/recorded-PR-head matches and two older documentation snapshots without current source refs.
+- All original candidate refs remain present and unchanged. The owner has chosen archive-only cleanup; deletion is not a pending objective. The archive is a reversible copy, not a release/obsolescence judgement.
+- Candidate classification remains 84 unique-work branches preserved and thirteen production ancestors. No candidate code was changed, merged or deployed.
+- Timestamp correction: the prior main status/resume heading `2026-12-24T03:54:00Z` was future-dated relative to its containing main commit time `03:25:30Z` and the observed UTC clock `2026-12-24T03:32:43.170Z`. This checkpoint records the observed time; prior text remains for audit.
+- No runtime/production, Worker, Cloudflare, D1, secrets, Cron, model, quota, or public Moltbook activity changed. GitHub archive-ref creation does not expose individual event timestamps; exact-SHA readback was completed at the observation time above.
+
+### Next action
+Review this documentation-only branch diff, open one PR to main, verify the 325-ref register against live Git refs after merge, and leave all 97 source refs untouched.
+
+---
+
 ## 2026-12-24T03:54:00Z — 253 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 253 refs, all indexed; 251 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
