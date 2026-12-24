@@ -74,11 +74,14 @@ These groups remain as original branch refs for review. Exact-SHA archive copies
 | 2026-12-24 | `docs/recycle-bin-alias-count-20261224` (follow-up head after merged PR #1158) | `87ad90514032dd3c214e500014d81059d81272d8` | `archive/recycle-bin/2026-12/docs-recycle-bin-alias-count-followup-20261224` | Closed unmerged [#1161](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1161), superseded by a clean-base follow-up | Stale follow-up documentation head was preserved exactly after the PR base diverged. Its useful archive work was rebuilt from the then-current main; archive comparison was identical (0 ahead / 0 behind). | Original ref retained; delete action unavailable |
 | 2026-12-24 | `docs/recycle-bin-19th-archive-20261224` | `faccae02cdf5c7ca08b3925dea4503297b491e74` | `archive/recycle-bin/2026-12/docs-recycle-bin-19th-archive-stale-base-20261224` | Closed unmerged [#1163](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1163), superseded by a clean-base ledger branch | Stale-base documentation PR was closed after main advanced; its exact commit is preserved as a recovery snapshot. Archive comparison was identical (0 ahead / 0 behind). | Original ref retained; delete action unavailable |
 
+| 2026-12-24 | `docs/recycle-bin-shared-head-review-20261224` | `1371008719e3fa3cfe4c41d78f6c8160c0e67ded` | `archive/recycle-bin/2026-12/docs-recycle-bin-shared-head-review-20261224` | Closed unmerged [#1166](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1166) | Stale-base shared-head ledger branch was superseded before merge; exact head preserved for recovery. Archive comparison was identical (0 ahead / 0 behind). | Original ref retained; delete action unavailable |
+| 2026-12-24 | `docs/recycle-bin-shared-head-review-v2-20261224` | `1fd735a99b54d11953a1c8b95da2428c8f570c0b` | `archive/recycle-bin/2026-12/docs-recycle-bin-shared-head-review-v2-20261224` | Merged [#1167](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1167) | Exact documentation branch head preserved after its shared-head archive reconciliation merged; archive comparison was identical (0 ahead / 0 behind). | Original ref retained; delete action unavailable |
+
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; thirty-three archive refs have been created.
-- **Verify archive refs:** available; all thirty-three recorded archive refs were compared against their source SHA and returned identical.
+- **Create exact-SHA archive refs:** available; thirty-five archive refs have been created.
+- **Verify archive refs:** available; all thirty-five recorded archive refs were compared against their source SHA and returned identical.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No original branch has been deleted or rewritten.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -103,8 +106,10 @@ These groups remain as original branch refs for review. Exact-SHA archive copies
 - [#1163](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1163) — stale-base documentation ledger; closed unmerged; exact head archived.
 - [#1164](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1164) — retained-candidate register; merged.
 - [#1166](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1166) — stale shared-head ledger branch; closed unmerged, no changes merged.
+- [#1166](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1166) — stale shared-head ledger branch; closed unmerged, exact head archived.
 - [#1167](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1167) — Gemma/inbox and ten additional shared-head archive refs; merged.
-- [#1168](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1168) — current 33-ref ledger reconciliation, including the two stale documentation snapshots.
+- [#1168](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1168) — 33-ref ledger reconciliation and two stale documentation snapshots; merged.
+- [#1169](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1169) — current 35-ref ledger reconciliation, including the two shared-head documentation snapshots.
 
 ## Required audit record for every future entry
 
