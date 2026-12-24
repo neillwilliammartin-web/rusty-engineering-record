@@ -1,3 +1,12 @@
+## 2026-12-24T02:42:00Z — 103 archive refs fully audited
+
+- Full scan: 1,400 branch refs across 14 pages; 103 archive refs, all 103 indexed. Ninety-nine match live source branches, two match recorded merged PR heads (#843, #1064) whose source refs are absent, and two are orphaned documentation snapshots with exact commit objects.
+- Duplicate-head inventory: 24 groups; 23 historical groups archived. The remaining group is main plus two active documentation working branches sharing the current main SHA; keep those working refs.
+- Keep #895 and #880 active because they contain unique commits not present in production. Continue individual candidate reviews; no deletion or ref movement during this cleanup pass.
+- Tag enumeration and some branch-protection checks remain unavailable. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+
+---
+
 ## 2026-12-24T02:31:27Z — 103 archive refs indexed
 
 - Fresh scan: 1,400 branch refs across 14 pages; 103 archive refs, all indexed in RECYCLE-BIN.md. One hundred and one archive SHAs match current source/PR-head records; two orphaned docs snapshots have no current source branch but retain exact commit objects.

@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, 1,400-ref scan (2026-12-24T02:42:00Z)
+
+- Fresh full scan: 1,400 branch refs across 14 pages; 103 archive refs, all 103 indexed in RECYCLE-BIN.md. Ninety-nine archive SHAs match live source branches; two more match recorded merged PR heads whose original source branches are no longer present (#843 and #1064); two older documentation snapshots have no current source branch or associated merged PR head and remain orphaned but recoverable.
+- Duplicate-head inventory: 24 groups. Twenty-three historical groups have exact-SHA archive snapshots; the one remaining group is `main` plus two active documentation working branches sharing the current main SHA. Those current working refs are intentionally retained, not treated as cleanup candidates.
+- PR #1064's marker-only source branch is no longer present after its merged release-marker PR; its exact merged PR head is preserved in the archive. PR #843 is likewise preserved as an exact merged PR-head snapshot without its original source branch.
+- Branches #895 and #880 remain active because their heads contain unique commits not present in production. Other retained candidate branches remain individually assessed; do not infer obsolescence from age or a merged PR alone.
+- Tag enumeration and some branch-protection checks remain unavailable through the connected GitHub actions; the register records these limitations rather than assuming clearance. No original source refs were deleted or moved during this cleanup pass.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,400-ref scan (2026-12-24T02:31:27Z)
 
 - Fresh paginated scan: 1,400 branch refs across 14 pages; 103 recycle-bin archive refs are present and all 103 are indexed in RECYCLE-BIN.md. One hundred and one archive SHAs match current original branch refs or recorded PR heads; two orphaned documentation snapshots have no current source branch, but their archive refs retain exact commit objects.
