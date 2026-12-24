@@ -2173,9 +2173,10 @@ test('Profile B never selects fresh due thread-participation work when no readba
     }
   });
 
-  assert.equal(result.status, 'no-due-public-action');
+  assert.equal(result.status, 'non-profile-a-read-only');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, false);
   assert.equal(heartbeatRunnerCalls, 0);
-  assert.deepEqual(calls, [['pending', 50], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending', 50]],
+    'Profile B must stop before querying or entering the ordinary due-job selector');
 });
