@@ -1,3 +1,13 @@
+# Branch and PR status — 104 archive refs; 70-candidate retention audit (2026-12-24T02:35:15.909Z)
+
+- Archive reconciliation: the complete archive-prefix inventory previously returned 103 refs, all indexed. Added one further exact PR-head snapshot for PR #1211: `docs/reconcile-103-archive-refs-20261224` at `df992850b2528ad8108468a821f7930d0b9a38ab`, preserved as `archive/recycle-bin/2026-12/docs-reconcile-103-archive-refs-20261224`. Archive/source comparison is identical (0 ahead / 0 behind). The PR was closed unmerged; its three changed files were documentation only. Main already contains the canonical 103-ref register, so the stale branch's duplicate changes were not replayed.
+- Canonical archive count: 104 refs. One hundred and two are matched to extant source or recorded PR-head evidence; two older documentation snapshots have no current source branch but retain exact commit objects. The new archive ref was independently read back at the recorded SHA.
+- Candidate inventory: 97 refs. Twenty-seven names were already recorded in the register; the other 70 were each compared against `rusty-production-release-20261211`. Every one has at least one candidate-only commit (1–1,306); none is a zero-unique-commit ancestor of that baseline. All 70 are retained, not classified as obsolete.
+- Candidate differences include application/runtime source, regression tests, workflows and operator documentation. This is a preservation decision only, not approval to merge. Continue individual review for PR association, tags, workflow references, branch protection and recovery value.
+- No original source ref was deleted, moved or rewritten. Connected GitHub actions expose no delete-ref operation, and tag/branch-protection checks are not fully available. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,400-ref scan (2026-12-24T02:42:00Z)
 
 - Fresh full scan: 1,400 branch refs across 14 pages; 103 archive refs, all 103 indexed in RECYCLE-BIN.md. Ninety-nine archive SHAs match live source branches; two more match recorded merged PR heads whose original source branches are no longer present (#843 and #1064); two older documentation snapshots have no current source branch or associated merged PR head and remain orphaned but recoverable.
