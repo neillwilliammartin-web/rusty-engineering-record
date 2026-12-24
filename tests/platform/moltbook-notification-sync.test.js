@@ -1651,9 +1651,9 @@ test('a notification draft attempt is saved before AI and an accepted retry clea
   assert.equal(held.state, 'held');
   assert.equal(held.payload.draftAttemptCount, 1);
   assert.equal(held.payload.draftOutcome, 'transient-failure');
-  assert.equal(held.nextAttemptAt, '2026-12-09T11:00:00.000Z');
+  assert.equal(held.nextAttemptAt, '2026-12-09T10:00:00.000Z');
 
-  now = '2026-12-09T11:01:00.000Z';
+  now = '2026-12-09T10:30:00.000Z';
   const retried = await sync.sync();
   assert.equal(draftCount, 2);
   assert.equal(retried.replyJobsCreated, 1);
@@ -1693,7 +1693,7 @@ test('a failed attempt-marker write or readback prevents the AI call entirely', 
   assert.equal(next.available, true);
 });
 
-test('separate notifications keep separate retry counts and an accepted neighbour is not redrafted', async () => {
+test('separate notifications keep separate retry counts and each gets one paced draft per wake', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T10:00:00.000Z';
   let draftCount = 0;
@@ -1731,18 +1731,20 @@ test('separate notifications keep separate retry counts and an accepted neighbou
 
   now = '2026-12-09T10:30:00.000Z';
   const secondWake = await sync.sync();
-  const accepted = repository.jobs.get('notification-reply:comment-two');
+  const retriedFirst = repository.jobs.get('notification-reply:comment-one');
   assert.equal(secondWake.replyJobsCreated, 1);
   assert.equal(draftCount, 2);
-  assert.equal(accepted.state, 'queued');
-  assert.equal(Object.hasOwn(accepted.payload, 'draftAttemptCount'), false);
-  assert.equal(repository.jobs.get('notification-reply:comment-one').payload.draftAttemptCount, 1);
+  assert.equal(retriedFirst.state, 'queued', 'the first notification gets its one retry on this wake');
+  assert.equal(Object.hasOwn(retriedFirst.payload, 'draftAttemptCount'), false);
+  assert.equal(repository.jobs.has('notification-reply:comment-two'), false,
+    'the second notification remains saved while the per-wake draft budget is spent');
 
   now = '2026-12-09T10:40:00.000Z';
   const thirdWake = await sync.sync();
-  assert.equal(draftCount, 3, 'the next distinct public notification is drafted without a wall-clock cooldown');
+  assert.equal(draftCount, 3, 'the second distinct public notification gets its own paced draft');
   assert.equal(thirdWake.replyJobsCreated, 1);
-  assert.equal(repository.jobs.get('notification-reply:comment-one').state, 'queued');
+  assert.equal(repository.jobs.get('notification-reply:comment-one').state, 'queued',
+    'an accepted retry is never redrafted');
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
 });
 
