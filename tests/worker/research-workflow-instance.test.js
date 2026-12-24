@@ -1792,9 +1792,9 @@ test('an incomplete protected Profile B research unit is carried forward without
   });
   assert.equal(outcome.notificationStatus, 'committed');
   assert.equal(outcome.notificationLaneDeferredReason, null);
-  assert.equal(calls.researchUnits.length, 1);
-  assert.equal(calls.events.includes('notification-inbox'), true);
-  assert.equal(calls.events.indexOf('research-discussion-candidate') < calls.events.indexOf('notification-inbox'), true);
+  assert.equal(calls.calls.researchUnits.length, 1);
+  assert.equal(calls.calls.events.includes('notification-inbox'), true);
+  assert.equal(calls.calls.events.indexOf('research-discussion-candidate') < calls.calls.events.indexOf('notification-inbox'), true);
   assert.equal(outcome.researchPhaseCheckpointed, false);
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.phase, 'complete');
