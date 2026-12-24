@@ -1,3 +1,15 @@
+## 24 December 2026, 06:33 UTC — v376 RELEASED; operational acceptance pending
+
+Production Worker rusty-moltbook-live is **v376 at 100% traffic**. Exact source SHA **ba177df866644eae31b3864d3b75b0074bda4b7b**.
+- Controlled release [#51527340610](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51527340610) completed SUCCESS at 06:33:28Z; exact-SHA Source CI [#51527340602](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51527340602) passed 2,334 tests / 0 failures. First-pass writing and offline CPU profile passed.
+- Worker version 237068a7-df17-4e30-b596-47c31f27fbac; deployment 75999757-2a4e-4d8e-972f-468bd72d017f; created 06:33:23.443268Z; 100% traffic. Bundle SHA-256 4bd5580b1d8d50dc643160078fd1d0abb566cb85bb94ace9ce50fc1d1adb81a1; ETag 2ebcc4f6a8aeccebf15776c299f11ae71f0fa430601996164b57fd6bd7fc09d5.
+- Existing Workflow, D1/AI bindings, standard usage model, public actions enabled, live-test false, and Cron 15,45 * * * * independently read back unchanged. No production D1 migration/write, secret/model/quota change.
+- Fixes: permanently retire expired legacy discussion candidates; narrowly isolate only exact receipt-saved quarantined posts with matching IDs/idempotency and direct public readback, allowing independent comments/replies only while new posts/follows and uncertain submissions remain blocked. Full 50-marker scan fails closed.
+- PR #1296 merged; duplicate PR #1297 closed unmerged; no other open runtime PR.
+- **Operational validation remains pending.** Next natural heartbeat: 06:45 Profile B; review 07:00 UTC. No manual trigger/replay. Verify actual v376 behaviour and rendered green Verified badge on any new item.
+- Current handover: [CURRENT-HANDOVER-2026-12-24-0633.md](CURRENT-HANDOVER-2026-12-24-0633.md).
+
+---
 ## 24 December 2026, 06:34 UTC — v375 RELEASED; operational validation pending
 
 - PR #1296 merged at 06:31:35Z as exact production source/merge commit `ba177df866644eae31b3864d3b75b0074bda4b7b`; tested PR head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`.
