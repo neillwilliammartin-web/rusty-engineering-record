@@ -75,6 +75,8 @@ These ten groups remain in their original working branches as potentially useful
 
 
 
+| 2026-12-24 | `docs/recycle-bin-temp-sync-snapshots-20261224` (closed PR head) | `1d4946d3e9a8c23d863d143889e1c4d54d610311` | `archive/recycle-bin/2026-12/docs-recycle-bin-temp-sync-snapshots-stale-base-20261224` | Closed-unmerged [#1175](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1175) | Exact PR head preserved after stale-base close; archive comparison identical. Clean-base replacement is PR #1176. | Historical docs snapshot; source work continues on replacement branch |
+
 ### Additional exact-SHA snapshots: temporary candidate-sync branches (24 December 2026)
 
 These four temporary sync refs have exact-SHA archive snapshots, but are **not classified as obsolete**. Each has substantial distinct history and no exact PR association was returned. All four are unprotected, no current workflow file references their branch names, and no matching tag refs were found. Comparisons against current main (`7371c0fd34e2a00745be0eadeee7913617d7e012`) report diverged histories: 1,611–1,618 commits ahead and 1,234 behind. That is too much unique history to discard merely because the refs are old or named temporary. Keep the source refs available pending separate content/future-work review.
@@ -91,8 +93,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; thirty-nine archive refs have been created.
-- **Verify archive refs:** available; thirty-eight archive refs match their original branch or recorded PR-head SHA exactly; one orphaned documentation archive has no current source ref, but its archive ref and Git commit object agree.
+- **Create exact-SHA archive refs:** available; forty archive refs exist: thirty-five approved entries, four protected-temp exception snapshots and one stale documentation PR-head snapshot.
+- **Verify archive refs:** available; thirty-nine archive refs match their original branch or recorded PR-head SHA exactly; one orphaned documentation archive has no current source ref, but its archive ref and Git commit object agree.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -124,6 +126,7 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1171](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1171) — superseded final reconciliation branch; closed unmerged.
 - [#1172](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1172) — final thirty-five-ref audit checkpoint; merged.
 - [#1173](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1173) — corrected final control PR history; merged at `2d85b9bd68186c48cd13f034943ff6fe5b62a51a`.
+- [#1175](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1175) — stale-base candidate-sync documentation PR; closed unmerged; exact head archived.
 - [#1176](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1176) — four exact-SHA temporary candidate-sync snapshots preserved; source refs retained because their unique history is not proven obsolete; documentation-only.
 
 ## Required audit record for every future entry
