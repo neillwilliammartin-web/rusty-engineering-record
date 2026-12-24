@@ -1,3 +1,12 @@
+## 2026-12-24T04:41:13.826Z — latest live archive reconciliation
+
+- Live archive refs: 1689; 11 late refs indexed; total distinct archive refs represented: 1689.
+- Non-archive source branches: 1494; exact-SHA archive coverage: 1449; 45 retained for separate review.
+- Original source refs remain intact; no deletion, movement, rewrite, production/runtime or live Moltbook change.
+- PR #1295 remains draft; final exact-ref check and review still required.
+
+---
+
 ## 2026-12-24T04:40:48.076Z — late archive refs indexed
 
 - Live archive refs: 1678; 13 new refs added to the register; total indexed: 1678.
