@@ -309,3 +309,23 @@ These fifteen additional older candidates were compared with `rusty-production-r
 | `candidate/sync-isolated-runtime-default-20261212` | `d5346a7ac5586eefe0ab8d533ec0fa503821c634` | 221 | Isolated/live deployment workflows and runtime-config tests | No exact PR found | Retain — substantial unique release-gate history. |
 
 No production-release or original candidate ref was moved or rewritten. Tag enumeration and branch-protection checks remain unavailable through the connected actions. These are preservation decisions, not claims that the candidate changes are currently deployed.
+
+
+### Further candidate triage — ten more retained branches (24 December 2026)
+
+These ten additional candidates were compared with `rusty-production-release-20261211`. Each has candidate-only commits and unique source, test, config or workflow changes. Related branches checked pairwise have divergent histories, not simple duplicate aliases.
+
+| Candidate branch | Exact head SHA | Candidate-only commits | Candidate-only paths / evidence | Related PR evidence | Decision |
+|---|---|---:|---|---|---|
+| `candidate/first-pass-question-answering-20261221` | `83b133e17bfe3f82c9b185d58062b0caacd3a020` | 10 | AI writing service and tests | #956 closed; merge status not confirmed | Retain — unique question-answering first-pass behaviour. |
+| `candidate/fix-deferred-post-retry-state-20261212` | `a5f4c7b8a6b36a0607c730185970056fb4ec5177` | 2 | Heartbeat engine and tests | #151 merged | Retain — distinct deferred-post requeue/retry handling. |
+| `candidate/fix-frozen-runtime-test-ports-20261221` | `d595ad22d826c9f98e8d4fb5ca98fbd29a00d321` | 2 | Frozen-runtime public-lane and verification-budget replay tests | #954 merged | Retain — unique offline replay port regression coverage. |
+| `candidate/fix-manual-release-validator-main-20261212` | `62e899d0b312b3f74f3b4fb01b674e9e83bab269` | 230 | Isolated/live release workflows and runtime-config tests | #138 merged; #464 also references this SHA | Retain — substantial exact-SHA release-validator history. |
+| `candidate/moltbook-api-diagnostics-learning-20261213` | `1416b265d082afa6d0953d04fc345d1f2789ef9d` | 27 | Heartbeat engine, Moltbook heartbeat/notification/read clients and tests | #197 closed; merge status not confirmed | Retain — unique API diagnostics and learning changes. |
+| `candidate/revalidate-saved-ai-drafts-20261212` | `904c38de189a09962a433917a5d37617da1f697a` | 4 | Heartbeat engine, post writer and tests | No exact PR found | Retain — distinct saved-draft revalidation path. |
+| `candidate/revalidate-saved-ai-drafts-v2-20261212` | `4ae44f60e6ba5702110c285d603e9de58daad03e` | 7 | Heartbeat engine, post writer, writing-quality spec and tests | #148 merged | Retain — divergent follow-up; not a simple alias of the earlier draft branch. |
+| `candidate/verification-decision-public-visibility-20261212` | `436d35691325f9c34d26176ce77a03e543b087a1` | 40 | Community-action executor, heartbeat engine, public-action state, verification and tests | #131 closed; merge status not confirmed | Retain — unique public-visibility decision and executor history. |
+| `candidate/verification-decisions-owner-visibility-20261212` | `c928e5ffa7b3bbb6fe01559e404f7d53e726ce70` | 41 | Executor, heartbeat, public-action state, heartbeat platform, verification and tests | No exact PR found | Retain — divergent owner-visible verification path. |
+| `candidate/verification-learning-triage-20261212` | `cc9c8e21b53bc4765b4ca3f7c4e277d59f6c09b1` | 15 | Verification parser and learning-map tests | No exact PR found | Retain — unique verification learning/triage changes. |
+
+Pairwise comparisons show the two saved-draft branches diverge (11 commits on v2 and four on the first branch), the two public-visibility branches diverge (47 and 40 commits), and verification-learning triage also diverges from the public-visibility candidate. Preserve each until its exact future-work and release value is reconciled; do not archive on naming similarity.
