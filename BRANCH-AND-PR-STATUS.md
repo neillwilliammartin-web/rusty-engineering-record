@@ -1,9 +1,15 @@
 # Branch and PR status — 124 archive refs indexed (2026-12-24T02:50:00Z)
 
+- Current reconciled inventory: 124 archive refs are present and all 124 are indexed in RECYCLE-BIN.md; 122 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
+- Since the 118-ref checkpoint, five additional candidate snapshots were matched exactly to their still-present source branches, and one historical shared-main head was indexed as an ancestor of current main. PR #1222 merged the five-entry correction; PR #1221 indexed the historical main checkpoint.
+- Fifty-one distinct candidate branches have been documented as retained because they contain unique candidate-only commits or divergent histories. This is preservation, not deployment approval.
+- No original source branch was deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+
 - Fourteen previously unindexed archive refs are now documented: twelve merged production-release PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) plus two documentation checkpoint heads (one no-PR resume checkpoint and closed-unmerged PR #1214). All fourteen source/archive SHA pairs match.
 - The twelve production-release PR merge commits are ancestors of the current production release branch. Their original source branches remain present and unprotected; exact source heads match merged PR heads. No exact branch-name references were found in default-branch code search. Tag enumeration is unavailable through the connector.
 - PR #1214 was closed unmerged after main advanced; its exact head is preserved. The prior 103-ref audit had incorrectly described five source refs as absent; the current full branch scan confirms those source refs exist and their archive SHAs match.
-- Canonical register now contains 118 archive refs: 116 match extant source/PR-head SHAs; two older documentation snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- At the 02:50 checkpoint, the canonical register contained 118 archive refs: 116 matched extant source/PR-head SHAs; two older documentation snapshots were orphaned. Five subsequent exact source matches and one historical main checkpoint brought the current total to 124 refs, 122 verified and two orphaned.
 - No original source ref was deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
