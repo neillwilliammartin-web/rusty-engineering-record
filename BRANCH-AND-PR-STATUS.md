@@ -1,3 +1,15 @@
+# Branch and PR status — 24 December 2026, 1,332-ref scan (2026-12-24T02:12:54Z)
+
+- Fresh paginated scan: 1,332 branch refs across 14 pages; 61 recycle-bin archive refs are present and all 61 are now indexed in RECYCLE-BIN.md. Fifty-nine archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to the exact recorded commit SHAs.
+- Duplicate-head inventory: 22 groups. Twenty-one historical candidate groups have exact-SHA archive snapshots; the remaining group is main plus two recycle-bin ledger working branches sharing the current main SHA.
+- Twelve previously unindexed archive refs are now recorded: five merged documentation handover branches (#1087, #1089, #1090, #1092, #1105), the merged test-trigger ledger branch (#1157), and six merged production branches (#898, #896, #888, #887, #886, #879). All twelve archive refs exactly match their source branch/PR-head SHAs.
+- Six merged production branches archived in this batch were verified as ancestors of the current production release. Their tags and workflow references were checked; none were found. Branch-protection status was unavailable through the connected GitHub API. Their originals remain untouched.
+- Two nearby merged-PR branches were deliberately retained: #895 has 17 commits not contained in current production, including D1 repository, watchdog and research changes; #880 has one unique maintainer-skill documentation commit not contained in production. They are not classified as obsolete.
+- Earlier notification-retry diagnostic branches, four temp candidate-sync branches and five first-attempt SLO branches remain indexed as historical recovery snapshots. No original branch ref was deleted or rewritten.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,315-ref scan (2026-12-24T02:09:25Z)
 
 - Fresh paginated scan: 1,315 branch refs across 14 pages; 49 recycle-bin archive refs are present and indexed in RECYCLE-BIN.md. Forty-seven archive SHAs match current original branch refs; two orphaned documentation snapshots have no source branch, but their archive refs resolve to their exact recorded commit SHAs.
