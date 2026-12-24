@@ -1050,7 +1050,7 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
         limit: 5
       },
     communityComments: workflowActivityCounter(resources.ordinaryComments, 55),
-    joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 50, { settledIsVisible: true }),
+    joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 55, { settledIsVisible: true }),
     notificationReplies: workflowActivityCounter(resources.notificationReplies, 15),
     combinedCommentReplies
   };
