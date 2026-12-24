@@ -8,7 +8,7 @@
 - PR #1293 remains closed unmerged; its original branch remains intact and its exact head remains archived.
 - PR #1295 changed only `RECYCLE-BIN.md`, `BRANCH-AND-PR-STATUS.md` and `WORK-RESUME-STATE.md`; 1,870 additions, zero deletions. Manual document review and exact live-ref reconciliation completed. The source-CI workflow is path-filtered and did not run for these docs-only changes; zero CI runs/statuses were observed, and no CI pass is claimed. No independent GitHub review submission was recorded.
 - Archive-only scope preserved: no original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
-- `event_at`: `2026-12-24T06:06:03Z`; `recorded_at`: write request timestamp recorded in the GitHub commit metadata for this checkpoint.
+- `event_at`: `2026-12-24T06:06:03Z`; `recorded_at`: `2026-12-24T06:06:39Z` (GitHub checkpoint commit `b98070d8066b500e0e638033eb83db232c422e7b`).
 
 ---
 
