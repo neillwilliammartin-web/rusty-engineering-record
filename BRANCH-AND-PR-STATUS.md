@@ -1,3 +1,12 @@
+# Branch and PR status — archive-only reconciliation (2026-12-24T04:06:26.117Z)
+
+- Live archive refs readback: 743; latest-main register before this pass: 707; 36 missing archive entries added.
+- Newly indexed entries: 35 match current source heads or previously verified exact-SHA records; 1 are historical snapshots with advanced source heads; 0 have no matching current source ref. All archived SHAs are preserved explicitly.
+- This is register reconciliation only. No archive/source refs created, deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner scope remains archive-only. Original branches remain untouched; no bulk archival of unrelated engineering families without separate review.
+
+---
+
 # Branch and PR status — latest-main archive reconciliation (2026-12-24T04:04:07.904Z)
 
 - Base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
