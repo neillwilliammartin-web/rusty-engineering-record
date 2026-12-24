@@ -1,3 +1,13 @@
+# Branch and PR status — latest archive reconciliation (2026-12-24T04:26:26.708Z)
+
+- Live archive refs read: 1152; 18 additional late-arriving refs indexed in PR #1295.
+- Previously indexed SHAs: no mismatches.
+- PR #1295 remains draft and documentation-only. Final merge gate is a stable live-ref reconciliation plus review of all three file diffs and required checks.
+- Original branches remain untouched; no deletion, movement, rewrite, production or live Moltbook activity.
+- Source/PR attribution remains provisional where archive names normalised slashes or independent evidence is absent.
+
+---
+
 # Branch and PR status — archive register snapshot (2026-12-24T04:25:34.690Z)
 
 - Live archive refs read: 1134; 11 late-arriving refs added to PR #1295 in this pass.
