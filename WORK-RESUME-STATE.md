@@ -1,3 +1,15 @@
+## 2026-12-24T03:53:55.453Z — archive index final reconciliation pass: 565 refs
+
+- Live archive inventory: 565; 10 further refs indexed in this pass.
+- Candidate inventory remains 97/97 exact-SHA archived. Original refs retained.
+- Documentation archive entries record exact stored SHAs; source branches that advanced remain clearly labelled as historical snapshots.
+- Archive-only direction: no source-ref deletion, movement or rewriting.
+
+### Next action
+Verify the live archive prefix once more, then open a single documentation-only PR if no new refs appeared.
+
+---
+
 ## 2026-12-24T03:53:22.908Z — additional archive-index reconciliation: 555 refs indexed
 
 - Live archive inventory at audit: 555; 18 further refs were absent from the previous register snapshot and are now indexed.
