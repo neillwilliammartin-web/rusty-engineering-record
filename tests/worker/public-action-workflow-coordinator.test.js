@@ -134,7 +134,7 @@ test('Profile B without pending submissions remains read-only when no community 
 
   assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
-  assert.deepEqual(calls, [['pending-submissions', 1], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
   assert.deepEqual(leaseCalls, [], 'a read-only Profile B wake must not acquire a heartbeat lease');
   assert.equal(step.calls.length, 1);
 });
@@ -458,7 +458,7 @@ test('Profile B can reconcile an existing follow or joined-thread action using G
   assert.equal(result.readbackRecoveries.length, 1);
   assert.equal(result.readbackRecoveries[0].publicReadback, 'visible-unverified');
   assert.equal(result.job.kind, 'follow-agent');
-  assert.deepEqual(calls, [['pending-submissions', 1], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
 });
 
 test('Profile B fails closed if its recovery runner reports a new public write', async () => {
