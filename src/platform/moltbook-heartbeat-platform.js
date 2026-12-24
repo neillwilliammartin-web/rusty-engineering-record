@@ -880,6 +880,7 @@ export function createMoltbookHeartbeatPlatform({
         verified: true,
         agentStatus,
         agentStatusError,
+        agentStatusReadbackStatus,
         accountState: agentStatus?.status === 'pending_claim' ? 'unclaimed' :
           agentStatus?.status === 'claimed' ? 'claimed' : 'unknown'
       };
