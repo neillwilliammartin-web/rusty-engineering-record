@@ -1,3 +1,15 @@
+## 23 December 2026, 23:59 UTC — v366 released
+
+- PR #1134 merged at `23:56:58Z`; exact release SHA `247cc522404b8d17514e44573f4e86b79be85530`.
+- Controlled release #51468274636 completed SUCCESS at `23:58:29Z`.
+- Cloudflare Worker v366 version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`, 100% traffic; deployed `23:58:25.101352Z`.
+- Bundle SHA-256 `1138353dc03fd9f7ff0af77d50720c1b9c83dbd825610f5dc3c9aea17695ca03`; ETag `6d7a6a7fb7419f37829a545eb5acf1b3a439836b96b84cdaf22aa945e5986961`.
+- Exact Source CI, first-pass writing, offline CPU profile, account-wide Free/D1 reserve, Cron CPU baseline, exact artifact, two-stage promotion, Workflow binding/resource, 100% traffic and unchanged Cron passed. No D1 migration/write, secret/model/quota/Cron change.
+- Workflow work-step ceiling 48; total envelope 50; conservative Free daily calculation 2,352/3,000 steps, leaving 648. Offline profile is not proof of measured CPU improvement.
+- Operational acceptance is pending the first natural **00:15 Profile A / 00:30 review**. Do not manually trigger or replay.
+
+---
+
 ## 23 December 2026, 23:27 UTC — current release state: v364 deployed
 
 - Controlled release #648 / run #51461369213 completed SUCCESS at `2026-12-23T23:25:29Z` from exact source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`.
