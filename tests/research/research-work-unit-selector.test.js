@@ -390,5 +390,5 @@ test('discussion candidate age window is configurable and rejects invalid bounds
   }), null);
   assert.throws(() => selectNextResearchWorkUnit({
     now, heartbeatId, maxCandidateAgeHours: 0
-  }), /inventory and completed keys must be arrays/u);
+  }), /maxCandidateAgeHours must be between/u);
 });
