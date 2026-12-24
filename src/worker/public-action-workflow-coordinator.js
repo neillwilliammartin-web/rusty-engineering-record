@@ -205,7 +205,7 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
   const acceptedQuarantinedReceipt = submissionEvidence?.verificationRequired === true &&
     submissionEvidence?.verificationStatus === 'quarantined' &&
     submissionEvidence?.verificationReason === 'force-direction-ambiguous' &&
-    submissionEvidence?.verificationAnswerWasSubmitted === false &&
+    submissionEvidence?.verificationAnswerWasSubmitted !== true &&
     (submissionEvidence?.verificationAttemptCount === undefined ||
       submissionEvidence.verificationAttemptCount === 0) &&
     (submissionEvidence?.accepted === true || receiptResult?.accepted === true) &&
