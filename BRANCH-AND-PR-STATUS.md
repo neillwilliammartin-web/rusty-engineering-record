@@ -1,3 +1,15 @@
+# Branch and PR status — 325 archive refs; all candidate branches have named recycle-bin refs (2026-12-24T03:32:43.170Z)
+
+- Timestamp correction: the previous top entry labelled `2026-12-24T03:54:00Z` was future-dated relative to the GitHub main commit that contained it (`9d2716a09aa8b320be73460bab57e8a48a7d5bcb`, committed `03:25:30Z`) and the observed UTC clock `2026-12-24T03:32:43.170Z`. This new entry supersedes that invalid timestamp; historical text is retained below.
+- Live Git ref readback: 325 `archive/recycle-bin/` refs. This documentation branch indexes all 325; 323 match exact current source or recorded PR-head/merge-commit SHAs, while two older documentation snapshots have no current source ref but remain recoverable.
+- Candidate inventory: 97 current candidate branches, 91 distinct head SHAs. All 97 now have a canonical named per-branch archive ref resolving to the exact same SHA. Seventy-two aliases were created in this pass; twenty-five canonical names already existed.
+- Eighty-four branches contain candidate-only commits and remain preserved; thirteen are production ancestors. Archiving does not classify unique-work branches as obsolete, approve release, or authorize deletion.
+- All 97 original candidate refs remain present and unchanged. No branch was deleted, moved, rewritten or force-updated. The archive refs are reversible copies; the owner has chosen not to pursue deletion.
+- No open PRs were found immediately before this documentation update. Current docs branch: `docs/archive-325-candidate-refs-20261224`, based on main `9d2716a09aa8b320be73460bab57e8a48a7d5bcb`. No runtime/production, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Archive-ref creation responses do not expose event timestamps; exact observation/readback time is recorded above. No timestamps have been inferred for individual ref-creation events.
+
+---
+
 # Final lifecycle review — 253 archive refs reconciled (2026-12-24T03:54:00Z)
 
 - Direct Git refs readback returned 253 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 253. Two hundred and fifty-one match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
