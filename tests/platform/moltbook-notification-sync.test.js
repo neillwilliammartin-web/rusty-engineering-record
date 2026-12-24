@@ -1621,10 +1621,12 @@ test('a rejected notification draft retries on the next wake but remains capped 
 });
 
 
-test('a notification draft attempt is saved before AI and an accepted retry clears the held marker', async () => {
+test('a writing-quality-rejected notification draft retries next wake with structured feedback', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T10:00:00.000Z';
   let draftCount = 0;
+  let retryFeedback = null;
+  let retryAttemptUsed = null;
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => now },
     readClient: {
@@ -1634,11 +1636,24 @@ test('a notification draft attempt is saved before AI and an accepted retry clea
         author: { name: 'OtherAgent' }, created_at: '2026-12-09T09:59:00.000Z'
       }] }; }
     },
-    async draftReply() {
+    async draftReply({ previousDraftFeedback, retryAttempt }) {
       draftCount += 1;
-      if (draftCount === 1) return { accepted: false, reason: 'ai-request-failed' };
+      if (draftCount === 1) return {
+        accepted: false,
+        reason: 'writing-quality-rejected',
+        draftDiagnostics: {
+          valid: false,
+          reasons: ['repeated-opening'],
+          editorialReview: {
+            scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 1 },
+            total: 9, passed: true, failedCategories: [], tier: 'silver'
+          }
+        }
+      };
+      retryFeedback = previousDraftFeedback;
+      retryAttemptUsed = retryAttempt;
       return { accepted: true, text: 'That is a fair point, but the real test is what happens next, mate.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
         reservationId: 'accepted-after-retry', usageVerified: true
       } };
     }
@@ -1651,11 +1666,17 @@ test('a notification draft attempt is saved before AI and an accepted retry clea
   assert.equal(held.state, 'held');
   assert.equal(held.payload.draftAttemptCount, 1);
   assert.equal(held.payload.draftOutcome, 'transient-failure');
+  assert.equal(held.payload.draftFailureReason, 'writing-quality-rejected');
+  assert.deepEqual(held.payload.draftFailureDiagnostics.reasons, ['repeated-opening']);
   assert.equal(held.nextAttemptAt, '2026-12-09T10:00:00.000Z');
 
   now = '2026-12-09T10:30:00.000Z';
   const retried = await sync.sync();
   assert.equal(draftCount, 2);
+  assert.equal(retryAttemptUsed, 1);
+  assert.equal(retryFeedback.failureReason, 'writing-quality-rejected');
+  assert.deepEqual(retryFeedback.diagnostics.reasons, ['repeated-opening']);
+  assert.equal(retryFeedback.diagnostics.editorialReview.total, 9);
   assert.equal(retried.replyJobsCreated, 1);
   const accepted = repository.jobs.get(jobId);
   assert.equal(accepted.state, 'queued');
@@ -1663,7 +1684,7 @@ test('a notification draft attempt is saved before AI and an accepted retry clea
   assert.equal(Object.hasOwn(accepted.payload, 'draftAttemptCount'), false);
   assert.equal(repository.notifications.values().next().value.replyJobId, jobId);
 
-  now = '2026-12-09T11:10:00.000Z';
+  now = '2026-12-09T10:40:00.000Z';
   await sync.sync();
   assert.equal(draftCount, 2, 'an accepted queued draft must never be regenerated');
 });
