@@ -1,3 +1,13 @@
+# Branch and PR status — 124 archive refs reconciled (2026-12-24T02:43:00Z)
+
+- Fresh complete branch enumeration: 1,447 refs across 16 pages; 124 `archive/recycle-bin/` refs, 97 `candidate/` refs and zero open PRs. The canonical register now includes all 124 archive refs.
+- Five archive refs were missing from the register. Each was matched to its live source branch by direct Git ref SHA and independent source/archive compare (identical, 0 ahead / 0 behind): `candidate/2026-12-17-first-pass-writing-and-budget`, `candidate/2026-12-17-post-recovery-and-heartbeat-fixes`, `candidate/accurate-public-comment-accounting-20261221`, `candidate/fix-research-profile-log-nesting-20261218`, and `candidate/rusty-lazy-posthog-import-20261223`. No exact PR associations were found for these five branches.
+- Archive accounting is now 124 total: 122 independently verified against live source branches or recorded PR heads; two older documentation snapshots have no current source ref and remain recoverable by exact archive SHA. All five added entries retain their original source refs; none is approved for deletion merely by being archived.
+- Candidate inventory remains 97. The five newly indexed candidate heads have large divergent histories relative to `rusty-production-release-20261211`; commit counts from GitHub compare are not a substitute for semantic review or evidence of supersession. Retain all five pending per-branch PR, changed-path, test, tag/workflow-reference, protection and recovery-value checks.
+- No branch refs were deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed. Tag enumeration and branch-protection inspection remain unavailable through the connected actions.
+
+---
+
 # Branch and PR status — 118 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Fourteen previously unindexed archive refs are now documented: twelve merged production-release PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) plus two documentation checkpoint heads (one no-PR resume checkpoint and closed-unmerged PR #1214). All fourteen source/archive SHA pairs match.
