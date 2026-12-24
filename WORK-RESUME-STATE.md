@@ -1,3 +1,16 @@
+## 2026-12-24T03:56:35.722Z — archive register reconciled (623 live refs)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-live-575-archive-refs-20261224`.
+- Live archive inventory: 623 refs; 610 previously indexed names plus 13 newly indexed exact-SHA entries.
+- Candidate group: 97 branches / 91 distinct heads; all canonical archive refs match exact source heads.
+- Archive-only scope: no source deletion, movement or rewriting. Restore by recreating the original branch name at the recorded SHA.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+### Next action
+Open and inspect the documentation-only PR. After merge, re-read all live refs and reconcile any subsequent archive arrivals without touching original source branches.
+
+---
+
 ## 2026-12-24T03:56:02.040Z — archive register updated to 610 live refs
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-live-575-archive-refs-20261224`; branch head before this update: `5b99cc138c9572a5cd30535a2b16280f0a7eeab5`.
