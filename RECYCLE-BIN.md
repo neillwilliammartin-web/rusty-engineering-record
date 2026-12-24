@@ -97,7 +97,7 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; forty-six archive refs have been created.
+- **Create exact-SHA archive refs:** available; forty-nine archive refs have been created.
 - **Verify archive refs:** available; forty-four archive refs match their original branch or recorded PR-head SHA exactly; two orphaned documentation archives have no current source ref, but each archive ref resolves to its recorded exact commit SHA.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
@@ -133,7 +133,8 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1175](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1175) — stale-base candidate-sync ledger; closed unmerged; exact head archived.
 - [#1176](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1176) — four exact-SHA temporary candidate-sync snapshots preserved; source refs retained because their unique history is not proven obsolete; documentation-only; merged.
 - [#1177](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1177) — redundant clean-base follow-up; closed unmerged; exact head archived.
-- [#1178](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1178) — reconciled five first-attempt SLO archive refs and two stale documentation PR-head snapshots; documentation-only.
+- [#1178](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1178) — reconciled five first-attempt SLO archive refs and two stale documentation PR-head snapshots; documentation-only; merged.
+- [#1180](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1180) — notification diagnostic and stale docs archive reconciliation; closed unmerged after main advanced; branch retained for recovery.
 
 ## Required audit record for every future entry
 
