@@ -1,9 +1,10 @@
-## 2026-12-24T04:32:49.384Z — feature branch archive snapshots
+## 2026-12-24T04:33:20.501Z — late-arriving archive refs reconciled
 
-- Added 65 archive refs for feature branches with no open PR and no prior exact-SHA archive coverage.
-- Each archive ref resolves to the exact original branch head SHA; original branches remain present.
-- Live archive refs at readback: 1268. The register now includes 1268 distinct refs at this checkpoint.
-- No deletion, movement, rewrite, production/runtime or live Moltbook action.
+- Live archive refs read directly from GitHub: 1283.
+- 15 additional refs discovered since the preceding register update; each matched one or more still-existing source refs at the exact same commit SHA.
+- Total distinct archive refs indexed: 1283.
+- Original source branches remain intact; no deletion, movement or rewrite.
+- PR #1295 remains draft; no merge or production/runtime change.
 
 ---
 
