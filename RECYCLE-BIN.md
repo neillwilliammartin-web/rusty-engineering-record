@@ -16,6 +16,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `main` (historical head) | `7948c6f7fdbae3959163173b61af944fb7fc2de1` | `archive/recycle-bin/2026-12/shared-head-7948c6f7fdbae3959163173b61af944fb7fc2de1` | Shared-head checkpoint; PR #1212 base history | Exact archive SHA is an ancestor of current `main` (current main is eight commits ahead, zero behind). This is a historical development-branch checkpoint, not a production-release archive. | Original main ref advanced; exact historical commit retained in main history and archive |
 | 2026-12-24 | `candidate/engineering-workflow-timestamps-20261213` | `c327570692d91e5495619c7a905e641e281143e9` | `archive/recycle-bin/2026-12/candidate-engineering-workflow-timestamps-20261213` | [#187](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/187), merged | Documentation-only timestamp and repair-workflow record; exact source/archive comparison identical (0 ahead / 0 behind). PR #187 merged; no runtime source, tests, production D1 or Worker configuration changed. | Original ref retained; no deletion |
 | 2026-12-24 | `docs/recycle-bin-87-ref-index-stale-base-20261224` | `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a` | `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224` | PR #1201, closed unmerged as redundant | Stale-base documentation-only PR head; exact archive ref compares identical to the recorded PR head (0 ahead / 0 behind). No distinct production changes. | Source branch no longer present; exact PR-head archive retained |
 | 2026-12-24 | `docs/correct-v354-release-step-counts-20261223` | `b955d4a91c907c7eee68078f6a47ff484f39bf7f` | `archive/recycle-bin/2026-12/docs-correct-v354-release-step-counts-20261223` | No exact PR association found | Documentation checkpoint: moved the current v354 resume checkpoint to the top and recorded the natural-heartbeat follow-up. Archive/source comparison is identical (0 ahead / 0 behind). | Original ref retained; no deletion |
@@ -172,8 +173,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; one hundred and eighteen archive refs have been created.
-- **Verify archive refs:** available; one hundred and sixteen archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; one hundred and nineteen archive refs have been created.
+- **Verify archive refs:** available; one hundred and seventeen archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -375,3 +376,10 @@ These fourteen candidates were compared with `rusty-production-release-20261211`
 | `candidate/rusty-release-20261218-frozen-v1` | `a007058280b9aa355fb4347f980557db6bb097f3` | 15 | D1 research repository, in-memory repository and tests | Retain — distinct frozen-v1 persistence/replay history. |
 
 The three release-candidate branches (`rusty-one-release-20261218`, `rusty-release-20261218-final`, and `rusty-release-20261218-frozen-v1`) were pairwise compared and diverge from one another; they are not simple aliases. The GPT6-named candidate's inspected unique paths are test files, not a model configuration change. PR/tag/workflow/protection reconciliation for these fourteen is still pending; no source refs were deleted, moved or rewritten.
+
+
+### Historical shared-main head snapshot (24 December 2026)
+
+- Indexed `archive/recycle-bin/2026-12/shared-head-7948c6f7fdbae3959163173b61af944fb7fc2de1` at exact SHA `7948c6f7fdbae3959163173b61af944fb7fc2de1`.
+- This is a historical `main` head shared by documentation work, not a production-release branch. Direct comparison shows the archive commit is an ancestor of current `main` (current main is eight commits ahead, zero behind); the exact object remains reachable from main.
+- Archive inventory is now 119 refs: 117 independently verified source/recorded-head matches and two older orphaned documentation snapshots. No source ref was deleted, moved or rewritten.

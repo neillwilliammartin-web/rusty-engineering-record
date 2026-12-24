@@ -1253,3 +1253,10 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - The three 18 December release-candidate branches were pairwise compared and diverge from one another. The GPT6-named candidate's inspected unique paths are tests only; no model switch is inferred or recommended.
 - PR/tag/workflow-reference and branch-protection reconciliation remains pending for this batch. All fourteen source refs remain intact; no archive/deletion action was taken.
 - Archive inventory remains 104 refs, all indexed; 102 independently verified and two orphaned documentation snapshots. No runtime or production changes.
+
+
+## 24 December 2026 — historical shared-main head indexed
+
+- Added the exact historical `main` head `7948c6f7fdbae3959163173b61af944fb7fc2de1` as `archive/recycle-bin/2026-12/shared-head-7948c6f7fdbae3959163173b61af944fb7fc2de1`.
+- Current `main` is eight commits ahead of that snapshot and contains it as an ancestor; this is a development-history checkpoint, not a production-release archive.
+- Canonical inventory is now 119 refs: 117 verified and two orphaned documentation snapshots. No source ref deleted or rewritten; no production/runtime changes.
