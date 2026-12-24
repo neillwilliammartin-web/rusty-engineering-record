@@ -5,7 +5,7 @@ import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.j
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { canPublishPost, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
-import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
+import { acquireHeartbeatLease, completeHeartbeat, isHeartbeatLeaseContinuationValid } from '../domain/heartbeat.js';
 import { getBudgetDecision, reserveUsage, settleUsage, holdUnknownUsage } from '../domain/resource-ledger.js';
 import { getLondonDate } from '../domain/time.js';
 import { sortWorkByPriority } from './priority.js';
@@ -1822,14 +1822,39 @@ export async function runHeartbeat(input, ports) {
     if (Date.parse(observed) > nowMs) { now = observed; nowMs = Date.parse(observed); }
     return now;
   };
-  const lease = typeof ports.storage.acquireHeartbeatLease === 'function'
-    ? await ports.storage.acquireHeartbeatLease(input.runId, now, input.leaseMs)
-    : acquireHeartbeatLease(input.heartbeatState, input.runId, now, input.leaseMs);
+  let lease;
+  if (input.leaseContinuation !== undefined && input.leaseContinuation !== null) {
+    if (!isHeartbeatLeaseContinuationValid(input.heartbeatState, input.runId, input.leaseContinuation, now)) {
+      return {
+        status: 'skipped',
+        reason: 'heartbeat-lease-continuation-invalid',
+        publicWrites: 0,
+        ordinaryCommentsSent: 0
+      };
+    }
+    // Continue only the exact lease tuple returned by the earlier durable
+    // Workflow step. Never reacquire or extend it, and never accept a
+    // same-heartbeat ID without the original start/expiry identity.
+    lease = {
+      acquired: true,
+      runId: input.runId,
+      startedAt: input.heartbeatState.activeRun.startedAt,
+      leaseExpiresAt: input.heartbeatState.activeRun.leaseExpiresAt
+    };
+  } else {
+    lease = typeof ports.storage.acquireHeartbeatLease === 'function'
+      ? await ports.storage.acquireHeartbeatLease(input.runId, now, input.leaseMs)
+      : acquireHeartbeatLease(input.heartbeatState, input.runId, now, input.leaseMs);
+  }
   if (!lease.acquired) {
     return { status: 'skipped', reason: lease.reason, retryAt: lease.retryAt, publicWrites: 0, ordinaryCommentsSent: 0 };
   }
   if (lease.leaseExpiresAt) {
-    input.heartbeatState.activeRun = { runId: input.runId, startedAt: now, leaseExpiresAt: lease.leaseExpiresAt };
+    input.heartbeatState.activeRun = {
+      runId: input.runId,
+      startedAt: lease.startedAt ?? now,
+      leaseExpiresAt: lease.leaseExpiresAt
+    };
     input.heartbeatState.recoveryAlarm = lease.leaseExpiresAt;
   }
   input.researchCycleAllowed = true;
