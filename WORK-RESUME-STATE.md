@@ -1,3 +1,14 @@
+## 2026-12-24T03:25:00Z — 229 archive refs reconciled; source branches retained
+
+- Live Git refs readback: 229 archive refs; RECYCLE-BIN.md indexes all 229 exact ref names and SHAs. 226 refs match exact current source or recorded PR-head/merge SHAs; three older documentation snapshots have no current source branch.
+- Added exact PR #1251 merged head `697805153a081433aaa55fe9e1df99f497267883` and closed-unmerged PR #1254 head `cb46723fd9b130a6c5bcb4f2379c2e73f0a99c10`; both archive refs match their recorded PR head SHAs.
+- Held-post-intent pair remains protected: two source refs share SHA `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired CI artifacts expire 12 January 2027; preserve their evidence and source refs through expiry.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only future retirement shortlist. All 91 distinct candidate-head SHAs have exact archive coverage.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action. Do not delete, move or rewrite any source refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:05:34Z — held-post-intent artifact expiry checkpoint
 
 - Two refs, `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213`, share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged the head.
