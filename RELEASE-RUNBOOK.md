@@ -1,3 +1,16 @@
+## 2026-12-24T06:34:05Z — v375 RELEASED; natural operational validation pending
+
+- PR #1296 exact tested head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`; squash merge/release commit `ba177df866644eae31b3864d3b75b0074bda4b7b`.
+- Controlled release [#51527340610](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51527340610) completed SUCCESS at 06:33:28Z.
+- Worker `rusty-moltbook-live` version `237068a7-df17-4e30-b596-47c31f27fbac`, deployment `75999757-2a4e-4d8e-972f-468bd72d017f`, 100% traffic; deployed bundle SHA-256 `4bd5580b1d8d50dc643160078fd1d0abb566cb85bb94ace9ce50fc1d1adb81a1`.
+- Exact Source CI, first-pass writing, offline CPU profile, immutable candidate/proof, reproducible build, production/staging/isolated dry-runs, account-wide Cloudflare Free and D1 reserves, Cron CPU baseline, heartbeat-idle guards, exact staging/Workflow registration, bundle hash, bindings, 100% traffic and unchanged Cron passed.
+- Existing Workflow resource `rusty-research-workflow` reused and bound. Workflow instances at 06:33:26Z: queued/running/paused/unknown 0; errored 3 (historical); complete 37. Cron remains `15,45 * * * *`. No D1 migration/row write or secret/model/quota/Cron change.
+- Runtime fix: stale 72-hour discussion candidates filtered before D1 selection and already-resumed expired candidates terminally completed; exact visible-unverified quarantined post markers read back on six-hour cadence without blocking independent comments/replies; strict exact action/job/intent/idempotency matching; fail closed on non-matching or full 50-item pending scans; no uncertain action resubmission.
+- No isolated Cloudflare Worker deployment. No public test action or synthetic heartbeat. Gemma 4 26B and all existing action caps/pacing/green Verified rules unchanged.
+- **RELEASED** means exact version at 100%. **Operational validation PENDING** until natural 06:45 Profile B / 07:00 review and 07:15 Profile A / 07:30 review, with public rendered comment readback. Do not claim comment recovery before evidence.
+
+---
+
 ## 24 December 2026, 00:10 UTC — merged source fixes awaiting safe promotion
 
 - Live Worker remains v366 at 100%; Cron `15,45 * * * *`.
