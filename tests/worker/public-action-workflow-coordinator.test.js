@@ -386,23 +386,79 @@ test('fresh public-action preparation accepts a valid UTC date and preserves its
   ]);
 });
 
-test('Profile B can reconcile an existing follow or joined-thread action using GET-only recovery', async () => {
+test('Profile B receives a GET-only recovery marker for an existing joined-thread action', async () => {
   const step = durableStep();
-  const follow = {
-    id: 'follow-agent:existing', kind: 'follow-agent', state: 'held',
-    reason: 'reused-reservation-readback-unavailable-or-not-authoritative'
-  };
   const thread = {
-    id: 'thread-participation:existing', kind: 'thread-participation', state: 'completed',
-    reason: 'public-readback-not-confirmed'
+    id: 'thread-participation:existing',
+    kind: 'thread-participation',
+    state: 'completed',
+    idempotencyKey: 'moltbook:thread-participation:existing',
+    payload: { threadId: 'thread-existing' }
   };
-  const dueJobs = [
-    follow, thread,
-    { id: 'post:new', kind: 'post', state: 'queued' },
-    { id: 'comment:new', kind: 'ordinary-comment', state: 'queued' }
-  ];
+  const pending = {
+    submission: {
+      actionId: thread.id,
+      jobId: thread.id,
+      idempotencyKey: thread.idempotencyKey,
+      state: 'receipt-saved',
+      receipt: null
+    },
+    job: thread,
+    intent: { id: thread.id, kind: thread.kind, idempotencyKey: thread.idempotencyKey },
+    outcome: {
+      transportOutcome: 'accepted',
+      publicReadback: 'unavailable',
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' }
+    }
+  };
   const calls = [];
-  let heartbeatInput = null;
+  let heartbeatRunnerCalls = 0;
+  const state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: heartbeatId,
+      startedAt: now,
+      leaseExpiresAt: new Date(Date.parse(now) + 60_000).toISOString()
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending-submissions', limit]);
+        return [pending];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [{ id: 'comment:new', kind: 'ordinary-comment', state: 'queued' }];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => {
+      heartbeatRunnerCalls += 1;
+      throw new Error('Profile B readback recovery must not invoke the fresh action runner');
+    }
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.job.kind, 'thread-participation');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(heartbeatRunnerCalls, 0);
+  assert.deepEqual(calls, [['pending-submissions', 50]]);
+});
+
+test('Profile B does not run a fresh follow job even if a runner would report a public write', async () => {
+  const step = durableStep();
+  const calls = [];
   const runtime = {
     repository: {
       async getHeartbeatState() { return { ...heartbeatState(), activeRun: null }; },
@@ -412,73 +468,33 @@ test('Profile B can reconcile an existing follow or joined-thread action using G
       },
       async listDueJobs(at, limit) {
         calls.push(['due-jobs', at, limit]);
-        return dueJobs;
-      },
-      async getJob() { return null; },
-      async updateJob() { return true; }
+        return [{ id: 'follow-agent:new', kind: 'follow-agent', state: 'queued' }];
+      }
     },
-    ports: {
-      clock: { now: () => now },
-      storage: {}
-    },
+    ports: { clock: { now: () => now }, storage: {} },
     getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
-  const heartbeatRunner = async input => {
-    heartbeatInput = input;
-    return {
-      status: 'processed',
-      job: follow,
-      publicWrites: 0,
-      readbackOnlyRecovery: true,
-      readbackRecoveries: [{
-        jobId: thread.id,
-        kind: 'thread-participation',
-        publicWrites: 0,
-        readbackOnlyRecovery: true,
-        publicReadback: 'visible-unverified'
-      }],
-      publicReadback: 'visible',
-      resolution: { state: 'visible' },
-      pendingHeartbeatCompletion: null
-    };
-  };
+  let heartbeatRunnerCalls = 0;
   const result = await runPublicActionPreparationStep({
     step,
     envelope: envelope({ workProfile: 'b' }),
     env: {},
     runtimeFactory: () => runtime,
-    heartbeatRunner
+    heartbeatRunner: async () => {
+      heartbeatRunnerCalls += 1;
+      return {
+        status: 'processed',
+        job: { id: 'follow-agent:new', kind: 'follow-agent' },
+        publicWrites: 1
+      };
+    }
   });
 
-  assert.deepEqual(heartbeatInput.jobs.map(item => item.kind), ['follow-agent', 'thread-participation']);
-  assert.equal(heartbeatInput.workProfile, 'b');
-  assert.equal(heartbeatInput.deferPublicSubmissionToCoordinator, true);
+  assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
-  assert.equal(result.readbackOnlyRecovery, true);
-  assert.equal(result.readbackRecoveries.length, 1);
-  assert.equal(result.readbackRecoveries[0].publicReadback, 'visible-unverified');
-  assert.equal(result.job.kind, 'follow-agent');
+  assert.equal(result.readbackOnlyRecovery, false);
+  assert.equal(heartbeatRunnerCalls, 0);
   assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
-});
-
-test('Profile B fails closed if its recovery runner reports a new public write', async () => {
-  const step = durableStep();
-  const runtime = {
-    repository: {
-      async getHeartbeatState() { return { ...heartbeatState(), activeRun: null }; },
-      async listPendingPublicActionSubmissions() { return []; },
-      async listDueJobs() { return [{ id: 'follow-agent:new', kind: 'follow-agent', state: 'queued' }]; }
-    },
-    ports: { clock: { now: () => now }, storage: {} },
-    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
-  };
-  await assert.rejects(runPublicActionPreparationStep({
-    step,
-    envelope: envelope({ workProfile: 'b' }),
-    env: {},
-    runtimeFactory: () => runtime,
-    heartbeatRunner: async () => ({ status: 'processed', job: { id: 'follow-agent:new', kind: 'follow-agent' }, publicWrites: 1 })
-  }), /Profile B attempted work outside GET-only community-action recovery/u);
 });
 
 test('preparation step routes an unfinished marker to readback without selecting or submitting another action', async () => {
