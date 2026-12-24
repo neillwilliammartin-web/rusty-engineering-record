@@ -48,6 +48,33 @@ test('D1 next-conversation selector returns capped records for closure regardles
 });
 
 
+test('D1 candidate selector excludes candidates outside the configured freshness window', async () => {
+  let queryCall = null;
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          queryCall = { sql, values };
+          return { async all() { return { results: [] }; } };
+        }
+      };
+    }
+  };
+  const repository = createD1ResearchRepository(db);
+  const selected = await repository.getNextDiscussionCandidateWorkUnit({
+    now: '2026-12-24T06:00:00.000Z',
+    maxAgeHours: 72,
+    completedWorkUnitKeys: []
+  });
+
+  assert.equal(selected, null);
+  assert.match(queryCall.sql, /julianday\\(CASE[\\s\\S]+sourceCreatedAt[\\s\\S]+firstDiscoveredAt[\\s\\S]+created_at[\\s\\S]+julianday\\(\\?\\)/u);
+  assert.ok(queryCall.values.includes('2026-12-21T06:00:00.000Z'));
+  await assert.rejects(repository.getNextDiscussionCandidateWorkUnit({
+    now: '2026-12-24T06:00:00.000Z', maxAgeHours: 0
+  }), /bounded freshness window/u);
+});
+
 test('D1 research selectors accept the shared Workflow key ceiling and reject overflow', async () => {
   const db = {
     prepare() {
