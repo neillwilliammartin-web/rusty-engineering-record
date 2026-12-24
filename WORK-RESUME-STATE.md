@@ -1,3 +1,15 @@
+## 2026-12-24T04:00:24.779Z — exact documentation head snapshots indexed: 689 refs
+
+- Live archive inventory: 689; 13 additional archive refs have been indexed, including separately named documentation head snapshots.
+- Candidate inventory remains 97/97 exact-SHA archived. Original refs retained.
+- Each new entry records the exact stored commit; older snapshots are not represented as current branch heads where source branches advanced.
+- PR #1289 remains a draft pending final live-ref reconciliation. Archive-only direction: no deletion, movement or rewriting of original refs.
+
+### Next action
+Recheck archive refs and PR checks, then merge only when the register and live prefix agree.
+
+---
+
 ## 2026-12-24T03:59:27.009Z — archive index update: 676 refs indexed
 
 - Live archive inventory: 676; 10 additional archive refs have been indexed.
