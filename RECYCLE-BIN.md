@@ -1822,3 +1822,18 @@ A fresh Git refs readback returned **1283** live archive refs. **15** refs had a
 | `archive/recycle-bin/2026-12/branch-ops-streamlined-timestamps-20261213-ce82875a` | `ops/streamlined-timestamps-20261213` | `ce82875a3efa5ea4accfec52af91166006a1463b` | Newly observed exact-SHA match; source refs retained |
 
 **Result:** 1283 distinct archive refs are indexed at this checkpoint. No original source ref was deleted, moved or rewritten.
+
+
+## Additional live archive refs reconciled — 2026-12-24T04:33:48.695Z
+
+A fresh readback returned **1288** live archive refs. The following **5** additional refs had arrived after the preceding register snapshot. Each matches one or more currently existing source branches at the exact same commit SHA.
+
+| Archive ref | Original source branch ref(s) | Exact commit SHA | Verification |
+|---|---|---|---|
+| `archive/recycle-bin/2026-12/branch-perf-parallel-offline-tests-20261214-242f1bb9` | `perf/parallel-offline-tests-20261214` | `242f1bb91c84d612cb80f3aef45bc83330b4bf47` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-perf-parallel-offline-tests-main-20261214-c09dad59` | `perf/parallel-offline-tests-main-20261214` | `c09dad599c8d7f7de51d50dc027fff04652e87f5` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-perf-profile-current-release-20261220-88c0b026` | `perf/profile-current-release-20261220` | `88c0b026c1e50cf57f5f3c2afaddd116d7b233f9` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-perf-research-cache-incremental-20261218-475b8f23` | `perf/research-cache-incremental-20261218` | `475b8f23dc459f1ea3baa303f1795b85219a454e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-perf-rusty-json-equality-20261218-619ba795` | `perf/rusty-json-equality-20261218` | `619ba795335f8f5d66378b1674f8fd3e51895ff4` | Exact live SHA match; source refs retained |
+
+No original source ref was deleted, moved or rewritten.
