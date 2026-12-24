@@ -407,12 +407,12 @@ test('release guard rejects any mismatch in the exact 00:45 Workflow failure ide
   for (const mismatch of mismatches) {
     assert.throws(
       () => verifyHistoricalWorkflowInstance({ ...instance, ...mismatch }, expected, '2026-12-24T01:05:00.000Z'),
-      /exact approved pre-release incident/u
+      /exact approved historical incident/u
     );
   }
   assert.throws(
     () => verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T00:46:00.000Z'),
-    /exact approved pre-release incident/u
+    /exact approved historical incident/u
   );
 });
 
