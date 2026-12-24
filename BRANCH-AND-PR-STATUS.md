@@ -1,3 +1,43 @@
+# Branch and PR status — 2026-12-24T02:45:10.598Z; 1,447 refs / 124 archives
+
+- Fresh complete branch enumeration: 1,447 refs across 16 pages, including 124 `archive/recycle-bin/` refs and 97 `candidate/` refs. The canonical register now indexes all 124 archive refs: 122 match extant original source refs or recorded PR heads; two older documentation snapshots have no current source ref but retain exact commit objects.
+- Six archive refs were reconciled in this pass: five newly created exact-SHA snapshots for candidate branches whose current heads exactly match merged PR heads (#957, #709, #1069, #608 and #607), plus one previously existing shared-head docs snapshot at `7948c6f7fdbae3959163173b61af944fb7fc2de1` shared by two documentation refs. All six archive/source comparisons are identical; the five PR merge commits are ancestors of current production.
+- The five merged candidate source refs remain present and unchanged. Their archived content is already represented by merged PRs in production. No original branch was deleted or moved; the archive refs are recovery snapshots only.
+- All 97 candidate refs have been compared with `rusty-production-release-20261211`; 84 have at least one branch-only commit relative to that release and 13 have zero. This count measures Git commit ancestry, not unique code across every branch. The 24 candidates below remain unarchived and retained; several have closed/unmerged PRs, historical PR heads that differ from current branch heads, or no matching PR in the recent-PR inventory. No deletion decision follows from this table.
+- The exact head SHA is recorded for every remaining candidate below. The current branch head can differ from a PR's historical head even when the PR was merged; such refs are preserved pending review of the later commits. `candidate/rusty-cpu-20261221`, `candidate/rusty-release-clean-20261222` and `candidate/single-source-offline-validation-20261213` are especially large historical/recovery candidates and are not cleanup-by-age targets.
+- Tag enumeration and some branch-protection checks remain unavailable through the connected GitHub actions. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+### Remaining 24 unarchived candidate refs — exact head and production comparison
+
+| Candidate branch | Current head SHA | Branch-only commits vs production | PR evidence |
+|---|---|---:|---|
+| `candidate/consolidated-cpu-writing-20261221` | `0f0c9037dd73ae5eb50290ed612bc8a3e11ad54b` | 14 | #958 closed unmerged; current branch head matches PR head |
+| `candidate/consolidated-post-reliability-comment-variety-no-auto-rollback-20261223` | `d05eb0792f2ae2920a6b3bbe3b1e4ffafaba1711` | 61 | #1055 closed unmerged; current branch head matches PR head |
+| `candidate/cpu-reduce-draft-tokenisation-20261221` | `6925c76efef38eefc84453f1b8c6429f131b86e9` | 13 | #952 closed unmerged; current branch head matches PR head |
+| `candidate/durable-ai-quota-lock-20261212` | `38197fbb331d4ba9e3f2d645132c57cdbd5e89e5` | 16 | No matching PR found in recent-PR inventory |
+| `candidate/durable-notification-comment-retries-20261213` | `8f5a98609688a200f1eedad327ba210314690ae7` | 2 | No matching PR found in recent-PR inventory |
+| `candidate/editorial-repair-feedback-20261213` | `1aa90d7cbbdfb14bf09fb8c68177c549084c6ae6` | 14 | No matching PR found in recent-PR inventory |
+| `candidate/manual-resume-allowance-lock-tests-20261212` | `b6d44401bc39b82c6984e1c48e59a0f412172d85` | 1 | No matching PR found in recent-PR inventory |
+| `candidate/manual-resume-allowance-lock-tests-v2-20261212` | `e98400d538126e9686af76a7460e502a35326619` | 1 | No matching PR found in recent-PR inventory |
+| `candidate/retry-queue-read-failure-guard-20261213` | `ad79b740f9cee714cad30b4441b0e9e26e7d442b` | 1 | No matching PR found in recent-PR inventory |
+| `candidate/rusty-all-reliability-fixes-20261219` | `8d369d0d3aa425128f7e25219221b48adf64370c` | 27 | #890 closed unmerged; current branch head matches PR head |
+| `candidate/rusty-combined-20261221` | `70dea430ccc47a1a7464cdeb281665eb23aea668` | 20 | #959 closed unmerged; PR head differs from current branch head |
+| `candidate/rusty-consolidated-20261218` | `b317eb4e05ce978427f7421b4d821ee84c6b65c0` | 32 | #687 closed unmerged; PR head differs from current branch head |
+| `candidate/rusty-cpu-20261221` | `724ad23cdce4e3f4fa412ef7f294dfbc8bdb3b3a` | 1306 | #963 closed unmerged; PR head differs from current branch head |
+| `candidate/rusty-final-20261221` | `c01e3943f11c7bf6d24ccc8351837f1daa7dd26f` | 4 | #962 merged, but current branch head differs from merged PR head; merge commit is in production |
+| `candidate/rusty-one-candidate-variety-voice-slo-20261214` | `d81276fbe31987c6dd78f56a7023715a642a8962` | 38 | No matching PR found in recent-PR inventory |
+| `candidate/rusty-release-20261218-single` | `2c4690c7f9cc4c4be15ebda52caa009bf0d63ebe` | 3 | #694 closed unmerged; #692 merged older, different PR head |
+| `candidate/rusty-release-clean-20261222` | `574ba7b6b5e685dde5252729b3bb7209ca269169` | 867 | #971 closed unmerged; #991/#992 are different validation-only heads |
+| `candidate/single-source-offline-validation-20261213` | `42a66463396d5fab59b90e458855551982f0f832` | 278 | No matching PR found in recent-PR inventory |
+| `candidate/v121-pr149-gate-handover-20261212` | `53925873debcfa888987cdd19d3336c074d482f7` | 5 | No matching PR found in recent-PR inventory |
+| `candidate/2026-12-17-first-pass-writing-precision` | `64b53b8310ad5294d6dbc514bb525a757b8f1c56` | 2 | #612 closed unmerged; current branch head matches PR head |
+| `candidate/2026-12-17-rubric-aligned-first-pass-prompts` | `48f1f5b0167d5d9c04b8edd3c0353c7f302e2652` | 3 | #609 closed unmerged; current branch head matches PR head |
+| `candidate/2026-12-17-writing-cues-current-base` | `bd814a8e2b8d02a1ab899e20ea466241bb6e722a` | 8 | No matching PR found in recent-PR inventory |
+| `candidate/2026-12-17-writing-cues-rebased` | `f8658df498e7b6b8559d83b7936577a555e6d684` | 6 | No matching PR found in recent-PR inventory |
+| `candidate/2026-12-21-first-pass-seven-source` | `2c2be2c126df1a96dcb6727c803dea91493215d9` | 102 | #944 merged, but current branch head differs from merged PR head |
+
+---
+
 # Branch and PR status — 118 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Fourteen previously unindexed archive refs are now documented: twelve merged production-release PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) plus two documentation checkpoint heads (one no-PR resume checkpoint and closed-unmerged PR #1214). All fourteen source/archive SHA pairs match.
