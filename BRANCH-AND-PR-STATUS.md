@@ -1,3 +1,13 @@
+# Branch and PR status — feature archive snapshots (2026-12-24T04:32:49.384Z)
+
+- Live archive refs read: 1268; prior distinct register entries: 1203; newly created and indexed feature snapshots: 65; distinct refs represented: 1268.
+- Each new archive ref points to the exact current source SHA. All source branches remain present and unchanged.
+- No open PR was attached to the feature branches selected for this batch.
+- Archive-only action: no branch deletion, movement or rewrite; no production/runtime or live Moltbook changes.
+- PR #1295 remains draft; repeat full inventory comparison and review all diffs/checks before merge.
+
+---
+
 # Branch and PR status — live archive reconciliation (2026-12-24T04:30:07.525Z)
 
 - Live `archive/recycle-bin/` refs read directly from GitHub: 1203.
