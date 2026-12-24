@@ -1,3 +1,17 @@
+## 24 December 2026 — twenty verified archive refs and complete scan
+
+The canonical recycle-bin register now records twenty exact-SHA archive refs. Every archive ref was independently compared against its source SHA and returned identical.
+
+The complete repository scan covers 1,265 branch refs across 13 populated pages and identifies 30 duplicate-head groups. Nineteen archived groups still have their original branch aliases; one superseded docs source branch is no longer present after its PR was closed. Eleven duplicate-head groups remain unarchived because they include potentially useful unmerged candidates or diagnostics.
+
+Two superseded documentation branches were also preserved:
+- `docs/recycle-bin-alias-count-20261224` at `478525f5c7ecbd8c0a3964a94132328555b9605f` (PR #1156, closed superseded).
+- `docs/fix-recycle-bin-register-20261224` at `2783b99613c5a674cea743f8c6234a4ee21cc56e` (PR #1153, closed stale).
+
+All original refs still present remain untouched. The connected GitHub actions do not expose a supported delete-ref operation, so this is reversible preservation rather than a completed move/delete. No production runtime or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — eighteen exact-SHA archives
 
 The canonical recycle-bin register now records eighteen archive refs. All eighteen archive refs have been compared with their source SHAs and returned identical.
