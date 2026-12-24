@@ -1,3 +1,15 @@
+## 2026-12-24T06:00:00Z — fresh recycle-bin audit and next action
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; active documentation branch: `archive-register/index-all-1091-refs-20261224`; PR #1295 is open/draft/unmerged.
+- Exact branch head read before this checkpoint update: `29e9d21d8143f0ed85b183f5c72be3c0204e163c`.
+- Live inventory: 3,226 refs total, 1,732 recycle-bin refs and 1,494 non-archive refs. Every live archive ref name is represented in `RECYCLE-BIN.md`; no missing or extra names.
+- 1,492/1,494 non-archive branch heads already have an exact-SHA archive pin. The only two not pinned are `main` and this active PR branch. Do not snapshot either as routine cleanup; there are no other currently unarchived branch heads to process.
+- PR #1293 is closed unmerged and its source branch remains intact; its exact head is preserved in the recycle bin.
+- PR #1295 has zero check runs and zero commit statuses at the observed head; CI is not proven. Keep it draft/unmerged pending review/check evidence. Do not merge or delete refs as part of this pass.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity.
+
+---
+
 ## 2026-12-24T05:59:36.695Z — current archive-only resume checkpoint
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch `archive-register/index-all-1091-refs-20261224`; PR #1295 open/draft/unmerged. Branch head immediately before this checkpoint update: `730a430610cc60219b3db4cb2c011a80411e4a4c` (the status checkpoint above records the independently observed PR head `9e48f3cccb3ca500aa5462770bd94624b6ac6d43`).
