@@ -318,8 +318,9 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; two hundred and thirty-four archive refs have been created.
-- **Verify archive refs:** available; two hundred and thirty-two archive refs have been independently confirmed against their original branch or recorded PR-head/merge-commit SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; two hundred and forty-nine archive refs have been created.
+- **Verify archive refs:** available; two hundred and forty-seven archive refs have been independently confirmed against exact live-source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source ref.
+- **Register index coverage:** 248 of 249 archive refs are indexed in the table. The one terminal administrative self-reference is `archive/recycle-bin/2026-12/pr-1272-head-docs-finalize-246-ref-archive-index-20261224-c113d1a916` at SHA `c113d1a91686bf28edcdd75ad20cd1fd875ed7a8` (closed PR #1272). It is intentionally not recursively indexed; its exact SHA remains available in PR metadata and the retained source branch. Do not open another index PR solely to index this administrative head.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -408,6 +409,12 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1270](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1270) — redundant stale-base index follow-up; closed unmerged; exact head archived.
 
 - [#1271](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1271) — reconciled 247 archive refs; merged.
+
+- [#1271](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1271) — merged 247-ref archive reconciliation; administrative head is not recursively indexed.
+
+- [#1272](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1272) — closed unmerged; exact head retained as the single terminal administrative self-reference, intentionally not recursively indexed.
+
+- [#1273](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1273) — merged 248-ref final reconciliation; administrative head is not recursively indexed.
 
 ## Required audit record for every future entry
 
@@ -717,3 +724,11 @@ The thirteen zero-unique candidate branches remain only a *future* retirement sh
 - Added `archive/recycle-bin/2026-12/docs-index-pr1240-head-working-update-20261224` at SHA `6a67fbdd5cdf3c9dce699206357be71d10617cb4` as an exact source snapshot of `docs/index-pr1240-head-20261224`; that source branch is present and matches the archive SHA.
 - Added `archive/recycle-bin/2026-12/pr-1246-head-docs-index-222-held-intent-artifacts-20261224` at SHA `066e1a9b1b358f38be6fe240dc57052780af9ee0` as a secondary exact-SHA alias for PR #1246's already indexed head.
 - The canonical table now lists all 227 live archive refs; all 227 archive ref SHAs match their recorded SHAs. Three documentation snapshots are now orphaned from current source refs but remain recoverable. No original source branch was deleted, moved or rewritten.
+
+
+## Terminal administrative self-reference — 24 December 2026
+
+- The live archive prefix contains 249 refs. The canonical table indexes 248; 247 refs have exact current-source or recorded PR-head/merge SHA evidence and two older documentation snapshots are orphaned.
+- The remaining ref is the exact closed PR #1272 head `c113d1a91686bf28edcdd75ad20cd1fd875ed7a8` at `archive/recycle-bin/2026-12/pr-1272-head-docs-finalize-246-ref-archive-index-20261224-c113d1a916`. It is deliberately retained as one terminal administrative self-reference, not recursively indexed.
+- PR #1273's merged head remains recoverable from its PR metadata and retained source branch; do not create another archive-index PR solely to archive or index the administrative index PR's own head.
+- No original candidate source refs were deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
