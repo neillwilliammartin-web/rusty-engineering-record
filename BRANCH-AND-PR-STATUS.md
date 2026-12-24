@@ -1,8 +1,8 @@
 # Branch and PR status — 24 December 2026, complete branch scan
 
 - Recycle-bin control PRs #1149–#1152 and corrected-register/archive PRs #1154, #1155, #1157 and #1158 are merged.
-- PRs #1153, #1156 and #1159 were closed unmerged after being superseded by later clean documentation updates; their exact commits are preserved by archive refs where recorded.
-- The canonical register `RECYCLE-BIN.md` records twenty exact-SHA archive refs. Every archive ref was created and independently compared with its source SHA; all twenty comparisons returned identical.
+- PRs #1153, #1156, #1159 and #1161 were closed unmerged after being superseded by later clean documentation updates; their exact commits are preserved by archive refs where recorded. PR #1162 is the current clean-base update.
+- The canonical register `RECYCLE-BIN.md` records twenty-two exact-SHA archive refs. Every archive ref was created and independently compared with its source SHA; all twenty-two comparisons returned identical.
 - The latest complete scan covers 1,265 branch refs across 13 populated pages and identifies 30 duplicate-head groups. Nineteen groups still have their original aliases alongside an archive ref; one archived docs commit no longer has its original source branch ref. Eleven duplicate-head groups remain unarchived because they contain unmerged candidate work, diagnostics or potentially valuable future work.
 - Four `temp/rusty-candidate-sync*` branches remain untouched because their divergent histories contain extensive unique source and documentation.
 - All original refs that remain in the repository are untouched. The connected GitHub actions do not expose a supported delete-ref operation; no original ref was moved or rewritten.
