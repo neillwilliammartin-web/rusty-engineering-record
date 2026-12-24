@@ -1,12 +1,15 @@
-# Final lifecycle review — 249 archive refs reconciled (2026-12-24T03:48:00Z)
+# Final lifecycle review — 252 archive refs reconciled (2026-12-24)
 
-- Direct Git refs readback returned 249 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 249. Two hundred and forty-seven match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
-- All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four retain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
-- PR #1272 closed unmerged after stale-base divergence; its exact head is archived and indexed. PR #1273 merged the 248-ref reconciliation. All 91 distinct candidate heads remain recoverable.
-- Held-post-intent gate: two exact-head refs remain preserved with two non-expired source-CI artifacts expiring 12 January 2027. Twelve-workflow scan found no literal refs; tags/rulesets empty; branch protection remains unverified (403).
-- No connected GitHub delete-ref action is available. No original source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Direct Git refs readback returned 252 `archive/recycle-bin/` refs; RECYCLE-BIN.md now indexes all 252 exact names and SHAs. 250 match exact current source or recorded PR-head/merge SHAs; two older documentation snapshots remain without current source branches.
+- Newly indexed closed-unmerged PR heads: #1274, #1276 and #1277. Each archive ref matches the exact recorded PR head; all three source branches remain intact.
+- PR #1273 merged the 248-ref reconciliation. PR #1274, #1276 and #1277 were closed as superseded stale-base documentation-only updates after exact heads were archived. PR #1272 was likewise archived before closure.
+- All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four retain candidate-only commits; thirteen are production ancestors with zero unique commits, covered by seven exact-SHA snapshots.
+- Held-post-intent pair remains protected with two non-expired source-CI artifacts expiring 12 January 2027. Keep both source refs and evidence until expiry and re-checks.
+- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. No connected GitHub delete-ref action is exposed.
+- No original source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 
 ---
+
 
 - Direct Git refs readback returned 248 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 248. Two hundred and forty-six match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
 - All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four retain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
