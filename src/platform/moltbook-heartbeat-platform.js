@@ -653,22 +653,7 @@ export function createMoltbookHeartbeatPlatform({
   async function checkPublicProfile() {
     let agentStatus = null;
     let agentStatusError = null;
-    // The authenticated status endpoint distinguishes an unclaimed account
-    // from a key failure or a permission-limited endpoint. Its failure is
-    // recorded independently so a status-only problem cannot starve profile work.
-    if (typeof readClient.getAgentStatus === 'function') {
-      try {
-        const statusResponse = await readClient.getAgentStatus();
-        const statusRoot = rootData(statusResponse);
-        const rawStatus = statusRoot?.status ?? statusRoot?.agent?.status ?? null;
-        agentStatus = {
-          status: typeof rawStatus === 'string' ? rawStatus.slice(0, 48).toLowerCase() : null,
-          claimed: rawStatus === 'claimed' ? true : rawStatus === 'pending_claim' ? false : null
-        };
-      } catch (error) {
-        agentStatusError = platformErrorDiagnostics(error);
-      }
-    }
+    let agentStatusReadbackStatus = 'deferred-until-profile-readback';
     try {
       const ownResponse = await readClient.getOwnProfile();
       const own = ownAgent(ownResponse);
@@ -713,10 +698,23 @@ export function createMoltbookHeartbeatPlatform({
           expectedId: expectedAgentId, actualId: publicId === null ? null : String(publicId) };
       }
 
+      const postsRoot = rootData(postsResponse);
+      const commentsRoot = rootData(commentsResponse);
+      if (!Array.isArray(postsRoot?.posts) || !Array.isArray(commentsRoot?.comments)) {
+        return { available: false, reason: 'public-profile-post-or-comment-list-unavailable' };
+      }
+
       let renderedProfile = null;
-      // The five required profile reads span the core and anonymous readback
-      // pools. Do not spend a sixth request on optional HTML when those five
-      // reads have already consumed the profile-health allowance.
+      let renderedProfileReadAttempted = false;
+      let renderedProfileReadback = {
+        status: postsRoot.posts.length ? 'not-attempted' : 'not-needed',
+        reason: postsRoot.posts.length ? 'rendered-profile-readback-not-attempted' : 'no-public-posts-to-verify'
+      };
+      // The profile health allowance is five reads across the authenticated
+      // and anonymous clients. Agent status is supplementary; the rendered
+      // Posts-tab read is required to prove the visitor-visible Verified badge.
+      // Reserve the fifth read for the rendered page rather than spending it
+      // on /agents/status before the badge cross-check can run.
       const coreBudget = typeof readClient.getBudgetSnapshot === 'function'
         ? readClient.getBudgetSnapshot() : null;
       const publicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
@@ -724,21 +722,73 @@ export function createMoltbookHeartbeatPlatform({
       const profileReadsUsed = coreBudget && publicBudget
         ? coreBudget.used + publicBudget.used : null;
       const optionalPageAllowed = profileReadsUsed === null || profileReadsUsed < 5;
-      if (optionalPageAllowed && typeof readClient.getPublicAgentProfilePage === 'function') {
-        try {
-          const pageResponse = await readClient.getPublicAgentProfilePage(expectedAgent);
-          const candidate = parseMoltbookPublicProfilePosts(pageResponse?.html, expectedAgent);
-          if (candidate.available) renderedProfile = candidate;
-        } catch {
-          // The public API lists remain authoritative; a failed optional HTML
-          // cross-check must not turn a healthy public profile into an outage.
+      if (postsRoot.posts.length > 0) {
+        if (typeof readClient.getPublicAgentProfilePage !== 'function') {
+          renderedProfileReadback = { status: 'unavailable', reason: 'rendered-profile-read-capability-unavailable' };
+        } else if (!optionalPageAllowed) {
+          renderedProfileReadback = {
+            status: 'skipped-budget',
+            reason: 'profile-read-budget-exhausted',
+            profileReadsUsed
+          };
+        } else {
+          renderedProfileReadAttempted = true;
+          try {
+            const pageResponse = await readClient.getPublicAgentProfilePage(expectedAgent);
+            const candidate = parseMoltbookPublicProfilePosts(pageResponse?.html, expectedAgent);
+            if (candidate.available) {
+              renderedProfile = candidate;
+              renderedProfileReadback = { status: 'parsed', postsParsed: candidate.posts.length };
+            } else {
+              renderedProfileReadback = {
+                status: 'parse-rejected',
+                reason: candidate.reason ?? 'rendered-profile-parser-rejected-page'
+              };
+            }
+          } catch (error) {
+            renderedProfileReadback = {
+              status: 'fetch-failed',
+              errorCode: typeof error?.code === 'string' && /^[A-Z0-9_-]{1,64}$/u.test(error.code)
+                ? error.code : 'unknown',
+              errorStatus: Number.isInteger(error?.status) ? error.status : null,
+              failureCategory: typeof error?.failureCategory === 'string' &&
+                /^[a-z0-9_-]{1,64}$/u.test(error.failureCategory) ? error.failureCategory : null
+            };
+          }
         }
       }
 
-      const postsRoot = rootData(postsResponse);
-      const commentsRoot = rootData(commentsResponse);
-      if (!Array.isArray(postsRoot?.posts) || !Array.isArray(commentsRoot?.comments)) {
-        return { available: false, reason: 'public-profile-post-or-comment-list-unavailable' };
+      // Read account status only when the rendered-page priority did not use
+      // the final profile slot (for example, an empty Posts tab or no HTML
+      // capability). Never exceed the existing five-read allowance.
+      if (typeof readClient.getAgentStatus === 'function') {
+        const latestCoreBudget = typeof readClient.getBudgetSnapshot === 'function'
+          ? readClient.getBudgetSnapshot() : null;
+        const latestPublicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
+          ? readbackClient.getBudgetSnapshot() : null;
+        const latestProfileReadsUsed = latestCoreBudget && latestPublicBudget
+          ? latestCoreBudget.used + latestPublicBudget.used : null;
+        if (renderedProfileReadAttempted) {
+          agentStatusReadbackStatus = 'skipped-rendered-profile-priority';
+        } else if (latestProfileReadsUsed !== null && latestProfileReadsUsed >= 5) {
+          agentStatusReadbackStatus = 'skipped-profile-read-budget-exhausted';
+        } else {
+          try {
+            const statusResponse = await readClient.getAgentStatus();
+            const statusRoot = rootData(statusResponse);
+            const rawStatus = statusRoot?.status ?? statusRoot?.agent?.status ?? null;
+            agentStatus = {
+              status: typeof rawStatus === 'string' ? rawStatus.slice(0, 48).toLowerCase() : null,
+              claimed: rawStatus === 'claimed' ? true : rawStatus === 'pending_claim' ? false : null
+            };
+            agentStatusReadbackStatus = 'read';
+          } catch (error) {
+            agentStatusError = platformErrorDiagnostics(error);
+            agentStatusReadbackStatus = 'failed';
+          }
+        }
+      } else {
+        agentStatusReadbackStatus = 'capability-unavailable';
       }
       const renderedById = new Map((renderedProfile?.posts ?? []).map(item => [String(item.id), item]));
       const profileItem = (item, kind) => {
@@ -811,6 +861,8 @@ export function createMoltbookHeartbeatPlatform({
           postsNotListedOnRenderedProfile: renderedProfile
             ? posts.filter(item => item.id && !item.renderedListed).map(item => item.id) : null,
           postsWithoutVisibleVerifiedMark: posts.filter(item => item.publiclyListed && !item.verificationPassed).map(item => item.id),
+          renderedProfileReadback,
+          agentStatusReadbackStatus,
           postsSnapshotLimited: postsRoot.posts.length >= MAX_RENDERED_PROFILE_POSTS ||
             Boolean(renderedProfile && renderedProfile.posts.length >= MAX_RENDERED_PROFILE_POSTS),
           commentsSnapshotLimited: commentsRoot.comments.length >= MAX_PROFILE_FEED_ITEMS,
