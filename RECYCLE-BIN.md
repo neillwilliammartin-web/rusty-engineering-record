@@ -2559,3 +2559,21 @@ The following 14 source-to-archive mappings were present in PR #1293 but absent 
 | 2026-12-24 | `fix/heartbeat-aware-fast-promotion-20261224` | `e539f938e00d08f4a2bdc742dd173f80f3984ceb` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-aware-fast-promotion-20261224` | No separate PR association established | Live archive ref and current source branch independently read back at identical SHA e539f938e00d08f4a2bdc742dd173f80f3984ceb. | Original source ref retained; no deletion |
 | 2026-12-24 | `fix/held-post-recovery-d1-cpu-20261220` | `6095e2e222d550a2725dfd708ce04d3087c43579` | `archive/recycle-bin/2026-12/branch-fix-held-post-recovery-d1-cpu-20261220` | No separate PR association established | Live archive ref and current source branch independently read back at identical SHA 6095e2e222d550a2725dfd708ce04d3087c43579. | Original source ref retained; no deletion |
 | 2026-12-24 | `fix/held-post-recovery-d1-cpu-final-20261220` | `6095e2e222d550a2725dfd708ce04d3087c43579` | `archive/recycle-bin/2026-12/branch-fix-held-post-recovery-d1-cpu-final-20261220` | No separate PR association established | Live archive ref and current source branch independently read back at identical SHA 6095e2e222d550a2725dfd708ce04d3087c43579. | Original source ref retained; no deletion |
+
+
+
+## Post-merge archive pin — PR #1295 working branch — 2026-12-24
+
+| Archived UTC date | Original branch ref | Original commit SHA | Archive ref | Related PR | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | `archive-register/index-all-1091-refs-20261224` | `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69` | `archive/recycle-bin/2026-12/branch-archive-register-index-all-1091-refs-20261224-head-09c9a855` | PR #1295 (squash-merged) | Exact live source-branch head independently read back. PR #1295 was squash-merged, so the merge commit does not preserve the original PR head as an ancestor; this archive ref pins the exact original SHA. | Original branch retained at the same SHA; no deletion or movement |
+
+## Final inventory after PR #1295 archive pin — 2026-12-24
+
+- Live `archive/recycle-bin/` refs: **1733**.
+- Non-recycle-bin branch refs: **1494**.
+- Exact-SHA archive coverage: **1493/1494** non-archive branch heads; the only branch without a separate archive pin is `main`.
+- Register coverage: **1733/1733** live archive ref names; **1732** standard table rows independently match their live archive SHAs, and PR #1293's separately itemized head snapshot independently exact-matches.
+- PR #1295's original branch remains intact at `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`; its exact head is now also preserved at `archive/recycle-bin/2026-12/branch-archive-register-index-all-1091-refs-20261224-head-09c9a855`.
+- The squash merge commit is `fc55faaef97cd0027bb16c7183440711f137b232`; it is distinct from the original PR head.
+- No original source branch was deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
