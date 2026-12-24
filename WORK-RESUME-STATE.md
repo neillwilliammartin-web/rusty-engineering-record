@@ -1,3 +1,12 @@
+## 2026-12-24T04:42:06.497Z — latest archive reconciliation
+
+- Live archive refs: 1717; 15 late-arriving refs indexed; total represented: 1717.
+- Non-archive branches: 1494; exact-SHA archive coverage: 1477; 17 retained for separate review.
+- Remaining unarchived refs are main, open documentation work and sync/verification/workflow controls.
+- Original refs remain intact; no deletion, movement, rewrite, production/runtime or live Moltbook change.
+
+---
+
 ## 2026-12-24T04:41:40.715Z — latest archive reconciliation
 
 - Live archive refs: 1702; newly indexed: 13; total represented: 1702.
