@@ -1,3 +1,17 @@
+# Branch and PR status — recycle-bin cleanup merged (2026-12-24T06:06:03Z)
+
+- **PR #1295 merged:** squash merge commit `fc55faaef97cd0027bb16c7183440711f137b232`; exact reviewed PR head `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`; base was `c9a58f21897c29d5aaea4a85d02935b972994c46`.
+- GitHub merge event: `2026-12-24T06:06:03Z`. Post-merge readback confirms `main` now points to the merge commit and PR #1295 is closed/merged.
+- The PR head branch `archive-register/index-all-1091-refs-20261224` remains present at its exact original head SHA. It was not deleted, moved or rewritten; its head is now contained in `main` history.
+- Live refs at final reconciliation: **3,226** total; **1,732** `archive/recycle-bin/` refs; **1,494** non-archive refs. Register coverage: **1,732/1,732** archive names; **1,731** standard table rows match live archive SHAs, and PR #1293's separately itemized head snapshot independently matches its exact SHA.
+- Exact-SHA archive pins cover **1,492/1,494** non-archive heads. The two without separate archive pins are `main` and the merged PR #1295 branch; the latter's exact head is preserved in `main` history.
+- PR #1293 remains closed unmerged; its original branch remains intact and its exact head remains archived.
+- PR #1295 changed only `RECYCLE-BIN.md`, `BRANCH-AND-PR-STATUS.md` and `WORK-RESUME-STATE.md`; 1,870 additions, zero deletions. Manual document review and exact live-ref reconciliation completed. The source-CI workflow is path-filtered and did not run for these docs-only changes; zero CI runs/statuses were observed, and no CI pass is claimed. No independent GitHub review submission was recorded.
+- Archive-only scope preserved: no original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- `event_at`: `2026-12-24T06:06:03Z`; `recorded_at`: write request timestamp recorded in the GitHub commit metadata for this checkpoint.
+
+---
+
 # Branch and PR status — fresh recycle-bin audit (2026-12-24T06:00:00Z)
 
 - Exact PR branch head before this checkpoint: `29e9d21d8143f0ed85b183f5c72be3c0204e163c` (PR #1295; open, draft, unmerged).
