@@ -1,9 +1,9 @@
-# Final lifecycle review — 225 archive refs reconciled (2026-12-24T03:04:00Z)
+# Final lifecycle review — 227 archive refs reconciled (2026-12-24T03:08:00Z)
 
 - Live Git refs readback returned 225 `archive/recycle-bin/` refs; all 225 are indexed in RECYCLE-BIN.md.
-- Latest additions preserve PR #1240's lifecycle-review head, PR #600's historical merge commit, PR #1245's docs index head and PR #1246's docs index head, each at exact recorded SHA.
+- Latest additions preserve PR #1240's lifecycle-review head, PR #600's historical merge commit, PR #1245's docs index head and later working-branch head, and both archive aliases for PR #1246's docs head. The secondary alias adds no unique history.
 - Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
-- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
+- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts. The held-post-intent pair also has two unexpired artifacts for its shared SHA, expiring 12 January 2027.
 - No connected GitHub delete-ref action is available. No original source ref has been deleted, moved or rewritten; no ref-update workaround will be used.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
