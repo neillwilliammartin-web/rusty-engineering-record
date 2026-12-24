@@ -1,3 +1,13 @@
+## 2026-12-24T02:38:00Z — 98 archive refs indexed
+
+- Five previously unindexed exact-SHA archives are now recorded: #1199, #1200, #1195, #1103 and one no-PR resume checkpoint. All source/archive SHAs match; source refs remain unprotected and unchanged.
+- The four PR-associated branches are documentation/control-ledger work only. Register now contains 98 archive refs: 96 extant source/PR-head matches and two orphaned documentation snapshots.
+- Tag enumeration is unavailable through the connector; no tag-clear claim is made. No original refs deleted, moved or rewritten.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Continue reviewing retained candidate branches individually. Keep #895 and #880 active while they contain unique commits not present in production. Do not delete original refs.
+
+---
+
 ## 2026-12-24T02:28:35Z — 93 archive refs fully reconciled
 
 - Fresh scan: 1,389 branch refs across 14 pages; 93 archive refs, all indexed in RECYCLE-BIN.md. Ninety-one archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
