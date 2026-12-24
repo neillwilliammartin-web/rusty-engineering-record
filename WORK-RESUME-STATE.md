@@ -1,3 +1,13 @@
+## 2026-12-24T02:51:08.871Z — 137 archive refs indexed; writing variants snapshotted
+
+- All 137 archive refs are now indexed: 135 match extant source refs/recorded PR heads and two orphaned documentation snapshots remain recoverable. The five writing/first-pass source branches are protected by exact-SHA archive snapshots; the current #944 branch head has two archive aliases, while the older merged PR head remains separately archived.
+- Corrected the #944 record: its source branch still exists one documentation-only commit beyond merged PR head `e55d47b...`; current head `2c2be2...` is preserved separately. PR #612/#609 are closed unmerged, so retain those original branches. The two writing-cues variants have divergent histories and remain distinct.
+- Candidate audit: 97 refs, 84 with candidate-only ancestry and 13 production ancestors. Seventy unique histories are documented and fourteen remain to be written up. No candidate deletion or deployment approval.
+- No original refs deleted, moved or rewritten. Delete-ref action remains unavailable; tag enumeration and some branch-protection checks are unavailable. No runtime, production, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+- Next: finish reviewing the fourteen remaining candidate histories, then inspect the remaining documented-but-unarchived unique candidates for supersession and recovery value. Do not delete refs until a supported auditable delete action and tag/protection checks exist.
+
+---
+
 ## 2026-12-24T02:48:37.507Z — 97 candidate refs compared; 19 more unique histories documented
 
 - Compared all 97 `candidate/` refs with current production: 84 have candidate-only commits and 13 are production ancestors covered by seven exact-SHA archive snapshots.
