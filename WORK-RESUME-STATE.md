@@ -1,3 +1,15 @@
+## 2026-12-24T03:18:02.398Z — 246 archive refs indexed; final administrative self-reference policy
+
+- Live Git refs readback: 246 archive refs; RECYCLE-BIN.md indexes all 246 exact ref names and SHAs. 244 refs match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source branch.
+- Added merged PR #1268 head `eb38111623827895929844512418f7ed665aa004` at `archive/recycle-bin/2026-12/pr-1268-head-docs-index-244-pr1265-head-20261224-eb38111623`; exact SHA verified against PR metadata.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only commit-graph retirement shortlist. All 91 distinct candidate-head SHAs have exact archive coverage.
+- Held-post-intent pair remains protected: exact shared head `b05a3148315036f19cab61f6e815eabfd2c250dc`, merged PR #242, two non-expired source-CI artifacts expiring 12 January 2027. Preserve refs and artifacts through expiry.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action exists. Do not delete, move or rewrite source refs or emulate deletion via ref updates.
+- Do not create another index PR solely to index its own automatically archived PR head; this is the terminal administrative self-reference. Its exact SHA remains available in the PR metadata and retained branch.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+
+---
+
 ## 2026-12-24T03:42:00Z — 245 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 245 refs, all indexed; 243 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
