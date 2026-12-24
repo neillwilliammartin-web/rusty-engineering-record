@@ -514,6 +514,14 @@ test('inbox page Workflow persists each public event in its own step and commits
   });
   assert.equal(outcome.status, 'completed');
   assert.equal(outcome.processedItems, 2);
+  assert.equal(outcome.pageReadStatus, 'available');
+  assert.equal(outcome.pageItemCount, 2);
+  assert.equal(outcome.pagePostCount, 0);
+  assert.equal(outcome.notificationItemsPersisted, 2);
+  assert.equal(outcome.notificationUnclassifiedItems, 0);
+  assert.deepEqual(outcome.notificationCategoryCounts, { reply: 2 });
+  assert.equal(outcome.pageHasMore, true);
+  assert.equal(outcome.pageFullyProcessed, true);
   assert.equal(outcome.persistedPageCursor, 'page-2');
   assert.deepEqual(calls.reads, [{ cursor: 'page-1', limit: 10 }]);
   assert.deepEqual(calls.persisted, ['event-page-one', 'event-page-two']);
@@ -627,6 +635,10 @@ test('held inbox page keeps the consumed request budget while leaving the durabl
     }
   });
   assert.equal(outcome.status, 'failed');
+  assert.equal(outcome.pageReadStatus, 'failed');
+  assert.equal(outcome.pageItemCount, 0);
+  assert.equal(outcome.pageHasMore, null);
+  assert.equal(outcome.pageFullyProcessed, null);
   assert.equal(outcome.envelope.stepCount, 1);
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-1');
