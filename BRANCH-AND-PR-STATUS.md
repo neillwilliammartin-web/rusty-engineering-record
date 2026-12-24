@@ -1,3 +1,12 @@
+# Branch and PR status — 119 archive refs indexed (2026-12-24T02:54:00Z)
+
+- The final unarchived duplicate-head group has been preserved: two documentation working branches shared SHA `7948c6f7fdbae3959163173b61af944fb7fc2de1`, which is an ancestor of current main. Their exact shared head now has an archive ref; both source branches remain unprotected and untouched.
+- Canonical register now contains 119 archive refs: 117 match extant source/PR-head SHAs; two older documentation snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- Duplicate-head inventory: 22 groups; all 22 now have exact-SHA archive snapshots. The current-main/docs shared-head group was the last unarchived group.
+- No original source ref was deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 118 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Fourteen previously unindexed archive refs are now documented: twelve merged production-release PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) plus two documentation checkpoint heads (one no-PR resume checkpoint and closed-unmerged PR #1214). All fourteen source/archive SHA pairs match.
