@@ -1,3 +1,23 @@
+## 2026-12-24T06:07:54Z — final archive pin after PR #1295 squash merge
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; canonical branch `main`.
+- PR #1295 merged at `2026-12-24T06:06:03Z`, merge commit `fc55faaef97cd0027bb16c7183440711f137b232`. Its original branch head was `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`.
+- Correction to the preceding 06:06 checkpoint: a squash merge does not preserve the PR head commit as an ancestor of main. The original PR branch remains present and unchanged, but the exact head required its own archive ref.
+- Created and read back `archive/recycle-bin/2026-12/branch-archive-register-index-all-1091-refs-20261224-head-09c9a855` at exact SHA `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`.
+- Final live refs: 3,227 total; 1,733 recycle-bin refs; 1,494 non-archive refs. Exact-SHA archive coverage is 1,493/1,494; only `main` has no separate archive pin.
+- `RECYCLE-BIN.md` now lists all 1,733 live archive refs. 1,732 standard table rows exact-match; PR #1293's separately itemized archive entry also exact-matches. Zero missing/extra names and zero table SHA mismatches.
+- PR #1295's original branch remains intact; PR #1293's original branch remains intact. No source refs deleted, moved or rewritten.
+- Documentation-only PR; manual review and exact live-ref checks completed. Source CI path filters excluded these docs-only changes; zero CI runs/statuses, no CI pass claimed; no independent GitHub review submission.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity.
+- Archive pin event timestamp was not exposed by GitHub; verified and entered in `RECYCLE-BIN.md` commit `8e65f1cc006c157fef12c95ad3e74a4392b5d9b8` (`2026-12-24T06:07:54Z`).
+
+### Next
+- The archive-only branch cleanup is complete. No further archive refs are needed unless a new eligible non-archive branch head appears in a future live inventory.
+- Keep all original refs, including the merged PR #1295 branch, intact. Do not delete, move or rewrite them.
+- No further action is required for this cleanup.
+
+---
+
 ## 2026-12-24T06:06:03Z — recycle-bin cleanup merged and verified
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; canonical branch `main`.
