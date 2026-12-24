@@ -1,3 +1,16 @@
+## 2026-12-24T04:24:01.035Z — live archive register caught up
+
+- Live `archive/recycle-bin/` refs: 1107; all 1107 unique names and exact target SHAs are now indexed in RECYCLE-BIN.md.
+- 12 refs created during the previous indexing pass were added in this reconciliation.
+- 380 current fix, 357 docs and 97 candidate source branches at last read; every current fix head has an exact-SHA archive ref.
+- Original branches remain untouched. Archive-only scope remains in force; no deletion.
+- Source-to-archive and PR relationships remain provisional where slash normalisation or missing independent evidence prevents exact attribution.
+
+### Next
+Repeat live-ref reconciliation immediately before PR creation, verify the three documentation files, then open a docs-only PR. Do not delete source refs.
+
+---
+
 ## 2026-12-24T04:23:28.162Z — archive inventory indexed end-to-end
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`; base main SHA: `c9a58f21897c29d5aaea4a85d02935b972994c46`.
