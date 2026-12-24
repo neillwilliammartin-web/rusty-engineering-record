@@ -116,6 +116,38 @@ function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   return active?.runId === heartbeatId && Number.isFinite(expiry) && expiry > Date.parse(now);
 }
 
+function isVisibleQuarantinedPostSubmission(pending) {
+  const marker = pending?.submission;
+  const job = pending?.job;
+  const receipt = marker?.receipt;
+  const submission = receipt?.submissionResult;
+  const outcome = pending?.outcome;
+  const readback = outcome?.publicReadbackEvidence;
+  const submitted = outcome?.submissionEvidence;
+  const remoteId = submission?.remoteId;
+  return marker?.state === 'receipt-saved' &&
+    typeof marker.actionId === 'string' && marker.actionId === job?.id &&
+    job?.kind === 'post' &&
+    receipt?.transportOutcome === 'accepted' &&
+    submission?.accepted === true &&
+    submission?.remoteKind === 'post' &&
+    typeof remoteId === 'string' && remoteId.trim().length > 0 &&
+    submission?.verificationStatus === 'quarantined' &&
+    submission?.verificationReason === 'force-direction-ambiguous' &&
+    submission?.answerSubmissionAttempted === false &&
+    outcome?.publicReadback === 'visible-unverified' &&
+    readback?.available === true && readback?.visible === true &&
+    readback?.remoteId === remoteId &&
+    readback?.verificationStatus === 'pending' &&
+    readback?.readbackSource === 'anonymous-public-individual-post-api' &&
+    submitted?.remoteId === remoteId &&
+    submitted?.verificationStatus === 'quarantined' &&
+    submitted?.verificationReason === 'force-direction-ambiguous' &&
+    outcome?.resolution?.state === 'uncertain' &&
+    outcome?.resolution?.retryable === false &&
+    outcome?.resolution?.reason === 'post-visible-verification-pending';
+}
+
 function hasPersistedRenderedBadgeProof(kind, evidence) {
   if (!evidence || evidence.available !== true || evidence.visible !== true ||
       evidence.verificationStatus !== 'verified' ||
@@ -297,11 +329,21 @@ export async function runPublicActionPreparationStep({
     if (typeof runtime.repository.listPendingPublicActionSubmissions !== 'function') {
       throw new TypeError('public-action Workflow submission recovery selector is unavailable');
     }
-    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(1, now);
+    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(10, now);
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
     }
-    if (pendingSubmissions.length > 0) {
+    const isolatedQuarantinedPostIds = new Set();
+    const canIsolateQuarantinedPosts = current.workProfile === 'a' &&
+      pendingSubmissions.length > 0 && pendingSubmissions.length < 10 &&
+      ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now) &&
+      pendingSubmissions.every(isVisibleQuarantinedPostSubmission);
+    if (canIsolateQuarantinedPosts) {
+      for (const pending of pendingSubmissions) {
+        isolatedQuarantinedPostIds.add(pending.submission.actionId);
+      }
+    }
+    if (pendingSubmissions.length > 0 && !canIsolateQuarantinedPosts) {
       const pending = pendingSubmissions[0];
       const marker = pending?.submission;
       const pendingJob = safeJob(pending?.job);
@@ -447,8 +489,13 @@ export async function runPublicActionPreparationStep({
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
+    const independentCommentKinds = new Set([
+      'ordinary-comment', 'notification-reply', 'thread-participation'
+    ]);
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
-      (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
+      (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)) &&
+      (isolatedQuarantinedPostIds.size === 0 ||
+        (independentCommentKinds.has(job?.kind) && !isolatedQuarantinedPostIds.has(job.id))));
     if (jobs.length === 0) {
       return {
         status: 'no-due-public-action',
@@ -460,6 +507,7 @@ export async function runPublicActionPreparationStep({
         publicReadback: null,
         publicWrites: 0,
         readbackOnlyRecovery: false,
+        quarantinedPostReadbackIsolatedCount: isolatedQuarantinedPostIds.size,
         lastPublicWriteAt: current.lastPublicWriteAt,
         pendingHeartbeatCompletion: null,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
@@ -522,6 +570,7 @@ export async function runPublicActionPreparationStep({
         publicReadback: null,
         publicWrites: 0,
         readbackOnlyRecovery: false,
+        quarantinedPostReadbackIsolatedCount: isolatedQuarantinedPostIds.size,
         lastPublicWriteAt: current.lastPublicWriteAt,
         pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
         preparedPublicAction: Object.freeze({
@@ -562,6 +611,7 @@ export async function runPublicActionPreparationStep({
         ? result.readbackRecoveries : [],
       publicWrites: result.publicWrites ?? 0,
       readbackOnlyRecovery: result.readbackOnlyRecovery === true,
+      quarantinedPostReadbackIsolatedCount: isolatedQuarantinedPostIds.size,
       lastPublicWriteAt: (result.publicWrites ?? 0) > 0
         ? updatedHeartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt
         : current.lastPublicWriteAt,
