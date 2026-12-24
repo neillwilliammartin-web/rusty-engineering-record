@@ -1,3 +1,17 @@
+# Final lifecycle review — 248 archive refs indexed (2026-12-24T03:18:42.035Z)
+
+- Fresh live Git refs readback returned 248 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 248 exact ref names and SHAs.
+- Newly indexed merged PR #1269 head `02cba840e2b763e94177d0996f0db93a5c63f3df` and closed-unmerged PR #1270 head `81814e54bb5669802b9256937c7b58cebfd9dea7`; both archive refs match their exact recorded PR-head SHAs.
+- 246 archive refs match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source ref. Duplicate aliases are counted as refs, not unique commit histories.
+- Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots. All 91 distinct candidate-head SHAs remain recoverable.
+- Held-post-intent pair: two source refs share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expire 12 January 2027; keep refs and artifacts through expiry.
+- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
+- No connected GitHub delete-ref action is available. No original source ref has been deleted, moved or rewritten; no ref-update workaround will be used.
+- Administrative archive-index PR heads are not recursively re-indexed after this final reconciliation; if the platform creates a further archive ref for this PR's own head, its exact SHA remains recoverable from the PR metadata and retained source branch. Do not open another index PR solely to index that self-referential administrative head.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Final lifecycle review — 246 archive refs indexed (2026-12-24T03:18:02.398Z)
 
 - Fresh live Git refs readback returned 246 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 246 exact ref names and SHAs.
