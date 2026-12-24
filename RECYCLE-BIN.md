@@ -1,0 +1,38 @@
+# Rusty repository recycle bin
+
+This is the control index for reversible branch archival in
+`neillwilliammartin-web/rusty-engineering-record`.
+
+## Operating rules
+
+- Archive an obsolete branch by creating a new ref at the **exact original commit SHA**.
+- Verify the archive ref resolves to that exact SHA before recording it as archived.
+- Preserve the original branch until archive verification succeeds and a supported,
+  auditable branch-delete operation is available.
+- Restore by creating a new branch from the recorded SHA; never reconstruct commits.
+- Never archive or remove production/release branches, D1 backups, automation branches,
+  or branches explicitly retained as future work without separate review.
+- Never infer obsolescence from age or a merged PR alone. Compare the exact branch head
+  with the current production release and inspect PR intent and unique commits.
+- This index is a ledger, not a substitute for the archived Git ref.
+
+## Archive entries
+
+| Archived on (UTC) | Original branch | Original commit SHA | Archive branch | Related PR | Reason | Original ref |
+|---|---|---|---|---:|---|---|
+| 2026-12-24 | `release-marker/profile-b-comment-fairness-20261224` | `78fa354fd44be59130d6822ac1c19cfaf0c806b6` | `archive/recycle-bin/2026-12/release-marker-profile-b-comment-fairness-20261224` | [#1147](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1147) | Merged release-marker branch; PR #1147 merged into `rusty-production-release-20261211` at `2fe2bb66833b4812371e5ecae872d2591740660e`. The original commit is retained intact for rollback/audit. | Retained pending verified delete capability |
+
+## Capability status
+
+- Exact-SHA archive branch creation: available and used.
+- Archive ref verification: must be checked before each ledger entry is accepted.
+- Restore by exact-SHA branch creation: available.
+- Original branch deletion: **not currently exposed by the connected GitHub actions**.
+- Therefore, original refs remain in place until a safe supported delete operation is
+  available. Do not simulate deletion by moving a branch to another SHA.
+
+## Required record for every future entry
+
+Record the UTC archive date, exact original branch name, exact original head SHA,
+archive branch name, related PR(s), evidence/reason for obsolescence, verification
+result, and whether the original ref remains or has been removed.
