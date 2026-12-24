@@ -2613,3 +2613,16 @@ The following closed PR source heads and three subsequently advanced source-bran
 - No source branch was deleted, moved, force-updated or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 
 **event_at:** `2026-12-24T09:11:23Z`; **recorded_at:** GitHub commit timestamps for this documentation update.
+
+
+## Additional archive catch-up — PRs #1310 and #1311 — 2026-12-24T09:11:23Z
+
+| Archived UTC date | Original branch ref | Original commit SHA | Archive ref | Related PR | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | `fix/comment-queue-continuation-20261224` | `960d32668e4966fe425b27d30bb51821fe189ed7` | `archive/recycle-bin/2026-12/branch-fix-comment-queue-continuation-20261224` | #1310 | Closed unmerged at 09:08:45Z as superseded by PR #1311; this is the final source-branch head. The earlier PR head `fad357f08f016f0618504278bd63c64d507c8d5d` is its parent and remains reachable from this snapshot. | Source ref retained; no deletion |
+| 2026-12-24 | `fix/comment-queue-continuation-v2-20261224` | `960d32668e4966fe425b27d30bb51821fe189ed7` | `archive/recycle-bin/2026-12/branch-fix-comment-queue-continuation-v2-20261224` | #1311 | Merged at 09:10:14Z; same exact final source head as PR #1310, retained under the second original branch identity. Merge is on the production source line; deployment/release acceptance is a separate gate. | Source ref retained; no deletion |
+
+- Both archive refs were independently read back and matched `960d32668e4966fe425b27d30bb51821fe189ed7` (2/2).
+- No open PRs were returned by the repository open-PR listing at this checkpoint. No source refs were deleted, moved or rewritten.
+- Incremental archive inventory: **1,752** archive refs (+19 from the earlier 1,733 baseline); **1,510** non-recycle source refs (+16 from the earlier 1,494 baseline). Counts are incremental, not a fresh all-pages recount.
+- The merged PR #1311 is not represented as deployed here; production promotion and natural-heartbeat acceptance remain separate.
