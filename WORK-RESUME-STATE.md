@@ -1,3 +1,15 @@
+## 2026-12-24T03:15:48.135Z — 244 archive refs indexed; candidate work preserved
+
+- Archive register: 244 refs, all indexed; 242 exact live-source/recorded-PR-head/merge-commit matches and two historical documentation snapshots without a current source branch.
+- Candidate inventory: 97 branches, 91 distinct heads; all 91 have exact-SHA archive refs. Eighty-four unique-work branches remain preserved; thirteen production ancestors are the only commit-graph retirement shortlist.
+- PR #1264, #1265 and #1266 are merged; their exact PR heads are separately archived and indexed. PR #1259 and #1261–#1263 remain closed unmerged with their exact heads preserved.
+- Held-post-intent pair remains intact: exact shared head `b05a3148315036f19cab61f6e815eabfd2c250dc`, merged PR #242, two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expiring 12 January 2027. Do not delete either source ref before expiry and re-checks.
+- Tags [], releases [], rulesets []; classic branch-protection read denied (403); no delete-ref action exposed. No source ref deleted, moved or rewritten.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+- Next: after 12 January 2027, re-check artifact expiry, branch protection and workflow references; deletion still requires a supported delete-ref action. Preserve #895 and #880.
+
+---
+
 ## 2026-12-24T03:38:00Z — 242 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 242 refs, all indexed; 240 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
