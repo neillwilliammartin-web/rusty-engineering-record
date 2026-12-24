@@ -1,3 +1,14 @@
+## 2026-12-24T02:03:47Z — four candidate-sync snapshots and stale documentation head preserved
+
+- Current main base for clean documentation replacement: 7371c0fd34e2a00745be0eadeee7913617d7e012. Working branch: docs/recycle-bin-temp-sync-snapshots-clean-20261224.
+- Four temp/rusty-candidate-sync source heads now have exact-SHA archive refs; all four comparisons are identical, 0 ahead / 0 behind. Original refs remain unchanged. The candidates diverge from production by 426–433 commits ahead and 3,344 behind and include a GPT-OSS primary-model switch plus altered AI workload/resource limits; historical recovery only.
+- Stale docs PR #1175 was closed unmerged after main advanced. Its exact head 1d4946d3e9a8c23d863d143889e1c4d54d610311 is preserved by archive/recycle-bin/2026-12/docs-recycle-bin-temp-sync-snapshots-stale-base-20261224; archive comparison is identical.
+- Canonical register now contains 40 archive refs: 39 match an extant original branch or PR head, one older docs archive has no current source ref. Fresh branch scan: 1,301 refs across 14 populated pages; 21 historical candidate duplicate-head groups all archived plus the main/docs shared-head group.
+- No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed. No original branch was deleted or rewritten.
+- Next: finish this clean-base documentation PR, then continue evidence-based review of other unique historical branches. Do not delete refs or disturb the ten retained candidate/diagnostic groups without further review.
+
+---
+
 ## 24 December 2026 — final thirty-five-ref ledger checkpoint
 
 PR #1170 merged at `74f1f65d7c3b17154d0cda81213324f5f2ca732a`. The canonical recycle-bin register has one clean table of thirty-five archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned docs archive has no current source branch, but its archive ref and Git commit object agree.
