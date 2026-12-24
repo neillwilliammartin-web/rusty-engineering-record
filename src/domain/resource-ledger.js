@@ -113,6 +113,8 @@ export function settleUsage(ledger, id, actual, { usageSource = null } = {}) {
 export function holdUnknownUsage(ledger, id) {
   const record = ledger.reservations.get(id);
   if (!record) throw new Error('reservation not found');
+  // A later unavailable readback cannot make a previously settled charge uncertain.
+  if (record.status === 'settled') return Object.freeze({ ...record, chain: [...record.chain] });
   if (record.status === 'unknown') return Object.freeze({ ...record, chain: [...record.chain] });
   if (record.status !== 'pending') throw new Error('reservation is not pending');
   const day = ledger.days.get(record.dayUtc);

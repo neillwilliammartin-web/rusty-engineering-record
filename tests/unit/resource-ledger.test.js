@@ -52,6 +52,22 @@ test('unknown usage remains reserved conservatively', () => {
   assert.equal(decision.status, 'exhausted');
 });
 
+test('a later uncertain readback preserves a settled usage reservation', () => {
+  const state = ledger.createResourceLedger(table(), {
+    clock: createFakeClock('2026-12-24T20:15:00.000Z')
+  });
+  const reservation = ledger.reserveUsage(state, 'notificationReplies', 1, 'already-visible-reply');
+  ledger.settleUsage(state, reservation.reservation.id, 1, { usageSource: 'measured' });
+
+  const recovered = ledger.holdUnknownUsage(state, reservation.reservation.id);
+  assert.equal(recovered.status, 'settled');
+  assert.equal(recovered.actual, 1);
+  const snapshot = ledger.getBudgetDecision(state, 'notificationReplies');
+  assert.equal(snapshot.used, 1);
+  assert.equal(snapshot.pending, 0);
+  assert.equal(snapshot.uncertain, 0);
+});
+
 test('uncertain comment usage is not counted as successful until public readback confirms visibility', () => {
   const state = ledger.createResourceLedger(table(), { clock: createFakeClock('2026-12-07T11:00:00.000Z') });
   const reservation = ledger.reserveUsage(state, 'ordinaryComments', 1, 'comment-readback-job');
