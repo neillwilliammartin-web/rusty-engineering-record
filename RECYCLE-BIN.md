@@ -16,6 +16,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `candidate/stale-reservation-scope-20261223` | `23dff9092e272c45b5359fb24f5b95f124dbc263` | `archive/recycle-bin/2026-12/candidate-stale-reservation-scope-20261223` | PR association not confirmed | `test(release): assert monitor cannot hold promotion lock`; source head is an ancestor of the current production release branch (release is 41 commits ahead; zero unique commits on this branch). Exact archive/source comparison is identical. Tag/workflow-reference and branch-protection checks remain unavailable, so the original ref is retained. | Retained; delete action unavailable |
 |---|---|---|---|---|---|---|
 | 2026-12-24 | `release-marker/profile-b-comment-fairness-20261224` | `78fa354fd44be59130d6822ac1c19cfaf0c806b6` | `archive/recycle-bin/2026-12/release-marker-profile-b-comment-fairness-20261224` | [#1147](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1147) | PR #1147 merged into production release; archive ref comparison was identical. | Retained; delete action unavailable |
 | 2026-12-24 | `candidate/rusty-0045-boundary-and-notification-retry-20261224` | `9f13bfd5979afd734134914b5a470d09711550c7` | `archive/recycle-bin/2026-12/candidate-rusty-0045-boundary-and-notification-retry-20261224` | [#1146](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1146) | PR #1146 merged; original head was 0 commits ahead / 11 behind the then-current production release. Archive ref comparison was identical. | Retained; delete action unavailable |
@@ -123,8 +124,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; seventy-two archive refs have been created.
-- **Verify archive refs:** available; seventy archive refs match their original branch or recorded PR-head SHA exactly; two orphaned documentation archives have no current source ref, but each archive ref resolves to its recorded exact commit SHA.
+- **Create exact-SHA archive refs:** available; seventy-three archive refs have been created.
+- **Verify archive refs:** available; seventy-one archive refs match their original branch or recorded PR-head SHA exactly; two orphaned documentation archives have no current source ref, but each archive ref resolves to its recorded exact commit SHA.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -169,3 +170,13 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Required audit record for every future entry
 
 Record the UTC date, original branch name(s), exact original SHA, archive ref, related PRs, unique-commit/reachability evidence, tag and workflow-reference checks, protection status, rollback/future-work assessment, archive comparison result, original-ref status, and any later restore or deletion event.
+
+
+### Recycle-bin continuation — stale reservation scope test snapshot (24 December 2026)
+
+- `candidate/stale-reservation-scope-20261223` was inspected at exact head `23dff9092e272c45b5359fb24f5b95f124dbc263` (`test(release): assert monitor cannot hold promotion lock`).
+- Comparing the candidate as base with `rusty-production-release-20261211` as head showed the production release branch 41 commits ahead and zero commits unique to the candidate; the candidate head is therefore already reachable from the current release branch.
+- Created `archive/recycle-bin/2026-12/candidate-stale-reservation-scope-20261223` at the exact source SHA. Read-back comparison against the original branch returned identical (0 ahead / 0 behind).
+- PR association was not confirmed. Tag/workflow-reference and branch-protection checks were not available in this pass. The original branch remains unchanged and retained; this is not a deletion approval.
+- The remaining recent commenting/notification candidates with divergent unique commits remain preserved pending their own PR, tag, workflow and recovery-value review.
+- No runtime, Worker, production, Cloudflare, D1, secret, Cron, model, quota or public Moltbook changes.
