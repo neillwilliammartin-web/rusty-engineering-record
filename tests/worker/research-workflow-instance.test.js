@@ -1689,7 +1689,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(runtime.repository.reports[0].proof.publicActionEvidence.verificationRequired, true);
 });
 
-test('safe-work-pending public action work does not starve independent research', async () => {
+test('research selection runs before safe-work-pending public action work', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
@@ -1703,13 +1703,13 @@ test('safe-work-pending public action work does not starve independent research'
         'durable research selection must run before public-action selection');
       return {
         status: 'safe-work-pending',
-      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
-        phase: 'research-discovery',
-        workUnit: null,
-        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
-      }),
-      heartbeatState: null,
-      pendingHeartbeatCompletion: null,
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        }),
+        heartbeatState: null,
+        pendingHeartbeatCompletion: null,
         publicWrites: 0
       };
     }
@@ -1720,7 +1720,7 @@ test('safe-work-pending public action work does not starve independent research'
   assert.equal(outcome.envelope.phase, 'complete');
 });
 
-test('a public-action readback lease outage does not starve independent research', async () => {
+test('research selection runs before public-action readback recovery', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
@@ -1734,17 +1734,17 @@ test('a public-action readback lease outage does not starve independent research
         'durable research selection must run before readback recovery and public-action selection');
       return {
         status: 'readback-recovery-pending',
-      actionId: 'held-thread-action',
-      job: { id: 'held-thread-action', kind: 'thread-participation', state: 'deferred' },
-      readbackOnlyRecovery: true,
-      publicReadback: 'unavailable',
-      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
-        phase: 'public-readback',
-        workUnit: { kind: 'public-readback', recordId: 'held-thread-action' },
-        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
-      }),
-      heartbeatState: null,
-      pendingHeartbeatCompletion: null,
+        actionId: 'held-thread-action',
+        job: { id: 'held-thread-action', kind: 'thread-participation', state: 'deferred' },
+        readbackOnlyRecovery: true,
+        publicReadback: 'unavailable',
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'public-readback',
+          workUnit: { kind: 'public-readback', recordId: 'held-thread-action' },
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        }),
+        heartbeatState: null,
+        pendingHeartbeatCompletion: null,
         publicWrites: 0
       };
     },
