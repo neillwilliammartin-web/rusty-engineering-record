@@ -1,3 +1,16 @@
+## 2026-12-24 23:58:56 UTC — guarded release trigger for exact unexpired-lease failure reporting
+
+The current production baseline remains Worker v384, version `e46a6419-1137-4126-807a-ac6fb5783d63`, deployment `c097c4f7-2632-45e8-982c-7dae115f91bd`, at 100% traffic from release commit `b459d36fff09ece0d1b6bdc99673ca8852fcf51b`. Cron remains `15,45 * * * *`.
+
+- **PR #1329** merged at `2026-12-24T23:57:08Z`, merge commit `1b021247d2a2f183e2e532e6e618c37b9a0976ec`. It adds the strict unexpired-lease condition to best-effort redacted Workflow failure reporting and uses the actual active-run start timestamp. The exact PR candidate passed Source CI, first-pass writing regression, fast PR feedback and offline CPU profile.
+- **PR #1330** merged at `2026-12-24T23:57:50Z` as a duplicate consolidation of the same two-file change. Its tree is identical to the PR #1329 merge commit; it adds no further source changes. The current release branch head is `b9834037b46d3009fe9a756f68e1dc89cdf8ed24`.
+- The first controlled release attempt for PR #1329, run [51690046379](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51690046379), safely stopped at the exact-current-release-head gate after the branch advanced to the duplicate merge commit. It failed before candidate upload, staging, or traffic promotion; Cloudflare remained on v384.
+- The PR #1329 source candidate and the duplicate merge have identical source trees. The marker PR will trigger fresh exact-SHA Source CI, first-pass writing regression, fast PR feedback and offline CPU profile on the current release head. The new controlled release must still verify exact-SHA evidence, immutable bundle, production/staging dry-runs, Cloudflare Free and D1 reserves, exact bindings, unchanged Cron, safe natural-heartbeat window and 100% traffic.
+
+This is a release trigger only. It does not change Worker code, D1 data/schema, Workflow state, lease/alarm, public Moltbook activity, secrets, quotas, model, or Cron. Do not deploy until every exact-SHA gate passes and Cloudflare independently confirms the final version at 100%.
+
+---
+
 ## 2026-12-24 23:49:22 UTC — correction and final Workflow reporting release trigger
 
 **Correction to the 23:45:46 marker:** it prematurely attributed Workflow exception/failure-report persistence to PR #1313. The verified source history is:
