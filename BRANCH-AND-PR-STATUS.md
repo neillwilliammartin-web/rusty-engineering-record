@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only scope; 741 live archive refs (2026-12-24T04:06:56.170Z)
+
+- Live archive-ref enumeration: 741. Previous main register: 707 unique archive-ref names. This pass adds 34 previously unindexed refs to the canonical register.
+- SHA verification: 33 archive refs match their current source branch heads exactly. One documentation archive is a historical source head; `docs/finalize-archive-701-reconciliation-20261224` has advanced to `86120c173fc300f4d6caad7a098253770203c1ab`, while the archive preserves `5ec7b41725e4dcb83a55d6777ae12afdd3f31be7`.
+- The 30+ engineering `fix/*` refs in this batch are exact source/archive matches. All original source refs remain intact.
+- Stale PR #1293 is based on an older main and is reported unmergeable; this replacement is based on current main `c9a58f21897c29d5aaea4a85d02935b972994c46`.
+- No source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — latest-main archive reconciliation (2026-12-24T04:04:07.904Z)
 
 - Base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
