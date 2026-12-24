@@ -520,6 +520,8 @@ async function runResearchWorkflowWork({
 
   let publicActionOutcome = null;
   let publicReadbackOutcome = null;
+  let publicActionRecoveryEvidenceCarry = [];
+  let researchDeferredWorkUnit = null;
 
   // Leave enough durable steps for a public submission, its separate GET-only
   // readback, at least one research unit, and heartbeat completion. When the
@@ -589,14 +591,29 @@ async function runResearchWorkflowWork({
     }
   }
 
-  const publicActionStatuses = derivePublicActionWorkflowStatuses(publicActionOutcome, publicReadbackOutcome);
-  const publicActionEvidence = createWorkflowPublicActionEvidence(
-    publicActionOutcome, publicReadbackOutcome, publicActionStatuses
-  );
-  const publicActionRecoveryEvidence = createWorkflowPublicActionRecoveryEvidence(
+  publicActionRecoveryEvidenceCarry = createWorkflowPublicActionRecoveryEvidence(
     publicActionOutcome?.readbackRecoveries
   );
+  let publicActionStatuses = derivePublicActionWorkflowStatuses(publicActionOutcome, publicReadbackOutcome);
+  let publicActionEvidence = createWorkflowPublicActionEvidence(
+    publicActionOutcome, publicReadbackOutcome, publicActionStatuses
+  );
+  let publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
+  const initialPublicActionOutcome = publicActionOutcome;
+  const initialPublicReadbackOutcome = publicReadbackOutcome;
+  const canContinueAfterThreadReadback = payload.workProfile === 'a' &&
+    publicActionWorkflowAvailable &&
+    initialPublicActionOutcome?.job?.kind === 'thread-participation' &&
+    initialPublicActionOutcome.readbackOnlyRecovery === true &&
+    Number(initialPublicActionOutcome.publicWrites ?? 0) === 0 &&
+    initialPublicActionOutcome.pendingHeartbeatCompletion !== null &&
+    initialPublicActionOutcome.pendingHeartbeatCompletion !== undefined &&
+    initialPublicActionOutcome.heartbeatState?.activeRun?.runId === payload.heartbeatId &&
+    typeof initialPublicActionOutcome.heartbeatState.activeRun.startedAt === 'string' &&
+    typeof initialPublicActionOutcome.heartbeatState.activeRun.leaseExpiresAt === 'string';
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
+  const researchStepReserve = canContinueAfterThreadReadback && researchStepsAvailable >= 4 ? 4 : 1;
+  const researchStepBudget = Math.max(0, researchStepsAvailable - researchStepReserve);
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
       status: 'step-ceiling',
@@ -622,7 +639,7 @@ async function runResearchWorkflowWork({
     });
   }
 
-  const outcome = protectedResearchIncomplete
+  let outcome = protectedResearchIncomplete
     ? Object.freeze({
         status: 'incomplete',
         envelope: workflowEnvelope.workUnit === null
@@ -630,14 +647,129 @@ async function runResearchWorkflowWork({
           : workflowEnvelope,
         executedSteps: 0
       })
-    : await runResearchWorkflowLoop({
+    : researchStepBudget > 0
+      ? await runResearchWorkflowLoop({
+          step,
+          envelope: workflowEnvelope,
+          env,
+          now: payload.scheduledAt,
+          runtimeFactory,
+          maxSteps: researchStepBudget
+        })
+      : Object.freeze({
+          status: 'incomplete',
+          envelope: workflowEnvelope,
+          executedSteps: 0
+        });
+
+  workflowEnvelope = outcome.envelope;
+
+  // A GET-only thread recovery can consume the first public-action pass before
+  // the research lane creates fresh discussion jobs. Continue the same exact
+  // heartbeat lease after research so those newly queued comments can use the
+  // normal selector and all existing public-action safeguards in this wake.
+  if (canContinueAfterThreadReadback && workflowEnvelope.stepCount <= 44) {
+    if (workflowEnvelope.workUnit !== null) {
+      const released = releaseResearchWorkUnitForNotifications(
+        workflowEnvelope,
+        'public-action-after-research'
+      );
+      workflowEnvelope = released.envelope;
+      researchDeferredWorkUnit = released.deferredWorkUnit;
+    }
+    workflowEnvelope = createHeartbeatWorkflowEnvelope({
+      ...workflowEnvelope,
+      phase: 'public-write',
+      workUnit: null
+    });
+    const activeRun = initialPublicActionOutcome.heartbeatState.activeRun;
+    let continuationOutcome = await publicActionPreparationStep({
+      step,
+      envelope: workflowEnvelope,
+      env,
+      notificationSyncSummary: createWorkflowNotificationSyncSummary({
+        notificationOutcome,
+        postQueueOutcome,
+        replyOutcome
+      }),
+      leaseContinuation: {
+        runId: payload.heartbeatId,
+        startedAt: activeRun.startedAt,
+        leaseExpiresAt: activeRun.leaseExpiresAt
+      },
+      profileCheckSummary: initialPublicActionOutcome.profileCheckSummary ?? null,
+      runtimeFactory
+    });
+    workflowEnvelope = continuationOutcome.envelope;
+
+    if (workflowEnvelope.phase === 'public-submit') {
+      continuationOutcome = await runPublicActionSubmissionStep({
         step,
         envelope: workflowEnvelope,
         env,
-        now: payload.scheduledAt,
-        runtimeFactory,
-        maxSteps: researchStepsAvailable - 1
+        pendingHeartbeatCompletion: continuationOutcome.pendingHeartbeatCompletion ??
+          initialPublicActionOutcome.pendingHeartbeatCompletion,
+        runtimeFactory
       });
+      workflowEnvelope = continuationOutcome.envelope;
+    }
+
+    let continuationReadbackOutcome = null;
+    if (workflowEnvelope.phase === 'public-readback') {
+      continuationReadbackOutcome = await publicActionReadbackStep({
+        step,
+        envelope: workflowEnvelope,
+        env,
+        heartbeatState: continuationOutcome.heartbeatState ??
+          initialPublicActionOutcome.heartbeatState ?? null,
+        pendingHeartbeatCompletion: continuationOutcome.pendingHeartbeatCompletion ??
+          initialPublicActionOutcome.pendingHeartbeatCompletion ?? null,
+        runtimeFactory
+      });
+      workflowEnvelope = continuationReadbackOutcome.envelope;
+    }
+
+    publicActionRecoveryEvidenceCarry = [
+      ...publicActionRecoveryEvidenceCarry,
+      ...createWorkflowPublicActionRecoveryEvidence(continuationOutcome.readbackRecoveries)
+    ];
+    const continuationFoundWork = continuationOutcome.status !== 'no-due-public-action' &&
+      (continuationOutcome.job !== null && continuationOutcome.job !== undefined ||
+        Number(continuationOutcome.publicWrites ?? 0) > 0 ||
+        continuationOutcome.preparedPublicAction !== null &&
+          continuationOutcome.preparedPublicAction !== undefined ||
+        continuationOutcome.readbackOnlyRecovery === true);
+    if (continuationFoundWork) {
+      publicActionOutcome = {
+        ...continuationOutcome,
+        pendingHeartbeatCompletion: continuationReadbackOutcome?.pendingHeartbeatCompletion ??
+          continuationOutcome.pendingHeartbeatCompletion ??
+          initialPublicActionOutcome.pendingHeartbeatCompletion,
+        heartbeatState: continuationReadbackOutcome?.heartbeatState ??
+          continuationOutcome.heartbeatState ?? initialPublicActionOutcome.heartbeatState
+      };
+      publicReadbackOutcome = continuationReadbackOutcome;
+    } else {
+      publicActionOutcome = {
+        ...initialPublicActionOutcome,
+        pendingHeartbeatCompletion: continuationOutcome.pendingHeartbeatCompletion ??
+          initialPublicActionOutcome.pendingHeartbeatCompletion,
+        heartbeatState: continuationOutcome.heartbeatState ?? initialPublicActionOutcome.heartbeatState
+      };
+      publicReadbackOutcome = initialPublicReadbackOutcome;
+    }
+    if (workflowEnvelope.workUnit === null) {
+      workflowEnvelope = createHeartbeatWorkflowEnvelope({
+        ...workflowEnvelope,
+        phase: 'complete'
+      });
+    }
+    publicActionStatuses = derivePublicActionWorkflowStatuses(publicActionOutcome, publicReadbackOutcome);
+    publicActionEvidence = createWorkflowPublicActionEvidence(
+      publicActionOutcome, publicReadbackOutcome, publicActionStatuses
+    );
+    publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
+  }
 
   const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
     publicActionOutcome?.pendingHeartbeatCompletion ?? null;
@@ -670,12 +802,13 @@ async function runResearchWorkflowWork({
     protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
     protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
     protectedResearchDeferredWorkUnit,
+    researchDeferredWorkUnit,
     homeActivityStatus: 'deferred',
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: outcome.envelope.stepCount - envelope.stepCount,
-    envelope: outcome.envelope
+    executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
+    envelope: workflowEnvelope
   });
 }
 
