@@ -1,3 +1,17 @@
+## 2026-12-24T03:33:53.560Z — archive-only scope confirmed; 97 candidate refs preserved
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/archive-325-candidate-refs-20261224`; base main SHA: `9d2716a09aa8b320be73460bab57e8a48a7d5bcb`.
+- Live archive inventory: 325 refs; register contains all 325 names. 323 exact current-source/recorded-PR-head matches and two older documentation snapshots with no current source branch.
+- Candidate inventory: 97 branches, 91 distinct head SHAs. Every candidate has a canonical named `archive/recycle-bin/2026-12/candidate-...` ref whose SHA exactly matches its current source head. All original refs remain present and unchanged.
+- Owner's scope is archive-only. Do not pursue deletion, branch movement or rewriting. Restore by creating the original branch name at its recorded exact SHA.
+- 84 branches have candidate-only commits and thirteen are production ancestors. This is historical classification only; both groups remain preserved in the recycling bin and on their original refs.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed. No open PRs were found at the previous live check.
+
+### Next action
+Review this documentation-only diff, open one PR to main, verify the merged register against live Git refs, and leave all source refs untouched.
+
+---
+
 ## 2026-12-24T03:32:43.170Z — all 97 candidate branches have canonical recycle-bin refs; index reconciliation in progress
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; documentation branch: `docs/archive-325-candidate-refs-20261224`; base main SHA: `9d2716a09aa8b320be73460bab57e8a48a7d5bcb`.
