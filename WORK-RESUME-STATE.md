@@ -1,3 +1,14 @@
+## 2026-12-24 — 248 archive refs reconciled; PR #1268–#1270 heads indexed
+
+- Archive inventory: 248 refs, all indexed; 246 exact current-source/recorded-PR-head/merge matches and two older documentation snapshots without current source branches.
+- Added exact archive records for merged PR #1268 head `eb38111623827895929844512418f7ed665aa004`, merged PR #1269 head `02cba840e2b763e94177d0996f0db93a5c63f3df`, and closed-unmerged PR #1270 head `81814e54bb5669802b9256937c7b58cebfd9dea7`. Each archive ref matches its recorded PR head exactly.
+- Candidate inventory: 97 branches / 91 distinct heads; 84 unique-work branches retained; thirteen zero-unique production ancestors preserved. No candidate branch deleted.
+- Held-post-intent source pair and two non-expired CI artifacts remain protected through 12 January 2027; re-check expiry and all safeguards before any retirement.
+- Tags/releases/rulesets empty; classic branch-protection read denied (403); no supported delete-ref action exposed. Do not emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:42:00Z — 245 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 245 refs, all indexed; 243 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
