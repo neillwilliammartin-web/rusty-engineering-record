@@ -196,6 +196,9 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 | 2026-12-24 | `docs/index-pr1259-head-234-20261224` (merged PR #1264 head) | `0d67e02d7fbf829f198d925be3385da5c25844e6` | `archive/recycle-bin/2026-12/pr-1264-head-docs-index-pr1259-head-234-20261224-0d67e02d7f` | [#1264](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1264), merged | Exact merged PR head preserved separately from its merge commit; archive ref matches the exact source branch head SHA. | Original working ref retained; no source branch deleted |
 | 2026-12-24 | `docs/index-241-pr-heads-final-20261224` (merged PR #1265 head) | `3dc87a82d989dc100ff5b919ac9bec2dac7441bd` | `archive/recycle-bin/2026-12/pr-1265-head-docs-index-241-pr-heads-final-20261224-3dc87a82d9` | [#1265](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1265), merged | Exact merged PR head preserved separately from its merge commit; archive ref matches the exact source branch head SHA. | Original working ref retained; no source branch deleted |
 
+| 2026-12-24 | `docs/index-242-pr1264-head-20261224` (merged PR #1266 head; original PR-head commit) | `188b623b3391ccef3901411683662005ceeb0289` | `archive/recycle-bin/2026-12/pr-1266-head-docs-index-242-pr1264-head-20261224-188b623b33` | [#1266](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1266), merged | Exact PR-head SHA preserved separately from the merge commit; the same source branch name was later advanced for PR #1267. | Original PR-head ref superseded; exact commit archived |
+| 2026-12-24 | `docs/index-242-pr1264-head-20261224` (closed PR #1267 head) | `38dd2293430da0948ad00cfea4168ec009e89ea3` | `archive/recycle-bin/2026-12/pr-1267-head-docs-index-242-pr1264-head-20261224-38dd229343` | [#1267](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1267), closed unmerged | Exact closed PR-head SHA preserved; the branch remains at this SHA and is distinct from PR #1266's earlier head. | Original documentation ref retained; no deletion |
+| 2026-12-24 | `docs/index-244-pr1265-head-20261224` (merged PR #1268 head) | `eb38111623827895929844512418f7ed665aa004` | `archive/recycle-bin/2026-12/pr-1268-head-docs-index-244-pr1265-head-20261224-eb38111623` | [#1268](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1268), merged | Exact merged PR-head SHA preserved separately from the resulting main merge commit `1c330b61f466a8d9647af68758340becada925f9`; archive ref matches the source branch head. | Original documentation ref retained; no deletion |
 ## Working candidate groups retained (archive snapshots only)
 
 These ten groups remain in their original working branches as potentially useful candidates/diagnostics. Their exact commits also have archive snapshots for rollback and audit; that copy does not classify the working branch as obsolete or authorise its removal. The Gemma/inbox group is excluded here because PR #450 was explicitly superseded by merged PRs #456 and #458. Keep these original branches available until their behaviour and future-work value receive separate review.
@@ -313,8 +316,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; two hundred and thirty-four archive refs have been created.
-- **Verify archive refs:** available; two hundred and thirty-two archive refs have been independently confirmed against their original branch or recorded PR-head/merge-commit SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; two hundred and forty-six archive refs have been created.
+- **Verify archive refs:** available; two hundred and forty-four archive refs have been independently confirmed against their original branch or recorded PR-head/merge-commit SHA; two older documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -392,7 +395,11 @@ All four archive refs were independently read back and matched the source SHA ex
 
 - [#1265](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1265) — reconciled all 241 archive refs; merged.
 
-- [#1266](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1266) — indexed PR #1264 head and reconciled 242 archive refs; merged.
+- [#1266](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1266) — indexed PR #1264 head and reconciled 242 archive refs; merged; exact PR head separately archived.
+
+- [#1267](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1267) — closed unmerged documentation follow-up; exact head archived.
+
+- [#1268](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1268) — reconciled the 244-ref archive index; merged; exact PR head archived.
 
 ## Required audit record for every future entry
 
@@ -702,3 +709,14 @@ The thirteen zero-unique candidate branches remain only a *future* retirement sh
 - Added `archive/recycle-bin/2026-12/docs-index-pr1240-head-working-update-20261224` at SHA `6a67fbdd5cdf3c9dce699206357be71d10617cb4` as an exact source snapshot of `docs/index-pr1240-head-20261224`; that source branch is present and matches the archive SHA.
 - Added `archive/recycle-bin/2026-12/pr-1246-head-docs-index-222-held-intent-artifacts-20261224` at SHA `066e1a9b1b358f38be6fe240dc57052780af9ee0` as a secondary exact-SHA alias for PR #1246's already indexed head.
 - The canonical table now lists all 227 live archive refs; all 227 archive ref SHAs match their recorded SHAs. Three documentation snapshots are now orphaned from current source refs but remain recoverable. No original source branch was deleted, moved or rewritten.
+
+
+## Live inventory and candidate revalidation — 24 December 2026
+
+- Direct archive-ref readback returned 246 refs. The register now indexes all 246 exact archive ref names; 244 refs match exact live source or recorded PR-head/merge SHAs, and two older documentation snapshots have no current source branch.
+- Added and read back exact heads for merged PR #1265 (`3dc87a82d989dc100ff5b919ac9bec2dac7441bd`), merged PR #1266 (`188b623b3391ccef3901411683662005ceeb0289`), closed PR #1267 (`38dd2293430da0948ad00cfea4168ec009e89ea3`) and merged PR #1268 (`eb38111623827895929844512418f7ed665aa004`). All corresponding archive refs resolve to their recorded SHA.
+- Revalidated all thirteen zero-unique candidates against production commit `2fe2bb66833b4812371e5ecae872d2591740660e`: all returned zero candidate-only commits, and all thirteen current source refs match their recorded archive SHA. Production-only counts were 41, 11, 16, 421, 380, 384 and 701 for the seven shared archive snapshots (the 701-commit snapshot covers seven branch-name aliases).
+- The 84 candidate branches with unique candidate-only commits remain preserved. The thirteen zero-unique branches remain a future retirement shortlist only; no deletion is approved.
+- PR #1264, #1265, #1266 and #1268 are merged; PR #1259, #1261, #1262, #1263 and #1267 are closed unmerged. All exact PR heads are archived. No open PR remains at this checkpoint.
+- Tags/releases/rulesets were empty in the latest inventory; classic branch-protection read remains HTTP 403. No supported delete-ref action is exposed. Do not delete, move or rewrite original source refs or emulate deletion through ref updates.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
