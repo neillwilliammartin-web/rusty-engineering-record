@@ -91,13 +91,13 @@ test('deploys the WorkflowEntrypoint class before creating the Cloudflare Workfl
   const confirmCron = stepIndex('Confirm the existing production Cron schedule before staging');
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
-  const waitStage = stepIndex('Wait for a safe gap before activating the legacy-safe staging Worker');
+  const waitStage = stepIndex('Confirm heartbeat is idle before activating the legacy-safe staging Worker');
   const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const verifyStage = stepIndex('Verify the staging Worker is live with legacy Cron fallback and no Workflow binding');
   const register = stepIndex('Create the approved production Workflow resource against the staged class');
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
-  const waitFinal = stepIndex('Wait for a safe gap between natural Cron heartbeats');
+  const waitFinal = stepIndex('Confirm heartbeat is idle before activating the Workflow-enabled candidate');
   const promoteFinal = stepIndex('Promote the exact staged candidate version to 100 percent');
   const verifyBundle = stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact');
   const verifyBindings = stepIndex('Verify the live Worker bindings and production Workflow resource');
@@ -204,11 +204,11 @@ test('preflight refuses to stage over a pre-existing Workflow with active or unk
   assert.doesNotMatch(preflightBlock, /\.result\.instances\.(complete|errored|terminated)/);
 });
 
-test('final Workflow-enabled promotion follows resource readback and a second safe Cron gap', () => {
+test('final Workflow-enabled promotion follows resource readback and a just-in-time heartbeat-idle check', () => {
   const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
-  const waitFinal = stepIndex('Wait for a safe gap between natural Cron heartbeats');
+  const waitFinal = stepIndex('Confirm heartbeat is idle before activating the Workflow-enabled candidate');
   const promoteFinal = stepIndex('Promote the exact staged candidate version to 100 percent');
   const finalBlock = releaseWorkflow.slice(uploadFinal, stepIndex('Verify the deployed Worker bundle hash exactly matches the approved artifact'));
 
@@ -225,6 +225,36 @@ test('final Workflow-enabled promotion follows resource readback and a second sa
   assert.match(promotionStep, /promoted_at=\$\(date -u \+%Y-%m-%dT%H:%M:%S.%3NZ\)/);
   assert.doesNotMatch(finalBlock, /stage_promotion_started_at/);
   assert.doesNotMatch(finalBlock, /wrangler triggers deploy/);
+});
+
+
+test('release uses a short just-in-time heartbeat-idle guard instead of a ten-minute quiet window', () => {
+  for (const name of [
+    'Confirm heartbeat is idle before activating the legacy-safe staging Worker',
+    'Confirm heartbeat is idle before activating the Workflow-enabled candidate'
+  ]) {
+    const start = stepIndex(name);
+    const next = releaseWorkflow.indexOf('      - name:', start + 20);
+    const block = releaseWorkflow.slice(start, next < 0 ? releaseWorkflow.length : next);
+    assert.match(block, /seconds_since_previous < 90 \|\| seconds_until_next < 90/);
+    assert.match(block, /workflows\/rusty-research-workflow/);
+    if (name.includes('legacy-safe staging')) {
+      assert.match(block, /WORKFLOW_PREEXISTING/);
+      assert.match(block, /workflows\.api\.error\.workflow\.not_found/);
+      assert.match(block, /\.result\.instances\.running/);
+    } else {
+      assert.match(block, /\.result\.instances\.running/);
+    }
+    for (const status of ['queued', 'running', 'paused', 'waiting', 'unknown', 'waitingForPause', 'rollingBack']) {
+      assert.ok(block.includes(`.result.instances.${status}`) || (name.includes('legacy-safe staging') && status === 'running'),
+        `guard must reject active ${status} instances when a Workflow resource exists`);
+    }
+    assert.match(block, /at least 90 seconds clear/);
+    assert.match(block, /max_active_wait_seconds=120/);
+    assert.match(block, /sleep 10/);
+    assert.doesNotMatch(block, /quiet_seconds=600|max_wait_seconds=1800|sleep 30|10-minute/);
+  }
+  assert.doesNotMatch(releaseWorkflow, /quiet_seconds=600|max_wait_seconds=1800/);
 });
 
 test('controlled-release failure handling is read-only and never rolls back, terminates or deletes', () => {
@@ -280,7 +310,7 @@ test('post-release heartbeat and CPU evidence do not hold the production promoti
 
   assert.match(promotionJob, /concurrency:\s*\n\s+group: rusty-controlled-production-promotion/);
   assert.match(promotionJob, /cancel-in-progress: false/);
-  assert.match(promotionJob, /Wait for a safe gap between natural Cron heartbeats/);
+  assert.match(promotionJob, /Confirm heartbeat is idle before activating the Workflow-enabled candidate/);
   assert.doesNotMatch(releaseWorkflow, /Wait for a completed natural Workflow heartbeat and enforce post-activation Free CPU/);
   assert.equal(releaseWorkflow.includes('post-release-monitor:'), false,
     'no separate observer job may hold or follow a completed release');

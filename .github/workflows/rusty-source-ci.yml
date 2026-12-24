@@ -327,9 +327,9 @@ jobs:
           workflow_preflight_step = "Record whether the approved Workflow resource already exists before staging"
           create_workflow_step = "Create the approved production Workflow resource against the staged class"
           pre_promotion_workflow_check = "Verify Workflow resource registration while the old Worker remains live"
-          stage_safe_gap_step = "Wait for a safe gap before activating the legacy-safe staging Worker"
+          stage_safe_gap_step = "Confirm heartbeat is idle before activating the legacy-safe staging Worker"
           final_upload_step = "Upload the exact validated candidate as an undeployed Workflow-enabled Worker version"
-          final_safe_gap_step = "Wait for a safe gap between natural Cron heartbeats"
+          final_safe_gap_step = "Confirm heartbeat is idle before activating the Workflow-enabled candidate"
           final_promote_step = "Promote the exact staged candidate version to 100 percent"
           stage_verify_bundle_step = "Verify the staging Worker is live with legacy Cron fallback and no Workflow binding"
           bundle_verify_step = "Verify the deployed Worker bundle hash exactly matches the approved artifact"
@@ -432,9 +432,19 @@ jobs:
 
           for gap_step in [stage_safe_gap_step, final_safe_gap_step]:
               gap_script = release_steps[release_step_names.index(gap_step)].get("run", "")
-              for required_text in ["quiet_seconds=600", "max_wait_seconds=1800", "seconds_since_previous", "seconds_until_next"]:
+              for required_text in [
+                  "seconds_since_previous < 90",
+                  "seconds_until_next < 90",
+                  "workflows/rusty-research-workflow",
+                  "seconds_since_previous",
+                  "seconds_until_next",
+                  "max_active_wait_seconds=120",
+                  "sleep 10"
+              ]:
                   if required_text not in gap_script:
-                      raise SystemExit(f"{gap_step} is missing required natural Cron safety check: {required_text}")
+                      raise SystemExit(f"{gap_step} is missing required heartbeat-idle safety check: {required_text}")
+              if "quiet_seconds=600" in gap_script or "max_wait_seconds=1800" in gap_script:
+                  raise SystemExit(f"{gap_step} must not restore the ten-minute quiet-window wait.")
 
           stage_promote_script = release_steps[positions[stage_promote_step]].get("run", "")
           final_promote_script = release_steps[positions[final_promote_step]].get("run", "")
