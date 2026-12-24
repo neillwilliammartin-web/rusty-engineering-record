@@ -2460,3 +2460,13 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 ## Recycle-bin archive checkpoint — 2026-12-24
 
 Fresh live GitHub readback: **1732** recycle-bin archive refs; **1494** non-recycle-bin branch refs; **1492** have exact-SHA archives. The **2** refs intentionally retained without snapshots are `archive-register/index-all-1091-refs-20261224` and `main`. The register now represents **1732/1732** archive refs. Original refs remain untouched. No branch deletion, ref movement, force update, production deployment, Worker, D1, Cloudflare, secret, Cron or live Moltbook action was performed.
+
+
+## Archive documentation consolidation — 2026-12-24
+
+- PR #1293's unique source-to-archive attribution has been carried into the current archive-register PR #1295: 172 individual branch mappings plus one shared-head row covering three branches. Fifteen other rows were already represented and were not duplicated.
+- The 172 individual source heads and all three refs in the shared-head row were read back at the exact recorded SHA. Their archive refs also resolve to those exact SHAs.
+- PR #1293 head `57e5bca9167450ade12ab22e5abd7a085c5a0313` is preserved at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`; its original branch remains intact.
+- PR #1295 remains the single consolidated documentation candidate, open and draft. Its latest head has no check runs or commit statuses; this is not a CI pass and it has not been merged.
+- Live inventory at this readback: 1,732 archive refs; 1,494 non-archive refs; 1,492 exact-SHA covered. The two refs without snapshots remain `main` and the active PR #1295 branch. All 1,732 live archive refs are represented in the register.
+- Archive-only scope remains in force: no original source ref deletion, movement or rewrite; no production/runtime or live Moltbook actions.
