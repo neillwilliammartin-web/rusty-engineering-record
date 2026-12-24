@@ -334,7 +334,7 @@ test('rendered profile badge gets the fifth profile read before supplementary ag
   assert.equal(result.publicFeed.renderedProfileReadback.attempted, true);
   assert.equal(result.publicFeed.renderedProfileReadback.status, 'parsed');
   assert.equal(result.publicFeed.renderedProfileReadback.postsParsed, 1);
-  assert.equal(result.publicFeed.agentStatusReadbackStatus, 'skipped-rendered-profile-priority');
+  assert.equal(result.agentStatusReadbackStatus, 'skipped-rendered-profile-priority');
   assert.equal(result.publicFeed.posts[0].verificationPassed, true);
   assert.equal(result.publicFeed.posts[0].verificationStatus, 'verified');
 });
@@ -381,7 +381,7 @@ test('agent status uses the remaining fifth read when no rendered post badge nee
   assert.equal(statusCalls, 1, 'the remaining read is retained for account status');
   assert.equal(coreUsed + publicUsed, 5, 'the five-read ceiling remains in force');
   assert.equal(result.agentStatus.status, 'claimed');
-  assert.equal(result.publicFeed.agentStatusReadbackStatus, 'read');
+  assert.equal(result.agentStatusReadbackStatus, 'read');
 });
 
 test('resumes a persisted one-time challenge without repeating the public creation request', async () => {
