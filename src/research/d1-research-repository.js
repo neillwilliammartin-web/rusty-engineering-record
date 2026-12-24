@@ -337,9 +337,14 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         createdAt: row.created_at
       };
     },
-    async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
+    async getNextDiscussionCandidateWorkUnit({
+      now, completedWorkUnitKeys = [], recentCommunityHistory = [], maxAgeHours = 72
+    } = {}) {
       const nowMs = Date.parse(now ?? '');
       if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
+      if (!Number.isFinite(maxAgeHours) || maxAgeHours <= 0 || maxAgeHours > 720) {
+        throw new TypeError('candidate maximum age must be between 0 and 720 hours');
+      }
       if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS ||
           !Array.isArray(recentCommunityHistory) || recentCommunityHistory.length > 10 ||
           recentCommunityHistory.some(value => typeof value !== 'string' || value.length > 80)) {
@@ -352,6 +357,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            json_extract(payload_json, '$.score') AS score,
            json_extract(payload_json, '$.submolt') AS submolt,
            json_extract(payload_json, '$.firstDiscoveredAt') AS first_discovered_at,
+           json_extract(payload_json, '$.sourceCreatedAt') AS source_created_at,
            json_extract(payload_json, '$.status') AS status,
            json_extract(payload_json, '$.lastDraftReason') AS last_draft_reason,
            json_extract(payload_json, '$.draftQaAttemptCount') AS draft_qa_attempt_count,
@@ -405,6 +411,16 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
              ),
              0
            )
+           AND COALESCE(
+             julianday(json_extract(payload_json, '$.sourceCreatedAt')),
+             julianday(json_extract(payload_json, '$.firstDiscoveredAt')),
+             julianday(created_at)
+           ) >= julianday(?) - (? / 24.0)
+           AND COALESCE(
+             julianday(json_extract(payload_json, '$.sourceCreatedAt')),
+             julianday(json_extract(payload_json, '$.firstDiscoveredAt')),
+             julianday(created_at)
+           ) <= julianday(?)
            AND (
              json_extract(payload_json, '$.nextAttemptAt') IS NULL
              OR julianday(json_extract(payload_json, '$.nextAttemptAt')) IS NULL
@@ -431,7 +447,8 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            id COLLATE BINARY ASC
          LIMIT ?`,
         'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
-        nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
+        nowIso, nowIso, nowIso, nowIso, maxAgeHours, nowIso,
+        completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
       );
       if (!candidateRows.length) return null;
       const lastSeen = new Map();
@@ -460,8 +477,8 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
       return {
         id: row.id, kind: 'discussion-candidate', score: row.score,
         ...(typeof row.submolt === 'string' && row.submolt.trim() ? { submolt: row.submolt } : {}),
-        firstDiscoveredAt: row.first_discovered_at, createdAt: row.created_at,
-        status: row.status, lastDraftReason: row.last_draft_reason,
+        firstDiscoveredAt: row.first_discovered_at, sourceCreatedAt: row.source_created_at,
+        createdAt: row.created_at, status: row.status, lastDraftReason: row.last_draft_reason,
         draftQaAttemptCount: row.draft_qa_attempt_count,
         draftAttemptCount: row.draft_attempt_count,
         draftPromptVersion: row.draft_prompt_version,
