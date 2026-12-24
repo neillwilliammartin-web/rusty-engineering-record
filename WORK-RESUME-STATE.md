@@ -1346,6 +1346,6 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Fresh paginated GitHub scan: 1,299 branch refs and 21 duplicate-head groups. All 21 duplicate-head groups are already covered by the canonical recycle-bin register; no redundant archive refs were created for them.
 - Four distinct temporary candidate-sync branch heads dated 15 December were archived at their exact original SHAs. Each archive ref was independently read back and matched exactly. Their source commits have substantial divergent history relative to current main (1,611–1,618 ahead / 1,234 behind), no exact PR association was returned, no current workflow references were found, no matching tags were found, and the source branches are unprotected.
 - Because their history is substantial and not proven superseded, the four source refs remain available and are classified as preserved historical candidates, not disposable branches. No branch refs were deleted or rewritten.
-- Canonical archive total: 39 refs; 38 verified against source/recorded PR-head SHAs, plus one orphaned documentation archive whose Git object remains intact.
+- Canonical archive total: 40 refs; 39 verified against source/recorded PR-head SHAs, plus one orphaned documentation archive whose Git object remains intact.
 - Next cleanup action: inspect remaining non-duplicate branch families for supersession and unique work. Do not infer obsolescence from age, temporary naming, duplicate-head status or PR closure alone.
 - Recorded at 2026-12-24T02:02:38Z.
