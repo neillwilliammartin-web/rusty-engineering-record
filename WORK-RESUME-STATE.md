@@ -1,3 +1,13 @@
+## 2026-12-24T02:56:00Z — 119 archive refs; all duplicate heads preserved
+
+- Full scan: 1,438 branch refs across 15 pages; 119 archive refs, all indexed. One hundred and seventeen match extant source branches; two older docs snapshots have no source branch but retain exact commit objects.
+- All 22 duplicate-head groups now have exact-SHA archive snapshots. The final shared docs head is preserved; both original documentation branches remain untouched.
+- Twelve merged production-release PR heads are archived and indexed; merge commits are ancestors of current production.
+- No original refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Continue reviewing remaining unique candidate branches individually; keep #895 and #880 active while they contain unique commits not present in production.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
