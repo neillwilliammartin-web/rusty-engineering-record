@@ -1,3 +1,14 @@
+# Branch and PR status — archive-only cleanup; 325 refs indexed (2026-12-24T03:33:53.560Z)
+
+- Owner direction reconfirmed: recycling-bin work means creating and verifying reversible archive refs only. Deletion is not a pending goal and no source branch should be removed, moved or rewritten.
+- Live Git ref readback: 325 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 325. 323 match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source ref but remain recoverable.
+- Candidate inventory: 97 current candidate branches, 91 distinct head SHAs. All 97 have canonical named per-branch archive refs resolving to their exact current source SHA. All 97 original candidate refs remain present and unchanged.
+- Candidate grouping is descriptive only: 84 branches contain candidate-only commits; thirteen are production ancestors. Both groups remain preserved. No branch is being queued for deletion.
+- No open PRs were found at the previous live check. This documentation branch is based on main `9d2716a09aa8b320be73460bab57e8a48a7d5bcb`. No runtime/production, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Branch protection remains unverified where the GitHub API returned HTTP 403. This is immaterial to the current archive-only scope because no source-ref deletion is planned.
+
+---
+
 # Branch and PR status — 325 archive refs; all candidate branches have named recycle-bin refs (2026-12-24T03:32:43.170Z)
 
 - Timestamp correction: the previous top entry labelled `2026-12-24T03:54:00Z` was future-dated relative to the GitHub main commit that contained it (`9d2716a09aa8b320be73460bab57e8a48a7d5bcb`, committed `03:25:30Z`) and the observed UTC clock `2026-12-24T03:32:43.170Z`. This new entry supersedes that invalid timestamp; historical text is retained below.
