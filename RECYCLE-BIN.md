@@ -194,6 +194,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 | 2026-12-24 | `docs/reconcile-233-archive-refs-20261224` (PR #1263 head) | `059303b666a22fa00f17d263203d9f6e9f6b75bf` | `archive/recycle-bin/2026-12/pr-1263-head-docs-reconcile-233-archive-refs-20261224` | PR #1263, closed unmerged | Exact archive SHA matches the recorded source/PR-head commit. Preserved separately for audit and recovery. | Original working ref retained; no source branch deleted |
 | 2026-12-24 | `docs/reconcile-233-archive-refs-20261224` (secondary archive alias for PR #1263 head) | `059303b666a22fa00f17d263203d9f6e9f6b75bf` | `archive/recycle-bin/2026-12/pr-1263-head-docs-reconcile-233-archive-refs-20261224-059303b666` | PR #1263, closed unmerged | Exact archive SHA matches the recorded source/PR-head commit. This alias points to the same SHA as the other archive ref; no unique history implied. | Original working ref retained; no source branch deleted |
 | 2026-12-24 | `docs/index-pr1259-head-234-20261224` (merged PR #1264 head) | `0d67e02d7fbf829f198d925be3385da5c25844e6` | `archive/recycle-bin/2026-12/pr-1264-head-docs-index-pr1259-head-234-20261224-0d67e02d7f` | [#1264](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1264), merged | Exact merged PR head preserved separately from its merge commit; archive ref matches the exact source branch head SHA. | Original working ref retained; no source branch deleted |
+| 2026-12-24 | `docs/index-241-pr-heads-final-20261224` (merged PR #1265 head) | `3dc87a82d989dc100ff5b919ac9bec2dac7441bd` | `archive/recycle-bin/2026-12/pr-1265-head-docs-index-241-pr-heads-final-20261224-3dc87a82d9` | [#1265](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1265), merged | Exact merged PR head preserved separately from its merge commit; archive ref matches the exact source branch head SHA. | Original working ref retained; no source branch deleted |
 
 ## Working candidate groups retained (archive snapshots only)
 
@@ -390,6 +391,8 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1264](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1264) — indexed the exact PR #1259 head; merged; exact PR head archived separately.
 
 - [#1265](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1265) — reconciled all 241 archive refs; merged.
+
+- [#1266](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1266) — indexed PR #1264 head and reconciled 242 archive refs; merged.
 
 ## Required audit record for every future entry
 
