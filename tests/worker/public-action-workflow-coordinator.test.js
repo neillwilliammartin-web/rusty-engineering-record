@@ -132,10 +132,9 @@ test('Profile B without pending submissions remains read-only when no community 
     runtimeFactory: () => runtime
   });
 
-  assert.equal(result.status, 'non-profile-a-read-only');
+  assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
-  assert.deepEqual(calls, [['pending-submissions', 50]],
-    'Profile B must not query the ordinary due-job queue');
+  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
   assert.deepEqual(leaseCalls, [], 'a read-only Profile B wake must not acquire a heartbeat lease');
   assert.equal(step.calls.length, 1);
 });
@@ -491,12 +490,11 @@ test('Profile B does not run a fresh follow job even if a runner would report a 
     }
   });
 
-  assert.equal(result.status, 'non-profile-a-read-only');
+  assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, false);
   assert.equal(heartbeatRunnerCalls, 0);
-  assert.deepEqual(calls, [['pending-submissions', 50]],
-    'Profile B must not query the ordinary due-job queue');
+  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
 });
 
 test('preparation step routes an unfinished marker to readback without selecting or submitting another action', async () => {
@@ -647,6 +645,286 @@ test('a quarantined post with matching visible readback is isolated while only i
     ['due-jobs', now, 500],
     ['save-preparation', independentReply.id, now, reservationId]
   ]);
+});
+
+test('public-action continuation fails closed when the saved lease tuple no longer matches', async () => {
+  const step = durableStep();
+  let repositoryReads = 0;
+  let heartbeatCalls = 0;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() {
+        repositoryReads += 1;
+        throw new Error('an invalid lease continuation must stop before queue selection');
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    leaseContinuation: {
+      runId: heartbeatId,
+      startedAt: '2026-12-22T00:29:00.000Z',
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    },
+    heartbeatRunner: async () => {
+      heartbeatCalls += 1;
+      throw new Error('invalid lease continuation must not run heartbeat actions');
+    }
+  });
+
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'heartbeat-lease-continuation-invalid');
+  assert.equal(repositoryReads, 0);
+  assert.equal(heartbeatCalls, 0);
+});
+
+test('public-action continuation reuses only the exact active heartbeat lease and profile check', async () => {
+  const step = durableStep();
+  const calls = [];
+  const independentComment = {
+    id: 'ordinary-comment:after-readback',
+    idempotencyKey: 'moltbook:ordinary-comment:after-readback',
+    priority: 2,
+    kind: 'ordinary-comment',
+    sourceId: 'thread-after-readback',
+    state: 'queued',
+    attempt: 0,
+    payload: { threadId: 'thread-after-readback', text: 'A fresh independent comment.' },
+    scheduledAt,
+    createdAt: scheduledAt
+  };
+  const leaseContinuation = {
+    runId: heartbeatId,
+    startedAt: scheduledAt,
+    leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+  };
+  const profileCheckSummary = {
+    available: true,
+    checkedAt: scheduledAt,
+    wakeSlot: scheduledAt
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() {
+        calls.push('pending-submissions');
+        return [];
+      },
+      async listDueJobs() {
+        calls.push('due-jobs');
+        return [independentComment];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id]);
+          return {
+            status: 'prepared',
+            submission: { actionId: id, jobId: id, usageReservationId }
+          };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    leaseContinuation,
+    profileCheckSummary,
+    heartbeatRunner: async input => {
+      assert.deepEqual(input.leaseContinuation, leaseContinuation);
+      assert.deepEqual(input.profileCheckSummary, profileCheckSummary);
+      assert.equal(input.isContinuation, true);
+      assert.equal(input.deferResearchToCoordinator, true);
+      return {
+        status: 'prepared',
+        job: independentComment,
+        preparedPublicAction: {
+          actionId: independentComment.id,
+          kind: independentComment.kind,
+          reservationId: null,
+          utcDate: '2026-12-22'
+        },
+        publicWrites: 0,
+        profileCheck: profileCheckSummary
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentComment.id);
+  assert.deepEqual(result.profileCheckSummary, profileCheckSummary);
+  assert.deepEqual(calls, [
+    'pending-submissions',
+    'due-jobs',
+    ['save-preparation', independentComment.id]
+  ]);
+});
+
+test('a visible-unverified accepted thread comment is isolated while independent comments and replies proceed', async () => {
+  const step = durableStep();
+  const calls = [];
+  const remoteId = 'moltbook-visible-comment';
+  const pendingActionId = 'thread-participation:visible-unverified';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: 'thread-participation:visible-unverified',
+    priority: 2, kind: 'thread-participation', sourceId: 'thread-visible-unverified',
+    state: 'held', reason: 'comment-visible-verification-pending', attempt: 1,
+    payload: { threadId: 'thread-visible-unverified', commentText: 'Already accepted publicly.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const pendingIntent = {
+    id: pendingActionId, idempotencyKey: pendingJob.idempotencyKey,
+    state: 'intent-saved', kind: 'thread-participation', sourceId: pendingJob.sourceId,
+    payload: pendingJob.payload
+  };
+  const pendingSubmission = {
+    actionId: pendingActionId, jobId: pendingActionId,
+    idempotencyKey: pendingJob.idempotencyKey, state: 'receipt-saved',
+    receipt: { transportOutcome: 'accepted' }
+  };
+  const pendingOutcome = {
+    actionId: pendingActionId, idempotencyKey: pendingJob.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, authoritative: true, found: true, visible: true, verified: false,
+      remoteId, commentId: remoteId, threadListed: true, profileListed: false,
+      parentRelationConfirmed: false, verificationStatus: 'pending',
+      renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html', commentId: null, found: false, verified: false,
+        evidence: 'rendered-green-verified-badge-not-confirmed'
+      }
+    },
+    submissionEvidence: {
+      accepted: true, verificationRequired: true, verificationStatus: 'quarantined',
+      verificationReason: 'force-direction-ambiguous', verificationAttemptCount: 0,
+      submittedAt: scheduledAt, remoteId
+    },
+    resolution: {
+      state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending'
+    },
+    recordedAt: now
+  };
+  const independentReply = {
+    id: 'notification-reply:independent-comment',
+    idempotencyKey: 'moltbook:notification-reply:independent-comment',
+    priority: 3, kind: 'notification-reply', sourceId: 'post-independent-comment',
+    state: 'queued', attempt: 0,
+    payload: { notificationId: 'notification-independent', postId: 'post-independent', parentCommentId: 'parent-independent', text: 'A separate public reply.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const independentComment = {
+    ...independentReply, id: 'ordinary-comment:independent-comment',
+    idempotencyKey: 'moltbook:ordinary-comment:independent-comment',
+    kind: 'ordinary-comment'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: pendingSubmission, job: pendingJob, intent: pendingIntent, outcome: pendingOutcome }];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pendingJob, independentReply, independentComment];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const reservationId = 'usage-reservation:independent-comment';
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.deepEqual(input.jobs.map(item => item.id), [independentReply.id, independentComment.id],
+        'the uncertain prior comment must be excluded while unrelated comments and replies proceed');
+      return {
+        status: 'prepared', job: independentReply,
+        preparedPublicAction: {
+          actionId: independentReply.id, kind: independentReply.kind,
+          reservationId, utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentReply.id);
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['save-preparation', independentReply.id, now, reservationId]
+  ]);
+});
+
+test('a visible-unverified comment with retryable resolution remains readback-only', async () => {
+  const step = durableStep();
+  const pendingActionId = 'thread-participation:retryable-visible';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: pendingActionId,
+    kind: 'thread-participation', state: 'held'
+  };
+  const pendingIntent = {
+    id: pendingActionId, idempotencyKey: pendingJob.idempotencyKey, kind: 'thread-participation'
+  };
+  const pendingSubmission = {
+    actionId: pendingActionId, jobId: pendingActionId,
+    idempotencyKey: pendingJob.idempotencyKey, state: 'receipt-saved',
+    receipt: { transportOutcome: 'accepted' }
+  };
+  const pendingOutcome = {
+    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, authoritative: true, found: true, visible: true, verified: false,
+      remoteId: 'remote-comment', commentId: 'remote-comment', threadListed: true
+    },
+    submissionEvidence: {
+      accepted: true, verificationRequired: true, verificationStatus: 'quarantined',
+      verificationReason: 'force-direction-ambiguous', verificationAttemptCount: 0,
+      remoteId: 'remote-comment'
+    },
+    resolution: { state: 'uncertain', retryable: true, reason: 'comment-visible-verification-pending' },
+    recordedAt: now
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() {
+        return [{ submission: pendingSubmission, job: pendingJob, intent: pendingIntent, outcome: pendingOutcome }];
+      },
+      async listDueJobs() { throw new Error('retryable uncertain markers must remain readback-only'); }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime
+  });
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.actionId, pendingActionId);
+  assert.equal(result.readbackOnlyRecovery, true);
 });
 
 test('a non-matching quarantined-post receipt keeps all due public work in readback-only recovery', async () => {
@@ -2175,10 +2453,9 @@ test('Profile B never selects fresh due thread-participation work when no readba
     }
   });
 
-  assert.equal(result.status, 'non-profile-a-read-only');
+  assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, false);
   assert.equal(heartbeatRunnerCalls, 0);
-  assert.deepEqual(calls, [['pending', 50]],
-    'Profile B must stop before querying or entering the ordinary due-job selector');
+  assert.deepEqual(calls, [['pending', 50], ['due-jobs', now, 500]]);
 });
