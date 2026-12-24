@@ -1,3 +1,11 @@
+# Branch and PR status — 24 December 2026, post-merge-base reconciliation (2026-12-24T02:02:56Z)
+
+- Fresh scan remains at 1,299 refs across 13 populated pages, including 39 recycle-bin archive refs. There are 21 candidate duplicate-head groups, all archived, plus one existing docs branch (docs/recycle-bin-33-ref-reconciliation-20261224) sharing the current main SHA. The new candidate-sync documentation branch is a separate unique head.
+- PR #1175 is documentation-only and open; its three-file diff updates the recycle-bin register, this branch-status snapshot and the resume checkpoint. GitHub currently reports the PR mergeable. Its base advanced after branch creation; no production source branch is involved.
+- The four new candidate-sync archive refs remain exact matches to their originals. No original branch ref was deleted or rewritten; no runtime or public activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,299-ref scan (2026-12-24T02:02:07Z)
 
 - Fresh paginated scan: 1,299 branch refs across 13 populated pages. The 21 existing candidate duplicate-head groups all have exact-SHA archive snapshots; one additional same-head group is the documentation branch and main sharing the same starting commit.
