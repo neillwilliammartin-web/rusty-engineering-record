@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only scope; 880 live archive refs (2026-12-24T04:13:19.091Z)
+
+- Live archive enumeration: 880 refs. Previous register snapshot: 877 unique names. This pass adds three remaining `fix/*` refs.
+- All three new entries match their current source branch heads at exact SHA.
+- No original source refs deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 remains the sole active documentation-only reconciliation PR, based on current main. GitHub reports it mergeable; checks must complete before merge.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 860 live archive refs (2026-12-24T04:12:13.038Z)
 
 - Live archive enumeration: 860 refs. Previous register snapshot: 857 unique names. This pass adds three remaining `fix/*` archive refs.
