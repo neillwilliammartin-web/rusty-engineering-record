@@ -98,3 +98,16 @@ This marker is a release trigger only. The controlled workflow must validate the
 
 No D1 migration/write, synthetic heartbeat, Workflow replay/termination/deletion, challenge replay, public test action, secret/model/binding change, paid service or quota change is authorised by this marker. Automatic rollback remains disabled; emergency rollback is a separate owner-dispatched workflow.
 
+
+
+## 24 December 2026 23:40 UTC — consolidated Workflow recovery and heartbeat reporting release trigger
+
+Request the guarded production release of the already owner-merged consolidated fixes on the exact release branch:
+- PR #1313, merge commit `cd7871e9044451b248b0ddd16303c099409e60db`: make usage-reservation uncertainty recovery idempotent when the reservation is already settled, and persist accurate Workflow heartbeat metrics (actual Workflow steps, notification intake/drafting/job persistence, research work-unit outcomes and known durable job IDs) in the existing D1 report rather than reporting legacy zeroes.
+- PR #1314, merge commit `2feaf825f34704d874b7619aa6dd17143218259d`: reconcile the exact historical 22:45 UTC Profile B Workflow failure in the account-wide Cloudflare Free reserve verifier. It matches the exact instance, schedule, trigger, Worker version, error, step count and start/end timestamps. The verifier remains strict for any additional, mismatched or post-activation error.
+
+The 22:45 failure was caused by recovery marking an already-settled notification-reply usage reservation uncertain; the D1 repository raised `reservation is not pending`. The reservation was not downgraded and no duplicate public write was attempted. The release gate previously stopped on this exact historical Workflow instance being absent from its allowlist; PR #1314 records only that verified incident. No generic error allowance is added.
+
+This marker is a release trigger only. The controlled workflow must validate this exact owner-merged marker commit, exact-SHA Source CI and first-pass writing regression, offline CPU profile, immutable bundle/proof and reproducible dry-runs, account-wide Cloudflare Free and D1 reserves, exact Workflow binding/resource, 100% traffic, unchanged `15,45 * * * *` Cron, and all current-head/idle/activation guards. The release must use the already-approved production artifact and must not apply a D1 migration or write production D1. If any gate fails, leave production unchanged and repair forward.
+
+No manual heartbeat, Worker restart, lease mutation, synthetic heartbeat, challenge replay, public test action, secret/model/binding change, paid service, quota change, Workflow termination/deletion or automatic rollback is authorised by this marker. After deployment, only natural :15/:45 heartbeats may provide operational acceptance and per-step CPU evidence. The currently live Worker remains v380 until the guarded workflow confirms a new version at 100% traffic.
