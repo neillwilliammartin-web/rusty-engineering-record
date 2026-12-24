@@ -1,3 +1,13 @@
+## 2026-12-24T02:57:31.067Z — 138 archives; 84 unique candidate histories reviewed
+
+- Archive inventory remains 138 refs, all indexed; 136 exact source/PR-head matches and two older orphaned documentation snapshots.
+- All 97 candidate branches have been compared with rusty-production-release-20261211: 84 have candidate-only commit ancestry and 13 are production ancestors covered by seven exact-SHA archive snapshots. The final eight unique-work branches now have written PR/merge/reachability reviews.
+- Seven exact merged PR heads (#957, #709, #1069, #608, #607, #954 and #187) are archived and merge commits are ancestors of production. Candidate/rusty-final has four commits beyond merged PR #962 and remains preserved. Three additional archive-backed candidates (rusty-followup, rusty-combined-r2, rusty-consolidated-20261223) have zero candidate-only commits and are already production ancestors.
+- No exact branch-name code references or tags/rulesets were found for the eight reviewed unique-work branches. Branch-protection reads returned 403; no delete-ref action is available. These ten branches are not deleted; seven merged heads and three ancestors are retirement candidates pending protection and deletion support.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+- Next: continue the non-candidate branch-family and duplicate-head review. Do not delete or move refs without exact archive verification, tag/workflow/protection clearance and a supported delete-ref action.
+
+---
 ## 2026-12-24T02:54:44.008Z — 140 archive refs indexed; all 97 candidate branches classified
 
 - Archive register: 140 refs, all indexed; 138 exact source/recorded-head matches and two orphaned documentation snapshots.
