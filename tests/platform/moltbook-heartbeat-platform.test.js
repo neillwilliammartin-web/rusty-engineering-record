@@ -276,6 +276,114 @@ test('profile check confirms the exact configured Rusty profile and rejects anot
   assert.equal((await missingId.checkPublicProfile()).reason, 'own-profile-response-had-no-agent-id');
 });
 
+test('rendered profile badge gets the fifth profile read before supplementary agent status', async () => {
+  let coreUsed = 0;
+  let publicUsed = 0;
+  let pageCalls = 0;
+  let statusCalls = 0;
+  const coreClient = readClient({
+    getBudgetSnapshot() { return { name: 'core', limit: 5, used: coreUsed, remaining: 5 - coreUsed }; },
+    async getOwnProfile() {
+      coreUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } };
+    },
+    async getAgentStatus() {
+      statusCalls += 1;
+      coreUsed += 1;
+      return { success: true, data: { status: 'claimed' } };
+    },
+    async getPublicAgentProfilePage(name) {
+      pageCalls += 1;
+      coreUsed += 1;
+      return { html: renderPublicProfilePage(name, [{
+        id: 'public-post-1', title: 'A public Rusty post',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-08T21:05:00.000Z'
+      }]) };
+    }
+  });
+  const publicClient = {
+    getBudgetSnapshot() { return { name: 'public', limit: 5, used: publicUsed, remaining: 5 - publicUsed }; },
+    async getPublicAgentProfile(name) {
+      publicUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name } } };
+    },
+    async getPublicPosts() {
+      publicUsed += 1;
+      return { success: true, data: { posts: [{
+        id: 'public-post-1', title: 'A public Rusty post',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-08T21:05:00.000Z'
+      }] } };
+    },
+    async getPublicAgentComments() {
+      publicUsed += 1;
+      return { success: true, data: { comments: [] } };
+    }
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: coreClient, readbackClient: publicClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+
+  const result = await platform.checkPublicProfile();
+  assert.equal(pageCalls, 1, 'the rendered Posts tab gets the fifth read');
+  assert.equal(statusCalls, 0, 'supplementary status must not consume the rendered-read slot');
+  assert.equal(coreUsed + publicUsed, 5, 'the existing five-read ceiling is unchanged');
+  assert.equal(result.publicFeed.renderedProfileReadback.attempted, true);
+  assert.equal(result.publicFeed.renderedProfileReadback.status, 'parsed');
+  assert.equal(result.publicFeed.renderedProfileReadback.postsParsed, 1);
+  assert.equal(result.publicFeed.agentStatusReadbackStatus, 'skipped-rendered-profile-priority');
+  assert.equal(result.publicFeed.posts[0].verificationPassed, true);
+  assert.equal(result.publicFeed.posts[0].verificationStatus, 'verified');
+});
+
+test('agent status uses the remaining fifth read when no rendered post badge needs checking', async () => {
+  let coreUsed = 0;
+  let publicUsed = 0;
+  let statusCalls = 0;
+  let pageCalls = 0;
+  const coreClient = readClient({
+    getBudgetSnapshot() { return { name: 'core', limit: 5, used: coreUsed, remaining: 5 - coreUsed }; },
+    async getOwnProfile() {
+      coreUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } };
+    },
+    async getAgentStatus() {
+      statusCalls += 1;
+      coreUsed += 1;
+      return { success: true, data: { status: 'claimed' } };
+    },
+    async getPublicAgentProfilePage() {
+      pageCalls += 1;
+      coreUsed += 1;
+      return { html: publicProfileShell() };
+    }
+  });
+  const publicClient = {
+    getBudgetSnapshot() { return { name: 'public', limit: 5, used: publicUsed, remaining: 5 - publicUsed }; },
+    async getPublicAgentProfile(name) {
+      publicUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name } } };
+    },
+    async getPublicPosts() { publicUsed += 1; return { success: true, data: { posts: [] } }; },
+    async getPublicAgentComments() { publicUsed += 1; return { success: true, data: { comments: [] } }; }
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: coreClient, readbackClient: publicClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+
+  const result = await platform.checkPublicProfile();
+  assert.equal(pageCalls, 0, 'an empty Posts tab does not need a rendered badge read');
+  assert.equal(statusCalls, 1, 'the remaining read is retained for account status');
+  assert.equal(coreUsed + publicUsed, 5, 'the five-read ceiling remains in force');
+  assert.equal(result.agentStatus.status, 'claimed');
+  assert.equal(result.publicFeed.agentStatusReadbackStatus, 'read');
+});
+
 test('resumes a persisted one-time challenge without repeating the public creation request', async () => {
   let publicWrites = 0;
   let verificationCalls = 0;
