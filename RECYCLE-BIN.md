@@ -284,3 +284,28 @@ The following eight older candidate branches were compared with `rusty-productio
 | `candidate/isolated-runtime-gate-20261212` | `0b50df6b678aa366626fa53c00ce91af15244d82` | 199 | Isolated/live deployment workflows and recovered-artifact verification workflow | Retain — substantial unique release-gate history. |
 
 No exact PR associations were found for these eight branch names in the GitHub PR search. Tag enumeration and branch-protection inspection remain unavailable through the connected actions. No candidate ref was deleted, moved or rewritten.
+
+
+### Further older candidate triage — retain unique work (24 December 2026)
+
+These fifteen additional older candidates were compared with `rusty-production-release-20261211`. Each has candidate-only commits and distinct code, tests, configuration or workflow history. None is treated as a duplicate or deleted. Pairwise comparisons among the related rendered-profile, isolated-D1, verification and notification candidates also returned divergent histories, not simple ancestor/descendant aliases.
+
+| Candidate branch | Exact head SHA | Candidate-only commits | Candidate-only paths / evidence | Related PR evidence | Decision |
+|---|---|---:|---|---|---|
+| `candidate/verification-prompt-test-wording-20261212` | `8fda99d7c57bfad2f36f57bd347a8f9378ab26e6` | 1 | Verification learning-map regression test | #128 closed; merge status not confirmed | Retain — unique prompt-test wording coverage. |
+| `candidate/verification-noisy-evidence-repair-20261213` | `d43fd3d812e349c5399c4a91ac17ba83f8d25870` | 2 | Moltbook verification parser and tests | #200 merged | Retain — unique OCR/noisy-evidence repair history. |
+| `candidate/visible-pending-verification-20261212` | `d61e50e084a01a9872d97fdf513c8620f2f155c9` | 5 | Community-action executor, public-action state and tests | #129 merged | Retain — distinct visible-but-unverified handling. |
+| `candidate/moltbook-read-transient-retry-20261213` | `fc8d04c5be1339e2ab07a2c26b02ff8e1e3a2291` | 25 | AI writing service, notification sync, Moltbook read client/verification and tests | No exact PR found | Retain — substantial unique transient-read/retry history. |
+| `candidate/notification-retry-priority-20261213` | `ea6c8396a333789f7345d77b5908ffcd4ad28402` | 1 | Notification sync and tests | #184 closed; merge status not confirmed | Retain — distinct retry-priority change. |
+| `candidate/rendered-public-profile-current-base-20261212` | `215be9f8b69cf1872eedf07d7b9aaa8118f76820` | 9 | Heartbeat engine, Moltbook heartbeat platform and tests | #135 merged | Retain — distinct rendered-public-profile readback history. |
+| `candidate/rendered-public-profile-readback-20261212` | `4fa4f30cc45d473b30cdbd2e9b2fddf8f49fc763` | 9 | Heartbeat engine, Moltbook heartbeat platform and tests | No exact PR found | Retain — divergent candidate history; not an alias of the current-base branch. |
+| `candidate/rendered-public-profile-readback-v2-20261212` | `64bfb47e8a31f79202cbb5666c39ee7aa0c3c51c` | 28 | Isolated/live deployment workflows, heartbeat engine/platform and tests | #134 closed; merge status not confirmed | Retain — substantial distinct workflow/readback history. |
+| `candidate/reset-isolated-d1-before-replay-20261212` | `fc1ac352aab1d61d11a3db815fc4d47878a0b7d0` | 2 | Isolated test entry and tests | #153 merged | Retain — distinct isolated-D1 replay proof. |
+| `candidate/reset-isolated-d1-before-scheduled-proof-20261212` | `1516bc3a1a90c3d979d9b86c15238202e5b91ed9` | 4 | Isolated test entry and tests | #152 merged | Retain — divergent scheduled-proof reset history. |
+| `candidate/recognise-explicit-grabs-away-force-cue-20261213` | `4096f2e7bd5de6b507093e1c8064b6896fb29443` | 1 | Moltbook verification parser and tests | #191 merged | Retain — explicit force-cue recognition change. |
+| `candidate/restore-json-config-validation-20261212` | `94f7528f0ff2e0368a6265eee363b9282022fd55` | 1 | Isolated Wrangler config parseability (`wrangler.isolated-test.jsonc`) | #142 closed; merge status not confirmed | Retain — unique isolated-config validation fix. |
+| `candidate/retrigger-release-validation-20261212` | `212cefcee4cac6a15641ae7d6a5bd2566b39293b` | 1 | Isolated test-entry regression test | #140 merged | Retain — distinct release-validation regression coverage. |
+| `candidate/sync-automatic-release-gate-20261212` | `4943168cf6e2f6350e57c21462d5bd40b4dd0a7e` | 1 | `wrangler.jsonc` trailing-newline/config sync change | #139 merged | Retain — release/config synchronisation branch; do not classify as disposable automation. |
+| `candidate/sync-isolated-runtime-default-20261212` | `d5346a7ac5586eefe0ab8d533ec0fa503821c634` | 221 | Isolated/live deployment workflows and runtime-config tests | No exact PR found | Retain — substantial unique release-gate history. |
+
+No production-release or original candidate ref was moved or rewritten. Tag enumeration and branch-protection checks remain unavailable through the connected actions. These are preservation decisions, not claims that the candidate changes are currently deployed.
