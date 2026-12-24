@@ -1,3 +1,12 @@
+# Branch and PR status — latest-main archive reconciliation (2026-12-24T04:04:07.904Z)
+
+- Base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
+- Live archive refs readback: 707; latest-main register before this pass: 692; 15 missing entries are now added.
+- Each newly added entry is an existing archive ref. Previously verified records were carried forward; new docs entries were mapped to current source branches and their exact SHAs compared. 15 of 15 match current source heads; the remainder are historical snapshots with later source advancement or archive aliases.
+- Documentation-only change. No source/archive refs created, deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 696 live archive refs (2026-12-24T04:02:08.747Z)
 
 - Owner direction: archive-only; do not delete, move or rewrite original source branches.
