@@ -1,3 +1,13 @@
+## 2026-12-24T01:54:15Z — recycle-bin ledger reconciled to thirty-three exact refs
+
+The canonical register now records 33 archive refs. Current full branch scan including the ledger branch: 1,288 refs; 21 duplicate-head groups among non-archive source refs, all 21 have exact-SHA archive refs; 31 duplicate-SHA groups counting archive aliases. The 11 candidate/diagnostic groups previously listed as retained now have recovery snapshots, but their original refs remain present and must not be treated as obsolete or removed without separate review.
+
+The two stale documentation heads from closed-unmerged PRs #1161 and #1163 are also preserved at exact SHAs `87ad90514032dd3c214e500014d81059d81272d8` and `faccae02cdf5c7ca08b3925dea4503297b491e74`. Both comparisons returned identical. The 11 newly rechecked shared-head refs also all compared identical.
+
+No original ref was deleted or rewritten. The connected GitHub actions still expose no supported delete-ref action. No production/runtime/Cloudflare/D1/secret/Cron/model/quota/public Moltbook activity changed.
+
+---
+
 ## Decision — 24 December 2026 — reversible branch recycle bin
 
 Owner direction: use a reversible recycle-bin/archive lifecycle for obsolete Rusty branches rather than immediate deletion, and make ChatGPT the operator of the process without routine manual GitHub steps.

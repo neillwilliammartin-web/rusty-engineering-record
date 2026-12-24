@@ -1,9 +1,9 @@
 # Branch and PR status — 24 December 2026, 1,271-ref recycle-bin continuation
 
-- Fresh paginated scan: 1,271 branch refs; 21 duplicate-head groups, including groups already represented in the archive register.
-- The register now records 31 exact-SHA archive refs. Eleven shared-head archive refs were verified identical to their source SHAs (0 ahead / 0 behind); this includes the previously existing Gemma/inbox archive ref omitted from main after PR #1161 closed unmerged.
+- Fresh paginated scan: 1,287 branch refs across 13 populated pages; 21 duplicate-head groups among non-archive source refs, all 21 now have exact-SHA archive refs. Counting archive aliases, 31 commit-SHA groups have multiple refs.
+- The register now records 33 exact-SHA archive refs. All 33 archive refs are recorded with exact source SHAs; the 11 additional shared-head archive refs were independently rechecked and all returned identical (0 ahead / 0 behind).
 - Ten additional shared-head refs were created in this continuation. Closed PR histories were reviewed; all original source aliases remain untouched. Candidate/diagnostic entries are historical preservation only, not production releases.
-- PRs #1161 and #1166 closed unmerged; neither contributes changes to main.
+- PRs #1161, #1163 and #1166 closed unmerged; none contributes changes to main. Exact heads from #1161 and #1163 are preserved in the recycle bin.
 - Connected GitHub actions expose no supported delete-ref operation. No original ref was deleted or rewritten. Production/release, D1 backup and automation refs remain untouched.
 - No Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
