@@ -1,3 +1,17 @@
+## 2026-12-24T04:06:56.170Z — 741 live archive refs reconciled
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-741-live-archive-index-20261224`; base main SHA: `c9a58f21897c29d5aaea4a85d02935b972994c46`.
+- Live archive refs: 741. Previous main register: 707 unique refs. This update adds 34 previously unindexed archive refs.
+- 33 entries match their current source branch heads exactly. One is a historical docs head: archived SHA `5ec7b41725e4dcb83a55d6777ae12afdd3f31be7`; current source head `86120c173fc300f4d6caad7a098253770203c1ab`. Both retained.
+- No original source ref deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 remains stale and unmergeable against current main; do not force-merge it. This replacement PR is based on current main.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+### Next
+Verify live archive enumeration and table entries, open a current-main documentation-only PR, and merge only when GitHub reports clean checks and mergeability. Repeat readback after merge; if new archive refs keep appearing, classify them in a final sweep before declaring the register complete.
+
+---
+
 ## 2026-12-24T04:04:07.904Z — latest-main archive register reconciliation
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; branch: `docs/reconcile-707-live-archive-index-20261224`; base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
