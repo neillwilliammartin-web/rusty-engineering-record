@@ -1403,6 +1403,15 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   const runtime = runtimeFactoryCalls();
   const events = [];
   let researchSelectorWrapped = false;
+  let researchSelectionCompleted = false;
+  const dueCommentJob = {
+    id: 'thread-created-during-research',
+    kind: 'thread-participation',
+    state: 'queued',
+    priority: 2,
+    scheduledAt: profileAScheduledAt,
+    payload: { threadId: 'source-post', commentText: 'A grounded discussion contribution.' }
+  };
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     if (!researchSelectorWrapped) {
@@ -1410,7 +1419,9 @@ test('main research Workflow invokes the durable public-action lane for Profile 
       const originalDiscussionSelector = researchRepository.getNextDiscussionCandidateWorkUnit.bind(researchRepository);
       researchRepository.getNextDiscussionCandidateWorkUnit = async (...args) => {
         events.push(['research-selection']);
-        return originalDiscussionSelector(...args);
+        const result = await originalDiscussionSelector(...args);
+        researchSelectionCompleted = true;
+        return result;
       };
       researchSelectorWrapped = true;
     }
@@ -1432,7 +1443,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
       },
       async listDueJobs() {
         events.push(['due-public-jobs']);
-        return [];
+        return researchSelectionCompleted ? [dueCommentJob] : [];
       },
       async getJob() { throw new Error('no due public action should load a job'); },
       async getPublicActionIntent() { throw new Error('no due public action should load an intent'); },
@@ -1462,11 +1473,31 @@ test('main research Workflow invokes the durable public-action lane for Profile 
     },
     step,
     env: {},
-    runtimeFactory: factory
+    runtimeFactory: factory,
+    publicActionPreparationStep: async ({ envelope, env, runtimeFactory }) => {
+      const actionRuntime = runtimeFactory(env, {
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      });
+      await actionRuntime.repository.listPendingPublicActionSubmissions(50);
+      const dueJobs = await actionRuntime.repository.listDueJobs(envelope.scheduledAt, 500);
+      assert.deepEqual(dueJobs.map(job => job.id), [dueCommentJob.id],
+        'a discussion comment drafted during research must be visible to the same heartbeat public-action lane');
+      return {
+        status: 'safe-work-pending',
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'notification-page',
+          workUnit: null,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        }),
+        heartbeatState: null,
+        pendingHeartbeatCompletion: null,
+        publicWrites: 0
+      };
+    }
   });
 
   assert.equal(outcome.status, 'complete');
-  assert.equal(outcome.publicActionStatus, 'no-due-public-action');
+  assert.equal(outcome.publicActionStatus, 'safe-work-pending');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
   const researchSelectionIndex = events.findIndex(event => event[0] === 'research-selection');
