@@ -1,3 +1,13 @@
+## 2026-12-24T03:07:21.580Z — 228 archive refs indexed; PR #1251 head preserved
+
+- Archive register now indexes all 228 live archive refs: 225 exact source/recorded-PR-head matches and three orphaned documentation snapshots retained by exact SHA.
+- Added PR #1251's exact merged documentation head at `697805153a081433aaa55fe9e1df99f497267883`; source branch remains present and exact archive comparison passed.
+- Candidate lifecycle remains 84 unique-work branches preserved and thirteen zero-unique production ancestors retained. Held-post-intent pair's two source-CI artifacts remain unexpired until 12 January 2027; preserve refs/artifacts through expiry.
+- Tags/releases/rulesets empty; classic branch-protection read 403; 4,339 Actions artifacts checked, seven zero-unique candidates have active artifacts. No delete-ref action available.
+- No source refs deleted or moved; no production/runtime or live Moltbook changes.
+
+---
+
 ## 2026-12-24T03:05:34Z — held-post-intent artifact expiry checkpoint
 
 - Two refs, `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213`, share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged the head.
