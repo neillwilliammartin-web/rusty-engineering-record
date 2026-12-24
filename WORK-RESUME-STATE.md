@@ -1,3 +1,13 @@
+## 2026-12-24T02:52:18.145Z — 138 archive refs indexed; candidate review at 76/84
+
+- Archive register: 138 refs, all indexed; 136 exact source/recorded-head matches and two orphaned documentation snapshots.
+- PR #1227 closed unmerged; exact head archived. Five distinct writing candidate snapshots and one secondary alias are indexed; all source/archive comparisons are identical.
+- All 97 candidate branches were compared: 84 have candidate-only commits and 13 are production ancestors covered by seven archives. Seventy-six unique-candidate histories have detailed records; eight remain for individual review.
+- No original refs deleted, moved or rewritten; no production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Next: review the remaining eight unique candidate histories for PR/tag/workflow references, supersession and recovery value. Preserve #895 and #880; no deletion until a supported auditable delete-ref action exists.
+
+---
+
 ## 2026-12-24T02:50:51Z — 137 archive refs indexed; five writing candidates protected
 
 - Archive inventory: 137 refs, all indexed; 135 exact source/recorded-PR-head matches and two orphaned documentation snapshots.
