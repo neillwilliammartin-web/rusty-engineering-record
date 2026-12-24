@@ -1,3 +1,20 @@
+# Current resume checkpoint — 2026-12-24T01:38:21Z
+
+When the user says “continue”, resume from this exact latest timestamp because the prior response/work may have been cut off. Do not restart or repeat completed steps.
+
+**Current:** Worker v374 is live at 100%; deployment and exact bundle independently verified. The 00:45 heartbeat failed at Workflow step 46/48 on the 45-key selector vs 50-key envelope mismatch. Consolidated fixes are deployed; operational acceptance is PENDING.
+
+**Next:** 01:45 UTC natural Profile B; review 02:00 UTC. First inspect the expired 00:45 activeRun/recoveryAlarm read-only; clear only if no unresolved jobs, public actions or reservations remain. Check the separate 01:15 accepted reply job (queued, valid until 03:28:43.306 UTC). If 01:45 is recovery-only, next public-action checkpoint is 02:15 Profile A; review 02:30. No manual lease release or heartbeat.
+
+- 00:45 reply job 6f32cfac-9587-4c39-9941-ea9673686c97 expired at 01:33:27.272 UTC before its 01:46:21.672 retry timestamp; never resend or extend it.
+- The application-imposed 60-minute cooldown is removed for still-valid jobs; 72-hour notification age limit, two attempts/day, one draft/wake, quality gates and idempotency remain.
+- 01:38:21 read-only D1 state still shows activeRun rusty-online-20261224004500000 and recoveryAlarm/lease expiry 01:16:21.827; separate 01:15 job 1bdb100b-2541-4f16-885e-a9e1d62ed001 remains queued and pending.
+- Zero open PRs; PR #1147 merged; controlled release #51480927930 succeeded. No production D1 migration/write, paid service, secret/model/Cron change or quota bypass.
+
+**Current handover:** [CURRENT-HANDOVER-2026-12-24-0138.md](CURRENT-HANDOVER-2026-12-24-0138.md).
+
+---
+
 ## 24 December 2026 — second duplicate-head archive
 
 A second duplicate-head group has been preserved:
