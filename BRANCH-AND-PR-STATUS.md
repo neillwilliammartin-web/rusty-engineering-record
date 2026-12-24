@@ -1,3 +1,13 @@
+# Branch and PR status — runtime incident fix merged (2026-12-24T06:34:05Z)
+
+- PR #1296 merged by squash at 06:31:35Z; exact release commit `ba177df866644eae31b3864d3b75b0074bda4b7b`; tested PR head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`.
+- Controlled release run #51527340610 completed SUCCESS at 06:33:28Z; Worker v375/version `237068a7-df17-4e30-b596-47c31f27fbac` at 100%; deployment `75999757-2a4e-4d8e-972f-468bd72d017f`; bundle SHA-256 `4bd5580b1d8d50dc643160078fd1d0abb566cb85bb94ace9ce50fc1d1adb81a1`.
+- PR #1297 was closed unmerged at 06:33:06Z as superseded by #1296. Do not merge/deploy it. No open runtime PRs were returned by the 06:33 query.
+- Archive-only refs remain unchanged; this runtime release does not alter the recycle-bin register.
+- Operational validation is PENDING until 06:45 Profile B / 07:00 review and 07:15 Profile A / 07:30 review. No public activity is claimed yet.
+
+---
+
 # Branch and PR status — final recycle-bin coverage (2026-12-24T06:07:54Z)
 
 - PR #1295 merged by squash at `2026-12-24T06:06:03Z`; merge commit `fc55faaef97cd0027bb16c7183440711f137b232`; original PR head `09c9a8553aeb18b4bf4f85ba11fdda94cc54ae69`.
