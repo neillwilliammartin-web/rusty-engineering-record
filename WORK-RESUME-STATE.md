@@ -1,3 +1,14 @@
+## 2026-12-24T04:24:57.170Z — archive register snapshot refreshed
+
+- Live archive refs read: 1123; 8 late-arriving refs added; no previously indexed SHA mismatches.
+- This is a point-in-time snapshot. New archive refs may be added concurrently and should be reconciled before future archive work.
+- Original source refs remain untouched; archive-only scope remains in force.
+
+### Next
+Open a documentation-only PR for review. Before merge, rerun live-ref reconciliation and verify all changed documentation files. Do not delete source refs.
+
+---
+
 ## 2026-12-24T04:24:29.071Z — final live archive reconciliation
 
 - Live archive refs: 1115; all 1115 exact names and target SHAs indexed. 8 late-arriving refs added.
