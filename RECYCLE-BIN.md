@@ -2224,3 +2224,26 @@ The live Git refs endpoint returned **1665** archive refs. The following **377**
 | `archive/recycle-bin/2026-12/branch-rusty-writing-smoke-fix-20261212-20261224` | `rusty-writing-smoke-fix-20261212` | `d389378d4c70e624c0d0b0c97bff0caf8e9d0e83` | Exact live SHA match; source refs retained |
 
 No original source branch was deleted, moved or rewritten. These archive refs are additional recoverable snapshots; source refs remain intact.
+
+
+## Late-arriving archive refs — 2026-12-24T04:40:48.076Z
+
+The live Git refs readback returned **1678** archive refs. The following **13** refs arrived after the previous register snapshot. Each matches one or more current source refs at the exact same commit SHA.
+
+| Archive ref | Original source branch ref(s) | Exact commit SHA | Verification |
+|---|---|---|---|
+| `archive/recycle-bin/2026-12/branch-rusty-sync-isolated-1042-retry-main-20261215-6e7c904e` | `rusty-sync-isolated-1042-retry-main-20261215` | `6e7c904e3a533c2a3a75a25b451d2afa2acffcd5` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-unified-release-candidate-20261212-18b7d8f7` | `rusty-unified-release-candidate-20261212` | `18b7d8f7fd8bd142df8834ab134008c91685617d` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-unit-alias-evidence-recovery-20261214-409dc0b3` | `rusty-unit-alias-evidence-recovery-20261214` | `409dc0b331ac0173bbe1ceb5d1d083d0c642dbde` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-v153-release-closeout-20261213-c5cff057` | `rusty-v153-release-closeout-20261213` | `c5cff057500547c1b4b7a5335a1e1316b57aef30` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-v92-reliability-fix-candidate-20261211-d4ef1162` | `rusty-v92-reliability-fix-candidate-20261211` | `d4ef116282826d83efe6c0c1a4c770ba0d1b18dd` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-v93-production-release-20261211-809c4323` | `rusty-v93-production-release-20261211` | `809c432349eb2722bd1773c106a7060973832406` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-v98-artifact-recovery-20261211-96e44850` | `rusty-v98-artifact-recovery-20261211` | `96e4485020f06a92a75a1e78c2b9a5b819134106` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-v98-provenance-main-gate-20261212-ceea38c6` | `rusty-v98-provenance-main-gate-20261212` | `ceea38c6b7561d78d0205261480cc21e3ec347d5` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-v98-provenance-release-gate-20261212-7146f6ee` | `rusty-v98-provenance-release-gate-20261212` | `7146f6eead5bb50db6a3dbfb859e43d0ac02d67a` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-v98-recovery-review-20261211-da7f1d78` | `rusty-v98-recovery-review-20261211` | `da7f1d78f30f48b94074ceb684415d94f04a160e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-verification-live-challenge-20261212-2c49b272` | `rusty-verification-live-challenge-20261212` | `2c49b27246791a8e2cef42060023b7136188104e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-verification-live-replay-20261212-36111467` | `rusty-verification-live-replay-20261212` | `361114678475598a0a45c5ca67d722147d1a79da` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-verification-live-response-diagnostics-20261212-1c9d7a9b` | `rusty-verification-live-response-diagnostics-20261212` | `1c9d7a9b3917d4fd57bede16d146835fc80a8a84` | Exact live SHA match; source refs retained |
+
+No original source ref was deleted, moved or rewritten.
