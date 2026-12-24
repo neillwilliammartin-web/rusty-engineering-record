@@ -355,6 +355,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 | 2026-12-24 | `docs/index-pr1251-archive-head-20261224` | `43da03191ae375d85e415360ce27488f04a9e6c5` | `archive/recycle-bin/2026-12/branch-docs-index-pr1251-archive-head-20261224` | No exact PR association recorded in this index batch | Documentation-only archive-index working branch; exact current head independently read back and matched. Original branch retained; no deletion. |
 | 2026-12-24 | `docs/index-pr1259-head-234-20261224` | `0d67e02d7fbf829f198d925be3385da5c25844e6` | `archive/recycle-bin/2026-12/branch-docs-index-pr1259-head-234-20261224` | No exact PR association recorded in this index batch | Documentation-only archive-index working branch; exact current head independently read back and matched. Original branch retained; no deletion. |
 
+
 ## Working candidate groups retained (archive snapshots only)
 
 These ten groups remain in their original working branches as potentially useful candidates/diagnostics. Their exact commits also have archive snapshots for rollback and audit; that copy does not classify the working branch as obsolete or authorise its removal. The Gemma/inbox group is excluded here because PR #450 was explicitly superseded by merged PRs #456 and #458. Keep these original branches available until their behaviour and future-work value receive separate review.
@@ -473,7 +474,7 @@ All four archive refs were independently read back and matched the source SHA ex
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
 - **Create exact-SHA archive refs:** available; three hundred and ninety-eight archive refs have been created.
-- **Verify archive refs:** available; three hundred and ninety-six archive refs have been independently confirmed against their exact current source or recorded PR-head/merge-commit SHA; two older documentation snapshots have no current source ref. Duplicate aliases are counted as refs, not unique commit histories.
+- **Verify archive refs:** available; three hundred and ninety-six archive refs have been independently confirmed against their exact current source or recorded PR-head/merge-commit SHA; two older documentation snapshots have no current source ref. All 73 historical `docs/index-*` branches now also have individually named, exact-SHA archive refs. Duplicate aliases are counted as refs, not unique commit histories.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
