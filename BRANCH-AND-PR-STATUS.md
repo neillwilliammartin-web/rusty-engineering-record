@@ -1,3 +1,14 @@
+# Branch and PR status — source archive coverage (2026-12-24T04:40:22.488Z)
+
+- Live archive refs: 1665; distinct refs previously indexed: 1288; additional refs indexed: 377; total indexed: 1665.
+- Non-archive source branches: 1494; branches with an exact-SHA archive snapshot: 1425; branches without an exact-SHA snapshot: 69.
+- This batch adds exact-SHA archive snapshots only for the low-risk unprefixed historical `rusty-*` branches selected after excluding release/production, backup/D1, automation, manual-gate, workflow, current/live, safety and other operationally sensitive names.
+- All original source refs remain present and unchanged. No deletion, movement or rewrite.
+- PR #1295 remains draft and documentation-only; do not merge until the complete diff and repository-required checks are reviewed.
+- No production, Worker, Cloudflare, D1, secrets, model, quota or live Moltbook changes.
+
+---
+
 # Branch and PR status — latest archive reconciliation (2026-12-24T04:33:48.695Z)
 
 - Live archive refs read: 1288; previously indexed distinct refs: 1283; additional late-arriving refs indexed: 5; total represented: 1288.
