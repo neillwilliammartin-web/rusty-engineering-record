@@ -1,3 +1,15 @@
+## 2026-12-24T02:12:54Z — 61 archive refs indexed
+
+- Fresh scan: 1,332 branch refs across 14 pages; 61 archive refs, all indexed in RECYCLE-BIN.md. Fifty-nine archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
+- Twelve previously unindexed refs reconciled: five merged docs branches (#1087/#1089/#1090/#1092/#1105), one merged recycle-bin test-trigger checkpoint (#1157), and six merged production branches (#898/#896/#888/#887/#886/#879). All twelve source/archive comparisons are exact.
+- The six merged production source heads were verified as ancestors of the current production release. No matching tags or workflow references found; branch-protection status unavailable through the connector. Original refs remain untouched.
+- Keep #895 active: its branch head contains 17 commits not in production, including D1 repository/watchdog/research work. Keep #880 active: its head contains one unique maintainer-skill documentation commit. Neither is a proven obsolete branch.
+- Duplicate-head inventory: 22 groups; 21 historical candidate groups have archive refs; the remaining group is the main plus two recycle-bin documentation working refs at the same main SHA.
+- No original refs deleted or rewritten; no production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+- Next: continue screening merged-PR source branches and unique historical branches, archiving only exact heads with clear recovery value. Preserve any branch with unmerged unique work.
+
+---
+
 ## 2026-12-24T02:09:25Z — 49 archive refs indexed
 
 - Fresh scan: 1,315 branch refs across 14 pages; 49 archive refs, all 49 indexed in RECYCLE-BIN.md. Forty-seven archive SHAs match current original branch refs; two orphaned documentation snapshots have no source branch but retain exact commit objects.
