@@ -1153,3 +1153,10 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - A fresh paginated archive-branch search found 89 actual `archive/recycle-bin/` refs; one was missing from the canonical register: `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`.
 - The archive points exactly to PR #1201's recorded head `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`; direct GitHub comparison is identical (0 ahead / 0 behind). PR #1201 was closed unmerged as redundant; its source branch no longer appears in the branch search.
 - Canonical accounting is now 89 refs: 87 verified source/PR-head matches and two orphaned documentation snapshots. Original source refs were not deleted, moved or rewritten. No runtime or production changes.
+
+
+## 24 December 2026 — four further archive refs reconciled
+
+- Archive-ref enumeration increased from 89 to 93 refs. Three missing candidate snapshots were verified against their live source branches and exact SHA; each source has zero candidate-only commits relative to the current production-release branch. Their PR associations were not found.
+- PR #1203's stale documentation head was matched against its recorded exact head SHA. All four archive comparisons are identical (0 ahead / 0 behind).
+- The canonical recycle-bin register now lists 93 refs: 91 verified source/PR-head matches and two orphaned documentation snapshots. Source candidate refs remain untouched; no delete-ref operation is available. No runtime or production changes.
