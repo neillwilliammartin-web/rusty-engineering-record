@@ -1,6 +1,11 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import { completeHeartbeatAfterResearch } from '../application/heartbeat-engine.js';
-import { saveHeartbeatProgress, safeErrorSourceCodeFromError, safeErrorSourceFrameFromError } from '../application/heartbeat-reporting.js';
+import {
+  createHeartbeatEvent,
+  saveHeartbeatProgress,
+  safeErrorSourceCodeFromError,
+  safeErrorSourceFrameFromError
+} from '../application/heartbeat-reporting.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -779,14 +784,6 @@ async function runResearchWorkflowWork({
   }
   const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
     publicActionOutcome?.pendingHeartbeatCompletion ?? null;
-  const researchWorkUnitOutcomes = [
-    ...(Array.isArray(protectedResearchOutcome?.outcomes) ? protectedResearchOutcome.outcomes : []),
-    ...(Array.isArray(outcome?.outcomes) ? outcome.outcomes : [])
-  ];
-  const researchWorkUnitsAttempted = researchWorkUnitOutcomes.length;
-  const researchWorkUnitsCompleted = researchWorkUnitOutcomes.filter(
-    item => item?.status === 'completed'
-  ).length;
 
   return Object.freeze({
     status: outcome.status,
@@ -794,19 +791,6 @@ async function runResearchWorkflowWork({
       ? notificationOutcome.status : pageCursorOutcome.status,
     postQueueStatus: postQueueOutcome.status,
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-    notificationItemsProcessed: notificationOutcome.processedItems ?? 0,
-    notificationPageRead: notificationOutcome.pageCommit !== undefined,
-    notificationPagesRead: notificationOutcome.pageCommit ? 1 : 0,
-    notificationPageHasMore: notificationOutcome.pageCommit?.hasMore === true,
-    notificationPageFullyProcessed: notificationOutcome.pageCommit?.pageFullyProcessed === true,
-    notificationPostsChecked: postQueueOutcome.postsProcessed ?? 0,
-    notificationCommentsChecked: postQueueOutcome.commentWorkUnitsProcessed ?? 0,
-    notificationReplyJobsPersisted: typeof replyOutcome.jobId === 'string' &&
-      (replyOutcome.draftAccepted ?? 0) > 0 ? 1 : 0,
-    notificationPendingWork: postQueueOutcome.replyWorkPendingCount ?? 0,
-    researchWorkUnitsAttempted,
-    researchWorkUnitsCompleted,
-    researchWorkUnitsDeferred: Math.max(0, researchWorkUnitsAttempted - researchWorkUnitsCompleted),
     replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
     notificationReplyStatus: replyOutcome.status,
     notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
@@ -815,6 +799,25 @@ async function runResearchWorkflowWork({
     notificationReplyJobId: replyOutcome.jobId ?? null,
     notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
     notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
+    notificationInboxReadStatus: notificationOutcome.pageReadStatus ?? notificationOutcome.status ?? 'not-recorded',
+    notificationReadAttempts: notificationOutcome.pageReadStatus === 'not-attempted' ? 0 : 1,
+    notificationPagesRead: notificationOutcome.pageReadStatus === 'available' ? 1 : 0,
+    notificationsSeen: notificationOutcome.pageItemCount ?? notificationOutcome.processedItems ?? 0,
+    notificationItemsProcessed: notificationOutcome.processedItems ?? 0,
+    notificationItemsPersisted: notificationOutcome.notificationItemsPersisted ?? 0,
+    notificationUnclassifiedItems: notificationOutcome.notificationUnclassifiedItems ?? 0,
+    notificationCategoryCounts: notificationOutcome.notificationCategoryCounts ?? {},
+    notificationPageHasMore: typeof notificationOutcome.pageHasMore === 'boolean'
+      ? notificationOutcome.pageHasMore
+      : typeof notificationOutcome.pageCommit?.hasMore === 'boolean' ? notificationOutcome.pageCommit.hasMore : null,
+    notificationPageFullyProcessed: typeof notificationOutcome.pageFullyProcessed === 'boolean'
+      ? notificationOutcome.pageFullyProcessed
+      : typeof notificationOutcome.pageCommit?.pageFullyProcessed === 'boolean'
+        ? notificationOutcome.pageCommit.pageFullyProcessed : null,
+    notificationPagePostCount: notificationOutcome.pagePostCount ?? 0,
+    notificationPostsChecked: postQueueOutcome.postsProcessed ?? 0,
+    notificationCommentWorkUnitsProcessed: postQueueOutcome.commentWorkUnitsProcessed ?? 0,
+    notificationReplyJobsPersisted: typeof replyOutcome.jobId === 'string' && replyOutcome.jobId.trim() ? 1 : 0,
     notificationPageCursorStatus: pageCursorOutcome.status,
     publicActionStatus: publicActionStatuses.publicActionStatus,
     publicActionJobId: publicActionOutcome?.job?.id ?? null,
@@ -826,6 +829,8 @@ async function runResearchWorkflowWork({
     pendingHeartbeatCompletion,
     heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
     researchPhaseCheckpointed: outcome.status !== 'incomplete',
+    researchStepStatus: outcome.status,
+    researchStepsExecuted: outcome.executedSteps ?? 0,
     protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
     protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
     protectedResearchDeferredWorkUnit,
@@ -1503,6 +1508,71 @@ async function runWorkflowHeartbeatReportStep({
     }
     const completionErrorCode = completionError ? safeErrorSourceCodeFromError(completionError) : null;
     const completionErrorFrame = completionError ? safeErrorSourceFrameFromError(completionError) : null;
+    const notificationCategoryCounts = Object.fromEntries(
+      Object.entries(result?.notificationCategoryCounts ?? {})
+        .filter(([category, count]) =>
+          /^[a-z][a-z0-9_-]{0,63}$/u.test(category) && Number.isSafeInteger(count) && count >= 0)
+        .slice(0, 32)
+    );
+    const lanes = result?.envelope?.subrequestBudgetSnapshot?.lanes ?? {};
+    const requestBudgets = {
+      optionalResearch: lanes['research-optional']
+        ? { used: lanes['research-optional'].used, limit: lanes['research-optional'].limit } : null,
+      discussionDiscovery: lanes['research-discovery']
+        ? { used: lanes['research-discovery'].used, limit: lanes['research-discovery'].limit } : null,
+      freshThreadReads: lanes['research-thread-reads']
+        ? { used: lanes['research-thread-reads'].used, limit: lanes['research-thread-reads'].limit } : null
+    };
+    const jobIds = [...new Set([
+      result?.notificationReplyJobId,
+      result?.publicActionJobId,
+      ...(Array.isArray(result?.publicActionRecoveryEvidence)
+        ? result.publicActionRecoveryEvidence.map(item => item?.jobId ?? item?.actionId) : [])
+    ].filter(value => typeof value === 'string' && value.trim()).map(value => value.trim().slice(0, 200)))].slice(0, 12);
+    const workflowSummary = {
+      workProfile: current.workProfile,
+      workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
+      workflowStepCount: reportEnvelope.stepCount + 1,
+      notificationInboxReadStatus: result?.notificationInboxReadStatus ?? 'not-recorded',
+      notificationReadAttempts: Number.isSafeInteger(result?.notificationReadAttempts) ? result.notificationReadAttempts : 0,
+      notificationPagesRead: Number.isSafeInteger(result?.notificationPagesRead) ? result.notificationPagesRead : null,
+      notificationsSeen: Number.isSafeInteger(result?.notificationsSeen) ? result.notificationsSeen : null,
+      notificationItemsProcessed: Number.isSafeInteger(result?.notificationItemsProcessed) ? result.notificationItemsProcessed : null,
+      notificationItemsPersisted: Number.isSafeInteger(result?.notificationItemsPersisted) ? result.notificationItemsPersisted : null,
+      notificationUnclassifiedItems: Number.isSafeInteger(result?.notificationUnclassifiedItems) ? result.notificationUnclassifiedItems : null,
+      notificationCategoryCounts: result?.notificationCategoryCounts && typeof result.notificationCategoryCounts === 'object'
+        ? notificationCategoryCounts : null,
+      notificationPageHasMore: typeof result?.notificationPageHasMore === 'boolean' ? result.notificationPageHasMore : null,
+      notificationPageFullyProcessed: typeof result?.notificationPageFullyProcessed === 'boolean'
+        ? result.notificationPageFullyProcessed : null,
+      notificationPagePostCount: Number.isSafeInteger(result?.notificationPagePostCount)
+        ? result.notificationPagePostCount : null,
+      postQueueStatus: typeof result?.postQueueStatus === 'string' ? result.postQueueStatus.slice(0, 64) : 'not-recorded',
+      notificationPageCursorStatus: typeof result?.notificationPageCursorStatus === 'string'
+        ? result.notificationPageCursorStatus.slice(0, 64) : 'not-recorded',
+      notificationPostsChecked: Number.isSafeInteger(result?.notificationPostsChecked) ? result.notificationPostsChecked : null,
+      notificationCommentWorkUnitsProcessed: Number.isSafeInteger(result?.notificationCommentWorkUnitsProcessed)
+        ? result.notificationCommentWorkUnitsProcessed : null,
+      notificationReplyDraftAttempts: Number.isSafeInteger(result?.notificationReplyDraftAttempts)
+        ? result.notificationReplyDraftAttempts : null,
+      notificationReplyDraftAccepted: Number.isSafeInteger(result?.notificationReplyDraftAccepted)
+        ? result.notificationReplyDraftAccepted : null,
+      notificationReplyJobsPersisted: Number.isSafeInteger(result?.notificationReplyJobsPersisted)
+        ? result.notificationReplyJobsPersisted : null,
+      notificationReplyJobId: typeof result?.notificationReplyJobId === 'string' ? result.notificationReplyJobId : null,
+      replyWorkPendingCount: Number.isSafeInteger(result?.replyWorkPendingCount) ? result.replyWorkPendingCount : null,
+      researchStepStatus: typeof result?.researchStepStatus === 'string' ? result.researchStepStatus.slice(0, 64) : 'not-recorded',
+      researchStepsExecuted: Number.isSafeInteger(result?.researchStepsExecuted) ? result.researchStepsExecuted : null,
+      researchPhaseCheckpointed: typeof result?.researchPhaseCheckpointed === 'boolean' ? result.researchPhaseCheckpointed : null,
+      protectedResearchStatus: typeof result?.protectedResearchStatus === 'string'
+        ? result.protectedResearchStatus.slice(0, 64) : 'not-recorded',
+      protectedResearchSteps: Number.isSafeInteger(result?.protectedResearchSteps) ? result.protectedResearchSteps : null,
+      publicWrites: Number.isSafeInteger(result?.publicActionWrites) ? result.publicActionWrites : null,
+      publicActionJobId: typeof result?.publicActionJobId === 'string' ? result.publicActionJobId : null,
+      researchItemsSaved: Number.isSafeInteger(result?.researchItemsSaved) ? result.researchItemsSaved : null,
+      requestBudgets,
+      jobIds
+    };
     const event = {
       id: current.heartbeatId + ':workflow-report-updated',
       heartbeatId: current.heartbeatId,
@@ -1516,35 +1586,8 @@ async function runWorkflowHeartbeatReportStep({
         workflow: true,
         workProfile: current.workProfile,
         workflowStepCount: reportEnvelope.stepCount + 1,
-        workflowSummary: {
-          notificationItemsProcessed: Number.isInteger(result?.notificationItemsProcessed)
-            ? result.notificationItemsProcessed : null,
-          notificationPageRead: result?.notificationPageRead === true,
-          notificationPagesRead: Number.isInteger(result?.notificationPagesRead)
-            ? result.notificationPagesRead : null,
-          notificationPageHasMore: result?.notificationPageHasMore === true,
-          notificationPageFullyProcessed: result?.notificationPageFullyProcessed === true,
-          notificationPostsChecked: Number.isInteger(result?.notificationPostsChecked)
-            ? result.notificationPostsChecked : null,
-          notificationCommentsChecked: Number.isInteger(result?.notificationCommentsChecked)
-            ? result.notificationCommentsChecked : null,
-          notificationReplyDraftAttempts: Number.isInteger(result?.notificationReplyDraftAttempts)
-            ? result.notificationReplyDraftAttempts : null,
-          notificationReplyJobsPersisted: Number.isInteger(result?.notificationReplyJobsPersisted)
-            ? result.notificationReplyJobsPersisted : null,
-          notificationPendingWork: Number.isInteger(result?.notificationPendingWork)
-            ? result.notificationPendingWork : null,
-          researchWorkUnitsAttempted: Number.isInteger(result?.researchWorkUnitsAttempted)
-            ? result.researchWorkUnitsAttempted : null,
-          researchWorkUnitsCompleted: Number.isInteger(result?.researchWorkUnitsCompleted)
-            ? result.researchWorkUnitsCompleted : null,
-          researchWorkUnitsDeferred: Number.isInteger(result?.researchWorkUnitsDeferred)
-            ? result.researchWorkUnitsDeferred : null,
-          researchPhaseCheckpointed: result?.researchPhaseCheckpointed === true,
-          protectedResearchStatus: typeof result?.protectedResearchStatus === 'string'
-            ? result.protectedResearchStatus.slice(0, 48) : 'not-available'
-        },
         workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
+        workflowSummary,
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
         ...(publicActionEvents.length === 1
@@ -1580,6 +1623,7 @@ async function runWorkflowHeartbeatReportStep({
         workflow: true,
         workProfile: current.workProfile,
         workflowStepCount: reportEnvelope.stepCount + 1,
+        workflowSummary,
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,
         ...(result?.publicActionEvidence ? { publicActionEvidence: result.publicActionEvidence } : {}),
@@ -1609,27 +1653,147 @@ async function runWorkflowHeartbeatReportStep({
   return Object.freeze({ ...persisted, envelope: next, stepName });
 }
 
-export async function runResearchWorkflowInstance(input = {}) {
-  const result = await runResearchWorkflowWork(input);
-  const finalization = await runWorkflowHeartbeatReportStep({
-    step: input.step,
-    envelope: result.envelope,
-    env: input.env,
-    runtimeFactory: input.runtimeFactory ?? createRustyWorkerRuntime,
-    result,
-    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
-    heartbeatState: result.heartbeatState ?? null,
-    researchPhaseCheckpointed: result.researchPhaseCheckpointed === true
-  });
-  if (finalization.heartbeatCompletionStatus === 'failed') {
-    throw new Error('heartbeat-completion-not-confirmed');
+async function runWorkflowHeartbeatFailureReportStep({
+  step, event, env, runtimeFactory, error
+} = {}) {
+  const payload = event?.payload;
+  if (!step || typeof step.do !== 'function' ||
+      typeof payload?.heartbeatId !== 'string' || !payload.heartbeatId.trim() ||
+      typeof payload?.scheduledAt !== 'string' || !Number.isFinite(Date.parse(payload.scheduledAt))) {
+    return null;
   }
-  return Object.freeze({
-    ...result,
-    heartbeatReportStatus: finalization.reportStatus,
-    heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
-    heartbeatReport: finalization.heartbeatReport,
-    envelope: finalization.envelope,
-    executedSteps: result.executedSteps + 1
-  });
+  const heartbeatId = payload.heartbeatId.trim();
+  const scheduledAt = new Date(Date.parse(payload.scheduledAt)).toISOString();
+  const workProfile = ['a', 'b', 'all'].includes(payload.workProfile) ? payload.workProfile : 'all';
+  const sourceErrorCode = safeErrorSourceCodeFromError(error) ?? 'unclassified-runtime-error';
+  const sourceErrorFrame = safeErrorSourceFrameFromError(error);
+  return step.do(
+    'rusty-research:' + heartbeatId + ':failure-report',
+    getHeartbeatWorkflowStepOptions(),
+    async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile,
+        budgetScopeId: typeof payload.scopeId === 'string' ? payload.scopeId : heartbeatId
+      });
+      const repository = runtime?.repository;
+      if (!repository || typeof repository.recordHeartbeatEvent !== 'function' ||
+          typeof repository.getHeartbeatState !== 'function') {
+        throw new TypeError('Workflow failure reporting requires a durable heartbeat repository and lease readback');
+      }
+      const heartbeatState = await repository.getHeartbeatState();
+      // Only report against the lease that belongs to this exact heartbeat.
+      // This path never calls completeHeartbeatAfterResearch or changes the
+      // recovery alarm; the existing lease and alarm remain responsible for recovery.
+      if (heartbeatState?.activeRun?.runId !== heartbeatId) {
+        return { heartbeatId, status: 'not-saved', reason: 'heartbeat-lease-not-owned' };
+      }
+      const recoveryAlarmState = Object.hasOwn(heartbeatState, 'recoveryAlarm')
+        ? heartbeatState.recoveryAlarm ? 'present' : 'absent'
+        : 'not-exposed';
+      const reportAtRaw = runtime.ports?.clock?.now?.() ?? new Date().toISOString();
+      const reportAt = new Date(Date.parse(reportAtRaw)).toISOString();
+      const failureEvent = createHeartbeatEvent({
+        id: heartbeatId + ':workflow-failed',
+        heartbeatId,
+        at: scheduledAt,
+        type: 'error-detected',
+        description: 'The durable Workflow failed before completing the scheduled heartbeat.',
+        details: {
+          workerRunId: heartbeatId,
+          wakeSlot: scheduledAt,
+          workflow: true,
+          workProfile,
+          error: true,
+          errorCode: sourceErrorCode,
+          sourceErrorCode,
+          ...(sourceErrorFrame ? { sourceErrorFrame } : {}),
+          errorDescription: 'The durable Workflow failed before its final heartbeat report could be saved.',
+          errorCategory: 'runtime',
+          severity: 'error',
+          retryable: false,
+          affectedTask: 'heartbeat workflow',
+          nextStep: 'Inspect the exact failed Workflow step before the next safe release.',
+          resolutionStatus: 'open',
+          workflowStatus: 'errored',
+          leasePreserved: true,
+          leaseExpiresAt: heartbeatState.activeRun.leaseExpiresAt ?? null,
+          recoveryAlarmState,
+          workflowSummary: {
+            workProfile,
+            workflowStatus: 'errored',
+            workflowStepCount: null,
+            notificationInboxReadStatus: 'not-recorded',
+            jobIds: [],
+            workflowErrorCode: sourceErrorCode,
+            workflowErrorFrame: sourceErrorFrame
+          }
+        }
+      });
+      const saved = await saveHeartbeatProgress(repository, {
+        heartbeatId,
+        startedAt: scheduledAt,
+        at: scheduledAt,
+        reportAt,
+        status: 'failed',
+        scheduledSlot: scheduledAt,
+        event: failureEvent,
+        pendingWork: ['Durable Workflow work remains queued for the next natural heartbeat.'],
+        problems: ['The Workflow failed before normal heartbeat completion; no public action was retried. The active lease and existing recovery alarm were left unchanged.'],
+        resourceUsage: {},
+        evidence: {
+          workflow: true,
+          workProfile,
+          workflowStatus: 'errored',
+          workflowStepCount: null,
+          workflowErrorCode: sourceErrorCode,
+          workflowErrorFrame: sourceErrorFrame,
+          leasePreserved: true,
+          leaseExpiresAt: heartbeatState.activeRun.leaseExpiresAt ?? null,
+          recoveryAlarmState
+        }
+      });
+      return { heartbeatId, status: saved.report.status, updatedAt: saved.report.updatedAt };
+    }
+  );
+}
+
+export async function runResearchWorkflowInstance(input = {}) {
+  const runtimeFactory = input.runtimeFactory ?? createRustyWorkerRuntime;
+  try {
+    const result = await runResearchWorkflowWork({ ...input, runtimeFactory });
+    const finalization = await runWorkflowHeartbeatReportStep({
+      step: input.step,
+      envelope: result.envelope,
+      env: input.env,
+      runtimeFactory,
+      result,
+      pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+      heartbeatState: result.heartbeatState ?? null,
+      researchPhaseCheckpointed: result.researchPhaseCheckpointed === true
+    });
+    if (finalization.heartbeatCompletionStatus === 'failed') {
+      throw new Error('heartbeat-completion-not-confirmed');
+    }
+    return Object.freeze({
+      ...result,
+      heartbeatReportStatus: finalization.reportStatus,
+      heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
+      heartbeatReport: finalization.heartbeatReport,
+      envelope: finalization.envelope,
+      executedSteps: result.executedSteps + 1
+    });
+  } catch (error) {
+    try {
+      await runWorkflowHeartbeatFailureReportStep({
+        step: input.step,
+        event: input.event,
+        env: input.env,
+        runtimeFactory,
+        error
+      });
+    } catch {
+      // Failure reporting is best-effort; preserve the original Workflow error.
+    }
+    throw error;
+  }
 }
