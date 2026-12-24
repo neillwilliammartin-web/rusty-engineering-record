@@ -134,7 +134,7 @@ test('Profile B without pending submissions remains read-only when no community 
 
   assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
-  assert.deepEqual(calls, [['pending-submissions', 1], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending-submissions', 10], ['due-jobs', now, 500]]);
   assert.deepEqual(leaseCalls, [], 'a read-only Profile B wake must not acquire a heartbeat lease');
   assert.equal(step.calls.length, 1);
 });
@@ -458,7 +458,7 @@ test('Profile B can reconcile an existing follow or joined-thread action using G
   assert.equal(result.readbackRecoveries.length, 1);
   assert.equal(result.readbackRecoveries[0].publicReadback, 'visible-unverified');
   assert.equal(result.job.kind, 'follow-agent');
-  assert.deepEqual(calls, [['pending-submissions', 1], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending-submissions', 10], ['due-jobs', now, 500]]);
 });
 
 test('Profile B fails closed if its recovery runner reports a new public write', async () => {
@@ -523,7 +523,7 @@ test('preparation step routes an unfinished marker to readback without selecting
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.publicWrites, 0);
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 10]]);
   assert.equal(step.calls.length, 1);
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
@@ -567,7 +567,7 @@ test('preparation step resumes a durable prepared marker into the submit phase w
   assert.equal(result.envelope.phase, 'public-submit');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.workUnit.reservationId, 'usage-reservation:one');
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 10]]);
 });
 
 test('Profile B defers a prepared-but-not-started marker without acquiring a lease', async () => {
@@ -614,7 +614,7 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(result.envelope.workUnit, null);
   assert.equal(result.envelope.publicWrites, 0);
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 10]]);
   assert.deepEqual(leaseCalls, [], 'Profile B leaves the prepared marker untouched without acquiring a lease');
   assert.equal(step.calls.length, 1,
     'Profile B leaves the prepared marker untouched for the next Profile A heartbeat');
@@ -1885,4 +1885,150 @@ test('prepared original post is deferred without submission when durable daily c
   assert.equal(calls.some(call => call[0] === 'begin-marker'), false);
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.deepEqual(calls[0], ['update-job', 'post-count-readback-unavailable', '2026-12-22T00:45:00.000Z']);
+});
+
+
+test('Profile A isolates only exact visible quarantined posts while allowing independent comment jobs', async () => {
+  const step = durableStep();
+  const calls = [];
+  const quarantinedPost = (id, remoteId) => {
+    const postJob = { id, kind: 'post', state: 'deferred' };
+    return {
+      job: postJob,
+      intent: { id, kind: 'post' },
+      submission: {
+        actionId: id,
+        jobId: id,
+        idempotencyKey: 'post-slot:' + id,
+        state: 'receipt-saved',
+        receipt: {
+          transportOutcome: 'accepted',
+          submissionResult: {
+            accepted: true,
+            remoteId,
+            remoteKind: 'post',
+            verificationStatus: 'quarantined',
+            verificationReason: 'force-direction-ambiguous',
+            answerSubmissionAttempted: false
+          }
+        }
+      },
+      outcome: {
+        publicReadback: 'visible-unverified',
+        publicReadbackEvidence: {
+          available: true,
+          visible: true,
+          remoteId,
+          verificationStatus: 'pending',
+          readbackSource: 'anonymous-public-individual-post-api'
+        },
+        submissionEvidence: {
+          remoteId,
+          verificationStatus: 'quarantined',
+          verificationReason: 'force-direction-ambiguous'
+        },
+        resolution: {
+          state: 'uncertain',
+          retryable: false,
+          reason: 'post-visible-verification-pending'
+        }
+      }
+    };
+  };
+  const pending = [
+    quarantinedPost('scheduled-post:old', 'remote-post-old'),
+    quarantinedPost('scheduled-post:new', 'remote-post-new')
+  ];
+  const dueJobs = [
+    { id: 'scheduled-post:retry', kind: 'post', state: 'queued' },
+    { id: 'follow-agent:new', kind: 'follow-agent', state: 'queued' },
+    { id: 'notification-reply:new', kind: 'notification-reply', state: 'queued' },
+    { id: 'ordinary-comment:new', kind: 'ordinary-comment', state: 'queued' },
+    { id: 'thread-participation:new', kind: 'thread-participation', state: 'queued' }
+  ];
+  let runnerInput = null;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return pending;
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return dueJobs;
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      runnerInput = input;
+      return {
+        status: 'no-due-public-action',
+        job: null,
+        publicWrites: 0,
+        subrequestBudgetSnapshot: snapshot()
+      };
+    }
+  });
+
+  assert.deepEqual(runnerInput.jobs.map(item => item.kind), [
+    'notification-reply', 'ordinary-comment', 'thread-participation'
+  ]);
+  assert.equal(result.status, 'no-due-public-action');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, false);
+  assert.equal(result.quarantinedPostReadbackIsolatedCount, 2);
+  assert.deepEqual(calls, [['pending', 10], ['due-jobs', now, 500]]);
+  assert.equal(pending.every(item => item.submission.state === 'receipt-saved'), true,
+    'the original quarantined submissions must remain unresolved and untouched');
+});
+
+test('a non-quarantined or non-post pending marker still blocks unrelated public actions', async () => {
+  const step = durableStep();
+  const calls = [];
+  const unsafe = {
+    job: { id: actionId, kind: 'notification-reply', state: 'running' },
+    submission: { ...marker, state: 'receipt-saved', receipt: {
+      transportOutcome: 'accepted',
+      submissionResult: {
+        accepted: true,
+        remoteId: 'remote-comment',
+        remoteKind: 'comment',
+        verificationStatus: 'pending'
+      }
+    } },
+    outcome: {
+      publicReadback: 'visible-unverified',
+      publicReadbackEvidence: { available: true, visible: true, remoteId: 'remote-comment' },
+      resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-incomplete' }
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [unsafe];
+      },
+      async listDueJobs() {
+        calls.push(['due-jobs']);
+        throw new Error('unsafe pending comments must remain readback-only');
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime
+  });
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.deepEqual(calls, [['pending', 10]]);
 });
