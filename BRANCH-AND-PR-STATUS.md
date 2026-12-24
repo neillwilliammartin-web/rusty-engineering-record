@@ -1,3 +1,12 @@
+# Branch and PR status — latest-main archive reconciliation (2026-12-24T04:02:58.455Z)
+
+- Live Git refs readback: 702 `archive/recycle-bin/` refs; latest-main register had 686 unique entries. 16 additional refs are now indexed.
+- Previously verified rows were carried forward with their exact recorded SHAs. Newly appeared refs were included only after exact source-branch SHA confirmation.
+- Documentation-only change. No archive refs or source refs were created, deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner scope remains archive-only; all original source branches stay intact.
+
+---
+
 # Branch and PR status — archive-only scope; 690 live archive refs (2026-12-24T04:00:39.491Z)
 
 - Owner direction: archive-only; do not delete, move or rewrite original source branches.
