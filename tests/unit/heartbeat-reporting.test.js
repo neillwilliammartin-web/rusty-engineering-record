@@ -144,6 +144,9 @@ test('Workflow report exposes real step and notification metrics instead of lega
   assert.equal(report.counts.researchProfilesCompleted, 0);
   assert.equal(report.scheduledWakes[0].workflowSteps, 31);
   assert.equal(report.scheduledWakes[0].notificationsSeen, 10);
+  assert.equal(report.proof.notificationContinuity[0].postsRemainingInPage, false);
+  assert.equal(report.proof.notificationContinuity[0].pageCursorAdvanced, false);
+  assert.equal(report.proof.notificationContinuity[0].durableBacklogAvailable, true);
   assert.equal(report.proof.jobIds.includes(replyJob), true);
   assert.equal(report.proof.researchProfiles[0].outcome, 'step-limit');
   assert.equal(report.proof.notificationInbox[0].notificationCategoryCounts.reply, 4);

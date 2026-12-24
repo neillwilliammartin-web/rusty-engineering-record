@@ -447,7 +447,7 @@ function buildScheduledWakeSummaries(events) {
         workerRunIds: [],
         workerSteps: 0,
         workflowRuns: 0,
-        workflowSteps: 0,
+        workflowSteps: null,
         notificationCommentWorkUnitsProcessed: 0,
         notificationPostContinuations: 0,
         profileChecks: 0,
@@ -496,7 +496,9 @@ function buildScheduledWakeSummaries(events) {
         typeof event.details.workflowSummary === 'object') {
       const summary = event.details.workflowSummary;
       wake.workflowRuns += 1;
-      wake.workflowSteps += Number.isSafeInteger(summary.workflowStepCount) ? summary.workflowStepCount : 0;
+      if (Number.isSafeInteger(summary.workflowStepCount)) {
+        wake.workflowSteps = (wake.workflowSteps ?? 0) + summary.workflowStepCount;
+      }
       wake.notificationChecks += Number.isSafeInteger(summary.notificationReadAttempts) ? summary.notificationReadAttempts : 0;
       wake.notificationPagesRead += Number.isSafeInteger(summary.notificationPagesRead) ? summary.notificationPagesRead : 0;
       wake.notificationsSeen += Number.isSafeInteger(summary.notificationsSeen) ? summary.notificationsSeen : 0;
@@ -1249,7 +1251,8 @@ export function buildHeartbeatReport({
       postQueueMorePending: workflowSummary.postQueueStatus === 'more-pending',
       commentsChecked: null,
       notificationCommentWorkUnitsProcessed: workflowSummary.notificationCommentWorkUnitsProcessed ?? 0,
-      notificationInboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus),
+      notificationInboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus)
+        ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null,
       pendingNotificationRecordsLoaded: workflowSummary.notificationItemsPersisted ?? 0,
       pendingNotificationReplyJobs: workflowSummary.notificationReplyJobsPersisted ?? 0,
       draftAttempts: workflowSummary.notificationReplyDraftAttempts ?? 0,
@@ -1264,13 +1267,27 @@ export function buildHeartbeatReport({
     proof.notificationInboxDiagnostics.push({
       at: scheduledSlot,
       available: workflowSummary.notificationInboxReadStatus === 'available',
-      inboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus),
+      inboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus)
+        ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null,
       inboxReadDeferredForBudget: workflowSummary.notificationInboxReadStatus === 'deferred',
       durableBacklogAvailable: workflowSummary.notificationPageHasMore === true,
       notificationReplyProcessingHeld: workflowSummary.replyWorkPendingCount > 0,
       pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed',
       pageCursorAdvanced: workflowSummary.notificationPageCursorStatus === 'committed',
       pageCursorHasMore: workflowSummary.notificationPageHasMore === true
+    });
+    proof.notificationContinuity.push({
+      wakeSlot: scheduledSlot,
+      pendingWorkCount: workflowSummary.replyWorkPendingCount ?? 0,
+      postsRemainingInPage: workflowSummary.notificationPageFullyProcessed === true
+        ? false : workflowSummary.notificationPageFullyProcessed === false ? true : null,
+      pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed',
+      pageCursorAdvanced: workflowSummary.notificationPageCursorStatus === 'committed',
+      pageCursorHasMore: workflowSummary.notificationPageHasMore === true,
+      durableBacklogAvailable: workflowSummary.notificationPageHasMore === true ||
+        workflowSummary.postQueueStatus === 'more-pending',
+      inboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus)
+        ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null
     });
   }
   const notificationWarnings = normalizedEvents
@@ -1448,7 +1465,7 @@ export function formatHeartbeatReport(report) {
         `Profile ${String(item.profile ?? '?').toUpperCase()} ${item.outcome ?? 'unknown'}`
       );
       const workflowActivity = wake.workflowRuns > 0
-        ? `; ${wake.workflowSteps} Workflow step(s)` : '';
+        ? `; ${wake.workflowSteps ?? 'not recorded'} Workflow step(s)` : '';
       lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 0} inbox check(s), ${wake.notificationsSeen ?? 0} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 0} comment work unit(s), ${wake.notificationPostContinuations ?? 0} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification.`);
       for (const budget of wake.internalActionBudgets ?? []) {
         const shared = budget.sharedBudget;
