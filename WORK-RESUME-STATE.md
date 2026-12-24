@@ -1,3 +1,13 @@
+## 2026-12-24T02:35:15.909Z — 104 archive refs; 70 candidate branches retained
+
+- Added and read back the exact PR #1211 head `df992850b2528ad8108468a821f7930d0b9a38ab` at `archive/recycle-bin/2026-12/docs-reconcile-103-archive-refs-20261224`. Source/archive comparison is identical. PR #1211 was closed unmerged; the three-file diff is documentation only, and the main branch already contains the canonical 103-ref archive index. The exact stale working head is now recoverable without replaying duplicate changes.
+- Canonical archive inventory: 104 refs; 102 matched to extant source or recorded PR-head evidence, plus two older orphaned documentation snapshots with exact commit objects.
+- Full candidate inventory: 97 branches. Seventy names absent from the existing explicit candidate register were individually compared against `rusty-production-release-20261211`; all 70 contain candidate-only commits (1–1,306). Preserve all 70; no automatic archive/deletion is justified.
+- No original refs were deleted or rewritten. The connected GitHub actions do not expose a delete-ref operation. Tag and branch-protection checks remain incomplete/unavailable. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+- Next: finish reviewing other non-candidate branch families and historical duplicate-head groups. Before any future source-ref retirement, require exact SHA, PR/merge reachability, tags/workflow references, protection status and tested archive recovery. Do not treat candidate divergence or age as obsolescence.
+
+---
+
 ## 2026-12-24T02:42:00Z — 103 archive refs fully audited
 
 - Full scan: 1,400 branch refs across 14 pages; 103 archive refs, all 103 indexed. Ninety-nine match live source branches, two match recorded merged PR heads (#843, #1064) whose source refs are absent, and two are orphaned documentation snapshots with exact commit objects.
