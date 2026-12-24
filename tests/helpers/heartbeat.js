@@ -75,12 +75,12 @@ export function createHarness({ now, visibleIds = [], apiOnlyPostIds = [], saveI
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 8_659, emergencyReserve: 1_341 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 50 }
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 55 }
   });
   const ledger = createResourceLedger(limits, { clock });
-  // The heartbeat now checks the durable shared 50-action budget before any
+  // The heartbeat now checks the durable shared 55-action budget before any
   // comment/reply. Unit harnesses model the ordinary/notification ledger and
   // an empty joined-discussion reservation bucket unless a test overrides it.
   storage.getBudgetSnapshot = async (bucket, at) => getBudgetDecision(ledger, bucket, at);

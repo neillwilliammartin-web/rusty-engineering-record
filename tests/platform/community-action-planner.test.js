@@ -83,10 +83,10 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
   assert.equal(result.jobs.length, 2);
   assert.deepEqual(result.jobs.map(job => job.kind), ['follow-agent', 'thread-participation']);
   assert.equal(result.remainingFollowSlots, 0);
-  assert.equal(result.remainingOrdinaryCommentSlots, 20);
+  assert.equal(result.remainingOrdinaryCommentSlots, 25);
 });
 
-test('planner can use the shared allowance for joined discussions up to the 50-action ceiling', () => {
+test('planner can use the shared allowance for joined discussions up to the 55-action ceiling', () => {
   const discussions = Array.from({ length: 25 }, (_, index) => discussion('borrowed-' + index));
   const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
   const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
@@ -96,12 +96,12 @@ test('planner can use the shared allowance for joined discussions up to the 50-a
     ordinaryCommentsToday: 30,
     now
   });
-  assert.equal(result.jobs.length, 20);
+  assert.equal(result.jobs.length, 25);
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
   const capped = planCommunityActionJobs({
     discussions: [discussion('at-total-cap')],
     commentDraftsByThreadId: { 'at-total-cap': 'A good reply.' },
-    ordinaryCommentsToday: 50,
+    ordinaryCommentsToday: 55,
     now
   });
   assert.equal(capped.jobs.length, 0);
@@ -120,7 +120,7 @@ test('planner subtracts already-used ordinary and notification actions from join
     now
   });
   assert.equal(result.jobs.length, 10);
-  assert.equal(result.remainingOrdinaryCommentSlots, 0);
+  assert.equal(result.remainingOrdinaryCommentSlots, 5);
 });
 
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
