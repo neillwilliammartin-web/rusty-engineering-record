@@ -1212,3 +1212,11 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - The branches cover bounded public readback recovery (3), idea-bank benchmark workflow/tests (4), stored pending-verification classification (2), manual-resume allowance handling (4), isolated-runtime visibility (3), isolated-runtime proof (3), runtime config tests (2), and a larger isolated-runtime gate history (199).
 - Exact PR searches returned no associations for these eight branch names. Tag enumeration and branch-protection status remain unavailable through the connected actions. No source refs were deleted, moved or rewritten.
 - Canonical archive inventory remains 93 refs: 91 independently verified source/PR-head matches and two orphaned documentation snapshots. PR #1204 merged the 89th-ref correction; PR #1206 was closed as redundant after a concurrent clean reconciliation landed the same 93-ref index on main. No runtime or production changes.
+
+
+## 24 December 2026 — fifteen further older candidates retained
+
+- Compared fifteen additional older candidates with `rusty-production-release-20261211`. They contain 1–221 candidate-only commits and distinct verification, public-readback, retry, isolated-D1, config or release-workflow changes.
+- Pairwise checks across the related rendered-profile, isolated-D1, verification and notification branches showed divergent histories; none was safe to collapse as a simple duplicate.
+- PR associations were recorded where SHA search confirmed them (#128, #129, #135, #139, #140, #142, #152, #153, #184, #191 and #200). Several remain unmerged or have no exact PR association. No source branch was deleted, moved or rewritten.
+- The canonical archive inventory remains 103 refs, all indexed; 101 independently verified and two orphaned documentation snapshots. No runtime or production changes.
