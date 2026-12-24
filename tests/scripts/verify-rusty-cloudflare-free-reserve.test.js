@@ -1320,7 +1320,7 @@ test('runCloudflareFreeReserveCheck verifies all five exact historical failures 
   const cpuUntil = '2026-12-24T08:55:00.000Z';
   const cpuStart = '2026-12-22T08:55:00.000Z';
   const workflowCpuStart = '2026-12-24T02:55:00.000Z';
-  const workflowWithThreeErrors = activeRustyWorkflow({
+  const workflowWithFiveErrors = activeRustyWorkflow({
     instances: {
       queued: 0, running: 0, paused: 0, waiting: 0, errored: 5,
       complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
@@ -1344,7 +1344,7 @@ test('runCloudflareFreeReserveCheck verifies all five exact historical failures 
                   ? profileB0645ErroredWorkflowDetails()
                   : String(url).endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
                     ? profileB0845ErroredWorkflowDetails()
-                    : workflowWithThreeErrors;
+                    : workflowWithFiveErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1368,8 +1368,8 @@ test('runCloudflareFreeReserveCheck verifies all five exact historical failures 
     knownProfileB0645ErroredInstanceId,
     knownProfileB0845ErroredInstanceId
   ]);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
-  assert.equal(result.projectedWorkflowStepsToday, 1_519);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 147);
+  assert.equal(result.projectedWorkflowStepsToday, 1_617);
 
   const mismatchedDetailsFetch = async (url, options) => {
     if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
