@@ -1,4 +1,4 @@
-# Final lifecycle review — 249 archive refs reconciled (2026-12-24T03:48:00Z)
+# Final lifecycle review — 252 archive refs reconciled (2026-12-24T03:54:00Z)
 
 - Direct Git refs readback returned 249 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 249. Two hundred and forty-seven match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
 - All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four retain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
