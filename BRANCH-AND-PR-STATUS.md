@@ -1,3 +1,14 @@
+# Branch and PR status — live archive reconciliation (2026-12-24T04:30:07.525Z)
+
+- Live `archive/recycle-bin/` refs read directly from GitHub: 1203.
+- Distinct archive refs previously indexed: 1152; additional exact-SHA refs now indexed: 51; total distinct refs represented: 1203.
+- Every additional archive ref matched one or more still-existing non-archive source branches by identical commit SHA; all matching source refs are recorded in the register.
+- All previously indexed archive entries passed exact archive-ref SHA comparison. Additional entries were independently matched against live source refs by SHA.
+- PR #1295 remains draft and documentation-only. Do not merge until a fresh inventory check, all three file diffs, and required checks are reviewed.
+- No production, Worker, Cloudflare, D1, secret, model, quota or live Moltbook changes.
+
+---
+
 # Branch and PR status — latest archive reconciliation (2026-12-24T04:26:26.708Z)
 
 - Live archive refs read: 1152; 18 additional late-arriving refs indexed in PR #1295.
