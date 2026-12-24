@@ -112,10 +112,39 @@ function runtimeFor(runtimeFactory, env, envelope) {
 
 const PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS = 6 * 60 * 60_000;
 
+function isSafelyIsolatedQuarantinedPost(pending) {
+  const receipt = pending?.submission?.receipt;
+  const submissionResult = receipt?.submissionResult;
+  const evidence = pending?.outcome?.publicReadbackEvidence;
+  const submissionEvidence = pending?.outcome?.submissionEvidence;
+  const remoteId = submissionResult?.remoteId;
+  return pending?.submission?.state === 'receipt-saved' &&
+    pending?.intent?.kind === 'post' &&
+    pending?.job?.kind === 'post' &&
+    receipt?.transportOutcome === 'accepted' &&
+    submissionResult?.remoteKind === 'post' &&
+    submissionResult?.verificationStatus === 'quarantined' &&
+    submissionResult?.verificationReason === 'force-direction-ambiguous' &&
+    submissionResult?.answerSubmissionAttempted === false &&
+    pending?.outcome?.transportOutcome === 'accepted' &&
+    pending?.outcome?.publicReadback === 'visible-unverified' &&
+    pending?.outcome?.resolution?.state === 'uncertain' &&
+    pending?.outcome?.resolution?.reason === 'post-visible-verification-pending' &&
+    evidence?.available === true &&
+    evidence?.visible === true &&
+    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    evidence.remoteId === remoteId &&
+    Number.isFinite(Date.parse(evidence.readbackAt ?? '')) &&
+    submissionEvidence?.remoteId === remoteId &&
+    submissionEvidence?.verificationStatus === 'quarantined' &&
+    submissionEvidence?.verificationReason === 'force-direction-ambiguous' &&
+    submissionEvidence?.verificationAnswerWasSubmitted === false;
+}
+
 function pendingSubmissionNeedsRecovery(pending, now) {
-  if (pending?.outcome?.publicReadback !== 'visible-unverified') return true;
-  const readbackAt = pending.outcome.publicReadbackEvidence?.readbackAt ?? pending.outcome.readbackAt;
-  const readbackMs = Date.parse(readbackAt ?? '');
+  if (!isSafelyIsolatedQuarantinedPost(pending)) return true;
+  const readbackAt = pending.outcome.publicReadbackEvidence.readbackAt;
+  const readbackMs = Date.parse(readbackAt);
   const nowMs = Date.parse(now ?? '');
   return !Number.isFinite(readbackMs) || !Number.isFinite(nowMs) ||
     nowMs - readbackMs >= PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS;
@@ -465,8 +494,14 @@ export async function runPublicActionPreparationStep({
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
+    const canIsolatePendingPosts = pendingSubmissions.length > 0 &&
+      pendingSubmissions.every(isSafelyIsolatedQuarantinedPost);
+    const permittedKinds = canIsolatePendingPosts
+      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+      : null;
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
       !pendingActionIds.has(job?.id) &&
+      (!permittedKinds || permittedKinds.has(job?.kind)) &&
       (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
     if (jobs.length === 0) {
       return {
