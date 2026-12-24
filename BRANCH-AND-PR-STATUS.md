@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only scope; 709 live archive refs (2026-12-24T04:05:01.294Z)
+
+- Fresh live readback: 709 `archive/recycle-bin/` refs. The previous main register had 696 distinct archive-ref names; this pass indexes 13 additional refs, each verified at the exact SHA returned by GitHub.
+- The 13 additions are historical `docs/*` snapshots and aliases. Twelve resolve to the current source branch at the same SHA; one is an older head of `docs/reconcile-696-live-archive-index-20261224`, whose current head has advanced to `7dd917890a92d70ead5fcde56963013c455c925f`. Both historical and current heads are preserved and clearly distinguished.
+- No new archive refs were created in this pass. No original source refs were deleted, moved or rewritten.
+- PR #1291 is stale against main and reported unmergeable; this replacement documentation PR is based on current main.
+- Owner direction remains archive-only. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 696 live archive refs (2026-12-24T04:02:08.747Z)
 
 - Owner direction: archive-only; do not delete, move or rewrite original source branches.
