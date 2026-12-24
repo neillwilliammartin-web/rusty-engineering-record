@@ -1,3 +1,14 @@
+## 2026-12-24T03:40:00Z — 241 archive refs reconciled; original branches retained
+
+- Archive inventory: 241 refs, all indexed; 239 exact current-source/recorded-PR-head/merge SHA matches and two older documentation snapshots without a current source branch. Duplicate aliases are included in ref totals, not unique history totals.
+- Added exact heads for PR #1260 `579b4c01467281bdfbb49554b373132cc2dccbea`, PR #1261 `f35dbdd00fc18aee9da0a411e1d5839ebda61682`, PR #1262 `470c902307017c41639ee1126a5ba3802f4eda83`, and PR #1263 `059303b666a22fa00f17d263203d9f6e9f6b75bf`. All seven archive refs (including duplicate aliases) were independently read back and matched the exact recorded PR-head SHAs.
+- Held-post-intent pair remains protected: two source refs share SHA `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired CI artifacts expire 12 January 2027; preserve their evidence and source refs through expiry.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only future retirement shortlist. All 91 distinct candidate-head SHAs have exact archive coverage.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action. Do not delete, move or rewrite any source refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:11:30.814Z — 234 archive refs indexed; PR1259 exact head preserved
 
 - Archive register: 234 refs, all indexed; 232 exact source/recorded-PR-head/merge-commit matches and two orphaned documentation snapshots.
