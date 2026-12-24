@@ -1100,3 +1100,12 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - The documentation-only PR #1193 became non-mergeable after `main` advanced. Its exact head `d6f303c93ecce62d095090fa5247e7f6ef4bd91d` is preserved at `archive/recycle-bin/2026-12/docs-recycle-bin-stale-reservation-scope-stale-base-20261224`; archive/source comparison is identical. PR #1193 was closed unmerged; clean-base replacement is #1194.
 - PR associations, tags/workflow references and branch-protection status for the stale-reservation source branch remain unconfirmed. Original source ref remains retained; no delete-ref action is available.
 - Recent divergent commenting/notification candidates contain unique commits and remain retained. No runtime or production changes.
+
+
+## 24 December 2026 — retained candidate audit
+
+- Compared eight recent candidate branches against `rusty-production-release-20261211`. Six branches retain unique candidate-only commits and are explicitly preserved: commenting fairness (1), notification retry (2), approved 55/15 comment limits (21), separate release-monitor lock (16), verification scalar/ellipsis (2), and workflow capacity/free budget (8).
+- Candidate-only changes touch production source, workflow and tests; none is safe to classify as an obsolete duplicate solely from age or similar naming.
+- Two other candidates are already indexed and fully reachable from production; no PR association is asserted for these exact source refs — `candidate/rusty-0045-boundary-and-notification-retry-20261224` (0 unique, 11 production-only) and `candidate/rusty-commenting-recovery-consolidated-20261224` (0 unique, 16 production-only). Their archive snapshots already exist.
+- Older branches with 1–27 unique candidate-only commits remain retained pending individual PR/tag/workflow/recovery checks. Tag enumeration and branch-protection status are unavailable through the connected actions.
+- No source branch was deleted, moved or rewritten; no runtime or production actions.

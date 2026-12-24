@@ -188,3 +188,23 @@ Record the UTC date, original branch name(s), exact original SHA, archive ref, r
 - Documentation PR #1193 became stale when `main` advanced (three documentation commits ahead / one commit behind). Its exact head `d6f303c93ecce62d095090fa5247e7f6ef4bd91d` was archived at `archive/recycle-bin/2026-12/docs-recycle-bin-stale-reservation-scope-stale-base-20261224`; read-back comparison is identical. PR #1193 was closed unmerged. Its changes are being reapplied from the latest `main` in clean-base PR #1194.
 - Archive register accounting: 80 refs total; 72 independently confirmed against source/PR-head SHAs, two orphaned documentation snapshots, and six archive refs still awaiting reconciliation.
 - Recent divergent commenting/notification candidates remain preserved pending their own PR, tag, workflow and recovery-value review. No source branch was deleted or rewritten. No runtime/production changes.
+
+
+### Retained candidate audit — current production-release comparison (24 December 2026)
+
+The following recent candidates were compared with `rusty-production-release-20261211`. Candidate-only commit counts below are from the candidate side of the exact GitHub compare; these are not inferred from branch age or PR status.
+
+| Candidate branch | Exact head SHA | Candidate-only commits | Changed paths in candidate-only range | Decision |
+|---|---|---:|---|---|
+| `candidate/rusty-commenting-fairness-workflow-boundary-20261224` | `83b1b172208679c7134416ab645259e68399188d` | 1 | `src/domain/heartbeat-workflow-limits.js`; `src/research/d1-research-repository.js`; `src/worker/research-workflow-coordinator.js`; `src/worker/workflow-envelope.js`; associated tests | Retain — unique workflow/research implementation. |
+| `candidate/rusty-notification-retry-and-known-failure-20261224` | `31a5faac91cded6f4c0acfb73d0fa5bcffe28672` | 2 | `scripts/verify-rusty-d1-free-reserve.mjs`; `src/platform/moltbook-notification-sync.js`; associated tests | Retain — unique notification retry and failure-handling work. |
+| `candidate/restore-approved-55-15-comment-limits-20261223` | `a9ce8cc790eeae8f731b44bf600819d9efdf9fe2` | 21 | Heartbeat engine, comment policy, D1 runtime/repository, workflow instance and related tests | Retain — substantial unique limit/accounting changes; do not treat as obsolete. |
+| `candidate/separate-release-monitor-lock-20261223` | `9b090140be87a72bc82cb04edc3fb137af032187` | 16 | Fast-feedback workflow, D1 heartbeat repository, research cycle, workflow coordinator and related tests | Retain — unique release-monitor/workflow-lock work. |
+| `candidate/two-claw-scalar-total-ellipsis-20261223` | `e8e7fa15ada18a5103b2604073b9552711aaca3e` | 2 | `src/platform/moltbook-verification.js`; `tests/platform/moltbook-verification.test.js` | Retain — unique verification implementation/tests. |
+| `candidate/workflow-capacity-free-budget-20261223` | `748b08227bcc89da23a8e4e8b6c266bcf2817fd6` | 8 | `src/worker/workflow-envelope.js`; research workflow coordinator and associated tests | Retain — unique workflow capacity/budget work. |
+
+Two additional branches were confirmed as already represented in the recycle-bin index and fully reachable from production: `candidate/rusty-0045-boundary-and-notification-retry-20261224` (0 candidate-only commits; 11 production-only) and `candidate/rusty-commenting-recovery-consolidated-20261224` (0 candidate-only commits; 16 production-only). Their exact heads are already preserved by existing archive refs. The stale reservation-scope candidate was also archived and indexed separately.
+
+Earlier candidate checks found two aliases sharing exact head `aec42a6051f34acd5301b09cd53d8746d163d618`; that shared head is already indexed. Several other older candidates retain 1–27 candidate-only commits and remain outside archive/deletion scope until their individual PR, tag, workflow and recovery-value checks are complete.
+
+No candidate source refs were deleted, moved or rewritten. Tag enumeration and branch-protection status remain unavailable through the connected GitHub actions. This is a read-only candidate triage plus documentation record; no runtime, production, Worker, Cloudflare, D1, secret, Cron, model, quota or Moltbook activity changed.

@@ -1454,3 +1454,12 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - First documentation PR #1193 became stale after main advanced. Its exact head `d6f303c93ecce62d095090fa5247e7f6ef4bd91d` was archived at `archive/recycle-bin/2026-12/docs-recycle-bin-stale-reservation-scope-stale-base-20261224`, verified identical, then PR #1193 was closed unmerged. Reapply the same docs from current main in clean-base PR #1194.
 - Keep original source branch and stale documentation branch refs intact. Tag/workflow/protection checks for the candidate branch remain unconfirmed; no delete action is exposed.
 - Recent divergent commenting/notification branches still have unique commits and must remain preserved pending further audit. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook action.
+
+
+## 2026-12-24 — retained candidate audit checkpoint
+
+- Fresh current-main SHA used for this checkpoint: `bc32887175b27b8734c522f00169fdeead6e4050`. Canonical archive register reports 80 archive refs, 72 independently verified against source/recorded PR heads, two orphaned documentation snapshots and six awaiting reconciliation.
+- Compared recent candidates with `rusty-production-release-20261211`. Preserve the six candidates with unique source/test commits: `candidate/rusty-commenting-fairness-workflow-boundary-20261224` (1), `candidate/rusty-notification-retry-and-known-failure-20261224` (2), `candidate/restore-approved-55-15-comment-limits-20261223` (21), `candidate/separate-release-monitor-lock-20261223` (16), `candidate/two-claw-scalar-total-ellipsis-20261223` (2), and `candidate/workflow-capacity-free-budget-20261223` (8).
+- `candidate/rusty-0045-boundary-and-notification-retry-20261224` and `candidate/rusty-commenting-recovery-consolidated-20261224` have zero candidate-only commits relative to production and are already represented in the exact-SHA archive index. Keep their original refs; deletion remains unavailable.
+- Several older candidate branches still have unique commits (1–27 in the sampled set); keep them until each is individually reconciled. Tag enumeration and branch-protection status are unavailable; do not infer clearance.
+- Continue by reconciling the six archive refs awaiting verification, then review older candidate branches with unique history. Do not delete original refs, and do not touch production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity.
