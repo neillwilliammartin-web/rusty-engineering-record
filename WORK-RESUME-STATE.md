@@ -1,3 +1,12 @@
+## 2026-12-24T04:32:49.384Z — feature branch archive snapshots
+
+- Added 65 archive refs for feature branches with no open PR and no prior exact-SHA archive coverage.
+- Each archive ref resolves to the exact original branch head SHA; original branches remain present.
+- Live archive refs at readback: 1268. The register now includes 1268 distinct refs at this checkpoint.
+- No deletion, movement, rewrite, production/runtime or live Moltbook action.
+
+---
+
 ## 2026-12-24T04:30:07.525Z — complete live archive ref reconciliation
 
 - Direct Git refs readback: 1203 live `archive/recycle-bin/` refs.
