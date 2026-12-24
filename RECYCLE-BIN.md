@@ -194,6 +194,8 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1197](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1197) — stale-base v354/readme archive index; closed unmerged after main advanced; exact head archived.
 - [#1198](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1198) — clean-base v354/readme/stale-PR archive index; merged.
 
+- [#1205](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1205) — reconciled the 93-ref recycle-bin index and three historical candidate snapshots; merged.
+
 ## Required audit record for every future entry
 
 Record the UTC date, original branch name(s), exact original SHA, archive ref, related PRs, unique-commit/reachability evidence, tag and workflow-reference checks, protection status, rollback/future-work assessment, archive comparison result, original-ref status, and any later restore or deletion event.
