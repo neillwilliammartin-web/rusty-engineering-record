@@ -1,3 +1,15 @@
+## 2026-12-23T23:58:29Z — completed: PR #1134 deployed as Worker v366
+
+- PR #1134 merged at `23:56:58Z`; exact merge/source SHA `247cc522404b8d17514e44573f4e86b79be85530`.
+- Controlled release #51468274636 completed SUCCESS at `23:58:29Z`.
+- Worker `rusty-moltbook-live` v366, version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`, 100% traffic; Cron `15,45 * * * *` unchanged.
+- Exact bundle SHA-256 `1138353dc03fd9f7ff0af77d50720c1b9c83dbd825610f5dc3c9aea17695ca03`; ETag `6d7a6a7fb7419f37829a545eb5acf1b3a439836b96b84cdaf22aa945e5986961`.
+- Exact-SHA Source CI #51468274707, first-pass writing #51468274817, offline CPU profile, Free/D1 reserve, Cron CPU baseline, two-stage release, bundle/binding/traffic/Cron readback all passed.
+- Workflow capacity raised 43→48 work steps / 50 total envelope. Free worst-case estimate 2,352/3,000 daily steps; 648 reserve. No measured CPU improvement is claimed.
+- No D1 migration/write, secret/model/quota/Cron change or public test action. Next natural acceptance: 00:15 Profile A / 00:30 review.
+
+---
+
 ## 23 December 2026, 23:25 UTC — PR #1131 released as Worker v364
 
 - PR #1131 merged as source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a` at `23:14:41Z`.
