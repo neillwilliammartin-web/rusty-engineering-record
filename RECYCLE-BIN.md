@@ -817,7 +817,7 @@ The 97-branch inventory is now fully classified: 84 unique-work candidates have 
 
 ### Zero-unique candidate branches — future archive-only candidate group (24 December 2026)
 
-All thirteen branches below were compared directly with `rusty-production-release-20261211`: each has zero candidate-only commits and is already an ancestor of production. All thirteen exact source heads compare identically with one of seven archive refs. These are the only candidate branches currently suitable for *future deletion review* on commit-graph grounds; this is not deletion approval. The connected GitHub actions do not expose source-ref deletion or branch-protection/tag enumeration, so all original refs remain intact.
+All thirteen branches below were compared directly with `rusty-production-release-20261211`: each has zero candidate-only commits and is already an ancestor of production. All thirteen exact source heads compare identically with one of seven archive refs. This is a historical commit-graph classification only. Under the owner's archive-only direction, these branches remain in the recycling bin and their original refs stay intact; no deletion review or deletion action is planned.
 
 | Candidate branch | Exact source SHA | Exact archive ref | Candidate-only commits | Production-only commits | PR evidence | Result / gate |
 |---|---|---|---:|---:|---|---|
