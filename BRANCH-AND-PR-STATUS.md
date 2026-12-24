@@ -1228,3 +1228,10 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Pairwise comparisons of the saved-draft and verification-public-visibility families returned divergent histories, not simple duplicate aliases.
 - PR associations were recorded where SHA search confirmed them (#131, #138, #148, #151, #197, #464, #954 and #956). Several PRs are closed without confirmed merge status; the remaining branches have no exact PR association found. No source branch was deleted, moved or rewritten.
 - Archive inventory remains 103 refs, all indexed; 101 independently verified and two orphaned documentation snapshots. No runtime or production changes.
+
+
+## 24 December 2026 — documentation-only candidate archived
+
+- Archived `candidate/engineering-workflow-timestamps-20261213` at exact SHA `c327570692d91e5495619c7a905e641e281143e9`. PR #187 is merged; changed paths are documentation/operator records only and the commit explicitly records no runtime source, tests, D1 or Worker changes.
+- Archive `archive/recycle-bin/2026-12/candidate-engineering-workflow-timestamps-20261213` compares identical with the original branch (0 ahead / 0 behind). Original source branch remains intact.
+- Canonical inventory is now 104 refs: 102 verified source/PR-head matches and two orphaned documentation snapshots. No production or runtime changes.
