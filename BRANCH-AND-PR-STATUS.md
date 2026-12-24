@@ -1,3 +1,15 @@
+# Branch and PR status — 24 December 2026, 1,271-ref scan
+
+- Recycle-bin PRs #1149–#1152, #1154, #1155, #1157, #1158, #1160 and #1162 are merged.
+- PRs #1153, #1156 and #1159 were closed unmerged after being superseded; their exact commits are preserved by archive refs where recorded.
+- `RECYCLE-BIN.md` contains twenty exact-SHA archive refs. All twenty archive refs were independently compared with their source SHAs and returned identical.
+- Latest complete scan: 1,271 branch refs across 13 populated pages; 30 duplicate-head groups. Twenty archived refs preserve obsolete/superseded material; eleven remaining duplicate-head groups are explicitly listed in the register and deliberately retained as potentially useful unmerged candidates/diagnostics.
+- Four `temp/rusty-candidate-sync*` branches remain untouched because their divergent histories contain extensive unique source and documentation.
+- The connected GitHub actions do not expose a supported delete-ref action. Original refs remain; no original ref was moved or rewritten. ChatGPT can discover, assess, archive, verify, index and restore autonomously, but cannot remove original refs through the current connector.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, recycle-bin control complete
 
 - Recycle-bin PRs #1149–#1152, #1154, #1155, #1157, #1158 and #1160 are merged.
