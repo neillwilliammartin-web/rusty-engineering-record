@@ -1,13 +1,14 @@
-# Final lifecycle review — 225 archive refs reconciled (2026-12-24T03:04:00Z)
+# Final lifecycle review — 227 archive refs indexed (2026-12-24T03:18:00Z)
 
-- Live Git refs readback returned 225 `archive/recycle-bin/` refs; all 225 are indexed in RECYCLE-BIN.md.
-- Latest additions preserve PR #1240's lifecycle-review head, PR #600's historical merge commit, PR #1245's docs index head and PR #1246's docs index head, each at exact recorded SHA.
-- Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
-- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
-- No connected GitHub delete-ref action is available. No original source ref has been deleted, moved or rewritten; no ref-update workaround will be used.
+- All 97 candidate branches remain classified: 84 contain unique candidate-only commits and must be preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots. All 91 distinct candidate-head SHAs remain recoverable.
+- Archive inventory: 227 refs, all indexed; 225 exact current-source/recorded-PR-head/merge SHA matches and two older documentation snapshots without a current source branch. Duplicate aliases are included in the ref count, not as unique commit histories.
+- Fresh repository reference readback: tags [], releases [], rulesets []. Classic branch-protection read returned HTTP 403, so protection remains unverified.
+- Actions artifact inventory: 4,339 total across 44 pages. Seven of thirteen zero-unique branch names have non-expired workflow artifacts; their evidence links are recorded in RECYCLE-BIN.md. Preserve those workflow evidence links.
+- No delete-ref action is exposed by connected GitHub tools. No original source branch has been deleted, moved or rewritten; no workaround via ref update will be used.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 # Final lifecycle review — 224 archive refs reconciled (2026-12-24T03:03:00Z)
 
