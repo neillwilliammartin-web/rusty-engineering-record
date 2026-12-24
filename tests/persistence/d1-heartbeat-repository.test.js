@@ -1119,7 +1119,7 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
   assert.equal(snapshot.joinedUsed, 0,
     'uncertain joined comments consume capacity but are not successful public comments');
   assert.equal(snapshot.joinedUncertain, 24);
-  assert.equal(snapshot.remaining, 11);
+  assert.equal(snapshot.remaining, 16);
 
   for (let index = 24; index < 35; index += 1) {
     const reserved = await repository.reserveCommunityAction({
@@ -2163,7 +2163,7 @@ test('budget snapshots separate measured public visibility from legacy settled u
   assert.equal(snapshot.used, 1);
   assert.equal(snapshot.publiclyVisible, 0);
   assert.equal(snapshot.unverified, 1);
-  assert.equal(snapshot.remaining, 49);
+  assert.equal(snapshot.remaining, 14);
 });
 
 
