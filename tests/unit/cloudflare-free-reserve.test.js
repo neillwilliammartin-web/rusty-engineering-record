@@ -451,6 +451,67 @@ test('release guard rejects any mismatch in the exact 00:45 Workflow failure ide
 });
 
 
+test('release guard reconciles the exact 13:45 Profile B settled-reservation failure', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224134500000'
+  );
+  assert.ok(expected);
+  assert.equal(expected.resolvedByCommit, 'cd7871e9044451b248b0ddd16303c099409e60db');
+  const instance = {
+    params: { heartbeatId: expected.id, scheduledAt: expected.scheduledAt, workProfile: 'b' },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:40:00.000Z'),
+    expected.id
+  );
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance({ ...instance, end: '2026-12-24T13:46:23.322Z' }, expected, '2026-12-24T23:40:00.000Z'),
+    /exact approved historical incident/u
+  );
+});
+
+test('release guard reconciles the exact 22:45 Profile B settled-reservation failure', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224224500000'
+  );
+  assert.ok(expected);
+  assert.equal(expected.resolvedByCommit, 'cd7871e9044451b248b0ddd16303c099409e60db');
+  const instance = {
+    params: { heartbeatId: expected.id, scheduledAt: expected.scheduledAt, workProfile: 'b' },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:40:00.000Z'),
+    expected.id
+  );
+  for (const mismatch of [
+    { versionId: '00000000-0000-0000-0000-000000000000' },
+    { step_count: expected.stepCount + 1 },
+    { error: { name: 'Error', message: 'unapproved failure' } },
+    { trigger: { source: 'manual' } }
+  ]) {
+    assert.throws(
+      () => verifyHistoricalWorkflowInstance({ ...instance, ...mismatch }, expected, '2026-12-24T23:40:00.000Z'),
+      /exact approved historical incident/u
+    );
+  }
+});
+
 test('Free-plan Workflow projection counts 48 envelope steps plus one PostHog summary step', () => {
   assert.equal(FREE_PLAN_LIMITS.workflowStepsPerHeartbeat, 49);
   assert.equal(FREE_PLAN_LIMITS.heartbeatsPerDay, 48);
