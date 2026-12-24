@@ -347,7 +347,11 @@ export async function runPublicActionPreparationStep({
     const pendingActionIds = new Set(pendingSubmissions
       .map(item => item?.submission?.actionId)
       .filter(id => typeof id === 'string' && id.trim()));
-    const pendingForRecovery = pendingSubmissions.find(item => pendingSubmissionNeedsRecovery(item, now));
+    // The repository caps this read at 50. A full batch may be truncated,
+    // so fail closed rather than assuming every unresolved marker was inspected.
+    const pendingForRecovery = pendingSubmissions.length >= 50
+      ? pendingSubmissions[0]
+      : pendingSubmissions.find(item => pendingSubmissionNeedsRecovery(item, now));
     if (pendingForRecovery) {
       const pending = pendingForRecovery;
       const marker = pending?.submission;
@@ -495,6 +499,7 @@ export async function runPublicActionPreparationStep({
       throw new TypeError('public-action Workflow could not load due jobs');
     }
     const canIsolatePendingPosts = pendingSubmissions.length > 0 &&
+      pendingSubmissions.length < 50 &&
       pendingSubmissions.every(isSafelyIsolatedQuarantinedPost);
     const permittedKinds = canIsolatePendingPosts
       ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
