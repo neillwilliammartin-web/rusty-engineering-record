@@ -1,3 +1,13 @@
+# Branch and PR status — 138 archive refs; 84 unique candidate histories reviewed (2026-12-24T02:57:31.067Z)
+
+- Archive inventory: 138 exact-SHA refs are present and all 138 are indexed. One hundred and thirty-six refs match extant source or exact recorded PR-head SHAs; two older documentation archives have no current source ref but retain their exact commit objects.
+- Candidate inventory: all 97 current candidate refs have been compared with rusty-production-release-20261211. Eighty-four have candidate-only commit ancestry; thirteen are production ancestors covered by seven exact-SHA archive snapshots. The final eight unique-work branches now have detailed current-head SHA, PR, merge-ancestry and recovery records.
+- Seven of those eight branches are exact merged PR heads whose merge commits are ancestors of production (#957, #709, #1069, #608, #607, #954 and #187). Their exact source/archive SHAs match. The eighth, candidate/rusty-final-20261221, has four later commits beyond merged PR #962's exact archived head and remains preserved.
+- Three additional archived candidates were confirmed to have zero candidate-only commits: rusty-followup (no PR), rusty-combined-r2 (PR #961 closed unmerged) and rusty-consolidated-20261223 (PR #1022 merged). Their exact heads are already reachable from production.
+- For the eight unique-work branches, default-branch code search returned zero exact branch-name references; repository tag refs and rulesets returned empty lists. Branch-protection reads returned 403 for all eight, so protection status remains unavailable. No delete-ref operation is exposed.
+- Decision: seven merged exact-head branches and the three zero-ahead ancestors are potential retirement candidates, but none is deleted. Keep rusty-final's newer head. No original source ref was deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
 # Branch and PR status — 140 archive refs indexed; candidate audit complete (2026-12-24T02:54:44.008Z)
 
 - Current archive-prefix scan returned 140 refs; RECYCLE-BIN.md now indexes all 140. One hundred and thirty-eight match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
