@@ -2626,3 +2626,15 @@ The following closed PR source heads and three subsequently advanced source-bran
 - No open PRs were returned by the repository open-PR listing at this checkpoint. No source refs were deleted, moved or rewritten.
 - Incremental archive inventory: **1,752** archive refs (+19 from the earlier 1,733 baseline); **1,510** non-recycle source refs (+16 from the earlier 1,494 baseline). Counts are incremental, not a fresh all-pages recount.
 - The merged PR #1311 is not represented as deployed here; production promotion and natural-heartbeat acceptance remain separate.
+
+
+## Administrative archive pin — PR #1312 documentation branch — 2026-12-24T09:15:29Z
+
+| Archived UTC date | Original branch ref | Original commit SHA | Archive ref | Related PR | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | `docs/archive-closed-prs-1296-1309-20261224` | `444176ad1b0fd8dc20a7b9978b6c3b9e0bea4364` | `archive/recycle-bin/2026-12/branch-docs-archive-closed-prs-1296-1309-20261224` | #1312 | Documentation-only PR #1312 merged to `main` as `1d1a485a11f88a738f5af9bfd286d6137a1ac162`; the exact PR head is independently preserved and read back at this archive ref. | Original documentation branch retained; no deletion |
+
+- Archive ref readback: exact SHA `444176ad1b0fd8dc20a7b9978b6c3b9e0bea4364` (1/1).
+- This closes the documentation-branch snapshot created for the PR #1296–#1311 archive catch-up. `main` remains the canonical operator-documentation branch and is intentionally not archived.
+- Incremental inventory from the prior 1,733 archive / 1,494 source baseline: **1,753 archive refs** (+20) and **1,511 non-recycle source refs** (+17). Based on the previously verified 1,493/1,494 source-head coverage, the additional 17 source branches are now exact-pinned (1,510/1,511); `main` remains the intentional exception. Counts are incremental, not a fresh all-pages recount.
+- No source branch was deleted, moved, rewritten or force-updated. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed by this archive operation.
