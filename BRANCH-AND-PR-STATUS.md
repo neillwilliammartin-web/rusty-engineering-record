@@ -1,3 +1,15 @@
+# Branch and PR status — fresh recycle-bin audit (2026-12-24T06:00:00Z)
+
+- Exact PR branch head before this checkpoint: `29e9d21d8143f0ed85b183f5c72be3c0204e163c` (PR #1295; open, draft, unmerged).
+- Live refs: 3,226 total; 1,732 `archive/recycle-bin/` refs; 1,494 non-archive refs.
+- All 1,732 live archive ref names are represented in `RECYCLE-BIN.md`; no missing or extra archive ref names.
+- Exact-SHA archive coverage of non-archive branch heads is 1,492/1,494. The only uncovered heads are `main` and this active PR #1295 branch. No other source branch currently needs an archive snapshot.
+- PR #1293 remains closed unmerged; its original branch remains intact and its exact head is preserved by the separately recorded archive ref.
+- PR #1295 remains documentation-only. Its observed head has zero check runs and zero commit statuses; this is not a CI pass. Keep draft/unmerged pending review and any repository-required checks.
+- No original source branch was deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — current archive-only position (2026-12-24T05:59:36.695Z)
 
 - Live GitHub refs: **3,226** total; **1,732** recycle-bin refs; **1,494** non-archive refs.
