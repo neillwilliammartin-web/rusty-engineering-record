@@ -1,3 +1,13 @@
+# Branch and PR status — live archive reconciliation (2026-12-24T04:08:45.574Z)
+
+- Live archive refs observed: 791; current PR register before this pass: 771; newly indexed: 20; existing recorded SHA mismatches: 0.
+- All newly indexed entries are `fix/*` branches with archive refs independently read back at the exact current source head SHA. Original source branches remain present and untouched.
+- PR #1293 remains documentation-only and has been reconciled onto current main. No force-push or forced merge.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner direction remains archive-only; no branch deletion is part of this work.
+
+---
+
 # Branch and PR status — live archive reconciliation (2026-12-24T04:07:43.658Z)
 
 - Live archive refs observed: 771; canonical main register before this pass: 707; newly indexed: 64; existing recorded SHA mismatches: 0.
