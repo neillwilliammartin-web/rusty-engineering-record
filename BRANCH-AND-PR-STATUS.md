@@ -1,4 +1,4 @@
-# Branch and PR status — 118 archive refs indexed (2026-12-24T02:50:00Z)
+# Branch and PR status — 124 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Fourteen previously unindexed archive refs are now documented: twelve merged production-release PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) plus two documentation checkpoint heads (one no-PR resume checkpoint and closed-unmerged PR #1214). All fourteen source/archive SHA pairs match.
 - The twelve production-release PR merge commits are ancestors of the current production release branch. Their original source branches remain present and unprotected; exact source heads match merged PR heads. No exact branch-name references were found in default-branch code search. Tag enumeration is unavailable through the connector.
@@ -1260,3 +1260,10 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Added the exact historical `main` head `7948c6f7fdbae3959163173b61af944fb7fc2de1` as `archive/recycle-bin/2026-12/shared-head-7948c6f7fdbae3959163173b61af944fb7fc2de1`.
 - Current `main` is eight commits ahead of that snapshot and contains it as an ancestor; this is a development-history checkpoint, not a production-release archive.
 - Canonical inventory is now 119 refs: 117 verified and two orphaned documentation snapshots. No source ref deleted or rewritten; no production/runtime changes.
+
+
+## 24 December 2026 — five further candidate archive refs reconciled
+
+- Fresh paginated scan returned 124 archive refs; five more are now indexed. All five source branches remain present and each source/archive comparison is identical (0 ahead / 0 behind).
+- The branches cover first-pass writing/budget, post-recovery/heartbeat fixes, public-comment accounting, research-profile log nesting and lazy PostHog import. PR/release/rollback value remains pending; no source branch is classified as obsolete.
+- Canonical inventory is now 124 refs: 122 verified exact source/recorded-head matches and two orphaned documentation snapshots. No source refs deleted, moved or rewritten; no production/runtime changes.
