@@ -1,16 +1,18 @@
-## 24 December 2026 — twenty verified archive refs and complete scan
+## 24 December 2026 — twenty-one verified archive refs and complete scan
 
-The canonical recycle-bin register now records twenty exact-SHA archive refs. Every archive ref was independently compared against its source SHA and returned identical.
+The canonical recycle-bin register now records twenty-one exact-SHA archive refs. All twenty-one archive refs have been compared against their source SHAs and returned identical.
 
-The complete repository scan covers 1,265 branch refs across 13 populated pages and identifies 30 duplicate-head groups. Nineteen archived groups still have their original branch aliases; one superseded docs source branch no longer appears in the branch listing after PR close. Eleven duplicate-head groups remain unarchived because they include potentially useful unmerged candidates or diagnostics.
+The complete repository scan covers 1,268 branch refs across 13 populated pages and identifies 30 duplicate-head groups. Twenty groups have verified archive refs; ten duplicate-head groups remain unarchived because they contain potentially useful unmerged candidates or diagnostics. One additional archive ref preserves a superseded documentation commit whose original source branch no longer appears in the branch listing.
 
-Two superseded documentation branches were preserved:
-- `docs/recycle-bin-alias-count-20261224` at `478525f5c7ecbd8c0a3964a94132328555b9605f` (PR #1156, closed superseded).
-- `docs/fix-recycle-bin-register-20261224` at `2783b99613c5a674cea743f8c6234a4ee21cc56e` (PR #1153, closed stale).
+The newest archive preserves:
+- Original refs: `fix/rusty-gemma-inbox-research-quality-20261215` and `fix/rusty-release-candidate-20261215`.
+- Shared SHA: `634c88845a05482d4907653843f2208b780a8f7d`.
+- Archive ref: `archive/recycle-bin/2026-12/shared-head-634c88845a05482d4907653843f2208b780a8f7d`.
+- PR #450 explicitly names merged PRs #456 and #458 as successors; both successor merge commits are contained in the current production release.
+- Archive comparison returned identical. Tag/workflow-reference and branch-protection checks were unavailable through the connected actions; both originals remain untouched.
 
-PR #1158's 1,262-ref / 29-group scan was superseded by the later full scan after two more archive refs were added. PR #1159 was closed stale after main advanced; no changes from it were merged.
+All original refs still present remain untouched. The connected GitHub actions do not expose a supported delete-ref operation. No production runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
-All original refs still present remain untouched. The connected GitHub actions do not expose a supported delete-ref operation, so this is reversible preservation rather than a completed move/delete. No production runtime or public Moltbook activity changed.
 
 ---
 
