@@ -2638,3 +2638,14 @@ The following closed PR source heads and three subsequently advanced source-bran
 - This closes the documentation-branch snapshot created for the PR #1296–#1311 archive catch-up. `main` remains the canonical operator-documentation branch and is intentionally not archived.
 - Incremental inventory from the prior 1,733 archive / 1,494 source baseline: **1,753 archive refs** (+20) and **1,511 non-recycle source refs** (+17). Based on the previously verified 1,493/1,494 source-head coverage, the additional 17 source branches are now exact-pinned (1,510/1,511); `main` remains the intentional exception. Counts are incremental, not a fresh all-pages recount.
 - No source branch was deleted, moved, rewritten or force-updated. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed by this archive operation.
+
+
+## Archived duplicate candidate — PR #1315 — 2026-12-24T23:38:53Z
+
+| Archived UTC date | Original branch ref | Original commit SHA | Archive ref | Related PR | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | `candidate/rusty-workflow-report-and-reservation-idempotency-20261224` | `140e37396f04cccc40ed5eaa731d011ad24d4503` | `archive/recycle-bin/2026-12/branch-candidate-rusty-workflow-report-and-reservation-idempotency-20261224` | #1315 (closed unmerged) | Duplicate/superseded by PR #1313 (merged as `cd7871e9044451b248b0ddd16303c099409e60db`) and PR #1314 (active exact historical reserve-gate reconciliation). Candidate's additional failure-reporting and detailed notification telemetry changes were not merged. Archive ref independently read back at exact SHA (1/1). | Original branch retained; no deletion, movement or rewrite |
+
+- PR #1315 closed unmerged at 23:38:53Z to avoid duplicate/conflicting release changes. The exact source head remains recoverable from the archive ref; original source branch remains unchanged.
+- Incremental inventory: **1,754** archive refs and **1,512** non-recycle source refs from the previously recorded 1,753 / 1,511 baseline. Incremental only; no fresh all-pages recount.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed by this archive operation.

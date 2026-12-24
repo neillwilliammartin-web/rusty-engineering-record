@@ -2255,3 +2255,11 @@ The following records are preserved as historical evidence only. Their archive c
 - Its exact source branch head `444176ad1b0fd8dc20a7b9978b6c3b9e0bea4364` was preserved at `archive/recycle-bin/2026-12/branch-docs-archive-closed-prs-1296-1309-20261224` and independently read back at the exact SHA.
 - Incremental inventory now 1,753 archive refs and 1,511 non-recycle source refs. All new source branches since the 1,733/1,494 baseline are exact-pinned; `main` remains the intentionally excluded canonical documentation branch.
 - No original branch was deleted, moved, rewritten or force-updated. No production/runtime resources were changed by this documentation archive operation.
+
+
+# Archived duplicate release candidate — PR #1315 — 2026-12-24T23:38:53Z
+
+- PR #1315 `Fix Workflow recovery idempotency and heartbeat evidence reporting` closed unmerged at 23:38:53Z. It was superseded by the already-merged core fix PR #1313 and the active release-gate reconciliation PR #1314.
+- Exact source branch: `candidate/rusty-workflow-report-and-reservation-idempotency-20261224`; exact head: `140e37396f04cccc40ed5eaa731d011ad24d4503`.
+- Exact archive copy: `archive/recycle-bin/2026-12/branch-candidate-rusty-workflow-report-and-reservation-idempotency-20261224`; independently read back at the exact same SHA (1/1).
+- The original source branch remains unchanged. No deletion, movement, rewrite or force-update. The unmerged extra failure-reporting/notification-telemetry changes are retained only as a recoverable archive snapshot, not part of the active release.
