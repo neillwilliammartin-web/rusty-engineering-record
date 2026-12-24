@@ -1,3 +1,13 @@
+# Branch and PR status — 24 December 2026, 1,404-ref scan (2026-12-24T02:31:47.325Z)
+
+- Fresh complete branch enumeration: 1,404 refs across 16 pages. It found 103 `archive/recycle-bin/` refs; the five previously missing refs are now indexed in RECYCLE-BIN.md. The canonical register therefore accounts for all 103 archive refs. One hundred and one archive refs match extant original source branches or recorded PR heads; two older documentation snapshots have no current source branch but retain exact commit objects.
+- Five newly reconciled archives are exact SHA copies of their live source branches. Their changes remain unique relative to current production: `fix/adaptive-writing-length-current-20261219` (142 source-only commits), `fix-comment-first-pass-20261219-clean` (10), `fix-notification-draft-diagnostics-20261219` (3), `fix/technical-depth-comment-guidance-20261219` (2), and `tune-editorial-pass-threshold-20261219` (56). No exact PR association was returned for these branch heads. Preserve the original refs; these are not safe deletion candidates.
+- All five archive/source comparisons returned identical (0 ahead / 0 behind). No source ref was deleted, moved or rewritten. The archive copies are recovery snapshots, not approval to merge or deploy their contents.
+- The earlier 98-ref reconciliation remains recorded below. Tag enumeration and branch-protection inspection remain unavailable through the connected actions; no tag-clear or deletion-readiness claim is made.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 98 archive refs indexed (2026-12-24T02:38:00Z)
 
 - Five previously unindexed archive refs are now documented: four merged documentation/control branches (#1199, #1200, #1195 and #1103) plus one no-PR documentation checkpoint. All five source/archive SHA pairs were read back and match; all source branches remain unprotected and untouched.
