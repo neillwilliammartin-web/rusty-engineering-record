@@ -118,7 +118,16 @@ function isSafelyIsolatedQuarantinedPost(pending) {
   const evidence = pending?.outcome?.publicReadbackEvidence;
   const submissionEvidence = pending?.outcome?.submissionEvidence;
   const remoteId = submissionResult?.remoteId;
-  return pending?.submission?.state === 'receipt-saved' &&
+  const actionId = pending?.submission?.actionId;
+  const idempotencyKey = pending?.submission?.idempotencyKey;
+  return typeof actionId === 'string' && actionId.trim() &&
+    pending?.submission?.jobId === actionId &&
+    pending?.intent?.id === actionId &&
+    pending?.job?.id === actionId &&
+    typeof idempotencyKey === 'string' && idempotencyKey.trim() &&
+    pending?.intent?.idempotencyKey === idempotencyKey &&
+    pending?.job?.idempotencyKey === idempotencyKey &&
+    pending?.submission?.state === 'receipt-saved' &&
     pending?.intent?.kind === 'post' &&
     pending?.job?.kind === 'post' &&
     receipt?.transportOutcome === 'accepted' &&
