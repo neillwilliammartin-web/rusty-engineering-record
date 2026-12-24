@@ -1,3 +1,14 @@
+## 2026-12-24T02:48:35Z — 137 archive refs; five writing candidates safely archived
+
+- Canonical archive inventory: 137 refs, all indexed; 135 exact source/recorded-PR-head matches and two orphaned documentation snapshots.
+- Archived and verified five distinct candidate heads: first-pass writing precision (2 candidate-only commits), rubric-aligned prompts (3), writing cues current-base (8), writing cues rebased (6), and first-pass seven-source (102). All source/archive comparisons are identical. Exact PR searches found no direct branch-name PRs.
+- Pairwise comparisons show the two first-pass variants diverge, and the current-base/rebased writing-cue branches diverge; preserve both versions rather than assuming they supersede one another.
+- The first-pass-seven-source head has two archive refs pointing to the same SHA; both are indexed. Candidate inventory: 97 branches, 32 exact archived candidate heads (one duplicate archive alias).
+- No original source refs deleted, moved or rewritten. No production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/Moltbook changes. Tag enumeration and branch-protection inspection remain unavailable.
+- Next: review remaining unarchived candidate heads in small batches; preserve #895 and #880. Do not delete any source branch until all refs/protection checks and a supported delete action are available.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
