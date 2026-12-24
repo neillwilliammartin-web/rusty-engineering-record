@@ -1,3 +1,14 @@
+# Branch and PR status — complete archive-ref index (2026-12-24T04:23:28.162Z)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`; base main SHA: `c9a58f21897c29d5aaea4a85d02935b972994c46`.
+- Live `archive/recycle-bin/` refs: 1095. The register now indexes all 1095 names with their exact target commit SHAs; 388 previously unindexed archive refs were added in this pass.
+- Live source inventories: 380 `fix/*`, 357 `docs/*`, and 97 `candidate/*` refs.
+- All 380 current `fix/*` branch heads have exact-SHA archive coverage. Candidate inventory is retained from the earlier reconciliation; no original source refs were deleted or moved.
+- The new generic rows identify archive refs and exact target SHAs. Source branch names are encoded in the archive ref; slash-normalised names and PR relationships are not asserted as fully reconciled where evidence is absent.
+- Archive-only scope: no original branch deletion, movement, rewrite, production release, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — latest-main archive reconciliation (2026-12-24T04:04:07.904Z)
 
 - Base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
