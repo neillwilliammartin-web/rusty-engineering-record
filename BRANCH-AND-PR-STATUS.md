@@ -1370,3 +1370,34 @@ No new archive refs were needed; both shared heads are already in the canonical 
 - Decision: retain both refs and archive as historical workflow evidence; do not merge or deploy this candidate.
 
 No new archive refs were required. All reviewed current heads are already represented by exact shared-head archives. No original refs deleted, moved or rewritten; no production/runtime or live Moltbook changes.
+
+
+## 24 December 2026 — held-post recovery, public watchdog and voice/diagnostics groups
+
+### Held-post recovery / D1 / CPU group
+
+- `fix/held-post-recovery-d1-cpu-20261220` and `fix/held-post-recovery-d1-cpu-final-20261220` both point to `6095e2e222d550a2725dfd708ce04d3087c43579`; exact shared-head archive exists.
+- Current head is **12 commits ahead / 485 behind** production, changing heartbeat recovery, D1 heartbeat persistence/runtime, writing-quality guidance and regression tests.
+- PRs #934 and #939 are both closed unmerged at the exact current head. Their diff reuses a scheduled-post recovery snapshot and changes held-post recovery handling.
+- Decision: retain both refs and archive; no deletion.
+
+### Public-activity schedule / watchdog group
+
+- `fix/public-activity-schedule-20261218-ci` and `fix/public-activity-schedule-20261218` both point to `c9533928d9f0684f211c66a8bbadcdbeb16383d0`; exact archive exists.
+- Against production, this head is **607 commits ahead / 4,529 behind**. Against current `main`, it is only **2 commits ahead / 692 behind**, and those two unique paths are `.github/workflows/rusty-public-activity-watchdog.yml` and `tests/rusty-public-activity-watchdog.test.mjs`.
+- PRs #702 and #703 are closed unmerged against `main`, both at this exact head. The unique changes directly affect public-activity watchdog scheduling and tests.
+- Decision: retain both refs and archive. This is not disposable history: it contains two unique watchdog changes not on current main.
+
+### Cockney voice group
+
+- `fix/rusty-cockney-voice-ci-20261218` and `fix/rusty-cockney-voice-final-20261218` share `b0de8ace791dcde40a781524c606157db2b0dffc`; exact archive exists. Current head is **15 ahead / 1,481 behind** production and changes AI writing, quality spec, runtime factory and tests.
+- PR #721 is closed unmerged at the exact current head. PR #718 is closed unmerged at older head `365479cb1137891fef72b494de74be8bf60bfce0`; current head is three commits ahead of that PR head.
+- Decision: retain both refs and archive.
+
+### Cockney voice diagnostics / TypeError group
+
+- `fix/rusty-cockney-voice-diagnostics-20261218` and `fix/rusty-cockney-voice-typeerror-check-20261218` share `66f4aadf1d3a3a5909c35a3f7db20174563a9bee`; exact archive exists. Current head is **10 ahead / 1,481 behind** production and changes the same voice/runtime/test area.
+- PR #726 is closed unmerged at the exact current head. PR #724 is closed unmerged at older head `59a848ec259b201db4e44605bcae84d6573c513d`; current head is one commit ahead of that PR head.
+- Decision: retain both refs and archive.
+
+No new archive refs were required. All four shared heads are already preserved at exact archive refs. All source branches remain untouched. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
