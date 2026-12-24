@@ -2642,7 +2642,8 @@ test('an accepted comment with a verified receipt remains readback-only after it
       receipt: {
         transportOutcome: 'accepted',
         submissionResult: { accepted: true, verified: true, published: true, remoteId, remoteKind: 'comment', verificationRequired: true, verificationStatus: 'verified' }
-      }
+      },
+      usageReservationId: 'usage-reservation:' + remoteId
     },
     job,
     intent: { id: actionId, idempotencyKey: actionId, kind: 'notification-reply', payload: job.payload },
@@ -2653,7 +2654,10 @@ test('an accepted comment with a verified receipt remains readback-only after it
         readbackSource: 'anonymous-public-thread-comments',
         evidence: 'anonymous-public-comment-read-failed', readbackAt
       },
-      submissionEvidence: { remoteId, verificationRequired: true, verificationStatus: 'verified', verified: true },
+      submissionEvidence: {
+        remoteId, verificationRequired: true, verificationStatus: 'verified', verified: true,
+        usageReservationId: 'usage-reservation:' + remoteId
+      },
       resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
       recordedAt: readbackAt
     }
