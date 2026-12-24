@@ -2247,3 +2247,11 @@ The following records are preserved as historical evidence only. Their archive c
 - PR #1311 is merged to the production source line but is not declared deployed by this archive record. Release and natural-heartbeat acceptance remain separate.
 
 **event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
+
+
+# Administrative archive pin — documentation PR #1312 — 2026-12-24T09:15:29Z
+
+- PR #1312 merged to canonical `main` as `1d1a485a11f88a738f5af9bfd286d6137a1ac162`.
+- Its exact source branch head `444176ad1b0fd8dc20a7b9978b6c3b9e0bea4364` was preserved at `archive/recycle-bin/2026-12/branch-docs-archive-closed-prs-1296-1309-20261224` and independently read back at the exact SHA.
+- Incremental inventory now 1,753 archive refs and 1,511 non-recycle source refs. All new source branches since the 1,733/1,494 baseline are exact-pinned; `main` remains the intentionally excluded canonical documentation branch.
+- No original branch was deleted, moved, rewritten or force-updated. No production/runtime resources were changed by this documentation archive operation.
