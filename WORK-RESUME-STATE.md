@@ -1,3 +1,13 @@
+## 2026-12-24T03:03:17.564Z — 224 archive refs fully indexed; lifecycle gate still blocked
+
+- Archive register: 224 refs, all indexed; 222 exact live-source/recorded-PR-head/merge-commit matches and two orphaned documentation snapshots.
+- Exact heads for closed-unmerged PRs #1240 and #1245 are preserved. PR #1245's source branch later advanced two commits; both the recorded PR head and current source remain recoverable. PR #600's historical merge commit is also preserved separately from production.
+- All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage: 84 contain candidate-only commits and thirteen are production ancestors covered by seven archive refs.
+- No original refs deleted, moved or rewritten. Branch protection 403, zero tags, empty rulesets and no delete-ref action mean removal cannot be safely or technically performed through this connection.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:01:00Z — 223 archive refs reconciled; deletion still unavailable
 
 - Live Git refs endpoint returned 223 archive refs; RECYCLE-BIN.md now indexes all 223. All 223 archive refs match their recorded exact SHA.
