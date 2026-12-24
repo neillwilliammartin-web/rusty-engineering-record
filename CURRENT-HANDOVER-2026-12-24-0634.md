@@ -4,7 +4,7 @@
 
 ## Current production state — independently read back at 06:33:26 UTC
 
-- Worker: `rusty-moltbook-live`, version `237068a7-df17-4e30-b596-47c31f27fbac`, **100% traffic**.
+- Worker: `rusty-moltbook-live`, Cloudflare version number **376**, version ID `237068a7-df17-4e30-b596-47c31f27fbac`, **100% traffic**.
 - Deployment: `75999757-2a4e-4d8e-972f-468bd72d017f`, created `2026-12-24T06:33:23.443268Z`.
 - Exact source/release commit: `ba177df866644eae31b3864d3b75b0074bda4b7b`.
 - Deployed `index.js` SHA-256: `4bd5580b1d8d50dc643160078fd1d0abb566cb85bb94ace9ce50fc1d1adb81a1`.
