@@ -43,7 +43,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 
 ## Duplicate-head groups deliberately retained for review
 
-These groups are not in the recycle bin. They remain available as candidate/diagnostic work because their PRs were closed without merge and the exact branch content may still be useful. Do not archive them solely because they are old or duplicated; first establish whether the behaviour has been superseded or whether the work is still wanted.
+These groups remain as original branch refs for review. Exact-SHA archive copies now exist for each, but those copies are historical preservation only—not a classification of obsolescence or permission to remove the original refs. Keep the original branches available until their behaviour and future-work value receive separate review.
 
 | Branch ref(s) | Shared exact SHA | Related PRs / status | Why retained |
 |---|---|---|---|
@@ -71,11 +71,14 @@ These groups are not in the recycle bin. They remain available as candidate/diag
 | 2026-12-24 | `rusty-moltbook-read-recovery-final-20261214`; `rusty-moltbook-read-recovery-release-final-20261214` | `0f926456e90fcefd70359fee13bc8348d3a2c43c` | `archive/recycle-bin/2026-12/shared-head-0f926456e90fcefd70359fee13bc8348d3a2c43c` | [#292](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/292); [#294](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/294) | Closed unmerged verification/read-recovery candidates; preserved without assuming deployment. Archive comparison was identical (0 ahead / 0 behind). | Both original aliases retained; delete action unavailable |
 | 2026-12-24 | `rusty-verification-speed-unit-20261212`; `rusty-verification-speed-unit-ci-20261212` | `fd534c245428f3dc2a2116d5092067198e1aa871` | `archive/recycle-bin/2026-12/shared-head-fd534c245428f3dc2a2116d5092067198e1aa871` | [#117](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/117); [#118](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/118) | Closed OCR speed-unit candidates. #117 says its variant was covered by merged #114 and its CI failed; #118 preserves the distinct punctuation case. Archive comparison was identical (0 ahead / 0 behind). | Both original aliases retained; delete action unavailable |
 
+| 2026-12-24 | `docs/recycle-bin-alias-count-20261224` (follow-up head after merged PR #1158) | `87ad90514032dd3c214e500014d81059d81272d8` | `archive/recycle-bin/2026-12/docs-recycle-bin-alias-count-followup-20261224` | Closed unmerged [#1161](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1161), superseded by a clean-base follow-up | Stale follow-up documentation head was preserved exactly after the PR base diverged. Its useful archive work was rebuilt from the then-current main; archive comparison was identical (0 ahead / 0 behind). | Original ref retained; delete action unavailable |
+| 2026-12-24 | `docs/recycle-bin-19th-archive-20261224` | `faccae02cdf5c7ca08b3925dea4503297b491e74` | `archive/recycle-bin/2026-12/docs-recycle-bin-19th-archive-stale-base-20261224` | Closed unmerged [#1163](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1163), superseded by a clean-base ledger branch | Stale-base documentation PR was closed after main advanced; its exact commit is preserved as a recovery snapshot. Archive comparison was identical (0 ahead / 0 behind). | Original ref retained; delete action unavailable |
+
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; thirty-one archive refs have been created.
-- **Verify archive refs:** available; all thirty-one recorded archive refs were compared against their source SHA and returned identical.
+- **Create exact-SHA archive refs:** available; thirty-three archive refs have been created.
+- **Verify archive refs:** available; all thirty-three recorded archive refs were compared against their source SHA and returned identical.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No original branch has been deleted or rewritten.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -96,7 +99,11 @@ These groups are not in the recycle bin. They remain available as candidate/diag
 - [#1160](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1160) — final 1,265-ref / 30-group reconciliation and two superseded documentation refs archived; merged.
 - [#1162](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1162) — post-merge control checkpoint; merged.
 - [#1164](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1164) — list the eleven remaining duplicate-head groups deliberately retained for review; merged.
-- This PR — post-merge retained-candidate checkpoint.
+- [#1161](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1161) — stale documentation follow-up; closed unmerged; exact head archived.
+- [#1163](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1163) — stale-base documentation ledger; closed unmerged; exact head archived.
+- [#1164](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1164) — retained-candidate register; merged.
+- [#1166](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1166) — stale shared-head ledger branch; closed unmerged, no changes merged.
+- [#1167](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1167) — current clean-base ledger reconciliation.
 
 ## Required audit record for every future entry
 
