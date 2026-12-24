@@ -1382,3 +1382,12 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - No source refs were deleted, moved or rewritten. No production, Worker, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 - Next: continue reviewing non-duplicate branch families for stale/superseded work, with particular care not to archive recent or explicitly deferred work (including `fix/utc-post-attempt-reconciliation-20261223`).
 - Recorded at 2026-12-24T02:04:58Z.
+
+## 2026-12-24T02:11:03Z — final unindexed merged docs head archived
+
+- Fresh scan: 1,318 branch refs, 50 archive refs, 21 duplicate-head groups among non-archive refs. All duplicate-head groups are already registered.
+- The sole unregistered archive was the merged documentation PR #1157 branch head `2482b4b73e55fe173e55e7c0cf2a6d6f288b34d5`. Its new archive ref was read back and matches the original branch SHA exactly.
+- The canonical register is updated from 49 to 50 archive refs: 48 source/PR-head matches and two orphaned documentation snapshots from closed-unmerged PRs #1175 and #1177.
+- PR #1179 and #1182 merged the 46-ref and 49-ref reconciliation respectively. PR #1180 and #1181 were closed unmerged after concurrent main updates; both working branches remain available.
+- No source branch refs deleted, moved or rewritten; no runtime, Worker, production, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Recorded at 2026-12-24T02:11:03Z.

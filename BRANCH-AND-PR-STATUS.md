@@ -1031,3 +1031,12 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - For the five SLO refs: all branches unprotected, no current workflow references, no matching tag refs. Their PR histories and exact heads were reviewed; archive is historical preservation only, not a claim of current runtime status.
 - Archive refs now total **46**: 45 match a live source/recorded PR-head SHA, plus one older orphaned documentation snapshot whose Git object remains intact.
 - No source branch was deleted, moved or rewritten; no runtime or production changes were made.
+
+### Recycle-bin continuation — merged test-trigger documentation snapshot (2026-12-24 02:11 UTC)
+
+- Fresh paginated scan before this documentation branch was created: **1,318 branch refs**, **50 archive refs**, and **21 duplicate-head groups** among non-archive refs. All 21 groups are represented in the canonical register; no unregistered duplicate-head group remains.
+- One remaining unregistered archive was the exact merged documentation PR #1157 head `2482b4b73e55fe173e55e7c0cf2a6d6f288b34d5` from `docs/recycle-bin-test-trigger-archives-20261224`. Its archive ref now exists and matches the original source SHA exactly.
+- PR #1179 reconciled the 46-ref register; PR #1182 then indexed the two notification diagnostics and stale docs alias, bringing the total to 49. The test-trigger docs snapshot brings it to 50.
+- Current archive accounting: **50 total**, **48 matching source/PR-head refs**, and **two orphaned closed-unmerged documentation PR-head snapshots** (#1175 and #1177).
+- PRs #1180 and #1181 were closed unmerged after concurrent main updates; their documentation branches remain intact for recovery. PR #1182 is merged.
+- No source branch refs deleted, moved or rewritten. No runtime/production/Cloudflare/D1/secrets/Cron/model/quota/public Moltbook changes.
