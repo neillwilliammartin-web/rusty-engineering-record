@@ -1,3 +1,13 @@
+# Branch and PR status — 608 archive refs indexed; archive-only scope (2026-12-24T03:55:56.592Z)
+
+- Live Git readback: 608 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 608 exact names. 601 match exact current source or recorded PR-head/merge-commit SHAs; 7 historical documentation snapshots have no current source-head match but remain recoverable.
+- Candidate group: 97 branches / 91 distinct heads; all 97 have exact canonical archive aliases. Docs-index group: 75 branches, 74 archived with exact-SHA aliases; one current index working branch remains active. The additional 15 exact documentation heads in this batch are indexed.
+- PR #1285 is closed unmerged and its exact head is preserved. PR #1286 is merged. No open PRs were present at the last live check.
+- Owner direction is archive-only. All original source branches remain; no branch is to be deleted, moved or rewritten. Non-documentation engineering families remain outside this batch pending separate evidence-based review.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — 592 archive refs indexed; archive-only scope (2026-12-24T03:55:08.863Z)
 
 - Live Git readback: 592 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 592 exact names. 586 match exact current source or recorded PR-head/merge-commit SHAs; 6 historical documentation snapshots have no current source-head match but remain recoverable.
