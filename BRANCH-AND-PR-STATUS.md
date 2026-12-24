@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only reconciliation (2026-12-24T03:56:36.589Z)
+
+- Live Git refs readback: 624 `archive/recycle-bin/` refs; 617 unique names were previously indexed, and 7 previously unindexed refs are now added to RECYCLE-BIN.md. This is a point-in-time inventory; repeat readback after merge because other documentation work may create further refs.
+- Newly reconciled group: 7 historical `docs/*` branches, each independently verified against its archive ref at the exact same commit SHA. No source branch was deleted, moved or rewritten.
+- Existing archive refs are preserved as-is. No new archive refs were created in this pass; this is register reconciliation only.
+- Cleanup remains archive-only. Do not delete, move or rewrite source refs. Keep release, fix, automation, observer and backup branches out of bulk archival without separate review.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 617 refs indexed (2026-12-24T03:56:21.909Z)
 
 - Live readback: 617 archive/recycle-bin refs; this pass adds 4 newly observed refs, bringing the register to 617 names.
