@@ -1,3 +1,15 @@
+## 2026-12-24T05:58:58.447Z — current archive-only resume checkpoint
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`; PR #1295 remains open/draft/unmerged. Previous head at checkpoint: `2ccb2b32f63696cc76153bf741015cc6af58e2f3`.
+- Live GitHub refs: 3,226 total; 1,732 recycle-bin refs; 1,494 non-archive refs. Exact-SHA archive coverage is 1,492/1,494; only `main` and the active PR #1295 branch are intentionally not snapshotted.
+- `RECYCLE-BIN.md` represents all 1,732 live archive refs. Its 1,731 table mappings match live archive SHAs; the separately itemized PR #1293 head archive also exact-matches. No missing archive refs or SHA mismatches.
+- PR #1293 is closed unmerged. Its original branch is retained and its exact head is archived at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`.
+- PR #1295 consolidates 172 individually attributed mappings plus one shared-head row, 14 additional distinct mappings recovered from #1293, and the unique historical status/resume notes. The older head for one advanced source branch remains preserved as a historical snapshot.
+- Current PR head has zero check runs and zero commit statuses; CI is not proven. Keep the PR draft/unmerged until its full diff and any repository-required checks are reviewed.
+- Next: update the PR description and current checkpoint after the final documentation review; then perform a last live-ref and exact-SHA audit. No source deletion, movement or rewrite. No production/runtime/Worker/Cloudflare/D1/Cron/secrets/model/quota/live Moltbook action.
+
+---
+
 ## 2026-12-24T04:43:34.239Z — archive-only branch cleanup reconciled
 
 - Fresh GitHub inventory: 1731 archive refs; 1493 non-archive refs.
