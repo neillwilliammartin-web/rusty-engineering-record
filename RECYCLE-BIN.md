@@ -16,6 +16,10 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `docs/recycle-bin-89-ref-index-stale-base-20261224` | `3cc43b9cf66cdf123f308e1c8f796ae81847f6ee` | `archive/recycle-bin/2026-12/docs-recycle-bin-89-ref-index-stale-base-20261224` | PR #1203, closed unmerged as stale-base | Exact archive comparison against the recorded PR head is identical (0 ahead / 0 behind); documentation-only stale index snapshot. | Source branch no longer present; exact PR-head archive retained |
+| 2026-12-24 | `candidate/rusty-followup-20261221` | `72d8ef0d6fa4e6f13fb4d61e58d6e72d55847755` | `archive/recycle-bin/2026-12/candidate-rusty-followup-20261221` | No PR association found | Exact source/archive comparison identical (0 ahead / 0 behind); source has zero candidate-only commits against `rusty-production-release-20261211` (release is 384 commits ahead). | Original ref retained; delete action unavailable |
+| 2026-12-24 | `candidate/rusty-consolidated-20261223` | `503d3261e0181ba4125a1126e01b32bdcd66c95f` | `archive/recycle-bin/2026-12/candidate-rusty-consolidated-20261223` | No PR association found | Exact source/archive comparison identical (0 ahead / 0 behind); source has zero candidate-only commits against `rusty-production-release-20261211` (release is 380 commits ahead). | Original ref retained; delete action unavailable |
+| 2026-12-24 | `candidate/rusty-combined-20261221-r2` | `da4ccaf4a246d5ff866d7b837a5f8fd2167a9d7d` | `archive/recycle-bin/2026-12/candidate-rusty-combined-20261221-r2` | No PR association found | Exact source/archive comparison identical (0 ahead / 0 behind); source has zero candidate-only commits against `rusty-production-release-20261211` (release is 421 commits ahead). | Original ref retained; delete action unavailable |
 | 2026-12-24 | `docs/recycle-bin-87-ref-index-stale-base-20261224` | `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a` | `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224` | PR #1201, closed unmerged as redundant | Stale-base documentation-only PR head; exact archive ref compares identical to the recorded PR head (0 ahead / 0 behind). No distinct production changes. | Source branch no longer present; exact PR-head archive retained |
 | 2026-12-24 | `docs/correct-v354-release-step-counts-20261223` | `b955d4a91c907c7eee68078f6a47ff484f39bf7f` | `archive/recycle-bin/2026-12/docs-correct-v354-release-step-counts-20261223` | No exact PR association found | Documentation checkpoint: moved the current v354 resume checkpoint to the top and recorded the natural-heartbeat follow-up. Archive/source comparison is identical (0 ahead / 0 behind). | Original ref retained; no deletion |
 | 2026-12-24 | `docs/readme-branch-status-20261223` | `1b045c9dd43fb5360f6b633539baed39b822f348` | `archive/recycle-bin/2026-12/docs-readme-branch-status-20261223` | No exact PR association found | Documentation checkpoint: reconciled the v342 release handover and open repair-candidate status. Archive/source comparison is identical (0 ahead / 0 behind). | Original ref retained; no deletion |
@@ -144,7 +148,7 @@ All four archive refs were independently read back and matched the source SHA ex
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
 - **Create exact-SHA archive refs:** available; eighty-eight archive refs have been created.
-- **Verify archive refs:** available; eighty-seven archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Verify archive refs:** available; ninety-one archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -230,7 +234,7 @@ No candidate source refs were deleted, moved or rewritten. Tag enumeration and b
 - `docs/readme-branch-status-20261223` (`1b045c9dd43fb5360f6b633539baed39b822f348`) records the v342 release handover across operator docs. `main` is 221 commits ahead and the branch has zero unique commits. Exact archive `archive/recycle-bin/2026-12/docs-readme-branch-status-20261223` verified identical.
 - PR #1197's stale documentation head `3bbb09fbfa543fdbe0b8468dc9251576889007fe` is preserved at `archive/recycle-bin/2026-12/docs-recycle-bin-v354-and-readme-snapshots-stale-base-20261224`; exact comparison identical. PR #1197 was closed unmerged after main advanced. Clean-base replacement is PR #1198.
 - PR association, tag/workflow-reference and branch-protection checks remain unconfirmed for the two original documentation branches. All original refs remain intact.
-- Archive accounting: 89 refs total; 87 independently verified; two orphaned documentation snapshots.
+- Archive accounting: 93 refs total; 91 independently verified; two orphaned documentation snapshots.
 - No runtime or production changes.
 
 
@@ -250,3 +254,11 @@ No candidate source refs were deleted, moved or rewritten. Tag enumeration and b
 - Added `docs/recycle-bin-87-ref-index-stale-base-20261224` at exact recorded PR-head SHA `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`, preserved as `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`.
 - PR #1201 was closed unmerged as redundant after the clean-base and control-history updates. GitHub reports the source branch is no longer present. Comparing the archive ref directly with the recorded exact PR-head SHA returns identical (0 ahead / 0 behind).
 - The register now lists all 89 archive refs: 87 independently verified against source/recorded PR-head SHAs and two orphaned documentation snapshots. No original source ref was deleted, moved or rewritten; no runtime or production changes.
+
+
+### Archive-register reconciliation — four additional refs (24 December 2026)
+
+- Fresh archive-ref enumeration found 93 refs, four more than the 89 listed immediately after PR #1204.
+- Three candidate snapshots were matched exactly to their still-present source refs: `candidate/rusty-combined-20261221-r2` (`da4ccaf4a246d5ff866d7b837a5f8fd2167a9d7d`), `candidate/rusty-consolidated-20261223` (`503d3261e0181ba4125a1126e01b32bdcd66c95f`), and `candidate/rusty-followup-20261221` (`72d8ef0d6fa4e6f13fb4d61e58d6e72d55847755`). Each source/archive comparison is identical (0 ahead / 0 behind); each source has zero candidate-only commits relative to `rusty-production-release-20261211`.
+- PR #1203's stale documentation head `3cc43b9cf66cdf123f308e1c8f796ae81847f6ee` is also preserved at `archive/recycle-bin/2026-12/docs-recycle-bin-89-ref-index-stale-base-20261224`; exact comparison to the recorded PR head is identical.
+- Canonical accounting is now 93 refs: 91 independently verified source/PR-head matches and two orphaned documentation snapshots. Original source branches remain retained; no branch was deleted, moved or rewritten. No runtime or production changes.
