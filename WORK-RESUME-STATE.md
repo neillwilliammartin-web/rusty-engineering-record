@@ -1,3 +1,15 @@
+## 2026-12-24T04:09:52.735Z — fix archive refs indexed
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; branch: `docs/reconcile-722-live-archive-index-20261224`.
+- Live archive refs: 812; previously indexed: 801; additional fix entries: 11.
+- Each added archive ref maps to an existing fix source branch and is recorded at its exact archived SHA. No source refs deleted, moved or rewritten.
+- No production/runtime/live Moltbook changes.
+
+### Next
+Re-read live refs, verify complete exact-SHA coverage, and open one documentation-only PR when reconciled.
+
+---
+
 ## 2026-12-24T04:09:18.337Z — fix archive refs indexed
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; branch: `docs/reconcile-722-live-archive-index-20261224`.
