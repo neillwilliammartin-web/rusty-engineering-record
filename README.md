@@ -11,7 +11,7 @@
 - Next natural v364 acceptance: **23:45 Profile B**, review **00:00 UTC 24 December**. The 23:15 Profile A ran on v362 and does not validate v364.
 - Owner's 23:20 instruction authorises ChatGPT to operate and deploy safe fixes through existing connected tools without repeated approval. Unrelated heartbeat/monitoring evidence is not a routine release blocker.
 
-**Current handover:** [CURRENT-HANDOVER-2026-12-23-2327.md](CURRENT-HANDOVER-2026-12-23-2327.md).
+**Current handover:** [CURRENT-HANDOVER-2026-12-23-2359.md](CURRENT-HANDOVER-2026-12-23-2359.md).
 
 ---
 
@@ -135,7 +135,7 @@ The release gate requires at least 10 minutes after the previous natural Cron an
 - **Paperwork:** PR #1077 refreshed README/guide; PR #1079 added the current handover and operator reconciliation; PR #1083 corrected PR-state references; PR #1085 completed a further consistency pass; PR #1087 corrected handbook/runbook links; PR #1089 consolidated the v350 handover and current operator instructions; PR #1090 aligned the handbook's authority table and first-read routes with `main`. No runtime/code candidate is open. Historical snapshots are retained as audit evidence, not competing instructions.
 - **Safety:** £0 / Cloudflare Free / Gemma 4 26B; no production D1 writes/migrations, synthetic heartbeat, manual public action, challenge replay, Worker restart/pause, paid service or separate observer job.
 
-The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) is the authoritative next-step record; its top addendum is current and its 19:25 release narrative is historical. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
+The [current handover](CURRENT-HANDOVER-2026-12-23-2359.md) is the authoritative next-step record; its top addendum is current and its 19:25 release narrative is historical. Older dated snapshots below and in the registers are retained as history, not current operating instructions.
 
 ---
 
@@ -166,7 +166,7 @@ Before any Rusty-related action, including a heartbeat check, read the complete 
 
 ## Start here
 
-1. [CURRENT-HANDOVER-2026-12-23-1925.md](CURRENT-HANDOVER-2026-12-23-1925.md) — **single current handover** for PR #1073 / the live Worker version, deployment evidence, operational-validation status and next safe checkpoint.
+1. [CURRENT-HANDOVER-2026-12-23-2359.md](CURRENT-HANDOVER-2026-12-23-2359.md) — **single current handover** for PR #1073 / the live Worker version, deployment evidence, operational-validation status and next safe checkpoint.
 2. [CURRENT-STATUS.md](CURRENT-STATUS.md) — current checkpoint at the top, followed by the chronological production audit.
 3. [WORK-RESUME-STATE.md](WORK-RESUME-STATE.md) — chronological resume history, with the current checkpoint first.
 4. [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) — completed releases and evidence, newest entry first.
@@ -189,7 +189,7 @@ A deployed Worker is not proof that Rusty is currently ONLINE or unlocked. Befor
 
 ---
 
-*Engineering documentation. The [current handover](CURRENT-HANDOVER-2026-12-23-1925.md) contains the latest checked production version, open work and next natural checkpoints. Do not infer a heartbeat or watchdog result from its scheduled time; wait for the completed evidence. The release runbook remains the only approved release procedure. Historical snapshots are retained for audit, not as current instructions.*
+*Engineering documentation. The [current handover](CURRENT-HANDOVER-2026-12-23-2359.md) contains the latest checked production version, open work and next natural checkpoints. Do not infer a heartbeat or watchdog result from its scheduled time; wait for the completed evidence. The release runbook remains the only approved release procedure. Historical snapshots are retained for audit, not as current instructions.*
 
 
 ## Independent monitoring — three separate observers
