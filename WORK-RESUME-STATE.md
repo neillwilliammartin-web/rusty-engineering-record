@@ -2481,3 +2481,42 @@ Fresh live GitHub readback: **1732** recycle-bin archive refs; **1494** non-recy
 
 ### Next
 Compare PR #1293's remaining documentation-only history with the consolidated PR #1295 diff. Preserve both PR heads until the overlap is understood and review/check status is available. Do not close or merge either PR merely to tidy the list.
+
+
+## Historical resume checkpoints retained from closed PR #1293 — superseded
+
+The following resume notes are preserved for audit history only. Their archive counts and next-step instructions are point-in-time records, not current instructions. PR #1293 is now closed unmerged; current work continues on PR #1295.
+
+## 2026-12-24T04:12:13.038Z — 860 live archive refs reconciled
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; active PR #1293; branch: `docs/finalize-archive-701-reconciliation-20261224`.
+- Live archive refs: 860. Previous register snapshot: 857 unique names. Added three final `fix/*` refs.
+- All three source heads match archive refs exactly. Original source refs remain intact.
+- No source refs deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 is the single active documentation-only reconciliation PR; merge only after final zero-missing/zero-mismatch audit and green checks.
+Run one final live inventory and SHA audit, then verify PR checks and merge with the exact expected head SHA if the snapshot is complete and stable.
+## 2026-12-24T04:11:20.024Z — 833 live archive refs reconciled
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; active PR: #1293; branch: `docs/finalize-archive-701-reconciliation-20261224`.
+- Live archive refs: 833. Previous register: 831 unique names. Added the final two currently missing refs.
+- Both new source branch heads match their archive refs exactly.
+- No original source refs deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 targets current main and is reported mergeable; wait for required checks to complete before merging.
+Repeat the live ref audit. If zero refs are missing and zero SHA mismatches remain, verify CI and merge PR #1293 with its exact expected head SHA.
+## 2026-12-24T04:10:32.349Z — 821 live archive refs reconciled
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; active PR branch: `docs/finalize-archive-701-reconciliation-20261224`.
+- Live archive refs: 821. Previous working register: 815 unique refs. Added six more exact-SHA `fix/*` entries.
+- All six source heads match their archive refs exactly. Original branches remain intact.
+- No source refs deleted, moved or rewritten. No archive refs created by this pass.
+- PR #1293 remains the active documentation-only reconciliation PR. Merge only after current checks pass and final live inventory is complete.
+Run a final live-ref and exact-SHA audit on this PR branch. If the inventory is stable and missing/mismatch counts are zero, verify PR checks and merge with the expected head SHA.
+## 2026-12-24T04:08:45.574Z — fix-branch archive refs indexed (791 live archive refs)
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; PR branch: `docs/finalize-archive-701-reconciliation-20261224`; previous PR head: `e521d40670acf5725a9c4b1caff54ab39857d45c`.
+- Live archive refs: 791; prior PR register: 771; new exact-SHA fix-branch rows: 20; mismatches: 0.
+- Each new archive ref matches its current `fix/*` source branch head. Original source branches remain intact. This is indexing of already-created archive refs, not source deletion.
+Recheck PR mergeability and checks. Merge only if clean; then continue auditing remaining fix branches for safe archive eligibility. Keep deletion out of scope.
+## 2026-12-24T04:07:43.658Z — PR #1293 reconciled with current main (771 live archive refs)
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; branch: `docs/finalize-archive-701-reconciliation-20261224`.
+- Main SHA: `c9a58f21897c29d5aaea4a85d02935b972994c46`; previous PR head: `86120c173fc300f4d6caad7a098253770203c1ab`.
+- Live archive refs: 771; main register before this pass: 707; new rows added: 64; SHA mismatches: 0.
+- The updated commit keeps the previous PR head and current main as parents; its tree is based on current main and adds only the missing exact-SHA archive rows plus current status/resume notes.
+- Original refs remain untouched. No deletion, movement, rewriting, or production/runtime/live Moltbook changes.
+Check PR mergeability and CI. Merge only if GitHub reports it clean; then perform a final live ref readback. Keep archive-only scope.
