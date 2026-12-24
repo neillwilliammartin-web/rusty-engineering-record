@@ -1,3 +1,14 @@
+## 2026-12-24T00:09:42Z — merged source fixes; deployment pending
+
+- PR #1136 rendered green Verified badge parser fix merged at `00:08:13Z`.
+- PR #1135 approved 55 shared / 15 notification-reply limits merged at `00:09:42Z`; combined production source SHA `1db06615fa8ab38e8e86c237dfac007be2b94ee7`.
+- Parser-only release #51470076164 passed exact Source CI, first-pass writing and offline CPU profile; currently waiting at safe-gap step22.
+- Combined release #51470310183 passed exact Source CI #51470310295, first-pass writing #51470310203 and offline CPU profile; deployment job queued behind the parser-only run.
+- **Not yet complete as production deployment.** Live Worker remains v366 at 100%, Cron unchanged. 00:15 Profile A is expected on v366; 00:30 review.
+- Do not mark either source fix deployed until Cloudflare readback confirms exact version, bundle ETag and 100% traffic.
+
+---
+
 ## 2026-12-23T23:58:29Z — completed: PR #1134 deployed as Worker v366
 
 - PR #1134 merged at `23:56:58Z`; exact merge/source SHA `247cc522404b8d17514e44573f4e86b79be85530`.
