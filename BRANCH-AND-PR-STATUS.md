@@ -1000,3 +1000,12 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - These four refs have no exact PR association, no workflow-name references, no matching tag refs, and no branch protection. Each diverges substantially from current main (1,611–1,618 ahead / 1,234 behind); therefore they are preserved as historical candidate snapshots, **not** classified as obsolete or safe to remove.
 - Archive refs now total **39**; 38 match a live source/recorded PR-head SHA, plus one previously orphaned documentation snapshot whose Git object remains intact.
 - No original branch ref was deleted, moved or rewritten. No runtime, production, Cloudflare, D1, secret, Cron, model, quota or public Moltbook action was taken.
+
+### Recycle-bin continuation — first-attempt SLO and stale documentation refs (2026-12-24 02:04 UTC)
+
+- Fresh paginated scan: **1,309 branch refs** and **22 duplicate-head groups** (non-archive refs only). The 21 previously registered groups remain covered. The one additional group is `main` plus `docs/recycle-bin-stale-pr-heads-20261224` at the exact current main SHA; no archive was needed because the alias contains no unique commit.
+- Five 15 December first-attempt SLO branch heads were archived at exact SHAs. PR history: #411 and #415 merged; #408, #413 and #414 closed unmerged and superseded. All five archive refs were read back and match their source branch SHAs. Source branches remain untouched.
+- Two stale documentation branch heads from closed-unmerged PRs #1175 and #1177 were also found already archived by their respective previous attempts. Their archive refs match exact PR heads; both source branches remain present. #1177 was redundant after #1176 merged.
+- For the five SLO refs: all branches unprotected, no current workflow references, no matching tag refs. Their PR histories and exact heads were reviewed; archive is historical preservation only, not a claim of current runtime status.
+- Archive refs now total **46**: 45 match a live source/recorded PR-head SHA, plus one older orphaned documentation snapshot whose Git object remains intact.
+- No source branch was deleted, moved or rewritten; no runtime or production changes were made.
