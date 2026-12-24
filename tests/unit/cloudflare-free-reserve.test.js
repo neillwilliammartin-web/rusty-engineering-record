@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   evaluateCloudflareFreeReserve,
+  FREE_PLAN_LIMITS,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
   verifyHistoricalWorkflowInstance
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
@@ -224,7 +225,7 @@ test('account-wide Free reserve reports 49 work requests plus one telemetry requ
   assert.equal(result.freeWorkerCpuLimitMs, 10);
   assert.equal(result.accountWideWorkersAiNeurons, 0);
   assert.equal(result.accountWideWorkersRequests, 0);
-  assert.equal(result.plannedStepsPerDay, 2_208);
+  assert.equal(result.plannedStepsPerDay, 2_352);
   assert.equal(result.plannedSubrequestsPerInstance, 49);
   assert.equal(result.plannedTelemetrySubrequestsPerInstance, 1);
   assert.equal(result.totalPlannedSubrequestsPerInstance, 50);
@@ -379,4 +380,12 @@ test('release guard rejects any mismatch in the exact 00:45 Workflow failure ide
     () => verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T00:46:00.000Z'),
     /exact approved pre-release incident/u
   );
+});
+
+
+test('Free-plan Workflow projection counts 48 envelope steps plus one PostHog summary step', () => {
+  assert.equal(FREE_PLAN_LIMITS.workflowStepsPerHeartbeat, 49);
+  assert.equal(FREE_PLAN_LIMITS.heartbeatsPerDay, 48);
+  assert.equal(FREE_PLAN_LIMITS.workflowStepsPerDay, 3_000);
+  assert.equal(FREE_PLAN_LIMITS.workflowStepsWorkingLimit, 2_400);
 });
