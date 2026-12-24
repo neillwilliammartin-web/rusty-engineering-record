@@ -1,3 +1,12 @@
+# Branch and PR status — 67 archive refs indexed (2026-12-24T02:20:00Z)
+
+- Fresh full scan immediately before this update: 1,341 branch refs and 67 archive refs. RECYCLE-BIN.md indexed 66; the only missing entry was the exact closed-unmerged PR #1184 head. This change records it, bringing the register to all 67 archive refs.
+- Archive verification: 65 archive SHAs match extant original branch/PR-head refs; two orphaned documentation snapshots have no current source branch but retain their exact commit objects. The PR #1184 snapshot matches its still-existing source branch at SHA 7e7221eee02287e32b5b333f0c92d48f9ef4a77f.
+- PR #1184 was closed unmerged after main advanced; the first five documentation entries from that branch were already incorporated by the concurrent mainline update. This entry preserves the stale PR branch head without duplicating those rows.
+- No original branch ref deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,339-ref scan (2026-12-24T02:14:13Z)
 
 - Fresh paginated scan: 1,339 branch refs across 14 pages; 66 recycle-bin archive refs are present and all 66 are now indexed in RECYCLE-BIN.md. Sixty-four archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to their exact recorded commit SHAs.
