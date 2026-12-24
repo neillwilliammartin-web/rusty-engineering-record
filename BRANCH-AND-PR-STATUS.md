@@ -1,3 +1,15 @@
+# Branch and PR status — v376 public-comment starvation fix released (2026-12-24T06:33:28Z)
+
+- Production release branch rusty-production-release-20261211 head: ba177df866644eae31b3864d3b75b0074bda4b7b.
+- PR #1296 merged at 06:31:35Z; merge commit is the exact deployed source SHA.
+- Controlled release #51527340610 SUCCESS at 06:33:28Z; Source CI #51527340602 SUCCESS (2,334 passed, 0 failed); first-pass writing and offline CPU profile passed.
+- Worker v376, version 237068a7-df17-4e30-b596-47c31f27fbac, deployment 75999757-2a4e-4d8e-972f-468bd72d017f, 100% traffic; exact bundle SHA-256 4bd5580b1d8d50dc643160078fd1d0abb566cb85bb94ace9ce50fc1d1adb81a1; Cron unchanged.
+- PR #1297 was closed unmerged at 06:33:06Z as a parallel duplicate; its branch remains intact. No other open runtime PR after closure.
+- Only the controlled release workflow promoted the exact merged candidate. No manual deployment, D1 migration/write, production secret/model/quota/Cron change or synthetic public activity.
+- Operational acceptance is pending the next natural 06:45 Profile B heartbeat / 07:00 review.
+- Current handover: CURRENT-HANDOVER-2026-12-24-0633.md.
+
+---
 # Branch and PR status — runtime incident fix merged (2026-12-24T06:34:05Z)
 
 - PR #1296 merged by squash at 06:31:35Z; exact release commit `ba177df866644eae31b3864d3b75b0074bda4b7b`; tested PR head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`.
