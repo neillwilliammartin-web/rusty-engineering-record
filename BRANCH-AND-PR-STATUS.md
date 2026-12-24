@@ -1,3 +1,14 @@
+# Branch and PR status — 78 archive refs reconciled (2026-12-24T02:25:00Z)
+
+- Six previously unindexed archive refs are now documented: five docs-only branches (#1114, #1115, #1130, #1128 and #1104) plus one historical integration/test candidate (#691, superseded by merged #692). All six source/archive SHA pairs were read back and match; all source refs remain unprotected and untouched.
+- The five documentation branches have docs/operator-record-only changed paths. Three PRs merged; two closed unmerged (with #1128 superseded by #1130). Their current-main comparisons show 111–145 commits ahead and 0–1 behind.
+- The integration candidate's latest commit changes only the verification test file; PR #691 explicitly says it was superseded by #692, whose release note says the candidate was not deployed. It is preserved as a historical test snapshot, not a release recommendation.
+- The register now indexes 78 archive refs: 76 match extant source/PR-head SHAs; two older documentation snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- Default-branch code search found no exact branch-name references for these six sources. Tag enumeration is unavailable through the connected GitHub actions, so tag status is not assumed clear.
+- No original branch ref deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 72 archive refs indexed (2026-12-24T02:22:00Z)
 
 - Five additional merged documentation-only branch heads have exact-SHA archive snapshots: #1096, #1097, #1126, #1127 and #1133. All source branches remain present and unprotected; each archive ref was read back and matches its source SHA exactly.
