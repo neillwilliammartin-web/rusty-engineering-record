@@ -1759,6 +1759,9 @@ async function runWorkflowHeartbeatFailureReportStep({
 
 export async function runResearchWorkflowInstance(input = {}) {
   const runtimeFactory = input.runtimeFactory ?? createRustyWorkerRuntime;
+  // Invalid or mismatched events are rejected before any runtime construction
+  // or best-effort failure-reporting work is attempted.
+  const payload = validateWorkflowPayload(input.event);
   try {
     const result = await runResearchWorkflowWork({ ...input, runtimeFactory });
     const finalization = await runWorkflowHeartbeatReportStep({
@@ -1786,7 +1789,7 @@ export async function runResearchWorkflowInstance(input = {}) {
     try {
       await runWorkflowHeartbeatFailureReportStep({
         step: input.step,
-        event: input.event,
+        event: { payload },
         env: input.env,
         runtimeFactory,
         error
