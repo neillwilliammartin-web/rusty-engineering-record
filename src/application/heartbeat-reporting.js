@@ -826,7 +826,7 @@ export function buildHeartbeatReport({
       const raw = event.details?.[key] ?? event.details?.summary?.[key];
       return raw === undefined || raw === null || !Number.isFinite(Number(raw)) ? null : Number(raw);
     });
-    if (missingAsNull && values.some(value => value === null)) return null;
+    if (missingAsNull && (values.length === 0 || values.some(value => value === null))) return null;
     return values.reduce((total, value) => total + (value !== null && value > 0 ? value : 0), 0);
   };
   const sumResearchProfileMap = (key) => {
@@ -919,18 +919,27 @@ export function buildHeartbeatReport({
       ? null : sumWorkflowMetric('notificationUnclassifiedItems'),
     notificationCategoryCounts: workflowSummaryEvents.length && !hasWorkflowObject('notificationCategoryCounts')
       ? null : workflowCategoryCounts,
-    notificationsReplied: countEvents(normalizedEvents, (event) => event.type === 'notification-reply-confirmed'),
-    notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
-    notificationsRetired: countEvents(normalizedEvents, (event) => event.type === 'notification-retired'),
-    notificationsRetiredByCategory: normalizedEvents.reduce((totals, event) => {
-      if (event.type !== 'notification-retired') return totals;
-      const category = typeof event.details?.category === 'string' ? event.details.category : 'other';
-      totals[category] = (totals[category] ?? 0) + 1;
-      return totals;
-    }, {}),
-    notificationRetirementFailures: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationRetirementFailures'),
-    unclassifiedNotificationsHeld: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'unclassifiedNotificationsHeld'),
-    unreadNotificationsReported: maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'unreadCount'),
+    notificationsReplied: countUniqueActions(actionEvents, event => actionKind('notification-reply')(event) && publicVisible(event)),
+    notificationsAcknowledged: workflowSummaryEvents.length && !normalizedEvents.some(event => event.type === 'notification-acknowledged')
+      ? null : countEvents(normalizedEvents, event => event.type === 'notification-acknowledged'),
+    notificationsRetired: workflowSummaryEvents.length && !normalizedEvents.some(event => event.type === 'notification-retired')
+      ? null : countEvents(normalizedEvents, event => event.type === 'notification-retired'),
+    notificationsRetiredByCategory: workflowSummaryEvents.length &&
+      !normalizedEvents.some(event => event.type === 'notification-retired')
+      ? null : normalizedEvents.reduce((totals, event) => {
+        if (event.type !== 'notification-retired') return totals;
+        const category = typeof event.details?.category === 'string' ? event.details.category : 'other';
+        totals[category] = (totals[category] ?? 0) + 1;
+        return totals;
+      }, {}),
+    notificationRetirementFailures: workflowSummaryEvents.length && !hasLegacyInboxEvent
+      ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationRetirementFailures'),
+    unclassifiedNotificationsHeld: workflowSummaryEvents.length && hasWorkflowMetric('notificationUnclassifiedItems')
+      ? sumWorkflowMetric('notificationUnclassifiedItems')
+      : workflowSummaryEvents.length && !hasLegacyInboxEvent
+        ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'unclassifiedNotificationsHeld'),
+    unreadNotificationsReported: workflowSummaryEvents.length && !hasLegacyInboxEvent
+      ? null : maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'unreadCount'),
     notificationPagesRead: workflowSummaryEvents.length && !hasWorkflowMetric('notificationPagesRead') && !hasLegacyInboxEvent
       ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRead') +
         sumWorkflowMetric('notificationPagesRead'),
@@ -942,7 +951,8 @@ export function buildHeartbeatReport({
         maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsAvailableInPage'),
         maxWorkflowMetric('notificationPagePostCount')
       ),
-    notificationPostsSelected: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsSelected'),
+    notificationPostsSelected: workflowSummaryEvents.length && !hasLegacyInboxEvent
+      ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsSelected'),
     notificationPostsChecked: workflowSummaryEvents.length && !hasWorkflowMetric('notificationPostsChecked') && !hasLegacyInboxEvent
       ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsChecked') +
         sumWorkflowMetric('notificationPostsChecked'),
@@ -951,8 +961,10 @@ export function buildHeartbeatReport({
     notificationPostContinuations: workflowSummaryEvents.length && !hasWorkflowString('postQueueStatus') && !hasLegacyInboxEvent
       ? null : countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsRemainingInPage') +
         workflowSummaryEvents.filter(item => item.summary.postQueueStatus === 'more-pending').length,
-    notificationCommentsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
-    notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
+    notificationCommentsChecked: workflowSummaryEvents.length && !hasLegacyInboxEvent
+      ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
+    notificationCommentsMatched: workflowSummaryEvents.length && !hasLegacyInboxEvent
+      ? null : sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
     notificationDraftAttempts: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReplyDraftAttempts') && !hasLegacyInboxEvent
       ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts') +
         sumWorkflowMetric('notificationReplyDraftAttempts'),
@@ -976,7 +988,8 @@ export function buildHeartbeatReport({
       sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'warnings'),
       countEvents(normalizedEvents, isNotificationWarningEvent)
     ),
-    notificationDraftCooldownPauses: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftingPausedByCooldown'),
+    notificationDraftCooldownPauses: workflowSummaryEvents.length && !hasLegacyInboxEvent
+      ? null : countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftingPausedByCooldown'),
     researchItemsSaved: workflowSummaryEvents.length && !workflowResearchItemsAvailable && savedResearchItemsFromEvents === 0
       ? null
       : savedResearchItemsFromEvents + sumWorkflowMetric('researchItemsSaved'),
