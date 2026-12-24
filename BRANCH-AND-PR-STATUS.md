@@ -1,3 +1,15 @@
+# Branch and PR status — 325 archive refs indexed and reconciled (2026-12-24T03:34:15.830Z)
+
+- PR #1283 merged at `2026-12-24T03:33:37Z` as main commit `2bf7a20aaa1b4c993c74c36e991dace1deaa0c29`; this final checkpoint confirms the merged main state.
+- Live Git ref readback: 325 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 325. 323 match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source branch but remain recoverable.
+- Candidate inventory: 97 current candidate branches, 91 distinct head SHAs. All 97 have canonical named per-branch archive refs resolving to their exact current source SHAs. Seventy-two aliases were created in this pass; twenty-five canonical names already existed.
+- Eighty-four branches contain candidate-only commits and remain preserved; thirteen are production ancestors. Archive-only handling does not classify unique-work branches as obsolete, approve release, or authorize deletion.
+- All 97 original candidate refs remain present and unchanged. No branch was deleted, moved, rewritten or force-updated. The owner has chosen not to pursue deletion; archive refs are reversible copies.
+- Timestamp correction: the earlier top entry labelled `2026-12-24T03:54:00Z` was future-dated relative to its containing main commit timestamp (`03:25:30Z`) and the observed clock. This checkpoint supersedes that invalid timestamp; the historical text is retained below.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed. Open PRs immediately before #1283 were zero; PR #1283 is now merged.
+
+---
+
 # Branch and PR status — 325 archive refs; all candidate branches have named recycle-bin refs (2026-12-24T03:32:43.170Z)
 
 - Timestamp correction: the previous top entry labelled `2026-12-24T03:54:00Z` was future-dated relative to the GitHub main commit that contained it (`9d2716a09aa8b320be73460bab57e8a48a7d5bcb`, committed `03:25:30Z`) and the observed UTC clock `2026-12-24T03:32:43.170Z`. This new entry supersedes that invalid timestamp; historical text is retained below.
