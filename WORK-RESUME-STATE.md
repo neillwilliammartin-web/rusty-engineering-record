@@ -1,3 +1,18 @@
+## 2026-12-24T04:01:40.988Z — 696 archive refs indexed; 6 final source-head snapshots reconciled
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
+- Live archive inventory: 696 refs. RECYCLE-BIN.md contains 696 unique archive-ref names; all refs in this snapshot are indexed.
+- This pass added 6 previously unlisted source-head snapshots. Each was read back and compared with its live source branch when available; one older historical snapshot has no current source branch.
+- Candidate group: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact source heads.
+- Historical documentation and PR-head snapshots remain separately indexed and recoverable.
+- Owner's scope is archive-only. Do not delete, move or rewrite original source refs. Restore by creating the original branch name at its recorded exact SHA.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+### Next action
+Merge this documentation-only reconciliation after final readback. Continue with a separate evidence-based inventory of remaining branch families; do not bulk-archive release, fix, feature, automation, observer or backup branches.
+
+---
+
 ## 2026-12-24T04:00:39.491Z — historical head snapshots indexed (690 refs)
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
