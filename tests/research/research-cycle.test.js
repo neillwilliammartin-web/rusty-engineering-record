@@ -531,6 +531,46 @@ test('candidate work units remain incomplete when a fresh read succeeds but no d
     'a read-only pass without a draft must remain resumable instead of being marked complete');
 });
 
+test('legacy prompt-revision candidates outside the freshness window are retired and complete their work unit', async t => {
+  const { repository } = await temporaryRepository(t);
+  const candidateId = 'discussion-candidate:legacy-expired';
+  await repository.saveResearchRecord({
+    id: candidateId,
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'legacy-expired',
+    title: 'A stale discussion from an earlier prompt version',
+    summary: 'A discussion that is outside the active freshness window.',
+    createdAt: '2026-12-14T17:16:08.914Z',
+    status: 'ai-skipped',
+    lastDraftReason: 'writing-quality-rejected',
+    draftQaAttemptCount: 1
+    // Deliberately missing draftPromptVersion and sourceCreatedAt: this mirrors
+    // the legacy record that was being reselected on every Profile B wake.
+  });
+  let freshReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-24T06:00:00.000Z',
+    workProfile: 'b',
+    settings: { interests: ['AI'], discussionMaxAgeHours: 72 },
+    sources: {
+      async getFreshDiscussionComments() { freshReads += 1; throw new Error('expired candidate must not be read'); },
+      async listDiscussions() { throw new Error('candidate continuation must not repeat discovery'); }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: candidateId }
+  });
+
+  assert.equal(freshReads, 0);
+  assert.equal(result.discussionCandidatesExpired, 1);
+  assert.deepEqual(result.workUnit, { kind: 'discussion-candidate', recordId: candidateId, completed: true });
+  const saved = await repository.getResearchRecord(candidateId);
+  assert.equal(saved.status, 'expired');
+  assert.equal(saved.terminalSkip, true);
+  assert.equal(saved.lastDraftReason, 'discussion-expired');
+  assert.equal(saved.nextAttemptAt, null);
+});
+
 test('missing discussion-candidate work units remain incomplete and do not fall through to discovery', async t => {
   const { repository } = await temporaryRepository(t);
   let sourceReads = 0;
