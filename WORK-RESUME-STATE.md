@@ -1,3 +1,15 @@
+## 2026-12-24T02:07:29Z — 46 archive refs reconciled
+
+- Fresh scan: 1,311 branch refs across 14 pages; 46 archive refs, all 46 indexed in RECYCLE-BIN.md. Forty-four archive SHAs match current original branch refs; two orphaned documentation snapshots have no source branch but their archive refs resolve to their exact recorded commits.
+- Duplicate-head inventory: 22 groups. Twenty-one historical candidate groups are archived; the remaining shared-head group is main plus two documentation ledger branches at the same main SHA.
+- Four temp/rusty-candidate-sync branches remain untouched because their divergent histories contain extensive unique source/docs; four exact-SHA archive snapshots exist.
+- Five first-attempt SLO branches are indexed and source-SHA verified. #411 and #415 merged; #408, #413 and #414 closed unmerged as superseded. Preserve all original branches.
+- PR #1175 and #1177 closed unmerged with exact documentation heads archived; #1176 merged the four candidate-sync archive records. The register now records the full 46-ref inventory and correct 44/2 live-source/orphaned-doc split.
+- No original ref deleted or rewritten. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Next cleanup target: continue reviewing the remaining unique historical branches for clear supersession and rollback value. Do not archive solely by age or duplicate status; do not delete original refs.
+
+---
+
 ## 24 December 2026 — final thirty-five-ref ledger checkpoint
 
 PR #1170 merged at `74f1f65d7c3b17154d0cda81213324f5f2ca732a`. The canonical recycle-bin register has one clean table of thirty-five archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned docs archive has no current source branch, but its archive ref and Git commit object agree.
