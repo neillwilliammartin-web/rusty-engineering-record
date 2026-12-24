@@ -1,3 +1,12 @@
+## 2026-12-24T02:50:13.533Z — candidate audit reconciled to 76 detailed unique histories
+
+- Compared all 97 candidate branches: 84 have commits not present in production; 13 are production ancestors already covered by seven exact-SHA archives.
+- RECYCLE-BIN.md contains 76 detailed unique-candidate records; eight unique-work branches remain for individual written review. Keep all unique branches until PR/tag/workflow references, supersession and recovery value are reconciled.
+- Archive register remains 131 refs, all indexed; 129 exact source/recorded-head matches and two orphaned documentation snapshots. No original refs deleted, moved or rewritten.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T02:48:37.507Z — 97 candidate refs compared; 19 more unique histories documented
 
 - Compared all 97 `candidate/` refs with current production: 84 have candidate-only commits and 13 are production ancestors covered by seven exact-SHA archive snapshots.
