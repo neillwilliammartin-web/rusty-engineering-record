@@ -147,13 +147,12 @@ export function parseMoltbookPublicProfileIdentity(html, expectedAgent) {
 }
 
 function hasRenderedGreenVerifiedBadge(cardHtml) {
-  // Moltbook's visitor-rendered badge may put the challenge tooltip on a
-  // wrapper and the visible label beside a nested SVG icon. Keep the check
-  // scoped to the exact post card, without requiring one tag or flat text.
-  const greenStyle = /\bclass=["'][^"']*\b(?:text|bg|border)-(?:green|emerald)-\d{3}\b[^"']*["']/iu.test(cardHtml);
-  const challengeHint = /\b(?:title|aria-label)=["'][^"']*AI challenge passed[^"']*["']/iu.test(cardHtml);
+  // Moltbook's visitor-rendered badge may put the visible label beside a
+  // nested SVG and may use a wrapper rather than a span. Require the green
+  // challenge-badge wrapper and its accessible challenge hint in this card.
+  const badgeWrapper = /<(?:span|div)\b(?=[^>]*\bclass=["'][^"']*\b(?:text|bg|border)-(?:green|emerald)-\d{3}\b[^"']*["'])(?=[^>]*\b(?:title|aria-label)=["'][^"']*AI challenge passed[^"']*["'])[^>]*>/iu.test(cardHtml);
   const visibleVerifiedLabel = /\bVerified\b/iu.test(stripHtml(cardHtml).replace(/\s+/gu, ' '));
-  return greenStyle && challengeHint && visibleVerifiedLabel;
+  return badgeWrapper && visibleVerifiedLabel;
 }
 
 export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
