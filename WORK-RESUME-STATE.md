@@ -1,3 +1,13 @@
+## 2026-12-24T02:48:37.507Z — 97 candidate refs compared; 19 more unique histories documented
+
+- Compared all 97 `candidate/` refs with current production: 84 have candidate-only commits and 13 are production ancestors covered by seven exact-SHA archive snapshots.
+- Added detailed records for nineteen further unique-work candidates, including exact current head SHAs, candidate-only commit counts and PR outcomes. Seventy unique candidate histories now have detailed records; fourteen unique candidates remain to be documented/reconciled.
+- Closed-unmerged PRs #958, #1055, #952, #890, #959, #963 and #971 remain historical work. PR #944 merged, but its source branch has one later commit; the exact PR head and current source head are preserved separately.
+- Archive register: 131 refs, all indexed; 129 exact source/recorded-head matches and two orphaned documentation snapshots. No source refs deleted or rewritten; no production/runtime or live Moltbook activity changed.
+- Next: review the remaining fourteen unique candidate histories for PR/tag/workflow references, supersession and recovery value. Preserve #895 and #880; no deletion until a supported auditable delete-ref action exists.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
