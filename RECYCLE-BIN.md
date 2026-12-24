@@ -1,36 +1,44 @@
 # Rusty repository recycle bin
 
-This is the canonical index for reversible branch archival in `neillwilliammartin-web/rusty-engineering-record`. It lives on `main` via the documentation-only recycle-bin control change; archive refs preserve exact Git commits.
+Canonical reversible archive register for `neillwilliammartin-web/rusty-engineering-record`. Archive refs preserve the exact Git commit; the original branch refs remain until a supported, auditable delete-ref action is available.
 
 ## Operating rules
 
-1. Inspect the current exact branch head, open/closed PR associations, tags, workflow references, branch protection, reachability from the current production release, and any explicit future-work or rollback value.
-2. Never archive production/release branches, D1 backups, automation branches, or branches explicitly preserved for future work without separate review.
-3. Do not classify a branch as obsolete from age or a merged PR alone. Confirm that its unique commits are incorporated or that its exact head is otherwise intentionally retained.
-4. Create an archive branch at the exact original 40-character commit SHA. Do not cherry-pick, squash, rebase, or reconstruct it.
-5. Compare the archive ref against the original SHA. Record the entry only after the comparison returns identical.
-6. Keep the original ref until a supported, auditable deletion action is available. Never simulate deletion by moving the ref to another commit.
-7. Restore by creating a new branch from the recorded original SHA. Verify the restored ref against that SHA.
-8. Keep this register and the current resume/branch status records in sync. All work must use existing connected tools and remain within the £0 constraint; do not create a paid service, public admin backdoor, separate observer, or new recurring job.
+1. Inspect the exact branch head, PR history and intent, tags, workflow references, branch protection, reachability from the current production release, and rollback/future-work value.
+2. Never archive production/release branches, D1 backups, automation branches, or branches explicitly retained for future work without separate review.
+3. Do not infer obsolescence from age or a merged PR alone. Inspect the current branch head and its unique commits.
+4. Archive by creating a new ref at the exact original 40-character commit SHA. Never cherry-pick, squash, rebase, or reconstruct.
+5. Verify the archive ref resolves to the exact same SHA before recording it.
+6. Keep the original ref until a supported delete-ref operation is available. Never simulate deletion by moving a branch to another SHA.
+7. Restore by creating a new branch from the recorded original SHA and verifying exact equality.
+8. Keep this register, the branch-status record and the resume checkpoint in sync. Stay within the £0 constraint; do not add paid services, public admin backdoors, separate observers or recurring jobs.
 
-## Current archive entries
+## Verified archive entries
 
-| 2026-12-24 | `rusty-held-post-intent-gate-20261213`; `rusty-held-post-intent-gate-final-20261213` | `b05a3148315036f19cab61f6e815eabfd2c250dc` (shared exact head) | `archive/recycle-bin/2026-12/shared-head-b05a3148315036f19cab61f6e815eabfd2c250dc` | #239 superseded by #242; #242 merged and its head SHA differs from the current shared alias head. | Shared head is 0 commits ahead of production release (merge-base is the shared SHA); #239 explicitly says superseded, #242 is the merged successor. Exact archive comparison returned identical. | Retained; deletion capability unavailable |
-| 2026-12-24 | 12 duplicate refs: `candidate/allowance-lock-reset-hardening-20261213`; `candidate/fix-d1-replay-validation-order-20261212`; `candidate/notification-editorial-repair-feedback-20261213`; `candidate/operations-runbook-status-20261212`; `candidate/operations-runbook-status-final-20261212`; `candidate/revalidate-legacy-post-drafts-20261212`; `candidate/rusty-v234-all-five-workstreams-20261216`; `rusty-one-release-candidate-20261219`; `rusty-one-release-candidate-final-20261219`; `rusty-one-release-candidate-read-retry-20261213`; `rusty-one-release-candidate-readback-v243-20261217`; `rusty-one-release-candidate-scheduled-post-feedback-20261213` | `aec42a6051f34acd5301b09cd53d8746d163d618` (shared exact head) | `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618` | #176, #185, #552 associated with three names; these PRs are merged. Other current branch aliases share the same exact head; some historical PR associations have different head SHAs, so those historical PRs are not treated as proof of the current branch head. | All 12 refs point to the same commit; current shared head is 0 commits ahead of production release (merge-base is the shared SHA). One archive ref preserves the complete identical commit for all aliases. | Retained; deletion capability unavailable |
-| Archived UTC date | Original branch | Original SHA | Archive branch | Related PR | Evidence and reason | Original ref |
-|---|---|---|---|---:|---|---|
-| 2026-12-24 | `release-marker/profile-b-comment-fairness-20261224` | `78fa354fd44be59130d6822ac1c19cfaf0c806b6` | `archive/recycle-bin/2026-12/release-marker-profile-b-comment-fairness-20261224` | [#1147](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1147) | PR #1147 merged into production release SHA `2fe2bb66833b4812371e5ecae872d2591740660e`; archive comparison returned identical (0 ahead / 0 behind). | Retained; deletion capability unavailable |
-| 2026-12-24 | `candidate/rusty-0045-boundary-and-notification-retry-20261224` | `9f13bfd5979afd734134914b5a470d09711550c7` | `archive/recycle-bin/2026-12/candidate-rusty-0045-boundary-and-notification-retry-20261224` | [#1146](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1146) | PR #1146 merged; exact branch head 0 commits ahead / 11 behind production release; archive comparison returned identical. | Retained; deletion capability unavailable |
-| 2026-12-24 | `candidate/rusty-commenting-recovery-consolidated-20261224`; `fix/workflow-completion-cap-and-comment-diagnostics-20261224` (same exact SHA) | `3b1b28a6e9b215fe0d7de992db37e7161c0c6172` | `archive/recycle-bin/2026-12/candidate-rusty-commenting-recovery-consolidated-20261224` | — | No PR association found; exact head is an ancestor of current production release (0 ahead / 16 behind); archive comparison returned identical. | Retained; deletion capability unavailable |
+| Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | `release-marker/profile-b-comment-fairness-20261224` | `78fa354fd44be59130d6822ac1c19cfaf0c806b6` | `archive/recycle-bin/2026-12/release-marker-profile-b-comment-fairness-20261224` | [#1147](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1147) | PR #1147 merged into production release; archive ref comparison was identical. | Retained; delete action unavailable |
+| 2026-12-24 | `candidate/rusty-0045-boundary-and-notification-retry-20261224` | `9f13bfd5979afd734134914b5a470d09711550c7` | `archive/recycle-bin/2026-12/candidate-rusty-0045-boundary-and-notification-retry-20261224` | [#1146](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1146) | PR #1146 merged; original head was 0 commits ahead / 11 behind the then-current production release. Archive ref comparison was identical. | Retained; delete action unavailable |
+| 2026-12-24 | `candidate/rusty-commenting-recovery-consolidated-20261224`; `fix/workflow-completion-cap-and-comment-diagnostics-20261224` | `3b1b28a6e9b215fe0d7de992db37e7161c0c6172` | `archive/recycle-bin/2026-12/candidate-rusty-commenting-recovery-consolidated-20261224` | No associated PR found for these exact refs | Both refs share the exact commit; source commit was an ancestor of the then-current production release. Archive ref comparison was identical. | Retained; delete action unavailable |
+| 2026-12-24 | 12 branch aliases: `candidate/allowance-lock-reset-hardening-20261213`; `candidate/fix-d1-replay-validation-order-20261212`; `candidate/notification-editorial-repair-feedback-20261213`; `candidate/operations-runbook-status-20261212`; `candidate/operations-runbook-status-final-20261212`; `candidate/revalidate-legacy-post-drafts-20261212`; `candidate/rusty-v234-all-five-workstreams-20261216`; `rusty-one-release-candidate-20261219`; `rusty-one-release-candidate-final-20261219`; `rusty-one-release-candidate-read-retry-20261213`; `rusty-one-release-candidate-readback-v243-20261217`; `rusty-one-release-candidate-scheduled-post-feedback-20261213` | `aec42a6051f34acd5301b09cd53d8746d163d618` | `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618` | PRs #176, #185 and #552 associated with some aliases; merged historical PRs do not establish current branch-head identity. | All 12 original aliases shared the exact SHA; archive ref comparison was identical. | All 12 retained; delete action unavailable |
+| 2026-12-24 | `rusty-held-post-intent-gate-20261213`; `rusty-held-post-intent-gate-final-20261213` | `b05a3148315036f19cab61f6e815eabfd2c250dc` | `archive/recycle-bin/2026-12/shared-head-b05a3148315036f19cab61f6e815eabfd2c250dc` | [#239](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/239) superseded by [#242](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/242) | Both aliases shared the exact SHA; PR #239 explicitly says superseded by #242. Archive ref comparison was identical. | Both retained; delete action unavailable |
 
-## Control capability status
+## Current control capability
 
-- **Archive exact refs:** available through the connected GitHub branch-creation action; used for all three entries above.
-- **Verify archived refs:** available through exact commit comparison; all three returned identical.
-- **Restore refs:** available through exact-SHA branch creation.
-- **Delete original refs:** not exposed by the currently connected GitHub actions. The GitHub fetch action is read-only; the connected GitHub action catalogue has no delete-branch/delete-ref action.
-- Consequently, the original branches are deliberately still present. Do not claim they have been removed. ChatGPT can autonomously discover, assess, archive, index, verify and restore; deletion remains blocked until an approved deletion control is actually available.
+- **Discover and inspect branches / PRs:** available through connected GitHub read actions.
+- **Create exact-SHA archive refs:** available; five archive refs have been created.
+- **Verify archive refs:** available; each recorded archive ref was compared against its source SHA and returned identical.
+- **Restore refs:** available by creating a branch at the recorded SHA.
+- **Delete original refs:** not exposed by the currently connected GitHub actions. No original branch has been deleted or rewritten.
+- **Automation ownership:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
 
-## Required audit record
+## Control PR history
 
-For each entry preserve: UTC date, original branch name, original SHA, archive branch name, related PRs, reachability/unique-commit evidence, tag/workflow/protection checks, rollback/future-work assessment, archive comparison result, original-ref status, and any later restore or deletion event.
+- [#1149](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1149) — canonical recycle-bin register and operating rules; merged.
+- [#1150](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1150) — post-merge status checkpoint; merged.
+- [#1151](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1151) — first shared duplicate-head group; merged.
+- [#1152](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1152) — second shared duplicate-head group; merged.
+
+## Required audit record for every future entry
+
+Record the UTC date, original branch name(s), exact original SHA, archive ref, related PRs, unique-commit/reachability evidence, tag and workflow-reference checks, protection status, rollback/future-work assessment, archive comparison result, original-ref status, and any later restore or deletion event.
