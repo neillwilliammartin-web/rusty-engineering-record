@@ -1704,3 +1704,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Voice diagnostics group: two refs share `66f4aadf1d3a3a5909c35a3f7db20174563a9bee`, 10 ahead of production; #726 closed unmerged at current head and #724 closed unmerged one commit earlier. Retain.
 - Exact archive refs already exist for all four heads; no new archive refs required. No source refs deleted or rewritten; no production/runtime or live Moltbook changes.
 - Next: continue through remaining duplicate-head groups. Keep watchdog, recovery, voice and release-gate history until any successor is proven to contain the same unique behaviour and tests.
+
+
+## 2026-12-24 — first-pass SLO and Gemma/inbox groups reviewed
+
+- First-pass editorial SLO group: two refs share `599235e65ec64b471b22a54d192bae5fc49c300d`, exact archive exists; 11 commits ahead of production. PRs #404/#407 closed unmerged. Retain; preserve correct live first-attempt SLO counting semantics.
+- Gemma/inbox/research-quality group: two refs share `634c88845a05482d4907653843f2208b780a8f7d`, exact archive exists; 60 commits ahead of production and 26 changed files. PRs #450/#459 closed unmerged. Retain; do not change Gemma 4 26B default or deploy from this historical candidate.
+- No new archive refs required; no source refs deleted or rewritten; no production/runtime or live Moltbook changes.
+- Next: continue through remaining duplicate-head groups and review the closed-unmerged first-pass, verification and release-gate histories.
