@@ -1,3 +1,11 @@
+## 2026-12-24T01:48:20Z — nineteenth recycle-bin archive
+
+The duplicate-head group at exact SHA `634c88845a05482d4907653843f2208b780a8f7d` is preserved under `archive/recycle-bin/2026-12/shared-head-634c88845a05482d4907653843f2208b780a8f7d`. Original refs are `fix/rusty-gemma-inbox-research-quality-20261215` and `fix/rusty-release-candidate-20261215`. PR #450 explicitly identifies merged PRs #456 and #458 as its replacement; both successor merge commits are contained in the current production release. Archive comparison returned identical. Tag/workflow-reference and protection checks were unavailable through the connected actions, so original refs remain and no deletion was attempted. The current branch scan covers 1,263 refs and 22 duplicate-head groups; the canonical register now contains 19 archive refs.
+
+No production runtime, Cloudflare, D1, secret, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 ## Decision — 24 December 2026 — reversible branch recycle bin
 
 Owner direction: use a reversible recycle-bin/archive lifecycle for obsolete Rusty branches rather than immediate deletion, and make ChatGPT the operator of the process without routine manual GitHub steps.
