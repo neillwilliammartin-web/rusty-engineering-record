@@ -1,11 +1,10 @@
-# Branch and PR status — live archive reconciliation (2026-12-24T04:33:20.501Z)
+# Branch and PR status — latest archive reconciliation (2026-12-24T04:33:48.695Z)
 
-- Live archive refs read directly from GitHub: 1283.
-- Distinct archive refs indexed before this pass: 1268; newly observed refs added: 15; total distinct refs indexed: 1283.
-- Every newly observed archive ref matches one or more currently existing source branches by exact commit SHA.
-- Source branches remain present; no deletion, movement or rewrite.
-- PR #1295 remains draft and documentation-only. Required checks and full diff review remain before merge.
-- No production, Worker, Cloudflare, D1, secrets, model, quota or live Moltbook changes.
+- Live archive refs read: 1288; previously indexed distinct refs: 1283; additional late-arriving refs indexed: 5; total represented: 1288.
+- Each additional archive ref matches one or more currently existing source refs by exact SHA.
+- Original branches remain intact; no deletion, movement or rewrite.
+- PR #1295 remains draft; review and required checks remain before merge. The live inventory is changing, so repeat the exact comparison immediately before any merge.
+- No production/runtime or live Moltbook changes.
 
 ---
 
