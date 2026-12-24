@@ -21,11 +21,12 @@ This is the control index for reversible branch archival in
 | Archived on (UTC) | Original branch | Original commit SHA | Archive branch | Related PR | Reason | Original ref |
 |---|---|---|---|---:|---|---|
 | 2026-12-24 | `release-marker/profile-b-comment-fairness-20261224` | `78fa354fd44be59130d6822ac1c19cfaf0c806b6` | `archive/recycle-bin/2026-12/release-marker-profile-b-comment-fairness-20261224` | [#1147](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1147) | Merged release-marker branch; PR #1147 merged into `rusty-production-release-20261211` at `2fe2bb66833b4812371e5ecae872d2591740660e`. The original commit is retained intact for rollback/audit. | Retained pending verified delete capability |
+| 2026-12-24 | `candidate/rusty-0045-boundary-and-notification-retry-20261224` | `9f13bfd5979afd734134914b5a470d09711550c7` | `archive/recycle-bin/2026-12/candidate-rusty-0045-boundary-and-notification-retry-20261224` | [#1146](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1146) | Merged candidate; PR #1146 is merged and the exact branch head is 0 commits ahead / 11 behind the current production release branch. No unique commits remain to preserve outside this exact archive. | Retained pending verified delete capability |
 
 ## Capability status
 
 - Exact-SHA archive branch creation: available and used.
-- Archive ref verification: must be checked before each ledger entry is accepted.
+- Archive ref verification: each entry is compared against its recorded original SHA.
 - Restore by exact-SHA branch creation: available.
 - Original branch deletion: **not currently exposed by the connected GitHub actions**.
 - Therefore, original refs remain in place until a safe supported delete operation is
