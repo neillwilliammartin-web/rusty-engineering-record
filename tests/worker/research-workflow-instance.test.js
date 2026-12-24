@@ -84,7 +84,7 @@ function durableStepStore() {
   };
 }
 
-function runtimeFactoryCalls({ discoveryDue = false } = {}) {
+function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false } = {}) {
   const calls = [];
   calls.inboxLimits = [];
   calls.postQueueLimits = [];
@@ -93,7 +93,7 @@ function runtimeFactoryCalls({ discoveryDue = false } = {}) {
   const repository = {
     ...createHeartbeatReportRepository(),
     async getNextJoinedConversationWorkUnit() { return null; },
-    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async getNextDiscussionCandidateWorkUnit() { return candidateWorkUnit; },
     async listResearchRecords() { return []; },
     async getSchedule(key) {
       if (key === 'discussions' && discoveryDue) return '2026-12-21T20:00:00.000Z';
@@ -159,7 +159,7 @@ function runtimeFactoryCalls({ discoveryDue = false } = {}) {
             calls.events.push('research-' + workUnit.kind);
             calls.researchUnits.push(workUnit.kind);
             return {
-              workUnit: { ...workUnit, completed: true },
+              workUnit: { ...workUnit, completed: !incompleteResearch },
               subrequestBudgetSnapshot: currentSnapshot
             };
           }
@@ -999,7 +999,7 @@ test('continues protected research while the post queue has more work without ad
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('Profile B completes protected research before deferring notification comment work without advancing its cursors', async () => {
+test('Profile B can draft saved notification replies while comment-page work remains deferred', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -1075,10 +1075,29 @@ test('Profile B completes protected research before deferring notification comme
           },
           async commitCommentPageWorkUnit() { throw new Error('deferred comment work must not advance its cursor'); },
           async commitPostQueueWorkUnit() { throw new Error('deferred post work must not advance its scan cursor'); },
-          async selectReplyAcknowledgementWorkUnit() { throw new Error('deferred notification work must skip acknowledgement'); },
+          async selectReplyAcknowledgementWorkUnit() {
+            events.push('reply-acknowledgement-selection');
+            return { status: 'empty' };
+          },
           async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
-          async selectReplyWorkUnit() { throw new Error('deferred notification work must skip reply selection'); },
-          async draftReplyWorkUnit() { throw new Error('deferred notification work must skip reply drafting'); }
+          async selectReplyWorkUnit() {
+            events.push('reply-selection');
+            return {
+              status: 'available',
+              notificationId: 'notification-reply-queued',
+              selectedCount: 1
+            };
+          },
+          async draftReplyWorkUnit({ notificationId }) {
+            events.push('reply-draft');
+            assert.equal(notificationId, 'notification-reply-queued');
+            return {
+              status: 'queued',
+              jobId: 'notification-reply:queued',
+              draftAttempts: 1,
+              draftAccepted: 1
+            };
+          }
         },
         research: {
           async runCycle() {
@@ -1103,9 +1122,13 @@ test('Profile B completes protected research before deferring notification comme
   assert.ok(events.indexOf('post-queue-selection') < events.indexOf('comment-work-unit'));
   assert.equal(events.includes('comment-cursor-commit'), false);
   assert.equal(events.includes('post-scan-cursor-commit'), false);
-  assert.equal(events.includes('reply-acknowledgement-selection'), false);
-  assert.equal(events.includes('reply-selection'), false);
-  assert.equal(events.includes('reply-draft'), false);
+  assert.equal(events.includes('reply-acknowledgement-selection'), true);
+  assert.equal(events.includes('reply-selection'), true);
+  assert.equal(events.includes('reply-draft'), true);
+  assert.equal(outcome.notificationReplyStatus, 'queued');
+  assert.equal(outcome.notificationReplyAcknowledgementStatus, 'empty');
+  assert.equal(outcome.notificationReplyJobId, 'notification-reply:queued');
+  assert.equal(outcome.notificationReplyDraftAccepted, 1);
   assert.equal(outcome.notificationPageCursorStatus, 'held');
   assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
   assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
@@ -1113,7 +1136,7 @@ test('Profile B completes protected research before deferring notification comme
   assert.equal(events.includes('inbox-page-cursor-commit'), false);
   assert.ok(events.indexOf('research-selection') < events.indexOf('post-queue-selection'));
   assert.ok(events.indexOf('research-selection') < events.indexOf('comment-work-unit'));
-  assert.equal(outcome.notificationLaneDeferredReason, 'protected-request-budget-exhausted');
+  assert.equal(outcome.notificationLaneDeferredReason, null);
   assert.equal(outcome.notificationDeferredWorkUnits[0].kind, 'notification-comment');
   assert.equal(outcome.notificationDeferredWorkUnits[0].reason, 'protected-request-budget-exhausted');
   assert.equal(outcome.envelope.workUnit, null);
@@ -1737,4 +1760,46 @@ test('a public-action readback lease outage does not starve independent research
     'readback evidence must be folded into the existing report write, not a second D1 event write');
   assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks.length, 1);
   assert.equal(runtime.reportRepository.reports[0].publicActionReadbacks[0].actionId, 'held-thread-action');
+});
+
+
+test('an incomplete protected Profile B research unit is carried forward without starving notifications', async () => {
+  const candidateWorkUnit = {
+    id: 'discussion-candidate:incomplete-protected-unit',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 8,
+    submolt: 'general',
+    sourceCreatedAt: '2026-12-21T20:30:00.000Z',
+    firstDiscoveredAt: '2026-12-21T20:30:00.000Z',
+    createdAt: '2026-12-21T20:30:00.000Z'
+  };
+  const calls = runtimeFactoryCalls({ candidateWorkUnit, incompleteResearch: true });
+  const step = durableStepStore();
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: calls.factory
+  });
+
+  assert.equal(outcome.status, 'incomplete');
+  assert.equal(outcome.protectedResearchStatus, 'incomplete');
+  assert.deepEqual(outcome.protectedResearchDeferredWorkUnit, {
+    kind: 'discussion-candidate',
+    recordId: candidateWorkUnit.id,
+    reason: 'protected-research-incomplete'
+  });
+  assert.equal(outcome.notificationStatus, 'committed');
+  assert.equal(outcome.notificationLaneDeferredReason, null);
+  assert.equal(calls.researchUnits.length, 1);
+  assert.equal(calls.events.includes('notification-inbox'), true);
+  assert.equal(calls.events.indexOf('research-discussion-candidate') < calls.events.indexOf('notification-inbox'), true);
+  assert.equal(outcome.researchPhaseCheckpointed, false);
+  assert.equal(outcome.envelope.workUnit, null);
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.equal(outcome.envelope.completedWorkUnitKeys.includes(
+    'discussion-candidate:' + candidateWorkUnit.id
+  ), false);
+  assert.equal(workflowHeartbeatReportStatus(outcome), 'completed-with-holds');
 });
