@@ -1,3 +1,16 @@
+# Branch and PR status — 23 December 2026, 23:59 UTC
+
+- Production branch `rusty-production-release-20261211` head: `247cc522404b8d17514e44573f4e86b79be85530` (PR #1134 merged).
+- Live Worker v366 / version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`, 100% traffic; bundle SHA-256 `1138353dc03fd9f7ff0af77d50720c1b9c83dbd825610f5dc3c9aea17695ca03`.
+- Release #51468274636 completed SUCCESS at `23:58:29Z`; Cron unchanged `15,45 * * * *`.
+- PR #1134 merged; open PR list returned empty after merge. No active runtime PR.
+- Candidate branches retained for audit only: broad scheduler/capacity branch 90 ahead / 2 behind (21 changed files); two-claw wording branch 2 ahead / 15 behind; remaining writing/reliability branches are substantially divergent. Do not merge wholesale or treat branch existence as release readiness.
+- Next natural v366 acceptance: **00:15 Profile A / review 00:30 UTC, 24 Dec**.
+
+**prepared_at:** `2026-12-23T23:59:53Z`. Older entries below are historical.
+
+---
+
 # Branch and PR status — 23 December 2026, 23:27 UTC
 
 - Production branch `rusty-production-release-20261211` head: `51061bd6ba308bab1e5bb0b30e95a60f180fe53a` (PR #1131 merged).
