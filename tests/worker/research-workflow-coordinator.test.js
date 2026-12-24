@@ -283,6 +283,7 @@ test('Profile B stops scheduling read-dependent research work after its protecte
       return [];
     },
     async getResearchRecord() { return null; },
+    async listResearchRecords() { return []; },
     async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
   };
   const fake = fakeRuntime({
