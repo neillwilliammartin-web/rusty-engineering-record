@@ -1674,6 +1674,11 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   assert.equal(health.publicFeed.posts[0].publiclyListed, true);
   assert.equal(health.publicFeed.posts[0].profileListedAndVerified, false);
   assert.equal(health.publicFeed.postsReturnedByRenderedProfile, null);
+  assert.equal(health.publicFeed.renderedProfileReadback.attempted, true);
+  assert.equal(health.publicFeed.renderedProfileReadback.status, 'parse-rejected');
+  assert.equal(typeof health.publicFeed.renderedProfileReadback.reason, 'string');
+  assert.ok(health.publicFeed.renderedProfileReadback.htmlChars > 0);
+  assert.equal(health.publicFeed.renderedProfileReadback.postsParsed, 0);
 
   const action = intent('post', 'post-slot', {
     text: 'The exact public post content.', title: 'Fresh API-listed post'
@@ -1688,6 +1693,9 @@ test('client-rendered profile app shell falls back to author-filtered public pro
   assert.equal(readback.profileListed, true);
   assert.equal(readback.renderedListed, null);
   assert.equal(readback.profileReadbackSource, 'anonymous-public-profile-api-only');
+  assert.equal(readback.renderedProfileReadback.attempted, true);
+  assert.equal(readback.renderedProfileReadback.status, 'parse-rejected');
+  assert.equal(typeof readback.renderedProfileReadback.reason, 'string');
 });
 
 test('pending public post is owner-visible when the rendered profile and individual record match', async () => {
