@@ -1,4 +1,4 @@
-# Branch and PR status — 124 archive refs indexed (2026-12-24T02:50:00Z)
+# Branch and PR status — 127 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Current reconciled inventory: 124 archive refs are present and all 124 are indexed in RECYCLE-BIN.md; 122 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
 - Since the 118-ref checkpoint, five additional candidate snapshots were matched exactly to their still-present source branches, and one historical shared-main head was indexed as an ancestor of current main. PR #1222 merged the five-entry correction; PR #1221 indexed the historical main checkpoint.
@@ -1273,3 +1273,9 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Fresh paginated scan returned 124 archive refs; five more are now indexed. All five source branches remain present and each source/archive comparison is identical (0 ahead / 0 behind).
 - The branches cover first-pass writing/budget, post-recovery/heartbeat fixes, public-comment accounting, research-profile log nesting and lazy PostHog import. PR/release/rollback value remains pending; no source branch is classified as obsolete.
 - Canonical inventory is now 124 refs: 122 verified exact source/recorded-head matches and two orphaned documentation snapshots. No source refs deleted, moved or rewritten; no production/runtime changes.
+
+
+## 24 December 2026 — three additional candidate/PR heads reconciled
+
+- Fresh paginated scan returned 127 archive refs; three further entries are now indexed. PR #954's source branch matches its archive exactly; PR #944's exact merged head is retained although its source branch is absent; PR #962's exact merged head is retained while its current source branch has advanced four commits.
+- Canonical inventory is now 127 refs: 125 verified exact source/recorded-PR-head matches and two orphaned documentation snapshots. No original source refs deleted, moved or rewritten; no production/runtime changes.
