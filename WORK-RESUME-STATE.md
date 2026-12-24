@@ -2671,3 +2671,11 @@ Check PR mergeability and CI. Merge only if GitHub reports it clean; then perfor
 - Recycle-bin register and branch-status record updated on `docs/archive-closed-prs-1296-1309-20261224`. Production deployment was not changed by this documentation work; PR #1311 release acceptance is separate.
 
 **event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
+
+
+## 2026-12-24T09:15:29Z — documentation PR #1312 branch archived
+
+- PR #1312 merged to `main` as `1d1a485a11f88a738f5af9bfd286d6137a1ac162`. Its exact source branch head `444176ad1b0fd8dc20a7b9978b6c3b9e0bea4364` is preserved at `archive/recycle-bin/2026-12/branch-docs-archive-closed-prs-1296-1309-20261224`; live readback matched exactly.
+- Incremental archive catch-up now contains **20** archive refs and **17** additional source branch identities since the earlier 1,733/1,494 baseline. All 17 new source branches are exact-pinned; `main` remains intentionally unarchived.
+- No source branch deletion, movement, rewrite or force-update. No production/runtime change was made by this archive operation.
+- Final recycle-bin mapping and counts are recorded in `RECYCLE-BIN.md`.
