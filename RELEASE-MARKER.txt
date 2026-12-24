@@ -61,3 +61,5 @@ Fresh exact-SHA source CI and isolated-runtime validation retry after the 2026-1
 
 
 2026-12-24 controlled release guard: superseded production release runs are cancelled at workflow scope, and the exact release-branch head is rechecked after the natural-heartbeat quiet-window wait and immediately before promotion. A candidate that becomes stale while waiting must not activate an older staged Worker version. This is release orchestration only; no runtime, D1, public-action, AI model, binding, Cron, or quota change.
+
+Implementation note: the supersession guard is a short job-scoped cancellation lock that runs before offline profiling; the existing non-cancelling production promotion lock remains job-scoped and unchanged. This prevents a waiting stale deployment from activating while keeping active deployment non-cancellable.
