@@ -16,6 +16,8 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `PR #600 merge commit` (historical merge result; not the current branch head) | `7f51354ef5139adbed5e2f978f455decf240bbc3` | `archive/recycle-bin/2026-12/pr-600-merge-commit-first-pass-writing-7f51354ef5139adbed5e2f978f455decf240bbc3` | [#600](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/600), recorded merged | Exact merge-commit SHA preserved. This merge commit is not an ancestor of today's production release (30 commits ahead / 2,087 behind), so it is retained separately from the current candidate head and from the release branch. | Current candidate source ref retained; historical merge result archived |
+| 2026-12-24 | `docs/lifecycle-review-13-ancestor-candidates-20261224` | `5957a2a638006af6407dcd1544b21693519085cd` | `archive/recycle-bin/2026-12/pr-1240-head-docs-lifecycle-review-13-ancestor-candidates-20261224` | [#1240](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1240), closed unmerged | Exact source/archive SHA match; preserves the documentation-only lifecycle eligibility review head. | Original ref retained; no deletion |
 |---|---|---|---|---|---|---|
 | 2026-12-24 | `candidate/rusty-final-20261221` (current head after merged PR #962) | `c01e3943f11c7bf6d24ccc8351837f1daa7dd26f` | `archive/recycle-bin/2026-12/candidate-rusty-final-20261221-current-head` | PR #962 merged; exact earlier PR head separately archived | Exact current source/archive comparison identical. Current branch has four commits beyond the merged PR #962 head; both histories are independently recoverable. | Original ref retained; unique follow-up work preserved |
 | 2026-12-24 | `docs/index-138-pr1227-snapshot-20261224` | `f30f4853613fb23f957841de59a92e1a248b574d` | `archive/recycle-bin/2026-12/pr-1233-head-docs-index-138-pr1227-snapshot-20261224` | [#1233](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1233), closed unmerged | Exact source/archive comparison identical. PR #1233's documentation-only index head was closed unmerged; preserve its exact state for audit/recovery. | Original ref retained; no deletion |
@@ -603,3 +605,11 @@ The thirteen zero-unique candidate branches remain only a *future* retirement sh
 - The connected GitHub tool catalog exposes no branch/ref delete action. The generic ref update action can move refs and is **not** an acceptable substitute for deletion.
 
 **Disposition:** no original refs deleted, moved or rewritten. The seven artifact-bearing branches retain historical workflow evidence even though their current heads are zero-unique; artifacts themselves remain associated with their workflow runs. All thirteen remain intact because branch protection cannot be verified and deletion is not technically supported. The seven archive refs and 140-ref register are unchanged.
+
+
+### Live archive inventory reconciliation — 24 December 2026, 03:01 UTC
+
+- Direct Git refs endpoint returned **223** `archive/recycle-bin/` refs. The canonical table previously contained 221 distinct refs; two exact refs were missing.
+- Added PR #1240's closed-unmerged documentation head at exact SHA `5957a2a638006af6407dcd1544b21693519085cd`; the source branch remains present and the archive points to the same SHA.
+- Added PR #600's historical merge commit at exact SHA `7f51354ef5139adbed5e2f978f455decf240bbc3`. The merge commit is not an ancestor of current production (30 ahead / 2,087 behind), so it remains separately recoverable and is not conflated with the current candidate branch head.
+- All 223 live archive refs are now represented in the table, and all 223 archive ref SHAs match their recorded 40-character SHAs. The two older orphaned documentation snapshots remain recoverable. No original source branch was deleted, moved or rewritten.
