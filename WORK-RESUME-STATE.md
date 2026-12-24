@@ -1,19 +1,13 @@
-## 24 December 2026 — corrected recycle-bin register and additional archive batch
+## 24 December 2026 — latest recycle-bin inventory checkpoint
 
-The canonical recycle-bin register has been corrected on `docs/recycle-bin-register-final-20261224`. It now has a proper table header and ten verified archive refs. All ten exact-SHA comparisons returned identical.
-
-Five additional shared-head groups were archived:
-- Post variety candidates `dd965d93fe691958f02a19f4757dae0fe8503f3f` — superseded by merged PR #350.
-- Post-variety/humour-routing candidates `5df89834bb38e761b0d70b0b20a38f979bbe870f` — superseded by the final merged PR #350 path.
-- Specialist AI mix `72f6f0ef2f862799682fb8979398bbf3a5edf27e` — PRs #521/#530 closed unmerged; archived as historical only because the proposed primary GPT-OSS/GLM routing conflicts with the Gemma 4 26B default decision.
-- First-pass writing quality `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d` — merged PR #600 head; PR #599 superseded.
-- QA-feedback/RSS `fed0537e44bb9d90d291dd8506f7b973d600210b` — merged PR #938 head; PR #937 superseded.
-
-Original refs are retained because the connected GitHub actions do not expose a supported delete-ref action. Do not move refs to simulate deletion. Unmerged candidate/diagnostic groups remain protected pending further review. No production runtime or public activity was changed.
-
-PR #1153 was closed unmerged after main advanced and made it dirty. A clean documentation-only correction branch based on the latest main is now being prepared.
+- Canonical register: `RECYCLE-BIN.md`; eleven exact-SHA archive refs are recorded and all eleven comparisons returned identical.
+- The archive register now includes the readback-evidence group at `fa02cd067482c041890d50cde9d8b49352fcc551`, corresponding to PR #669, and all 15 original aliases of the `aec42a6051f34acd5301b09cd53d8746d163d618` group.
+- Full repository branch scan: 1,250 refs across 13 populated pages; 24 duplicate-head groups total (11 archived, 12 still under review, one `main`/documentation alias).
+- PR #1154 merged the corrected ten-entry register; this follow-up adds the eleventh verified archive and completes the alias list. All originals remain because the connected GitHub actions have no supported delete-ref action.
+- No production/runtime or public Moltbook activity was changed.
 
 ---
+
 
 # Current resume checkpoint — 2026-12-24T01:38:21Z
 
