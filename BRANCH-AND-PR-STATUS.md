@@ -1127,3 +1127,11 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Archived `docs/correct-v354-release-step-counts-20261223` (`b955d4a91c907c7eee68078f6a47ff484f39bf7f`) and `docs/readme-branch-status-20261223` (`1b045c9dd43fb5360f6b633539baed39b822f348`); both source heads are ancestors of `main` and their exact archive comparisons are identical.
 - PR #1197 became stale after main advanced; exact head `3bbb09fbfa543fdbe0b8468dc9251576889007fe` was archived and verified identical, then PR #1197 was closed unmerged. Clean-base replacement is #1198.
 - PR association, tag/workflow references and branch-protection status remain unconfirmed for the two original docs refs. All source refs retained; no deletion action is available.
+
+
+## 24 December 2026 — three missing archive rows reconciled
+
+- Archive-ref query found 88 actual `archive/recycle-bin/` refs. The canonical table had 85 distinct refs; three missing source/archive pairs are now indexed.
+- Exact archive/source comparisons returned identical for `docs/correct-v354-release-step-counts-20261223` (`b955d4a91c907c7eee68078f6a47ff484f39bf7f`), `docs/readme-branch-status-20261223` (`1b045c9dd43fb5360f6b633539baed39b822f348`), and `docs/recycle-bin-v354-and-readme-snapshots-20261224` (`3bbb09fbfa543fdbe0b8468dc9251576889007fe`).
+- All 88 archive refs are now represented in the canonical table. Seventy-five have independently confirmed source/recorded-PR-head matches; two are orphaned documentation snapshots; eleven remain to be reconciled. No source refs were deleted or moved.
+- No runtime or production changes.
