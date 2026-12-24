@@ -365,6 +365,42 @@ function preparedActionErroredWorkflowDetails(overrides = {}) {
   };
 }
 
+const knownCompletedKeyLimitErroredInstanceId = 'rusty-online-20261224004500000';
+
+function completedKeyLimitErroredInstance(overrides = {}) {
+  return {
+    id: knownCompletedKeyLimitErroredInstanceId,
+    created_on: '2026-12-24T00:45:48.547Z',
+    status: 'errored',
+    trigger_source: 'binding',
+    ...overrides
+  };
+}
+
+function completedKeyLimitErroredWorkflowDetails(overrides = {}) {
+  return {
+    result: {
+      params: {
+        heartbeatId: knownCompletedKeyLimitErroredInstanceId,
+        scheduledAt: '2026-12-24T00:45:00.000Z',
+        workProfile: 'b'
+      },
+      trigger: { source: 'binding' },
+      versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+      start: '2026-12-24T00:45:48.547Z',
+      end: '2026-12-24T00:46:29.309Z',
+      success: false,
+      status: 'errored',
+      step_count: 48,
+      error: {
+        name: 'TypeError',
+        message: 'completed conversation work-unit keys must be an array of at most 45 entries'
+      },
+      ...overrides
+    }
+  };
+}
+
 function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
     id: 'rusty-workflow-resource-id',
@@ -500,13 +536,13 @@ test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with 
   assert.equal(result.accountWideWorkflowInstancesToday, 0);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 0);
   assert.equal(result.remainingHeartbeatsToday, 43);
-  assert.equal(result.plannedRemainingStepsToday, 1_978);
-  assert.equal(result.projectedWorkflowStepsToday, 1_978);
-  assert.equal(result.projectedWorkflowStepHeadroom, 422);
+  assert.equal(result.plannedRemainingStepsToday, 2_107);
+  assert.equal(result.projectedWorkflowStepsToday, 2_107);
+  assert.equal(result.projectedWorkflowStepHeadroom, 293);
   assert.equal(result.activeWorkflowCount, 0);
-  assert.equal(result.plannedStepsPerDay, 2_208);
-  assert.equal(result.workflowStepHeadroomPerDay, 792);
-  assert.equal(result.workflowWorkingHeadroomPerDay, 192);
+  assert.equal(result.plannedStepsPerDay, 2_352);
+  assert.equal(result.workflowStepHeadroomPerDay, 648);
+  assert.equal(result.workflowWorkingHeadroomPerDay, 48);
   assert.equal(result.plannedSubrequestsPerInstance, 49);
   assert.equal(result.plannedTelemetrySubrequestsPerInstance, 1);
   assert.equal(result.totalPlannedSubrequestsPerInstance, 50);
@@ -963,8 +999,8 @@ test('estimates Workflow steps conservatively from every current-day instance', 
     ])
   });
   assert.equal(result.accountWideWorkflowInstancesToday, 2);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 92);
-  assert.equal(result.projectedWorkflowStepsToday, 2_070);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 98);
+  assert.equal(result.projectedWorkflowStepsToday, 2_205);
 });
 
 test('fails closed when existing Workflow instances leave insufficient account-wide headroom', () => {
@@ -1022,9 +1058,9 @@ test('projects only the remaining natural Cron steps for the current UTC day', (
     workflowInstancesResponse: workflowInstancesResponse(instances)
   });
   assert.equal(result.remainingHeartbeatsToday, 23);
-  assert.equal(result.plannedRemainingStepsToday, 1_058);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 1_012);
-  assert.equal(result.projectedWorkflowStepsToday, 2_070);
+  assert.equal(result.plannedRemainingStepsToday, 1_127);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 1_078);
+  assert.equal(result.projectedWorkflowStepsToday, 2_205);
 });
 
 test('fails closed when Workflow instances exceed the natural daily Cron schedule', () => {
@@ -1176,7 +1212,7 @@ test('permits only the two exact independently verified pre-release Workflow fai
   });
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId]);
   assert.equal(result.accountWideWorkflowInstancesToday, 2);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 92);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 98);
 });
 
 test('still blocks unknown, additional or post-activation errored Workflow instances', () => {
@@ -1248,15 +1284,15 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
   }), /started after candidate activation/);
 });
 
-test('runCloudflareFreeReserveCheck verifies both exact historical failures through read-only instance detail requests', async () => {
+test('runCloudflareFreeReserveCheck verifies all three exact historical failures through read-only instance detail requests', async () => {
   const calls = [];
-  const now = new Date('2026-12-23T14:20:00.000Z');
-  const cpuUntil = '2026-12-23T14:15:00.000Z';
-  const cpuStart = '2026-12-21T14:15:00.000Z';
-  const workflowCpuStart = '2026-12-23T08:15:00.000Z';
-  const workflowWithTwoErrors = activeRustyWorkflow({
+  const now = new Date('2026-12-24T01:05:00.000Z');
+  const cpuUntil = '2026-12-24T00:55:00.000Z';
+  const cpuStart = '2026-12-22T00:55:00.000Z';
+  const workflowCpuStart = '2026-12-23T18:55:00.000Z';
+  const workflowWithThreeErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 3,
       complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
@@ -1267,14 +1303,14 @@ test('runCloudflareFreeReserveCheck verifies both exact historical failures thro
       : String(url).endsWith('/settings')
         ? workerSettingsResponse()
         : String(url).includes('/instances?')
-          ? workflowInstancesResponse([
-            historicalErroredInstance(), preparedActionErroredInstance()
-          ])
+          ? workflowInstancesResponse([completedKeyLimitErroredInstance()])
           : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
             ? historicalErroredWorkflowDetails()
             : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
               ? preparedActionErroredWorkflowDetails()
-              : workflowWithTwoErrors;
+              : String(url).endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
+                ? completedKeyLimitErroredWorkflowDetails()
+                : workflowWithThreeErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1286,14 +1322,18 @@ test('runCloudflareFreeReserveCheck verifies both exact historical failures thro
     fetchImpl,
     now
   });
-  for (const id of [knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId]) {
+  for (const id of [knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId, knownCompletedKeyLimitErroredInstanceId]) {
     assert.ok(calls.some(call =>
       call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + id)
     ));
   }
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [
-    knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId
+    knownHistoricalErroredInstanceId,
+    knownPreparedActionErroredInstanceId,
+    knownCompletedKeyLimitErroredInstanceId
   ]);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
+  assert.equal(result.projectedWorkflowStepsToday, 2_303);
 
   const mismatchedDetailsFetch = async (url, options) => {
     if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
@@ -1377,7 +1417,7 @@ test('allows a naturally scheduled next heartbeat to remain in progress during p
     ])
   });
   assert.equal(result.accountWideWorkflowInstancesToday, 2);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 92);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 98);
   assert.equal(result.workflowStepCpuEvidenceStatus, 'complete-unsampled-step-success');
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
@@ -1468,7 +1508,7 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.equal(calls[2].options.method, 'GET');
   assert.match(calls[2].url, /\/accounts\/test-account\/workflows\?per_page=100$/);
   assert.equal(result.workerUsageModel, 'standard');
-  assert.equal(result.plannedStepsPerDay, 2_208);
+  assert.equal(result.plannedStepsPerDay, 2_352);
 });
 
 test('reads current-day instances only for the expected active Rusty Workflow', async () => {
@@ -1501,7 +1541,7 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
   assert.match(calls[3].url, /date_start=2026-12-22/);
   assert.match(calls[3].url, /date_end=2026-12-22/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 46);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
   assert.equal(result.scheduledCpuBaselineOnly, true);
   assert.equal(result.scheduledCpuActivationTime, null);
   assert.equal(result.workflowStepCpuEvidenceStatus, 'not-activated');
