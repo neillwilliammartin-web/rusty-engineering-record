@@ -1,7 +1,7 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { conversationDraftDecision, conversationFollowUpLimitReached, MAX_CONVERSATION_FOLLOW_UPS } from './conversation-policy.js';
-import { INITIAL_DISCUSSION_PROMPT_VERSION, isDiscussionCandidateExpired, isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
+import { DISCUSSION_MAX_AGE_HOURS, INITIAL_DISCUSSION_PROMPT_VERSION, isDiscussionCandidateExpired, isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
 import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
@@ -1482,7 +1482,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         if (!selected) {
           summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
           discussions = [];
-        } else if (isDiscussionCandidateExpired(selected, Date.parse(observedAt), settings.discussionMaxAgeHours ?? 72)) {
+        } else if (isDiscussionCandidateExpired(selected, Date.parse(observedAt), settings.discussionMaxAgeHours ?? DISCUSSION_MAX_AGE_HOURS)) {
           await repository.saveResearchRecord({
             ...selected,
             status: 'expired',
@@ -1639,7 +1639,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         // Inspect a wider ranked shortlist so rejected drafts do not end the only chance to comment.
         // The selector balances that shortlist across communities and authors.
         maxPerHeartbeat: Math.min(settings.discussionCandidatesPerCycle ?? 5, 10),
-        maxAgeHours: settings.discussionMaxAgeHours ?? 72,
+        maxAgeHours: settings.discussionMaxAgeHours ?? DISCUSSION_MAX_AGE_HOURS,
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
       let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
