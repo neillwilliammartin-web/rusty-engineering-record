@@ -1,3 +1,14 @@
+# Branch and PR status — 116 archive refs indexed (2026-12-24T02:46:00Z)
+
+- Twelve merged production-release branch heads have now been preserved as exact-SHA snapshots: PRs #1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137. All source branches are present and unprotected; each source head matches its merged PR head, and each PR merge commit is an ancestor of the current production release branch. Exact archive/source SHA matches were verified.
+- One stale documentation checkpoint branch with no direct PR association was also indexed; its latest commit changes only WORK-RESUME-STATE.md.
+- Canonical register now contains 116 archive refs: 114 match extant source/PR-head SHAs; two older documentation snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- The 24 duplicate-head groups still include one intentional current-main group (main plus two active docs working branches); no historical duplicate-head group is left unarchived.
+- Tag enumeration remains unavailable through the connected GitHub actions. Default-branch code search found no exact branch-name references for these twelve source refs. No original source ref was deleted, moved or rewritten.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,400-ref scan (2026-12-24T02:42:00Z)
 
 - Fresh full scan: 1,400 branch refs across 14 pages; 103 archive refs, all 103 indexed in RECYCLE-BIN.md. Ninety-nine archive SHAs match live source branches; two more match recorded merged PR heads whose original source branches are no longer present (#843 and #1064); two older documentation snapshots have no current source branch or associated merged PR head and remain orphaned but recoverable.
