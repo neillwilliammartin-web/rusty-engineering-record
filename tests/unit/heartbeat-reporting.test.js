@@ -577,7 +577,7 @@ test('heartbeat report counts the exhausted post slots and shared 55-comment all
       communityComments: { used: 35, limit: 55 },
       joinedDiscussionComments: { used: 12, limit: 55 },
       notificationReplies: { used: 3, limit: 15 },
-      combinedCommentReplies: { used: 50, limit: 55 }
+      combinedCommentReplies: { used: 55, limit: 55 }
     }
   });
 
@@ -591,11 +591,11 @@ test('heartbeat report counts the exhausted post slots and shared 55-comment all
   });
   assert.match(report.plainEnglish, /used all 5 original post slots for today/i);
   assert.match(report.plainEnglish, /Original post slots: 5\/5 used/);
-  assert.match(report.plainEnglish, /Ordinary community comments: 35\/50 used/);
-  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/50 used/);
-  assert.match(report.plainEnglish, /Notification replies: 3\/50 used/);
-  assert.match(report.plainEnglish, /Shared comment\/reply allowance: 50\/50 used/);
-  assert.match(report.plainEnglish, /shared daily ceiling of 50 comment\/reply actions across ordinary comments, joined discussions and notification replies/i);
+  assert.match(report.plainEnglish, /Ordinary community comments: 35\/55 used/);
+  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/55 used/);
+  assert.match(report.plainEnglish, /Notification replies: 3\/15 used/);
+  assert.match(report.plainEnglish, /Shared comment\/reply allowance: 55\/55 used/);
+  assert.match(report.plainEnglish, /shared daily ceiling of 55 comment\/reply actions across ordinary comments, joined discussions and notification replies/i);
   assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
   assert.match(report.plainEnglish, /not a Cloudflare outage/i);
 });
@@ -631,7 +631,8 @@ test('saved heartbeat progress keeps daily activity counts in the persisted repo
 
   assert.equal(savedReport.dailyActivity.originalPosts.used, 5);
   assert.equal(savedReport.dailyActivity.communityComments.used, 30);
-  assert.match(result.text, /used all 5 original post slots and 30 of 55 ordinary community-comment actions/i);
+  assert.match(result.text, /Original post slots: 5\/5 used/);
+  assert.match(result.text, /Ordinary community comments: 30\/55 used/);
 });
 
 
@@ -651,10 +652,10 @@ test('heartbeat report identifies the shared comment ceiling when post slots rem
   });
 
   assert.match(report.plainEnglish, /Original post slots: 2\/5 used/);
-  assert.match(report.plainEnglish, /Ordinary community comments: 30\/50 used/);
-  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/50 used/);
-  assert.match(report.plainEnglish, /Notification replies: 8\/50 used/);
-  assert.match(report.plainEnglish, /shared daily ceiling of 50 comment\/reply actions/i);
+  assert.match(report.plainEnglish, /Ordinary community comments: 30\/55 used/);
+  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/55 used/);
+  assert.match(report.plainEnglish, /Notification replies: 8\/15 used/);
+  assert.match(report.plainEnglish, /shared daily ceiling of 55 comment\/reply actions/i);
   assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
 });
 
@@ -2348,11 +2349,11 @@ test('heartbeat proof reports the shared ceiling and category-level comment usag
   });
   const wake = report.scheduledWakes[0];
   assert.equal(wake.internalActionBudgets[0].actionKind, 'thread-participation');
-  assert.equal(wake.internalActionBudgets[0].sharedBudget.committed, 50);
-  assert.equal(wake.notificationReplyBudgets[0].actionBudget.committed, 25);
+  assert.equal(wake.internalActionBudgets[0].sharedBudget.committed, 55);
+  assert.equal(wake.notificationReplyBudgets[0].actionBudget.committed, 15);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /combined 50\/50/u);
-  assert.match(formatted, /Notification-reply allowance: 25\/50 used/u);
+  assert.match(formatted, /combined 55\/55/u);
+  assert.match(formatted, /Notification-reply allowance: 15\/15 used/u);
 });
 
 test('heartbeat proof records Profile B request lanes and deferred source details', () => {
