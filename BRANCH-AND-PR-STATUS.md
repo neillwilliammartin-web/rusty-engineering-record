@@ -1,5 +1,7 @@
-# Branch and PR status — 140 archive refs indexed; candidate audit complete (2026-12-24T02:54:44.008Z)
+# Branch and PR status — lifecycle review complete (2026-12-24T02:57:42Z)
 
+- Candidate lifecycle review: 13 refs are production ancestors with zero candidate-only commits, grouped into seven exact-SHA archive snapshots. The seven-alias group plus six single-branch ancestors are listed in RECYCLE-BIN.md.
+- Tags: zero tag refs. Repository rulesets: empty. All 12 current workflow files inspected; no literal candidate branch refs. Classic branch-protection read returns 403 (integration lacks access); deletion action is not exposed. Therefore zero original refs are deletion-ready through this connection. Preserve all 13 originals and all 84 unique histories.
 - Current archive-prefix scan returned 140 refs; RECYCLE-BIN.md now indexes all 140. One hundred and thirty-eight match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
 - PR #1233 closed unmerged; its exact documentation-only head is now indexed. The current head of `candidate/rusty-final-20261221` also has its own exact archive, separate from the earlier merged PR #962 head.
 - All 97 candidate branches are classified: 84 contain candidate-only commits and now have individual head/PR/history records; thirteen are production ancestors covered by seven exact-SHA snapshots. No candidate branch was deleted or rewritten.
