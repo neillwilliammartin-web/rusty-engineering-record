@@ -1,3 +1,16 @@
+## 24 December 2026 — recycle-bin control merged
+
+PR #1149 (`docs: add reversible branch recycle bin`) was merged into `main` at `f69b7759228175f44a3caff2005e5579a8c8655f`. Canonical index: `RECYCLE-BIN.md`.
+
+Three exact-SHA archive refs were independently compared as identical:
+- `release-marker/profile-b-comment-fairness-20261224` → `78fa354fd44be59130d6822ac1c19cfaf0c806b6`
+- `candidate/rusty-0045-boundary-and-notification-retry-20261224` → `9f13bfd5979afd734134914b5a470d09711550c7`
+- `candidate/rusty-commenting-recovery-consolidated-20261224` → `3b1b28a6e9b215fe0d7de992db37e7161c0c6172`
+
+All three original refs remain in place. The connected GitHub actions still do not expose a supported branch/ref deletion operation; do not simulate deletion by moving refs. Archive, index, verify and restore are supported. Continue candidate-by-candidate audit, including PRs, tags, workflow references, protection, release reachability and rollback/future-work value. Preserve production/release, D1 backup, automation and explicitly retained future-work refs. No runtime, Worker, Cloudflare, D1, secrets, Cron or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — reversible branch recycle-bin checkpoint
 
 A documentation-only recycle-bin control has been prepared on `docs/recycle-bin-control-20261224`, based on `main` at `9b3ef1cc12bb5bb08aedb8dcd6b44dfdcfc00804`. It does not touch the production source branch, Worker, Cloudflare resources, D1, secrets, Cron or public Moltbook activity.
