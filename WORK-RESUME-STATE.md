@@ -1,3 +1,15 @@
+## 2026-12-24T03:58:10.303Z — archive index update: 656 refs indexed
+
+- Live archive inventory: 656; 14 additional archive refs have been indexed.
+- Candidate inventory remains 97/97 exact-SHA archived. Original refs retained.
+- Documentation archive snapshots preserve exact stored commits. Advanced source refs are not misrepresented as current heads.
+- Archive-only direction: no deletion, movement or rewriting of original refs.
+
+### Next action
+Verify the archive index against live Git refs, then open a documentation-only PR from this fresh-main branch.
+
+---
+
 ## 2026-12-24T03:57:30.763Z — archive register reconciliation: 642 refs indexed
 
 - Repository: neillwilliammartin-web/rusty-engineering-record; working branch: docs/reconcile-archive-636-refs-20261224; base main SHA: beda719475dbd74c83d8170e19d67b62c0229543.
