@@ -169,8 +169,8 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workflowCpuLookbackHours: 6,
   workflowStepsPerDay: 3_000,
   workflowStepsWorkingLimit: 2_400,
-  // The 45-step envelope is followed by one durable PostHog summary step.
-  workflowStepsPerHeartbeat: 46,
+  // The 48-step envelope is followed by one durable PostHog summary step.
+  workflowStepsPerHeartbeat: 49,
   heartbeatsPerDay: 48,
   workflowSubrequestsPerInstance: 50,
   workflowSubrequestsWorkingLimit: 49,
@@ -840,7 +840,7 @@ function readWorkflowInstances(response, since, until, { allowInProgressNaturalI
   }
   requireCondition(activeCount === expectedActiveCount,
     'Cloudflare active Rusty Workflow inventory counts do not match the verified natural instance list.');
-  // Count every instance at its full 46-step ceiling, including an instance
+  // Count every instance at its full 49-step ceiling, including an instance
   // still in progress, to keep the daily Free-plan projection conservative.
   return response.result.length * FREE_PLAN_LIMITS.workflowStepsPerHeartbeat;
 }
