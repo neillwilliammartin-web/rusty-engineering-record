@@ -1,9 +1,9 @@
-# Branch and PR status — 24 December 2026, 1,252-branch audit
+# Branch and PR status — 24 December 2026, 1,254-branch audit
 
 - Recycle-bin control PRs #1149–#1152 and corrected-register PR #1154 are merged.
 - PR #1153 was closed unmerged because main advanced while it was being prepared; no changes from #1153 were merged.
 - The corrected register `RECYCLE-BIN.md` records twelve exact-SHA archive refs. Every archive ref was created and independently compared with its source SHA; all comparisons returned identical.
-- The expanded scan covers 1,252 branch refs and identifies 24 duplicate-head groups. Twelve groups are now represented in the recycle bin. The remaining groups include unmerged candidate work, diagnostic/test branches and temporary docs branches; they are being preserved pending specific review.
+- The complete scan covers 1,254 branch refs across 13 populated pages and identifies 23 duplicate-head groups. Twelve groups are represented in the recycle bin; eleven remain under review because they include unmerged candidate work, diagnostic/test branches or potentially valuable future work.
 - All original refs remain. The connected GitHub actions do not expose a supported delete-ref operation; no original branch has been deleted or rewritten.
 - Production/release, D1 backup, automation and explicitly retained future-work refs remain outside the recycle bin.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
