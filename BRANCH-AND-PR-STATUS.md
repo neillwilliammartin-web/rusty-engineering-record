@@ -1146,3 +1146,10 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Exact archive/source comparisons returned identical for `docs/correct-v354-release-step-counts-20261223` (`b955d4a91c907c7eee68078f6a47ff484f39bf7f`), `docs/readme-branch-status-20261223` (`1b045c9dd43fb5360f6b633539baed39b822f348`), and `docs/recycle-bin-v354-and-readme-snapshots-20261224` (`3bbb09fbfa543fdbe0b8468dc9251576889007fe`).
 - All 88 archive refs are now represented in the canonical table. Seventy-five have independently confirmed source/recorded-PR-head matches; two are orphaned documentation snapshots; eleven remain to be reconciled. No source refs were deleted or moved.
 - No runtime or production changes.
+
+
+## 24 December 2026 — 89th archive ref reconciled
+
+- A fresh paginated archive-branch search found 89 actual `archive/recycle-bin/` refs; one was missing from the canonical register: `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`.
+- The archive points exactly to PR #1201's recorded head `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`; direct GitHub comparison is identical (0 ahead / 0 behind). PR #1201 was closed unmerged as redundant; its source branch no longer appears in the branch search.
+- Canonical accounting is now 89 refs: 87 verified source/PR-head matches and two orphaned documentation snapshots. Original source refs were not deleted, moved or rewritten. No runtime or production changes.
