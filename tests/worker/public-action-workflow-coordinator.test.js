@@ -523,11 +523,81 @@ test('preparation step routes an unfinished marker to readback without selecting
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.publicWrites, 0);
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 50]]);
   assert.equal(step.calls.length, 1);
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
 
+
+test('a recent visible-unverified marker does not starve an unrelated due reply and is never reselected', async () => {
+  const step = durableStep();
+  const calls = [];
+  const independentJob = {
+    id: 'notification-reply:independent',
+    idempotencyKey: 'moltbook:notification-reply:independent',
+    priority: 3,
+    kind: 'notification-reply',
+    sourceId: 'post-independent',
+    state: 'queued',
+    attempt: 0,
+    payload: { notificationId: 'moltbook-notification:independent', postId: 'post-independent', parentCommentId: 'parent-independent', text: 'A separate public reply.' },
+    scheduledAt,
+    createdAt: scheduledAt
+  };
+  const recentOutcome = {
+    resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' },
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: { readbackAt: now }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: marker, job, intent, outcome: recentOutcome }];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [job, independentJob];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const reservationId = 'usage-reservation:independent';
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.deepEqual(input.jobs.map(item => item.id), [independentJob.id],
+        'an unresolved submission may be read back later but must never be resubmitted');
+      return {
+        status: 'prepared',
+        job: independentJob,
+        preparedPublicAction: { actionId: independentJob.id, kind: independentJob.kind, reservationId, utcDate: '2026-12-24' },
+        publicWrites: 0
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentJob.id);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['save-preparation', independentJob.id, now, reservationId]
+  ]);
+});
 
 test('preparation step resumes a durable prepared marker into the submit phase without readback', async () => {
   const step = durableStep();
@@ -567,7 +637,7 @@ test('preparation step resumes a durable prepared marker into the submit phase w
   assert.equal(result.envelope.phase, 'public-submit');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.workUnit.reservationId, 'usage-reservation:one');
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 50]]);
 });
 
 test('Profile B defers a prepared-but-not-started marker without acquiring a lease', async () => {
@@ -614,7 +684,7 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(result.envelope.workUnit, null);
   assert.equal(result.envelope.publicWrites, 0);
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 50]]);
   assert.deepEqual(leaseCalls, [], 'Profile B leaves the prepared marker untouched without acquiring a lease');
   assert.equal(step.calls.length, 1,
     'Profile B leaves the prepared marker untouched for the next Profile A heartbeat');
