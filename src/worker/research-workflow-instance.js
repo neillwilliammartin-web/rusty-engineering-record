@@ -525,7 +525,7 @@ async function runResearchWorkflowWork({
   // the only selection before new discussion drafts exist.
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat -
     workflowEnvelope.stepCount;
-  const publicActionCanRun = publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 44;
+  const publicActionCanRun = publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 43;
   const researchStepReserve = publicActionCanRun ? 4 : 1;
   const researchStepBudget = Math.max(0, researchStepsAvailable - researchStepReserve);
   let outcome = protectedResearchIncomplete
@@ -570,7 +570,7 @@ async function runResearchWorkflowWork({
 
   let publicActionOutcome = null;
   let publicReadbackOutcome = null;
-  if (publicActionCanRun && workflowEnvelope.stepCount <= 44) {
+  if (publicActionCanRun && workflowEnvelope.stepCount <= 43) {
     publicActionOutcome = await publicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
