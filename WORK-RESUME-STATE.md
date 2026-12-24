@@ -1,3 +1,15 @@
+## 2026-12-24T03:54:59.618Z — incremental archive index update: 589 refs indexed
+
+- Live archive inventory: 589; 13 additional archive refs have been indexed.
+- Candidate inventory remains 97/97 exact-SHA archived. Original refs retained.
+- Documentation archive snapshots preserve exact stored commits. Advanced source refs are not misrepresented as matching current heads.
+- Archive-only direction: no deletion, movement or rewriting of original refs.
+
+### Next action
+Recheck the archive prefix once more, then open the documentation-only PR when the inventory is stable.
+
+---
+
 ## 2026-12-24T03:54:27.679Z — incremental archive index update: 576 refs indexed
 
 - Live archive inventory: 576; 11 additional archive refs have been indexed.
