@@ -1,3 +1,14 @@
+## 2026-12-24T03:01:58Z — 222 archive refs; held-post-intent artifact evidence preserved
+
+- Archive register: 222 refs, all indexed; 220 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
+- The held-post-intent gate pair shares exact SHA `b05a3148315036f19cab61f6e815eabfd2c250dc`, already merged via PR #242 and preserved by an exact archive. Two source-CI artifacts remain unexpired until 12 January 2027 (run IDs 49127870360 / 49127817041; artifact IDs 16681658426 / 16681429657).
+- Both branch names are absent from all twelve current workflow files. Tags and rulesets are empty; branch-protection read returns 403; no delete-ref action exists. Keep both refs and artifacts.
+- The broader candidate lifecycle remains: 84 unique candidate histories retained; 13 production ancestors covered by seven archives. No source refs deleted, moved or rewritten.
+- No production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/live-Moltbook changes.
+- Next: wait until artifacts expire, then re-check branch protection and delete-ref capability before reconsidering the held-post-intent pair. Preserve #895 and #880.
+
+---
+
 ## 2026-12-24T02:59:00Z — zero-unique lifecycle gate completed; no deletion capability
 
 - Thirteen zero-unique candidate branches remain the only commit-graph retirement shortlist; 84 unique-work candidates remain preserved.
