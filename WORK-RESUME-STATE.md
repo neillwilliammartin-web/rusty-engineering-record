@@ -1,7 +1,7 @@
 ## 2026-12-24T02:59:41Z — 221 archive refs indexed; all candidate heads recoverable
 
 - Canonical recycle-bin register: 221 archive refs, all indexed; 219 exact live-source or recorded-PR-head matches and two older orphaned documentation snapshots.
-- Candidate inventory: 97 candidate branches, 91 distinct commit heads. All 91 distinct heads now have exact-SHA archive refs. The 81 previously unindexed exact-source snapshots (including candidate heads and aliases) are now recorded in the canonical register. Original candidate refs remain present and unchanged.
+- PR #1242 merged the 221-ref index reconciliation. Candidate inventory: 97 candidate branches, 91 distinct commit heads. All 91 distinct heads now have exact-SHA archive refs. The 81 previously unindexed exact-source snapshots (including candidate heads and aliases) are now recorded in the canonical register. Original candidate refs remain present and unchanged.
 - Each newly indexed archive SHA was matched to at least one live source branch head by exact 40-character SHA; archive refs are immutable snapshots created directly at those SHAs.
 - Lifecycle deletion remains blocked: branch-protection reads return 403 for the connected GitHub integration and no delete-ref action is exposed. Tag listing returned zero refs, but workflow-reference absence is not proven. No branch deletion is safe on current evidence.
 - No production branch, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
