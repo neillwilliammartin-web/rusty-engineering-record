@@ -1344,3 +1344,29 @@ No archive ref needed to be created because the exact shared-head archive alread
 - Decision: retain both branch refs and the existing exact archive. Do not delete or merge by name similarity. Review the 171-commit diff and any successor/replacement branch before any future disposition.
 
 No new archive refs were needed; both shared heads are already in the canonical recycle-bin register. No original branch was deleted, moved or rewritten. No production/runtime changes.
+
+
+## 24 December 2026 — post-variety and specialist-AI duplicate-head groups
+
+### Post-variety / concise-humour group
+
+- `feat/rusty-post-variety-ci-final-20261214` and `feat/rusty-post-variety-final-reconciled-20261214` both point to `dd965d93fe691958f02a19f4757dae0fe8503f3f`; exact archive `archive/recycle-bin/2026-12/shared-head-dd965d93fe691958f02a19f4757dae0fe8503f3f` compares identical.
+- Current shared head is **11 commits ahead / 3,354 behind** production, with distinct idea-bank, writing-quality spec, AI-writing tests and operator docs. Preserve.
+- PR #347 and #348 are closed unmerged at the current head. PR #345 is also closed unmerged; its older head `4514cfe8c14b8e910f9ebe5ce223fa1bdc159d2f` is an ancestor of the current shared head (current head is one commit ahead). Keep the exact current archive, which also retains the older commit in its history.
+- Decision: retain both refs; no deletion.
+
+### Post-variety humour-routing group
+
+- `feat/rusty-post-variety-humour-routing-20261214` and `feat/rusty-post-variety-humour-routing-final-20261214` both point to `5df89834bb38e761b0d70b0b20a38f979bbe870f`; exact archive `archive/recycle-bin/2026-12/shared-head-5df89834bb38e761b0d70b0b20a38f979bbe870f` exists.
+- Current head is **44 commits ahead / 3,355 behind** production and changes heartbeat routing, AI writing, idea bank, comment drafting, post writing, quality spec, offline benchmarks and tests.
+- PR #343 is merged; its merge commit `82682c07124b37cddd6c0833f83b5da843b03c1d` is an ancestor of current production. PR #344 is closed unmerged at the current 44-commit head. Current branch is not the same as the earlier merged PR head; preserve the extra candidate history.
+- Decision: retain both refs; no deletion.
+
+### Specialist-AI assignment group
+
+- `feat/rusty-specialist-ai-mix-20261216` and `feat/rusty-specialist-ai-mix-final-20261216` both point to `72f6f0ef2f862799682fb8979398bbf3a5edf27e`; exact archive `archive/recycle-bin/2026-12/shared-head-72f6f0ef2f862799682fb8979398bbf3a5edf27e` exists.
+- Current head is **16 commits ahead / 2,305 behind** production, changing AI-writing/runtime assignment and replay tests plus release workflows.
+- PRs #521 and #530 are both closed unmerged at the exact shared head. Their diff includes a reusable-workflow path for automatic production promotion after isolated success. This candidate path is not evidence of current policy and must not be adopted: the standing production guard remains manual exact-SHA owner dispatch.
+- Decision: retain both refs and archive as historical workflow evidence; do not merge or deploy this candidate.
+
+No new archive refs were required. All reviewed current heads are already represented by exact shared-head archives. No original refs deleted, moved or rewritten; no production/runtime or live Moltbook changes.
