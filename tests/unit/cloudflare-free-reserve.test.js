@@ -319,6 +319,53 @@ test('no individual Workflow step may reach the Cloudflare 10 ms CPU ceiling whe
 });
 
 
+test('release guard reconciles the exact 22:45 settled-reservation recovery failure after its source fix', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224224500000'
+  );
+  assert.ok(expected);
+  assert.equal(expected.resolvedByCommit, 'c4a04e1efbeac6a8b06f814409edfc3a491c324e');
+  assert.match(expected.resolution, /Settled usage reservations are now terminal and idempotent/u);
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: 'b'
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:35:00.000Z'),
+    expected.id
+  );
+  const mismatches = [
+    { versionId: '00000000-0000-0000-0000-000000000000' },
+    { start: '2026-12-24T22:45:49.961Z' },
+    { end: '2026-12-24T22:46:26.331Z' },
+    { step_count: 21 },
+    { error: { name: 'Error', message: 'a different failure' } },
+    { trigger: { source: 'manual' } },
+    { params: { heartbeatId: expected.id, scheduledAt: expected.scheduledAt, workProfile: 'a' } }
+  ];
+  for (const mismatch of mismatches) {
+    assert.throws(
+      () => verifyHistoricalWorkflowInstance({ ...instance, ...mismatch }, expected, '2026-12-24T23:35:00.000Z'),
+      /exact approved historical incident/u
+    );
+  }
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T22:46:00.000Z'),
+    /exact approved historical incident/u
+  );
+});
+
 test('release guard reconciles the exact 08:45 Profile B failure before the GET-only fix reached production', () => {
   const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
     item.id === 'rusty-online-20261224084500000'
@@ -459,45 +506,39 @@ test('Free-plan Workflow projection counts 48 envelope steps plus one PostHog su
 });
 
 
-test('release guard recognises the exact 13:45 and 22:45 settled-reservation recovery failures', () => {
-  const expectedIds = [
-    'rusty-online-20261224134500000',
-    'rusty-online-20261224224500000'
-  ];
-  for (const id of expectedIds) {
-    const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item => item.id === id);
-    assert.ok(expected);
-    assert.equal(expected.workProfile, 'b');
-    assert.equal(expected.errorName, 'Error');
-    assert.equal(expected.errorMessage, 'reservation is not pending');
-    assert.equal(expected.stepCount, 20);
-    assert.equal(expected.resolvedByCommit, 'c4a04e1efbeac6a8b06f814409edfc3a491c324e');
-
-    const instance = {
-      params: {
-        heartbeatId: expected.id,
-        scheduledAt: expected.scheduledAt,
-        workProfile: 'b'
-      },
-      trigger: { source: 'binding' },
-      versionId: expected.versionId,
-      status: 'errored',
-      success: false,
-      error: { name: expected.errorName, message: expected.errorMessage },
-      step_count: expected.stepCount,
-      start: expected.startedAt,
-      end: expected.endedAt
-    };
-    assert.equal(
-      verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:35:00.000Z'),
-      expected.id
-    );
-    assert.throws(
-      () => verifyHistoricalWorkflowInstance({
-        ...instance,
-        params: { ...instance.params, workProfile: 'a' }
-      }, expected, '2026-12-24T23:35:00.000Z'),
-      /exact approved historical incident/u
-    );
-  }
+test('release guard reconciles the exact 13:45 settled-reservation recovery failure', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224134500000'
+  );
+  assert.ok(expected);
+  assert.equal(expected.workProfile, 'b');
+  assert.equal(expected.errorName, 'Error');
+  assert.equal(expected.errorMessage, 'reservation is not pending');
+  assert.equal(expected.stepCount, 20);
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: 'b'
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:35:00.000Z'),
+    expected.id
+  );
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance({
+      ...instance,
+      params: { ...instance.params, workProfile: 'a' }
+    }, expected, '2026-12-24T23:35:00.000Z'),
+    /exact approved historical incident/u
+  );
 });
