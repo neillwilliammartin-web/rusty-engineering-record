@@ -1434,3 +1434,12 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - PR #1179 and #1182 merged the 46-ref and 49-ref reconciliation respectively. PR #1180 and #1181 were closed unmerged after concurrent main updates; both working branches remain available.
 - No source branch refs deleted, moved or rewritten; no runtime, Worker, production, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 - Recorded at 2026-12-24T02:11:03Z.
+
+
+## 2026-12-24 — branch-cleanup continuation checkpoint
+
+- Latest branch-cleanup action: exact-SHA archive of `candidate/stale-reservation-scope-20261223` (`23dff9092e272c45b5359fb24f5b95f124dbc263`) to `archive/recycle-bin/2026-12/candidate-stale-reservation-scope-20261223`.
+- Archive read-back is identical to the source branch (0 ahead / 0 behind). The source commit is reachable from the current production release branch; comparison showed the release branch 41 commits ahead and zero candidate-only commits.
+- Original branch remains untouched. PR association and tag/workflow/protection checks remain unconfirmed; do not delete based on ancestry alone.
+- Recent divergent commenting/notification candidates contain unique commits and remain preserved pending further review. Continue from the latest `main` checkpoint; do not sync `main` with the production release branch.
+- No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook actions were performed.
