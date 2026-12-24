@@ -4,7 +4,7 @@ The canonical recycle-bin register now records twenty-one exact-SHA archive refs
 
 The complete repository scan covers 1,268 branch refs across 13 populated pages and identifies 30 duplicate-head groups. Twenty groups have verified archive refs; ten duplicate-head groups remain unarchived because they contain potentially useful unmerged candidates or diagnostics. One additional archive ref preserves a superseded documentation commit whose original source branch no longer appears in the branch listing.
 
-The newest archive preserves:
+PR #1161 was closed unmerged because its scan figures were superseded. The archive entry is being resubmitted in PR #1162.\n\nThe newest archive preserves:
 - Original refs: `fix/rusty-gemma-inbox-research-quality-20261215` and `fix/rusty-release-candidate-20261215`.
 - Shared SHA: `634c88845a05482d4907653843f2208b780a8f7d`.
 - Archive ref: `archive/recycle-bin/2026-12/shared-head-634c88845a05482d4907653843f2208b780a8f7d`.
