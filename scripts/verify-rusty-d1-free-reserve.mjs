@@ -156,6 +156,31 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolvedByCommit: '0ef8be4f72d6f13118f55e4ea9de35af7787e2d2',
     resolution: 'The same pre-deployment Profile B fresh-action selection defect; fixed in source but not yet deployed.'
   })
+
+  Object.freeze({
+    id: 'rusty-online-20261224134500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T13:45:00.000Z',
+    startedAt: '2026-12-24T13:45:49.373Z',
+    endedAt: '2026-12-24T13:46:23.321Z',
+    errorName: 'Error',
+    errorMessage: 'reservation is not pending',
+    stepCount: 20,
+    failedStepName: 'rusty-online-20261224134500000:18:public-readback:public-readback:759faffd-1',
+    resolution: 'Pre-release settled-reservation readback regression; corrected in the exact candidate by making markUsageUncertain idempotent for settled reservations.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261224224500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T22:45:00.000Z',
+    startedAt: '2026-12-24T22:45:49.960Z',
+    endedAt: '2026-12-24T22:46:26.330Z',
+    errorName: 'Error',
+    errorMessage: 'reservation is not pending',
+    stepCount: 20,
+    failedStepName: 'rusty-online-20261224224500000:18:public-readback:public-readback:fd8d4615-1',
+    resolution: 'Same pre-release settled-reservation readback regression; corrected in the exact candidate by making markUsageUncertain idempotent for settled reservations.'
+  })
 ]);
 
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
@@ -173,6 +198,20 @@ export function verifyHistoricalWorkflowInstance(instance, expected, until) {
     instance?.step_count === expected.stepCount &&
     (!expected.startedAt || instance?.start === expected.startedAt) &&
     (!expected.endedAt || instance?.end === expected.endedAt) &&
+    (!expected.failedStepName || (
+      Array.isArray(instance?.steps) &&
+      instance.steps.filter(step => step?.success === false).length === 1 &&
+      instance.steps.some(step =>
+        step?.name === expected.failedStepName &&
+        step?.success === false &&
+        Array.isArray(step?.attempts) &&
+        step.attempts.some(attempt =>
+          attempt?.success === false &&
+          attempt?.error?.name === expected.errorName &&
+          attempt?.error?.message === expected.errorMessage
+        )
+      )
+    )) &&
     Number.isFinite(endedAt) &&
     Number.isFinite(untilAt) &&
     endedAt <= untilAt,
