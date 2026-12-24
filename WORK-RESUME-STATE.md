@@ -1,3 +1,15 @@
+## 2026-12-24 — 252 archive refs accounted for; terminal admin heads retained
+
+- Live archive inventory: 252 refs. RECYCLE-BIN.md has 249 formal table entries plus three terminal administrative self-reference refs for closed PRs #1274, #1276 and #1277. All 252 refs are accounted for; 250 exact source/PR-head/merge matches and two older orphaned documentation snapshots.
+- The three terminal refs were read back and match exact retained PR-head/source SHAs: #1274 `cf2e4f239cc314aa9ba747aadfd8440fce8e80f0`, #1276 `2b086e41fb90cb06e5baa7fc46cc70b8e270ea57`, #1277 `275a7a6e5db039ea01de37f4c2466f4a1cba20bc`. Do not open another index PR solely to index administrative index PR heads.
+- PR #1275 merged the 249-ref reconciliation; its own administrative head remains recoverable from PR metadata and source branch and is not recursively archived.
+- Candidate inventory: 97 branches, 91 distinct heads. Eighty-four unique-work branches remain preserved. Thirteen zero-unique candidates were compared against production commit `2fe2bb66833b4812371e5ecae872d2591740660e`: all returned ahead=0 and each source head matches its exact archive SHA. Production-only counts: 41, 11, 16, 421, 380, 384, and 701 (seven branch-name aliases share the final head).
+- Held-post-intent pair remains protected: two refs share SHA `b05a3148315036f19cab61f6e815eabfd2c250dc`; source-CI artifacts 16681658426 and 16681429657 expire 12 January 2027. Keep refs and artifacts until expiry and re-checks.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected GitHub delete-ref action exists. Do not delete, move or rewrite original refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+
+---
+
 ## 2026-12-24T03:48:00Z — 249 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 249 refs, all indexed; 247 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
