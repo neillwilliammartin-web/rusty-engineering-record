@@ -1,3 +1,14 @@
+## 2026-12-24T02:52:55.999Z — 138 archive refs; all 84 unique candidate histories documented
+
+- Archive inventory: 138 refs, all indexed; 136 exact source/PR-head matches and two older orphaned documentation snapshots with exact commit objects. The duplicate seven-source current-head alias is recorded as redundant, not as extra unique history.
+- Added the exact PR #1227 working-head archive (7851ca28d834f4e1463722948a5fcfa4bb15be4c); PR #1227 is closed unmerged and its changes were superseded by the clean-base documentation reconciliation. PR #1230 merged the five candidate snapshots plus the duplicate alias.
+- Candidate inventory: 97 current refs; 84 have non-zero candidate-only commit ancestry and thirteen are production ancestors covered by seven exact-SHA archives. The final fourteen unique candidate branches now have exact head SHA, ahead/behind counts, PR status and path evidence recorded.
+- Final fourteen: nine closed-unmerged PRs and five without an exact PR association. Preserve all source refs. Exact-SHA searches corrected PR #612/#609 to closed-unmerged and #944 to merged at an earlier head; the #944 head is archived separately from the newer current branch head.
+- No source refs deleted, moved or rewritten. No delete-ref action is exposed; tag and branch-protection checks remain unavailable. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+- Next: review non-candidate branch families and exact duplicate-head groups; source-ref retirement remains blocked until recovery, tags, workflow references, protection and supported deletion are all verified.
+
+---
+
 ## 2026-12-24T02:50:51Z — 137 archive refs indexed; five writing candidates protected
 
 - Archive inventory: 137 refs, all indexed; 135 exact source/recorded-PR-head matches and two orphaned documentation snapshots.
