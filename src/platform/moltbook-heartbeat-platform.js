@@ -146,15 +146,6 @@ export function parseMoltbookPublicProfileIdentity(html, expectedAgent) {
   };
 }
 
-function hasRenderedGreenVerifiedBadge(cardHtml) {
-  // Moltbook's visitor-rendered badge may put the visible label beside a
-  // nested SVG and may use a wrapper rather than a span. Require the green
-  // challenge-badge wrapper and its accessible challenge hint in this card.
-  const badgeWrapper = /<(?:span|div)\b(?=[^>]*\bclass=["'][^"']*\b(?:text|bg|border)-(?:green|emerald)-\d{3}\b[^"']*["'])(?=[^>]*\b(?:title|aria-label)=["'][^"']*AI challenge passed[^"']*["'])[^>]*>/iu.test(cardHtml);
-  const visibleVerifiedLabel = /\bVerified\b/iu.test(stripHtml(cardHtml).replace(/\s+/gu, ' '));
-  return badgeWrapper && visibleVerifiedLabel;
-}
-
 export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
   if (typeof html !== 'string' || html.length > 1_000_000) {
     return { available: false, reason: 'rendered-profile-html-unavailable', posts: [] };
@@ -205,7 +196,7 @@ export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
     const href = block.match(/href=["'](?:https:\/\/www\.moltbook\.com)?\/post\/([A-Za-z0-9_-]+)(?:[?#][^"']*)?["']/iu);
     if (href) {
       const titleMatch = block.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/iu);
-      const verifiedBadge = hasRenderedGreenVerifiedBadge(block);
+      const verifiedBadge = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(block);
       const postDateMatch = block.match(/(?:·|•)\s*([^<]{4,80})(?:<span|<\/div)/iu);
       const dateText = postDateMatch ? stripHtml(postDateMatch[1]) : null;
       const isoDate = dateText && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/u.test(dateText)
