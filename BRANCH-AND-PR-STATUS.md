@@ -1,3 +1,13 @@
+# Branch and PR status — 81 archive refs reconciled (2026-12-24T02:28:00Z)
+
+- Three previously unindexed archive refs are now documented: one historical test-only candidate branch and two closed-unmerged documentation PR heads (#1192 and #1193). All three source/archive SHA pairs were read back and match; source refs remain unprotected and untouched.
+- The candidate branch's latest commit changes only `tests/release-workflow-staging.test.mjs` (one insertion and one deletion). Compared with `rusty-production-release-20261216`, it is 1 commit ahead / 2,049 behind; no production source change is introduced by its unique commit. PR/tag/workflow association checks for that candidate remain unconfirmed, so it is not a release recommendation.
+- PR #1192 was closed unmerged after GitHub reported merge conflicts; its exact head is preserved. PR #1193 was also closed unmerged after its stale-base documentation update was superseded; its exact head is preserved.
+- Canonical register now contains 81 archive refs: 79 match extant source/PR-head SHAs; two older documentation snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- No original branch ref deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,355-ref scan (2026-12-24T02:18:31Z)
 
 - Fresh paginated scan: 1,355 branch refs across 14 pages; 78 recycle-bin archive refs are present and all 78 are indexed in RECYCLE-BIN.md. Seventy-six archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to their exact recorded commit SHAs.
