@@ -1,3 +1,17 @@
+## 2026-12-24T03:57:30.763Z — archive register reconciliation: 642 refs indexed
+
+- Repository: neillwilliammartin-web/rusty-engineering-record; working branch: docs/reconcile-archive-636-refs-20261224; base main SHA: beda719475dbd74c83d8170e19d67b62c0229543.
+- Live archive inventory at audit: 642; this update adds 38 previously unindexed archive refs, targeting 642 indexed names.
+- All 97 candidate branches remain exact-SHA archived. Original refs remain intact.
+- Documentation and PR-head snapshots are recorded by exact stored SHA. Historical commits are not presented as current heads where source branches have advanced.
+- PR #1288 head is retained as a snapshot; no PR merge or source-ref deletion is performed.
+- Owner direction remains archive-only: no source ref deletion, movement or rewriting. No production/runtime or live Moltbook resources changed.
+
+### Next action
+Verify the live archive prefix against the register, then submit one documentation-only PR from this fresh-main branch. Do not bulk-archive non-documentation engineering families.
+
+---
+
 ## 2026-12-24T03:55:40.931Z — 604 archive refs indexed; 15 final reconciliation entries added
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/index-441-archive-refs-20261224`; base main SHA: `3b93ef6e1c1b12ee29578d9e4836add87db7a347`.
