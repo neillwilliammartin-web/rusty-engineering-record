@@ -1,6 +1,6 @@
 # Branch and PR status — 24 December 2026, complete branch scan
 
-- Recycle-bin control PRs #1149–#1152, corrected-register/archive PRs #1154–#1155, expanded archive PR #1157, alias/scan correction PR #1158 and twenty-ref audit PR #1160 are merged. PR #1161 records the twenty-first archive.
+- Recycle-bin control PRs #1149–#1152, corrected-register/archive PRs #1154–#1155, expanded archive PR #1157, alias/scan correction PR #1158 and twenty-ref audit PR #1160 are merged. PR #1161 was closed unmerged after its scan figures became stale; PR #1162 records the twenty-first archive and refreshed scan.
 - PRs #1153, #1156 and #1159 were closed unmerged after being superseded by later documentation updates; their exact commits are preserved by archive refs where recorded.
 - The canonical register `RECYCLE-BIN.md` records twenty-one exact-SHA archive refs. All twenty-one refs were compared with their source SHA and returned identical.
 - The latest complete scan covers 1,268 branch refs across 13 populated pages and identifies 30 duplicate-head groups. Twenty groups have verified archive refs; ten remain unarchived because they contain unmerged candidate work, diagnostics or potentially valuable future work. One additional archive ref preserves a superseded docs commit whose original source ref no longer appears in the branch listing.
