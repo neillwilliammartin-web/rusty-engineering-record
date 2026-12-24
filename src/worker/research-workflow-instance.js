@@ -551,17 +551,16 @@ async function runResearchWorkflowWork({
   workflowEnvelope = outcome.envelope;
 
   let researchDeferredWorkUnit = null;
-  if (outcome.status === 'incomplete' && workflowEnvelope.workUnit !== null) {
+  if (workflowEnvelope.workUnit !== null) {
     const releasedResearch = releaseResearchWorkUnitForNotifications(
       workflowEnvelope,
-      'research-work-incomplete-public-action-lane'
+      'research-work-deferred-public-action-lane'
     );
     workflowEnvelope = releasedResearch.envelope;
     researchDeferredWorkUnit = releasedResearch.deferredWorkUnit;
   } else {
     // Research progress is already durable in D1 and completedWorkUnitKeys.
-    // Clear only the envelope pointer before entering the independent public
-    // action lane; unfinished work remains eligible on the next natural wake.
+    // Clear only the phase before entering the independent public action lane.
     workflowEnvelope = createHeartbeatWorkflowEnvelope({
       ...workflowEnvelope,
       phase: 'notification-page',
@@ -648,7 +647,8 @@ async function runResearchWorkflowWork({
     heartbeatCompletionStatus: pendingHeartbeatCompletion ? 'pending-research' : 'not-pending',
     pendingHeartbeatCompletion,
     heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
-    researchPhaseCheckpointed: outcome.status !== 'incomplete',
+    researchPhaseCheckpointed: outcome.status !== 'incomplete' &&
+      (outcome.executedSteps > 0 || outcome.status === 'complete'),
     protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
     protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
     protectedResearchDeferredWorkUnit,
