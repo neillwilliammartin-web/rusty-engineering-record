@@ -186,6 +186,8 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1183](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1183) — indexed the merged PR #1157 test-trigger documentation head and reconciled the 50-ref archive total; documentation-only.
 - [#1193](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1193) — stale-base reservation-scope archive index; closed unmerged after main advanced; exact working head archived.
 - [#1194](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1194) — clean-base stale-reservation archive index and branch-cleanup checkpoint; documentation-only.
+- [#1197](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1197) — stale-base v354/readme archive index; closed unmerged after main advanced; exact head archived.
+- [#1198](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1198) — clean-base v354/readme/stale-PR archive index; merged.
 
 ## Required audit record for every future entry
 
