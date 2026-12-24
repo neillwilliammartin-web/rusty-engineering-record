@@ -1,3 +1,12 @@
+# Branch and PR status — archive-only scope; 555 refs indexed (2026-12-24T03:53:22.908Z)
+
+- Live readback: 555 archive/recycle-bin refs; this reconciliation adds 18 additional previously unindexed refs, bringing the register to 555 names.
+- All 97 candidate branches remain exact-SHA archived; original refs remain untouched.
+- Newly indexed documentation snapshots are distinguished from current-head matches wherever the source branch advanced.
+- Owner direction remains archive-only: no source branch deletion, movement or rewriting. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 537 refs indexed (2026-12-24T03:52:40.143Z)
 
 - Owner direction: recycling-bin cleanup means reversible archive refs only. Deletion is not a goal; do not delete, move or rewrite original source branches.
