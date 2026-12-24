@@ -1191,3 +1191,11 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - The branches cover bounded public readback recovery (3), idea-bank benchmark workflow/tests (4), stored pending-verification classification (2), manual-resume allowance handling (4), isolated-runtime visibility (3), isolated-runtime proof (3), runtime config tests (2), and a larger isolated-runtime gate history (199).
 - Exact PR searches returned no associations for these eight branch names. Tag enumeration and branch-protection status remain unavailable through the connected actions. No source refs were deleted, moved or rewritten.
 - Canonical archive inventory remains 93 refs: 91 independently verified source/PR-head matches and two orphaned documentation snapshots. PR #1204 merged the 89th-ref correction; PR #1206 was closed as redundant after a concurrent clean reconciliation landed the same 93-ref index on main. No runtime or production changes.
+
+
+## 24 December 2026 — five writing/reliability archive refs reconciled
+
+- A de-duplicated paginated scan returned 103 archive refs; five additional entries are now recorded in RECYCLE-BIN.md.
+- Two live source/archive comparisons are identical: adaptive writing length (`ff3d4a35071074e45b0346cebac937a09a7075cf`) and technical-depth comment guidance (`78d2f9f9a9f74e032d7a25d51bd2a6cc68c8cb1f`). The latter retains two candidate-only commits against the production-release baseline; both source refs remain intact.
+- Three source branches are no longer present; exact SHAs have associated PR search results and completed pull_request workflow runs: PR #810 (`209600...`), PR #835 (`b5af831...`) and PR #843 (`0249fb...`). Exact PR-head SHA identity is not directly exposed by the connected PR reader, so these are labelled PR-associated workflow-head evidence.
+- Canonical inventory: 103 refs; 101 verified against extant source or PR-associated workflow-head evidence; two older orphaned documentation snapshots. No source refs deleted, moved or rewritten; no runtime or production changes.
