@@ -319,6 +319,40 @@ test('no individual Workflow step may reach the Cloudflare 10 ms CPU ceiling whe
 });
 
 
+test('release guard reconciles the exact 06:45 Profile B failure before the GET-only fix', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224064500000'
+  );
+  assert.ok(expected);
+  assert.equal(expected.resolvedByCommit, '0ef8be4f72d6f13118f55e4ea9de35af7787e2d2');
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: 'b'
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T08:00:00.000Z'),
+    expected.id
+  );
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance({
+      ...instance,
+      error: { name: 'Error', message: 'a different failure' }
+    }, expected, '2026-12-24T08:00:00.000Z'),
+    /exact approved historical incident/u
+  );
+});
+
 test('release guard reconciles the exact pre-release 00:45 Profile B Workflow failure', () => {
   const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
     item.id === 'rusty-online-20261224004500000'
