@@ -1386,10 +1386,11 @@ test('main research Workflow keeps Profile B read-only when no community recover
   });
 
   assert.equal(outcome.status, 'complete');
-  assert.equal(outcome.publicActionStatus, 'no-due-public-action');
+  assert.equal(outcome.publicActionStatus, 'non-profile-a-read-only');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
-  assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
+  assert.deepEqual(events, [['pending-submissions', 50]],
+    'Profile B must stop before querying the ordinary due-public-job queue');
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
 });
