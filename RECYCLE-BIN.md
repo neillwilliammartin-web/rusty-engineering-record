@@ -1661,3 +1661,64 @@ The thirteen zero-unique candidate branches remain only a *future* archive-only 
 - Added `archive/recycle-bin/2026-12/docs-index-pr1240-head-working-update-20261224` at SHA `6a67fbdd5cdf3c9dce699206357be71d10617cb4` as an exact source snapshot of `docs/index-pr1240-head-20261224`; that source branch is present and matches the archive SHA.
 - Added `archive/recycle-bin/2026-12/pr-1246-head-docs-index-222-held-intent-artifacts-20261224` at SHA `066e1a9b1b358f38be6fe240dc57052780af9ee0` as a secondary exact-SHA alias for PR #1246's already indexed head.
 - The canonical table now lists all 227 live archive refs; all 227 archive ref SHAs match their recorded SHAs. Three documentation snapshots are now orphaned from current source refs but remain recoverable. No original source branch was deleted, moved or rewritten.
+
+
+## Additional live archive refs reconciled — 2026-12-24T04:30:07.525Z
+
+A fresh Git refs readback returned **1203** live `archive/recycle-bin/` refs. The existing register contained 1152 distinct archive refs. The following **51** additional refs were absent from that index. Each was matched to one or more currently existing non-archive branches by identical commit SHA; where multiple source refs share the SHA, all are listed. Original refs remain present and unchanged.
+
+| Archive ref | Original source branch ref(s) | Exact commit SHA | Verification |
+|---|---|---|---|
+| `archive/recycle-bin/2026-12/branch-rusty-24h-runtime-capacity-20261217` | `rusty-24h-runtime-capacity-20261217` | `d920f5f3a69af73675b4f0efa38cf07ccd97fd54` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-accepted-verified-readback-policy-20261216` | `rusty-accepted-verified-readback-policy-20261216` | `30ae38cc9f646a6c733bf81899578b802dd90b47` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-adult-voice-ci-final-20261213` | `rusty-adult-voice-ci-final-20261213` | `a8d5d39e5d9ac95d384d9dcb35fa52e7b4a59c6b` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-adult-voice-ci-retry-20261213` | `rusty-adult-voice-ci-retry-20261213` | `2a825c4681e67f79d7281ca485ff453860e92f2f` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-adult-voice-rebased-20261213` | `rusty-adult-voice-rebased-20261213` | `88505a5b4a76fff42b9468d1faffdf0678a82813` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-ai-accounting-guard-20261212` | `rusty-ai-accounting-guard-20261212` | `32ee811212ba30c5884a586ce959addbb01ce7c3` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-ai-accounting-guard-current-20261212` | `rusty-ai-accounting-guard-current-20261212` | `94f2e6b8cce5845fc2b47bcc1aaea7184d905c19` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-ai-isolation-guard-20261212` | `rusty-ai-isolation-guard-20261212` | `fe3699a39f45fd4149ca14b2e1aca44c1e80c40e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-approved-cpu-gate-fix-20261223` | `rusty-approved-cpu-gate-fix-20261223` | `0329a1d8614727a34a39de5836cf4a05bd66271c` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-auto-release-after-isolated-20261217` | `rusty-auto-release-after-isolated-20261217` | `71e8d217fa606c331ad2273781e5347c4b513cd4` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-auto-release-workflow-default-20261217` | `rusty-auto-release-workflow-default-20261217` | `fd4b5da83508da43e503024be10a326e9a12c35a` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-backlog-reliability-v2-20261213` | `rusty-backlog-reliability-v2-20261213` | `2e554999dd1796bedb7516ad323ed424b1d417cc` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-behaviour-recovery-20261212` | `rusty-behaviour-recovery-20261212`; `rusty-recovery-ci-check-20261212` | `363920188db39f357d95d6de34f27a9cd9960183` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-budget-test-alignment-20261212` | `rusty-budget-test-alignment-20261212` | `e26b3828e058a6fddb8a9c4b6f6cee45d3a16875` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-candidate-integration-20261219-1945` | `rusty-candidate-integration-20261219-1945` | `ee43f246c12a018905d05dcc1496efdf3e2e7f89` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-fairness-0045-20261217-v2` | `rusty-capacity-fairness-0045-20261217-v2` | `148661a5a82e8d6a8f93d3b5691385b363920e45` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-fairness-0045-20261217-v3` | `rusty-capacity-fairness-0045-20261217-v3` | `254184187c575dcf492c9643113c812c00be4906` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-fairness-20261217` | `rusty-capacity-fairness-20261217` | `87207fc8a50c57006bdc539a2674d082e953409c` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-fairness-clean-20261217` | `rusty-capacity-fairness-clean-20261217` | `26d058b36d8ff7f1add7ec2be51f52e2ae409bf9` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-fairness-rebased-20261217` | `rusty-capacity-fairness-rebased-20261217` | `6d5eb02bdad1af63e2ba19e0d3164f380cb74656` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-readback-rss-20261217` | `rusty-capacity-readback-rss-20261217` | `1465bd111b309487dd1c08d37d71f0386beaec59` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-readback-rss-20261217-v2` | `rusty-capacity-readback-rss-20261217-v2` | `cb5da81c0c1aa19cc6469037a348bd8b62113973` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-readback-rss-20261217-v3` | `rusty-capacity-readback-rss-20261217-v3` | `29ec601d04c37642ffe1c5fa7611d5b3111ed548` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-capacity-readback-rss-20261217-v4` | `rusty-capacity-readback-rss-20261217-v4` | `d2c3793b6edbf043c79064daf4d81a4d865843bf` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-challenge-audit-flag-fix-20261218` | `rusty-challenge-audit-flag-fix-20261218` | `0144e9dff27fecde50cf249ceb63de35bbbed90b` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-checker-otherwise-contrast-20261217` | `rusty-checker-otherwise-contrast-20261217` | `728a00e8f4981bd541e4a4fbe6e0afbcbec76c84` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-ci-assertions-cleanup-20261212` | `rusty-ci-assertions-cleanup-20261212` | `21dec167045dd909dadf8263fda97e5ef73696b6` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-ci-parallel-commit-tests-20261214` | `rusty-ci-parallel-commit-tests-20261214` | `78dbb031a0f0f815a5965cbcaf8d149228e8a618` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comedy-restoration-20261218` | `rusty-comedy-restoration-20261218` | `250ed81f8fe5c2472ad93be28eedba27fc1fc12e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-every-heartbeat-20261214` | `rusty-comment-every-heartbeat-20261214` | `33904da9822c13a36353bd5ecfc80407c3ddb72d` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-readback-shape-20261216` | `rusty-comment-readback-shape-20261216` | `87389ea3c4ee3dc34cbe3899730bf27533fb2859` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-readback-timestamp-20261213` | `rusty-comment-readback-timestamp-20261213` | `5f787d04397f80c5f262ed15f89e59a11230dd31` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-repair-512-final-20261212` | `rusty-comment-repair-512-final-20261212` | `66f08085dfd3f1ece999851d3490480860f0d222` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-repair-context-fix-20261212` | `rusty-comment-repair-context-fix-20261212` | `39bcb1d4f6a293e149ce0c0018bd9f59bde7a5c1` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-repair-current-head-20261212` | `rusty-comment-repair-current-head-20261212` | `de03677803228c3b554ce984ea8926ecd26f07ca` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-repair-final-safe-20261212` | `rusty-comment-repair-final-safe-20261212` | `ef37106ef1e866fb0edfdb123a04665923c85222` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-repair-output-limit-fix-20261212` | `rusty-comment-repair-output-limit-fix-20261212` | `2c96c52974b735fa78cb7387a8bcf5764879745e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-repair-quality-20261212` | `rusty-comment-repair-quality-20261212` | `a7a463999d99d90208d84bcc5a319898daef3455` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-repair-release-base-20261212` | `rusty-comment-repair-release-base-20261212` | `18f25492908377be5db392f97ee24861dce6e445` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-comment-repair-reserve323-20261212` | `rusty-comment-repair-reserve323-20261212` | `74203d167f957a9e7e4bccf93b6aad68652437ef` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-calibration-20261212` | `rusty-community-comment-calibration-20261212` | `bda4c486168857c76ade3154db7fa1b4ff0ff90d` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-calibration-final-20261212` | `rusty-community-comment-calibration-final-20261212` | `a2e5fadc6e8f06532d8c6963dd23430329c20d20` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-calibration-release-20261212` | `rusty-community-comment-calibration-release-20261212` | `322e04bf3f9305c281a1a4c9db84800394949eb5` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-output-repair-20261212` | `rusty-community-comment-output-repair-20261212` | `e31f54496d0ae6fda5ebc83c6f91484a61fb667c` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-readback-20261213` | `rusty-community-comment-readback-20261213` | `5a2c2758afe261bcbee1e81810de1066f5c89d14` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-readback-v2-20261213` | `rusty-community-comment-readback-v2-20261213` | `7f5c09470f34389c45377a450943499ede4bd8ba` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-readback-v3-20261213` | `rusty-community-comment-readback-v3-20261213` | `20f87a81401687e3adcb39ab2e93a8cc34f0cc6d` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-repair-512-clean-20261212` | `rusty-community-comment-repair-512-clean-20261212` | `4f3031bcde842d8a9aaac8ed317afb5a935991e4` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-repair-current-20261212` | `rusty-community-comment-repair-current-20261212` | `65cece938a40013019bcf38bfde10eb337eede04` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-comment-repair-final-20261212` | `rusty-community-comment-repair-final-20261212` | `47a12ee008f9eb0951a8dc92799d531a966606b0` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-rusty-community-repair-512-release-candidate-20261212` | `rusty-community-repair-512-release-candidate-20261212` | `8b04419c3e2151aa666f8bae2c23ec97309e2be6` | Exact live SHA match; source refs retained |
+
+**Result:** 1203 distinct archive refs are represented in the register. All 1203 live archive refs were read from GitHub; every additional ref has an exact-SHA match to a still-existing source branch. No branch was deleted, moved or rewritten. Point-in-time result; repeat before any future merge or cleanup action.
