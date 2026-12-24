@@ -1840,11 +1840,16 @@ test('Profile A continues public actions after readback-only thread recovery and
       });
       assert.deepEqual(reusedProfileCheck, profileCheckSummary);
       assert.equal(envelope.phase, 'public-write');
-      const publicActionsLane = envelope.subrequestBudgetSnapshot.lanes['public-actions'];
+      const activeActionEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'public-write',
+        workUnit: { kind: 'public-action', recordId: newActionId },
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      });
+      const publicActionsLane = activeActionEnvelope.subrequestBudgetSnapshot.lanes['public-actions'];
       const snapshotAfterWrite = {
-        ...envelope.subrequestBudgetSnapshot,
+        ...activeActionEnvelope.subrequestBudgetSnapshot,
         lanes: {
-          ...envelope.subrequestBudgetSnapshot.lanes,
+          ...activeActionEnvelope.subrequestBudgetSnapshot.lanes,
           'public-actions': {
             ...publicActionsLane,
             used: publicActionsLane.used + 1,
@@ -1852,11 +1857,11 @@ test('Profile A continues public actions after readback-only thread recovery and
           }
         }
       };
-      const nextEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
+      const nextEnvelope = advanceHeartbeatWorkflowEnvelope(activeActionEnvelope, {
         phase: 'public-readback',
         workUnit: { kind: 'public-readback', recordId: newActionId },
         completedWorkUnit: true,
-        publicWrites: envelope.publicWrites + 1,
+        publicWrites: activeActionEnvelope.publicWrites + 1,
         lastPublicWriteAt: '2026-12-21T20:16:10.000Z',
         subrequestBudgetSnapshot: snapshotAfterWrite
       });
