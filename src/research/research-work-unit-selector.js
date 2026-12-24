@@ -28,6 +28,17 @@ function compareCandidates(a, b) {
     String(a.id).localeCompare(String(b.id));
 }
 
+function candidateWithinAgeWindow(item, nowMs, maxAgeHours) {
+  const sourceTimestamp = [item.sourceCreatedAt, item.firstDiscoveredAt, item.createdAt]
+    .map(value => Date.parse(value ?? ''))
+    .find(Number.isFinite);
+  // Legacy records without a usable timestamp retain their previous eligibility;
+  // known-old records must never monopolise the one-row D1 candidate selector.
+  if (!Number.isFinite(sourceTimestamp)) return true;
+  const ageMs = nowMs - sourceTimestamp;
+  return ageMs >= 0 && ageMs <= maxAgeHours * 60 * 60 * 1000;
+}
+
 function normalizedCommunity(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
   return value.trim().replace(/^m\//iu, '').toLowerCase().slice(0, 80);
@@ -84,6 +95,7 @@ export function selectNextResearchWorkUnit({
   discoveryScanId = heartbeatId,
   recentCommunityHistory = [],
   freshThreadReadsRemaining = 3,
+  maxCandidateAgeHours = 72,
   rssFeedIds = [],
   rssFeedDue = false,
   nextRssFeedId = null,
@@ -101,7 +113,8 @@ export function selectNextResearchWorkUnit({
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
       !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys) ||
       !Array.isArray(recentCommunityHistory) || !Number.isInteger(freshThreadReadsRemaining) ||
-      freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3) {
+      freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3 ||
+      !Number.isFinite(maxCandidateAgeHours) || maxCandidateAgeHours <= 0 || maxCandidateAgeHours > 720) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
   const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
@@ -116,6 +129,7 @@ export function selectNextResearchWorkUnit({
     .filter(item => recordId(item, 'discussion-candidate') &&
       item.kind === 'discussion-candidate' &&
       !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
+      candidateWithinAgeWindow(item, nowMs, maxCandidateAgeHours) &&
       (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
         Date.parse(item.nextAttemptAt) <= nowMs))
     .sort(compareCandidates);
