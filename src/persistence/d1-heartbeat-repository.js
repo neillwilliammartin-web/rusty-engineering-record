@@ -1959,6 +1959,11 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const id=text(reservationId,'reservationId');
       const row=await first('SELECT * FROM rusty_usage_reservations WHERE id=?',id);
       if(!row) throw new Error('reservation not found');
+      // Settled usage is terminal. A later unavailable public readback must
+      // not downgrade an earlier measured charge or fail the recovery Workflow.
+      if(row.status==='settled') return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),
+        estimate:row.estimate,actual:row.actual,jobId:row.job_id,dayUtc:row.day_utc,
+        status:'settled',usageSource:row.usage_source??null};
       if(row.status==='unknown') return {id:row.id,bucket:row.bucket,chain:JSON.parse(row.chain_json),
         estimate:row.estimate,actual:row.actual,jobId:row.job_id,dayUtc:row.day_utc,status:'unknown'};
       if(row.status!=='pending') throw new Error('reservation is not pending');

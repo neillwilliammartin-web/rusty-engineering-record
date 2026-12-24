@@ -2575,6 +2575,64 @@ test('heartbeat report update time is distinct from its stable logical event tim
 });
 
 
+test('Workflow heartbeat summaries populate activity counts without inventing unavailable item-level metrics', () => {
+  const heartbeatId = 'rusty-online-20261224161500000';
+  const scheduledAt = '2026-12-24T16:15:00.000Z';
+  const event = createHeartbeatEvent({
+    id: heartbeatId + ':workflow-report-updated',
+    heartbeatId,
+    at: scheduledAt,
+    type: 'heartbeat-report-updated',
+    description: 'The durable Workflow heartbeat report was saved.',
+    details: {
+      workerRunId: heartbeatId,
+      wakeSlot: scheduledAt,
+      workflow: true,
+      workflowStepCount: 30,
+      workflowSummary: {
+        notificationItemsProcessed: 10,
+        notificationPageRead: true,
+        notificationPagesRead: 1,
+        notificationPostsChecked: 3,
+        notificationCommentsChecked: 4,
+        notificationReplyDraftAttempts: 1,
+        notificationReplyJobsPersisted: 1,
+        notificationPendingWork: 3,
+        researchWorkUnitsAttempted: 3,
+        researchWorkUnitsCompleted: 2,
+        researchWorkUnitsDeferred: 1
+      }
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: scheduledAt,
+    updatedAt: '2026-12-24T16:16:42.585Z',
+    status: 'completed-with-holds',
+    events: [event],
+    pendingWork: [],
+    problems: []
+  });
+
+  assert.equal(report.counts.workerRuns, 1);
+  assert.equal(report.counts.workflowSteps, 30);
+  assert.equal(report.counts.notificationsSeen, 10);
+  assert.equal(report.counts.notificationPagesRead, 1);
+  assert.equal(report.counts.notificationPostsChecked, 3);
+  assert.equal(report.counts.notificationCommentsChecked, 4);
+  assert.equal(report.counts.notificationDraftAttempts, 1);
+  assert.equal(report.counts.notificationReplyJobsCreated, 1);
+  assert.equal(report.counts.notificationPendingWork, 3);
+  assert.equal(report.counts.researchItemsSaved, null);
+  assert.equal(report.counts.researchWorkUnitsCompleted, 2);
+  assert.equal(report.counts.researchWorkUnitsDeferred, 1);
+  assert.equal(report.scheduledWakes[0].workerSteps, 30);
+  assert.equal(report.scheduledWakes[0].notificationChecks, 1);
+  assert.equal(report.scheduledWakes[0].notificationsSeen, 10);
+  assert.match(report.plainEnglish, /Workflow business steps: 30/u);
+  assert.match(report.plainEnglish, /Research items saved: NOT AVAILABLE/u);
+});
+
 test('planned comment pacing is reported as not verified rather than a failure', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-comment-pacing',

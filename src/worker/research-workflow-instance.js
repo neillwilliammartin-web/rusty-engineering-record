@@ -779,6 +779,14 @@ async function runResearchWorkflowWork({
   }
   const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
     publicActionOutcome?.pendingHeartbeatCompletion ?? null;
+  const researchWorkUnitOutcomes = [
+    ...(Array.isArray(protectedResearchOutcome?.outcomes) ? protectedResearchOutcome.outcomes : []),
+    ...(Array.isArray(outcome?.outcomes) ? outcome.outcomes : [])
+  ];
+  const researchWorkUnitsAttempted = researchWorkUnitOutcomes.length;
+  const researchWorkUnitsCompleted = researchWorkUnitOutcomes.filter(
+    item => item?.status === 'completed'
+  ).length;
 
   return Object.freeze({
     status: outcome.status,
@@ -786,6 +794,19 @@ async function runResearchWorkflowWork({
       ? notificationOutcome.status : pageCursorOutcome.status,
     postQueueStatus: postQueueOutcome.status,
     postQueuePostsProcessed: postQueueOutcome.postsProcessed,
+    notificationItemsProcessed: notificationOutcome.processedItems ?? 0,
+    notificationPageRead: notificationOutcome.pageCommit !== undefined,
+    notificationPagesRead: notificationOutcome.pageCommit ? 1 : 0,
+    notificationPageHasMore: notificationOutcome.pageCommit?.hasMore === true,
+    notificationPageFullyProcessed: notificationOutcome.pageCommit?.pageFullyProcessed === true,
+    notificationPostsChecked: postQueueOutcome.postsProcessed ?? 0,
+    notificationCommentsChecked: postQueueOutcome.commentWorkUnitsProcessed ?? 0,
+    notificationReplyJobsPersisted: typeof replyOutcome.jobId === 'string' &&
+      (replyOutcome.draftAccepted ?? 0) > 0 ? 1 : 0,
+    notificationPendingWork: postQueueOutcome.replyWorkPendingCount ?? 0,
+    researchWorkUnitsAttempted,
+    researchWorkUnitsCompleted,
+    researchWorkUnitsDeferred: Math.max(0, researchWorkUnitsAttempted - researchWorkUnitsCompleted),
     replyWorkPendingCount: postQueueOutcome.replyWorkPendingCount ?? 0,
     notificationReplyStatus: replyOutcome.status,
     notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
@@ -1495,6 +1516,34 @@ async function runWorkflowHeartbeatReportStep({
         workflow: true,
         workProfile: current.workProfile,
         workflowStepCount: reportEnvelope.stepCount + 1,
+        workflowSummary: {
+          notificationItemsProcessed: Number.isInteger(result?.notificationItemsProcessed)
+            ? result.notificationItemsProcessed : null,
+          notificationPageRead: result?.notificationPageRead === true,
+          notificationPagesRead: Number.isInteger(result?.notificationPagesRead)
+            ? result.notificationPagesRead : null,
+          notificationPageHasMore: result?.notificationPageHasMore === true,
+          notificationPageFullyProcessed: result?.notificationPageFullyProcessed === true,
+          notificationPostsChecked: Number.isInteger(result?.notificationPostsChecked)
+            ? result.notificationPostsChecked : null,
+          notificationCommentsChecked: Number.isInteger(result?.notificationCommentsChecked)
+            ? result.notificationCommentsChecked : null,
+          notificationReplyDraftAttempts: Number.isInteger(result?.notificationReplyDraftAttempts)
+            ? result.notificationReplyDraftAttempts : null,
+          notificationReplyJobsPersisted: Number.isInteger(result?.notificationReplyJobsPersisted)
+            ? result.notificationReplyJobsPersisted : null,
+          notificationPendingWork: Number.isInteger(result?.notificationPendingWork)
+            ? result.notificationPendingWork : null,
+          researchWorkUnitsAttempted: Number.isInteger(result?.researchWorkUnitsAttempted)
+            ? result.researchWorkUnitsAttempted : null,
+          researchWorkUnitsCompleted: Number.isInteger(result?.researchWorkUnitsCompleted)
+            ? result.researchWorkUnitsCompleted : null,
+          researchWorkUnitsDeferred: Number.isInteger(result?.researchWorkUnitsDeferred)
+            ? result.researchWorkUnitsDeferred : null,
+          researchPhaseCheckpointed: result?.researchPhaseCheckpointed === true,
+          protectedResearchStatus: typeof result?.protectedResearchStatus === 'string'
+            ? result.protectedResearchStatus.slice(0, 48) : 'not-available'
+        },
         workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
         publicWrites: Number.isFinite(Number(result?.publicActionWrites))
           ? Math.max(0, Number(result.publicActionWrites)) : 0,

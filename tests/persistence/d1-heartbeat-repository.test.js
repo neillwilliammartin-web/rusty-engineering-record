@@ -2153,6 +2153,23 @@ test('pending usage reservation can be recovered by exact job, bucket and UTC da
   assert.equal(nextDay.reservation.dayUtc, '2026-12-10');
 });
 
+test('a later uncertain readback never downgrades an already-settled usage reservation', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-24T20:15:00.000Z';
+  const reserved = await repository.reserveUsage('notificationReplies', 1, 'already-visible-reply', at);
+  assert.equal(reserved.ok, true);
+  await repository.settleUsage(reserved.reservation.id, 1, { usageSource: 'measured' });
+
+  const recovered = await repository.markUsageUncertain(reserved.reservation.id);
+  assert.equal(recovered.status, 'settled');
+  assert.equal(recovered.actual, 1);
+  assert.equal(recovered.usageSource, 'measured');
+  const snapshot = await repository.getBudgetSnapshot('notificationReplies', at);
+  assert.equal(snapshot.used, 1);
+  assert.equal(snapshot.pending, 0);
+  assert.equal(snapshot.uncertain, 0);
+});
+
 test('budget snapshots separate measured public visibility from legacy settled usage', async () => {
   const { repository } = fixture();
   const at = '2026-12-10T01:00:00.000Z';
