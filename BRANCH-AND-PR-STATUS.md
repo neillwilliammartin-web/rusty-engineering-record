@@ -1315,3 +1315,11 @@ The following seven currently present candidate refs were read directly from Git
 This refines the earlier 15-alias inventory: these seven are confirmed members of that same shared-head group. The three merged PRs preserve their distinct historical PR-head SHAs and production merge commits; do not confuse those historical PR heads with the current candidate refs, which all point to the shared baseline. The four unmatched branch names remain unassociated with a PR; absence of a search result is not proof that no related PR exists.
 
 No archive ref needed to be created because the exact shared-head archive already exists. No original branch was deleted, moved or rewritten. Tag/workflow/protection checks remain unavailable or unconfirmed; no deletion approval is recorded.
+
+
+## 2026-12-24T02:52:30.370Z — writing-candidate PR references corrected
+
+- PR #612 is closed unmerged and its head exactly matches `candidate/2026-12-17-first-pass-writing-precision` at `64b53b8310ad5294d6dbc514bb525a757b8f1c56`.
+- PR #609 is closed unmerged and its head exactly matches `candidate/2026-12-17-rubric-aligned-first-pass-prompts` at `48f1f5b0167d5d9c04b8edd3c0353c7f302e2652`.
+- PR #944 is merged. Its archived PR head is `e55d47b8fbe98eaa2758690c22817a72cdb45c33`; the source branch remains present at `2c2be2c126df1a96dcb6727c803dea91493215d9`, one documentation-only commit beyond that head. The current head is preserved by two exact-SHA archive aliases.
+- Corrected the recycle-bin register so it does not label the #944 source branch as absent or #612/#609 as having no PR. No source refs changed; no runtime/production changes.
