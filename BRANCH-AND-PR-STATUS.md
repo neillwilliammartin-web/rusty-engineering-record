@@ -1,13 +1,14 @@
-# Final lifecycle review — 222 archive refs indexed (2026-12-24T03:05:00Z)
+# Final lifecycle review — 223 archive refs indexed (2026-12-24T03:08:00Z)
 
 - All 97 candidate branches remain classified: 84 contain unique candidate-only commits and must be preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
 - Fresh repository reference readback: tags [], releases [], rulesets []. Classic branch-protection read returned HTTP 403, so protection remains unverified.
 - Actions artifact inventory: 4,339 total across 44 pages. Seven of thirteen zero-unique branch names have non-expired workflow artifacts; their evidence links are recorded in RECYCLE-BIN.md. Preserve those workflow evidence links.
-- Archive inventory: 222 refs, all indexed; 220 exact source/recorded-PR-head SHA matches and two older documentation snapshots with no current source ref.
+- Archive inventory: 223 refs, all indexed; 220 exact source/recorded-PR-head SHA matches and three historical snapshots without a current source branch (two older documentation heads and PR #600 merge commit). PR #600's original head is separately archived.
 - No delete-ref action is exposed by connected GitHub tools. No original source branch has been deleted, moved or rewritten; no workaround via ref update will be used.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 
 # Branch and PR status — 221 archive refs indexed; all candidate heads recoverable (2026-12-24T02:59:41Z)
