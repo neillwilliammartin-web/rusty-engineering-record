@@ -1,3 +1,12 @@
+## 2026-12-24T02:50:00Z — 118 archive refs indexed
+
+- Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
+- All twelve production merge commits are ancestors of current production; source branches remain present and unprotected. PR #1214 stale audit head is preserved exactly; the other docs checkpoint has no direct PR association.
+- Register now contains 118 archive refs: 116 current source/PR-head matches and two orphaned documentation snapshots. No original source refs deleted, moved or rewritten.
+- Continue retaining #895 and #880 while their heads contain unique commits not present in production. Do not delete original refs; do not touch production/runtime or live Moltbook activity.
+
+---
+
 ## 2026-12-24T02:42:00Z — 103 archive refs fully audited
 
 - Full scan: 1,400 branch refs across 14 pages; 103 archive refs, all 103 indexed. Ninety-nine match live source branches, two match recorded merged PR heads (#843, #1064) whose source refs are absent, and two are orphaned documentation snapshots with exact commit objects.
