@@ -7,7 +7,7 @@ Owner direction: use a reversible recycle-bin/archive lifecycle for obsolete Rus
 - Preserve production/release, D1 backup, automation and explicitly retained future-work branches unless separately reviewed.
 - Restore by creating a branch from the exact recorded SHA.
 - The current GitHub connector exposes exact-SHA branch creation and read-only verification but no delete-branch/delete-ref action. Therefore original refs remain; no unsupported deletion workaround is permitted.
-- Three initial archives are listed in `RECYCLE-BIN.md`; all archive refs compared identical to their source SHAs. This is branch housekeeping only and does not change runtime source or production resources.
+- Twelve exact-SHA archive refs are listed in `RECYCLE-BIN.md`; all twelve archive refs compared identical to their source SHAs. This is branch housekeeping only and does not change runtime source or production resources.
 - Use existing connected tools only: no paid service, separate observer, new recurring job, public admin backdoor or secret-sharing route.
 
 Exact instruction timestamp is not exposed in the repository tools; GitHub commit timestamps provide the recorded persistence time.
