@@ -1,3 +1,12 @@
+## 2026-12-24T02:52:32Z — 138 archive refs reconciled
+
+- Archive inventory: 138 refs, all indexed; 136 exact source/recorded-PR-head matches and two orphaned documentation snapshots.
+- Indexed the exact head of closed-unmerged documentation PR #1227 at `archive/recycle-bin/2026-12/pr-1227-head-docs-archive-five-writing-candidates-20261224`. Its archived SHA `7851ca28d834f4e1463722948a5fcfa4bb15be4c` matches the original working branch exactly. PR #1230 is the current-main replacement and has merged.
+- No original candidate or production source ref was deleted, moved or rewritten. No production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/Moltbook changes.
+- Next: continue the fourteen remaining unique candidate histories; preserve #895 and #880. No deletion until a supported delete-ref action and full tag/workflow/protection checks exist.
+
+---
+
 ## 2026-12-24T02:50:51Z — 137 archive refs indexed; five writing candidates protected
 
 - Archive inventory: 137 refs, all indexed; 135 exact source/recorded-PR-head matches and two orphaned documentation snapshots.
