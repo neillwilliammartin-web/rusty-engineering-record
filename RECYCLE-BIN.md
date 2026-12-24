@@ -2650,3 +2650,22 @@ The following closed PR source heads and three subsequently advanced source-bran
 - PR #1315 first closed unmerged at 23:38:53Z with source head `140e37396f04cccc40ed5eaa731d011ad24d4503` archived. Subsequent parallel follow-up work advanced the same source branch to `cf6de814ff325c5d07e124949a8f1479aa5ecb45`; PR #1315 closed again at 23:45:07Z and that later head was separately archived. Both exact snapshots are recoverable; the source branch remains present and was not deleted.
 - Incremental inventory: **1,755** archive refs and **1,512** non-recycle source refs from the previously recorded 1,753 / 1,511 baseline. Incremental only; no fresh all-pages recount.
 - No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed by this archive operation.
+
+
+## Consolidated release branch archive pass — 2026-12-24T23:50Z
+
+| Archived UTC | Source branch | Exact source SHA | Archive ref | Related PR / status | Verification |
+|---|---|---|---|---|---|
+| 2026-12-24 | `fix/heartbeat-ledger-reporting-20261224` | `c4a04e1efbeac6a8b06f814409edfc3a491c324e` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-ledger-reporting-20261224` | #1313 merged | Archive ref read back at exact SHA (1/1) |
+| 2026-12-24 | `fix/release-gate-known-2245-error-20261224` | `03bb4e17258a39e408f4c436252e3ad06a7dbe1b` | `archive/recycle-bin/2026-12/branch-fix-release-gate-known-2245-error-20261224` | #1314 merged; source branch advanced after merge | Archive ref read back at exact SHA (1/1) |
+| 2026-12-24 | `candidate/release-marker-workflow-report-20261224` | `0963fa587ba59af9e15500f9304327bd080eb2a3` | `archive/recycle-bin/2026-12/branch-candidate-release-marker-workflow-report-20261224` | #1316 merged; earlier trigger superseded | Archive ref read back at exact SHA (1/1) |
+| 2026-12-24 | `fix/release-gate-known-reservation-errors-20261224` | `8a5c1c98605d299aae52264fcafdb9ec8571ed2d` | `archive/recycle-bin/2026-12/branch-fix-release-gate-known-reservation-errors-20261224` | #1317 merged | Archive ref read back at exact SHA (1/1) |
+| 2026-12-24 | `release/trigger-consolidated-heartbeat-fix-20261224` | `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d` | `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224` | #1318 merged; earlier trigger superseded | Archive ref read back at exact SHA (1/1) |
+| 2026-12-24 | `fix/reconcile-two-dec24-settled-reservation-failures` | `982c7a9c97487ff08b85898e61328a507c3a4821` | `archive/recycle-bin/2026-12/branch-fix-reconcile-two-dec24-settled-reservation-failures` | #1319 closed unmerged | Archive ref read back at exact SHA (1/1) |
+| 2026-12-24 | `candidate/rusty-consolidated-20261224` | `8cba301a86b69fc817a4d9c46389a1613aa3aea1` | `archive/recycle-bin/2026-12/branch-candidate-rusty-consolidated-20261224` | #1320 closed unmerged | Archive ref read back at exact SHA (1/1) |
+| 2026-12-24 | `release/trigger-settled-reservation-heartbeat-remediation-20261224` | `7e0ce309e055da8458e9a7052bd38d0b52210171` | `archive/recycle-bin/2026-12/branch-release-trigger-settled-reservation-heartbeat-remediation-20261224` | #1321 merged; successful release trigger | Archive ref read back at exact SHA (1/1) |
+
+- Eight additional merged/closed PR branches were archived after the controlled release. **8/8 exact SHA matches** verified by reading the archive refs back.
+- All original source refs remain present; no deletion, rewrite or force-update was performed. The earlier PR #1315 candidate has two separately preserved snapshots (`140e373…` and `cf6de814…`).
+- Incremental inventory: **1,763** archive refs; **1,512** non-recycle source refs remain. Incremental only; no fresh all-pages recount.
+- No production Worker, Workflow, D1, Cron, secret, model, quota or live Moltbook activity was changed by this archive pass.

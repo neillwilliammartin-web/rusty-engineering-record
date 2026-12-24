@@ -2262,3 +2262,9 @@ The following records are preserved as historical evidence only. Their archive c
 - PR #1315 was first closed unmerged at 23:38:53Z with head `140e37396f04cccc40ed5eaa731d011ad24d4503`; that exact snapshot is preserved at `archive/recycle-bin/2026-12/branch-candidate-rusty-workflow-report-and-reservation-idempotency-20261224` (1/1 SHA match).
 - The same source branch was subsequently advanced by parallel follow-up work to `cf6de814ff325c5d07e124949a8f1479aa5ecb45`; PR #1315 closed again at 23:45:07Z. That later head is separately preserved at `archive/recycle-bin/2026-12/branch-candidate-rusty-workflow-report-and-reservation-idempotency-20261224-head-cf6de814ff325c5d07e124949a8f1479aa5ecb45` (1/1 SHA match).
 - Both candidate snapshots remain recoverable; the original branch ref remains present. No source ref was deleted or force-updated. The unmerged extra failure-reporting/notification-telemetry changes are archived only and are not part of the active release.
+
+
+# Consolidated release branch archive pass — 2026-12-24T23:50Z
+
+Eight additional source branches associated with merged/closed PRs #1313, #1314, #1316, #1317, #1318, #1319, #1320 and #1321 were copied to `archive/recycle-bin/2026-12`. Every archive ref was independently read back at its exact source SHA (8/8). Original source refs remain; no branch was deleted, rewritten or force-updated. PR #1314's source branch had advanced after merge; its current head `03bb4e17258a39e408f4c436252e3ad06a7dbe1b` is the archived SHA, and the merged PR head remains in its ancestry. The PR #1315 candidate has separate archived snapshots at `140e37396f04cccc40ed5eaa731d011ad24d4503` and `cf6de814ff325c5d07e124949a8f1479aa5ecb45`.
+
