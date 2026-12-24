@@ -1576,3 +1576,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Fifteen additional older candidate branches were compared with `rusty-production-release-20261211`; each contains 1–221 candidate-only commits and distinct source/test/config/workflow changes. All fifteen remain retained. Pairwise checks across related branches showed divergent histories rather than simple duplicates.
 - Exact heads, changed paths and PR associations where found are recorded in the retained-candidate audit section of `RECYCLE-BIN.md`. Tag enumeration and branch-protection inspection remain unavailable.
 - Archive inventory remains 103 refs, all indexed; 101 independently verified and two orphaned documentation snapshots. No original source refs deleted, moved or rewritten; no production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+
+
+## 2026-12-24 — ten more candidate preservation decisions
+
+- Main base used: `8e4513b8db8e22449381728c78b3a5ebaebf0ffa`.
+- Ten more candidates were compared with `rusty-production-release-20261211`; each contains 2–230 candidate-only commits. All ten remain retained because their code/test/workflow history is distinct. Related saved-draft and verification-public-visibility branches were pairwise compared and found divergent.
+- Exact SHAs, changed paths and PR associations where found are recorded in `RECYCLE-BIN.md`. No original refs were deleted, moved or rewritten. Tag enumeration and branch-protection status remain unavailable.
+- Archive inventory remains 103 refs, all indexed; 101 independently verified and two orphaned documentation snapshots. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
