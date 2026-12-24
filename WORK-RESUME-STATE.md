@@ -1,3 +1,20 @@
+# Current resume checkpoint — 2026-12-24T00:10:40Z
+
+**Next:** observe natural 00:15 Profile A on v366; review at 00:30 UTC. No manual heartbeat.
+
+- Live Worker v366 / `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`, 100% traffic. Cron `15,45 * * * *`.
+- Capacity patch from PR #1134 is live: 43→48 work steps / 50 total envelope; conservative daily Free calculation 2,352/3,000 steps, 648 headroom.
+- PR #1136 parser fix merged 00:08:13Z; PR #1135 55/15 policy merged 00:09:42Z. Combined production branch SHA `1db06615fa8ab38e8e86c237dfac007be2b94ee7`. Both changes are source-merged, not live.
+- Parser-only release #51470076164 has passed gates and waits at safe-gap step22. Combined release #51470310183 has exact Source CI, first-pass writing and offline CPU profile PASS; deploy job queued behind first.
+- 00:15 heartbeat should remain on v366. Do not report 55/15 or parser fix as live until Cloudflare readback proves it.
+- 23:45 Profile B was on v364, 18/19 work units complete, one held at old 43-step cap; 7/7 discovery and 3/3 thread reads; no public writes.
+- 23 Dec post count 2/5; 24 Dec count/readback was available at zero. Notification reply draft remains queued: `notification-reply:75cfd308-3708-4a8f-9c71-52e00088c0b5`.
+- At 00:30 inspect exact v366 and Workflow IDs, held-work resume, prepared post reload/idempotency, post count, queued reply and rendered green badge. No blind retries.
+
+**Current handover:** `CURRENT-HANDOVER-2026-12-24-0010.md`.
+
+---
+
 # Current resume checkpoint — 2026-12-23T23:59:53Z
 
 **Next action:** observe the natural **00:15 UTC Profile A** heartbeat on Worker v366 and review at **00:30 UTC on 24 December**. No manual heartbeat or replay.
