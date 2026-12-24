@@ -1787,12 +1787,22 @@ test('Profile A continues public actions after readback-only thread recovery and
   const oldActionId = 'thread-d19a2db5-6a7a-4e0f-ba25-09d636e2286c';
   const newActionId = 'thread-participation:new-after-research';
   let preparationCalls = 0;
+  const baseRuntimeFactory = publicActionReadyRuntimeFactory(runtime, researchCalls);
+  const runtimeFactory = (env, options) => {
+    const instance = baseRuntimeFactory(env, options);
+    instance.repository.getHeartbeatState = async () => ({
+      activeRun,
+      nextHeartbeatAt: null,
+      lastPublicWriteAt: null
+    });
+    return instance;
+  };
 
   const outcome = await runResearchWorkflowInstance({
     event: { payload: { heartbeatId: runId, scheduledAt: slot, workProfile: 'a' } },
     step,
     env: {},
-    runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
+    runtimeFactory,
     publicActionPreparationStep: async ({ envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck }) => {
       preparationCalls += 1;
       if (preparationCalls === 1) {
