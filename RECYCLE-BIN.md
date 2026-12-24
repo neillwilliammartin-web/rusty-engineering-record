@@ -110,7 +110,7 @@ These ten groups remain in their original working branches as potentially useful
 - [#1170](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1170) — cleanly reconciled all thirty-five archive refs and the ten retained working-candidate groups; merged.
 - [#1171](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1171) — superseded final reconciliation branch; closed unmerged.
 - [#1172](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1172) — final thirty-five-ref audit checkpoint; merged.
-- This PR — correct the final control PR history.
+- [#1173](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1173) — corrected final control PR history; merged at `2d85b9bd68186c48cd13f034943ff6fe5b62a51a`.
 
 ## Required audit record for every future entry
 
