@@ -1,3 +1,17 @@
+## 2026-12-24T01:48:20Z — nineteenth exact-SHA archive and refreshed branch scan
+
+A further duplicate-head group is now preserved:
+- Original refs: `fix/rusty-gemma-inbox-research-quality-20261215` and `fix/rusty-release-candidate-20261215`.
+- Shared exact SHA: `634c88845a05482d4907653843f2208b780a8f7d`.
+- Archive ref: `archive/recycle-bin/2026-12/shared-head-634c88845a05482d4907653843f2208b780a8f7d`.
+- PR #450 was closed unmerged and explicitly identifies merged PRs #456 and #458 as its replacement. Both successor merge commits compare as 0 commits ahead of the current production release.
+- The archive ref was independently compared with the exact source SHA: identical (0 ahead / 0 behind).
+- Tag/workflow-reference and branch-protection checks were not available through the connected actions. This is reversible preservation only; both original refs remain untouched. No deletion was attempted.
+- Fresh paginated scan: 1,263 branch refs; 22 duplicate-head groups. The 19 archive refs include both single-ref preservation entries and shared-head groups; the original refs are all retained.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — eighteen exact-SHA archives
 
 The canonical recycle-bin register now records eighteen archive refs. All eighteen archive refs have been compared with their source SHAs and returned identical.
