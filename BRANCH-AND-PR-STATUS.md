@@ -1220,3 +1220,11 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Pairwise checks across the related rendered-profile, isolated-D1, verification and notification branches showed divergent histories; none was safe to collapse as a simple duplicate.
 - PR associations were recorded where SHA search confirmed them (#128, #129, #135, #139, #140, #142, #152, #153, #184, #191 and #200). Several remain unmerged or have no exact PR association. No source branch was deleted, moved or rewritten.
 - The canonical archive inventory remains 103 refs, all indexed; 101 independently verified and two orphaned documentation snapshots. No runtime or production changes.
+
+
+## 24 December 2026 — ten further unique candidates retained
+
+- Compared ten additional candidates with `rusty-production-release-20261211`; each has 2–230 candidate-only commits and distinct code, test or workflow paths.
+- Pairwise comparisons of the saved-draft and verification-public-visibility families returned divergent histories, not simple duplicate aliases.
+- PR associations were recorded where SHA search confirmed them (#131, #138, #148, #151, #197, #464, #954 and #956). Several PRs are closed without confirmed merge status; the remaining branches have no exact PR association found. No source branch was deleted, moved or rewritten.
+- Archive inventory remains 103 refs, all indexed; 101 independently verified and two orphaned documentation snapshots. No runtime or production changes.
