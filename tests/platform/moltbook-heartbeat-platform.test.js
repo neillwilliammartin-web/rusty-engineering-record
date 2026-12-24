@@ -1952,7 +1952,7 @@ test('agent status failure is reported independently and does not stop a healthy
   assert.equal(result.agentStatusError.platformHint, 'Check the authenticated agent claim.');
 });
 
-test('profile 403 returns endpoint-specific platform error and hint with authenticated status evidence', async () => {
+test('profile API failure preserves endpoint diagnostics without exceeding the five-read allowance', async () => {
   const profileError = Object.assign(new Error('Moltbook returned HTTP 403.'), {
     code: 'FORBIDDEN',
     status: 403,
@@ -1975,8 +1975,9 @@ test('profile 403 returns endpoint-specific platform error and hint with authent
   assert.equal(result.transportErrorMessageClass, 'dns-resolution');
   assert.equal(result.platformError, 'Profile read forbidden');
   assert.equal(result.platformHint, 'This endpoint is not available to this account.');
-  assert.equal(result.agentStatus.status, 'claimed');
-  assert.equal(result.accountState, 'claimed');
+  assert.equal(result.agentStatus, null);
+  assert.equal(result.agentStatusReadbackStatus, 'skipped-after-public-read-failure');
+  assert.equal(result.accountState, 'unknown');
 });
 
 
