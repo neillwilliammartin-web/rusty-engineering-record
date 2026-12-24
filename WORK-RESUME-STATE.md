@@ -1371,3 +1371,13 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - No source refs were deleted, moved or rewritten. No production, Worker, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 - Next: continue reviewing non-duplicate branch families for stale/superseded work, with particular care not to archive recent or explicitly deferred work (including `fix/utc-post-attempt-reconciliation-20261223`).
 - Recorded at 2026-12-24T02:04:58Z.
+
+## 2026-12-24T02:07:50Z — notification diagnostics and stale docs alias preserved
+
+- Fresh scan: 1,314 branch refs, 49 archive refs, and 21 duplicate-head groups among non-archive refs. All 21 duplicate-head groups are represented in the recycle-bin register.
+- Archived two notification retry diagnostic refs at exact SHAs: `fe407fb1da2a6192ab4cecf43adf3a6e84e21fb9` (test-only retry-attempt coverage) and `de758fe3c2c8f9472f631dfa3cea1f6ed682aac7` (source retry-count propagation). No exact PR association was found; both source branches remain intact as potentially useful historical diagnostics.
+- Archived exact former-main snapshot `49a79392d5679c2d37468f1258cd750100fcad6b` from stale docs alias `docs/recycle-bin-stale-pr-heads-20261224`. A sibling docs branch advanced to `0d6d3067...` during this pass and was left untouched.
+- Canonical archive count: 49 total; 47 source/PR-head matches plus two orphaned documentation PR-head snapshots.
+- PR #1180 was closed unmerged after main advanced; its documentation branch remains available at its exact head for recovery. `fix/utc-post-attempt-reconciliation-20261223` remains explicitly deferred and untouched.
+- No source refs deleted, moved or rewritten; no production, runtime, D1, secrets, Cron, model, quota or public Moltbook actions.
+- Recorded at 2026-12-24T02:07:50Z.
