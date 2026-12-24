@@ -274,7 +274,9 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   assert.match(query.sql, /skipUntil/u);
   assert.match(query.sql, /nextAttemptAt/u);
   assert.match(query.sql, /json_each\(\?\)/u);
+  assert.match(query.sql, /julianday\(CASE[\s\S]*sourceCreatedAt[\s\S]*firstDiscoveredAt[\s\S]*created_at/u);
   assert.deepEqual(query.values, [
+    '2026-12-18T22:00:00.000Z',
     'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
     '2026-12-21T22:00:00.000Z',
     '2026-12-21T22:00:00.000Z',

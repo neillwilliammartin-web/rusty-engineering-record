@@ -337,7 +337,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         createdAt: row.created_at
       };
     },
-    async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
+    async getNextDiscussionCandidateWorkUnit({ now, maxAgeHours = 72, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
       const nowMs = Date.parse(now ?? '');
       if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
       if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS ||
@@ -346,7 +346,11 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
         throw new TypeError('completed candidate keys and recent community history must be bounded arrays');
       }
       const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
+      if (!Number.isFinite(maxAgeHours) || maxAgeHours <= 0 || maxAgeHours > 720) {
+        throw new TypeError('candidate selection requires a bounded freshness window');
+      }
       const nowIso = new Date(nowMs).toISOString();
+      const freshnessCutoffIso = new Date(nowMs - maxAgeHours * 60 * 60_000).toISOString();
       const candidateRows = await all(
         `SELECT id,
            json_extract(payload_json, '$.score') AS score,
@@ -364,6 +368,13 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
            created_at
          FROM rusty_research_records
          WHERE kind = 'discussion-candidate'
+           AND julianday(CASE
+             WHEN julianday(json_extract(payload_json, '$.sourceCreatedAt')) IS NOT NULL
+               THEN json_extract(payload_json, '$.sourceCreatedAt')
+             WHEN julianday(json_extract(payload_json, '$.firstDiscoveredAt')) IS NOT NULL
+               THEN json_extract(payload_json, '$.firstDiscoveredAt')
+             ELSE created_at
+           END) >= julianday(?)
            AND COALESCE(json_extract(payload_json, '$.status'), '') != 'join-queued'
            AND NOT COALESCE(
              (
@@ -375,7 +386,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
                      COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
                      OR json_extract(payload_json, '$.lastDraftReason') IN (
                        'no-worthy-contribution', 'comment-self-check-failed',
-                       'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
+                       'writing-quality-rejected', 'discussion-expired', 'comment-incomplete-or-unpunctuated',
                        'comment-too-long'
                      )
                    ),
@@ -430,7 +441,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
              ELSE COALESCE(julianday(created_at), 0) END ASC,
            id COLLATE BINARY ASC
          LIMIT ?`,
-        'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+        freshnessCutoffIso, 'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
         nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
       );
       if (!candidateRows.length) return null;

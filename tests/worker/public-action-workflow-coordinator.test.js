@@ -134,7 +134,7 @@ test('Profile B without pending submissions remains read-only when no community 
 
   assert.equal(result.status, 'no-due-public-action');
   assert.equal(result.publicWrites, 0);
-  assert.deepEqual(calls, [['pending-submissions', 1], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
   assert.deepEqual(leaseCalls, [], 'a read-only Profile B wake must not acquire a heartbeat lease');
   assert.equal(step.calls.length, 1);
 });
@@ -458,7 +458,7 @@ test('Profile B can reconcile an existing follow or joined-thread action using G
   assert.equal(result.readbackRecoveries.length, 1);
   assert.equal(result.readbackRecoveries[0].publicReadback, 'visible-unverified');
   assert.equal(result.job.kind, 'follow-agent');
-  assert.deepEqual(calls, [['pending-submissions', 1], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
 });
 
 test('Profile B fails closed if its recovery runner reports a new public write', async () => {
@@ -523,11 +523,210 @@ test('preparation step routes an unfinished marker to readback without selecting
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.publicWrites, 0);
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 50]]);
   assert.equal(step.calls.length, 1);
   assert.equal(step.calls[0].options.retries.limit, 0);
 });
 
+
+test('a quarantined post with matching visible readback is isolated while only independent comments and replies proceed', async () => {
+  const step = durableStep();
+  const calls = [];
+  const remoteId = 'remote-quarantined-post';
+  const pendingActionId = 'scheduled-post:quarantined';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: 'post-slot:quarantined', priority: 1,
+    kind: 'post', sourceId: 'quarantined-slot', state: 'deferred', attempt: 1,
+    payload: { text: 'An already submitted post.' }, scheduledAt, createdAt: scheduledAt
+  };
+  const pendingIntent = {
+    id: pendingActionId, idempotencyKey: 'post-slot:quarantined', state: 'intent-saved',
+    kind: 'post', sourceId: 'quarantined-slot', payload: { text: 'An already submitted post.' }
+  };
+  const pendingSubmission = {
+    actionId: pendingActionId, jobId: pendingActionId, idempotencyKey: 'post-slot:quarantined',
+    state: 'receipt-saved', startedAt: now,
+    receipt: {
+      transportOutcome: 'accepted',
+      submissionResult: {
+        accepted: true, remoteId, remoteKind: 'post',
+        verificationStatus: 'quarantined', verificationReason: 'force-direction-ambiguous',
+        answerSubmissionAttempted: false
+      }
+    }
+  };
+  const pendingOutcome = {
+    transportOutcome: 'accepted',
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: { available: true, visible: true, remoteId, readbackAt: now },
+    submissionEvidence: {
+      remoteId, verificationStatus: 'quarantined',
+      verificationReason: 'force-direction-ambiguous', verificationAnswerWasSubmitted: false
+    },
+    resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+  };
+  const independentReply = {
+    id: 'notification-reply:independent',
+    idempotencyKey: 'moltbook:notification-reply:independent',
+    priority: 3, kind: 'notification-reply', sourceId: 'post-independent',
+    state: 'queued', attempt: 0,
+    payload: { notificationId: 'moltbook-notification:independent', postId: 'post-independent', parentCommentId: 'parent-independent', text: 'A separate public reply.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const independentComment = {
+    ...independentReply, id: 'ordinary-comment:independent',
+    idempotencyKey: 'moltbook:ordinary-comment:independent', kind: 'ordinary-comment'
+  };
+  const newPost = {
+    ...pendingJob, id: 'scheduled-post:new-slot', idempotencyKey: 'post-slot:new-slot',
+    sourceId: 'new-slot', state: 'queued'
+  };
+  const follow = {
+    ...independentReply, id: 'follow-agent:independent',
+    idempotencyKey: 'moltbook:follow-agent:independent', kind: 'follow-agent'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: pendingSubmission, job: pendingJob, intent: pendingIntent, outcome: pendingOutcome }];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pendingJob, newPost, follow, independentReply, independentComment];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const reservationId = 'usage-reservation:independent';
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.deepEqual(input.jobs.map(item => item.id), [independentReply.id, independentComment.id],
+        'only independent comment/reply work may pass the isolated-post lane');
+      return {
+        status: 'prepared', job: independentReply,
+        preparedPublicAction: { actionId: independentReply.id, kind: independentReply.kind, reservationId, utcDate: '2026-12-24' },
+        publicWrites: 0
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentReply.id);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['save-preparation', independentReply.id, now, reservationId]
+  ]);
+});
+
+test('a non-matching quarantined-post receipt keeps all due public work in readback-only recovery', async () => {
+  const step = durableStep();
+  const calls = [];
+  const remoteId = 'remote-quarantined-post';
+  const pendingSubmission = {
+    ...marker, state: 'receipt-saved',
+    receipt: {
+      transportOutcome: 'accepted',
+      submissionResult: {
+        accepted: true, remoteId, remoteKind: 'post',
+        verificationStatus: 'quarantined', verificationReason: 'different-challenge-reason',
+        answerSubmissionAttempted: false
+      }
+    }
+  };
+  const pendingIntent = { ...intent, kind: 'post' };
+  const pendingJob = { ...job, kind: 'post', state: 'deferred' };
+  const pendingOutcome = {
+    transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+    publicReadbackEvidence: { available: true, visible: true, remoteId, readbackAt: now },
+    submissionEvidence: {
+      remoteId, verificationStatus: 'quarantined',
+      verificationReason: 'different-challenge-reason', verificationAnswerWasSubmitted: false
+    },
+    resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: pendingSubmission, job: pendingJob, intent: pendingIntent, outcome: pendingOutcome }];
+      },
+      async listDueJobs() { throw new Error('unsafe marker must block due-job selection'); }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.actionId, actionId);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.deepEqual(calls, [['pending', 50]]);
+});
+
+test('a full pending-marker scan fails closed instead of isolating an incomplete result set', async () => {
+  const step = durableStep();
+  const remoteId = 'remote-quarantined-post';
+  const pendingActionId = 'scheduled-post:quarantined';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: 'post-slot:quarantined', priority: 1,
+    kind: 'post', sourceId: 'quarantined-slot', state: 'deferred', attempt: 1,
+    payload: { text: 'An already submitted post.' }, scheduledAt, createdAt: scheduledAt
+  };
+  const pending = {
+    submission: {
+      actionId: pendingActionId, jobId: pendingActionId, idempotencyKey: 'post-slot:quarantined',
+      state: 'receipt-saved',
+      receipt: { transportOutcome: 'accepted', submissionResult: {
+        remoteId, remoteKind: 'post', verificationStatus: 'quarantined',
+        verificationReason: 'force-direction-ambiguous', answerSubmissionAttempted: false
+      } }
+    },
+    intent: { id: pendingActionId, kind: 'post' },
+    job: pendingJob,
+    outcome: {
+      transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+      publicReadbackEvidence: { available: true, visible: true, remoteId, readbackAt: now },
+      submissionEvidence: {
+        remoteId, verificationStatus: 'quarantined',
+        verificationReason: 'force-direction-ambiguous', verificationAnswerWasSubmitted: false
+      },
+      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return Array.from({ length: 50 }, () => pending); },
+      async listDueJobs() { throw new Error('a truncated marker scan must not select fresh work'); }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.actionId, pendingActionId);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(step.calls.length, 1);
+});
 
 test('preparation step resumes a durable prepared marker into the submit phase without readback', async () => {
   const step = durableStep();
@@ -567,7 +766,7 @@ test('preparation step resumes a durable prepared marker into the submit phase w
   assert.equal(result.envelope.phase, 'public-submit');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.workUnit.reservationId, 'usage-reservation:one');
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 50]]);
 });
 
 test('Profile B defers a prepared-but-not-started marker without acquiring a lease', async () => {
@@ -614,7 +813,7 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(result.envelope.workUnit, null);
   assert.equal(result.envelope.publicWrites, 0);
-  assert.deepEqual(calls, [['pending', 1]]);
+  assert.deepEqual(calls, [['pending', 50]]);
   assert.deepEqual(leaseCalls, [], 'Profile B leaves the prepared marker untouched without acquiring a lease');
   assert.equal(step.calls.length, 1,
     'Profile B leaves the prepared marker untouched for the next Profile A heartbeat');

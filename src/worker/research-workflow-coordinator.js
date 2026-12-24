@@ -1,5 +1,6 @@
 import { selectNextResearchWorkUnit } from '../research/research-work-unit-selector.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
+import { DISCUSSION_MAX_AGE_HOURS } from '../research/discussion-candidate-policy.js';
 import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
 import { DEFAULT_RESEARCH_FEEDS } from '../research/default-feeds.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
@@ -56,7 +57,7 @@ function compactResearchStepDiagnostics(result) {
   });
 }
 
-async function loadResearchSelectionContext({ repository, envelope, now }) {
+async function loadResearchSelectionContext({ repository, envelope, now, maxAgeHours = DISCUSSION_MAX_AGE_HOURS }) {
   for (const method of ['listResearchRecords', 'getSchedule']) {
     if (typeof repository?.[method] !== 'function') {
       throw new TypeError('research Workflow repository is missing ' + method);
@@ -202,7 +203,7 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     }
     if (typeof repository.getNextDiscussionCandidateWorkUnit === 'function') {
       const candidate = await repository.getNextDiscussionCandidateWorkUnit({
-        now, completedWorkUnitKeys: envelope.completedWorkUnitKeys, recentCommunityHistory
+        now, maxAgeHours, completedWorkUnitKeys: envelope.completedWorkUnitKeys, recentCommunityHistory
       });
       if (candidate) candidates = [candidate];
     } else if (typeof repository.listDiscussionCandidateWorkUnits === 'function') {

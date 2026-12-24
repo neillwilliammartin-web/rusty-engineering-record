@@ -110,6 +110,55 @@ function runtimeFor(runtimeFactory, env, envelope) {
   return runtime;
 }
 
+const PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS = 6 * 60 * 60_000;
+
+function isSafelyIsolatedQuarantinedPost(pending) {
+  const receipt = pending?.submission?.receipt;
+  const submissionResult = receipt?.submissionResult;
+  const evidence = pending?.outcome?.publicReadbackEvidence;
+  const submissionEvidence = pending?.outcome?.submissionEvidence;
+  const remoteId = submissionResult?.remoteId;
+  const actionId = pending?.submission?.actionId;
+  const idempotencyKey = pending?.submission?.idempotencyKey;
+  return typeof actionId === 'string' && actionId.trim() &&
+    pending?.submission?.jobId === actionId &&
+    pending?.intent?.id === actionId &&
+    pending?.job?.id === actionId &&
+    typeof idempotencyKey === 'string' && idempotencyKey.trim() &&
+    pending?.intent?.idempotencyKey === idempotencyKey &&
+    pending?.job?.idempotencyKey === idempotencyKey &&
+    pending?.submission?.state === 'receipt-saved' &&
+    pending?.intent?.kind === 'post' &&
+    pending?.job?.kind === 'post' &&
+    receipt?.transportOutcome === 'accepted' &&
+    submissionResult?.remoteKind === 'post' &&
+    submissionResult?.verificationStatus === 'quarantined' &&
+    submissionResult?.verificationReason === 'force-direction-ambiguous' &&
+    submissionResult?.answerSubmissionAttempted === false &&
+    pending?.outcome?.transportOutcome === 'accepted' &&
+    pending?.outcome?.publicReadback === 'visible-unverified' &&
+    pending?.outcome?.resolution?.state === 'uncertain' &&
+    pending?.outcome?.resolution?.reason === 'post-visible-verification-pending' &&
+    evidence?.available === true &&
+    evidence?.visible === true &&
+    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    evidence.remoteId === remoteId &&
+    Number.isFinite(Date.parse(evidence.readbackAt ?? '')) &&
+    submissionEvidence?.remoteId === remoteId &&
+    submissionEvidence?.verificationStatus === 'quarantined' &&
+    submissionEvidence?.verificationReason === 'force-direction-ambiguous' &&
+    submissionEvidence?.verificationAnswerWasSubmitted === false;
+}
+
+function pendingSubmissionNeedsRecovery(pending, now) {
+  if (!isSafelyIsolatedQuarantinedPost(pending)) return true;
+  const readbackAt = pending.outcome.publicReadbackEvidence.readbackAt;
+  const readbackMs = Date.parse(readbackAt);
+  const nowMs = Date.parse(now ?? '');
+  return !Number.isFinite(readbackMs) || !Number.isFinite(nowMs) ||
+    nowMs - readbackMs >= PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS;
+}
+
 function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   const active = state?.activeRun;
   const expiry = Date.parse(active?.leaseExpiresAt ?? '');
@@ -297,12 +346,23 @@ export async function runPublicActionPreparationStep({
     if (typeof runtime.repository.listPendingPublicActionSubmissions !== 'function') {
       throw new TypeError('public-action Workflow submission recovery selector is unavailable');
     }
-    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(1, now);
+    // A recent visible-but-unverified readback remains uncertain and must never
+    // be resubmitted, but it must not monopolise every heartbeat. Revisit it on
+    // a bounded six-hour readback cadence while unrelated due jobs continue.
+    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(50, now);
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
     }
-    if (pendingSubmissions.length > 0) {
-      const pending = pendingSubmissions[0];
+    const pendingActionIds = new Set(pendingSubmissions
+      .map(item => item?.submission?.actionId)
+      .filter(id => typeof id === 'string' && id.trim()));
+    // The repository caps this read at 50. A full batch may be truncated,
+    // so fail closed rather than assuming every unresolved marker was inspected.
+    const pendingForRecovery = pendingSubmissions.length >= 50
+      ? pendingSubmissions[0]
+      : pendingSubmissions.find(item => pendingSubmissionNeedsRecovery(item, now));
+    if (pendingForRecovery) {
+      const pending = pendingForRecovery;
       const marker = pending?.submission;
       const pendingJob = safeJob(pending?.job);
       if (!marker || typeof marker.actionId !== 'string' || !marker.actionId.trim() || !pendingJob) {
@@ -447,7 +507,15 @@ export async function runPublicActionPreparationStep({
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
+    const canIsolatePendingPosts = pendingSubmissions.length > 0 &&
+      pendingSubmissions.length < 50 &&
+      pendingSubmissions.every(isSafelyIsolatedQuarantinedPost);
+    const permittedKinds = canIsolatePendingPosts
+      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+      : null;
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
+      !pendingActionIds.has(job?.id) &&
+      (!permittedKinds || permittedKinds.has(job?.kind)) &&
       (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
     if (jobs.length === 0) {
       return {
