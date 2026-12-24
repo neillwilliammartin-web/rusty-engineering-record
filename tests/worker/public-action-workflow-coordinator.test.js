@@ -2623,6 +2623,25 @@ test('legacy anonymous-thread readbacks isolate accepted non-retryable replies w
     ['due-jobs', now, 500],
     ['save-preparation', independentReply.id, now, reservationId]
   ]);
+
+  const mismatchedReservation = structuredClone(pending[0]);
+  mismatchedReservation.outcome.submissionEvidence.usageReservationId = 'different-reservation';
+  const mismatchedRuntime = {
+    ...runtime,
+    repository: {
+      ...runtime.repository,
+      async listPendingPublicActionSubmissions() { return [mismatchedReservation]; },
+      async listDueJobs() { throw new Error('mismatched reservation evidence must stay readback-only'); }
+    }
+  };
+  const blocked = await runPublicActionPreparationStep({
+    step: durableStep(), envelope: envelope(), env: {},
+    runtimeFactory: () => mismatchedRuntime,
+    heartbeatRunner: async () => { throw new Error('mismatched reservation evidence must never submit'); }
+  });
+  assert.equal(blocked.status, 'readback-recovery-pending');
+  assert.equal(blocked.actionId, mismatchedReservation.submission.actionId);
+  assert.equal(blocked.publicWrites, 0);
 });
 
 test('an accepted comment with a verified receipt remains readback-only after its recovery cooldown expires', async () => {
@@ -2642,7 +2661,8 @@ test('an accepted comment with a verified receipt remains readback-only after it
       receipt: {
         transportOutcome: 'accepted',
         submissionResult: { accepted: true, verified: true, published: true, remoteId, remoteKind: 'comment', verificationRequired: true, verificationStatus: 'verified' }
-      }
+      },
+      usageReservationId: 'usage-reservation:' + remoteId
     },
     job,
     intent: { id: actionId, idempotencyKey: actionId, kind: 'notification-reply', payload: job.payload },
@@ -2653,7 +2673,10 @@ test('an accepted comment with a verified receipt remains readback-only after it
         readbackSource: 'anonymous-public-thread-comments',
         evidence: 'anonymous-public-comment-read-failed', readbackAt
       },
-      submissionEvidence: { remoteId, verificationRequired: true, verificationStatus: 'verified', verified: true },
+      submissionEvidence: {
+        remoteId, verificationRequired: true, verificationStatus: 'verified', verified: true,
+        usageReservationId: 'usage-reservation:' + remoteId
+      },
       resolution: { state: 'uncertain', retryable: false, reason: 'public-readback-unavailable' },
       recordedAt: readbackAt
     }
