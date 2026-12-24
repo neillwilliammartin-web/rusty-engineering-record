@@ -679,6 +679,55 @@ test('a non-matching quarantined-post receipt keeps all due public work in readb
   assert.deepEqual(calls, [['pending', 50]]);
 });
 
+test('a full pending-marker scan fails closed instead of isolating an incomplete result set', async () => {
+  const step = durableStep();
+  const remoteId = 'remote-quarantined-post';
+  const pendingActionId = 'scheduled-post:quarantined';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: 'post-slot:quarantined', priority: 1,
+    kind: 'post', sourceId: 'quarantined-slot', state: 'deferred', attempt: 1,
+    payload: { text: 'An already submitted post.' }, scheduledAt, createdAt: scheduledAt
+  };
+  const pending = {
+    submission: {
+      actionId: pendingActionId, jobId: pendingActionId, idempotencyKey: 'post-slot:quarantined',
+      state: 'receipt-saved',
+      receipt: { transportOutcome: 'accepted', submissionResult: {
+        remoteId, remoteKind: 'post', verificationStatus: 'quarantined',
+        verificationReason: 'force-direction-ambiguous', answerSubmissionAttempted: false
+      } }
+    },
+    intent: { id: pendingActionId, kind: 'post' },
+    job: pendingJob,
+    outcome: {
+      transportOutcome: 'accepted', publicReadback: 'visible-unverified',
+      publicReadbackEvidence: { available: true, visible: true, remoteId, readbackAt: now },
+      submissionEvidence: {
+        remoteId, verificationStatus: 'quarantined',
+        verificationReason: 'force-direction-ambiguous', verificationAnswerWasSubmitted: false
+      },
+      resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+    }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return Array.from({ length: 50 }, () => pending); },
+      async listDueJobs() { throw new Error('a truncated marker scan must not select fresh work'); }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.actionId, pendingActionId);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(step.calls.length, 1);
+});
+
 test('preparation step resumes a durable prepared marker into the submit phase without readback', async () => {
   const step = durableStep();
   const calls = [];
