@@ -1347,12 +1347,6 @@ test('main research Workflow keeps Profile B read-only when no community recover
   const events = [];
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
-    const researchRepository = instance.researchRepository;
-    const originalDiscussionSelector = researchRepository.getNextDiscussionCandidateWorkUnit.bind(researchRepository);
-    researchRepository.getNextDiscussionCandidateWorkUnit = async (...args) => {
-      events.push(['research-selection']);
-      return originalDiscussionSelector(...args);
-    };
     instance.repository = {
       ...createHeartbeatReportRepository(),
       async getHeartbeatState() {
@@ -1395,12 +1389,7 @@ test('main research Workflow keeps Profile B read-only when no community recover
   assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
-  const researchSelectionIndex = events.findIndex(event => event[0] === 'research-selection');
-  const pendingSubmissionIndex = events.findIndex(event => event[0] === 'pending-submissions');
-  assert.ok(researchSelectionIndex >= 0, 'research must select and checkpoint candidate work before public-action selection');
-  assert.ok(researchSelectionIndex < pendingSubmissionIndex,
-    'newly drafted discussion work must exist before the public-action queue is inspected');
-  assert.deepEqual(events.slice(-2), [['pending-submissions', 50], ['due-public-jobs']]);
+  assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
 });
@@ -1412,8 +1401,18 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const events = [];
+  let researchSelectorWrapped = false;
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
+    if (!researchSelectorWrapped) {
+      const researchRepository = instance.researchRepository;
+      const originalDiscussionSelector = researchRepository.getNextDiscussionCandidateWorkUnit.bind(researchRepository);
+      researchRepository.getNextDiscussionCandidateWorkUnit = async (...args) => {
+        events.push(['research-selection']);
+        return originalDiscussionSelector(...args);
+      };
+      researchSelectorWrapped = true;
+    }
     instance.repository = {
       ...createHeartbeatReportRepository(),
       async getHeartbeatState() {
@@ -1469,7 +1468,13 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   assert.equal(outcome.publicActionStatus, 'no-due-public-action');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
-  assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
+  const researchSelectionIndex = events.findIndex(event => event[0] === 'research-selection');
+  const pendingSubmissionIndex = events.findIndex(event => event[0] === 'pending-submissions');
+  assert.ok(researchSelectionIndex >= 0,
+    'research must select and checkpoint candidate work before public-action selection');
+  assert.ok(researchSelectionIndex < pendingSubmissionIndex,
+    'newly drafted discussion work must exist before the public-action queue is inspected');
+  assert.deepEqual(events.slice(-2), [['pending-submissions', 50], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
 });
