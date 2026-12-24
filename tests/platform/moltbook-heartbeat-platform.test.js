@@ -384,6 +384,115 @@ test('agent status uses the remaining fifth profile read when no rendered post b
   assert.equal(result.publicFeed.agentStatusReadbackStatus, 'read');
 });
 
+test('records a safe parser rejection when the Worker receives the unhydrated profile shell', async () => {
+  let coreUsed = 0;
+  let publicUsed = 0;
+  const coreClient = readClient({
+    getBudgetSnapshot() { return { name: 'core', limit: 5, used: coreUsed, remaining: 5 - coreUsed }; },
+    async getOwnProfile() {
+      coreUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } };
+    },
+    async getAgentStatus() {
+      coreUsed += 1;
+      return { success: true, data: { status: 'claimed' } };
+    },
+    async getPublicAgentProfilePage() {
+      coreUsed += 1;
+      return { html: publicProfileShell() };
+    }
+  });
+  const publicClient = {
+    getBudgetSnapshot() { return { name: 'public', limit: 5, used: publicUsed, remaining: 5 - publicUsed }; },
+    async getPublicAgentProfile(name) {
+      publicUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name } } };
+    },
+    async getPublicPosts() {
+      publicUsed += 1;
+      return { success: true, data: { posts: [{
+        id: 'public-post-1', title: 'A public Rusty post',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-08T21:05:00.000Z'
+      }] } };
+    },
+    async getPublicAgentComments() {
+      publicUsed += 1;
+      return { success: true, data: { comments: [] } };
+    }
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: coreClient, readbackClient: publicClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+
+  const result = await platform.checkPublicProfile();
+  assert.equal(result.publicFeed.renderedProfileReadback.status, 'parse-rejected');
+  assert.equal(result.publicFeed.renderedProfileReadback.reason, 'rendered-profile-posts-tab-missing');
+  assert.equal(result.publicFeed.posts[0].verificationPassed, false,
+    'API verification alone must not be promoted to rendered verification');
+  assert.equal(result.publicFeed.posts[0].verificationStatus, 'unverified');
+  assert.equal(result.publicFeed.agentStatusReadbackStatus, 'skipped-rendered-profile-priority');
+  assert.equal(coreUsed + publicUsed, 5);
+});
+
+test('records only safe fetch diagnostics when the rendered profile request fails', async () => {
+  let coreUsed = 0;
+  let publicUsed = 0;
+  const coreClient = readClient({
+    getBudgetSnapshot() { return { name: 'core', limit: 5, used: coreUsed, remaining: 5 - coreUsed }; },
+    async getOwnProfile() {
+      coreUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name: 'rustybollocks' } } };
+    },
+    async getAgentStatus() {
+      coreUsed += 1;
+      return { success: true, data: { status: 'claimed' } };
+    },
+    async getPublicAgentProfilePage() {
+      coreUsed += 1;
+      throw Object.assign(new Error('private transport detail must not be persisted'), {
+        code: 'TIMEOUT', status: 504, failureCategory: 'timeout'
+      });
+    }
+  });
+  const publicClient = {
+    getBudgetSnapshot() { return { name: 'public', limit: 5, used: publicUsed, remaining: 5 - publicUsed }; },
+    async getPublicAgentProfile(name) {
+      publicUsed += 1;
+      return { success: true, data: { agent: { id: 'rusty-1', name } } };
+    },
+    async getPublicPosts() {
+      publicUsed += 1;
+      return { success: true, data: { posts: [{
+        id: 'public-post-1', title: 'A public Rusty post',
+        author: { id: 'rusty-1', name: 'rustybollocks' },
+        verification_status: 'verified', created_at: '2026-12-08T21:05:00.000Z'
+      }] } };
+    },
+    async getPublicAgentComments() {
+      publicUsed += 1;
+      return { success: true, data: { comments: [] } };
+    }
+  };
+  const platform = createMoltbookHeartbeatPlatform({
+    apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1',
+    defaultSubmolt: 'general', readClient: coreClient, readbackClient: publicClient,
+    fetchImpl: async () => { throw new Error('not used'); }
+  });
+
+  const result = await platform.checkPublicProfile();
+  assert.deepEqual(result.publicFeed.renderedProfileReadback, {
+    status: 'fetch-failed', errorCode: 'TIMEOUT', errorStatus: 504, failureCategory: 'timeout'
+  });
+  assert.doesNotMatch(JSON.stringify(result.publicFeed.renderedProfileReadback),
+    /private transport detail|secret/u);
+  assert.equal(result.publicFeed.posts[0].verificationPassed, false);
+  assert.equal(result.publicFeed.agentStatusReadbackStatus, 'skipped-rendered-profile-priority');
+  assert.equal(coreUsed + publicUsed, 5);
+});
+
 test('resumes a persisted one-time challenge without repeating the public creation request', async () => {
   let publicWrites = 0;
   let verificationCalls = 0;
