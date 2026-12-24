@@ -1,3 +1,13 @@
+## 2026-12-24T02:44:00Z — seven duplicate candidate aliases confirmed
+
+- Live exact-SHA scan covered all 97 candidate refs: 91 distinct heads and one seven-branch alias group. All seven aliases point to `aec42a6051f34acd5301b09cd53d8746d163d618`.
+- Exact archive exists and matches; the head is already in production via merged PR #926 (zero candidate-only commits). No direct PR associations found by exact branch-name searches.
+- These seven branches are duplicate aliases, not unique work. Preserve refs until tag/workflow/protection checks and a supported delete action exist. No deletion performed.
+- Archive index remains 124 total / 122 verified / two orphaned. No production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/Moltbook changes.
+- Next: review the remaining candidate heads individually, prioritising other candidates that are ancestors of production and already archived. Preserve #895 and #880.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
