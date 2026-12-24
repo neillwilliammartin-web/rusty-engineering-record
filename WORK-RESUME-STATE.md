@@ -1,3 +1,15 @@
+## 2026-12-24 — 248 archive refs indexed; 13 retirement candidates revalidated
+
+- Archive inventory: 248 refs, all indexed; 246 exact live-source/recorded-PR-head/merge matches and two older documentation snapshots without a current source branch.
+- Added and read back exact heads for PR #1268 (`eb38111623827895929844512418f7ed665aa004`), PR #1269 (`02cba840e2b763e94177d0996f0db93a5c63f3df`) and PR #1270 (`81814e54bb5669802b9256937c7b58cebfd9dea7`). Each archive ref matches its recorded PR-head SHA.
+- Candidate inventory: 97 branches, 91 distinct heads. Eighty-four unique-work branches remain preserved. Thirteen zero-unique candidates were compared against production commit `2fe2bb66833b4812371e5ecae872d2591740660e`: all returned ahead=0 and each source head matches its exact archive SHA. Production-only counts: 41, 11, 16, 421, 380, 384, and 701 (seven branch-name aliases share the final head).
+- PR #1264, #1265, #1266, #1268 and #1269 merged; PRs #1259, #1261, #1262, #1263, #1267 and #1270 closed unmerged. All exact PR heads are archived; no open PR remains.
+- Held-post-intent pair remains protected: two refs share SHA `b05a3148315036f19cab61f6e815eabfd2c250dc`; source-CI artifacts 16681658426 and 16681429657 expire 12 January 2027. Keep refs and artifacts until expiry and re-checks.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected GitHub delete-ref action exists. Do not delete, move or rewrite original refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+
+---
+
 ## 2026-12-24T03:42:00Z — 245 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 245 refs, all indexed; 243 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
