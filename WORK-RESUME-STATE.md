@@ -1,3 +1,15 @@
+## 2026-12-24T02:18:31Z — 78 archive refs indexed
+
+- Fresh scan: 1,355 branch refs across 14 pages; 78 archive refs, all indexed in RECYCLE-BIN.md. Seventy-six archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
+- Six newly indexed archive heads: merged notification-atomic integration PR #875, plus documentation PRs #1104, #1114, #1115, #1128 and #1130. All six source/archive SHAs match. #1104 and #1128 closed unmerged; the others merged.
+- Notification-atomic source head is an ancestor of current production; no matching tag or workflow reference found. Branch-protection status unavailable through the connected GitHub API.
+- Keep #895 active (17 unique commits including D1 repository/watchdog/research changes) and #880 active (one unique maintainer-skill docs commit), as neither current head is fully contained in production.
+- Duplicate-head inventory: 22 groups; 21 historical groups archived, plus current main/docs working branch shared head.
+- No original refs deleted or rewritten; no production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+- Next: continue screening merged branches and superseded documentation; retain unique unmerged work.
+
+---
+
 ## 2026-12-24T02:22:00Z — five more merged docs snapshots preserved
 
 - Archived exact heads for five merged docs-only branches: #1096, #1097, #1126, #1127 and #1133. All five source/archive SHAs match; source branches remain unprotected and untouched.
