@@ -10,7 +10,7 @@ No original ref was deleted or rewritten. No production/runtime, Cloudflare, D1,
 
 ## 2026-12-24T01:54:15Z — recycle-bin ledger reconciled to thirty-three exact refs
 
-The canonical register now records 33 archive refs. Current full branch scan including the ledger branch: 1,288 refs; 21 duplicate-head groups among non-archive source refs, all 21 have exact-SHA archive refs; 31 duplicate-SHA groups counting archive aliases. The 11 candidate/diagnostic groups previously listed as retained now have recovery snapshots, but their original refs remain present and must not be treated as obsolete or removed without separate review.
+The canonical register now records 33 archive refs. Current full branch scan including the two current documentation work branches: 1,293 refs; 22 duplicate-head groups among non-archive refs, of which 21 historical groups have exact-SHA archive refs. The remaining pair is `main` plus a temporary clean-final documentation branch at the same SHA. There are 34 duplicate-SHA groups counting archive aliases. The 11 candidate/diagnostic groups previously listed as retained now have recovery snapshots, but their original refs remain present and must not be treated as obsolete or removed without separate review.
 
 The two stale documentation heads from closed-unmerged PRs #1161 and #1163 are also preserved at exact SHAs `87ad90514032dd3c214e500014d81059d81272d8` and `faccae02cdf5c7ca08b3925dea4503297b491e74`. Both comparisons returned identical. The 11 newly rechecked shared-head refs also all compared identical.
 
