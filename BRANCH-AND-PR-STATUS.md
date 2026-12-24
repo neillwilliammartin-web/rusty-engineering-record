@@ -1,3 +1,12 @@
+# Branch and PR status — 222 archive refs indexed; lifecycle blockers recorded (2026-12-24T03:01:13.531Z)
+
+- Archive-prefix scan returned 222 refs; all 222 are indexed. Two hundred and twenty match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
+- All 97 candidate branches (91 distinct commit heads) now have exact-SHA archive coverage. Eighty-four branches contain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
+- PR #1240 closed unmerged; its exact lifecycle-review head is now archived. The review found zero tag refs, an empty ruleset list, no candidate branch literals in the 12 current workflow files, a 403 on classic branch-protection reads, and no connected delete-ref action. A 403 is not evidence that a branch is unprotected.
+- No original source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Final lifecycle review — thirteen zero-unique candidates identified (2026-12-24T02:59:00Z)
 
 - All 97 candidate branches remain classified: 84 contain unique candidate-only commits and must be preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
