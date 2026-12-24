@@ -1,3 +1,17 @@
+## 24 December 2026, 00:10 UTC — current operator state
+
+**Live Worker:** v366 at 100%, version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`. Cron `15,45 * * * *` unchanged. The 43→48 Workflow work-step capacity patch is live.
+
+**Merged source, not yet deployed:** PR #1136 rendered green Verified badge parser fix merged `00:08:13Z`; PR #1135 approved 55 shared / 15 notification-reply daily limits merged `00:09:42Z`; production branch head `1db06615fa8ab38e8e86c237dfac007be2b94ee7`. Neither change is live until Cloudflare deployment readback confirms it.
+
+**Release pipeline:** parser-only release #51470076164 passed exact Source CI, first-pass writing and offline CPU profile; its deploy job waits at safe-gap step22. Combined release #51470310183 has exact Source CI #51470310295 PASS, first-pass writing #51470310203 PASS and offline CPU profile PASS; deploy job is queued behind the parser-only run. The later combined release contains both source changes.
+
+**Next:** 00:15 Profile A should run on v366; review at 00:30 UTC. Verify exact Worker/Workflow identity, 48-step capacity behavior, held work, prepared post reload/idempotency, daily count, queued reply and rendered green badge. Do not report 55/15 or parser changes as live before Cloudflare readback.
+
+**prepared_at:** `2026-12-24T00:10:40Z`.
+
+---
+
 ## 23 December 2026, 23:59 UTC — current operator state and ChatGPT control model
 
 **Live:** Rusty Worker v366 at 100%. Exact source SHA `247cc522404b8d17514e44573f4e86b79be85530`; deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`; Worker version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`; bundle SHA-256 `1138353dc03fd9f7ff0af77d50720c1b9c83dbd825610f5dc3c9aea17695ca03`; ETag `6d7a6a7fb7419f37829a545eb5acf1b3a439836b96b84cdaf22aa945e5986961`. Release #51468274636 succeeded at `23:58:29Z`. Cron unchanged. First natural v366 acceptance is 00:15 Profile A / 00:30 review.
