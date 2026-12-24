@@ -2085,3 +2085,81 @@ test('prepared original post is deferred without submission when durable daily c
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.deepEqual(calls[0], ['update-job', 'post-count-readback-unavailable', '2026-12-22T00:45:00.000Z']);
 });
+
+
+test('Profile B never selects fresh due thread-participation work when no readback recovery is due', async () => {
+  const step = durableStep();
+  const calls = [];
+  const remoteId = 'remote-quarantined-post';
+  const pendingActionId = 'scheduled-post:quarantined';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: 'post-slot:quarantined', priority: 1,
+    kind: 'post', sourceId: 'quarantined-slot', state: 'deferred', attempt: 1,
+    payload: { text: 'An already submitted post.' }, scheduledAt, createdAt: scheduledAt
+  };
+  const pendingIntent = {
+    id: pendingActionId, idempotencyKey: 'post-slot:quarantined', state: 'intent-saved',
+    kind: 'post', sourceId: 'quarantined-slot', payload: { text: 'An already submitted post.' }
+  };
+  const pendingSubmission = {
+    actionId: pendingActionId, jobId: pendingActionId, idempotencyKey: 'post-slot:quarantined',
+    state: 'receipt-saved', startedAt: now,
+    receipt: {
+      transportOutcome: 'accepted',
+      submissionResult: {
+        accepted: true, remoteId, remoteKind: 'post',
+        verificationStatus: 'quarantined', verificationReason: 'force-direction-ambiguous',
+        answerSubmissionAttempted: false
+      }
+    }
+  };
+  const pendingOutcome = {
+    transportOutcome: 'accepted',
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: { available: true, visible: true, remoteId, readbackAt: now },
+    submissionEvidence: {
+      remoteId, verificationStatus: 'quarantined',
+      verificationReason: 'force-direction-ambiguous', verificationAnswerWasSubmitted: false
+    },
+    resolution: { state: 'uncertain', retryable: false, reason: 'post-visible-verification-pending' }
+  };
+  const threadJob = {
+    id: 'thread-participation:read-only-profile-b',
+    idempotencyKey: 'moltbook:thread-participation:read-only-profile-b',
+    priority: 2, kind: 'thread-participation', sourceId: 'joined-thread:existing',
+    state: 'queued', attempt: 0, payload: { threadId: 'thread-existing' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: pendingSubmission, job: pendingJob, intent: pendingIntent, outcome: pendingOutcome }];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [threadJob];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+  let heartbeatRunnerCalls = 0;
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async () => {
+      heartbeatRunnerCalls += 1;
+      throw new Error('Profile B must not run the fresh due-job queue');
+    }
+  });
+
+  assert.equal(result.status, 'no-due-public-action');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, false);
+  assert.equal(heartbeatRunnerCalls, 0);
+  assert.deepEqual(calls, [['pending', 50], ['due-jobs', now, 500]]);
+});

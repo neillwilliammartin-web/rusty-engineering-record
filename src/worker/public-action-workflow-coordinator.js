@@ -484,9 +484,9 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
-    // Profile B may enter this selector only to reconcile existing follow or
-    // joined-thread intents. Its job list is narrowed below, and the heartbeat
-    // engine independently requires a saved uncertain outcome before any GET.
+    // Profile B may only leave through the pending-marker recovery path above,
+    // which is GET-only or explicitly deferred. It must never select fresh due
+    // jobs; the ordinary due-job queue is Profile A only.
     if (!['a', 'b'].includes(current.workProfile)) {
       return {
         status: 'non-profile-a-read-only',
@@ -516,7 +516,7 @@ export async function runPublicActionPreparationStep({
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
       !pendingActionIds.has(job?.id) &&
       (!permittedKinds || permittedKinds.has(job?.kind)) &&
-      (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
+      current.workProfile === 'a');
     if (jobs.length === 0) {
       return {
         status: 'no-due-public-action',
