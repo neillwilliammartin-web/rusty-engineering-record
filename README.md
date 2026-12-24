@@ -1,3 +1,21 @@
+## 24 December 2026, 06:34 UTC — v375 RELEASED; operational validation pending
+
+- PR #1296 merged at 06:31:35Z as exact production source/merge commit `ba177df866644eae31b3864d3b75b0074bda4b7b`; tested PR head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`.
+- Controlled release [#51527340610](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51527340610) completed SUCCESS at 06:33:28Z.
+- Worker `rusty-moltbook-live` v375/version `237068a7-df17-4e30-b596-47c31f27fbac`, deployment `75999757-2a4e-4d8e-972f-468bd72d017f`, 100% traffic. Deployed `index.js` SHA-256 `4bd5580b1d8d50dc643160078fd1d0abb566cb85bb94ace9ce50fc1d1adb81a1`.
+- Cron unchanged: `15,45 * * * *`. Existing Workflow resource `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` retained and bound. D1/AI bindings intact; Workflow required=true; public actions enabled; live-test false; usage model standard. Cloudflare readback at 06:33:26Z confirms exact version at 100%. Workflow instances: queued/running/paused/unknown all 0; errored 3 (historical), complete 37.
+- Exact-head Source CI, fast feedback, first-pass writing, offline verification and offline CPU profile all passed; merge-SHA Source CI, first-pass and release CPU profile passed. Reproducible build, exact artifact/proof, production/staging/isolated dry-runs, Cloudflare Free/D1 reserves, Cron CPU baseline, no D1 migration/write, safe-gap/idle checks, staging, Workflow resource, bundle hash, bindings, 100% traffic and unchanged Cron all passed.
+- Consolidated fix: filter 72-hour-expired discussion candidates in D1 before selection; terminally complete an already-resumed expired unit. Revisit exact visible-unverified quarantined post receipts on a six-hour cadence without starving independent comments/replies; exact action/job/intent/idempotency identity required; full 50-item scan fails closed; no uncertain action resubmission.
+- PR #1297 closed unmerged as superseded; PR #1296 is the only authoritative merged fix. No open runtime PRs at the 06:33 query.
+- No production D1 write/migration, secret/model/quota/Cron change, paid service, synthetic heartbeat, challenge replay or public test action. Gemma 4 26B, 55 shared daily cap, 15 notification subcap, 3 actions/heartbeat, 21-second spacing and green Verified requirement unchanged.
+- **Operational validation remains PENDING.** User screenshot at 06:12 showed latest visible comment aged 17h. The release made no public write; do not claim recovery until natural heartbeat and rendered public readback.
+- Next: 06:45 Profile B / 07:00 review; then 07:15 Profile A / 07:30 review. Inspect serving version, completion/errors/holds, stale-candidate selection, independent due replies/comments, CPU and public rendered comment evidence. No manual heartbeat/replay/restart/pause.
+- Current handover: [CURRENT-HANDOVER-2026-12-24-0634.md](CURRENT-HANDOVER-2026-12-24-0634.md).
+
+**prepared_at:** `2026-12-24T06:34:05Z`.
+
+---
+
 # Rusty Engineering Record
 
 ## 24 December 2026, 01:23 UTC — v374 live; operational acceptance pending
