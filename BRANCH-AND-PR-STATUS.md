@@ -1,3 +1,15 @@
+# Branch and PR status — archive-only scope; 741 refs reconciled (2026-12-24T04:06:19.969Z)
+
+- Owner direction: recycling-bin cleanup means reversible archive refs only. Deletion is not a goal; do not delete, move or rewrite original source branches.
+- Live Git inventory: 741 `archive/recycle-bin/` refs. RECYCLE-BIN.md indexes 741 unique archive-ref names; all refs in this readback are represented.
+- This pass indexed 34 previously unlisted refs. 30 are pre-existing snapshots of `fix/*` branches; this pass only indexed them and did not create, move or modify any fix branch.
+- Candidate inventory: 97 `candidate/*` branches, 91 distinct heads; all 97 canonical named archive refs match exact current source SHAs.
+- Completed documentation reconciliation branches have exact-SHA snapshots; the current documentation working branch remains intact.
+- The wider `fix/`, `feat/`, `release/`, `automation/`, `observer/` and backup families remain protected from bulk cleanup. Existing archive copies do not classify a branch as obsolete or authorise deletion.
+- No source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — latest-main archive reconciliation (2026-12-24T04:04:07.904Z)
 
 - Base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
