@@ -1483,3 +1483,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Original source refs remain untouched. PR association, tag/workflow and protection checks remain unconfirmed for the two docs branches; no deletion action is available.
 - Canonical archive accounting: 88 refs total; 86 independently verified; two orphaned documentation snapshots.
 - No runtime, Worker, production, Cloudflare, D1, secret, Cron, model, quota or Moltbook changes.
+
+
+## 2026-12-24 — archive register reconciliation checkpoint
+
+- Current main base for this documentation update: `63e32525d44d7af5de2a541040c1ec050e7f183d`.
+- Archive branch query returned 88 actual refs. Three refs missing from the canonical table were verified against their source branches and indexed: v354 step-count docs (`b955d4a91c907c7eee68078f6a47ff484f39bf7f`), README/branch-status docs (`1b045c9dd43fb5360f6b633539baed39b822f348`), and the recycle-bin v354/README snapshot (`3bbb09fbfa543fdbe0b8468dc9251576889007fe`). All three archive/source comparisons are identical.
+- Canonical table now lists all 88 archive refs. Independently verified count: 75; two orphaned documentation snapshots; eleven archive refs still need reconciliation. Original refs remain intact.
+- Continue with the eleven outstanding archive checks; do not delete original refs. Tag enumeration and branch-protection status remain unavailable. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook action.
