@@ -437,7 +437,9 @@ jobs:
                   "seconds_until_next < 90",
                   "workflows/rusty-research-workflow",
                   "seconds_since_previous",
-                  "seconds_until_next"
+                  "seconds_until_next",
+                  "max_active_wait_seconds=120",
+                  "sleep 10"
               ]:
                   if required_text not in gap_script:
                       raise SystemExit(f"{gap_step} is missing required heartbeat-idle safety check: {required_text}")
