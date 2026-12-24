@@ -1,3 +1,15 @@
+## 2026-12-24T01:50:29Z — twenty-two exact-SHA archive refs; clean-base continuation
+
+Two more exact commit snapshots are now preserved:
+- Superseded Gemma/inbox shared-head group: original refs `fix/rusty-gemma-inbox-research-quality-20261215` and `fix/rusty-release-candidate-20261215`; exact SHA `634c88845a05482d4907653843f2208b780a8f7d`; archive `archive/recycle-bin/2026-12/shared-head-634c88845a05482d4907653843f2208b780a8f7d`. PR #450 explicitly names merged #456/#458 as replacements; both successor commits are contained in the current production release. Archive comparison identical.
+- Stale documentation follow-up branch `docs/recycle-bin-alias-count-20261224`, exact head `87ad90514032dd3c214e500014d81059d81272d8`; archive `archive/recycle-bin/2026-12/docs-recycle-bin-alias-count-followup-20261224`. PR #1161 was closed unmerged after its base diverged; this exact branch head is preserved, and the work is being rebuilt on current main. Archive comparison identical.
+
+Current full scan: **1,271 refs**, **22 duplicate-head groups among non-archive refs**, of which **11 have exact archive refs and 11 remain unarchived**. Across all refs including archive aliases, 31 commit-SHA groups have multiple refs. There are **22 archive refs**: 11 shared-head group archives and 11 individual historical refs. Both source refs in the Gemma group remain present. The stale documentation branch remains present as well.
+
+Tag/workflow-reference and branch-protection checks were not available through the connected actions for the two newly preserved entries; this is reversible preservation only. No original ref was deleted or rewritten. No production/runtime, Cloudflare, D1, secret, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — twenty verified archive refs and complete scan
 
 The canonical recycle-bin register now records twenty exact-SHA archive refs. Every archive ref was independently compared against its source SHA and returned identical.
