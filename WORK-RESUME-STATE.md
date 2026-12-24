@@ -1,3 +1,20 @@
+## 24 December 2026 — corrected recycle-bin register and additional archive batch
+
+The canonical recycle-bin register has been corrected on `docs/recycle-bin-register-final-20261224`. It now has a proper table header and ten verified archive refs. All ten exact-SHA comparisons returned identical.
+
+Five additional shared-head groups were archived:
+- Post variety candidates `dd965d93fe691958f02a19f4757dae0fe8503f3f` — superseded by merged PR #350.
+- Post-variety/humour-routing candidates `5df89834bb38e761b0d70b0b20a38f979bbe870f` — superseded by the final merged PR #350 path.
+- Specialist AI mix `72f6f0ef2f862799682fb8979398bbf3a5edf27e` — PRs #521/#530 closed unmerged; archived as historical only because the proposed primary GPT-OSS/GLM routing conflicts with the Gemma 4 26B default decision.
+- First-pass writing quality `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d` — merged PR #600 head; PR #599 superseded.
+- QA-feedback/RSS `fed0537e44bb9d90d291dd8506f7b973d600210b` — merged PR #938 head; PR #937 superseded.
+
+Original refs are retained because the connected GitHub actions do not expose a supported delete-ref action. Do not move refs to simulate deletion. Unmerged candidate/diagnostic groups remain protected pending further review. No production runtime or public activity was changed.
+
+PR #1153 was closed unmerged after main advanced and made it dirty. A clean documentation-only correction branch based on the latest main is now being prepared.
+
+---
+
 # Current resume checkpoint — 2026-12-24T01:38:21Z
 
 When the user says “continue”, resume from this exact latest timestamp because the prior response/work may have been cut off. Do not restart or repeat completed steps.
