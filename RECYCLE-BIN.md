@@ -147,8 +147,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; eighty-eight archive refs have been created.
-- **Verify archive refs:** available; eighty-seven archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; ninety-three archive refs have been created.
+- **Verify archive refs:** available; ninety-one archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -256,3 +256,21 @@ No candidate source refs were deleted, moved or rewritten. Tag enumeration and b
 - Added `docs/recycle-bin-87-ref-index-stale-base-20261224` at exact recorded PR-head SHA `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`, preserved as `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`.
 - PR #1201 was closed unmerged as redundant after the clean-base and control-history updates. GitHub reports the source branch is no longer present. Comparing the archive ref directly with the recorded exact PR-head SHA returns identical (0 ahead / 0 behind).
 - The register now lists all 89 archive refs: 87 independently verified against source/recorded PR-head SHAs and two orphaned documentation snapshots. No original source ref was deleted, moved or rewritten; no runtime or production changes.
+
+
+### Older candidate triage — preserve unique work (24 December 2026)
+
+The following eight older candidate branches were compared with `rusty-production-release-20261211`. Each has candidate-only commits and changed source, test or workflow paths, so none is classified as an obsolete duplicate. They remain preserved for individual PR, tag, workflow-reference, protection and recovery-value review.
+
+| Candidate branch | Exact head SHA | Candidate-only commits | Candidate-only paths / evidence | Decision |
+|---|---|---:|---|---|
+| `candidate/bounded-public-readback-recovery-20261212` | `66c64c367390bc8636dc387f5ad2439e5f7a1010` | 3 | Heartbeat engine, public actions, D1 heartbeat repository, Moltbook heartbeat platform and associated tests | Retain — unique public readback/recovery work. |
+| `candidate/cache-idea-bank-normalisation-20261221` | `01ff798dc274cf73af5511929260c643a9ed2218` | 4 | Candidate CPU-profile workflow, idea-bank benchmark script and tests; the `src/content/idea-bank.js` blob matches the production-release baseline | Retain — unique benchmark/workflow/test evidence; do not archive as a duplicate. |
+| `candidate/classify-stored-pending-verification-20261212` | `27e7f638c49c30c9c84b55bc8d5fcfb710fb30bd` | 2 | Community-action executor and its unit tests; includes visible-but-unverified pending-state regression coverage | Retain — unique verification-state regression work. |
+| `candidate/clear-stale-allowance-on-manual-resume-20261212` | `078115474c3d450fd44b337e2b38bc4c8ddeef65` | 4 | Operation-mode state and unit tests | Retain — unique manual-resume allowance handling. |
+| `candidate/operations-runbook-visibility-20261212` | `6061133e8e9b1be0dacd4efd5048b15b09733d08` | 3 | Isolated-runtime deployment workflow, isolated test entry and tests | Retain — unique isolated-runtime validation work. |
+| `candidate/operations-runbook-and-isolated-proof-20261212` | `0f7fbac97df17f5f652c2182d81733dea6c9051a` | 3 | Isolated test entry | Retain — unique isolated-runtime proof changes. |
+| `candidate/isolated-runtime-config-test-20261212` | `3fb4cd44b22bfc13d3f2023ba4e94324b325d3db` | 2 | Rusty source CI workflow and deployment-config tests | Retain — unique release/config regression coverage. |
+| `candidate/isolated-runtime-gate-20261212` | `0b50df6b678aa366626fa53c00ce91af15244d82` | 199 | Isolated/live deployment workflows and recovered-artifact verification workflow | Retain — substantial unique release-gate history. |
+
+No exact PR associations were found for these eight branch names in the GitHub PR search. Tag enumeration and branch-protection inspection remain unavailable through the connected actions. No candidate ref was deleted, moved or rewritten.

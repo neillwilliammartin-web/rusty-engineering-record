@@ -1530,3 +1530,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Fresh archive-ref search returned 89 actual refs. The previously unindexed PR #1201 stale documentation head is preserved at `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`, exact SHA `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`.
 - Direct compare of the archive ref with the recorded PR-head SHA returned identical (0 ahead / 0 behind). PR #1201 is closed unmerged as redundant and the source branch no longer appears in branch search.
 - Canonical register now lists all 89 refs: 87 independently verified and two orphaned documentation snapshots. Do not delete original refs; connected GitHub actions still do not expose an auditable delete-ref operation. Continue with individually reviewed older unique candidate branches. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+
+
+## 2026-12-24 — older unique candidate preservation checkpoint
+
+- Main base used: `28c8e2e19920005b1fe15887ac1af001a11de6a8`.
+- Eight older candidate branches were compared with `rusty-production-release-20261211`; each contains 2–199 candidate-only commits and unique source/test/workflow changes. All eight are retained, not archived or deleted.
+- Exact head SHAs and changed-path evidence are recorded in the retained-candidate section of `RECYCLE-BIN.md`. Exact PR searches returned no associations for these eight names. Tag enumeration and branch-protection inspection remain unavailable.
+- The canonical archive inventory remains 93 refs: 91 independently verified and two orphaned documentation snapshots. PR #1204 is merged; redundant PR #1206 is closed unmerged and its source branch remains intact. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
