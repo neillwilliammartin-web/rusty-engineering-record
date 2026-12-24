@@ -1609,27 +1609,137 @@ async function runWorkflowHeartbeatReportStep({
   return Object.freeze({ ...persisted, envelope: next, stepName });
 }
 
-export async function runResearchWorkflowInstance(input = {}) {
-  const result = await runResearchWorkflowWork(input);
-  const finalization = await runWorkflowHeartbeatReportStep({
-    step: input.step,
-    envelope: result.envelope,
-    env: input.env,
-    runtimeFactory: input.runtimeFactory ?? createRustyWorkerRuntime,
-    result,
-    pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
-    heartbeatState: result.heartbeatState ?? null,
-    researchPhaseCheckpointed: result.researchPhaseCheckpointed === true
-  });
-  if (finalization.heartbeatCompletionStatus === 'failed') {
-    throw new Error('heartbeat-completion-not-confirmed');
+async function persistWorkflowFailureReport({ step, env, runtimeFactory, payload, error } = {}) {
+  if (!step || typeof step.do !== 'function' || typeof runtimeFactory !== 'function' || !payload) {
+    return false;
   }
-  return Object.freeze({
-    ...result,
-    heartbeatReportStatus: finalization.reportStatus,
-    heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
-    heartbeatReport: finalization.heartbeatReport,
-    envelope: finalization.envelope,
-    executedSteps: result.executedSteps + 1
-  });
+
+  const stepName = 'rusty-research:' + encodeURIComponent(payload.heartbeatId) + ':failure-report';
+  try {
+    const result = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
+      const runtime = runtimeFactory(env, {
+        workProfile: payload.workProfile,
+        budgetScopeId: payload.scopeId
+      });
+      const repository = runtime?.repository;
+      if (!repository || typeof repository.getHeartbeatState !== 'function') {
+        return { saved: false, reason: 'heartbeat-state-unavailable' };
+      }
+
+      const heartbeatState = await repository.getHeartbeatState();
+      // Never write a failure report against a lease now owned by another run.
+      // This path deliberately does not call completeHeartbeatAfterResearch:
+      // the existing lease and recovery alarm remain responsible for recovery.
+      if (heartbeatState?.activeRun?.runId !== payload.heartbeatId) {
+        return { saved: false, reason: 'heartbeat-lease-not-owned' };
+      }
+
+      const reportAt = runtime.ports?.clock?.now?.();
+      if (!reportAt) return { saved: false, reason: 'failure-report-clock-unavailable' };
+
+      const sourceErrorCode = safeErrorSourceCodeFromError(error);
+      const sourceErrorFrame = safeErrorSourceFrameFromError(error);
+      const errorName = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,63}$/u.test(error.name)
+        ? error.name : 'Error';
+      const recoveryAlarmState = Object.hasOwn(heartbeatState, 'recoveryAlarm')
+        ? heartbeatState.recoveryAlarm ? 'present' : 'absent'
+        : 'not-exposed';
+      const event = {
+        id: payload.heartbeatId + ':workflow-failed',
+        heartbeatId: payload.heartbeatId,
+        // Keep the event's logical timestamp stable for durable-step replay;
+        // reportAt separately records when the failure report was actually saved.
+        at: payload.scheduledAt,
+        type: 'worker-step-failed',
+        description: 'The durable Workflow stopped before its normal heartbeat report could be saved.',
+        details: {
+          workerRunId: payload.heartbeatId,
+          wakeSlot: payload.scheduledAt,
+          workflow: true,
+          workProfile: payload.workProfile,
+          error: true,
+          errorName,
+          ...(sourceErrorCode ? { errorCode: sourceErrorCode, sourceErrorCode } : {}),
+          ...(sourceErrorFrame ? { errorFrame: sourceErrorFrame } : {}),
+          failureStage: 'workflow-execution',
+          leasePreserved: true,
+          leaseExpiresAt: heartbeatState.activeRun.leaseExpiresAt ?? null,
+          recoveryAlarmState
+        }
+      };
+      const saved = await saveHeartbeatProgress(repository, {
+        heartbeatId: payload.heartbeatId,
+        startedAt: payload.scheduledAt,
+        at: reportAt,
+        reportAt,
+        status: 'failed',
+        scheduledSlot: payload.scheduledAt,
+        event,
+        problems: [
+          'The Workflow stopped before its normal report. The active heartbeat lease and existing recovery alarm were left unchanged.'
+        ],
+        evidence: {
+          workflow: true,
+          workProfile: payload.workProfile,
+          lastWorkerResult: 'failed',
+          workflowFailure: true,
+          heartbeatCompletionStatus: 'not-attempted',
+          leasePreserved: true,
+          leaseExpiresAt: heartbeatState.activeRun.leaseExpiresAt ?? null,
+          recoveryAlarmState
+        }
+      });
+      return {
+        saved: true,
+        reportStatus: saved.report.status,
+        leasePreserved: true,
+        recoveryAlarmState
+      };
+    });
+    return result?.saved === true;
+  } catch {
+    // Failure reporting must never mask the original Workflow exception.
+    return false;
+  }
+}
+
+export async function runResearchWorkflowInstance(input = {}) {
+  const runtimeFactory = input.runtimeFactory ?? createRustyWorkerRuntime;
+  let payload = null;
+  try {
+    payload = validateWorkflowPayload(input.event);
+    const result = await runResearchWorkflowWork({ ...input, runtimeFactory });
+    const finalization = await runWorkflowHeartbeatReportStep({
+      step: input.step,
+      envelope: result.envelope,
+      env: input.env,
+      runtimeFactory,
+      result,
+      pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+      heartbeatState: result.heartbeatState ?? null,
+      researchPhaseCheckpointed: result.researchPhaseCheckpointed === true
+    });
+    if (finalization.heartbeatCompletionStatus === 'failed') {
+      throw new Error('heartbeat-completion-not-confirmed');
+    }
+    return Object.freeze({
+      ...result,
+      heartbeatReportStatus: finalization.reportStatus,
+      heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
+      heartbeatReport: finalization.heartbeatReport,
+      envelope: finalization.envelope,
+      executedSteps: result.executedSteps + 1
+    });
+  } catch (error) {
+    if (payload) {
+      await persistWorkflowFailureReport({
+        step: input.step,
+        env: input.env,
+        runtimeFactory,
+        payload,
+        error
+      });
+    }
+    throw error;
+  }
 }
