@@ -1,7 +1,7 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
 import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.js';
 import { conversationDraftDecision, conversationFollowUpLimitReached, MAX_CONVERSATION_FOLLOW_UPS } from './conversation-policy.js';
-import { INITIAL_DISCUSSION_PROMPT_VERSION, isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
+import { INITIAL_DISCUSSION_PROMPT_VERSION, isDiscussionCandidateExpired, isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
 import { rankAgents, rankDiscussions, normaliseFeedItems, createResearchTask, scoreLearningObservation } from './autonomy.js';
 import { createJob } from '../domain/jobs.js';
 import { createThreadParticipationJob, planCommunityActionJobsFromRepository, FOLLOW_MIN_SCORE } from '../application/community-action-planner.js';
@@ -662,7 +662,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       totalScoreSum: 0,
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
-    }, conversationsChecked: 0, conversationsDeferred: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+    }, conversationsChecked: 0, conversationsDeferred: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionCandidatesExpired: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
   let discussionPlanWorkProfile = workProfile;
   if (workUnit?.kind === 'discussion-discovery') {
     const heartbeatId = workUnit.recordId.startsWith('discussion-discovery:')
@@ -1481,6 +1481,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         selectedCandidateRecord = selected ?? null;
         if (!selected) {
           summary.warnings.push('research-work-unit-not-found:' + workUnit.recordId);
+          discussions = [];
+        } else if (isDiscussionCandidateExpired(selected, Date.parse(observedAt), settings.discussionMaxAgeHours ?? 72)) {
+          await repository.saveResearchRecord({
+            ...selected,
+            status: 'expired',
+            terminalSkip: true,
+            lastDraftReason: 'discussion-expired',
+            expiredAt: observedAt,
+            nextAttemptAt: null,
+            skipUntil: null
+          });
+          summary.discussionCandidatesExpired += 1;
+          summary.warnings.push('discussion-candidate-expired:' + workUnit.recordId);
           discussions = [];
         } else if (isDiscussionCandidateTemporarilySkipped(selected, Date.parse(observedAt))) {
           summary.warnings.push('research-work-unit-not-ready:' + workUnit.recordId);
@@ -2517,7 +2530,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       completed: workUnit.kind === 'conversation'
         ? summary.conversationsChecked > 0 || summary.conversationsDeferred > 0 || summary.conversationsClosedAtLimit > 0
         : workUnit.kind === 'discussion-candidate'
-          ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0
+          ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0 || summary.discussionCandidatesExpired > 0
           : workUnit.kind === 'rss-feed'
             ? summary.feedScans.some(scan => scan.feedId === workUnit.recordId.slice(workProfile.length + 1) &&
                 scan.status !== 'deferred')
