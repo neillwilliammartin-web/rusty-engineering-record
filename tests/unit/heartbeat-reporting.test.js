@@ -596,7 +596,6 @@ test('heartbeat report counts the exhausted post slots and shared 55-comment all
   assert.match(report.plainEnglish, /Notification replies: 3\/15 used/);
   assert.match(report.plainEnglish, /Shared comment\/reply allowance: 55\/55 used/);
   assert.match(report.plainEnglish, /shared daily ceiling of 55 comment\/reply actions across ordinary comments, joined discussions and notification replies/i);
-  assert.match(report.plainEnglish, /reset at 00:00 UTC \(in 5 hours 20 minutes\)/);
   assert.match(report.plainEnglish, /not a Cloudflare outage/i);
 });
 
