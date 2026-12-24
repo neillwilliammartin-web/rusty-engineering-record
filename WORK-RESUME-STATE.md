@@ -1501,3 +1501,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Archive branch query returned 88 actual refs. Three refs missing from the canonical table were verified against their source branches and indexed: v354 step-count docs (`b955d4a91c907c7eee68078f6a47ff484f39bf7f`), README/branch-status docs (`1b045c9dd43fb5360f6b633539baed39b822f348`), and the recycle-bin v354/README snapshot (`3bbb09fbfa543fdbe0b8468dc9251576889007fe`). All three archive/source comparisons are identical.
 - Canonical table now lists all 88 archive refs. Independently verified count: 75; two orphaned documentation snapshots; eleven archive refs still need reconciliation. Original refs remain intact.
 - Continue with the eleven outstanding archive checks; do not delete original refs. Tag enumeration and branch-protection status remain unavailable. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook action.
+
+
+## 2026-12-24 — 89th archive-ref reconciliation checkpoint
+
+- Main base used: `4e9c38cf8e9b7126bf09b326c2474ffa91e3c33a`.
+- Fresh archive-ref search returned 89 actual refs. The previously unindexed PR #1201 stale documentation head is preserved at `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`, exact SHA `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`.
+- Direct compare of the archive ref with the recorded PR-head SHA returned identical (0 ahead / 0 behind). PR #1201 is closed unmerged as redundant and the source branch no longer appears in branch search.
+- Canonical register now lists all 89 refs: 87 independently verified and two orphaned documentation snapshots. Do not delete original refs; connected GitHub actions still do not expose an auditable delete-ref operation. Continue with individually reviewed older unique candidate branches. No production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
