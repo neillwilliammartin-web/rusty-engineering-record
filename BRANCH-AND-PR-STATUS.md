@@ -1,14 +1,15 @@
-# Final lifecycle review — 229 archive refs reconciled (2026-12-24T03:25:00Z)
+# Final lifecycle review — 230 archive refs reconciled (2026-12-24T03:27:00Z)
 
 - Held-post-intent pair: two source refs share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expire 12 January 2027; keep refs and artifacts through expiry.
-- Live Git refs readback returned 229 `archive/recycle-bin/` refs; RECYCLE-BIN.md now indexes all 229 exact ref names and SHAs.
-- The two latest additions preserve the exact merged PR #1251 head and closed-unmerged PR #1254 head. Three older documentation snapshots have no current source branch and remain recoverable.
+- Fresh live Git refs readback returned 230 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 230 exact ref names and SHAs.
+- Latest additions preserve exact merged PR #1251 head `697805153a081433aaa55fe9e1df99f497267883` and two exact-SHA aliases for closed-unmerged PR #1254 head `cb46723fd9b130a6c5bcb4f2379c2e73f0a99c10`. Three older documentation snapshots have no current source branch and remain recoverable.
 - Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots. All 91 distinct candidate-head SHAs remain recoverable.
 - Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
 - No connected GitHub delete-ref action is available. No original source ref has been deleted, moved or rewritten; no ref-update workaround will be used.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 
 # Final lifecycle review — 225 archive refs reconciled (2026-12-24T03:04:00Z)
