@@ -1,3 +1,14 @@
+## 2026-12-24T03:12:20.603Z — 241 archive refs reconciled; candidate refs preserved
+
+- Live Git refs readback: 241 archive refs; RECYCLE-BIN.md indexes all 241 exact ref names and SHAs. 239 refs match exact current source or recorded PR-head/merge SHAs; two older documentation snapshots have no current source branch.
+- Added eight archive rows for the exact heads of PRs #1259–#1263. PR #1259, #1261, #1262 and #1263 are closed unmerged; PR #1260 is merged. The two refs for each of #1261–#1263 are duplicate aliases to the same exact head SHA, not additional commit history.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only commit-graph retirement shortlist. All 91 distinct candidate-head SHAs have exact archive coverage.
+- Held-post-intent pair remains protected: exact shared head `b05a3148315036f19cab61f6e815eabfd2c250dc`, merged PR #242, two non-expired source-CI artifacts expiring 12 January 2027. Preserve refs and artifacts through expiry.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action exists. Do not delete, move or rewrite source refs or emulate deletion via ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+
+---
+
 ## 2026-12-24T03:28:00Z — 233 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 233 refs, all indexed; 231 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
