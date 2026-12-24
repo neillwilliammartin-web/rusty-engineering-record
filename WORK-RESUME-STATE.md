@@ -1,3 +1,17 @@
+## 2026-12-24T03:59:48.476Z — 683 archive refs indexed; archive-only cleanup
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-640-archive-refs-20261224`; base main SHA: `beda719475dbd74c83d8170e19d67b62c0229543`.
+- Live archive inventory: 683 refs; register indexes all 683. 666 match exact current source or recorded PR-head/merge-commit SHAs; 17 historical documentation snapshots have no current source-head match but remain recoverable.
+- Candidate group: 97 branches / 91 distinct heads; all exact-SHA aliases verified. Documentation snapshots and PR heads are individually indexed. PR #1288 is merged; its exact head is archived. PR #1285 is closed unmerged; its exact head is archived.
+- The docs/index-625 branch is an active documentation working branch; its PR #1288 merge-commit snapshot is not misrepresented as its current source head. No original refs deleted, moved or rewritten.
+- Owner's scope is archive-only. Non-documentation engineering families (`fix/`, `feat/`, `release/`, `automation/`, `observer/`, backups and runtime/operational branches) remain untouched pending separate classification.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+
+### Next action
+Verify the updated archive index against live refs, then merge the documentation-only PR and separately classify the remaining engineering branches.
+
+---
+
 ## 2026-12-24T03:55:40.931Z — 604 archive refs indexed; 15 final reconciliation entries added
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/index-441-archive-refs-20261224`; base main SHA: `3b93ef6e1c1b12ee29578d9e4836add87db7a347`.
