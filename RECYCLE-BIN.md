@@ -2684,3 +2684,12 @@ The following closed PR source heads and three subsequently advanced source-bran
 - All original source refs remain present; no deletion, rewrite or force-update was performed. The earlier PR #1315 candidate has two separately preserved snapshots (`140e373…` and `cf6de814…`).
 - Incremental inventory: **1,763** archive refs; **1,512** non-recycle source refs remain. Incremental only; no fresh all-pages recount.
 - No production Worker, Workflow, D1, Cron, secret, model, quota or live Moltbook activity was changed by this archive pass.
+
+## Duplicate heartbeat-reporting test branch archive — 2026-12-24T23:58Z
+
+| Archived UTC | Source branch | Exact source SHA | Archive ref | Related PR / status | Verification |
+|---|---|---|---|---|---|
+| 2026-12-24 | `fix/heartbeat-workflow-evidence-reporting-20261224` | `32ec9b4656cd8c178a98c64b0bcda214277ce58c` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-workflow-evidence-reporting-20261224` | #1331 closed unmerged; superseded by #1327 | Exact archive ref independently read back at same SHA (1/1); duplicate test-only branch preserved for audit. Original source ref retained. |
+
+- PR #1331 was closed unmerged because the merged and deployed PR #1327 already contains the Workflow reporting and failure-evidence implementation and its regression tests.
+- The duplicate branch is retained as an exact-SHA recovery point; the original source branch remains present. No deletion or rewrite.
