@@ -1291,3 +1291,13 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Current production remains Worker v354 at 100%, exact SHA `8a843fed5f341a8e15a676c527802da776b2ef82`. Deployment is confirmed; operational acceptance remains PENDING for the natural 21:15 UTC Profile A heartbeat, review at 21:30 UTC.
 - This correction supersedes the immediately preceding 21:06:33 entry that described PR #1102 as open; retain it as historical evidence.
 - Record written at `2026-12-23T21:09:33Z`.
+
+
+## 2026-12-24 — recycle-bin continuation checkpoint
+
+- Fresh scan: 1,271 branch refs and 21 duplicate-head groups.
+- Eleven shared-head archive refs verified identical (0 ahead / 0 behind); ten were created in this continuation and the Gemma/inbox archive ref already existed but was missing from the canonical register.
+- Register and status updates are being submitted from current main via a new documentation PR; stale PRs #1161 and #1166 remain closed unmerged.
+- All original branch aliases remain. No supported delete-ref action is exposed, so no deletion or ref rewrite occurred.
+- Candidate/diagnostic archives are historical preservation only; no production deployment or runtime acceptance is inferred.
+- No production/runtime/Cloudflare/D1/secret/Cron/model/quota/public Moltbook changes.
