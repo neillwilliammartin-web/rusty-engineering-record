@@ -1967,3 +1967,101 @@ test('an incomplete protected Profile B research unit is carried forward without
   ), false);
   assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
 });
+
+
+test('a failed Workflow saves a failure report while preserving its active lease and recovery alarm', async () => {
+  const runId = 'rusty-online-20261224234500000';
+  const slot = '2026-12-24T23:45:00.000Z';
+  const reportAt = '2026-12-24T23:45:07.000Z';
+  const heartbeatState = {
+    activeRun: {
+      runId,
+      startedAt: slot,
+      leaseExpiresAt: '2026-12-25T00:15:00.000Z'
+    },
+    recoveryAlarm: {
+      scheduledAt: '2026-12-25T00:15:00.000Z',
+      alarmId: 'existing-recovery-alarm'
+    },
+    nextHeartbeatAt: '2026-12-25T00:15:00.000Z'
+  };
+  const reportRepository = createHeartbeatReportRepository();
+  reportRepository.getHeartbeatState = async () => structuredClone(heartbeatState);
+  const runtimeFactory = () => ({
+    repository: reportRepository,
+    ports: { clock: { now: () => reportAt } }
+  });
+  const calls = [];
+  const step = {
+    async do(name, options, callback) {
+      calls.push(name);
+      if (name.includes(':initialize')) throw new Error('reservation is not pending');
+      return callback();
+    }
+  };
+
+  await assert.rejects(
+    runResearchWorkflowInstance({
+      event: { payload: { heartbeatId: runId, scheduledAt: slot, workProfile: 'b' } },
+      step,
+      env: {},
+      runtimeFactory
+    }),
+    /reservation is not pending/
+  );
+
+  assert.equal(calls.some(name => name.endsWith(':failure-report')), true);
+  assert.equal(reportRepository.events.length, 1);
+  assert.equal(reportRepository.events[0].type, 'worker-step-failed');
+  assert.equal(reportRepository.events[0].at, slot, 'the durable event uses the stable logical slot');
+  assert.equal(reportRepository.events[0].details.workflow, true);
+  assert.equal(reportRepository.events[0].details.error, true);
+  assert.equal(reportRepository.events[0].details.errorName, 'Error');
+  assert.equal(reportRepository.events[0].details.errorMessage, undefined,
+    'raw exception messages are not copied into the report event');
+  assert.equal(reportRepository.events[0].details.leasePreserved, true);
+  assert.equal(reportRepository.events[0].details.recoveryAlarmState, 'present');
+  assert.equal(reportRepository.reports.length, 1);
+  assert.equal(reportRepository.reports[0].status, 'failed');
+  assert.equal(reportRepository.reports[0].finishedAt, null);
+  assert.equal(reportRepository.reports[0].stoppedAt, reportAt);
+  assert.equal(reportRepository.reports[0].counts.errors, 1);
+  assert.deepEqual(await reportRepository.getHeartbeatState(), heartbeatState,
+    'failure reporting must not release or alter the active lease or recovery alarm');
+});
+
+test('failure-report storage errors never replace the original Workflow exception', async () => {
+  const runId = 'rusty-online-20261225001500000';
+  const slot = '2026-12-25T00:15:00.000Z';
+  const heartbeatState = {
+    activeRun: { runId, startedAt: slot, leaseExpiresAt: '2026-12-25T00:45:00.000Z' },
+    recoveryAlarm: { scheduledAt: '2026-12-25T00:45:00.000Z' }
+  };
+  const reportRepository = createHeartbeatReportRepository();
+  reportRepository.getHeartbeatState = async () => structuredClone(heartbeatState);
+  reportRepository.recordHeartbeatEvent = async () => {
+    throw new Error('report storage unavailable');
+  };
+  const runtimeFactory = () => ({
+    repository: reportRepository,
+    ports: { clock: { now: () => '2026-12-25T00:15:08.000Z' } }
+  });
+  const step = {
+    async do(name, options, callback) {
+      if (name.includes(':initialize')) throw new Error('original Workflow failure');
+      return callback();
+    }
+  };
+
+  await assert.rejects(
+    runResearchWorkflowInstance({
+      event: { payload: { heartbeatId: runId, scheduledAt: slot, workProfile: 'a' } },
+      step,
+      env: {},
+      runtimeFactory
+    }),
+    /original Workflow failure/
+  );
+  assert.deepEqual(await reportRepository.getHeartbeatState(), heartbeatState);
+  assert.equal(reportRepository.reports.length, 0);
+});
