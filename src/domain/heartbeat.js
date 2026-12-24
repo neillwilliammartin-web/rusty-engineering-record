@@ -22,6 +22,23 @@ export function acquireHeartbeatLease(state, runId, now, leaseMs) {
   return { acquired: true, runId: runId.trim(), leaseExpiresAt };
 }
 
+export function isHeartbeatLeaseContinuationValid(state, runId, continuation, now) {
+  if (!state?.activeRun || typeof runId !== 'string' || !runId.trim() ||
+      !continuation || typeof continuation !== 'object') return false;
+  try {
+    const nowIso = iso(now, 'now');
+    const activeRun = state.activeRun;
+    const leaseExpiresAt = iso(activeRun.leaseExpiresAt, 'lease expiry');
+    return activeRun.runId === runId &&
+      continuation.runId === runId &&
+      continuation.startedAt === activeRun.startedAt &&
+      continuation.leaseExpiresAt === activeRun.leaseExpiresAt &&
+      Date.parse(leaseExpiresAt) > Date.parse(nowIso);
+  } catch {
+    return false;
+  }
+}
+
 export function completeHeartbeat(state, runId, outcome, now) {
   if (!state?.activeRun || state.activeRun.runId !== runId) {
     throw new Error('Only the matching active run can release its lease');
