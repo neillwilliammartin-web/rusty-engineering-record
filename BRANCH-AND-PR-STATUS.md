@@ -1,12 +1,15 @@
-# Final lifecycle review — 241 archive refs reconciled (2026-12-24T03:36:00Z)
+# Final lifecycle review — 242 archive refs reconciled (2026-12-24T03:43:00Z)
 
-- Direct Git refs readback returned 241 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 241. Two hundred and thirty-nine match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
-- All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four retain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
-- PR #1259 and #1261–#1263 closed unmerged after stale-base divergence; PR #1260 merged. All five exact PR heads are archived and indexed; duplicate aliases are explicitly recorded.
-- Held-post-intent gate: two exact-head refs remain preserved with two non-expired source-CI artifacts expiring 12 January 2027. Twelve-workflow scan found no literal refs; tags/rulesets empty; branch protection remains unverified (403).
-- No connected GitHub delete-ref action is available. No original source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Held-post-intent pair: two source refs share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expire 12 January 2027; keep refs and artifacts through expiry.
+- Live Git refs readback returned 242 `archive/recycle-bin/` refs; RECYCLE-BIN.md now indexes all 242 exact ref names and SHAs.
+- Latest addition preserves the exact merged PR #1264 head separately from its main merge commit. All earlier PR #1255–#1263 heads and duplicate aliases are also indexed.
+- Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and must be preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots. All 91 distinct candidate-head SHAs remain recoverable.
+- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
+- No connected GitHub delete-ref action is available. No original source branch has been deleted, moved or rewritten; no ref-update workaround will be used.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 - Archive-prefix scan returned 234 refs; RECYCLE-BIN.md now indexes all 234. Two hundred and thirty-two match exact live-source or recorded PR-head/merge-commit SHAs; two older documentation snapshots remain orphaned but recoverable.
 - PR #1259 closed unmerged after stale-base divergence; its exact documentation head is archived. PR #1255 merged; #1256/#1257 closed unmerged and their exact heads remain archived.
