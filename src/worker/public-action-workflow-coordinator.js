@@ -159,6 +159,27 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
   const idempotencyKey = submission?.idempotencyKey;
   const remoteId = evidence?.remoteId;
   const kind = pending?.intent?.kind;
+  const authoritativeReadback =
+    evidence?.authoritative === true &&
+    evidence?.found === true &&
+    evidence?.verified === false &&
+    evidence?.commentId === remoteId &&
+    (evidence?.threadListed === true ||
+      (evidence?.profileListed === true && evidence?.parentRelationConfirmed === true));
+  // Older anonymous-thread readbacks predate authoritative/found/commentId.
+  // Accept only the exact legacy evidence shape that names the remote comment,
+  // lists it in the public thread, and records that the rendered green badge
+  // was not found. This remains non-retryable and is never treated as verified.
+  const legacyAnonymousThreadReadback =
+    evidence?.readbackSource === 'anonymous-public-thread-comments' &&
+    evidence?.threadListed === true &&
+    evidence?.verificationStatus === 'pending' &&
+    evidence?.renderedVerificationStatus === 'unknown' &&
+    evidence?.renderedBadgeEvidence?.found === false &&
+    evidence?.renderedBadgeEvidence?.verified === false &&
+    evidence?.evidence === 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed';
+  const acceptedReceipt = submissionEvidence?.accepted === true ||
+    submission?.receipt?.submissionResult?.accepted === true;
   return typeof actionId === 'string' && actionId.trim() &&
     submission?.jobId === actionId &&
     pending?.intent?.id === actionId &&
@@ -175,15 +196,11 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     outcome?.resolution?.retryable === false &&
     outcome?.resolution?.reason === 'comment-visible-verification-pending' &&
     evidence?.available === true &&
-    evidence?.authoritative === true &&
-    evidence?.found === true &&
     evidence?.visible === true &&
-    evidence?.verified === false &&
     typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
-    evidence.commentId === remoteId &&
-    (evidence.threadListed === true ||
-      (evidence.profileListed === true && evidence.parentRelationConfirmed === true)) &&
-    submissionEvidence?.accepted === true &&
+    evidence.remoteId === remoteId &&
+    (authoritativeReadback || legacyAnonymousThreadReadback) &&
+    acceptedReceipt &&
     submissionEvidence?.verificationRequired === true &&
     submissionEvidence?.verificationStatus === 'quarantined' &&
     submissionEvidence?.verificationReason === 'force-direction-ambiguous' &&
