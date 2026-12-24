@@ -1684,14 +1684,18 @@ async function runWorkflowHeartbeatFailureReportStep({
       // Only report against the lease that belongs to this exact heartbeat.
       // This path never calls completeHeartbeatAfterResearch or changes the
       // recovery alarm; the existing lease and alarm remain responsible for recovery.
-      if (heartbeatState?.activeRun?.runId !== heartbeatId) {
-        return { heartbeatId, status: 'not-saved', reason: 'heartbeat-lease-not-owned' };
+      const reportAtRaw = runtime.ports?.clock?.now?.() ?? new Date().toISOString();
+      const reportAtMs = Date.parse(reportAtRaw);
+      const leaseExpiresAtMs = Date.parse(heartbeatState?.activeRun?.leaseExpiresAt ?? '');
+      if (heartbeatState?.activeRun?.runId !== heartbeatId ||
+          !Number.isFinite(reportAtMs) || !Number.isFinite(leaseExpiresAtMs) ||
+          leaseExpiresAtMs <= reportAtMs) {
+        return { heartbeatId, status: 'not-saved', reason: 'heartbeat-lease-not-owned-or-expired' };
       }
       const recoveryAlarmState = Object.hasOwn(heartbeatState, 'recoveryAlarm')
         ? heartbeatState.recoveryAlarm ? 'present' : 'absent'
         : 'not-exposed';
-      const reportAtRaw = runtime.ports?.clock?.now?.() ?? new Date().toISOString();
-      const reportAt = new Date(Date.parse(reportAtRaw)).toISOString();
+      const reportAt = new Date(reportAtMs).toISOString();
       const failureEvent = createHeartbeatEvent({
         id: heartbeatId + ':workflow-failed',
         heartbeatId,
@@ -1731,7 +1735,7 @@ async function runWorkflowHeartbeatFailureReportStep({
       });
       const saved = await saveHeartbeatProgress(repository, {
         heartbeatId,
-        startedAt: scheduledAt,
+        startedAt: heartbeatState.activeRun.startedAt ?? scheduledAt,
         at: scheduledAt,
         reportAt,
         status: 'failed',
