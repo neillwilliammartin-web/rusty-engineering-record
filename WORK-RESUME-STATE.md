@@ -4,7 +4,7 @@ PR #1170 merged at `74f1f65d7c3b17154d0cda81213324f5f2ca732a`. The canonical rec
 
 Latest complete scan: 1,293 branch refs across 13 populated pages; 33 duplicate-head groups, all represented by archive refs. Ten working candidate/diagnostic groups remain active in their original refs with exact archive snapshots; they are not classified as obsolete or safe to remove. The Gemma/inbox group is superseded by merged PRs #456/#458.
 
-PR #1168 reconciled the earlier 33-ref ledger. PR #1170 then consolidated all 35 refs into one verified table, corrected the retained-candidate section, and recorded the two shared-head-review archives. No original ref was deleted or rewritten. The connected GitHub actions still lack delete-ref; project rules prohibit a public admin backdoor or separate workflow workaround.
+PR #1168 reconciled the earlier 33-ref ledger. PR #1170 then consolidated all 35 refs into one verified table, corrected the retained-candidate section, and recorded the two shared-head-review archives. PR #1172 merged the final audit checkpoint; PR #1171 closed unmerged with no changes merged. No production or candidate source ref was deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs. The connected GitHub actions still lack delete-ref; project rules prohibit a public admin backdoor or separate workflow workaround.
 
 Four temporary candidate-sync branches remain untouched because their divergent histories contain extensive unique source/docs. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
@@ -16,7 +16,7 @@ The canonical register now has one clean table of thirty-five archive refs. Thir
 
 The latest complete scan covered 1,291 branch refs across 13 populated pages and found 33 duplicate-head groups, all represented by archive refs. Ten working candidate/diagnostic groups remain active in their original refs with archive snapshots; these are not classified as obsolete or safe to remove. The Gemma/inbox group is superseded by merged PRs #456/#458.
 
-The 11 shared-head archive refs were first recorded in main commit `8ab2c7c353c10e8274673c8e9a408fa2ed83f329`; PR #1167 itself remained closed unmerged. The two stale documentation snapshots and the two closed shared-head-review branches are now recorded as separate archive entries. PR #1168 is merged; PR #1169 was closed stale after main advanced.
+The 11 shared-head archive refs were recorded by merged PR #1167 at `8ab2c7c353c10e8274673c8e9a408fa2ed83f329`. The two stale documentation snapshots and the two closed shared-head-review branches are now recorded as separate archive entries. PR #1168 is merged; PR #1169 was closed stale after main advanced.
 
 Four temporary candidate-sync branches remain untouched because their divergent histories contain extensive unique source/docs. The connected GitHub actions still lack delete-ref; no original branch was removed or rewritten. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 

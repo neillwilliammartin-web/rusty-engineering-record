@@ -81,7 +81,7 @@ These ten groups remain in their original working branches as potentially useful
 - **Create exact-SHA archive refs:** available; thirty-five archive refs have been created.
 - **Verify archive refs:** available; thirty-four archive refs match their original branch or recorded PR-head SHA exactly; one orphaned documentation archive has no current source ref, but its archive ref and Git commit object agree.
 - **Restore refs:** available by creating a branch at the recorded SHA.
-- **Delete original refs:** not exposed by the currently connected GitHub actions. No original branch has been deleted or rewritten.
+- **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
 
 ## Control PR history
@@ -104,11 +104,13 @@ These ten groups remain in their original working branches as potentially useful
 - [#1164](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1164) — retained-candidate register; merged.
 - [#1165](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1165) — retained-candidate post-merge checkpoint; merged.
 - [#1166](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1166) — stale shared-head ledger branch; closed unmerged; exact head archived.
-- [#1167](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1167) — shared-head archive proposal; closed unmerged. Its archive refs were recorded separately by main commit `8ab2c7c353c10e8274673c8e9a408fa2ed83f329`.
+- [#1167](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1167) — shared-head archive reconciliation; merged at `8ab2c7c353c10e8274673c8e9a408fa2ed83f329`.
 - [#1168](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1168) — reconciled the 33-ref ledger, including two stale documentation snapshots; merged.
 - [#1169](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1169) — stale 35-ref reconciliation branch; closed unmerged after main advanced; no changes merged.
 - [#1170](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1170) — cleanly reconciled all thirty-five archive refs and the ten retained working-candidate groups; merged.
-- This PR — final merge checkpoint.
+- [#1171](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1171) — superseded final reconciliation branch; closed unmerged.
+- [#1172](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1172) — final thirty-five-ref audit checkpoint; merged.
+- This PR — correct the final control PR history.
 
 ## Required audit record for every future entry
 
