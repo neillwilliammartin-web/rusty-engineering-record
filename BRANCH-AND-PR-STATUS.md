@@ -1,3 +1,12 @@
+# Branch and PR status — seven candidate aliases reconciled (2026-12-24T02:44:00Z)
+
+- Exact live SHA scan of all 97 `candidate/` refs returned 91 distinct heads and one duplicate group of seven candidate branches. All seven point to `aec42a6051f34acd5301b09cd53d8746d163d618`.
+- The shared head is already archived exactly at `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618` and is an ancestor of `rusty-production-release-20261211` (zero candidate-only commits; production ahead by 701 commits). The commit is the merged PR #926 head; direct PR search by each of the seven candidate branch names returned no PR association.
+- Classify the seven candidate refs as duplicate aliases of already-released history. They are not unique pending code, but keep the refs until tags, workflow references and branch protection can be checked and a supported deletion action is available.
+- No source ref deleted, moved or rewritten. The 124 archive refs remain indexed (122 verified matches; two orphaned documentation snapshots). No runtime or production changes.
+
+---
+
 # Branch and PR status — 124 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Current reconciled inventory: 124 archive refs are present and all 124 are indexed in RECYCLE-BIN.md; 122 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
