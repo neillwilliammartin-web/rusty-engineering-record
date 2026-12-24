@@ -1,3 +1,11 @@
+## 2026-12-24T06:36:19Z — independent v376 metadata confirmation; operational validation pending
+
+- Cloudflare version metadata independently confirms production version number 376, version ID `237068a7-df17-4e30-b596-47c31f27fbac`, deployment `75999757-2a4e-4d8e-972f-468bd72d017f`, exact release source `ba177df866644eae31b3864d3b75b0074bda4b7b`, bundle ETag `2ebcc4f6a8aeccebf15776c299f11ae71f0fa430601996164b57fd6bd7fc09d5`, and 100% traffic. This resolves the earlier tentative v375 label; v376 is the confirmed final Workflow-enabled production version.
+- Cron remains `15,45 * * * *`; Workflow `rusty-research-workflow` retained; no active/unknown Workflow instances. Operational validation remains pending the natural 06:45 Profile B / 07:00 review and 07:15 Profile A / 07:30 review. No manual heartbeat or public test action.
+- Resume from this entry; the full release and root-cause record immediately below remains authoritative.
+
+---
+
 ## 2026-12-24T06:33:28Z — v376 deployed; public-comment starvation repair released
 
 - Repository: neillwilliammartin-web/rusty-engineering-record; canonical documentation branch: main; production source branch: rusty-production-release-20261211.
