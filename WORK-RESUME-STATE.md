@@ -1,3 +1,13 @@
+## 24 December 2026 — recycle-bin register correction and branch scan
+
+The recycle-bin control PRs #1149–#1152 are all merged. The latest main commit is `c235530e34277eb543e5a7602bf0853947366ceb`. Five archive refs exist and are independently verified against their source SHAs; the corrected canonical ledger is `RECYCLE-BIN.md`.
+
+A fresh scan of the first 1,000 branch refs found 15 duplicate-head groups. Five groups are already represented in the recycle bin. The other ten groups (including pairs with closed PRs) are not being archived automatically: some are divergent from the release history or have PR context that needs careful review. No original ref has been deleted or rewritten. The connected GitHub actions still lack a supported delete-ref action.
+
+The register's table layout and capability wording were corrected on `docs/fix-recycle-bin-register-20261224`; this docs-only correction will be submitted by PR. No runtime or production resources changed.
+
+---
+
 ## 24 December 2026 — second duplicate-head archive
 
 A second duplicate-head group has been preserved:
