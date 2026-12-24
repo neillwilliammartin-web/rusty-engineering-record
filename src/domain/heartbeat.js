@@ -28,11 +28,13 @@ export function isHeartbeatLeaseContinuationValid(state, runId, continuation, no
   try {
     const nowIso = iso(now, 'now');
     const activeRun = state.activeRun;
+    const startedAt = iso(activeRun.startedAt, 'lease start');
     const leaseExpiresAt = iso(activeRun.leaseExpiresAt, 'lease expiry');
     return activeRun.runId === runId &&
       continuation.runId === runId &&
       continuation.startedAt === activeRun.startedAt &&
       continuation.leaseExpiresAt === activeRun.leaseExpiresAt &&
+      Date.parse(startedAt) <= Date.parse(nowIso) &&
       Date.parse(leaseExpiresAt) > Date.parse(nowIso);
   } catch {
     return false;
