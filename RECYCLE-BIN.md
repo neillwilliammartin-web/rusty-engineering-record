@@ -17,6 +17,8 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
 |---|---|---|---|---|---|---|
+| 2026-12-24 | `docs/archive-five-writing-candidates-20261224` (PR #1227 head) | `7851ca28d834f4e1463722948a5fcfa4bb15be4c` | `archive/recycle-bin/2026-12/pr-1227-head-docs-archive-five-writing-candidates-20261224` | [#1227](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1227), closed unmerged as stale-base duplicate | Exact archive/source branch comparison identical (0 ahead / 0 behind). This documentation-only PR head was superseded by PR #1230, which was based on current main and merged the archive-index update. Preserve the exact head for audit/recovery. | Original working ref retained; no source branch deleted |
+|---|---|---|---|---|---|---|
 | 2026-12-24 | `candidate/2026-12-17-first-pass-writing-precision` | `64b53b8310ad5294d6dbc514bb525a757b8f1c56` | `archive/recycle-bin/2026-12/candidate-2026-12-17-first-pass-writing-precision` | No exact PR association found | Exact source/archive compare identical. Two candidate-only commits relative to production; changes are confined to first-pass writing service and its tests. Preserve pending semantic review. | Original ref retained; unique work preserved |
 | 2026-12-24 | `candidate/2026-12-17-rubric-aligned-first-pass-prompts` | `48f1f5b0167d5d9c04b8edd3c0353c7f302e2652` | `archive/recycle-bin/2026-12/candidate-2026-12-17-rubric-aligned-first-pass-prompts` | No exact PR association found | Exact source/archive compare identical. Three candidate-only commits; changes touch the writing service and first-pass writing contract tests. Divergent from the first-pass-precision variant; preserve separately. | Original ref retained; unique work preserved |
 | 2026-12-24 | `candidate/2026-12-17-writing-cues-current-base` | `bd814a8e2b8d02a1ab899e20ea466241bb6e722a` | `archive/recycle-bin/2026-12/candidate-2026-12-17-writing-cues-current-base` | No exact PR association found | Exact source/archive compare identical. Eight candidate-only commits; changes touch first-pass regression workflow, writing service and related tests. Divergent from the rebased variant; preserve separately. | Original ref retained; unique work preserved |
@@ -192,8 +194,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; one hundred and thirty-seven archive refs have been created.
-- **Verify archive refs:** available; one hundred and thirty-five archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; one hundred and thirty-eight archive refs have been created.
+- **Verify archive refs:** available; one hundred and thirty-six archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
