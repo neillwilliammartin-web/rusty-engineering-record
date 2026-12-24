@@ -193,9 +193,44 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
       submissionEvidence.verificationAttemptCount === 0);
 }
 
+function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
+  const submission = pending?.submission;
+  const outcome = pending?.outcome;
+  const evidence = outcome?.publicReadbackEvidence;
+  const submissionEvidence = outcome?.submissionEvidence;
+  const actionId = submission?.actionId;
+  const idempotencyKey = submission?.idempotencyKey;
+  const remoteId = evidence?.remoteId;
+  const kind = pending?.intent?.kind;
+  return typeof actionId === 'string' && actionId.trim() &&
+    submission?.jobId === actionId &&
+    pending?.intent?.id === actionId &&
+    pending?.job?.id === actionId &&
+    typeof idempotencyKey === 'string' && idempotencyKey.trim() &&
+    pending?.intent?.idempotencyKey === idempotencyKey &&
+    pending?.job?.idempotencyKey === idempotencyKey &&
+    submission?.state === 'receipt-saved' &&
+    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind) &&
+    pending?.job?.kind === kind &&
+    outcome?.transportOutcome === 'accepted' &&
+    outcome?.publicReadback === 'unavailable' &&
+    outcome?.resolution?.state === 'uncertain' &&
+    outcome?.resolution?.retryable === false &&
+    outcome?.resolution?.reason === 'public-readback-unavailable' &&
+    evidence?.available === false &&
+    evidence?.visible === false &&
+    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    submissionEvidence?.remoteId === remoteId &&
+    submissionEvidence?.verificationRequired === true &&
+    submissionEvidence?.verificationStatus === 'verified' &&
+    submissionEvidence?.verified === true &&
+    submissionEvidence?.verificationAnswerWasSubmitted !== true;
+}
+
 function pendingSubmissionNeedsRecovery(pending, now) {
   if (!isSafelyIsolatedQuarantinedPost(pending) &&
-      !isSafelyIsolatedVisibleUnverifiedComment(pending)) return true;
+      !isSafelyIsolatedVisibleUnverifiedComment(pending) &&
+      !isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending)) return true;
   // D1 records the most recent outcome timestamp even when older readback
   // adapters did not persist readbackAt inside publicReadbackEvidence.
   const readbackAt = pending?.outcome?.publicReadbackEvidence?.readbackAt ??
@@ -584,7 +619,8 @@ export async function runPublicActionPreparationStep({
       pendingSubmissions.length < 50 &&
       pendingSubmissions.every(pending =>
         isSafelyIsolatedQuarantinedPost(pending) ||
-        isSafelyIsolatedVisibleUnverifiedComment(pending));
+        isSafelyIsolatedVisibleUnverifiedComment(pending) ||
+        isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending));
     const permittedKinds = canIsolatePendingPublicActions
       ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
       : null;
