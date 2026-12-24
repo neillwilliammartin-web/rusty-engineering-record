@@ -201,6 +201,8 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 | 2026-12-24 | `docs/index-245-pr1266-1267-heads-20261224` (closed PR #1270 head) | `81814e54bb5669802b9256937c7b58cebfd9dea7` | `archive/recycle-bin/2026-12/pr-1270-head-docs-index-245-pr1266-1267-20261224-81814e54bb` | [#1270](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1270), closed unmerged | Exact PR head archived before closing the redundant stale-base documentation-only index follow-up. | Original working ref retained; no source branch deleted |
 | 2026-12-24 | `docs/index-245-pr1266-1267-heads-20261224` (merged PR #1269 head) | `02cba840e2b763e94177d0996f0db93a5c63f3df` | `archive/recycle-bin/2026-12/pr-1269-head-docs-index-245-pr1266-1267-heads-20261224-02cba840e2` | [#1269](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1269), merged | Exact merged PR head preserved separately from its merge commit; archive ref matches the exact source branch head SHA. | Original working ref retained; no source branch deleted |
 | 2026-12-24 | `docs/index-246-pr1268-head-20261224` (closed PR #1272 head) | `c113d1a91686bf28edcdd75ad20cd1fd875ed7a8` | `archive/recycle-bin/2026-12/pr-1272-head-docs-finalize-246-ref-archive-index-20261224-c113d1a916` | [#1272](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1272), closed unmerged | Exact PR head archived before closing the stale-base documentation-only index follow-up. | Original working ref retained; no source branch deleted |
+| 2026-12-24 | `docs/final-249-index-pr1272-head-20261224` (closed PR #1274 head) | `cf2e4f239cc314aa9ba747aadfd8440fce8e80f0` | `archive/recycle-bin/2026-12/pr-1274-head-docs-final-249-index-pr1272-head-20261224-cf2e4f239c` | [#1274](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1274), closed unmerged | Exact PR head archived before closing the redundant stale-base 249-ref index follow-up. | Original working ref retained; no source branch deleted |
+| 2026-12-24 | `docs/index-249-pr1272-head-20261224` (closed PR #1276 head) | `2b086e41fb90cb06e5baa7fc46cc70b8e270ea57` | `archive/recycle-bin/2026-12/pr-1276-head-docs-index-249-pr1272-head-final-20261224-2b086e41fb` | [#1276](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1276), closed unmerged | Exact PR head archived before closing the redundant stale-base 249-ref index follow-up. | Original working ref retained; no source branch deleted |
 
 ## Working candidate groups retained (archive snapshots only)
 
@@ -319,8 +321,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; two hundred and forty-nine archive refs have been created.
-- **Verify archive refs:** available; two hundred and forty-seven archive refs have been independently confirmed against their exact current source or recorded PR-head/merge-commit SHA; two older documentation snapshots have no current source ref. Duplicate aliases are counted as refs, not unique commit histories.
+- **Create exact-SHA archive refs:** available; two hundred and fifty-one archive refs have been created
+- **Verify archive refs:** available; two hundred and forty-nine archive refs have been independently confirmed against their exact current source or recorded PR-head/merge-commit SHA; two older documentation snapshots have no current source ref. Duplicate aliases are counted as refs, not unique commit histories.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -411,6 +413,10 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1271](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1271) — reconciled 247 archive refs; merged.
 
 - [#1272](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1272) — stale-base archive-index follow-up; closed unmerged; exact head archived.
+
+- [#1274](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1274) — redundant stale-base 249-ref index follow-up; closed unmerged; exact head archived.
+
+- [#1276](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1276) — redundant stale-base 249-ref index follow-up; closed unmerged; exact head archived.
 
 ## Required audit record for every future entry
 
