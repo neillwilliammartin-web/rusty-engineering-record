@@ -1,15 +1,16 @@
 # Branch and PR status — 24 December 2026, complete branch scan
 
-- Recycle-bin control PRs #1149–#1152 and corrected-register/archive PRs #1154, #1155, #1157 and #1158 are merged.
-- PRs #1153, #1156 and #1159 were closed unmerged after being superseded by later clean documentation updates; their exact commits are preserved by archive refs where recorded.
-- The canonical register `RECYCLE-BIN.md` records twenty exact-SHA archive refs. Every archive ref was created and independently compared with its source SHA; all twenty comparisons returned identical.
-- The latest complete scan covers 1,265 branch refs across 13 populated pages and identifies 30 duplicate-head groups. Nineteen groups still have their original aliases alongside an archive ref; one archived docs commit no longer has its original source branch ref. Eleven duplicate-head groups remain unarchived because they contain unmerged candidate work, diagnostics or potentially valuable future work.
+- Recycle-bin control PRs #1149–#1152, corrected-register/archive PRs #1154–#1155, expanded archive PR #1157, alias/scan correction PR #1158 and twenty-ref audit PR #1160 are merged. PR #1161 records the twenty-first archive.
+- PRs #1153, #1156 and #1159 were closed unmerged after being superseded by later documentation updates; their exact commits are preserved by archive refs where recorded.
+- The canonical register `RECYCLE-BIN.md` records twenty-one exact-SHA archive refs. All twenty-one refs were compared with their source SHA and returned identical.
+- The latest complete scan covers 1,268 branch refs across 13 populated pages and identifies 30 duplicate-head groups. Twenty groups have verified archive refs; ten remain unarchived because they contain unmerged candidate work, diagnostics or potentially valuable future work. One additional archive ref preserves a superseded docs commit whose original source ref no longer appears in the branch listing.
 - Four `temp/rusty-candidate-sync*` branches remain untouched because their divergent histories contain extensive unique source and documentation.
-- All original refs that remain in the repository are untouched. The connected GitHub actions do not expose a supported delete-ref operation; no original ref was moved or rewritten.
+- All original refs still present in the repository are untouched. The connected GitHub actions do not expose a supported delete-ref operation; no original ref was moved or rewritten.
 - Production/release, D1 backup, automation and explicitly retained future-work refs remain outside the recycle bin.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 # Branch and PR status — 24 December 2026, expanded recycle-bin audit
 
