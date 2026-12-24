@@ -1,3 +1,15 @@
+# Branch and PR status — 24 December 2026, second duplicate-head archive
+
+- PR #1149 (canonical recycle-bin register) merged at `f69b7759228175f44a3caff2005e5579a8c8655f`.
+- PR #1150 (post-merge status checkpoint) merged at `b6ffa4c8a0c8c0c52801567d43f3c02236344d42`.
+- PR #1151 (12-branch shared-head archive record) merged at `ee267a913d1b760360d74e61e9c720919a7ceac2`.
+- A second duplicate-head archive now preserves the exact SHA `b05a3148315036f19cab61f6e815eabfd2c250dc`; see `RECYCLE-BIN.md`.
+- Four archive commit groups are now preserved (the original three plus two shared-head archives; one original group has multiple aliases). All original branch refs remain present.
+- Connected GitHub actions still do not expose a supported delete-ref operation. No original branch has been deleted or rewritten.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, duplicate-head archive
 
 - Documentation PR #1149 (canonical recycle-bin register) is merged at `f69b7759228175f44a3caff2005e5579a8c8655f`.
