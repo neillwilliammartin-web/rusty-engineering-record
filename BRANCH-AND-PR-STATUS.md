@@ -1,3 +1,13 @@
+# Branch and PR status — 24 December 2026, 1,400-ref scan (2026-12-24T02:34:33Z)
+
+- Fresh paginated scan: 1,400 branch refs across 14 pages; 103 recycle-bin archive refs are present and all 103 are indexed in RECYCLE-BIN.md. Ninety-six archive SHAs match extant original branch refs; five additional archives match exact merged/closed PR-head SHAs whose source branches are no longer present; two older documentation archives have no extant source or PR-head record but retain their exact commit objects.
+- The five PR-head-only snapshots are #843 (merged editorial-threshold fix), #881 (merged D1 reserve regression tests), #1058 (merged repair-forward release marker), #1059 (closed-unmerged superseded marker), and #1064 (merged final repair-forward marker). All five exact PR heads remain recoverable from archive refs.
+- Duplicate-head inventory: 23 groups. Twenty-one historical candidate groups have exact-SHA archive snapshots; the remaining two are documentation working-branch pairs at old/current main checkpoints. No unarchived historical candidate duplicate group remains.
+- The 103-ref reconciliation is merged. Five additional merged writing/diagnostics heads (#843, #835, #833, #817, #810) are indexed; their merge commits are ancestors of production. The #843 source branch is absent, but its PR head is preserved.
+- No original branch ref was deleted by this pass. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,400-ref scan (2026-12-24T02:31:27Z)
 
 - Fresh paginated scan: 1,400 branch refs across 14 pages; 103 recycle-bin archive refs are present and all 103 are indexed in RECYCLE-BIN.md. One hundred and one archive SHAs match current original branch refs or recorded PR heads; two orphaned documentation snapshots have no current source branch, but their archive refs retain exact commit objects.
