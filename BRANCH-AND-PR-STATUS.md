@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only scope; 793 live archive refs (2026-12-24T04:09:10.993Z)
+
+- Live archive enumeration: 793 refs. Previous working register: 781 unique archive names. This pass adds 12 additional `fix/*` refs.
+- All 12 additions match their current source branch heads at the exact same SHA.
+- Prior 34-, 22-, and 18-ref batches remain recorded; one historical documentation head is separately identified as advanced.
+- No original source refs deleted, moved or rewritten. No archive refs created by this pass.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 763 live archive refs (2026-12-24T04:07:39.248Z)
 
 - Live archive enumeration: 763 refs. Prior register snapshot: 741 unique archive-ref names. This pass adds 22 further `fix/*` archive refs.
