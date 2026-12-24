@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, 1,375-ref scan (2026-12-24T02:23:11Z)
+
+- Fresh paginated scan: 1,375 branch refs across 14 pages; 88 recycle-bin archive refs are present and all 88 are indexed in RECYCLE-BIN.md. Eighty-six archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to their exact recorded commit SHAs.
+- Three additional documentation snapshots are now indexed: two v354/v342 historical handover branches with no exact PR found, and the stale-base documentation PR #1197 head (closed unmerged). All three archive refs match their exact source SHAs.
+- Four merged production branches (#852, #851, #848, #847) remain indexed; their source heads match merged PR heads and merge commits are ancestors of current production. One earlier notification-atomic integration branch (#875) is also preserved.
+- Duplicate-head inventory: 22 groups. Twenty-one historical candidate groups have exact-SHA archive snapshots; the remaining group is main plus the current documentation working branch sharing the current main SHA.
+- Preserve branches #895 and #880 because their current heads contain unique commits not present in production. No original branch ref was deleted or rewritten.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,368-ref scan (2026-12-24T02:20:52Z)
 
 - Fresh paginated scan: 1,368 branch refs across 14 pages; 85 recycle-bin archive refs are present and all 85 are indexed in RECYCLE-BIN.md. Eighty-three archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to the exact recorded commit SHAs.
