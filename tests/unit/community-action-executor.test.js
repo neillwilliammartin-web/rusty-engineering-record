@@ -315,9 +315,9 @@ test('joined discussions can borrow unused capacity but cannot exceed 55 combine
   assert.equal(result.resourceBudgetDiagnostics.actionKind, 'thread-participation');
   assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'joinedDiscussionComments');
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 25);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 25);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 40);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
   assert.equal(calls.submits.length, 0);
 });
@@ -656,7 +656,7 @@ test('reused uncertain action stays held when public readback finds it visible b
   assert.equal(budget.buckets.ordinary_comment.used, 1,
     'reconciled public visibility settles the allowance without changing the pending verification state');
   assert.equal(budget.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 49);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
 });
 
 
@@ -782,7 +782,7 @@ test('ambiguous or non-authoritative readback leaves the reservation charged and
   assert.equal(calls.submits.length, 1);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 49);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 54);
 });
 
 test('no community action is attempted when the persistent budget store or action port is missing', async () => {
