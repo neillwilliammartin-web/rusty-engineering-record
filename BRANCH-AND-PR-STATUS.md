@@ -1,3 +1,11 @@
+# Branch and PR status — live archive index (2026-12-24T04:24:29.071Z)
+
+- Live archive refs: 1115; all 1115 unique archive refs and exact SHAs are indexed. 8 late-arriving refs added in this pass.
+- Archive-only scope: no original branch deleted, moved or rewritten; no production or live Moltbook activity changed.
+- Source and PR mappings remain provisional where slash normalisation or independent evidence is unavailable.
+
+---
+
 # Branch and PR status — complete archive-ref index (2026-12-24T04:24:01.035Z)
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`.
