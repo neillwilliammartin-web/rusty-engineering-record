@@ -1,3 +1,14 @@
+# Branch and PR status — 93 archive refs reconciled (2026-12-24T02:27:20.935Z)
+
+- Last reliable full repository branch scan: 1,368 refs across 14 pages at 2026-12-24T02:20:52Z. The later 02:32:00Z checkpoint in the existing status/resume files is future-dated relative to the trusted clock at this update and is not treated as a verified observation. The latest complete archive-prefix scan returned 93 refs; the next-page query returned no further refs. RECYCLE-BIN.md now indexes all 93.
+- Archive accounting: 91 refs independently match extant original branches or recorded PR-head SHAs; two older documentation snapshots have no current source branch but retain their exact commit objects. No archive refs remain unindexed.
+- Four refs reconciled in this update: PR #1203's exact stale documentation head (`docs/recycle-bin-89-ref-index-20261224`) and three production-ancestor candidate heads (`candidate/rusty-combined-20261221-r2`, `candidate/rusty-followup-20261221`, `candidate/rusty-consolidated-20261223`). All four archive/source comparisons are identical. PR #1203 is closed unmerged; the three candidates are 421, 384 and 380 commits behind current production respectively, with zero unique commits.
+- Candidate scan: 97 `candidate/` branch names enumerated; 88 previously unindexed candidates compared with current production. Eighty-four contain unique commits ahead of production and remain preserved for individual review. Four are production ancestors with zero unique commits; all four now have exact-SHA archive snapshots, including the previously indexed `candidate/stale-reservation-scope-20261223`.
+- PR #1198 and #1204 merged documentation-only; PRs #1197, #1201 and #1203 closed unmerged with exact heads preserved where applicable. No open PRs were present immediately before this documentation update. No original source refs were deleted, moved or rewritten.
+- Tag enumeration and branch-protection inspection remain unavailable through the connected GitHub actions; no tag-clear or protection-clear claim is made. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,378-ref scan (2026-12-24T02:32:00Z)
 
 - Fresh paginated scan: 1,378 branch refs across 14 pages; 88 recycle-bin archive refs are present and all 88 are indexed in RECYCLE-BIN.md. Eighty-six archive SHAs match current original branch/PR-head refs; two orphaned documentation snapshots have no current source branch, but their archive refs retain the exact commit objects.
