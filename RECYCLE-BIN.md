@@ -16,6 +16,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `docs/lifecycle-review-13-ancestor-candidates-20261224` | `5957a2a638006af6407dcd1544b21693519085cd` | `archive/recycle-bin/2026-12/pr-1240-head-docs-lifecycle-review-13-ancestor-candidates-20261224` | [#1240](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1240), closed unmerged | Documentation-only final lifecycle review; exact source/archive comparison identical (0 ahead / 0 behind). Preserve the closed PR head as an auditable record of the 13-branch deletion-blocker assessment. | Original ref retained; no deletion |
 |---|---|---|---|---|---|---|
 | 2026-12-24 | `candidate/rusty-final-20261221` (current head after merged PR #962) | `c01e3943f11c7bf6d24ccc8351837f1daa7dd26f` | `archive/recycle-bin/2026-12/candidate-rusty-final-20261221-current-head` | PR #962 merged; exact earlier PR head separately archived | Exact current source/archive comparison identical. Current branch has four commits beyond the merged PR #962 head; both histories are independently recoverable. | Original ref retained; unique follow-up work preserved |
 | 2026-12-24 | `docs/index-138-pr1227-snapshot-20261224` | `f30f4853613fb23f957841de59a92e1a248b574d` | `archive/recycle-bin/2026-12/pr-1233-head-docs-index-138-pr1227-snapshot-20261224` | [#1233](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1233), closed unmerged | Exact source/archive comparison identical. PR #1233's documentation-only index head was closed unmerged; preserve its exact state for audit/recovery. | Original ref retained; no deletion |
@@ -275,8 +276,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; two hundred and twenty-one archive refs have been created.
-- **Verify archive refs:** available; two hundred and nineteen archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; two hundred and twenty-two archive refs have been created.
+- **Verify archive refs:** available; two hundred and twenty archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
