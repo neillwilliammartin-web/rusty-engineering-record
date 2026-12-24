@@ -1,3 +1,13 @@
+## 2026-12-24T04:40:22.488Z — source archive coverage updated
+
+- Live archive refs: 1665; additional refs indexed this pass: 377; total distinct refs represented: 1665.
+- Non-archive source branches: 1494; exact-SHA archive coverage: 1425; no exact-SHA archive yet: 69.
+- Added archive-only snapshots for low-risk historical unprefixed `rusty-*` branches. Operationally sensitive branches were excluded for separate review.
+- Original source refs remain intact. No deletion, movement, rewrite or production/runtime action.
+- PR #1295 remains draft; final review/checks still required.
+
+---
+
 ## 2026-12-24T04:33:48.695Z — latest archive refs indexed
 
 - Live archive refs read: 1288; 5 late-arriving refs added; total distinct refs represented: 1288.
