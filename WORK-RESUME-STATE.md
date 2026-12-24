@@ -8,7 +8,7 @@
 - PR #1293 remains closed unmerged, its original branch remains, and its exact head remains archived.
 - PR #1295 changed only three documentation files, with 1,870 additions and zero deletions. Manual review and live-ref reconciliation completed. No check runs/statuses/workflow runs were present because the Rusty Source CI pull-request path filters exclude documentation-only changes; no CI pass is claimed. No independent GitHub review submission exists.
 - No original source refs were deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity.
-- `event_at`: `2026-12-24T06:06:03Z`; `recorded_at`: write request timestamp recorded in the GitHub commit metadata for this checkpoint.
+- `event_at`: `2026-12-24T06:06:03Z`; `recorded_at`: `2026-12-24T06:06:41Z` (GitHub checkpoint commit `847eae727774915b525a47cb68e50c3d13229852`).
 
 ### Next
 - Archive-index work is complete. Do not create additional archive refs unless a new eligible non-archive source head appears in a fresh live inventory.
