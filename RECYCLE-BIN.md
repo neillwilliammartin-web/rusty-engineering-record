@@ -111,10 +111,10 @@ These ten groups remain in their original working branches as potentially useful
 - [#1167](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1167) — shared-head archive reconciliation; merged at `8ab2c7c353c10e8274673c8e9a408fa2ed83f329`.
 - [#1168](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1168) — reconciled the 33-ref ledger, including two stale documentation snapshots; merged.
 - [#1169](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1169) — stale 35-ref reconciliation branch; closed unmerged after main advanced; no changes merged.
-- [#1170](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1170) — cleanly reconciled all thirty-nine archive refs and the ten retained working-candidate groups; merged.
+- [#1170](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1170) — cleanly reconciled all thirty-five archive refs and the ten retained working-candidate groups; merged.
 - [#1171](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1171) — superseded final reconciliation branch; closed unmerged.
 - [#1172](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1172) — final thirty-five-ref audit checkpoint; merged.
-- This PR — correct the final control PR history.
+- [#1175](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1175) — preserved four historical candidate-sync branches under exact-SHA archive refs; documentation-only update.
 
 ## Required audit record for every future entry
 
