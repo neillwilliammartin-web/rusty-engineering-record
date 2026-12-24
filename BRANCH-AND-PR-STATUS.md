@@ -1,3 +1,14 @@
+# Branch and PR status — 67-ref archive reconciliation (2026-12-24T02:18:00Z)
+
+- The canonical register now indexes 67 exact-SHA archive refs. Sixty-five match current original branch/PR-head refs; two older documentation snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- Six additional archive refs were reconciled on this clean-base pass: five merged docs-only branches (#1107, #1108, #1109, #1113, #1120) and the exact stale head of closed-unmerged PR #1184. All six source/archive SHA pairs were read back and match; source branches remain present and unprotected.
+- The five merged documentation branches affect operator records only. Their PRs are merged; current-main comparisons show 114–129 commits ahead and 0–1 behind, with documentation-only changed paths. The closed PR #1184 head is preserved at SHA 7e7221eee02287e32b5b333f0c92d48f9ef4a77f.
+- The prior PR #1184 became stale when main advanced; it was closed unmerged, and its exact head has been archived. This clean-base PR avoids duplicate first-five rows already merged by concurrent mainline reconciliation.
+- Default-branch code search found no exact references to the five branch names. Tag enumeration is not exposed by the connected GitHub actions, so tag-reference status remains unavailable; no original ref was removed.
+- No original branch ref deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,332-ref scan (2026-12-24T02:12:54Z)
 
 - Fresh paginated scan: 1,332 branch refs across 14 pages; 61 recycle-bin archive refs are present and all 61 are now indexed in RECYCLE-BIN.md. Fifty-nine archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to the exact recorded commit SHAs.
