@@ -1,3 +1,28 @@
+## 2026-12-24 23:58:18 UTC — final exact-head marker for consolidated heartbeat remediation
+
+Authorize a fresh guarded release of the final consolidated heartbeat remediation at exact source commit `1b021247d2a2f183e2e532e6e618c37b9a0976ec`.
+
+### Exact merged fixes on this release head
+- PR #1313 — `cd7871e9044451b248b0ddd16303c099409e60db`: settled usage reservations remain terminal/idempotent when readback recovery revisits them; baseline Workflow activity and durable work are reported from authoritative sources.
+- PR #1317 — `83e068b7ac23436407e49d3f42c85ba331f57a58`: exact 13:45 and 22:45 historical Workflow failures registered with strict instance, failed-step and attempt fingerprints; unknown/additional/mismatched errors still block.
+- PR #1324 — `2cab6a26c28b06d9656bb730f6d75fbf209478b0`: safely isolate all three accepted legacy comment readback shapes (two visible-unverified, one unavailable) only with exact durable action/job/intent/idempotency/remote-ID evidence. Old jobs remain held and non-retryable; independent eligible comments/replies may proceed; six-hour readback cooldown and rendered green Verified requirement remain unchanged.
+- PR #1327 — `b459d36fff09ece0d1b6bdc99673ca8852fcf51b`: complete measured Workflow/report aggregation, notification page/category/cursor outcomes and explicit NOT AVAILABLE semantics; best-effort redacted Workflow failure report preserves the lease and recovery alarm.
+- PR #1329 — `1b021247d2a2f183e2e532e6e618c37b9a0976ec`: failure report requires both the exact active heartbeat ID and a valid future lease expiry at report time. Expired/unknown leases receive no report; the original Workflow exception is rethrown.
+
+### Previous guarded attempt
+- Run [#51690046379](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51690046379) stopped at step 4, exact owner-merged release-marker authorisation, because the PR #1329 code commit had no matching marker PR on that exact head.
+- It stopped before candidate upload or production changes. Current live Worker remains version `e46a6419-1137-4126-807a-ac6fb5783d63` at 100% traffic, deployment `c097c4f7-2632-45e8-982c-7dae115f91bd`, source `b459d36fff09ece0d1b6bdc99673ca8852fcf51b`.
+- No rollback or manual promotion is required.
+
+### Validation already passed
+PR #1329 exact head `01984d267e00eefaf88cd4da2598a198635c3bf3` passed Rusty Source CI, first-pass writing regression, fast PR feedback and offline CPU profile. The exact release-branch merge SHA `1b021247d2a2f183e2e532e6e618c37b9a0976ec` has its own Source CI and first-pass writing runs; the marker merge must trigger fresh exact-SHA evidence and all remaining guarded release gates.
+
+The release workflow must still independently verify the exact owner-merged marker PR, exact current release head, immutable candidate bundle, offline CPU proof, production and legacy-safe dry-runs, absence of D1 writes/migrations, Cloudflare Free and D1 reserves, exact bindings, existing Workflow resource, safe idle window, 100% traffic and unchanged Cron `15,45 * * * *`.
+
+No manual heartbeat, Workflow replay, lease mutation, D1 write/migration, synthetic/public test action, challenge replay, secret exposure, paid service, quota change, model change or Cron change is authorised. After deployment, verify the exact Cloudflare Worker version at 100% independently; operational acceptance still waits for the next genuine natural heartbeat.
+
+---
+
 ## 2026-12-24 23:49:22 UTC — correction and final Workflow reporting release trigger
 
 **Correction to the 23:45:46 marker:** it prematurely attributed Workflow exception/failure-report persistence to PR #1313. The verified source history is:
