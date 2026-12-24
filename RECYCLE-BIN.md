@@ -41,11 +41,14 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 | 2026-12-24 | `docs/recycle-bin-alias-count-20261224` | `478525f5c7ecbd8c0a3964a94132328555b9605f` | `archive/recycle-bin/2026-12/docs-recycle-bin-alias-count-20261224` | Closed superseded [#1156](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1156) | Alias correction was incorporated into merged PRs #1155/#1158; the earlier 1,254-ref scan was superseded by the later 1,265-ref scan. Exact archive comparison was identical. | Original branch no longer appears in branch listing after PR close; archive ref preserves the exact SHA |
 | 2026-12-24 | `docs/fix-recycle-bin-register-20261224` | `2783b99613c5a674cea743f8c6234a4ee21cc56e` | `archive/recycle-bin/2026-12/docs-fix-recycle-bin-register-20261224` | Closed superseded [#1153](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1153) | Stale documentation-only correction branch closed when main advanced; the complete corrected register is now on main. Exact archive comparison was identical. | Original ref retained; delete action unavailable |
 
+| 2026-12-24 | `fix/rusty-gemma-inbox-research-quality-20261215`; `fix/rusty-release-candidate-20261215` | `634c88845a05482d4907653843f2208b780a8f7d` | `archive/recycle-bin/2026-12/shared-head-634c88845a05482d4907653843f2208b780a8f7d` | [#450](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/450), explicitly superseded by merged [#456](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/456) and [#458](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/458) | Both original refs share this exact SHA. PR #450's own description names #456/#458 as the replacement; both successor merge commits compare 0 commits ahead of the current production release. Archive ref comparison returned identical. Tag/workflow-reference and branch-protection checks were unavailable through connected actions; both original refs remain untouched pending those checks. | Both retained; delete action unavailable |
+| 2026-12-24 | `docs/recycle-bin-alias-count-20261224` (follow-up head after merged PR #1158) | `87ad90514032dd3c214e500014d81059d81272d8` | `archive/recycle-bin/2026-12/docs-recycle-bin-alias-count-followup-20261224` | Closed unmerged [#1161](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1161), superseded by clean-base PR #1162 | Stale follow-up documentation branch was based on the pre-merge history after #1158 had already merged; its useful nineteenth-archive update was rebuilt on the current main branch. Exact archive comparison returned identical. Tag/workflow-reference and branch-protection checks were unavailable; original branch remains untouched. | Retained; delete action unavailable |
+
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; twenty archive refs have been created.
-- **Verify archive refs:** available; all twenty recorded archive refs were compared against their source SHA and returned identical.
+- **Create exact-SHA archive refs:** available; twenty-two archive refs have been created.
+- **Verify archive refs:** available; all twenty-two recorded archive refs were compared against their source SHA and returned identical.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No original branch has been deleted or rewritten.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -64,6 +67,9 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 - [#1158](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1158) — 15-alias correction and 1,262-ref / 29-group scan; merged.
 - [#1159](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1159) — stale final-audit branch; closed unmerged after main advanced; no changes merged.
 - This PR — final 1,265-ref / 30-group reconciliation and two superseded documentation refs archived.
+
+- [#1161](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1161) — stale follow-up documentation branch, closed unmerged and preserved at its exact head.
+- [#1162](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1162) — current clean-base documentation PR for the nineteenth archive and final scan reconciliation.
 
 ## Required audit record for every future entry
 
