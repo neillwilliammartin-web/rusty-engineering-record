@@ -177,9 +177,15 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
     discoverySourcesPending || !completedWorkUnitKeys.has(discoveryFinalizationKey)
   );
 
-  // Profile B defers candidate and community-history reads only while a
-  // protected discovery source/finalization unit is still outstanding.
-  if (!conversation && (envelope.workProfile !== 'b' || !discoveryStillPending)) {
+  // Profile B defers candidate and community-history reads while protected
+  // discovery is pending. Once it is complete, use the protected fresh-thread
+  // allowance for new discussion candidates even when joined conversations are
+  // due; conversation maintenance resumes when that allowance is spent or no
+  // eligible candidate remains.
+  const prioritiseFreshDiscussion = envelope.workProfile === 'b' &&
+    !discoveryStillPending && freshThreadReadsRemaining > 0;
+  if ((!conversation || prioritiseFreshDiscussion) &&
+      (envelope.workProfile !== 'b' || !discoveryStillPending)) {
     if (envelope.workProfile === 'b' && typeof repository.listRecentPublicComments === 'function') {
       try {
         const recentComments = await repository.listRecentPublicComments(10);

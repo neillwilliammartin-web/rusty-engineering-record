@@ -1,3 +1,4 @@
+import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../domain/research-work-unit-limits.js';
 const ENVELOPE_VERSION = 1;
 // Workers Free permits 1,024 steps per Workflow instance and 3,000 Workflow steps per day.
 // The 48-step envelope cap plus one PostHog summary step yields at most 2,352 steps/day
@@ -10,7 +11,7 @@ const RESERVED_TELEMETRY_SUBREQUESTS = 1;
 const MAX_CURSOR_BYTES = 8_192;
 const MAX_PUBLIC_WRITES = 3;
 const MIN_PUBLIC_WRITE_GAP_MS = 21_000;
-const MAX_COMPLETED_UNITS = 50;
+const MAX_COMPLETED_UNITS = MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS;
 
 const LANE_LIMITS = Object.freeze({
   'core-reads': 5,
@@ -427,6 +428,7 @@ export function getHeartbeatWorkflowStepOptions() {
 export const HEARTBEAT_WORKFLOW_LIMITS = Object.freeze({
   maxStepsPerHeartbeat: MAX_WORKFLOW_STEPS,
   maxWorkStepsPerHeartbeat: MAX_WORK_STEPS,
+  maxCompletedWorkUnitKeys: MAX_COMPLETED_UNITS,
   maxSubrequestsPerHeartbeat: MAX_SUBREQUESTS,
   reservedTelemetrySubrequests: RESERVED_TELEMETRY_SUBREQUESTS,
   protectedSubrequestHeadroom: 0,

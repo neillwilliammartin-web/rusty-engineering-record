@@ -1,3 +1,4 @@
+import { MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS } from '../../src/domain/research-work-unit-limits.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createD1ResearchRepository } from '../../src/research/d1-research-repository.js';
@@ -44,4 +45,44 @@ test('D1 next-conversation selector returns capped records for closure regardles
   assert.deepEqual(queryCalls[0].values, [
     3, 3, '2026-12-21T22:00:00.000Z', '[]'
   ]);
+});
+
+
+test('D1 research selectors accept the shared Workflow key ceiling and reject overflow', async () => {
+  const db = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            async first() { return null; },
+            async all() { return { results: [] }; }
+          };
+        }
+      };
+    }
+  };
+  const repository = createD1ResearchRepository(db);
+  const now = '2026-12-21T22:00:00.000Z';
+  const conversationKeys = Array.from(
+    { length: MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS },
+    (_, index) => 'conversation:' + index
+  );
+  const candidateKeys = Array.from(
+    { length: MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS },
+    (_, index) => 'discussion-candidate:' + index
+  );
+
+  assert.equal(await repository.getNextJoinedConversationWorkUnit({
+    now, completedWorkUnitKeys: conversationKeys
+  }), null);
+  await assert.rejects(repository.getNextJoinedConversationWorkUnit({
+    now, completedWorkUnitKeys: [...conversationKeys, 'conversation:overflow']
+  }), /at most 50 entries/u);
+
+  assert.equal(await repository.getNextDiscussionCandidateWorkUnit({
+    now, completedWorkUnitKeys: candidateKeys
+  }), null);
+  await assert.rejects(repository.getNextDiscussionCandidateWorkUnit({
+    now, completedWorkUnitKeys: [...candidateKeys, 'discussion-candidate:overflow']
+  }), /bounded arrays/u);
 });

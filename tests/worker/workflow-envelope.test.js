@@ -71,6 +71,7 @@ test('creates a versioned heartbeat-scoped envelope with a complete protected bu
   assert.equal(Object.isFrozen(state.cursor), true);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxStepsPerHeartbeat, 50);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat, 48);
+  assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxCompletedWorkUnitKeys, 50);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.maxSubrequestsPerHeartbeat, 50);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.reservedTelemetrySubrequests, 1);
   assert.equal(HEARTBEAT_WORKFLOW_LIMITS.protectedSubrequestHeadroom, 0);
