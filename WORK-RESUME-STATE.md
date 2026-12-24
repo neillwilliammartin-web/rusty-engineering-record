@@ -2444,3 +2444,8 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Verification speed-unit: two refs share `fd534c245428f3dc2a2116d5092067198e1aa871`, exact archive exists; 4 candidate-only commits. PRs #117/#118 closed unmerged. Retain.
 - No new archive refs required; no source refs deleted or rewritten; no production/runtime or live Moltbook changes.
 - Next: reconcile the current head-vs-merged-PR deltas for first-pass writing, post-variety, QA/RSS and readback telemetry; finish tag/workflow/artifact checks for the held-post-intent cleanup shortlist.
+
+
+## Recycle-bin archive checkpoint — 2026-12-24
+
+Fresh live GitHub readback: **1731** recycle-bin archive refs; **1490** in-scope original branch refs; **0** uncovered source branches by exact commit SHA. The register reconciliation identified 0 refs absent from its prior snapshot and recorded their exact archive refs, source mappings and SHAs. Original refs remain untouched. No branch deletion, ref movement, force update, production deployment, Worker, D1, Cloudflare, secret, Cron or live Moltbook action was performed.
