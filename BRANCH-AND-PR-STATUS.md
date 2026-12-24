@@ -1,14 +1,15 @@
-# Branch and PR status — 24 December 2026, recycle-bin audit
+# Branch and PR status — 24 December 2026, recycle-bin inventory update
 
-- Recycle-bin control PRs #1149, #1150, #1151 and #1152 are merged.
-- PR #1153 was closed unmerged because main advanced while it was being prepared; no changes from #1153 were merged.
-- The corrected register `RECYCLE-BIN.md` now records ten exact-SHA archive refs. All ten archive refs were created and compared against their source SHA; each comparison returned identical.
-- The latest 1,000-branch scan identified 15 duplicate-head groups. Seven shared-head groups are now preserved in the recycle bin, alongside three individual merged refs. The remaining duplicate groups have not been archived because their PRs are unmerged candidates, diagnostics or potentially valuable future work.
-- All original refs remain. The connected GitHub actions do not expose a supported delete-ref operation; no original branch has been deleted or rewritten.
-- Production/release, D1 backup, automation and explicitly retained future-work refs remain outside the recycle bin.
+- Recycle-bin control PRs #1149, #1150, #1151, #1152 and #1154 are merged. PR #1153 was closed unmerged because its base moved; none of its changes were merged.
+- The canonical `RECYCLE-BIN.md` now records eleven exact-SHA archive refs. All eleven were compared against their source SHA and returned identical.
+- Full branch scan covered all 1,250 refs (13 populated pages). It found 24 duplicate-head groups: 11 groups have verified archive refs, 12 unarchived groups remain under review, and one is the `main` / documentation-branch alias.
+- The 16-ref shared-head group at `aec42a6051f34acd5301b09cd53d8746d163d618` consists of one archive ref plus 15 original aliases; all 15 are now listed in the register.
+- All original refs remain. The connected GitHub actions do not expose a supported delete-ref operation; no original branch has been deleted or rewritten. Do not simulate deletion by moving refs.
+- Production/release, D1 backup, automation and explicitly preserved future-work refs remain outside the recycle bin. Remaining duplicate groups are not being archived until PR intent, exact-head history, and future-work/rollback value are checked.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 # Branch and PR status — 24 December 2026, second duplicate-head archive
 
