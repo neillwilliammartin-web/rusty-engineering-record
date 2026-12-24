@@ -1,3 +1,12 @@
+# Branch and PR status — archive-only scope; 666 refs indexed (2026-12-24T03:58:47.970Z)
+
+- Live readback: 666 archive/recycle-bin refs; this pass adds 10 newly observed refs, bringing the register to 666 names.
+- All 97 candidate branches remain exact-SHA archived; original refs remain untouched.
+- Documentation snapshots are recorded at exact stored SHAs, distinguishing current matches from historical checkpoints where source branches advanced.
+- Archive-only direction: no original source-ref deletion, movement or rewriting. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 656 refs indexed (2026-12-24T03:58:10.303Z)
 
 - Live readback: 656 archive/recycle-bin refs; 14 further refs indexed in this pass, bringing the register to 656 names.
