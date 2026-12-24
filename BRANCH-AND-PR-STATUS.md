@@ -1,5 +1,6 @@
 # Final lifecycle review — 225 archive refs reconciled (2026-12-24T03:04:00Z)
 
+- Held-post-intent gate pair: two exact-head refs are archived and merged via PR #242; two source-CI artifacts remain live until 12 January 2027 (run IDs 49127870360 / 49127817041; artifact IDs 16681658426 / 16681429657). Keep the refs and artifacts.
 - Live Git refs readback returned 225 `archive/recycle-bin/` refs; all 225 are indexed in RECYCLE-BIN.md.
 - Latest additions preserve PR #1240's lifecycle-review head, PR #600's historical merge commit, PR #1245's docs index head and PR #1246's docs index head, each at exact recorded SHA.
 - Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
@@ -9,9 +10,9 @@
 
 ---
 
-# Final lifecycle review — 224 archive refs reconciled (2026-12-24T03:03:00Z)
+# Final lifecycle review — 227 archive refs reconciled (2026-12-24T03:03:00Z)
 
-- Live Git refs readback returned 224 `archive/recycle-bin/` refs; all 224 are now indexed in RECYCLE-BIN.md.
+- Live Git refs readback returned 227 `archive/recycle-bin/` refs; all 227 are now indexed in RECYCLE-BIN.md.
 - Latest additions preserve PR #1240's exact lifecycle-review head, PR #600's historical merge commit (not in current production), and PR #1245's closed-unmerged documentation index head. Each is indexed at its exact recorded SHA.
 - Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
 - Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifacts: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
