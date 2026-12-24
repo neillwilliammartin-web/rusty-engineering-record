@@ -9,7 +9,7 @@ Three exact-SHA archive refs were created and independently compared as identica
 
 Canonical register: `RECYCLE-BIN.md`. All three original refs remain in place because the connected GitHub actions do not expose a supported branch/ref deletion operation. Do not move refs to simulate deletion or claim that originals were removed. Archive and restore are available; deletion is a documented capability gap. Continue the fresh per-branch reachability, PR, tag, workflow-reference, protection and rollback-value review before archiving further branches. Preserve protected release/production, D1 backup, automation and explicitly retained future-work branches.
 
-PR #1149 (`docs/recycle-bin-control-20261224`, head `2541890aed9b0fa0d0be55ce32992748acd5ed82`) is the documentation-only PR to add the index and operator records to `main`; GitHub reports it mergeable/clean. No new workflow, recurring job, paid service, public admin backdoor or external observer is being introduced.
+PR #1149 (`docs/recycle-bin-control-20261224`) merged into `main` as `f69b7759228175f44a3caff2005e5579a8c8655f`. The canonical recycle-bin register is now on `main`. No new workflow, recurring job, paid service, public admin backdoor or external observer is being introduced.
 
 ---
 
