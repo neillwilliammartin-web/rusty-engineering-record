@@ -1,3 +1,13 @@
+# Archive inventory checkpoint — 2026-12-24T03:07:21.580Z (228 refs)
+
+- Direct Git refs readback returned 228 `archive/recycle-bin/` refs. RECYCLE-BIN.md now indexes all 228: 225 match exact extant source or recorded PR-head/merge-commit SHAs; three older documentation snapshots have no current source branch but remain recoverable.
+- Added PR #1251's exact merged documentation head `697805153a081433aaa55fe9e1df99f497267883`; the source branch remains present and the archive comparison is identical.
+- Candidate lifecycle remains 97 branches: 84 unique-work branches preserved and thirteen zero-unique production ancestors retained with exact archives. The held-post-intent pair has two non-expired source-CI artifacts; retain both refs and artifacts through 12 January 2027.
+- Tags, GitHub Releases and rulesets are empty; classic branch-protection read returns 403. Actions inventory contains 4,339 artifacts across 44 pages, with seven zero-unique candidate names having non-expired artifacts. No connected delete-ref action is available.
+- No original source refs deleted, moved or rewritten. No production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/live-Moltbook changes.
+
+---
+
 # Final lifecycle review — 227 archive refs reconciled (2026-12-24T03:04:30Z)
 
 - Held-post-intent pair: two source refs share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expire 12 January 2027; keep refs and artifacts through expiry.
