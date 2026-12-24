@@ -277,6 +277,15 @@ All four archive refs were independently read back and matched the source SHA ex
 | 2026-12-24 | `docs/reconcile-103-archive-refs-20261224` | `df992850b2528ad8108468a821f7930d0b9a38ab` | `archive/recycle-bin/2026-12/docs-reconcile-103-archive-refs-20261224` | No direct PR association found | Stale documentation checkpoint for the 103-ref archive index; latest commit changes only WORK-RESUME-STATE.md. Exact source/archive SHA match; source branch unprotected. | Original ref retained; no deletion |
 | 2026-12-24 | `docs/recycle-bin-103-final-audit-20261224` | `f9b306c668a95ae6928e72dcf429ae2b834ea355` | `archive/recycle-bin/2026-12/docs-recycle-bin-103-final-audit-20261224` | [#1214](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1214), closed unmerged | Stale-base 103-ref final audit; PR #1214 closed after main advanced. Exact source/archive SHA match verified; its previous classification of five PR-head-only archives was superseded by a fresh scan showing those source refs still exist. | Original ref retained; no deletion |
 
+## Held-post-intent source-CI artifact retention — 24 December 2026 (2026-12-24T03:05:34Z)
+
+- `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213` share exact head `b05a3148315036f19cab61f6e815eabfd2c250dc`; the exact shared-head archive is indexed and compares identical.
+- PR #242 merged this head; PR #239 is closed unmerged and superseded. The PR-head source CI has two unexpired artifacts for this exact SHA:
+  - Run `49127870360`, artifact `16681658426`, 1,183,184 bytes, expires `2027-01-12T15:29:43Z`.
+  - Run `49127817041`, artifact `16681429657`, 1,183,183 bytes, expires `2027-01-12T15:29:08Z`.
+- Both branch names were checked against all twelve current workflow files; no literal workflow refs were found. Tags and repository rulesets are empty. Classic branch-protection read returns 403 and no delete-ref action is exposed.
+- Keep both source refs and both artifacts through expiry. Re-evaluate only after expiry, with an authoritative protection read and supported deletion capability; no deletion is approved or available now.
+
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
