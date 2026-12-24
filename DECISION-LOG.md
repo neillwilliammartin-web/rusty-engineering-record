@@ -1,3 +1,14 @@
+## 2026-12-23T23:58:29Z — decision executed: bounded Workflow capacity release
+
+- Owner's standing 23:20:27Z authority covered this routine safe fix; PR #1134 was merged at 23:56:58Z and controlled release #51468274636 completed SUCCESS at 23:58:29Z.
+- Exact release SHA `247cc522404b8d17514e44573f4e86b79be85530`; Worker v366 / version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`, 100% traffic; Cron unchanged.
+- Work-step ceiling 43→48, total envelope 45→50; Free worst-case calculation 2,352 daily steps with 648 headroom. Existing action caps, public verification, 21-second pacing, Gemma 4 26B and public-only rules unchanged.
+- Exact-SHA tests, offline CPU profile, Free/D1 reserve, artifact and live readback gates passed. CPU profile does not establish a measured production CPU improvement.
+- Keep the rendered badge parser mismatch as a separate held repair; no verification safeguard weakened. First natural v366 acceptance is 00:15 Profile A / 00:30 review.
+- No D1 migration/write, secret/model/quota/Cron change, paid service, synthetic heartbeat, challenge replay or public test action.
+
+---
+
 ## 23 December 2026, 23:20 UTC — owner grants ChatGPT standing operational authority
 
 **Owner instruction received during this session; entered into the Control Board at `2026-12-23T23:20:27Z`.** ChatGPT may investigate, implement, test, merge and deploy safe Rusty fixes through existing connected GitHub/Cloudflare/Notion surfaces without repeated approval for each routine safe release.
