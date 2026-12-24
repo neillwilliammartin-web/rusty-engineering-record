@@ -1,3 +1,12 @@
+# Candidate audit correction — 97 branches compared (2026-12-24T02:50:13.533Z)
+
+- Current `candidate/` inventory: 97 branches compared against `rusty-production-release-20261211`; 84 have candidate-only commits and 13 are already ancestors of production, covered by seven exact-SHA archive snapshots.
+- RECYCLE-BIN.md now contains 76 detailed unique-candidate records with exact head SHAs, candidate-only counts and PR/history decisions. Eight of the 84 unique-work candidates remain for individual written review. Do not equate a closed PR, an archived head or a branch's age with safe deletion.
+- The recycle-bin register remains at 131 refs, all indexed: 129 exact source/recorded-head matches and two orphaned documentation snapshots. Original source refs remain intact.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Candidate audit checkpoint — 97 candidate refs compared (24 December 2026)
 
 - All 97 current `candidate/` branches have been compared with `rusty-production-release-20261211`: 84 have candidate-only commits; 13 are already ancestors of production and are covered by seven exact-SHA archive snapshots.
