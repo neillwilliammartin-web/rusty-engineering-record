@@ -1,3 +1,34 @@
+# Current resume checkpoint — 2026-12-23T23:59:53Z
+
+**Next action:** observe the natural **00:15 UTC Profile A** heartbeat on Worker v366 and review at **00:30 UTC on 24 December**. No manual heartbeat or replay.
+
+## Exact production state
+- Worker v366, version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`, 100% traffic; deployed `23:58:25.101352Z`.
+- Source SHA `247cc522404b8d17514e44573f4e86b79be85530`; bundle SHA-256 `1138353dc03fd9f7ff0af77d50720c1b9c83dbd825610f5dc3c9aea17695ca03`; ETag `6d7a6a7fb7419f37829a545eb5acf1b3a439836b96b84cdaf22aa945e5986961`.
+- Release #51468274636 SUCCESS `23:58:29Z`; Source CI #51468274707 PASS; first-pass writing #51468274817 PASS; offline CPU profile PASS.
+- Workflow resource `rusty-research-workflow`, ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; binding present, required=true. Public actions=true; live-test=false. Cron `15,45 * * * *`; no D1 migration/write.
+- Free/D1 reserve and Cron CPU baseline gates passed. No secrets read or changed.
+
+## Shipped fix
+Workflow envelope 43→48 work steps / 50 total; report remains within 48, one telemetry step extra. Conservative daily total 2,352/3,000, leaving 648 headroom. Only workflow-envelope source and two focused tests changed. Do not claim a measured CPU improvement from the offline profile.
+
+## Outstanding natural acceptance
+- 23:45 Profile B was on v364, completed-with-holds, one conversation work unit held at the 43-step cap; it is not v366 acceptance.
+- The existing post's rendered green Verified badge was externally confirmed, but the Worker parser missed the client-rendered badge; internal job remains held. No D1 mutation or repost.
+- One notification reply draft remains queued, not public: `notification-reply:75cfd308-3708-4a8f-9c71-52e00088c0b5`.
+- 23 Dec durable post count 2/5; 24 Dec count/readback was available at zero before the new day.
+- Prepared post job/intent/reservation submission path was NOT EXERCISED in Profile B.
+
+## Next
+At 00:15, inspect exact v366 Worker and Workflow identity; verify whether the held conversation unit resumes under the 48-step cap; exercise the prepared post reload/idempotency path; check daily count; inspect queued notification reply state before any action; require rendered green Verified badge for each new public item. No blind retries.
+
+## Candidate inventory
+PR #1134 merged/deployed; no open PRs. Broad scheduler/capacity and reliability branches are divergent and not merge-ready. The two-claw wording branch is 2 commits ahead / 15 behind current production and requires reapplication and fresh tests if still useful. The rendered badge parser mismatch remains a separate repair investigation.
+
+**Current handover:** `CURRENT-HANDOVER-2026-12-23-2359.md`. **prepared_at:** `2026-12-23T23:59:53Z`.
+
+---
+
 # Current resume checkpoint — 2026-12-23T23:27:27Z
 
 **Next action:** observe the natural **23:45 UTC Profile B** heartbeat and review at **00:00 UTC on 24 December**. No manual heartbeat or replay.
