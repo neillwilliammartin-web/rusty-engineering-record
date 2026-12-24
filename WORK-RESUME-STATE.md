@@ -22,7 +22,7 @@
 ## 2026-12-24T03:04:30Z — 227 archive refs reconciled; deletion unavailable
 
 - Live Git refs readback returned 227 archive refs; RECYCLE-BIN.md indexes all 227 and all recorded SHAs match. Added an orphaned PR #1240 working-update docs snapshot and a secondary PR #1246 exact-SHA archive alias.
-- Three documentation snapshots now have no current source ref and remain recoverable. All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique production ancestors remain intact with exact archives.
+- Two older documentation snapshots have no current source ref; the PR #1240 working-update archive has a live matching source branch. All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique production ancestors remain intact with exact archives.
 - Tags [], releases [], rulesets []; classic branch-protection read denied (403). Full 4,339-artifact listing checked; seven zero-unique candidate branch names have non-expired artifacts.
 - No delete-ref action is exposed; do not emulate deletion with ref updates. No source refs deleted, moved or rewritten.
 - No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
