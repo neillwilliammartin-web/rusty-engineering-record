@@ -1,3 +1,13 @@
+# Branch and PR status — 24 December 2026, 1,438-ref scan (2026-12-24T02:56:00Z)
+
+- Fresh full scan: 1,438 branch refs across 15 pages; 119 archive refs are present and all 119 are now indexed in RECYCLE-BIN.md. One hundred and seventeen archive SHAs match extant source branches; two older documentation snapshots are orphaned from their source refs but remain recoverable through exact archive refs.
+- Duplicate-head inventory: 22 groups; all 22 now have exact-SHA archive snapshots. The final shared documentation head for `docs/index-98-recycle-bin-refs-20261224` and `docs/recycle-bin-103-postmerge-audit-20261224` is archived at its exact SHA; both source refs remain unchanged.
+- The twelve merged production-release snapshots (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) are indexed; their merge commits are ancestors of the current production release branch.
+- No original source ref was deleted, moved or rewritten. Tag enumeration remains unavailable through the connected GitHub actions; no tag-clear claim is made.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 118 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Fourteen previously unindexed archive refs are now documented: twelve merged production-release PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) plus two documentation checkpoint heads (one no-PR resume checkpoint and closed-unmerged PR #1214). All fourteen source/archive SHA pairs match.
