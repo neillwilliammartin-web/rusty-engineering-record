@@ -1253,3 +1253,10 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - The three 18 December release-candidate branches were pairwise compared and diverge from one another. The GPT6-named candidate's inspected unique paths are tests only; no model switch is inferred or recommended.
 - PR/tag/workflow-reference and branch-protection reconciliation remains pending for this batch. All fourteen source refs remain intact; no archive/deletion action was taken.
 - Archive inventory remains 104 refs, all indexed; 102 independently verified and two orphaned documentation snapshots. No runtime or production changes.
+
+
+## 24 December 2026 — fourteen additional exact-SHA archive refs reconciled
+
+- Fresh de-duplicated pagination returned 118 archive refs; fourteen previously missing entries are now indexed.
+- Each of the fourteen archive refs compares identical with its still-present source branch (0 ahead / 0 behind). This is preservation evidence only; it does not make the source branch disposable. Several are recent runtime/verification fixes and require separate PR, release, rollback, tag and workflow review.
+- Canonical inventory is now 118 refs: 116 verified exact source/recorded-head matches and two older orphaned documentation snapshots. No original source ref deleted, moved or rewritten; no production/runtime changes.
