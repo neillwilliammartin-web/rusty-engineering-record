@@ -1,3 +1,13 @@
+# Branch and PR status — 138 archive refs; 84 unique candidate histories fully documented (2026-12-24T02:52:55.999Z)
+
+- Archive inventory: 138 exact-SHA refs exist and all 138 are indexed. One hundred and thirty-six refs are independently matched to extant source or exact recorded PR-head SHAs; two older documentation archives have no current source ref but retain their exact commit objects. The secondary current-head archive alias for the seven-source writing candidate points to the same SHA as its primary archive; it adds no unique history and is marked as redundant.
+- Candidate inventory: 97 current refs. Eighty-four have non-zero candidate-only commit ancestry against rusty-production-release-20261211 and are now documented in the register; thirteen are production ancestors covered by seven exact-SHA archive snapshots. The final fourteen unique candidates are now recorded with exact current head SHA and ahead/behind evidence.
+- Final fourteen PR evidence: nine closed-unmerged PRs (#958, #1055, #952, #145, #180, #890, #694, #971 and #154); five with no exact PR association confirmed. The closed-unmerged branches remain preserved. Exact-SHA searches also corrected earlier branch-name-only classifications: #612 and #609 are closed unmerged; #944 merged at an earlier head, which is separately archived while the current source branch remains newer.
+- PR #1227 was closed unmerged after its exact head was archived. PR #1230 merged the five candidate snapshots plus a secondary alias. The PR #1227 head archive is now indexed. No open PRs were present when this branch was prepared.
+- No original source refs were deleted, moved or rewritten. The connected GitHub actions expose no delete-ref operation; tag enumeration and some branch-protection checks remain unavailable. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Candidate audit checkpoint — 97 candidate refs compared (24 December 2026)
 
 - All 97 current `candidate/` branches have been compared with `rusty-production-release-20261211`: 84 have candidate-only commits; 13 are already ancestors of production and are covered by seven exact-SHA archive snapshots.
