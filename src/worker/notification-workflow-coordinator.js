@@ -1661,7 +1661,19 @@ export async function runNotificationInboxPageWorkflow({
 
   const remainingSteps = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - current.stepCount;
   if (remainingSteps < 3) {
-    return Object.freeze({ status: 'step-ceiling', envelope: current, processedItems: 0 });
+    return Object.freeze({
+      status: 'step-ceiling',
+      envelope: current,
+      processedItems: 0,
+      pageReadStatus: 'not-attempted',
+      pageItemCount: 0,
+      pagePostCount: 0,
+      notificationItemsPersisted: 0,
+      notificationUnclassifiedItems: 0,
+      notificationCategoryCounts: {},
+      pageHasMore: null,
+      pageFullyProcessed: null
+    });
   }
   const readLimit = Math.min(pageLimit, remainingSteps - 2);
   const cursorWasSupplied = current.cursor !== null &&
@@ -1754,11 +1766,20 @@ export async function runNotificationInboxPageWorkflow({
       cursor: { notificationPageCursor: pageCursorAtStart },
       subrequestBudgetSnapshot: pageOutcome.subrequestBudgetSnapshot
     });
+    const publicItems = Array.isArray(pageOutcome.publicItems) ? pageOutcome.publicItems : [];
     return Object.freeze({
       status,
       reason: reason ?? null,
       envelope: heldEnvelope,
-      processedItems: 0
+      processedItems: 0,
+      pageReadStatus: pageOutcome.status,
+      pageItemCount: publicItems.length,
+      pagePostCount: new Set(publicItems.map(notificationPostId).filter(Boolean)).size,
+      notificationItemsPersisted: 0,
+      notificationUnclassifiedItems: 0,
+      notificationCategoryCounts: {},
+      pageHasMore: typeof pageOutcome.hasMore === 'boolean' ? pageOutcome.hasMore : null,
+      pageFullyProcessed: pageOutcome.status === 'available' ? false : null
     });
   };
   if (pageOutcome.status !== 'available') {
@@ -1799,6 +1820,9 @@ export async function runNotificationInboxPageWorkflow({
   });
 
   let processedItems = 0;
+  let notificationItemsPersisted = 0;
+  let notificationUnclassifiedItems = 0;
+  const notificationCategoryCounts = {};
   let pageFullyProcessed = true;
   for (let index = 0; index < items.length; index += 1) {
     if (active.workUnit?.kind !== 'notification-item' ||
@@ -1817,12 +1841,25 @@ export async function runNotificationInboxPageWorkflow({
       return Object.freeze({
         status: 'step-ceiling',
         envelope: itemOutcome.envelope,
-        processedItems
+        processedItems,
+        pageReadStatus: 'available',
+        pageItemCount: items.length,
+        pagePostCount: pagePostIds.length,
+        notificationItemsPersisted,
+        notificationUnclassifiedItems,
+        notificationCategoryCounts: Object.freeze({ ...notificationCategoryCounts }),
+        pageHasMore: pageOutcome.hasMore === true,
+        pageFullyProcessed: false
       });
     }
     active = itemOutcome.envelope;
-    if (itemOutcome.itemResult?.persisted !== true ||
-        itemOutcome.itemResult?.category === 'unclassified') pageFullyProcessed = false;
+    const itemCategory = itemOutcome.itemResult?.category;
+    if (itemOutcome.itemResult?.persisted === true) notificationItemsPersisted += 1;
+    if (itemCategory === 'unclassified') notificationUnclassifiedItems += 1;
+    if (typeof itemCategory === 'string' && /^[a-z][a-z0-9_-]{0,63}$/u.test(itemCategory)) {
+      notificationCategoryCounts[itemCategory] = (notificationCategoryCounts[itemCategory] ?? 0) + 1;
+    }
+    if (itemOutcome.itemResult?.persisted !== true || itemCategory === 'unclassified') pageFullyProcessed = false;
     processedItems += 1;
     const nextUnit = items[index + 1]
       ? { kind: 'notification-item', recordId: eventIds[index + 1] }
@@ -1860,6 +1897,14 @@ export async function runNotificationInboxPageWorkflow({
       status: 'pending-cursor-commit',
       envelope: pendingEnvelope,
       processedItems,
+      pageReadStatus: 'available',
+      pageItemCount: items.length,
+      pagePostCount: pagePostIds.length,
+      notificationItemsPersisted,
+      notificationUnclassifiedItems,
+      notificationCategoryCounts: Object.freeze({ ...notificationCategoryCounts }),
+      pageHasMore: pageOutcome.hasMore === true,
+      pageFullyProcessed,
       pagePostIds: Object.freeze(pagePostIds),
       pageCommit
     });
@@ -1877,6 +1922,14 @@ export async function runNotificationInboxPageWorkflow({
     reason: commitOutcome.reason ?? null,
     envelope: commitOutcome.envelope,
     processedItems,
+    pageReadStatus: 'available',
+    pageItemCount: items.length,
+    pagePostCount: pagePostIds.length,
+    notificationItemsPersisted,
+    notificationUnclassifiedItems,
+    notificationCategoryCounts: Object.freeze({ ...notificationCategoryCounts }),
+    pageHasMore: pageOutcome.hasMore === true,
+    pageFullyProcessed,
     pagePostIds: Object.freeze(pagePostIds),
     pageCommit,
     persistedPageCursor: commitOutcome.persistedPageCursor ?? null,
