@@ -277,7 +277,7 @@ All four archive refs were independently read back and matched the source SHA ex
 
 ## Additional source-level cleanup shortlist — held-post intent gate (24 December 2026)
 
-- Two refs, `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213`, share exact head `b05a3148315036f19cab61f6e815eabfd2c250dc`. Both source refs remain present; `archive/recycle-bin/2026-12/shared-head-b05a3148315036f19cab61f815eabfd2c250dc` compares identical.
+- Two refs, `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213`, share exact head `b05a3148315036f19cab61f6e815eabfd2c250dc`. Both source refs remain present; `archive/recycle-bin/2026-12/shared-head-b05a3148315036f19cab61f6e815eabfd2c250dc` compares identical.
 - PR #242 merged this exact head; its merge commit is an ancestor of production. PR #239 is closed unmerged and superseded by #242.
 - Exact PR-head source CI produced two non-expired artifacts for the same candidate SHA: run `49127870360`, artifact `16681658426`, 1,183,184 bytes, expires `2027-01-12T15:29:43Z`; run `49127817041`, artifact `16681429657`, 1,183,183 bytes, expires `2027-01-12T15:29:08Z`. Preserve these evidence links through expiry.
 - Both branch names were checked against all twelve current workflow files; no literal workflow references were found. Global tag enumeration returned zero tags and repository rulesets were empty. Classic branch-protection read returned 403, so protection status is unknown. No delete-ref action is exposed.
