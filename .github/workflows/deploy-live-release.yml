@@ -506,41 +506,53 @@ jobs:
           echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
           echo "Uploaded the exact candidate bundle as undeployed legacy-safe staging version $version_id."
 
-      - name: Wait for a safe gap before activating the legacy-safe staging Worker
+      - name: Confirm heartbeat is idle before activating the legacy-safe staging Worker
         shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
-          quiet_seconds=600
-          max_wait_seconds=1800
-          elapsed=0
-          while true; do
-            now="$(date -u +%s)"
-            hour_start="$(date -u -d "$(date -u +%Y-%m-%dT%H:00:00Z)" +%s)"
-            minute=$((10#$(date -u +%M)))
-            if (( minute < 15 )); then
-              next_slot=$((hour_start + 15 * 60))
-            elif (( minute < 45 )); then
-              next_slot=$((hour_start + 45 * 60))
-            else
-              next_slot=$((hour_start + 75 * 60))
-            fi
-            previous_slot=$((next_slot - 30 * 60))
-            seconds_since_previous=$((now - previous_slot))
-            seconds_until_next=$((next_slot - now))
-            if (( seconds_since_previous >= quiet_seconds && seconds_until_next >= quiet_seconds )); then
-              echo "Safe release window confirmed: at least 10 minutes after the last Cron and 10 minutes before the next."
-              break
-            fi
-            if (( elapsed >= max_wait_seconds )); then
-              echo "::error::No safe 10-minute gap between natural Cron heartbeats became available within 30 minutes. The previous Worker remains live."
-              exit 1
-            fi
-            echo "Waiting for a safe gap around the :15/:45 UTC heartbeat schedule."
-            sleep 30
-            elapsed=$((elapsed + 30))
-          done
+          now="$(date -u +%s)"
+          hour_start="$(date -u -d "$(date -u +%Y-%m-%dT%H:00:00Z)" +%s)"
+          minute=$((10#$(date -u +%M)))
+          second=$((10#$(date -u +%S)))
+          minute_of_hour=$((minute * 60 + second))
+          if (( minute_of_hour < 15 * 60 )); then
+            next_slot=$((hour_start + 15 * 60))
+          elif (( minute_of_hour < 45 * 60 )); then
+            next_slot=$((hour_start + 45 * 60))
+          else
+            next_slot=$((hour_start + 75 * 60))
+          fi
+          previous_slot=$((next_slot - 30 * 60))
+          seconds_since_previous=$((now - previous_slot))
+          seconds_until_next=$((next_slot - now))
+          if (( seconds_since_previous < 90 || seconds_until_next < 90 )); then
+            echo "::error::Release is too close to a natural Cron boundary. No deployment was made; retry after the heartbeat has settled."
+            exit 1
+          fi
 
-      - name: Recheck current release head after the quiet-window wait
+          workflow="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow")"
+          jq -e '
+            .success == true and
+            .result.name == "rusty-research-workflow" and
+            .result.script_name == "rusty-moltbook-live" and
+            .result.class_name == "RustyResearchWorkflow" and
+            (.result.script_deleted // false) == false and
+            (.result.instances | type == "object") and
+            ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+              .result.instances.waiting, .result.instances.unknown,
+              .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
+          ' <<< "$workflow" >/dev/null || {
+            echo "::error::A Rusty Workflow instance is active/unknown or the Workflow resource identity is not exact. No deployment was made."
+            exit 1
+          }
+          echo "Heartbeat-idle guard passed: at least 90 seconds clear of the previous/next Cron boundary and zero active/unknown Workflow instances."
+
+      - name: Recheck current release head after heartbeat-idle preflight
         shell: bash
         env:
           RELEASE_SHA: ${{ github.sha }}
@@ -726,39 +738,51 @@ jobs:
           echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
           echo "Uploaded the exact Workflow-enabled candidate version $version_id without changing live traffic."
 
-      - name: Wait for a safe gap between natural Cron heartbeats
+      - name: Confirm heartbeat is idle before activating the Workflow-enabled candidate
         shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
-          quiet_seconds=600
-          max_wait_seconds=1800
-          elapsed=0
-          while true; do
-            now="$(date -u +%s)"
-            hour_start="$(date -u -d "$(date -u +%Y-%m-%dT%H:00:00Z)" +%s)"
-            minute=$((10#$(date -u +%M)))
-            if (( minute < 15 )); then
-              next_slot=$((hour_start + 15 * 60))
-            elif (( minute < 45 )); then
-              next_slot=$((hour_start + 45 * 60))
-            else
-              next_slot=$((hour_start + 75 * 60))
-            fi
-            previous_slot=$((next_slot - 30 * 60))
-            seconds_since_previous=$((now - previous_slot))
-            seconds_until_next=$((next_slot - now))
-            if (( seconds_since_previous >= quiet_seconds && seconds_until_next >= quiet_seconds )); then
-              echo "Safe release window confirmed: at least 10 minutes after the last Cron and 10 minutes before the next."
-              break
-            fi
-            if (( elapsed >= max_wait_seconds )); then
-              echo "::error::No safe 10-minute gap between natural Cron heartbeats became available within 30 minutes. The legacy-safe staging Worker remains live."
-              exit 1
-            fi
-            echo "Waiting for a safe gap around the :15/:45 UTC heartbeat schedule."
-            sleep 30
-            elapsed=$((elapsed + 30))
-          done
+          now="$(date -u +%s)"
+          hour_start="$(date -u -d "$(date -u +%Y-%m-%dT%H:00:00Z)" +%s)"
+          minute=$((10#$(date -u +%M)))
+          second=$((10#$(date -u +%S)))
+          minute_of_hour=$((minute * 60 + second))
+          if (( minute_of_hour < 15 * 60 )); then
+            next_slot=$((hour_start + 15 * 60))
+          elif (( minute_of_hour < 45 * 60 )); then
+            next_slot=$((hour_start + 45 * 60))
+          else
+            next_slot=$((hour_start + 75 * 60))
+          fi
+          previous_slot=$((next_slot - 30 * 60))
+          seconds_since_previous=$((now - previous_slot))
+          seconds_until_next=$((next_slot - now))
+          if (( seconds_since_previous < 90 || seconds_until_next < 90 )); then
+            echo "::error::Release is too close to a natural Cron boundary. No deployment was made; retry after the heartbeat has settled."
+            exit 1
+          fi
+
+          workflow="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow")"
+          jq -e '
+            .success == true and
+            .result.name == "rusty-research-workflow" and
+            .result.script_name == "rusty-moltbook-live" and
+            .result.class_name == "RustyResearchWorkflow" and
+            (.result.script_deleted // false) == false and
+            (.result.instances | type == "object") and
+            ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+              .result.instances.waiting, .result.instances.unknown,
+              .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
+          ' <<< "$workflow" >/dev/null || {
+            echo "::error::A Rusty Workflow instance is active/unknown or the Workflow resource identity is not exact. No deployment was made."
+            exit 1
+          }
+          echo "Heartbeat-idle guard passed: at least 90 seconds clear of the previous/next Cron boundary and zero active/unknown Workflow instances."
 
       - name: Promote the exact staged candidate version to 100 percent
         id: promote_candidate
