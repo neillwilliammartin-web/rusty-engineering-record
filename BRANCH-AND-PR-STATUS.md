@@ -1,3 +1,15 @@
+# Branch and PR status — verified archive-only reconciliation (2026-12-24T04:43:34.239Z)
+
+- Live `archive/recycle-bin/` refs: **1731**.
+- Non-archive branch refs: **1493**; three intentionally excluded refs are `main` and the heads of open documentation PRs #1293 and #1295.
+- In-scope original branch heads checked: **1490**; exact-SHA archive coverage: **1490**; uncovered: **0**.
+- `RECYCLE-BIN.md` exact comparison: **1731/1731** live archive refs represented; **0** missing, **0** SHA mismatches, **0** extra register refs.
+- All archive refs remain reversible exact-SHA pins. Original source refs remain present and unchanged; no deletion, movement or rewrite.
+- PR #1295 remains draft. Its current head has 0 check runs and 0 commit statuses; this is not a CI pass. Review remains required.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron or live Moltbook actions were performed.
+
+---
+
 # Branch and PR status — latest archive reconciliation (2026-12-24T04:42:31.554Z)
 
 - Live archive refs: 1731; prior distinct register entries: 1717; additional refs indexed: 14; total represented: 1731.
