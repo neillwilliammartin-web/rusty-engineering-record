@@ -1,3 +1,13 @@
+## 2026-12-24T03:22:00Z — 228 archive refs reconciled; no source refs removed
+
+- Archive inventory: 228 refs, all indexed; 226 exact current-source/recorded-PR-head/merge SHA matches and two older documentation snapshots without a current source branch. Duplicate aliases are included in ref totals, not unique history totals.
+- Indexed exact pre-merge PR #1251 head `697805153a081433aaa55fe9e1df99f497267883` at `archive/recycle-bin/2026-12/pr-1251-head-docs-reconcile-227-archive-refs-697805153a`. PR #1251 is merged; its original head remains separately recoverable.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only future retirement shortlist. All 91 distinct candidate-head SHAs have exact archive coverage.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action. Do not delete, move or rewrite any source refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:04:30Z — 227 archive refs reconciled; deletion unavailable
 
 - Live Git refs readback returned 227 archive refs; RECYCLE-BIN.md indexes all 227 and all recorded SHAs match. Added an orphaned PR #1240 working-update docs snapshot and a secondary PR #1246 exact-SHA archive alias.
