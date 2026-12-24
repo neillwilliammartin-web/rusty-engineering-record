@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only scope; 692 refs indexed (2026-12-24T04:01:06.185Z)
+
+- Live readback: 692 archive/recycle-bin refs; 3 final newly observed head snapshots added, bringing the register to 692 names.
+- All 97 candidate branches remain exact-SHA archived; original refs remain untouched.
+- Documentation branch-head snapshots are recorded by exact stored SHA. Historical checkpoints are distinguished from current source heads.
+- PR #1289 remains a documentation-only reconciliation; no source-ref deletion, movement or rewriting is proposed.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 689 refs indexed (2026-12-24T04:00:24.779Z)
 
 - Live readback: 689 archive/recycle-bin refs; 13 newly observed exact-commit archive refs added, bringing the register to 689 names.
