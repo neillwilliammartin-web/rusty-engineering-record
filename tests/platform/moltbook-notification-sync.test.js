@@ -1460,11 +1460,11 @@ test('unfinished AI reply drafts are rejected rather than queued', async () => {
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'reply-format-check-failed');
   assert.equal(held.payload.draftAttemptCount, 1);
-  assert.equal(held.nextAttemptAt, '2026-12-07T13:05:00.000Z');
+  assert.equal(held.nextAttemptAt, '2026-12-07T12:05:00.000Z');
   assert.ok(result.warnings.length > 0);
 });
 
-test('an incomplete notification reply gets one stricter retry after the one-hour cooldown, including across UTC midnight', async () => {
+test('an incomplete notification reply gets one stricter retry on the next wake, including across UTC midnight', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T23:50:00.000Z';
   let draftCount = 0;
@@ -1504,13 +1504,9 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
   assert.equal(repository.jobs.get(jobId).payload.draftOutcome, 'transient-failure');
   assert.equal(repository.jobs.get(jobId).payload.draftFailureReason, 'reply-format-check-failed');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 1);
-  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-10T00:50:00.000Z');
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-09T23:50:00.000Z');
 
   now = '2026-12-10T00:05:00.000Z';
-  await sync.sync();
-  assert.equal(draftCount, 1, 'the one-hour cooldown still applies after the UTC date changes');
-
-  now = '2026-12-10T00:55:00.000Z';
   const retried = await sync.sync();
   assert.equal(draftCount, 2);
   assert.deepEqual(retryAttempts, [0, 1]);
@@ -1555,7 +1551,7 @@ test('an uncertain held notification reply is never replaced or resent', async (
 });
 
 
-test('a rejected notification draft is recorded and retried at most once after its cooldown', async () => {
+test('a rejected notification draft retries on the next wake but remains capped at two attempts per UTC day', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   let draftCount = 0;
@@ -1582,15 +1578,17 @@ test('a rejected notification draft is recorded and retried at most once after i
   assert.equal(draftCount, 1);
   const jobId = 'notification-reply:comment-retry';
   assert.equal(repository.jobs.get(jobId).state, 'held');
-  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T13:05:00.000Z');
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T12:05:00.000Z');
 
+  // Simulate a legacy production job carrying the old future cooldown. The
+  // new policy deliberately ignores that obsolete timestamp.
+  const legacyHeld = repository.jobs.get(jobId);
+  repository.jobs.set(jobId, Object.freeze({
+    ...legacyHeld, nextAttemptAt: '2026-12-07T13:05:00.000Z'
+  }));
   now = '2026-12-07T12:45:00.000Z';
   await sync.sync();
-  assert.equal(draftCount, 1, 'the next heartbeat must not regenerate during the cooldown');
-
-  now = '2026-12-07T13:06:00.000Z';
-  await sync.sync();
-  assert.equal(draftCount, 2, 'only one retry is allowed after the cooldown');
+  assert.equal(draftCount, 2, 'the next natural heartbeat retries without the obsolete one-hour delay');
   assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
@@ -1623,10 +1621,12 @@ test('a rejected notification draft is recorded and retried at most once after i
 });
 
 
-test('a notification draft attempt is saved before AI and an accepted retry clears the held marker', async () => {
+test('a writing-quality-rejected notification draft retries next wake with structured feedback', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T10:00:00.000Z';
   let draftCount = 0;
+  let retryFeedback = null;
+  let retryAttemptUsed = null;
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => now },
     readClient: {
@@ -1636,11 +1636,24 @@ test('a notification draft attempt is saved before AI and an accepted retry clea
         author: { name: 'OtherAgent' }, created_at: '2026-12-09T09:59:00.000Z'
       }] }; }
     },
-    async draftReply() {
+    async draftReply({ previousDraftFeedback, retryAttempt }) {
       draftCount += 1;
-      if (draftCount === 1) return { accepted: false, reason: 'ai-request-failed' };
+      if (draftCount === 1) return {
+        accepted: false,
+        reason: 'writing-quality-rejected',
+        draftDiagnostics: {
+          valid: false,
+          reasons: ['repeated-opening'],
+          editorialReview: {
+            scores: { originality: 2, specificity: 2, personality: 2, readerValue: 2, witAndEdge: 1 },
+            total: 9, passed: true, failedCategories: [], tier: 'silver'
+          }
+        }
+      };
+      retryFeedback = previousDraftFeedback;
+      retryAttemptUsed = retryAttempt;
       return { accepted: true, text: 'That is a fair point, but the real test is what happens next, mate.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
         reservationId: 'accepted-after-retry', usageVerified: true
       } };
     }
@@ -1653,11 +1666,17 @@ test('a notification draft attempt is saved before AI and an accepted retry clea
   assert.equal(held.state, 'held');
   assert.equal(held.payload.draftAttemptCount, 1);
   assert.equal(held.payload.draftOutcome, 'transient-failure');
-  assert.equal(held.nextAttemptAt, '2026-12-09T11:00:00.000Z');
+  assert.equal(held.payload.draftFailureReason, 'writing-quality-rejected');
+  assert.deepEqual(held.payload.draftFailureDiagnostics.reasons, ['repeated-opening']);
+  assert.equal(held.nextAttemptAt, '2026-12-09T10:00:00.000Z');
 
-  now = '2026-12-09T11:01:00.000Z';
+  now = '2026-12-09T10:30:00.000Z';
   const retried = await sync.sync();
   assert.equal(draftCount, 2);
+  assert.equal(retryAttemptUsed, 1);
+  assert.equal(retryFeedback.failureReason, 'writing-quality-rejected');
+  assert.deepEqual(retryFeedback.diagnostics.reasons, ['repeated-opening']);
+  assert.equal(retryFeedback.diagnostics.editorialReview.total, 9);
   assert.equal(retried.replyJobsCreated, 1);
   const accepted = repository.jobs.get(jobId);
   assert.equal(accepted.state, 'queued');
@@ -1665,7 +1684,7 @@ test('a notification draft attempt is saved before AI and an accepted retry clea
   assert.equal(Object.hasOwn(accepted.payload, 'draftAttemptCount'), false);
   assert.equal(repository.notifications.values().next().value.replyJobId, jobId);
 
-  now = '2026-12-09T11:10:00.000Z';
+  now = '2026-12-09T10:40:00.000Z';
   await sync.sync();
   assert.equal(draftCount, 2, 'an accepted queued draft must never be regenerated');
 });
@@ -1695,7 +1714,7 @@ test('a failed attempt-marker write or readback prevents the AI call entirely', 
   assert.equal(next.available, true);
 });
 
-test('separate notifications keep separate retry counts and an accepted neighbour is not redrafted', async () => {
+test('separate notifications keep separate retry counts and each gets one paced draft per wake', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T10:00:00.000Z';
   let draftCount = 0;
@@ -1733,16 +1752,20 @@ test('separate notifications keep separate retry counts and an accepted neighbou
 
   now = '2026-12-09T10:30:00.000Z';
   const secondWake = await sync.sync();
-  const accepted = repository.jobs.get('notification-reply:comment-two');
+  const retriedFirst = repository.jobs.get('notification-reply:comment-one');
   assert.equal(secondWake.replyJobsCreated, 1);
   assert.equal(draftCount, 2);
-  assert.equal(accepted.state, 'queued');
-  assert.equal(Object.hasOwn(accepted.payload, 'draftAttemptCount'), false);
-  assert.equal(repository.jobs.get('notification-reply:comment-one').payload.draftAttemptCount, 1);
+  assert.equal(retriedFirst.state, 'queued', 'the first notification gets its one retry on this wake');
+  assert.equal(Object.hasOwn(retriedFirst.payload, 'draftAttemptCount'), false);
+  assert.equal(repository.jobs.has('notification-reply:comment-two'), false,
+    'the second notification remains saved while the per-wake draft budget is spent');
 
   now = '2026-12-09T10:40:00.000Z';
-  await sync.sync();
-  assert.equal(draftCount, 2, 'the first item stays in its one-hour retry cooldown and accepted neighbour is not redrafted');
+  const thirdWake = await sync.sync();
+  assert.equal(draftCount, 3, 'the second distinct public notification gets its own paced draft');
+  assert.equal(thirdWake.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get('notification-reply:comment-one').state, 'queued',
+    'an accepted retry is never redrafted');
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
 });
 
@@ -2933,7 +2956,7 @@ test('legacy resource-exhausted and output-limited notification holds recover on
   }
 });
 
-test('output-limited notification replies use one controlled cooldown retry instead of terminal content rejection', async () => {
+test('output-limited notification replies use one controlled next-wake retry instead of terminal content rejection', async () => {
   const repository = makeRepository();
   let now = '2026-12-12T12:00:00.000Z';
   let draftCalls = 0;
@@ -2963,9 +2986,9 @@ test('output-limited notification replies use one controlled cooldown retry inst
   assert.equal(held.reason, 'notification-draft-rejected-retryable');
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'ai-response-output-limited');
-  assert.equal(held.nextAttemptAt, '2026-12-12T13:00:00.000Z');
+  assert.equal(held.nextAttemptAt, '2026-12-12T12:00:00.000Z');
 
-  now = '2026-12-12T13:05:00.000Z';
+  now = '2026-12-12T12:30:00.000Z';
   const result = await sync.sync({ now });
   assert.equal(draftCalls, 2);
   assert.equal(result.replyJobsCreated, 1);
