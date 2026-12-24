@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only reconciliation (2026-12-24T03:58:17.376Z)
+
+- Live Git refs readback: 656 `archive/recycle-bin/` refs; 600 unique archive refs were indexed in the current-main register before this pass. 56 missing refs are now added.
+- Of the newly indexed docs-branch entries, 48 match their current source heads exactly; 3 are historical snapshots whose source branches have since advanced. Both archive and current source heads remain preserved. PR #1288 is a merged PR-head snapshot. Four temporary candidate-sync snapshots have no matching live source refs and are retained by their archive refs.
+- This pass only updates documentation. No archive refs or source refs were created, deleted, moved or rewritten.
+- Owner scope remains archive-only. Do not bulk-archive release, fix, automation, observer or backup branches without separate review.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 604 refs reconciled (2026-12-24T03:55:40.931Z)
 
 - Owner direction: recycling-bin cleanup means reversible archive refs only. Deletion is not a goal; do not delete, move or rewrite original source branches.
