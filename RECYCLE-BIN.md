@@ -172,8 +172,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; one hundred and four archive refs have been created.
-- **Verify archive refs:** available; one hundred and two archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; one hundred and eighteen archive refs have been created.
+- **Verify archive refs:** available; one hundred and sixteen archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -375,3 +375,11 @@ These fourteen candidates were compared with `rusty-production-release-20261211`
 | `candidate/rusty-release-20261218-frozen-v1` | `a007058280b9aa355fb4347f980557db6bb097f3` | 15 | D1 research repository, in-memory repository and tests | Retain — distinct frozen-v1 persistence/replay history. |
 
 The three release-candidate branches (`rusty-one-release-20261218`, `rusty-release-20261218-final`, and `rusty-release-20261218-frozen-v1`) were pairwise compared and diverge from one another; they are not simple aliases. The GPT6-named candidate's inspected unique paths are test files, not a model configuration change. PR/tag/workflow/protection reconciliation for these fourteen is still pending; no source refs were deleted, moved or rewritten.
+
+
+### Archive-register reconciliation — fourteen additional exact source snapshots (24 December 2026)
+
+- A fresh de-duplicated paginated scan returned 118 archive refs. Fourteen were not yet in the canonical table.
+- All fourteen original branches are present and each archive ref compares identical with its source (0 ahead / 0 behind). The set includes three candidate branches for scheduler/capacity, the approved 55/15 limits and free-budget workflow, plus diagnostic, public-action-counter, Profile B fairness, promotion-race, rendered-readback/badge, follower-retirement and parser-revert branches, and two documentation audit branches.
+- These are exact recovery snapshots only. Their source branches remain untouched and must not be considered obsolete solely because an archive exists. PR/tag/workflow/protection review remains pending where not explicitly recorded in the row.
+- The canonical register now lists 118 refs: 116 exact source/recorded-head matches and two older orphaned documentation snapshots. No source ref was deleted, moved or rewritten; no production/runtime changes.
