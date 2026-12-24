@@ -1,3 +1,13 @@
+## 2026-12-24T03:02:14.498Z — 223 archive refs indexed; PR #600 merge snapshot preserved
+
+- Archive register: 223 refs, all indexed; 221 exact source/recorded-head/merge-commit matches and two orphaned documentation snapshots.
+- PR #600's merged main-line merge commit is archived separately because it is not an ancestor of the current production-release branch.
+- All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage; 84 have candidate-only commits and thirteen are production ancestors.
+- No original refs deleted, moved or rewritten. Branch-protection read remains unavailable (403), tag listing returned zero and no delete-ref action is exposed. Do not infer unprotected status.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:01:13.531Z — 222 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 222 refs, all indexed; 220 exact live-source or recorded-PR-head matches and two orphaned documentation snapshots.
