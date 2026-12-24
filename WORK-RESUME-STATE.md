@@ -1,3 +1,13 @@
+## 2026-12-24T03:15:00Z — 227 archive refs reconciled; all candidate heads recoverable
+
+- Archive inventory: 227 refs, all indexed; 225 exact current-source/recorded-PR-head SHA matches and two older documentation snapshots without a current source branch. Duplicate aliases are included in ref totals, not unique history totals.
+- Indexed the later working head of `docs/index-pr1240-head-20261224` at `6a67fbdd5cdf3c9dce699206357be71d10617cb4`, distinct from the earlier PR #1245 head. Indexed both actual PR #1246 archive aliases at the same exact SHA `066e1a9b1b358f38be6fe240dc57052780af9ee0`.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only future retirement shortlist. All 91 distinct candidate-head SHAs have exact archive coverage.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action. Do not delete, move or rewrite any source refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:03:00Z — 224 archive refs reconciled; deletion unavailable
 
 - Live Git refs readback returned 224 archive refs; RECYCLE-BIN.md now indexes all 224. PR #1245's exact closed-unmerged documentation head is newly indexed, alongside PR #1240 and PR #600 history.
