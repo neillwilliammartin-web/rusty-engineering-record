@@ -192,6 +192,18 @@ All four archive refs were independently read back and matched the source SHA ex
 | 2026-12-24 | `docs/reconcile-103-archive-refs-20261224` | `df992850b2528ad8108468a821f7930d0b9a38ab` | `archive/recycle-bin/2026-12/docs-reconcile-103-archive-refs-20261224` | No direct PR association found | Stale documentation checkpoint for the 103-ref archive index; latest commit changes only WORK-RESUME-STATE.md. Exact source/archive SHA match; source branch unprotected. | Original ref retained; no deletion |
 | 2026-12-24 | `docs/recycle-bin-103-final-audit-20261224` | `f9b306c668a95ae6928e72dcf429ae2b834ea355` | `archive/recycle-bin/2026-12/docs-recycle-bin-103-final-audit-20261224` | [#1214](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1214), closed unmerged | Stale-base 103-ref final audit; PR #1214 closed after main advanced. Exact source/archive SHA match verified; its previous classification of five PR-head-only archives was superseded by a fresh scan showing those source refs still exist. | Original ref retained; no deletion |
 
+## Final lifecycle control evidence — 24 December 2026 (2026-12-24T02:58:41Z)
+
+The thirteen zero-unique candidates listed above are the only commit-graph-based future retirement shortlist. The following controls were checked against the live repository:
+
+- **Tags:** GitHub tag-ref enumeration returned an empty list (zero tags).
+- **Repository rulesets:** the repository rulesets endpoint returned an empty list.
+- **Workflow references:** all twelve current `.github/workflows/*.yml` files were read. None contains a literal ref to any of the 97 candidate branches. The only explicit branch refs found are `main` and `rusty-production-release-20261211`.
+- **Classic branch protection:** the protection endpoint for `candidate/rusty-final-20261221` returned HTTP 403, `Resource not accessible by integration`. This is an access limitation, not evidence that the branch is unprotected; protection status remains unknown.
+- **Delete operation:** the connected GitHub tool set exposes no delete-branch or delete-ref action.
+
+**Lifecycle decision:** the 13 zero-unique candidate refs are eligible for a future retirement review on commit-graph grounds only, but none is deletion-ready through this connection. Preserve all originals until an admin-capable protection read and supported, auditable delete-ref action are available. The 84 unique candidate histories remain preserved. No source ref has been deleted, moved or rewritten.
+
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
