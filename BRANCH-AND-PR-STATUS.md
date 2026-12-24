@@ -1,3 +1,14 @@
+# Branch and PR status — 2026-12-24T02:50:15.758Z; 1,474 refs / 137 archives
+
+- Fresh REST branch scan: 1,474 refs across 15 pages, including 137 `archive/recycle-bin/` refs and 97 `candidate/` refs. The canonical register now indexes all 137 archive refs: 135 match extant source refs or recorded PR heads; two older documentation snapshots have no current source ref but retain exact commit objects.
+- Six archive refs were reconciled after the 131-ref checkpoint: four first-pass writing variants and two aliases for the current head of `candidate/2026-12-21-first-pass-seven-source`. All six compare identical with their exact source. The separate #944 merged PR head is archived at its own older SHA; the current source branch remains present one documentation-only commit beyond that PR head.
+- Candidate inventory: all 97 refs have been compared with production; 84 have candidate-only commit ancestry and 13 are already production ancestors. They resolve to 91 distinct heads; seven legacy aliases share the exact archived head `aec42a6051f34acd5301b09cd53d8746d163d618`. Seventy unique candidate histories are documented; fourteen still need written review. Candidate-only counts are ancestry evidence, not proof of unique code across every branch.
+- PR #612 and #609 are closed unmerged and their current branch heads exactly match their PR heads. The two writing-cues branches have no matching PR in the recent-PR inventory and diverge from one another. PR #944 is merged and its merge commit is in production; its current branch head is one documentation-only commit beyond the PR head. Preserve all five source branches; archives are recovery snapshots, not deletion approval.
+- Pairwise checks show the first-pass writing variants are divergent, not simple ancestor/descendant duplicates. The CPU/reliability candidates also diverge; preserve them pending semantic review. No source ref was deleted, moved or rewritten.
+- Tag enumeration and some branch-protection checks remain unavailable through the connected GitHub actions. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Candidate audit checkpoint — 97 candidate refs compared (24 December 2026)
 
 - All 97 current `candidate/` branches have been compared with `rusty-production-release-20261211`: 84 have candidate-only commits; 13 are already ancestors of production and are covered by seven exact-SHA archive snapshots.
