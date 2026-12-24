@@ -1763,6 +1763,155 @@ test('a public-action readback lease outage does not starve independent research
 });
 
 
+test('Profile A continues public actions after readback-only thread recovery and research queueing', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const researchCalls = { count: 0 };
+  const runId = 'rusty-online-20261221201500000';
+  const slot = '2026-12-21T20:15:00.000Z';
+  const leaseExpiresAt = '2026-12-21T21:15:00.000Z';
+  const activeRun = { runId, startedAt: slot, leaseExpiresAt };
+  const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
+  const firstCompletion = {
+    finishedAt: '2026-12-21T20:15:20.000Z',
+    finalStatus: 'deferred',
+    completionReason: 'public-action-readback-recovered',
+    deadlineReached: false
+  };
+  const secondCompletion = {
+    finishedAt: '2026-12-21T20:16:40.000Z',
+    finalStatus: 'processed',
+    completionReason: 'public-action-processed',
+    deadlineReached: false
+  };
+  const oldActionId = 'thread-d19a2db5-6a7a-4e0f-ba25-09d636e2286c';
+  const newActionId = 'thread-participation:new-after-research';
+  let preparationCalls = 0;
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId: runId, scheduledAt: slot, workProfile: 'a' } },
+    step,
+    env: {},
+    runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
+    publicActionPreparationStep: async ({ envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck }) => {
+      preparationCalls += 1;
+      if (preparationCalls === 1) {
+        assert.equal(leaseContinuation, undefined);
+        const nextEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        });
+        return {
+          status: 'processed',
+          job: { id: oldActionId, kind: 'thread-participation', state: 'held' },
+          actionId: oldActionId,
+          readbackOnlyRecovery: true,
+          readbackRecoveries: [{
+            jobId: oldActionId,
+            kind: 'thread-participation',
+            jobState: 'held',
+            publicReadback: 'visible-unverified',
+            publicVerificationStatus: 'unknown',
+            resolution: { state: 'uncertain' },
+            publicReadbackEvidence: {
+              available: true,
+              visible: true,
+              verified: false,
+              remoteId: 'remote-old-comment',
+              commentId: 'remote-old-comment',
+              threadListed: true,
+              renderedVerificationStatus: 'unknown'
+            }
+          }],
+          publicWrites: 0,
+          pendingHeartbeatCompletion: firstCompletion,
+          heartbeatState: { activeRun },
+          profileCheckSummary,
+          envelope: nextEnvelope
+        };
+      }
+
+      assert.ok(researchCalls.count > 0, 'the second public-action pass must run after research');
+      assert.deepEqual(leaseContinuation, {
+        runId,
+        startedAt: slot,
+        leaseExpiresAt
+      });
+      assert.deepEqual(reusedProfileCheck, profileCheckSummary);
+      assert.equal(envelope.phase, 'public-write');
+      const publicActionsLane = envelope.subrequestBudgetSnapshot.lanes['public-actions'];
+      const snapshotAfterWrite = {
+        ...envelope.subrequestBudgetSnapshot,
+        lanes: {
+          ...envelope.subrequestBudgetSnapshot.lanes,
+          'public-actions': {
+            ...publicActionsLane,
+            used: publicActionsLane.used + 1,
+            remaining: publicActionsLane.remaining - 1
+          }
+        }
+      };
+      const nextEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
+        phase: 'public-readback',
+        workUnit: { kind: 'public-readback', recordId: newActionId },
+        completedWorkUnit: true,
+        publicWrites: envelope.publicWrites + 1,
+        lastPublicWriteAt: '2026-12-21T20:16:10.000Z',
+        subrequestBudgetSnapshot: snapshotAfterWrite
+      });
+      return {
+        status: 'submitted',
+        job: { id: newActionId, kind: 'thread-participation', state: 'completed' },
+        actionId: newActionId,
+        readbackOnlyRecovery: false,
+        publicWrites: 1,
+        pendingHeartbeatCompletion: secondCompletion,
+        heartbeatState: { activeRun },
+        profileCheckSummary,
+        envelope: nextEnvelope
+      };
+    },
+    publicActionReadbackStep: async ({ envelope, heartbeatState, pendingHeartbeatCompletion }) => {
+      assert.equal(heartbeatState.activeRun.runId, runId);
+      assert.equal(pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
+      return {
+        status: 'processed',
+        actionId: newActionId,
+        job: { id: newActionId, kind: 'thread-participation', state: 'completed' },
+        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+        publicReadback: 'visible-unverified',
+        publicVerificationStatus: 'unverified',
+        publicReadbackEvidence: {
+          available: true,
+          visible: true,
+          verified: false,
+          remoteId: 'remote-new-comment',
+          commentId: 'remote-new-comment',
+          threadListed: true,
+          renderedVerificationStatus: 'unknown'
+        },
+        heartbeatState,
+        pendingHeartbeatCompletion,
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          completedWorkUnit: true,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        })
+      };
+    }
+  });
+
+  assert.equal(preparationCalls, 2);
+  assert.ok(researchCalls.count > 0);
+  assert.equal(outcome.publicActionJobId, newActionId);
+  assert.equal(outcome.publicActionWrites, 1);
+  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
+  assert.ok(outcome.publicActionRecoveryEvidence.some(item => item.actionId === oldActionId));
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
 test('an incomplete protected Profile B research unit is carried forward without starving notifications', async () => {
   const candidateWorkUnit = {
     id: 'discussion-candidate:incomplete-protected-unit',
