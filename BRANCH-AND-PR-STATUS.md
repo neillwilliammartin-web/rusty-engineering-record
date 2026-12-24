@@ -1,3 +1,13 @@
+# Branch and PR status — 24 December 2026, 1,299-ref scan (2026-12-24T02:02:07Z)
+
+- Fresh paginated scan: 1,299 branch refs across 13 populated pages. The 21 existing candidate duplicate-head groups all have exact-SHA archive snapshots; one additional same-head group is the documentation branch and main sharing the same starting commit.
+- The canonical recycle-bin register now contains thirty-nine exact-SHA archive refs. Thirty-eight match an extant original branch or recorded PR-head SHA; one older documentation archive has no current source ref, but its archive ref and Git commit object agree.
+- Four temp/rusty-candidate-sync branches now have exact-SHA recycle-bin snapshots. All four source-to-archive comparisons returned identical (0 ahead / 0 behind). Their original refs remain untouched. They are historical-only: the divergent 15 Dec candidate series includes a GPT-OSS primary-model switch and altered AI workload/resource limits, which conflict with current Gemma 4 26B and budget rules. No associated PR, tag or explicit workflow reference was found; branch protection reports false.
+- The ten previously retained working candidate/diagnostic groups remain preserved as historical snapshots and are not being promoted or deleted. The Gemma/inbox candidate is superseded by merged PRs #456/#458.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed. No original branch ref was deleted or rewritten.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,293-ref reconciliation
 
 - Recycle-bin PRs #1149–#1152, #1154, #1155, #1157, #1158, #1160, #1162, #1164, #1165, #1168 and #1170 are merged.
