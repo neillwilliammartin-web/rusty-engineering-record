@@ -1,3 +1,15 @@
+## 2026-12-24T02:27:20.935Z — 93 archive refs reconciled; four production-ancestor candidates preserved
+
+- Complete archive-prefix search returned 93 refs with no further page. RECYCLE-BIN.md now indexes all 93: 91 independently verified exact source/PR-head matches and two orphaned documentation snapshots retaining exact commit objects.
+- Added exact archive records for PR #1203's stale documentation head and three candidate branches that are already ancestors of current production: `candidate/rusty-combined-20261221-r2` (421 behind), `candidate/rusty-followup-20261221` (384 behind), and `candidate/rusty-consolidated-20261223` (380 behind). Each has zero unique commits relative to production; all three archive refs compare identical to their source heads. Original branches remain untouched.
+- Candidate inventory: 97 `candidate/` refs enumerated; 88 previously unindexed candidates compared with production. Eighty-four retain unique commits and are not cleanup candidates. Four have zero unique commits; all four now have exact-SHA archive snapshots (`candidate/stale-reservation-scope-20261223` was already indexed).
+- PR #1204 merged the PR #1201 stale-head index; PR #1203 was closed unmerged and its exact head is now indexed. PR #1198 and #1200 also merged documentation-only updates. No open PRs were present before this update.
+- The 02:32:00Z status/resume checkpoint is future-dated relative to the trusted clock at this update; use this checkpoint and the last reliable full scan (1,368 refs at 02:20:52Z). Archive-only inventory was refreshed; a new full repository scan has not been run.
+- Tag enumeration and some branch-protection checks remain unavailable. No original refs deleted, moved or rewritten; no production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+- Next: review the 84 candidate branches with unique commits individually for exact PR history, supersession, tags/workflow references and recovery value. Keep #895 and #880 protected; do not infer obsolescence from age or a merged PR.
+
+---
+
 ## 2026-12-24T02:32:00Z — 88 archive refs fully reconciled
 
 - Fresh scan: 1,378 branch refs across 14 pages; 88 archive refs, all 88 indexed in RECYCLE-BIN.md. Eighty-six match extant source/PR-head SHAs; two older documentation snapshots have no current source branch but retain exact commit objects.
