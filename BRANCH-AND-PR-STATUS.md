@@ -1,3 +1,13 @@
+# Branch and PR status — 24 December 2026, 1,387-ref scan (2026-12-24T02:27:13Z)
+
+- Fresh paginated scan: 1,387 branch refs across 14 pages; 93 recycle-bin archive refs are present and all 93 are indexed in RECYCLE-BIN.md. Ninety-one archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch, but their archive refs resolve to their exact recorded commit SHAs.
+- Three historical candidate branches are now indexed: #961 closed unmerged, #1022 merged, and one follow-up branch with no exact PR found. All three source/archive SHA comparisons are identical. The #1022 merge commit is an ancestor of current production; #961 and the follow-up remain preserved historical work, not release recommendations.
+- PR #1203 was closed unmerged after main advanced; its exact stale documentation head is indexed and preserved.
+- Duplicate-head inventory: 22 groups. Twenty-one historical candidate groups have exact-SHA archive snapshots; the remaining group is main plus the current documentation working branch sharing the current main SHA.
+- No original branch ref was deleted or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,378-ref scan (2026-12-24T02:32:00Z)
 
 - Fresh paginated scan: 1,378 branch refs across 14 pages; 88 recycle-bin archive refs are present and all 88 are indexed in RECYCLE-BIN.md. Eighty-six archive SHAs match current original branch/PR-head refs; two orphaned documentation snapshots have no current source branch, but their archive refs retain the exact commit objects.
