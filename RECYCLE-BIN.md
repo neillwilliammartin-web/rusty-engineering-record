@@ -2342,11 +2342,17 @@ The live Git refs readback returned **1731** archive refs. The following **14** 
 No original source ref was deleted, moved or rewritten.
 
 
+## Additional PR-head archive entry — 2026-12-24
+
+- Archive ref: `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`
+  - Original branch: `docs/finalize-archive-701-reconciliation-20261224`
+  - Exact commit SHA: `57e5bca9167450ade12ab22e5abd7a085c5a0313`
+  - Purpose: reversible snapshot of the open PR #1293 head; original branch remains in place.
+
 ## Final point-in-time inventory — 2026-12-24
 
-- Live `archive/recycle-bin/` refs: **1731**.
-- Non-recycle-bin branch refs: **1494**; exact-SHA archive coverage: **1491**.
-- The **3** retained refs without recycle-bin snapshots are: `main`, `archive-register/index-all-1091-refs-20261224`, `docs/finalize-archive-701-reconciliation-20261224`.
-- Register coverage: **1731/1731** unique archive refs; **0** missing entries.
+- Live `archive/recycle-bin/` refs: **1732**.
+- Non-recycle-bin branch refs: **1494**; exact-SHA archive coverage: **1492**.
+- The **2** retained refs without recycle-bin snapshots: `archive-register/index-all-1091-refs-20261224`, `main`.
+- Register coverage: **1732/1732** unique archive refs; **0** missing entries after this update.
 - Original branch refs remain intact. No source ref was deleted, moved or rewritten. No production/runtime or live Moltbook actions were performed.
-
