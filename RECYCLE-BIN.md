@@ -582,3 +582,23 @@ All thirteen branches below were compared directly with `rusty-production-releas
 | `candidate/rusty-v234-all-five-workstreams-20261216` | `aec42a6051f34acd5301b09cd53d8746d163d618` | `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618` | 0 | 701 | Shared-head group; historical PR associations only | Exact source/archive comparison identical. | Potential future removal only after remaining safeguards. |
 
 No branch in this shortlist has been deleted, moved or rewritten. Reassess protection, tags, workflow references and recovery value if the required read/delete capabilities become available.
+
+
+### Final zero-unique branch lifecycle gate — tags, protections and Actions artifacts (24 December 2026)
+
+The thirteen zero-unique candidate branches remain only a *future* retirement shortlist. A fresh read-only pass checked repository-level references and Actions artifacts:
+
+- Git tags endpoint returned an empty list; GitHub Releases endpoint returned an empty list; repository rulesets endpoint returned an empty list.
+- Classic branch-protection read for `main` returned HTTP 403 (`Resource not accessible by integration`). Therefore branch protection is **not verified**; an empty ruleset list is not proof that classic protection is absent.
+- GitHub Actions artifacts endpoint reports **4,339 artifacts**. Paginating all 44 pages found non-expired artifacts associated with seven of the thirteen zero-unique candidate branch names:
+  - `candidate/stale-reservation-scope-20261223` — multiple comparative CPU-profile and production-candidate artifacts, including the exact current source SHA.
+  - `candidate/rusty-0045-boundary-and-notification-retry-20261224` — production-candidate and comparative CPU-profile artifacts, including the exact current source SHA.
+  - `candidate/rusty-consolidated-20261223` — comparative CPU-profile and production-candidate artifacts.
+  - `candidate/rusty-combined-20261221-r2` — multiple production-candidate and comparative CPU-profile artifacts for several historical SHAs.
+  - `candidate/rusty-v234-all-five-workstreams-20261216` — production-candidate artifacts for its historical PR head and an earlier candidate SHA.
+  - `candidate/notification-editorial-repair-feedback-20261213` — production-candidate artifact for historical PR #185 head `93fc4a98199334b4aca904eddbe93be413f113ca`.
+  - `candidate/allowance-lock-reset-hardening-20261213` — production-candidate artifact for historical PR #176 head `e5b9d5b390cb3d7b373802f2951a1067c6d1c615`.
+- No artifact rows for the other six zero-unique candidate branch names were found in the complete 4,339-artifact listing. This is a readback result, not proof of no external or expired evidence.
+- The connected GitHub tool catalog exposes no branch/ref delete action. The generic ref update action can move refs and is **not** an acceptable substitute for deletion.
+
+**Disposition:** no original refs deleted, moved or rewritten. The seven artifact-bearing branches retain historical workflow evidence even though their current heads are zero-unique; artifacts themselves remain associated with their workflow runs. All thirteen remain intact because branch protection cannot be verified and deletion is not technically supported. The seven archive refs and 140-ref register are unchanged.
