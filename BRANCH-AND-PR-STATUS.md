@@ -1,3 +1,14 @@
+# Branch and PR status — archive-only cleanup; 398 refs indexed (2026-12-24T03:42:34.023Z)
+
+- Owner direction: recycling-bin cleanup means reversible archive refs only. Deletion is not a goal; do not delete, move or rewrite original source branches.
+- Live readback: 398 `archive/recycle-bin/` refs. RECYCLE-BIN.md now indexes all 398 exact names. 396 match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source ref.
+- Candidate inventory: 97 current `candidate/*` branches, 91 distinct head SHAs; all 97 have canonical named archive refs at their exact current heads. All originals remain.
+- Historical archive-index inventory: 73 `docs/index-*` branches; all 73 have individually named archive refs, each independently verified against the exact current source SHA. All original docs/index refs remain.
+- Both candidate and historical documentation groups remain preserved. No deletion or branch movement performed.
+- No runtime/production, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — 398 archive refs indexed; archive-only scope (2026-12-24T03:42:25.296Z)
 
 - Owner direction: recycling-bin cleanup means reversible exact-SHA archive refs only. Deletion is not a pending objective. No original branch is to be removed, moved or rewritten.
