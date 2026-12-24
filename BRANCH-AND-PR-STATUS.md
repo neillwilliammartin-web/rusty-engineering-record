@@ -1,3 +1,14 @@
+# Branch and PR status — documentation snapshot review (2026-12-24T02:14:00Z)
+
+- Five additional merged documentation branches were preserved as exact-SHA recovery snapshots: PRs #1087, #1089, #1090, #1092 and #1105. All five source branches remain present and unprotected; all five archive refs read back at the exact original SHA.
+- Their PRs are merged, and comparisons against current main show 134–181 commits ahead with 1–14 behind because the source histories diverged. The compared file paths are documentation/operator records only; no production source or runtime file is included in the changed-file lists.
+- Default-branch code search found no exact references to the five branch names. The connected GitHub actions do not expose tag enumeration, so tag-reference status is explicitly unavailable; this is archive-only preservation and no original ref was removed.
+- Canonical register now contains 54 archive refs: 52 match extant source/recorded PR-head SHAs; two older documentation snapshots have no current source branch but remain recoverable through exact archive refs.
+- The five new archive refs are: `archive/recycle-bin/2026-12/docs-fix-current-handover-authority-links-20261223`, `archive/recycle-bin/2026-12/docs-current-v350-handover-20261223`, `archive/recycle-bin/2026-12/docs-final-dynamic-doc-status-20261223`, `archive/recycle-bin/2026-12/docs-final-v350-current-snapshot-20261223`, and `archive/recycle-bin/2026-12/docs-current-resume-v354-20261223`.
+- No original branch ref deleted, moved or rewritten. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,315-ref scan (2026-12-24T02:09:25Z)
 
 - Fresh paginated scan: 1,315 branch refs across 14 pages; 49 recycle-bin archive refs are present and indexed in RECYCLE-BIN.md. Forty-seven archive SHAs match current original branch refs; two orphaned documentation snapshots have no source branch, but their archive refs resolve to their exact recorded commit SHAs.
