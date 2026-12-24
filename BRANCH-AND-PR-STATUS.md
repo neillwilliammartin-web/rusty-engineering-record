@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, duplicate-head archive
+
+- Documentation PR #1149 (canonical recycle-bin register) is merged at `f69b7759228175f44a3caff2005e5579a8c8655f`.
+- Documentation PR #1150 (post-merge checkpoint) is merged at `b6ffa4c8a0c8c0c52801567d43f3c02236344d42`.
+- A further shared-head archive ref preserves 12 branch aliases at exact SHA `aec42a6051f34acd5301b09cd53d8746d163d618`; the ref comparison returned identical. Full list and evidence are in `RECYCLE-BIN.md`.
+- All 12 original refs remain present; no original branch has been deleted or rewritten.
+- Connected GitHub actions still do not expose a supported delete-ref operation.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, recycle-bin control merged
 
 - Production release branch `rusty-production-release-20261211` remains at `2fe2bb66833b4812371e5ecae872d2591740660e`; no production source change was made by this housekeeping.
