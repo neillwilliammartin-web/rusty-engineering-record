@@ -2223,3 +2223,27 @@ The following records are preserved as historical evidence only. Their archive c
 - Live December recycle-bin refs: 1,732. All 1,732 ref names are represented in this register. 1,731 standard table mappings were checked against live ref SHAs with zero mismatches; the remaining PR #1293 head is itemized separately and its archive ref was independently read back at the exact SHA above.
 - PR #1295 remains open and draft, unmerged; current head: `d04fa4b52a8623a644c7f6f286907c647cfb9ebe`. Three documentation files changed, +1,779 / -0. Its current head has zero check runs and zero commit statuses; this is not a CI pass.
 - No original source refs were deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+
+# Recycle-bin catch-up — 2026-12-24T09:11:23Z
+
+- Reviewed all closed PR source branches #1296–#1309 against exact PR-head SHA, current branch-head readback, merge/supersession history, comparison with production release SHA `11f990252156a9a8d67b574024a92b450ab84f7d`, and branch protection state. The source refs were unprotected; no repository tags were present. The workflow directory was checked; these feature/one-off release-marker refs are not configured as continuing automation targets.
+- Created **17** archive refs: one exact PR-head snapshot for each of the 14 closed PR branches, plus three separate current-head snapshots for branches #1296, #1302 and #1304 that had advanced after their PR-head snapshots.
+- Independent live GitHub branch-list readback confirmed all 17 archive refs at their exact intended SHAs. No original branch was deleted, moved, rewritten or force-updated.
+- PR #1310 remains open and its current branch `fix/comment-queue-continuation-20261224` is intentionally retained outside the recycle bin. It is active future work, not cleanup material.
+- The one-off release-trigger branch from merged PR #1306 is archived as a completed marker snapshot; the actual production release branch remains untouched.
+- Recycle-bin register records the 17 refs and incremental inventory: 1,750 archive refs, 1,508 non-recycle source refs (incremental from the prior 1,733/1,494 live inventory).
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+**event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
+
+
+# Additional recycle-bin catch-up — PRs #1310 and #1311 — 2026-12-24T09:11:23Z
+
+- PR #1310 closed unmerged at 09:08:45Z as superseded by PR #1311. PR #1311 merged at 09:10:14Z. Both source branch refs resolve to the same final head `960d32668e4966fe425b27d30bb51821fe189ed7`; the earlier PR #1310 head `fad357f08f016f0618504278bd63c64d507c8d5d` is the parent of the final commit.
+- Created two archive refs, one for each original branch name, and independently read both back at the exact SHA (2/2).
+- Open-PR listing returned no open PRs at this checkpoint. Original refs remain intact; no deletion, movement, rewrite or force-update.
+- Incremental inventory now 1,752 archive refs and 1,510 non-recycle source refs (from 1,733 / 1,494 prior baseline).
+- PR #1311 is merged to the production source line but is not declared deployed by this archive record. Release and natural-heartbeat acceptance remain separate.
+
+**event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.

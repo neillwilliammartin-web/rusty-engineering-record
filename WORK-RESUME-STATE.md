@@ -2647,3 +2647,27 @@ Check PR mergeability and CI. Merge only if GitHub reports it clean; then perfor
 - PR #1295 remains the sole active reconciliation PR: open, draft, unmerged, head `d04fa4b52a8623a644c7f6f286907c647cfb9ebe`; three documentation files, +1,779 / -0. Zero check runs and zero commit statuses; CI has not passed.
 - Next: continue review of PR #1295 documentation and repository-required checks. Do not merge without review/check evidence. Keep original refs and archive refs intact; branch deletion remains out of scope.
 - No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+
+## 2026-12-24T09:11:23Z — recycle-bin catch-up for closed PRs #1296–#1309
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; documentation branch: `docs/archive-closed-prs-1296-1309-20261224`; base `main` SHA `3c7a662cbf022cf118561def9fd831348cf85ed0`.
+- Archived 14 closed PR branch-head snapshots (#1296–#1309) and three separate current-head snapshots for branches #1296, #1302 and #1304, whose source refs had advanced after their PR-head snapshots.
+- **17/17 archive refs independently read back at exact SHA.** Full mapping and reasons are in `RECYCLE-BIN.md`.
+- All original source refs remain intact. No deletion, movement, rewrite or force-update. The current open PR #1310 remains unarchived and must be preserved as active work.
+- Previous inventory 1,733 archive refs / 1,494 non-recycle refs; incremental inventory now 1,750 / 1,508. This is an incremental count, not a fresh all-pages recount.
+- No production or live Rusty resources changed.
+- Next: open/review the documentation-only PR for exact content and mergeability; keep archive-only scope. Do not delete original refs.
+
+**event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
+
+
+## 2026-12-24T09:11:23Z — final PR #1310/#1311 branch heads archived
+
+- PR #1310 closed unmerged; PR #1311 merged at 09:10:14Z. Both original branches point to final commit `960d32668e4966fe425b27d30bb51821fe189ed7`.
+- Created and independently verified two archive refs for the two original branch names. The previous #1310 head `fad357f08f016f0618504278bd63c64d507c8d5d` is the parent of the final commit and remains reachable.
+- Total incremental catch-up since prior baseline: 19 archive refs (14 closed PR heads + 3 advanced current-head snapshots + 2 #1310/#1311 branch-identity snapshots); all exact-SHA readbacks passed.
+- Open-PR listing returned none at this checkpoint. No original source branch was deleted or changed.
+- Recycle-bin register and branch-status record updated on `docs/archive-closed-prs-1296-1309-20261224`. Production deployment was not changed by this documentation work; PR #1311 release acceptance is separate.
+
+**event_at:** `2026-12-24T09:11:23Z`; **prepared_at:** `2026-12-24T09:11:23Z`.
