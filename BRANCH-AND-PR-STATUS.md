@@ -1439,3 +1439,48 @@ No new archive refs were required. All four shared heads are already preserved a
 - Decision: retain both refs and archive as historical implementation/recovery evidence; no merge/deployment.
 
 No new archive refs were required. All four branch refs are already represented by exact shared-head archives. No source refs deleted, moved or rewritten; no production/runtime or live Moltbook changes.
+
+
+## 24 December 2026 — final six duplicate-head groups reviewed
+
+### Discussion-repair group
+
+- `rusty-discussion-repair-diagnostic-20261218` and `rusty-discussion-repair-final-20261218b` share `83c54044105691cf739465443ff2223aa36dc980`; exact archive exists.
+- Current head is **7 commits ahead / 1,306 behind** production, changing the AI-writing service and its tests.
+- PR #771 is closed unmerged at an older head; current head is one commit ahead of it. PR #773 is closed unmerged at the exact current head.
+- Decision: retain both refs; the compact discussion-repair behaviour remains unique to this candidate history.
+
+### Held-post intent-gate group
+
+- `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213` share `b05a3148315036f19cab61f6e815eabfd2c250dc`; exact archive exists.
+- The shared head is already an ancestor of production (zero ahead / 3,620 behind). PR #242 merged this exact head and its merge commit is also an ancestor of production. PR #239 is closed unmerged at the same head.
+- Decision: **source-level cleanup shortlist** — both branch refs appear redundant because the exact content is archived and integrated. Do not delete yet: verify tags, workflow/artifact references and protection, then use an auditable delete-ref action if supported. No deletion action was taken.
+
+### Moltbook read-recovery group
+
+- `rusty-moltbook-read-recovery-final-20261214` and `rusty-moltbook-read-recovery-release-final-20261214` share `0f926456e90fcefd70359fee13bc8348d3a2c43c`; exact archive exists.
+- Current head is **8 commits ahead / 3,487 behind** production, changing Moltbook read client, verification, runtime factory, verification learning tests and connectivity documentation.
+- PRs #292 and #294 are both closed unmerged at the exact shared head.
+- Decision: retain both refs; unique public-read/verification recovery work remains outside current production.
+
+### QA-feedback / RSS group
+
+- `rusty-one-release-candidate-qa-feedback-rss-final2-20261220` and `rusty-one-release-candidate-qa-feedback-rss-verified-20261220` share `fed0537e44bb9d90d291dd8506f7b973d600210b`; exact archive exists.
+- Current head is **13 commits ahead / 485 behind** production. PR #938 is merged and its merge commit is an ancestor of production; PR #937 is closed unmerged. However, the current shared head diverges from #938's merge commit (13 commits ahead / one behind), so the current branch contains distinct history not represented by the merge commit.
+- Decision: retain both refs and archive until the current 13-commit delta is reconciled against the merged version.
+
+### Public readback evidence telemetry group
+
+- `rusty-readback-evidence-telemetry-current-20261217` and `rusty-readback-evidence-telemetry-v2-20261217` share `fa02cd067482c041890d50cde9d8b49352fcc551`; exact archive exists.
+- Current head is **3 commits ahead / 1,913 behind** production and changes heartbeat-engine readback evidence plus tests.
+- PR #669 is merged and its merge commit is an ancestor of production; PR #667 is closed unmerged. The current shared head diverges from #669's merge commit (3 commits ahead / three behind), so the current branch is not simply the merged PR snapshot.
+- Decision: retain both refs and archive until the three-commit delta is reviewed.
+
+### Verification speed-unit group
+
+- `rusty-verification-speed-unit-20261212` and `rusty-verification-speed-unit-ci-20261212` share `fd534c245428f3dc2a2116d5092067198e1aa871`; exact archive exists.
+- Current head is **4 commits ahead / 4,039 behind** production and changes Moltbook verification parsing plus regression tests.
+- PRs #117 and #118 are both closed unmerged at the exact current head.
+- Decision: retain both refs; verification-regression evidence remains unique.
+
+All six shared-head archives already exist; no new archive refs were required. The held-post-intent pair is the only group in this batch marked as a source-level cleanup shortlist, still subject to tag/workflow/protection checks. No source refs deleted, moved or rewritten; no production/runtime or live Moltbook changes.
