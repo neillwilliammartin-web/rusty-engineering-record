@@ -381,6 +381,26 @@ test('D1 comment usage remains uncertain until public readback settles it', asyn
   assert.equal(budget.used, 1, 'repeated readback confirmation must not double-charge the action');
 });
 
+test('marking an already settled usage reservation uncertain is idempotent and preserves its charge', async () => {
+  const clock = createFakeClock('2026-12-24T22:46:00.000Z');
+  const runtime = createD1HeartbeatRuntime({ db: createD1(), limits: limits(), clock, platform: createFakePlatform() });
+  const reservation = await runtime.repository.reserveUsage(
+    'notificationReplies', 1, 'settled-readback-recovery-job', clock.now()
+  );
+  assert.equal(reservation.ok, true);
+  await runtime.repository.settleUsage(reservation.reservation.id, 1);
+
+  const first = await runtime.repository.markUsageUncertain(reservation.reservation.id);
+  const second = await runtime.repository.markUsageUncertain(reservation.reservation.id);
+  assert.equal(first.status, 'settled');
+  assert.equal(second.status, 'settled');
+
+  const budget = await runtime.repository.getBudgetSnapshot('notificationReplies', clock.now());
+  assert.equal(budget.used, 1, 'the accepted public action remains charged exactly once');
+  assert.equal(budget.pending, 0);
+  assert.equal(budget.uncertain, 0, 'readback recovery must not downgrade settled usage to uncertain');
+});
+
 test('partial remaining budget that cannot fit one action defers until UTC reset', async () => {
   const clock = createFakeClock('2026-12-07T23:50:00.000Z');
   const platform = createFakePlatform();
