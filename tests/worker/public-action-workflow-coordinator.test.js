@@ -647,6 +647,94 @@ test('a quarantined post with matching visible readback is isolated while only i
   ]);
 });
 
+test('public-action continuation reuses only the exact active heartbeat lease and profile check', async () => {
+  const step = durableStep();
+  const calls = [];
+  const independentComment = {
+    id: 'ordinary-comment:after-readback',
+    idempotencyKey: 'moltbook:ordinary-comment:after-readback',
+    priority: 2,
+    kind: 'ordinary-comment',
+    sourceId: 'thread-after-readback',
+    state: 'queued',
+    attempt: 0,
+    payload: { threadId: 'thread-after-readback', text: 'A fresh independent comment.' },
+    scheduledAt,
+    createdAt: scheduledAt
+  };
+  const leaseContinuation = {
+    runId: heartbeatId,
+    startedAt: scheduledAt,
+    leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+  };
+  const profileCheckSummary = {
+    available: true,
+    checkedAt: scheduledAt,
+    wakeSlot: scheduledAt
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() {
+        calls.push('pending-submissions');
+        return [];
+      },
+      async listDueJobs() {
+        calls.push('due-jobs');
+        return [independentComment];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id]);
+          return {
+            status: 'prepared',
+            submission: { actionId: id, jobId: id, usageReservationId }
+          };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    leaseContinuation,
+    profileCheckSummary,
+    heartbeatRunner: async input => {
+      assert.deepEqual(input.leaseContinuation, leaseContinuation);
+      assert.deepEqual(input.profileCheckSummary, profileCheckSummary);
+      assert.equal(input.isContinuation, true);
+      assert.equal(input.deferResearchToCoordinator, true);
+      return {
+        status: 'prepared',
+        job: independentComment,
+        preparedPublicAction: {
+          actionId: independentComment.id,
+          kind: independentComment.kind,
+          reservationId: null,
+          utcDate: '2026-12-22'
+        },
+        publicWrites: 0,
+        profileCheck: profileCheckSummary
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentComment.id);
+  assert.deepEqual(result.profileCheckSummary, profileCheckSummary);
+  assert.deepEqual(calls, [
+    'pending-submissions',
+    'due-jobs',
+    ['save-preparation', independentComment.id]
+  ]);
+});
+
 test('a visible-unverified accepted thread comment is isolated while independent comments and replies proceed', async () => {
   const step = durableStep();
   const calls = [];
