@@ -1,14 +1,15 @@
-# Branch and PR status — 241 archive refs indexed (2026-12-24)
+# Branch and PR status — 242 archive refs indexed (2026-12-24)
 
-- Fresh live Git ref scan: 241 `archive/recycle-bin/` refs; RECYCLE-BIN.md now indexes all 241 exact ref names and SHAs. Every archive SHA is verified against its exact current source or recorded PR-head/merge SHA.
-- 235 archive refs match current non-archive source branch heads; six historical snapshots have no current source branch but remain preserved and recorded. Alias refs are not counted as unique commit histories.
-- Newly indexed exact heads: merged PR #1260 and closed-unmerged PRs #1261, #1262 and #1263. Each source branch head and archive ref was read back at the same 40-character SHA; the #1261/#1262/#1263 secondary aliases duplicate their primary exact head.
+- Fresh live Git ref scan: 242 `archive/recycle-bin/` refs; RECYCLE-BIN.md now indexes all 242 exact ref names and SHAs. Every archive SHA is verified against its exact current source or recorded PR-head/merge SHA.
+- 236 archive refs match current non-archive source branch heads; six historical snapshots have no current source branch but remain preserved and recorded. Alias refs are not counted as unique commit histories.
+- Newly indexed exact heads: merged PR #1260 and #1264, plus closed-unmerged PRs #1261, #1262 and #1263. Each source branch head and archive ref was read back at the same 40-character SHA; secondary aliases duplicate their primary exact head.
 - All 97 candidate branches remain classified: 84 contain candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits. All 91 distinct candidate-head SHAs retain exact-SHA archive coverage.
 - Held-post-intent pair remains protected with two non-expired source-CI artifacts expiring 12 January 2027; retain both source refs and evidence until expiry and re-checks.
 - Tags [], GitHub Releases [], rulesets []. Classic branch-protection read remains HTTP 403; protection is unverified. No connected GitHub delete-ref action is exposed.
 - No source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 
 ---
+
 
 
 # Final lifecycle review — 233 archive refs reconciled (2026-12-24T03:28:00Z)
