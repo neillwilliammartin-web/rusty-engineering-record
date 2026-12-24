@@ -879,6 +879,108 @@ test('a visible-unverified accepted thread comment is isolated while independent
   ]);
 });
 
+test('an accepted non-retryable comment with a durable remote ID and unavailable readback is isolated while independent comments and replies proceed', async () => {
+  const step = durableStep();
+  const calls = [];
+  const remoteId = 'moltbook-accepted-comment-with-unavailable-readback';
+  const pendingActionId = 'notification-reply:accepted-readback-unavailable';
+  const pendingJob = {
+    id: pendingActionId, idempotencyKey: 'notification-reply:accepted-readback-unavailable',
+    priority: 2, kind: 'notification-reply', sourceId: 'notification-unavailable-readback',
+    state: 'held', reason: 'public-readback-unavailable', attempt: 1,
+    payload: { notificationId: 'notification-unavailable-readback', text: 'Already accepted.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const pendingIntent = {
+    id: pendingActionId, idempotencyKey: pendingJob.idempotencyKey,
+    state: 'intent-saved', kind: 'notification-reply', sourceId: pendingJob.sourceId,
+    payload: pendingJob.payload
+  };
+  const pendingSubmission = {
+    actionId: pendingActionId, jobId: pendingActionId,
+    idempotencyKey: pendingJob.idempotencyKey, state: 'receipt-saved',
+    receipt: { transportOutcome: 'accepted' }
+  };
+  const pendingOutcome = {
+    actionId: pendingActionId, idempotencyKey: pendingJob.idempotencyKey,
+    transportOutcome: 'accepted', publicReadback: 'unavailable',
+    publicReadbackEvidence: {
+      available: false, visible: false, remoteId, readbackAt: now,
+      evidence: 'public-readback-unavailable'
+    },
+    submissionEvidence: {
+      remoteId, verified: true, verificationRequired: true,
+      verificationStatus: 'verified', verificationAttemptCount: 3,
+      verificationAnswerWasSubmitted: false
+    },
+    resolution: {
+      state: 'uncertain', retryable: false, reason: 'public-readback-unavailable'
+    },
+    recordedAt: now
+  };
+  const independentReply = {
+    id: 'notification-reply:independent-after-unavailable-readback',
+    idempotencyKey: 'moltbook:notification-reply:independent-after-unavailable-readback',
+    priority: 3, kind: 'notification-reply', sourceId: 'post-independent-after-unavailable-readback',
+    state: 'queued', attempt: 0,
+    payload: { notificationId: 'notification-independent', postId: 'post-independent', parentCommentId: 'parent-independent', text: 'A separate public reply.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const independentComment = {
+    ...independentReply,
+    id: 'ordinary-comment:independent-after-unavailable-readback',
+    idempotencyKey: 'moltbook:ordinary-comment:independent-after-unavailable-readback',
+    kind: 'ordinary-comment'
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{ submission: pendingSubmission, job: pendingJob, intent: pendingIntent, outcome: pendingOutcome }];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pendingJob, independentReply, independentComment];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const reservationId = 'usage-reservation:independent-after-unavailable-readback';
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.deepEqual(input.jobs.map(item => item.id), [independentReply.id, independentComment.id],
+        'the accepted uncertain action must stay excluded while unrelated comments and replies proceed');
+      return {
+        status: 'prepared', job: independentReply,
+        preparedPublicAction: {
+          actionId: independentReply.id, kind: independentReply.kind,
+          reservationId, utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentReply.id);
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['save-preparation', independentReply.id, now, reservationId]
+  ]);
+});
+
 test('a visible-unverified comment with retryable resolution remains readback-only', async () => {
   const step = durableStep();
   const pendingActionId = 'thread-participation:retryable-visible';
