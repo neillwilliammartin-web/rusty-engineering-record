@@ -319,8 +319,9 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; two hundred and forty-nine archive refs have been created.
-- **Verify archive refs:** available; two hundred and forty-seven archive refs have been independently confirmed against their exact current source or recorded PR-head/merge-commit SHA; two older documentation snapshots have no current source ref. Duplicate aliases are counted as refs, not unique commit histories.
+- **Create exact-SHA archive refs:** available; two hundred and fifty-two archive refs have been created.
+- **Verify archive refs:** available; two hundred and fifty archive refs have exact live-source or recorded PR-head/merge SHA matches; two older documentation snapshots have no current source branch.
+- **Canonical index coverage:** 249 formal table entries, plus three terminal administrative self-reference refs documented separately. These are exact PR heads for closed PRs #1274, #1276 and #1277; they are intentionally not recursively added to the table. PR #1275's own merged administrative head is retained through PR metadata and its source branch rather than recursively archived.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -411,6 +412,14 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1271](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1271) — reconciled 247 archive refs; merged.
 
 - [#1272](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1272) — stale-base archive-index follow-up; closed unmerged; exact head archived.
+
+- [#1274](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1274) — closed unmerged duplicate archive-index proposal; exact head retained as a terminal administrative archive ref.
+
+- [#1275](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1275) — merged the 249-ref archive reconciliation; its own administrative head is not recursively archived.
+
+- [#1276](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1276) — closed unmerged duplicate archive-index proposal; exact head retained as a terminal administrative archive ref.
+
+- [#1277](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1277) — closed unmerged duplicate archive-index proposal; exact head retained as a terminal administrative archive ref.
 
 ## Required audit record for every future entry
 
@@ -720,3 +729,14 @@ The thirteen zero-unique candidate branches remain only a *future* retirement sh
 - Added `archive/recycle-bin/2026-12/docs-index-pr1240-head-working-update-20261224` at SHA `6a67fbdd5cdf3c9dce699206357be71d10617cb4` as an exact source snapshot of `docs/index-pr1240-head-20261224`; that source branch is present and matches the archive SHA.
 - Added `archive/recycle-bin/2026-12/pr-1246-head-docs-index-222-held-intent-artifacts-20261224` at SHA `066e1a9b1b358f38be6fe240dc57052780af9ee0` as a secondary exact-SHA alias for PR #1246's already indexed head.
 - The canonical table now lists all 227 live archive refs; all 227 archive ref SHAs match their recorded SHAs. Three documentation snapshots are now orphaned from current source refs but remain recoverable. No original source branch was deleted, moved or rewritten.
+
+
+## Terminal administrative archive refs — 24 December 2026
+
+The live archive prefix contains 252 refs. The canonical table has 249 formal entries; three further exact PR-head refs are retained as terminal administrative self-references rather than recursively expanding the index:
+
+- PR #1274, closed unmerged: `archive/recycle-bin/2026-12/pr-1274-head-docs-final-249-index-pr1272-head-20261224-cf2e4f239c` — SHA `cf2e4f239cc314aa9ba747aadfd8440fce8e80f0`.
+- PR #1276, closed unmerged: `archive/recycle-bin/2026-12/pr-1276-head-docs-index-249-pr1272-head-final-20261224-2b086e41fb` — SHA `2b086e41fb90cb06e5baa7fc46cc70b8e270ea57`.
+- PR #1277, closed unmerged: `archive/recycle-bin/2026-12/pr-1277-head-docs-index-249-pr1269-1272-heads-current-main-20261224-275a7a6e5d` — SHA `275a7a6e5db039ea01de37f4c2466f4a1cba20bc`.
+
+All three archive refs were independently read back and match their exact retained source branch / PR-head SHAs. PR #1275 merged the 249-ref reconciliation; its own administrative head is not recursively archived. No further index PR should be opened solely to index administrative index PR heads.
