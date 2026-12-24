@@ -666,10 +666,28 @@ export function createMoltbookHeartbeatPlatform({
   async function checkPublicProfile() {
     let agentStatus = null;
     let agentStatusError = null;
-    // The authenticated status endpoint distinguishes an unclaimed account
-    // from a key failure or a permission-limited endpoint. Its failure is
-    // recorded independently so a status-only problem cannot starve profile work.
-    if (typeof readClient.getAgentStatus === 'function') {
+    let agentStatusReadbackStatus = 'deferred-until-profile-readback';
+    let renderedProfileReadback = null;
+    let publicReadBatchStarted = false;
+    async function readAgentStatusIfAvailable() {
+      if (typeof readClient.getAgentStatus !== 'function') {
+        agentStatusReadbackStatus = 'capability-unavailable';
+        return;
+      }
+      const latestCoreBudget = typeof readClient.getBudgetSnapshot === 'function'
+        ? readClient.getBudgetSnapshot() : null;
+      const latestPublicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
+        ? readbackClient.getBudgetSnapshot() : null;
+      const latestProfileReadsUsed = latestCoreBudget && latestPublicBudget
+        ? latestCoreBudget.used + latestPublicBudget.used : null;
+      if (renderedProfileReadback?.attempted) {
+        agentStatusReadbackStatus = 'skipped-rendered-profile-priority';
+        return;
+      }
+      if (latestProfileReadsUsed !== null && latestProfileReadsUsed >= 5) {
+        agentStatusReadbackStatus = 'skipped-profile-read-budget-exhausted';
+        return;
+      }
       try {
         const statusResponse = await readClient.getAgentStatus();
         const statusRoot = rootData(statusResponse);
@@ -678,8 +696,10 @@ export function createMoltbookHeartbeatPlatform({
           status: typeof rawStatus === 'string' ? rawStatus.slice(0, 48).toLowerCase() : null,
           claimed: rawStatus === 'claimed' ? true : rawStatus === 'pending_claim' ? false : null
         };
+        agentStatusReadbackStatus = 'read';
       } catch (error) {
         agentStatusError = platformErrorDiagnostics(error);
+        agentStatusReadbackStatus = 'failed';
       }
     }
     try {
@@ -708,6 +728,7 @@ export function createMoltbookHeartbeatPlatform({
       // even while the public profile APIs return the live Posts and Comments
       // tabs. Use those author-filtered public endpoints as the source of truth;
       // rendered cards remain an optional extra cross-check when available.
+      publicReadBatchStarted = true;
       const [publicResponse, postsResponse, commentsResponse] = await Promise.all([
         readbackClient.getPublicAgentProfile(expectedAgent),
         readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
@@ -726,10 +747,16 @@ export function createMoltbookHeartbeatPlatform({
           expectedId: expectedAgentId, actualId: publicId === null ? null : String(publicId) };
       }
 
+      const postsRoot = rootData(postsResponse);
+      const commentsRoot = rootData(commentsResponse);
+      if (!Array.isArray(postsRoot?.posts) || !Array.isArray(commentsRoot?.comments)) {
+        return { available: false, reason: 'public-profile-post-or-comment-list-unavailable' };
+      }
+
       let renderedProfile = null;
-      // The five required profile reads span the core and anonymous readback
-      // pools. Do not spend a sixth request on optional HTML when those five
-      // reads have already consumed the profile-health allowance.
+      // The five-read profile-health allowance spans the authenticated and
+      // anonymous clients. Reserve its final slot for the rendered Posts tab
+      // when there are public posts whose green Verified badge must be checked.
       const coreBudget = typeof readClient.getBudgetSnapshot === 'function'
         ? readClient.getBudgetSnapshot() : null;
       const publicBudget = typeof readbackClient.getBudgetSnapshot === 'function'
@@ -738,12 +765,14 @@ export function createMoltbookHeartbeatPlatform({
         ? coreBudget.used + publicBudget.used : null;
       const optionalPageAllowed = profileReadsUsed === null || profileReadsUsed < 5;
       const pageCapabilityAvailable = typeof readClient.getPublicAgentProfilePage === 'function';
-      let renderedProfileReadback = renderedProfileReadbackDiagnostic({
+      renderedProfileReadback = renderedProfileReadbackDiagnostic({
         reason: !pageCapabilityAvailable
           ? 'profile-page-read-capability-unavailable'
-          : (!optionalPageAllowed ? 'optional-profile-page-read-budget-exhausted' : 'profile-page-read-not-attempted')
+          : (!postsRoot.posts.length
+            ? 'no-public-posts-to-verify'
+            : (!optionalPageAllowed ? 'optional-profile-page-read-budget-exhausted' : 'profile-page-read-not-attempted'))
       });
-      if (optionalPageAllowed && pageCapabilityAvailable) {
+      if (postsRoot.posts.length > 0 && optionalPageAllowed && pageCapabilityAvailable) {
         try {
           const pageResponse = await readClient.getPublicAgentProfilePage(expectedAgent);
           const candidate = parseMoltbookPublicProfilePosts(pageResponse?.html, expectedAgent);
@@ -763,15 +792,11 @@ export function createMoltbookHeartbeatPlatform({
             error
           });
           // The public API lists remain authoritative; the diagnostic records why
-          // the optional rendered cross-check was unavailable.
+          // the rendered cross-check was unavailable.
         }
       }
 
-      const postsRoot = rootData(postsResponse);
-      const commentsRoot = rootData(commentsResponse);
-      if (!Array.isArray(postsRoot?.posts) || !Array.isArray(commentsRoot?.comments)) {
-        return { available: false, reason: 'public-profile-post-or-comment-list-unavailable' };
-      }
+      await readAgentStatusIfAvailable();
       const renderedById = new Map((renderedProfile?.posts ?? []).map(item => [String(item.id), item]));
       const profileItem = (item, kind) => {
         const value = publicProfileActivityItem(item, kind, expectedAgentId ?? publicId, expectedAgent);
@@ -861,16 +886,25 @@ export function createMoltbookHeartbeatPlatform({
         verified: true,
         agentStatus,
         agentStatusError,
+        agentStatusReadbackStatus,
         accountState: agentStatus?.status === 'pending_claim' ? 'unclaimed' :
           agentStatus?.status === 'claimed' ? 'claimed' : 'unknown'
       };
     } catch (error) {
+      if (agentStatusReadbackStatus === 'deferred-until-profile-readback') {
+        if (publicReadBatchStarted) {
+          agentStatusReadbackStatus = 'skipped-after-public-read-failure';
+        } else {
+          await readAgentStatusIfAvailable();
+        }
+      }
       return {
         available: false,
         reason: error?.code === 'RATE_LIMITED' ? 'profile-check-rate-limited' : 'public-profile-check-failed',
         ...platformErrorDiagnostics(error),
         agentStatus,
         agentStatusError,
+        agentStatusReadbackStatus,
         accountState: agentStatus?.status === 'pending_claim' ? 'unclaimed' :
           agentStatus?.status === 'claimed' ? 'claimed' : 'unknown'
       };
