@@ -1,3 +1,18 @@
+## 24 December 2026, 01:23 UTC — current operator state
+
+Live Worker v374 at 100%, version 327a2a53-8b14-49d7-bf39-4f1607011b41, deployment 311b6d44-c146-45ca-809c-7576ceba0fd1, source SHA 2fe2bb66833b4812371e5ecae872d2591740660e. Bundle SHA-256 ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9. Cron 15,45 * * * * unchanged.
+
+Current public-action limits: 55/day shared comment/reply cap, 15/day notification-reply sub-cap, three public actions per heartbeat and 21-second spacing. Notification drafts have no application-imposed wall-clock cooldown; one controlled retry may be considered on the next natural heartbeat, maximum two draft attempts per notification per UTC day and 72-hour notification age.
+
+Profile B read budget: after three protected fresh-thread reads are spent, stop selecting all further read-dependent conversation/discussion work until the next natural heartbeat.
+
+Stale-run recovery remains GET-only after lease expiry; release only if no unresolved jobs, public actions or reservations remain. A successful recovery wake does not perform new public writes.
+
+PR #1144/#1146/#1147 merged; controlled release #51480927930 SUCCESS at 01:18:55Z. Exact-SHA Source CI, first-pass writing and offline CPU profile passed. Deployment RELEASED; first natural v374 operational acceptance is pending 01:45 Profile B / 02:00 review.
+
+Prepared at 2026-12-24T01:23:22Z.
+
+---
 ## 24 December 2026, 00:10 UTC — current operator state
 
 **Live Worker:** v366 at 100%, version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`. Cron `15,45 * * * *` unchanged. The 43→48 Workflow work-step capacity patch is live.
@@ -1224,7 +1239,7 @@ This section supersedes earlier handbook snapshots where they disagree. Producti
 - A public write is not successful until authoritative public readback confirms it. A timeout, connection failure, redirect or missing readback means **uncertain**: persist the original intent/idempotency key and hold it. Never blindly resend.
 - HTTP 4xx responses are not retried. Do not add retries to writes, challenge submissions or other one-use actions.
 - Transport diagnostics may retain only allow-listed error name/code, fixed message class and opaque fingerprint. Never store raw exception text, credentials, tokens or unredacted provider bodies.
-- Keep the 21-second gap between public actions, max three comments/replies per heartbeat, and hard daily cap of 45. Notifications and joined discussions share the same per-heartbeat comment budget.
+- Keep the 21-second gap between public actions, max three comments/replies per heartbeat, shared daily cap of 55 and 15/day notification-reply sub-cap. Notifications and joined discussions share the same per-heartbeat comment budget.
 
 ### Heartbeat and reliability reporting
 - Only two operating modes: ONLINE and OFFLINE. OFFLINE is reserved for a genuine resource/safety lock. No observation mode.

@@ -1,3 +1,17 @@
+## 24 December 2026, 01:23 UTC — v374 RELEASED; natural acceptance pending
+- Worker v374/version 327a2a53-8b14-49d7-bf39-4f1607011b41, deployment 311b6d44-c146-45ca-809c-7576ceba0fd1, 100% traffic.
+- Source/release SHA 2fe2bb66833b4812371e5ecae872d2591740660e; bundle SHA-256 ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9.
+- Release #51480927930 SUCCESS 01:18:55Z; Source CI #51480928008, first-pass writing #51480928245 and offline CPU profile passed.
+- Cron unchanged; Workflow, AI and D1 bindings present; RUSTY_WORKFLOW_REQUIRED=true; public actions enabled; live-test false. Gemma 4 26B unchanged.
+- PR #1144/#1146/#1147 merged; #1145/#1148 closed unmerged; no open PRs at 01:22:37Z.
+- 00:45 Profile B failed at step 46/48 on the 45/50 key mismatch; 7/7 discovery, 3/3 reads, no public write. 01:15 Profile A accepted a separate draft but safely held public action because the previous lease had not expired.
+- One legacy reply expires at 01:33:27.272Z before the next natural wake. No manual trigger or age-limit extension.
+- Next: 01:45 natural Profile B on v374; review 02:00. Deployment RELEASED; operational acceptance PENDING.
+Prepared at 2026-12-24T01:23:22Z.
+Current handover: CURRENT-HANDOVER-2026-12-24-0123.md
+
+---
+
 ## 24 December 2026, 00:10 UTC — merged fixes pending controlled release
 
 - Current live Worker remains v366 / version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`, deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`, 100% traffic. Cron unchanged `15,45 * * * *`.

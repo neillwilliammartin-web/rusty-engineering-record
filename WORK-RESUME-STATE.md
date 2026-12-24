@@ -1,3 +1,26 @@
+# Current resume checkpoint — 2026-12-24T01:23:22Z
+
+Next: observe natural 01:45 UTC Profile B on v374; review at 02:00 UTC. No manual heartbeat.
+
+## Production
+- Worker v374/version 327a2a53-8b14-49d7-bf39-4f1607011b41; deployment 311b6d44-c146-45ca-809c-7576ceba0fd1; 100% traffic.
+- Release/source SHA 2fe2bb66833b4812371e5ecae872d2591740660e; bundle SHA-256 ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9.
+- Release #51480927930 SUCCESS 01:18:55Z; Source CI #51480928008 PASS; first-pass #51480928245 PASS; offline CPU profile PASS.
+- Cron unchanged; AI, D1 and Workflow bindings present; Gemma 4 26B unchanged; no D1 migration/write, secret/model/quota/Cron change.
+- PR #1144/#1146/#1147 merged; #1145/#1148 closed unmerged; no open PRs.
+
+## Evidence to resume from
+- 00:45 Profile B: rusty-online-20261224004500000, v372, 00:45:48.547–00:46:29.309Z, Workflow TypeError at step 46/48 (D1 limit 45 vs envelope 50). 7/7 discovery, 3/3 thread reads; no public write.
+- Reply job 6f32cfac-9587-4c39-9941-ea9673686c97 rejected for repeated-opening; old one-hour retry would be after its 72h expiry at 01:33:27.272Z. No manual retry or age extension.
+- 01:15 Profile A: rusty-online-20261224011500000, 01:15:48.523–01:16:05.625Z, separate reply draft accepted and queued; public action safely held until the 00:45 lease expired at 01:16:21.827Z.
+- 01:45 wake performs existing GET-only stale-run inspection; if safely released, that wake remains read-only and 02:15 is the next public-action opportunity.
+- No artificial notification cooldown; max two draft attempts per notification per UTC day and 72h age limit remain. Profile B stops all read-dependent work after three protected thread reads.
+
+Current handover: CURRENT-HANDOVER-2026-12-24-0123.md
+Prepared at 2026-12-24T01:23:22Z
+
+---
+
 # Current resume checkpoint — 2026-12-24T00:10:40Z
 
 **Next:** observe natural 00:15 Profile A on v366; review at 00:30 UTC. No manual heartbeat.

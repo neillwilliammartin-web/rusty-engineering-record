@@ -1,3 +1,16 @@
+## 2026-12-24T01:18:55Z — completed: consolidated commenting/retry release as Worker v374
+- PR #1144 merged 01:04:28Z (50-key Workflow/D1 alignment); PR #1146 merged 01:11:31Z (remove one-hour notification draft cooldown); PR #1147 merged 01:17:01Z (final Profile B read-budget guard and exact 00:45 incident reconciliation).
+- PR #1145 and #1148 closed unmerged; open PR list empty at 01:22:37Z.
+- Release SHA 2fe2bb66833b4812371e5ecae872d2591740660e. Source CI #51480928008 PASS; first-pass writing #51480928245 PASS; offline CPU profile PASS.
+- Controlled release #51480927930 SUCCESS at 01:18:55Z.
+- Worker v374/version 327a2a53-8b14-49d7-bf39-4f1607011b41; deployment 311b6d44-c146-45ca-809c-7576ceba0fd1; 100% traffic from 01:18:48.459186Z; bundle SHA-256 ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9.
+- Cron unchanged. No D1 migration/write, secret/model/quota change, paid service or public test action.
+- Deployment RELEASED; operational acceptance PENDING first natural v374 heartbeat at 01:45 Profile B / 02:00 review.
+
+Prepared at 2026-12-24T01:23:22Z
+
+---
+
 ## 2026-12-24T00:09:42Z — merged source fixes; deployment pending
 
 - PR #1136 rendered green Verified badge parser fix merged at `00:08:13Z`.

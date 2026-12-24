@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, 01:23 UTC
+- Production branch rusty-production-release-20261211 head: 2fe2bb66833b4812371e5ecae872d2591740660e.
+- Worker v374 at 100%; version 327a2a53-8b14-49d7-bf39-4f1607011b41; deployment 311b6d44-c146-45ca-809c-7576ceba0fd1.
+- PR #1144 merged 01:04:28Z; PR #1146 merged 01:11:31Z; PR #1147 merged 01:17:01Z.
+- PR #1145 and #1148 closed unmerged as duplicates. Open PR list empty at 01:22:37Z. No runtime candidate remains open.
+- Main remains the separate documentation/coordination branch; production release branch remains separate. This docs update is based on main SHA 1731b23f811b112876dd28baad3ea827cb6b26fe and does not alter production source.
+- Next natural v374 acceptance: 01:45 Profile B / review 02:00 UTC. No manual heartbeat.
+Prepared at 2026-12-24T01:23:22Z
+
+---
+
 # Branch and PR status — 24 December 2026, 00:10 UTC
 
 - Production branch `rusty-production-release-20261211` head: `1db06615fa8ab38e8e86c237dfac007be2b94ee7`.

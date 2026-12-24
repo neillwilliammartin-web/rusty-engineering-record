@@ -317,3 +317,48 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Notion Control Board and Heartbeat Timetable updated with v360 deployment, 22:15 Profile A evidence, durable daily count 2/5 and next 22:45 Profile B validation.
 - Owner-approved next runtime scope remains daily original-post count reconciliation only; timestamp reporting and diagnostics deferred; optional lane already released.
 
+
+### 2026-12-24T00:45:48.547Z — natural Profile B heartbeat started on v372
+- Heartbeat rusty-online-20261224004500000; Worker v372/version dd567c59-47a7-4552-8d84-f99350f87a4f; source 179e0d16f843214cbd55d16483e970434b570b57.
+- Profile B completed 7/7 protected discovery requests and 3/3 fresh-thread reads. No public write.
+
+### 2026-12-24T00:46:29.309Z — 00:45 Workflow errored
+- Workflow errored at step 46/48 with a TypeError: D1 selector accepted at most 45 completed keys while the Workflow envelope allowed 50.
+- A joined-conversation read was selected after the 3/3 protected thread-read lane was exhausted; it returned worker_subrequest_budget_exhausted, checked zero conversations and deferred one.
+- Notification reply job 6f32cfac-9587-4c39-9941-ea9673686c97 persisted; first draft rejected for repeated-opening; cursor committed; no public reply.
+
+### 2026-12-24T01:04:28Z — PR #1144 merged
+- PR head c43426b829bb4886d05f0d044377dc4857d983d0; merge SHA 3b1b28a6e9b215fe0d7de992db37e7161c0c6172. Aligned the Workflow envelope and both D1 selectors on the 50-key bound.
+
+### 2026-12-24T01:11:31Z — PR #1146 merged
+- PR head 9f13bfd5979afd734134914b5a470d09711550c7; merge SHA 0d5242a2c6f3be4b2fc60cd5128783dd802b67f8. Removed the application-imposed one-hour notification-draft cooldown; two-attempt daily cap and 72-hour age limit remain.
+
+### 2026-12-24T01:15:48.523Z — natural Profile A heartbeat started on v372
+- Heartbeat rusty-online-20261224011500000; ended 01:16:05.625Z. A separate notification reply draft was accepted first time and queued as 1bdb100b-2541-4f16-885e-a9e1d62ed001.
+- Public-action work was safely held because the 00:45 active-run lease had not expired. No public write.
+
+### 2026-12-24T01:16:21.827Z — 00:45 active-run lease expiry
+- Lease expiry passed naturally. Existing GET-only stale-run recovery remains the next natural wake's responsibility; no manual state mutation or heartbeat trigger.
+
+### 2026-12-24T01:17:01Z — PR #1147 merged
+- PR head 78fa354fd44be59130d6822ac1c19cfaf0c806b6; merge/release SHA 2fe2bb66833b4812371e5ecae872d2591740660e. Added final Profile B exhausted-read guard, exact 00:45 incident reconciliation and CPU-profile trigger coverage.
+
+### 2026-12-24T01:18:45.521402Z — Workflow-enabled Worker v374 version created
+- Version 327a2a53-8b14-49d7-bf39-4f1607011b41; exact source tag 2fe2bb66833b4812371e5ecae872d2591740660e.
+
+### 2026-12-24T01:18:48.459186Z — Worker v374 deployed to 100%
+- Deployment 311b6d44-c146-45ca-809c-7576ceba0fd1; bundle SHA-256 ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9.
+- Cron 15,45 * * * * unchanged; AI/D1/Workflow bindings present; no secret values read.
+
+### 2026-12-24T01:18:55Z — controlled release #51480927930 completed SUCCESS
+- Source CI #51480928008 PASS; first-pass writing #51480928245 PASS; offline CPU profile PASS (33 isolated profiles; not production CPU proof).
+- Cloudflare Free reserve, legacy Cron CPU baseline, exact historical Workflow reconciliation, artifact/bundle identity, bindings, safe gap, 100% traffic and unchanged Cron gates passed.
+
+### 2026-12-24T01:21:40.530Z–01:22:30.027Z — Notion heartbeat records updated
+- Created 00:45 report page 44081aff-b0fd-81d6-a775-cce7887099e5; Heartbeat Timetable updated 01:21:57.104Z; Control Board updated 01:22:30.027Z.
+
+### 2026-12-24T01:22:37Z — operator checkpoint prepared
+- Worker v374 at 100%; release/source SHA 2fe2bb66833b4812371e5ecae872d2591740660e; no open PRs.
+- Next natural acceptance: 01:45 Profile B / 02:00 review. If that wake only performs read-only stale-run recovery, 02:15 Profile A is the next public-action opportunity.
+- One legacy notification reply expires at 01:33:27.272Z before 01:45; no manual trigger or age-limit extension.
+- Prepared at 2026-12-24T01:23:22Z; persisted in the docs-only main commit identified by GitHub commit metadata.

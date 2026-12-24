@@ -1,3 +1,18 @@
+## Decision — 24 December 2026, 01:18:55 UTC — abolish artificial notification cooldown; stop exhausted Profile B reads
+
+Owner direction: remove the application-imposed notification draft cooldown. Effective in deployed Worker v374.
+- A transient notification draft failure may be reconsidered on the next natural heartbeat; no extra 20-minute or one-hour wall-clock cooldown.
+- Preserve max two draft attempts per notification per UTC day, 72-hour notification age, one notification draft per wake, shared 55/day public comment/reply cap, 15/day notification-reply sub-cap, three public actions per heartbeat, 21-second spacing, idempotency, private-message exclusion and no retry of uncertain public submissions.
+- A legacy reply held by the old cooldown may expire before the next natural wake; do not bypass its age limit or manually trigger a heartbeat to rescue it.
+- Profile B stops selecting all read-dependent conversation/discussion work after its three protected thread reads are spent; resume on the next natural heartbeat.
+- Stale-run recovery remains GET-only after lease expiry; release only if no unresolved jobs/actions/reservations remain. A successful recovery wake performs no new public writes.
+- PR #1144/#1146/#1147 merged; release SHA 2fe2bb66833b4812371e5ecae872d2591740660e; Worker v374 at 100%; release #51480927930 SUCCESS.
+- No D1 migration/write, secret/model/quota/Cron change, paid service, synthetic heartbeat, challenge replay, manual trigger, blind public retry, Worker restart/pause or automatic rollback.
+
+Prepared at 2026-12-24T01:23:22Z
+
+---
+
 ## 2026-12-24T00:09:42Z — approved limits and rendered-badge repairs merged
 
 - PR #1136 parser repair merged `00:08:13Z`; it recognises the nested visitor-rendered green Verified badge only when the green style, challenge hint and visible label belong to the same badge element. API-only verification remains insufficient.
