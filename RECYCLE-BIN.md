@@ -100,8 +100,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; fifty archive refs have been created.
-- **Verify archive refs:** available; forty-eight archive refs match their original branch or recorded PR-head SHA exactly; two orphaned documentation archives have no current source ref, but each archive ref resolves to its recorded exact commit SHA.
+- **Create exact-SHA archive refs:** available; sixty-one archive refs have been created.
+- **Verify archive refs:** available; fifty-nine archive refs match their original branch or recorded PR-head SHA exactly; two orphaned documentation archives have no current source ref, but each archive ref resolves to its recorded exact commit SHA.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -141,7 +141,7 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1180](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1180) — notification diagnostic and stale docs archive reconciliation; closed unmerged after main advanced; branch retained.
 - [#1181](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1181) — clean-base notification diagnostic follow-up; closed unmerged after a concurrent main update caused merge conflicts; branch retained.
 - [#1182](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1182) — indexed 49 exact-SHA archives, including notification diagnostics and stale documentation head; merged.
-- [#1183](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1183) — indexed the merged PR #1157 test-trigger documentation head and reconciled the 50-ref archive total; documentation-only.
+- [#1183](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1183) — indexed the merged PR #1157 test-trigger documentation head and reconciled the 50-ref archive total; documentation-only; merged.
 
 ## Required audit record for every future entry
 
