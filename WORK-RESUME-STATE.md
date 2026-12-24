@@ -1,3 +1,14 @@
+## 2026-12-24T02:49:09.357Z — 131 archive refs; all 97 current candidate refs documented
+
+- Archive inventory remains 131 refs, all indexed; 129 verified exact source/PR-head matches and two older orphaned documentation snapshots with exact commit objects.
+- Added the final 19 currently unrecorded candidate refs to the named audit. All 19 current heads were re-read and compared by exact SHA against rusty-production-release-20261211; each has non-zero candidate-only commit ancestry (1–1,306). This is not proof that all code is unreleased, because merged PRs may have been squash-merged.
+- Current candidate inventory is 97; all 97 current candidate refs now have named audit entries, with one historical alias retained for traceability. Of the final 19: one merged PR (#944), eleven closed unmerged PRs, seven without exact PR association. The #944 PR head is archived separately; the current source branch has advanced and is retained.
+- Preserve original refs pending content-equivalence, tag/workflow-reference, protection and recovery review. No source refs deleted, moved or rewritten; no delete-ref action is exposed.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+- Next: review non-candidate branch families and exact duplicate-head groups; only consider retirement when a supported delete-ref action and all safeguards are available.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
