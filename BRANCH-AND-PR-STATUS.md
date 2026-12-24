@@ -1,3 +1,13 @@
+# Branch and PR status — archive register snapshot (2026-12-24T04:25:34.690Z)
+
+- Live archive refs read: 1134; 11 late-arriving refs added to PR #1295 in this pass.
+- Previously indexed refs: 1123; no SHA mismatches found.
+- PR #1295 remains a draft documentation-only change; do not merge until a final pre-merge reconciliation is clean.
+- Original source branches remain untouched. No deletion, movement, rewrite, production or live Moltbook activity.
+- Source and PR associations are provisional where archive naming normalised slashes or independent evidence is absent.
+
+---
+
 # Branch and PR status — archive register snapshot (2026-12-24T04:24:57.170Z)
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`.
