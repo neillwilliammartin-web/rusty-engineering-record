@@ -110,6 +110,17 @@ function runtimeFor(runtimeFactory, env, envelope) {
   return runtime;
 }
 
+const PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS = 6 * 60 * 60_000;
+
+function pendingSubmissionNeedsRecovery(pending, now) {
+  if (pending?.outcome?.publicReadback !== 'visible-unverified') return true;
+  const readbackAt = pending.outcome.publicReadbackEvidence?.readbackAt ?? pending.outcome.readbackAt;
+  const readbackMs = Date.parse(readbackAt ?? '');
+  const nowMs = Date.parse(now ?? '');
+  return !Number.isFinite(readbackMs) || !Number.isFinite(nowMs) ||
+    nowMs - readbackMs >= PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS;
+}
+
 function ownsActiveHeartbeatLease(state, heartbeatId, now) {
   const active = state?.activeRun;
   const expiry = Date.parse(active?.leaseExpiresAt ?? '');
@@ -297,12 +308,19 @@ export async function runPublicActionPreparationStep({
     if (typeof runtime.repository.listPendingPublicActionSubmissions !== 'function') {
       throw new TypeError('public-action Workflow submission recovery selector is unavailable');
     }
-    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(1, now);
+    // A recent visible-but-unverified readback remains uncertain and must never
+    // be resubmitted, but it must not monopolise every heartbeat. Revisit it on
+    // a bounded six-hour readback cadence while unrelated due jobs continue.
+    const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(50, now);
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
     }
-    if (pendingSubmissions.length > 0) {
-      const pending = pendingSubmissions[0];
+    const pendingActionIds = new Set(pendingSubmissions
+      .map(item => item?.submission?.actionId)
+      .filter(id => typeof id === 'string' && id.trim()));
+    const pendingForRecovery = pendingSubmissions.find(item => pendingSubmissionNeedsRecovery(item, now));
+    if (pendingForRecovery) {
+      const pending = pendingForRecovery;
       const marker = pending?.submission;
       const pendingJob = safeJob(pending?.job);
       if (!marker || typeof marker.actionId !== 'string' || !marker.actionId.trim() || !pendingJob) {
@@ -448,6 +466,7 @@ export async function runPublicActionPreparationStep({
       throw new TypeError('public-action Workflow could not load due jobs');
     }
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
+      !pendingActionIds.has(job?.id) &&
       (current.workProfile === 'a' || ['follow-agent', 'thread-participation'].includes(job?.kind)));
     if (jobs.length === 0) {
       return {
