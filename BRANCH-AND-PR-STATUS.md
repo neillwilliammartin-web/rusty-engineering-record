@@ -1,7 +1,7 @@
 # Branch and PR status — 131 archive refs indexed (2026-12-24T02:50:00Z)
 
-- Current reconciled inventory: 124 archive refs are present and all 124 are indexed in RECYCLE-BIN.md; 122 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
-- Since the 118-ref checkpoint, five additional candidate snapshots were matched exactly to their still-present source branches, and one historical shared-main head was indexed as an ancestor of current main. PR #1222 merged the five-entry correction; PR #1221 indexed the historical main checkpoint.
+- Current reconciled inventory: 131 archive refs are present and all 131 are indexed in RECYCLE-BIN.md; 129 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
+- Since the 118-ref checkpoint, the register also reconciled five further candidate snapshots, one historical shared-main head, three exact candidate/PR-head snapshots (#954, #944 and #962), and four more exact candidate snapshots. PRs #1221–#1225 merged the corresponding index/count corrections.
 - Fifty-one distinct candidate branches have been documented as retained because they contain unique candidate-only commits or divergent histories. This is preservation, not deployment approval.
 - No original source branch was deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
