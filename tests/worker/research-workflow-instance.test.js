@@ -1402,8 +1402,29 @@ test('main research Workflow invokes the durable public-action lane for Profile 
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const events = [];
+  let researchSelectorWrapped = false;
+  let researchSelectionCompleted = false;
+  const dueCommentJob = {
+    id: 'thread-created-during-research',
+    kind: 'thread-participation',
+    state: 'queued',
+    priority: 2,
+    scheduledAt: profileAScheduledAt,
+    payload: { threadId: 'source-post', commentText: 'A grounded discussion contribution.' }
+  };
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
+    if (!researchSelectorWrapped) {
+      const researchRepository = instance.researchRepository;
+      const originalDiscussionSelector = researchRepository.getNextDiscussionCandidateWorkUnit.bind(researchRepository);
+      researchRepository.getNextDiscussionCandidateWorkUnit = async (...args) => {
+        events.push(['research-selection']);
+        const result = await originalDiscussionSelector(...args);
+        researchSelectionCompleted = true;
+        return result;
+      };
+      researchSelectorWrapped = true;
+    }
     instance.repository = {
       ...createHeartbeatReportRepository(),
       async getHeartbeatState() {
@@ -1422,7 +1443,7 @@ test('main research Workflow invokes the durable public-action lane for Profile 
       },
       async listDueJobs() {
         events.push(['due-public-jobs']);
-        return [];
+        return researchSelectionCompleted ? [dueCommentJob] : [];
       },
       async getJob() { throw new Error('no due public action should load a job'); },
       async getPublicActionIntent() { throw new Error('no due public action should load an intent'); },
@@ -1452,14 +1473,40 @@ test('main research Workflow invokes the durable public-action lane for Profile 
     },
     step,
     env: {},
-    runtimeFactory: factory
+    runtimeFactory: factory,
+    publicActionPreparationStep: async ({ envelope, env, runtimeFactory }) => {
+      const actionRuntime = runtimeFactory(env, {
+        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+      });
+      await actionRuntime.repository.listPendingPublicActionSubmissions(50);
+      const dueJobs = await actionRuntime.repository.listDueJobs(envelope.scheduledAt, 500);
+      assert.deepEqual(dueJobs.map(job => job.id), [dueCommentJob.id],
+        'a discussion comment drafted during research must be visible to the same heartbeat public-action lane');
+      return {
+        status: 'safe-work-pending',
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'notification-page',
+          workUnit: null,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        }),
+        heartbeatState: null,
+        pendingHeartbeatCompletion: null,
+        publicWrites: 0
+      };
+    }
   });
 
   assert.equal(outcome.status, 'complete');
-  assert.equal(outcome.publicActionStatus, 'no-due-public-action');
+  assert.equal(outcome.publicActionStatus, 'safe-work-pending');
   assert.equal(outcome.publicActionWrites, 0);
   assert.equal(outcome.heartbeatCompletionStatus, 'not-pending');
-  assert.deepEqual(events, [['pending-submissions', 50], ['due-public-jobs']]);
+  const researchSelectionIndex = events.findIndex(event => event[0] === 'research-selection');
+  const pendingSubmissionIndex = events.findIndex(event => event[0] === 'pending-submissions');
+  assert.ok(researchSelectionIndex >= 0,
+    'research must select and checkpoint candidate work before public-action selection');
+  assert.ok(researchSelectionIndex < pendingSubmissionIndex,
+    'newly drafted discussion work must exist before the public-action queue is inspected');
+  assert.deepEqual(events.slice(-2), [['pending-submissions', 50], ['due-public-jobs']]);
   assert.ok(step.calls.some(call => call.name.includes(':public-write:')));
   assert.equal(outcome.envelope.phase, 'complete');
 });
@@ -1674,7 +1721,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(runtime.repository.reports[0].proof.publicActionEvidence.verificationRequired, true);
 });
 
-test('safe-work-pending public action work does not starve independent research', async () => {
+test('research selection runs before safe-work-pending public action work', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
@@ -1683,17 +1730,21 @@ test('safe-work-pending public action work does not starve independent research'
     step,
     env: {},
     runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
-    publicActionPreparationStep: async ({ envelope }) => ({
-      status: 'safe-work-pending',
-      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
-        phase: 'research-discovery',
-        workUnit: null,
-        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
-      }),
-      heartbeatState: null,
-      pendingHeartbeatCompletion: null,
-      publicWrites: 0
-    })
+    publicActionPreparationStep: async ({ envelope }) => {
+      assert.ok(researchCalls.count > 0,
+        'durable research selection must run before public-action selection');
+      return {
+        status: 'safe-work-pending',
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        }),
+        heartbeatState: null,
+        pendingHeartbeatCompletion: null,
+        publicWrites: 0
+      };
+    }
   });
 
   assert.equal(outcome.publicActionStatus, 'safe-work-pending');
@@ -1701,7 +1752,7 @@ test('safe-work-pending public action work does not starve independent research'
   assert.equal(outcome.envelope.phase, 'complete');
 });
 
-test('a public-action readback lease outage does not starve independent research', async () => {
+test('research selection runs before public-action readback recovery', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
@@ -1710,21 +1761,25 @@ test('a public-action readback lease outage does not starve independent research
     step,
     env: {},
     runtimeFactory: publicActionReadyRuntimeFactory(runtime, researchCalls),
-    publicActionPreparationStep: async ({ envelope }) => ({
-      status: 'readback-recovery-pending',
-      actionId: 'held-thread-action',
-      job: { id: 'held-thread-action', kind: 'thread-participation', state: 'deferred' },
-      readbackOnlyRecovery: true,
-      publicReadback: 'unavailable',
-      envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
-        phase: 'public-readback',
-        workUnit: { kind: 'public-readback', recordId: 'held-thread-action' },
-        subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
-      }),
-      heartbeatState: null,
-      pendingHeartbeatCompletion: null,
-      publicWrites: 0
-    }),
+    publicActionPreparationStep: async ({ envelope }) => {
+      assert.ok(researchCalls.count > 0,
+        'durable research selection must run before readback recovery and public-action selection');
+      return {
+        status: 'readback-recovery-pending',
+        actionId: 'held-thread-action',
+        job: { id: 'held-thread-action', kind: 'thread-participation', state: 'deferred' },
+        readbackOnlyRecovery: true,
+        publicReadback: 'unavailable',
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'public-readback',
+          workUnit: { kind: 'public-readback', recordId: 'held-thread-action' },
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        }),
+        heartbeatState: null,
+        pendingHeartbeatCompletion: null,
+        publicWrites: 0
+      };
+    },
     publicActionReadbackStep: async ({ envelope }) => ({
       status: 'readback-recovery-lease-unavailable',
       actionId: 'held-thread-action',
