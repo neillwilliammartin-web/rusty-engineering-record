@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, 1,311-ref scan (2026-12-24T02:07:29Z)
+
+- Fresh paginated scan: 1,311 branch refs across 14 pages; 46 recycle-bin archive refs are present and all 46 are indexed in RECYCLE-BIN.md. Of these, 44 match a current original branch SHA; two are orphaned documentation PR snapshots whose original source refs are no longer present. Their archive refs still resolve to the exact recorded commit SHAs.
+- The scan shows 22 duplicate-head groups: 21 historical candidate groups have exact-SHA archive refs; the remaining group is the three documentation refs (main plus two recycle-bin ledger working branches) sharing main's current SHA. No production branch is an archive candidate.
+- Four temp/rusty-candidate-sync branches remain untouched; their four archive snapshots preserve exact original SHAs. Their histories diverge materially from production and contain unique source/docs, so they remain recoverable historical work, not classified as obsolete for source-ref removal.
+- Five first-attempt SLO branches are now indexed and verified against their current source SHAs. PRs #411 and #415 merged; #408, #413 and #414 closed unmerged as superseded variants. The merged v7 classifier extended deterministic first-attempt validator failure eligibility; all variants are retained as exact historical snapshots.
+- PR #1175 and #1177 were closed unmerged; their exact documentation heads remain archived. PR #1176 merged the four candidate-sync archive records. The register now correctly records 46 archive refs: 44 live-source matches and two orphaned documentation snapshots.
+- No original branch ref was deleted or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,293-ref reconciliation
 
 - Recycle-bin PRs #1149–#1152, #1154–#1155, #1157–#1158, #1160, #1162, #1164–#1165, #1167–#1168, #1170, #1172 and #1173 are merged.
