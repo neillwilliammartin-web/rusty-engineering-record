@@ -1,3 +1,16 @@
+## 24 December 2026, 06:33 UTC — v376 RELEASED; operational acceptance pending
+
+- Worker v376/version 237068a7-df17-4e30-b596-47c31f27fbac, deployment 75999757-2a4e-4d8e-972f-468bd72d017f, 100% traffic; deployed 06:33:23.443268Z.
+- Exact source SHA ba177df866644eae31b3864d3b75b0074bda4b7b; bundle SHA-256 4bd5580b1d8d50dc643160078fd1d0abb566cb85bb94ace9ce50fc1d1adb81a1; Worker ETag 2ebcc4f6a8aeccebf15776c299f11ae71f0fa430601996164b57fd6bd7fc09d5.
+- Controlled release #51527340610 SUCCESS at 06:33:28Z; exact-SHA Source CI #51527340602 SUCCESS (2,334 passed, 0 failed); first-pass writing and offline CPU profile passed.
+- PR #1296 merged 06:31:35Z. PR #1297 duplicate closed unmerged 06:33:06Z; branch retained. No other open runtime PR.
+- Fixes: terminal retirement of expired legacy discussion candidates; narrow exact-evidence isolation of quarantined visible posts so independent comments/replies can proceed while new posts/follows and uncertain writes remain blocked.
+- Workflow resource/binding and D1/AI bindings retained; public actions enabled; live-test false; standard usage model; Cron unchanged 15,45 * * * * UTC. No production D1 migration/write, secret/model/quota change.
+- Deployment RELEASED; operational validation PENDING. Next natural heartbeat 06:45 Profile B; review 07:00 UTC. No manual trigger/replay. Verify stale candidate retirement, fresh selection, comment/reply processing when due and rendered green Verified badge on any new item.
+
+Current handover: [CURRENT-HANDOVER-2026-12-24-0633.md](CURRENT-HANDOVER-2026-12-24-0633.md).
+
+---
 ## 24 December 2026, 06:34 UTC — v375 RELEASED; operational validation pending
 
 - PR #1296 merged at 06:31:35Z as exact production source/merge commit `ba177df866644eae31b3864d3b75b0074bda4b7b`; tested PR head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`.
