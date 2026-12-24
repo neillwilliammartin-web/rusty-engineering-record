@@ -8,7 +8,7 @@
 - Deployment: `311b6d44-c146-45ca-809c-7576ceba0fd1`, created `2026-12-24T01:18:48.459186Z`.
 - Deployed source/merge commit: `2fe2bb66833b4812371e5ecae872d2591740660e`.
 - Bundle SHA-256: `ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9`.
-- PR #1147 exact head `78fa354fd44be59130d6822ac1c19cfaf0c806b6) passed all four exact-head checks and was owner-merged at 01:17:01 UTC. Controlled release run #51480927930 completed SUCCESS at 01:18:55 UTC. Source CI #51480928008, first-pass writing #51480928245 and offline CPU profile passed.
+- PR #1147 exact head `78fa354fd44be59130d6822ac1c19cfaf0c806b6`) passed all four exact-head checks and was owner-merged at 01:17:01 UTC. Controlled release run #51480927930 completed SUCCESS at 01:18:55 UTC. Source CI #51480928008, first-pass writing #51480928245 and offline CPU profile passed.
 - PR #1144/#1146/#1147 merged; #1145/#1148 closed unmerged; **zero open PRs** at the 01:22:37 UTC read-back. PR #1149 is documentation-only recycle-bin control merged to main.
 - Cron remains `15,45 * * * *`. Existing Workflow `rusty-research-workflow` resource was reused (ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`); binding retained and `RUSTY_WORKFLOW_REQUIRED=true`. Gemma 4 26B unchanged. No production D1 migration/row write, secret/model/Cron/binding change, paid service or quota bypass.
 
