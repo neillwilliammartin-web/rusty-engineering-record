@@ -16,6 +16,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `docs/recycle-bin-87-ref-index-stale-base-20261224` | `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a` | `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224` | PR #1201, closed unmerged as redundant | Stale-base documentation-only PR head; exact archive ref compares identical to the recorded PR head (0 ahead / 0 behind). No distinct production changes. | Source branch no longer present; exact PR-head archive retained |
 | 2026-12-24 | `docs/correct-v354-release-step-counts-20261223` | `b955d4a91c907c7eee68078f6a47ff484f39bf7f` | `archive/recycle-bin/2026-12/docs-correct-v354-release-step-counts-20261223` | No exact PR association found | Documentation checkpoint: moved the current v354 resume checkpoint to the top and recorded the natural-heartbeat follow-up. Archive/source comparison is identical (0 ahead / 0 behind). | Original ref retained; no deletion |
 | 2026-12-24 | `docs/readme-branch-status-20261223` | `1b045c9dd43fb5360f6b633539baed39b822f348` | `archive/recycle-bin/2026-12/docs-readme-branch-status-20261223` | No exact PR association found | Documentation checkpoint: reconciled the v342 release handover and open repair-candidate status. Archive/source comparison is identical (0 ahead / 0 behind). | Original ref retained; no deletion |
 | 2026-12-24 | `docs/recycle-bin-v354-and-readme-snapshots-20261224` | `3bbb09fbfa543fdbe0b8468dc9251576889007fe` | `archive/recycle-bin/2026-12/docs-recycle-bin-v354-and-readme-snapshots-stale-base-20261224` | No exact PR association found | Documentation-only checkpoint preserving the v354 and README snapshot reconciliation. Archive/source comparison is identical (0 ahead / 0 behind). | Original ref retained; no deletion |
@@ -143,7 +144,7 @@ All four archive refs were independently read back and matched the source SHA ex
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
 - **Create exact-SHA archive refs:** available; eighty-eight archive refs have been created.
-- **Verify archive refs:** available; eighty-six archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Verify archive refs:** available; eighty-seven archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -229,7 +230,7 @@ No candidate source refs were deleted, moved or rewritten. Tag enumeration and b
 - `docs/readme-branch-status-20261223` (`1b045c9dd43fb5360f6b633539baed39b822f348`) records the v342 release handover across operator docs. `main` is 221 commits ahead and the branch has zero unique commits. Exact archive `archive/recycle-bin/2026-12/docs-readme-branch-status-20261223` verified identical.
 - PR #1197's stale documentation head `3bbb09fbfa543fdbe0b8468dc9251576889007fe` is preserved at `archive/recycle-bin/2026-12/docs-recycle-bin-v354-and-readme-snapshots-stale-base-20261224`; exact comparison identical. PR #1197 was closed unmerged after main advanced. Clean-base replacement is PR #1198.
 - PR association, tag/workflow-reference and branch-protection checks remain unconfirmed for the two original documentation branches. All original refs remain intact.
-- Archive accounting: 88 refs total; 86 independently verified; two orphaned documentation snapshots.
+- Archive accounting: 89 refs total; 87 independently verified; two orphaned documentation snapshots.
 - No runtime or production changes.
 
 
@@ -241,3 +242,11 @@ No candidate source refs were deleted, moved or rewritten. Tag enumeration and b
 - Added `docs/recycle-bin-v354-and-readme-snapshots-20261224` at exact SHA `3bbb09fbfa543fdbe0b8468dc9251576889007fe`; archive `archive/recycle-bin/2026-12/docs-recycle-bin-v354-and-readme-snapshots-stale-base-20261224` compares identical to source.
 - No exact PR associations were found for these three source refs. Their original refs remain untouched. The canonical table now lists 88 distinct archive refs. The prior 72 verified count is increased to 75; two orphaned documentation snapshots remain, and eleven archive refs still require independent reconciliation.
 - No runtime, production, Worker, Cloudflare, D1, secret, Cron, model, quota or Moltbook activity changed.
+
+
+### Archive-register reconciliation — PR #1201 stale documentation head (24 December 2026)
+
+- A fresh archive-ref scan returned 89 actual `archive/recycle-bin/` refs; the canonical table previously listed 88.
+- Added `docs/recycle-bin-87-ref-index-stale-base-20261224` at exact recorded PR-head SHA `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`, preserved as `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`.
+- PR #1201 was closed unmerged as redundant after the clean-base and control-history updates. GitHub reports the source branch is no longer present. Comparing the archive ref directly with the recorded exact PR-head SHA returns identical (0 ahead / 0 behind).
+- The register now lists all 89 archive refs: 87 independently verified against source/recorded PR-head SHAs and two orphaned documentation snapshots. No original source ref was deleted, moved or rewritten; no runtime or production changes.
