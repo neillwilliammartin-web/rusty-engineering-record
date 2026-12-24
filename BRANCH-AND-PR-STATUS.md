@@ -2052,3 +2052,8 @@ No new archive refs were required. All four branch refs are already represented 
 - Decision: retain both refs; verification-regression evidence remains unique.
 
 All six shared-head archives already exist; no new archive refs were required. The held-post-intent pair is the only group in this batch marked as a source-level cleanup shortlist, still subject to tag/workflow/protection checks. No source refs deleted, moved or rewritten; no production/runtime or live Moltbook changes.
+
+
+## Recycle-bin archive checkpoint — 2026-12-24
+
+Fresh live GitHub readback: **1731** recycle-bin archive refs; **1490** in-scope original branch refs; **0** uncovered source branches by exact commit SHA. The register reconciliation identified 0 refs absent from its prior snapshot and recorded their exact archive refs, source mappings and SHAs. Original refs remain untouched. No branch deletion, ref movement, force update, production deployment, Worker, D1, Cloudflare, secret, Cron or live Moltbook action was performed.
