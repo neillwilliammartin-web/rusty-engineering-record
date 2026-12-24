@@ -206,10 +206,12 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     submissionEvidence?.verificationStatus === 'quarantined' &&
     submissionEvidence?.verificationReason === 'force-direction-ambiguous' &&
     submissionEvidence?.verificationAnswerWasSubmitted !== true &&
-    (submissionEvidence?.verificationAttemptCount === undefined ||
-      submissionEvidence.verificationAttemptCount === 0) &&
+    submissionEvidence?.verificationAttemptCount === 0 &&
+    (submissionEvidence?.verified === undefined || submissionEvidence.verified === false) &&
     (submissionEvidence?.accepted === true || receiptResult?.accepted === true) &&
     (!receiptResult || (
+      typeof pending?.submission?.usageReservationId === 'string' &&
+      submissionEvidence?.usageReservationId === pending.submission.usageReservationId &&
       receiptResult.accepted === true &&
       receiptResult.verified === false &&
       receiptResult.published === false &&
@@ -251,6 +253,8 @@ function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
     submissionEvidence?.verificationRequired === true &&
     submissionEvidence?.verificationStatus === 'verified' &&
     submissionEvidence?.verified === true &&
+    typeof pending?.submission?.usageReservationId === 'string' &&
+    submissionEvidence?.usageReservationId === pending.submission.usageReservationId &&
     receiptResult?.accepted === true &&
     receiptResult?.verified === true &&
     receiptResult?.published === true &&
