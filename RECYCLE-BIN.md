@@ -2291,3 +2291,28 @@ The live Git refs readback returned **1702** archive refs. The following **13** 
 | `archive/recycle-bin/2026-12/branch-sync-rusty-postactivation-free-cpu-gate-20261222-35e6e5b2` | `sync/rusty-postactivation-free-cpu-gate-20261222` | `35e6e5b2f1a8bd8bb7880083f103eafae41b91ae` | Exact live SHA match; source refs retained |
 
 No original source ref was deleted, moved or rewritten.
+
+
+## Additional live archive refs reconciled — 2026-12-24T04:42:06.497Z
+
+The live Git refs endpoint returned **1717** archive refs. The following **15** late-arriving refs were not yet indexed. Each has an exact-SHA match to one or more currently existing source refs.
+
+| Archive ref | Original source branch ref(s) | Exact commit SHA | Verification |
+|---|---|---|---|
+| `archive/recycle-bin/2026-12/branch-sync-rusty-promotion-cpu-cutover-20261222-c2c4ce37` | `sync/rusty-promotion-cpu-cutover-20261222` | `c2c4ce37d2fc97417ad25520f649fa520777c5fb` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-release-rollback-guard-main-20261223-e72c784e` | `sync/rusty-release-rollback-guard-main-20261223` | `e72c784e365c24f29fa2dba38509ed5beb0f2477` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-release-trigger-note-main-20261216-54b9feb5` | `sync/rusty-release-trigger-note-main-20261216` | `54b9feb5130072ee90c0ca9d5f6917f8afccc9df` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-release-trigger-note-release-20261216-29ebfecb` | `sync/rusty-release-trigger-note-release-20261216` | `29ebfecbf78258eefb7a2d943cb84f74ead5f3b4` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-release-workflow-parity-2-20261223-c158f2f3` | `sync/rusty-release-workflow-parity-2-20261223` | `c158f2f37399e552889ddf3f8384b44bdb477828` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-release-workflow-parity-20261222-8ab80f28` | `sync/rusty-release-workflow-parity-20261222` | `8ab80f28884e6b879726564ce1a991ba650fd41a` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-release-workflow-parity-20261223-2-0327c778` | `sync/rusty-release-workflow-parity-20261223-2` | `0327c77889c090399a2d66c8390068d0b5e7035a` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-release-workflows-to-main-20261216-7506a074` | `sync/rusty-release-workflows-to-main-20261216` | `7506a074384fbe6f4b10cf5000a09a571034ab1c` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-rollback-env-bindings-20261222-3c392eea` | `sync/rusty-rollback-env-bindings-20261222` | `3c392eea13e7e4ad6fcc8529eafa82c9059c625e` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-source-and-release-workflows-main-20261223-64c9aa08` | `sync/rusty-source-and-release-workflows-main-20261223` | `64c9aa08b7fe436741aff286b98996634524f359` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-source-ci-parity-20261222-f7c8deba` | `sync/rusty-source-ci-parity-20261222` | `f7c8deba808ba66c4e07c6279a2c47409d2678df` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-source-ci-two-stage-gate-20261222-c98dd2dc` | `sync/rusty-source-ci-two-stage-gate-20261222` | `c98dd2dc153304be6ab4e5dca6b4ea7fda0b2e32` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-source-ci-two-stage-gates-20261222-v2-ab503356` | `sync/rusty-source-ci-two-stage-gates-20261222-v2` | `ab503356b1210306cf3a3809213587b8c27e5a84` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-staged-release-current-20261222-51c38626` | `sync/rusty-staged-release-current-20261222` | `51c3862677417f53f185454072d9bc59c66e3564` | Exact live SHA match; source refs retained |
+| `archive/recycle-bin/2026-12/branch-sync-rusty-staged-release-expression-fix-20261222-a4f6d7c0` | `sync/rusty-staged-release-expression-fix-20261222` | `a4f6d7c040e65090862856600a2f1322fa6656b5` | Exact live SHA match; source refs retained |
+
+No original source ref was deleted, moved or rewritten.
