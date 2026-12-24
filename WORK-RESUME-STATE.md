@@ -1,3 +1,15 @@
+## 2026-12-24T04:00:39.491Z — historical head snapshots indexed (690 refs)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
+- Live archive refs: 690; 680 indexed before this update plus 10 newly indexed exact-SHA head snapshots.
+- Candidate group: 97 branches / 91 distinct heads; all canonical archive refs match exact source heads.
+- Archive-only scope: no deletion, movement or rewriting of source refs. Restore by recreating original branch name at recorded SHA.
+
+### Next action
+Verify the updated PR against main and merge only if GitHub reports it clean. After merge, reconcile new arrivals against main.
+
+---
+
 ## 2026-12-24T03:59:43.109Z — archive register reconciled (680 refs)
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
