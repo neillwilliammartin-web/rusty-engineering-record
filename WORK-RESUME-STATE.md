@@ -1,10 +1,13 @@
-## 24 December 2026 — retained-candidate register merged
+## 24 December 2026 — thirty-three verified archive refs
 
-PR #1164 merged at `aac1a66065cfda9ec504d1f2b6e8b1ae19c7ecb1`. The canonical register now lists all twenty verified archive refs and the eleven duplicate-head groups deliberately retained for review. The retained list identifies the exact SHAs, PR context and reasons not to archive yet.
+The canonical recycle-bin register now records 33 exact-SHA archive refs. All 33 refs have been compared against their source SHAs and returned identical.
 
-Latest full scan before the docs-only PR: 1,271 branch refs, 13 populated pages, 30 duplicate-head groups. Four divergent temporary sync branches remain untouched. All twenty archive refs compare identical to their source SHA.
+The latest full scan covers 1,286 branch refs across 13 populated pages and identifies 31 duplicate-head groups. All 31 groups have exact-SHA archive snapshots. Two additional refs preserve earlier documentation-branch snapshots after those source branches advanced.
 
-The current GitHub connector has no branch-ref deletion action. Project instructions prohibit adding a public admin backdoor or separate workflow to bypass that limit. Therefore ChatGPT can autonomously inspect, archive, verify, index and restore, but original branch refs cannot be removed through the present control surface. No production/runtime/public activity changed.
+Eleven candidate/diagnostic groups have archive snapshots for recovery only; their original branches remain active and are not considered retired or obsolete. Four divergent temporary sync branches remain untouched.
+
+The connected GitHub actions do not expose a supported delete-ref operation. No production or candidate source branch was deleted or rewritten. Documentation-only working refs were advanced during reconciliation, with their earlier exact heads preserved in archive refs. No production runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
 
 ---
 
