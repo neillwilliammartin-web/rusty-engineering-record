@@ -1,3 +1,14 @@
+## 2026-12-24T03:13:08Z — 241 archive refs reconciled
+
+- Live archive inventory: 241 refs, all indexed; 239 exact live-source/recorded-PR-head/merge-commit matches and two orphaned documentation snapshots.
+- Added exact PR heads for merged PR #1260 and closed-unmerged PRs #1261–#1263. The latter three each have duplicate archive aliases; all refs are indexed and the alias rows point to identical SHAs.
+- Candidate inventory remains complete: 97 branches, 91 distinct heads; 84 unique-work histories retained and thirteen production ancestors preserved under seven exact archives.
+- Held-post-intent gate pair remains preserved with two source-CI artifacts expiring 12 January 2027; retain refs and artifacts through expiry.
+- Tags/releases/rulesets empty; branch-protection read denied (403); no delete-ref action exposed. No source refs deleted, moved or rewritten.
+- No production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/live-Moltbook changes.
+
+---
+
 ## 2026-12-24T03:11:30.814Z — 234 archive refs indexed; PR1259 exact head preserved
 
 - Archive register: 234 refs, all indexed; 232 exact source/recorded-PR-head/merge-commit matches and two orphaned documentation snapshots.
