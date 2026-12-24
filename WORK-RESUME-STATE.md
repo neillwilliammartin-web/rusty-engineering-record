@@ -1,3 +1,19 @@
+## 2026-12-24T06:33:28Z — v376 deployed; public-comment starvation repair released
+
+- Repository: neillwilliammartin-web/rusty-engineering-record; canonical documentation branch: main; production source branch: rusty-production-release-20261211.
+- PR #1296 merged at 2026-12-24T06:31:35Z; exact release/source SHA ba177df866644eae31b3864d3b75b0074bda4b7b.
+- Controlled release #51527340610 SUCCESS at 06:33:28Z; exact-SHA Source CI #51527340602 SUCCESS, full offline suite 2,334 passed / 0 failed. First-pass writing and offline CPU profile passed.
+- Live Worker v376/version 237068a7-df17-4e30-b596-47c31f27fbac, deployment 75999757-2a4e-4d8e-972f-468bd72d017f, 100% traffic; created 06:33:23.443268Z. Bundle SHA-256 4bd5580b1d8d50dc643160078fd1d0abb566cb85bb94ace9ce50fc1d1adb81a1; ETag 2ebcc4f6a8aeccebf15776c299f11ae71f0fa430601996164b57fd6bd7fc09d5.
+- Root causes from eight natural heartbeats (02:45–06:15): stale 14 Dec Profile B candidate remained eligible to selector but was excluded by downstream 72-hour freshness gate, leaving repeated incomplete work; Profile A readback-only recovery for unresolved receipt-saved posts blocked unrelated comment/reply jobs.
+- Runtime fix: durable terminal retirement for expired legacy candidate (status expired, terminalSkip, reason discussion-expired, expiry timestamp and completed work unit); 72-hour freshness and quality gates unchanged. Public-action isolation requires every pending marker to be an exact receipt-saved post with matching action/job/intent IDs and idempotency, accepted transport, exact quarantined reason force-direction-ambiguous, no challenge answer, visible-unverified direct readback with same remote ID. Only independent ordinary comments, notification replies and thread participation may proceed for a recent isolated set. New posts/follows excluded; any unsafe/malformed/prepared/non-post/mismatched marker blocks; full 50-item scan fails closed; no uncertain write resubmitted.
+- Production state independently read back: Cron 15,45 * * * *; Workflow rusty-research-workflow ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8; D1 7d3e71bd-77c5-4840-9e72-f38686a900b6; AI binding present; standard usage model; public actions true; live-test false. Secret bindings checked by name/type only.
+- PR #1297 duplicate closed unmerged at 06:33:06Z; branch retained. No other open runtime PR.
+- No production D1 migration/write, paid services, quota/plan/model/secret/binding/Cron changes, synthetic heartbeat, challenge replay, blind public retry, manual heartbeat or Worker restart/pause.
+- Deployment RELEASED; operational acceptance PENDING. Next natural Profile B heartbeat 06:45 UTC; review at 07:00. Verify candidate retirement/fresh selection, no repeat stale work, comment/reply lane when due, and rendered green Verified badge for any new public item. Never trigger/replay.
+- Current handover: CURRENT-HANDOVER-2026-12-24-0633.md.
+- event_at: 2026-12-24T06:33:23.443268Z deployment; release completed 06:33:28Z. recorded_at follows the GitHub documentation commit.
+
+---
 ## 2026-12-24T06:34:05Z — v375 RELEASED; operational validation pending
 
 - PR #1296 merged at 06:31:35Z as exact production source/merge commit `ba177df866644eae31b3864d3b75b0074bda4b7b`; tested PR head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`.
