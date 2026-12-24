@@ -1081,3 +1081,11 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Current archive accounting: **50 total**, **48 matching source/PR-head refs**, and **two orphaned closed-unmerged documentation PR-head snapshots** (#1175 and #1177).
 - PRs #1180 and #1181 were closed unmerged after concurrent main updates; their documentation branches remain intact for recovery. PR #1182 is merged.
 - No source branch refs deleted, moved or rewritten. No runtime/production/Cloudflare/D1/secrets/Cron/model/quota/public Moltbook changes.
+
+
+## 24 December 2026 — branch cleanup continuation
+
+- Archived `candidate/stale-reservation-scope-20261223` at exact SHA `23dff9092e272c45b5359fb24f5b95f124dbc263` to `archive/recycle-bin/2026-12/candidate-stale-reservation-scope-20261223`; archive/source comparison is identical.
+- The candidate head is an ancestor of `rusty-production-release-20261211`; the release branch is 41 commits ahead, with zero candidate-only commits. Commit title: `test(release): assert monitor cannot hold promotion lock`.
+- PR association, tags/workflow references and branch-protection status were not confirmed. Original source ref is retained. No delete-ref action is available.
+- Recent divergent commenting/notification candidates remain retained because their histories include unique commits not yet reconciled. No runtime or production changes.
