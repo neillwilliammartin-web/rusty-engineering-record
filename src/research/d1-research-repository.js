@@ -340,7 +340,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
       const nowMs = Date.parse(now ?? '');
       if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
-      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45 ||
+      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS ||
           !Array.isArray(recentCommunityHistory) || recentCommunityHistory.length > 10 ||
           recentCommunityHistory.some(value => typeof value !== 'string' || value.length > 80)) {
         throw new TypeError('completed candidate keys and recent community history must be bounded arrays');
