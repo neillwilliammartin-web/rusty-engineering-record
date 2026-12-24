@@ -1391,3 +1391,13 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - PR #1179 and #1182 merged the 46-ref and 49-ref reconciliation respectively. PR #1180 and #1181 were closed unmerged after concurrent main updates; both working branches remain available.
 - No source branch refs deleted, moved or rewritten; no runtime, Worker, production, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 - Recorded at 2026-12-24T02:11:03Z.
+
+## 2026-12-24T02:11:03Z — reconcile 61 exact-SHA archive refs
+
+- Fresh scan: 1,332 branch refs, 61 archive refs, 22 duplicate-head groups among non-archive refs.
+- Twelve archive refs were not yet indexed in RECYCLE-BIN.md. Each has a matching current source branch at the same exact SHA. Eleven correspond to merged PR heads (#1087, #1089, #1090, #1092, #1105, #879, #886, #887, #888, #896 and #898); one is the merged docs-only PR #1157 head.
+- Canonical archive total is now 61: 59 exact matches to live source/recorded PR-head SHAs and two orphaned documentation PR heads from closed-unmerged PRs #1175/#1177.
+- The 21 historical duplicate-head groups are registered. The additional shared-head group is only `main` and `docs/recycle-bin-56-ref-index-20261224` at the same SHA; no archive is needed for the no-change alias.
+- No source refs deleted, moved or rewritten. No production/runtime, Worker, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- `fix/utc-post-attempt-reconciliation-20261223` remains explicitly deferred and untouched.
+- Recorded at 2026-12-24T02:11:03Z.
