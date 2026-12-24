@@ -132,9 +132,10 @@ test('Profile B without pending submissions remains read-only when no community 
     runtimeFactory: () => runtime
   });
 
-  assert.equal(result.status, 'no-due-public-action');
+  assert.equal(result.status, 'non-profile-a-read-only');
   assert.equal(result.publicWrites, 0);
-  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending-submissions', 50]],
+    'Profile B must not query the ordinary due-job queue');
   assert.deepEqual(leaseCalls, [], 'a read-only Profile B wake must not acquire a heartbeat lease');
   assert.equal(step.calls.length, 1);
 });
@@ -490,11 +491,12 @@ test('Profile B does not run a fresh follow job even if a runner would report a 
     }
   });
 
-  assert.equal(result.status, 'no-due-public-action');
+  assert.equal(result.status, 'non-profile-a-read-only');
   assert.equal(result.publicWrites, 0);
   assert.equal(result.readbackOnlyRecovery, false);
   assert.equal(heartbeatRunnerCalls, 0);
-  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
+  assert.deepEqual(calls, [['pending-submissions', 50]],
+    'Profile B must not query the ordinary due-job queue');
 });
 
 test('preparation step routes an unfinished marker to readback without selecting or submitting another action', async () => {
