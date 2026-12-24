@@ -1,3 +1,13 @@
+## 2026-12-24T04:30:07.525Z — complete live archive ref reconciliation
+
+- Direct Git refs readback: 1203 live `archive/recycle-bin/` refs.
+- The register previously contained 1152 distinct archive refs; 51 additional refs were discovered and indexed.
+- Each additional archive ref matched one or more currently existing original branches at the same 40-character commit SHA; all matching refs are recorded.
+- All 1203 archive refs are now represented in the register; no original source branch was deleted, moved or rewritten.
+- PR #1295 remains a draft documentation-only PR. Final review and required checks remain before merge; no merge performed.
+
+---
+
 ## 2026-12-24T04:26:26.708Z — PR #1295 latest archive reconciliation
 
 - Live archive refs read: 1152; 18 late-arriving refs indexed.
