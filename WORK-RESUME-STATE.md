@@ -1,6 +1,6 @@
 ## 2026-12-24T01:54:15Z — thirty-three exact-SHA archive refs; ledger reconciled
 
-The canonical register now records 33 archive refs. The latest complete scan before this documentation branch covered 1,287 refs across 13 populated pages: 21 duplicate-head groups among non-archive source refs, all 21 with matching exact-SHA archive refs; 31 duplicate-SHA groups when archive aliases are included. The 11 previously retained candidate/diagnostic groups now have recovery snapshots, but their original branch refs remain available and are not classified as obsolete.
+The canonical register now records 33 archive refs. The latest complete scan including this documentation branch covers 1,288 refs across 13 populated pages: 21 duplicate-head groups among non-archive source refs, all 21 with matching exact-SHA archive refs; 31 duplicate-SHA groups when archive aliases are included. The 11 previously retained candidate/diagnostic groups now have recovery snapshots, but their original branch refs remain available and are not classified as obsolete.
 
 Two previously omitted documentation snapshots are now in the canonical register:
 - `docs/recycle-bin-alias-count-20261224` at `87ad90514032dd3c214e500014d81059d81272d8`, archived as `archive/recycle-bin/2026-12/docs-recycle-bin-alias-count-followup-20261224`; PR #1161 closed unmerged.
