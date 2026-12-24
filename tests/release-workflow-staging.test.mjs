@@ -250,6 +250,8 @@ test('release uses a short just-in-time heartbeat-idle guard instead of a ten-mi
         `guard must reject active ${status} instances when a Workflow resource exists`);
     }
     assert.match(block, /at least 90 seconds clear/);
+    assert.match(block, /max_active_wait_seconds=120/);
+    assert.match(block, /sleep 10/);
     assert.doesNotMatch(block, /quiet_seconds=600|max_wait_seconds=1800|sleep 30|10-minute/);
   }
   assert.doesNotMatch(releaseWorkflow, /quiet_seconds=600|max_wait_seconds=1800/);
