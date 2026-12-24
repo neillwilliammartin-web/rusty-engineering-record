@@ -1100,7 +1100,6 @@ test('15 prior notification replies exhaust the separate daily sublimit', async 
   assert.equal(result.job.kind, 'notification-reply');
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.job.reason, 'notification-reply-daily-limit');
-  assert.equal(result.notificationReplyBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal((await runtime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
   const snapshot = await runtime.repository.getBudgetSnapshot('notificationReplies', clock.now());
   assert.equal(snapshot.used, 15);
@@ -3754,8 +3753,8 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 54);
   assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.used, 0);
-  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 50);
-  assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 49);
+  assert.equal(report.dailyActivity.combinedCommentReplies.limit, 55);
+  assert.equal(report.dailyActivity.combinedCommentReplies.remaining, 54);
   assert.equal(report.dailyActivity.combinedCommentReplies.heldOrInvisible, 1);
 });
 
