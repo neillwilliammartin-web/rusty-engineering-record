@@ -1,3 +1,15 @@
+## 2026-12-24T03:53:22.908Z — additional archive-index reconciliation: 555 refs indexed
+
+- Live archive inventory at audit: 555; 18 further refs were absent from the previous register snapshot and are now indexed.
+- All 97 candidate branches remain exact-SHA archived. Original refs remain untouched.
+- Documentation refs are indexed at their exact stored commit SHAs; snapshots are not mislabelled as current branch heads where source branches have advanced.
+- Archive-only scope: never delete, move or rewrite original refs.
+
+### Next action
+Recheck the live archive prefix once, then open the documentation-only PR if the index is complete. Continue with non-documentation branches only after separate classification.
+
+---
+
 ## 2026-12-24T03:52:40.143Z — archive register reconciliation: 537 refs indexed; archive-only
 
 - Repository: neillwilliammartin-web/rusty-engineering-record; working branch: docs/reconcile-live-archive-index-20261224; base main SHA: 3b93ef6e1c1b12ee29578d9e4836add87db7a347.
