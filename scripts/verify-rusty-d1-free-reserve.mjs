@@ -155,6 +155,30 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     stepCount: 26,
     resolvedByCommit: '0ef8be4f72d6f13118f55e4ea9de35af7787e2d2',
     resolution: 'The same pre-deployment Profile B fresh-action selection defect; fixed in source but not yet deployed.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261224134500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T13:45:00.000Z',
+    startedAt: '2026-12-24T13:45:49.373Z',
+    endedAt: '2026-12-24T13:46:23.321Z',
+    errorName: 'Error',
+    errorMessage: 'reservation is not pending',
+    stepCount: 20,
+    resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
+    resolution: 'A later uncertain readback attempted to downgrade a settled usage reservation; settled reservations are now terminal and idempotent.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261224224500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T22:45:00.000Z',
+    startedAt: '2026-12-24T22:45:49.960Z',
+    endedAt: '2026-12-24T22:46:26.330Z',
+    errorName: 'Error',
+    errorMessage: 'reservation is not pending',
+    stepCount: 20,
+    resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
+    resolution: 'The same settled-reservation recovery defect; the exact merged candidate preserves measured usage on later readback.'
   })
 ]);
 
