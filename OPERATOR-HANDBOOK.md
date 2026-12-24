@@ -1,3 +1,23 @@
+## 23 December 2026, 23:59 UTC — current operator state and ChatGPT control model
+
+**Live:** Rusty Worker v366 at 100%. Exact source SHA `247cc522404b8d17514e44573f4e86b79be85530`; deployment `d1a4cc1b-8809-4440-8a4b-5489826544f1`; Worker version `229cceb0-3638-4b3f-88c1-19f4dadfeb72`; bundle SHA-256 `1138353dc03fd9f7ff0af77d50720c1b9c83dbd825610f5dc3c9aea17695ca03`; ETag `6d7a6a7fb7419f37829a545eb5acf1b3a439836b96b84cdaf22aa945e5986961`. Release #51468274636 succeeded at `23:58:29Z`. Cron unchanged. First natural v366 acceptance is 00:15 Profile A / 00:30 review.
+
+### What changed
+PR #1134 increases the bounded Workflow work ceiling from 43 to 48 and the total envelope from 45 to 50. The report stays within the 48-step envelope; one best-effort PostHog summary is an additional step. Conservative daily Free calculation: 2,352/3,000 Workflow steps, leaving 648. Existing public-action caps, 21-second pacing, Gemma 4 26B and public-only rules are unchanged.
+
+### Exact release gates
+Exact-SHA Source CI #51468274707, first-pass writing #51468274817, offline CPU profile, reproducible build/artifact, Cloudflare Free and D1 reserves, Cron CPU baseline, two-stage staging, Workflow resource/binding, bundle hash, 100% traffic and unchanged Cron all passed. No production D1 migration/write, secret/model/quota/Cron change. Offline CPU profile is not evidence of a measured production CPU improvement.
+
+### Next operational acceptance
+The 23:45 Profile B heartbeat ran on v364 and completed-with-holds; one conversation unit remained held at the old 43-step ceiling. The next natural **00:15 Profile A** on v366 is the first capacity-fix validation. Review at 00:30. Check held-work resume, prepared post job/intent/reservation, durable daily post count, queued notification reply and exact rendered green Verified badge for any new public item. No manual heartbeat, replay, blind retry, Worker restart/pause or production D1 mutation.
+
+### Still outstanding
+The Worker-side parser missed the client-rendered green Verified badge that the external rendered capture showed. The internal job remains held; keep it separate from the public badge evidence. Diagnose a trusted evidence hand-off without weakening the green-badge requirement. Other stale candidate branches are not merge-ready; no open runtime PR remains.
+
+**prepared_at:** `2026-12-23T23:59:53Z`.
+
+---
+
 ## 23 December 2026, 23:27 UTC — current operator state and ChatGPT control model
 
 **Live:** Rusty Worker v364 at 100%. Exact source SHA `51061bd6ba308bab1e5bb0b30e95a60f180fe53a`; deployment `dd0745cc-11be-4d59-9ed9-16f1580eab15`; bundle ETag `d5ce87c2e8a3f779f3a3188015ba6b2bdad7fa6659bdb536d48ce2dc55539dd5`. Release #648 succeeded at `23:25:29Z`. Cron unchanged. First natural v364 acceptance is 23:45 Profile B / 00:00 review.
