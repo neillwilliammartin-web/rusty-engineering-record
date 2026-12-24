@@ -1,3 +1,15 @@
+# Branch and PR status — 24 December 2026, recycle-bin control merged
+
+- Production release branch `rusty-production-release-20261211` remains at `2fe2bb66833b4812371e5ecae872d2591740660e`; no production source change was made by this housekeeping.
+- Canonical documentation change PR #1149, `docs: add reversible branch recycle bin`, is **merged**. Merge commit: `f69b7759228175f44a3caff2005e5579a8c8655f`.
+- The canonical register `RECYCLE-BIN.md` is on `main`; README, decision log and resume checkpoint describe the archive process.
+- Three exact-SHA archive refs were created and verified identical to their original commits; see `RECYCLE-BIN.md` for the source SHA, archive ref and rationale.
+- Original refs remain present. The connected GitHub actions do not expose a supported branch/ref deletion operation, so no original ref has been removed or rewritten.
+- Do not archive or remove production/release, D1 backup, automation or explicitly preserved future-work refs. Continue with one-by-one exact-head, PR, tag, workflow-reference, protection and rollback-value review.
+- This is documentation and branch housekeeping only: no runtime code, Cloudflare, D1, secret, Cron, model, quota or public Moltbook action changed.
+
+---
+
 # Branch and PR status — 24 December 2026, recycle-bin housekeeping
 
 - Production release branch `rusty-production-release-20261211` remains at `2fe2bb66833b4812371e5ecae872d2591740660e`; Worker v374 remains the independently recorded 100% live version. No production source change.
