@@ -16,6 +16,9 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 ## Verified archive entries
 
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
+| 2026-12-24 | `candidate/rusty-final-20261221` (PR #962 head) | `e6d885fd4c135bb0abf77901aa49105d681191fc` | `archive/recycle-bin/2026-12/pr-962-head-candidate-rusty-final-20261221` | [#962](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/962), merged | Exact PR-head SHA preserved. Current source branch has advanced four commits beyond this archived PR head; the archive is intentionally the merged PR snapshot, not the current branch head. | Current source ref retained; archived PR head retained |
+| 2026-12-24 | `candidate/first-pass-seven-source-2026-12-21` (PR head; source branch no longer present) | `e55d47b8fbe98eaa2758690c22817a72cdb45c33` | `archive/recycle-bin/2026-12/pr-944-head-candidate-2026-12-21-first-pass-seven-source` | [#944](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/944), merged | Exact recorded PR-head SHA preserved; source branch no longer appears. | Original source ref not present; merged PR head retained |
+| 2026-12-24 | `candidate/fix-frozen-runtime-test-ports-20261221` | `d595ad22d826c9f98e8d4fb5ca98fbd29a00d321` | `archive/recycle-bin/2026-12/candidate-fix-frozen-runtime-test-ports-20261221` | [#954](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/954), merged | Exact source/archive comparison identical (0 ahead / 0 behind); offline replay test-port fix. | Original ref retained; no deletion |
 | 2026-12-24 | `candidate/rusty-lazy-posthog-import-20261223` | `cbd4402f5743861a102c0dbb8d76ead8ccc16d8b` | `archive/recycle-bin/2026-12/candidate-rusty-lazy-posthog-import-20261223` | PR history pending | Exact source/archive comparison identical (0 ahead / 0 behind); original source branch remains present. Release/rollback value not yet assessed; do not infer obsolescence. | Original ref retained; no deletion |
 | 2026-12-24 | `candidate/fix-research-profile-log-nesting-20261218` | `6577738e2eef1c97673acfce649092434ece743c` | `archive/recycle-bin/2026-12/candidate-fix-research-profile-log-nesting-20261218` | PR history pending | Exact source/archive comparison identical (0 ahead / 0 behind); original source branch remains present. Release/rollback value not yet assessed; do not infer obsolescence. | Original ref retained; no deletion |
 | 2026-12-24 | `candidate/accurate-public-comment-accounting-20261221` | `a98020312b53e9d2aa02dfc760fa7a678ad93852` | `archive/recycle-bin/2026-12/candidate-accurate-public-comment-accounting-20261221` | PR history pending | Exact source/archive comparison identical (0 ahead / 0 behind); original source branch remains present. Release/rollback value not yet assessed; do not infer obsolescence. | Original ref retained; no deletion |
@@ -178,8 +181,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; one hundred and twenty-four archive refs have been created.
-- **Verify archive refs:** available; one hundred and twenty-two archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; one hundred and twenty-seven archive refs have been created.
+- **Verify archive refs:** available; one hundred and twenty-five archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -396,3 +399,10 @@ The three release-candidate branches (`rusty-one-release-20261218`, `rusty-relea
 - All five original candidate branches are present and each archive ref compares identical with its source (0 ahead / 0 behind): first-pass writing and budget, post-recovery/heartbeat fixes, accurate public-comment accounting, research-profile log nesting and lazy PostHog import.
 - These are exact recovery snapshots, not deletion approvals. Their PR/release/rollback value still needs separate review; all five source branches remain untouched.
 - Canonical inventory is now 124 refs: 122 exact source/recorded-head matches and two older orphaned documentation snapshots. No production/runtime changes.
+
+
+### Archive-register reconciliation — three further candidate/PR heads (24 December 2026)
+
+- A fresh paginated scan returned 127 archive refs; three additional refs were reconciled.
+- `candidate/fix-frozen-runtime-test-ports-20261221` matches its archive exactly and is associated with merged PR #954. The PR #944 first-pass seven-source head is preserved at exact SHA `e55d47b8fbe98eaa2758690c22817a72cdb45c33`; its source branch is no longer present. The PR #962 head is preserved at exact SHA `e6d885fd4c135bb0abf77901aa49105d681191fc`; its current source branch has advanced four commits beyond that archived PR head.
+- Canonical inventory is now 127 refs: 125 exact source/recorded-PR-head matches and two older orphaned documentation snapshots. No source refs deleted, moved or rewritten; no production/runtime changes.
