@@ -1,3 +1,15 @@
+## 24 December 2026 — thirty-five archive refs reconciled
+
+The canonical recycle-bin register now records thirty-five archive refs. Thirty-four are verified against their original branch or recorded PR-head SHA; one documentation archive has no current source branch ref, but the archive ref and commit object agree.
+
+A fresh complete scan covers 1,291 branch refs across 13 populated pages. It identifies 33 duplicate-head groups, all now represented by archive refs. Ten candidate/diagnostic groups remain in their original working refs with exact archive snapshots; they are not considered obsolete or safe to delete. The Gemma/inbox group is excluded from the retained-candidate list because PR #450 was explicitly superseded by merged PRs #456/#458.
+
+The four temporary candidate-sync branches remain untouched because their divergent histories contain extensive unique repository content. PRs #1161, #1163, #1166 and #1167 were closed unmerged; their relevant exact commits are preserved in archive refs. The current GitHub connector still has no delete-ref operation, and project rules prohibit building a public admin backdoor or separate workflow to bypass that limitation.
+
+No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — retained-candidate register merged
 
 PR #1164 merged at `aac1a66065cfda9ec504d1f2b6e8b1ae19c7ecb1`. The canonical register now lists all twenty verified archive refs and the eleven duplicate-head groups deliberately retained for review. The retained list identifies the exact SHAs, PR context and reasons not to archive yet.
