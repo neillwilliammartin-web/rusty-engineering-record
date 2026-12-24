@@ -1,3 +1,76 @@
+## 2026-12-24T04:00:39.491Z — historical head snapshots indexed (690 refs)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
+- Live archive refs: 690; 680 indexed before this update plus 10 newly indexed exact-SHA head snapshots.
+- Candidate group: 97 branches / 91 distinct heads; all canonical archive refs match exact source heads.
+- Archive-only scope: no deletion, movement or rewriting of source refs. Restore by recreating original branch name at recorded SHA.
+
+### Next action
+Verify the updated PR against main and merge only if GitHub reports it clean. After merge, reconcile new arrivals against main.
+
+---
+
+## 2026-12-24T03:59:43.109Z — archive register reconciled (680 refs)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
+- Live archive refs: 680; 675 indexed before this update plus 5 newly indexed exact-SHA entries.
+- Candidate group: 97 branches / 91 distinct heads; all canonical archive refs match exact source heads.
+- Archive-only scope: no source deletion, movement or rewriting. Restore by recreating original branch name at recorded SHA.
+
+### Next action
+Open and verify the documentation-only PR; after merge, reconcile any new archive refs against main.
+
+---
+
+## 2026-12-24T03:59:11.744Z — archive register updated (675 refs)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
+- Live archive refs: 675; 663 previously indexed plus 12 newly indexed exact-SHA entries.
+- Candidate group: 97 branches / 91 distinct heads; all canonical archive refs match exact source heads.
+- Archive-only scope: no source deletion, movement or rewriting. Restore by recreating original branch name at recorded SHA.
+
+### Next action
+Open the documentation-only PR and merge only after checks/diff are clean; then verify main's register against the live archive refs.
+
+---
+
+## 2026-12-24T03:58:37.777Z — archive index current at 663 refs
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
+- Live archive refs: 663; 655 indexed before this update plus 8 newly indexed exact-SHA entries.
+- Candidate group: 97 branches / 91 distinct heads; all canonical archive refs match exact source heads.
+- Archive-only scope: no deletion, movement or rewriting of source refs. Restore by recreating original branch name at the recorded SHA.
+
+### Next action
+Open the documentation-only PR, verify checks and merge if clean; then re-read live refs on main for any later arrivals. Preserve all original refs.
+
+---
+
+## 2026-12-24T03:58:03.659Z — archive register refreshed (655 refs)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
+- Live archive refs: 655; 641 indexed before this update plus 14 newly indexed exact-SHA refs.
+- Candidate branches: 97 / 91 distinct heads; all canonical archive refs match exact source heads.
+- Archive-only scope: no deletion, movement or rewriting of source refs. Restore by recreating original branch name at recorded SHA.
+
+### Next action
+Open a documentation-only PR and verify the merge; then reconcile any later archive refs against main. Preserve every original branch.
+
+---
+
+## 2026-12-24T03:57:28.543Z — latest-main archive reconciliation (641 refs)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`; base main SHA: `beda719475dbd74c83d8170e19d67b62c0229543`.
+- Live archive inventory: 641 refs. Latest main register indexed 604; this update adds 37 exact-SHA entries.
+- Candidate group: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact current source heads.
+- Archive-only scope: no source deletion, movement or rewriting. Restore by recreating the original branch name at its recorded SHA.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+### Next action
+Inspect this documentation-only diff, open one PR, then verify main and the live archive refs after merge. Preserve all original source refs.
+
+---
+
 ## 2026-12-24T03:55:40.931Z — 604 archive refs indexed; 15 final reconciliation entries added
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/index-441-archive-refs-20261224`; base main SHA: `3b93ef6e1c1b12ee29578d9e4836add87db7a347`.
