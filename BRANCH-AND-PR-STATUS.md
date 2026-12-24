@@ -1,12 +1,13 @@
-# Final lifecycle review — 249 archive refs reconciled (2026-12-24T03:48:00Z)
+# Final lifecycle review — 252 archive refs reconciled (2026-12-24T03:22:44.243Z)
 
-- Direct Git refs readback returned 249 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 249. Two hundred and forty-seven match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
+- Direct Git refs readback returned 252 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 252. Two hundred and fifty match exact live-source or recorded PR-head/merge-commit SHAs; two historical documentation snapshots have no current source branch but remain recoverable.
 - All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four retain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
-- PR #1272 closed unmerged after stale-base divergence; its exact head is archived and indexed. PR #1273 merged the 248-ref reconciliation. All 91 distinct candidate heads remain recoverable.
+- PR #1273 merged the clean 248-ref reconciliation. PRs #1274, #1276 and #1277 were closed unmerged after main advanced; all three exact heads are now separately archived and indexed. No cleanup PR remains open at this checkpoint.
 - Held-post-intent gate: two exact-head refs remain preserved with two non-expired source-CI artifacts expiring 12 January 2027. Twelve-workflow scan found no literal refs; tags/rulesets empty; branch protection remains unverified (403).
 - No connected GitHub delete-ref action is available. No original source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 - Direct Git refs readback returned 248 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 248. Two hundred and forty-six match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
 - All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four retain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
