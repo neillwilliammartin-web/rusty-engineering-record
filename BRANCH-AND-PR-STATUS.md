@@ -2127,3 +2127,12 @@ The following records are preserved as historical evidence only. Their archive c
 - PR #1293 is the existing documentation-only reconciliation. Its branch is being brought up to current main using a two-parent merge commit; no force-push or forced merge.
 - No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 - Owner direction remains archive-only; no branch deletion is part of this work.
+
+
+# Branch and PR status — PR #1293 history reconciled into #1295 (2026-12-24)
+
+- PR #1293 is closed unmerged. Its exact head `57e5bca9167450ade12ab22e5abd7a085c5a0313` remains preserved at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`; the original branch was not deleted or rewritten.
+- PR #1295 now carries the 14 distinct exact source-to-archive mappings found missing from its earlier register, plus the superseded historical status/resume notes from #1293. Duplicate alternate wording for one identical mapping was not duplicated.
+- Live December recycle-bin refs: 1,732. All 1,732 ref names are represented in this register. 1,731 standard table mappings were checked against live ref SHAs with zero mismatches; the remaining PR #1293 head is itemized separately and its archive ref was independently read back at the exact SHA above.
+- PR #1295 remains open and draft, unmerged; current head: `d04fa4b52a8623a644c7f6f286907c647cfb9ebe`. Three documentation files changed, +1,779 / -0. Its current head has zero check runs and zero commit statuses; this is not a CI pass.
+- No original source refs were deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
