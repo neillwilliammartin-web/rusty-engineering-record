@@ -339,7 +339,12 @@ test('release guard reconciles the exact 22:45 settled-reservation recovery fail
     error: { name: expected.errorName, message: expected.errorMessage },
     step_count: expected.stepCount,
     start: expected.startedAt,
-    end: expected.endedAt
+    end: expected.endedAt,
+    steps: [{
+      name: expected.failedStepName,
+      success: false,
+      attempts: [{ success: false, error: { name: expected.errorName, message: expected.errorMessage } }]
+    }]
   };
   assert.equal(
     verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:35:00.000Z'),
@@ -362,6 +367,38 @@ test('release guard reconciles the exact 22:45 settled-reservation recovery fail
   }
   assert.throws(
     () => verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T22:46:00.000Z'),
+    /exact approved historical incident/u
+  );
+});
+
+test('release guard reconciles the exact 13:45 settled-reservation readback failure', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224134500000'
+  );
+  assert.ok(expected);
+  assert.equal(expected.resolvedByCommit, 'c4a04e1efbeac6a8b06f814409edfc3a491c324e');
+  const instance = {
+    params: { heartbeatId: expected.id, scheduledAt: expected.scheduledAt, workProfile: 'b' },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt,
+    steps: [{
+      name: expected.failedStepName,
+      success: false,
+      attempts: [{ success: false, error: { name: expected.errorName, message: expected.errorMessage } }]
+    }]
+  };
+  assert.equal(verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:35:00.000Z'), expected.id);
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance({
+      ...instance,
+      steps: [{ ...instance.steps[0], name: 'different-step' }]
+    }, expected, '2026-12-24T23:35:00.000Z'),
     /exact approved historical incident/u
   );
 });
