@@ -2,7 +2,7 @@
 
 - Current archive-prefix scan returned 221 refs; RECYCLE-BIN.md indexes all 221. Two hundred and nineteen match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
 - All 97 candidate branches (91 distinct commit heads) now have exact-SHA archive coverage. The previously missing candidate-head snapshots and their additional exact-head aliases are included in the canonical index. Original source refs remain unchanged.
-- This is preservation, not deletion approval. Branch-protection reads are denied to the connected GitHub integration (403); tag enumeration returned no tag refs, but absence of workflow references is not established. No delete-ref action is exposed by the connector.
+- PR #1242 merged the complete 221-ref index reconciliation. This is preservation, not deletion approval. Branch-protection reads are denied to the connected GitHub integration (403); tag enumeration returned no tag refs, but absence of workflow references is not established. No delete-ref action is exposed by the connector.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 
 ---
