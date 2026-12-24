@@ -1,3 +1,13 @@
+## 2026-12-24T02:25:00Z — 78 archive refs reconciled
+
+- Six previously unindexed archive refs are now indexed: #1114, #1115, #1130, #1128, #1104 and #691. All six source/archive SHAs match exactly; original refs remain present and unprotected.
+- Five are docs-only records; three associated PRs merged and two closed unmerged (the #1128 correction was superseded by #1130). The sixth is a historical test candidate whose latest commit changes only `tests/platform/moltbook-verification.test.js`; #691 was superseded by #692, which explicitly was not deployed.
+- Canonical register now contains 78 archive refs: 76 extant source/PR-head matches and two orphaned documentation snapshots. Tag enumeration is unavailable through the connector; no tag-clear claim is made.
+- No original refs deleted, moved or rewritten. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Next: continue the same evidence-based review. Keep release, automation, D1 backup and explicitly deferred branches out of scope. Do not delete original refs.
+
+---
+
 ## 2026-12-24T02:22:00Z — five more merged docs snapshots preserved
 
 - Archived exact heads for five merged docs-only branches: #1096, #1097, #1126, #1127 and #1133. All five source/archive SHAs match; source branches remain unprotected and untouched.
