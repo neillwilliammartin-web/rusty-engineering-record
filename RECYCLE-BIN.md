@@ -278,8 +278,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; two hundred and twenty-one archive refs have been created.
-- **Verify archive refs:** available; two hundred and nineteen archive refs have been independently confirmed against their original branch or recorded PR-head SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; two hundred and twenty-four archive refs have been created.
+- **Verify archive refs:** available; two hundred and twenty-two archive refs have been independently confirmed against their original branch or recorded PR-head/merge-commit SHA; two orphaned documentation archives have no current source ref.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
@@ -606,7 +606,7 @@ The thirteen zero-unique candidate branches remain only a *future* retirement sh
 - No artifact rows for the other six zero-unique candidate branch names were found in the complete 4,339-artifact listing. This is a readback result, not proof of no external or expired evidence.
 - The connected GitHub tool catalog exposes no branch/ref delete action. The generic ref update action can move refs and is **not** an acceptable substitute for deletion.
 
-**Disposition:** no original refs deleted, moved or rewritten. The seven artifact-bearing branches retain historical workflow evidence even though their current heads are zero-unique; artifacts themselves remain associated with their workflow runs. All thirteen remain intact because branch protection cannot be verified and deletion is not technically supported. The seven archive refs and 140-ref register are unchanged.
+**Disposition:** no original refs deleted, moved or rewritten. The seven artifact-bearing branches retain historical workflow evidence even though their current heads are zero-unique; artifacts themselves remain associated with their workflow runs. All thirteen remain intact because branch protection cannot be verified and deletion is not technically supported. The archive register contains 224 refs, all indexed: 222 exact source/recorded-head/merge-commit matches and two orphaned documentation snapshots.
 
 
 ### Live archive inventory reconciliation — 24 December 2026, 03:01 UTC
