@@ -1,3 +1,13 @@
+## 2026-12-24T03:05:34Z — held-post-intent artifact expiry checkpoint
+
+- Two refs, `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213`, share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged the head.
+- Two source-CI artifacts remain unexpired: run 49127870360 / artifact 16681658426 (1,183,184 bytes, expires 2027-01-12T15:29:43Z); run 49127817041 / artifact 16681429657 (1,183,183 bytes, expires 2027-01-12T15:29:08Z).
+- Both branch names are absent from all twelve current workflow files. Tags and rulesets are empty; branch-protection access is denied (403); no delete-ref action exists. Keep both refs and artifacts through expiry.
+- Archive inventory remains 227 refs, all indexed. Candidate lifecycle remains 84 unique histories retained and 13 production ancestors preserved.
+- No source refs deleted, moved or rewritten; no production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/Moltbook changes.
+
+---
+
 ## 2026-12-24T03:04:30Z — 227 archive refs reconciled; deletion unavailable
 
 - Live Git refs readback returned 227 archive refs; RECYCLE-BIN.md indexes all 227 and all recorded SHAs match. Added an orphaned PR #1240 working-update docs snapshot and a secondary PR #1246 exact-SHA archive alias.
