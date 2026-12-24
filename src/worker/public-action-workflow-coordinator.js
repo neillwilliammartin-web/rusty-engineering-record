@@ -487,7 +487,7 @@ export async function runPublicActionPreparationStep({
     // Profile B may only leave through the pending-marker recovery path above,
     // which is GET-only or explicitly deferred. It must never select fresh due
     // jobs; the ordinary due-job queue is Profile A only.
-    if (!['a', 'b'].includes(current.workProfile)) {
+    if (current.workProfile !== 'a') {
       return {
         status: 'non-profile-a-read-only',
         job: null,
