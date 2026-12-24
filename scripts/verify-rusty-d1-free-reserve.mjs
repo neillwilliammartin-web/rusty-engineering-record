@@ -167,7 +167,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorMessage: 'reservation is not pending',
     stepCount: 20,
     resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
-    resolution: 'A later uncertain readback attempted to downgrade a settled measured usage reservation; the merged fix makes settled reservations terminal and idempotent.'
+    resolution: 'Settled usage reservations are now terminal and idempotent; a later uncertain readback preserves the earlier measured charge instead of aborting recovery.'
   }),
   Object.freeze({
     id: 'rusty-online-20261224224500000',
@@ -180,7 +180,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorMessage: 'reservation is not pending',
     stepCount: 20,
     resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
-    resolution: 'The same settled-reservation recovery defect; the exact merged candidate preserves the original measured usage on later readback.'
+    resolution: 'Settled usage reservations are now terminal and idempotent; a later uncertain readback preserves the earlier measured charge instead of aborting recovery.'
   })
 ]);
 
