@@ -1907,7 +1907,7 @@ test('comment readback uses accepted submission time rather than the stale origi
 test('profile health reports Moltbook claim status while preserving a healthy public profile', async () => {
   const pending = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
-    readClient: readClient({ async getAgentStatus() { return { success: true, data: { status: 'pending_claim' } }; } }),
+    readClient: readClient({ getPublicAgentProfilePage: undefined, async getAgentStatus() { return { success: true, data: { status: 'pending_claim' } }; } }),
     fetchImpl: async () => { throw new Error('not used'); }
   });
   const pendingResult = await pending.checkPublicProfile();
@@ -1918,7 +1918,7 @@ test('profile health reports Moltbook claim status while preserving a healthy pu
 
   const claimed = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
-    readClient: readClient(),
+    readClient: readClient({ getPublicAgentProfilePage: undefined }),
     fetchImpl: async () => { throw new Error('not used'); }
   });
   const claimedResult = await claimed.checkPublicProfile();
@@ -1939,7 +1939,7 @@ test('agent status failure is reported independently and does not stop a healthy
   });
   const platform = createMoltbookHeartbeatPlatform({
     apiKey: 'secret', agentName: 'rustybollocks', agentId: 'rusty-1', defaultSubmolt: 'general',
-    readClient: readClient({ async getAgentStatus() { throw statusError; } }),
+    readClient: readClient({ getPublicAgentProfilePage: undefined, async getAgentStatus() { throw statusError; } }),
     fetchImpl: async () => { throw new Error('not used'); }
   });
   const result = await platform.checkPublicProfile();
@@ -2014,7 +2014,7 @@ test('profile verification probes agent status and records independent endpoint 
     fetchImpl: async () => { throw new Error('not used'); }
   });
   const result = await platform.checkPublicProfile();
-  assert.deepEqual(calls, ['/agents/status', '/agents/me']);
+  assert.deepEqual(calls, ['/agents/me', '/agents/status']);
   assert.equal(result.available, false);
   assert.equal(result.errorStatus, 403);
   assert.equal(result.failureCategory, 'forbidden');
