@@ -63,7 +63,8 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 - [#1157](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1157) — six merged/test-only or superseded test and release-marker refs preserved; merged.
 - [#1158](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1158) — 15-alias correction and 1,262-ref / 29-group scan; merged.
 - [#1159](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1159) — stale final-audit branch; closed unmerged after main advanced; no changes merged.
-- This PR — final 1,265-ref / 30-group reconciliation and two superseded documentation refs archived.
+- [#1160](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1160) — final 1,265-ref / 30-group reconciliation and two superseded documentation refs archived; merged.
+- This PR — post-merge control checkpoint.
 
 ## Required audit record for every future entry
 

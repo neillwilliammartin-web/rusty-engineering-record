@@ -1,3 +1,11 @@
+## 24 December 2026 — post-merge recycle-bin checkpoint
+
+PR #1160 merged at `ced4955ba844ef3c6802cce6e7f6cbe91a7cda77`. The canonical register is `RECYCLE-BIN.md` and records twenty exact-SHA archive refs; all twenty comparisons returned identical. The latest complete branch scan covered 1,265 refs and found 30 duplicate-head groups. Eleven remaining groups are intentionally retained because their unmerged candidate/diagnostic work has not been shown obsolete.
+
+The connected GitHub actions can create, inspect, compare and restore exact-SHA refs, but do not expose branch-ref deletion. Do not create a public admin backdoor or a separate workflow to bypass that limit. No original refs were moved or rewritten. All production, Cloudflare, D1, secrets, Cron, model and public activity remained untouched.
+
+---
+
 ## 24 December 2026 — twenty verified archive refs and complete scan
 
 The canonical recycle-bin register now records twenty exact-SHA archive refs. Every archive ref was independently compared against its source SHA and returned identical.
