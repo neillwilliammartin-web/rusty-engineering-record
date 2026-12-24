@@ -146,33 +146,6 @@ export function parseMoltbookPublicProfileIdentity(html, expectedAgent) {
   };
 }
 
-function matchingTagBlock(html, openingIndex, tagName) {
-  const token = new RegExp('<\\/?' + tagName + '\\b[^>]*>', 'giu');
-  token.lastIndex = openingIndex;
-  let depth = 0;
-  let match;
-  while ((match = token.exec(html))) {
-    if (new RegExp('^<\\/' + tagName + '\\b', 'iu').test(match[0])) depth -= 1;
-    else if (!/\/>$/u.test(match[0])) depth += 1;
-    if (depth === 0) return html.slice(openingIndex, token.lastIndex);
-  }
-  return null;
-}
-
-function hasRenderedGreenVerifiedBadge(cardHtml) {
-  // Moltbook's visitor markup may wrap the label and a nested SVG in a div.
-  // Keep both the green style, challenge hint and visible label on one badge
-  // element; text elsewhere in the post is never verification evidence.
-  for (const match of cardHtml.matchAll(/<(div|span)\b[^>]*>/giu)) {
-    const tag = match[0];
-    if (!/\bclass=["'][^"']*\b(?:text|bg|border)-(?:green|emerald)-\d{3}\b[^"']*["']/iu.test(tag) ||
-        !/\b(?:title|aria-label)=["'][^"']*AI challenge passed[^"']*["']/iu.test(tag)) continue;
-    const badge = matchingTagBlock(cardHtml, match.index, match[1].toLowerCase());
-    if (badge && /\bVerified\b/iu.test(stripHtml(badge))) return true;
-  }
-  return false;
-}
-
 export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
   if (typeof html !== 'string' || html.length > 1_000_000) {
     return { available: false, reason: 'rendered-profile-html-unavailable', posts: [] };
@@ -223,8 +196,8 @@ export function parseMoltbookPublicProfilePosts(html, expectedAgent) {
     const href = block.match(/href=["'](?:https:\/\/www\.moltbook\.com)?\/post\/([A-Za-z0-9_-]+)(?:[?#][^"']*)?["']/iu);
     if (href) {
       const titleMatch = block.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/iu);
-      const verifiedBadge = hasRenderedGreenVerifiedBadge(block);
-      const postDateMatch = block.match(/(?:·|•)\s*([^<]{4,80})(?:<span|<div|<\/div)/iu);
+      const verifiedBadge = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(block);
+      const postDateMatch = block.match(/(?:·|•)\s*([^<]{4,80})(?:<span|<\/div)/iu);
       const dateText = postDateMatch ? stripHtml(postDateMatch[1]) : null;
       const isoDate = dateText && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/u.test(dateText)
         ? Date.parse(dateText) : NaN;
