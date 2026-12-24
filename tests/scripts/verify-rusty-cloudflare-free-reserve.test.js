@@ -437,6 +437,55 @@ function profileB0845ErroredWorkflowDetails(overrides = {}) {
   };
 }
 
+const knownReservationRecovery1345ErroredInstanceId = 'rusty-online-20261224134500000';
+
+function reservationRecovery1345ErroredInstance(overrides = {}) {
+  return {
+    id: knownReservationRecovery1345ErroredInstanceId,
+    created_on: '2026-12-24T13:45:49.373Z',
+    status: 'errored',
+    trigger_source: 'binding',
+    ...overrides
+  };
+}
+
+function reservationRecovery1345ErroredWorkflowDetails(overrides = {}) {
+  return {
+    result: {
+      params: {
+        heartbeatId: knownReservationRecovery1345ErroredInstanceId,
+        scheduledAt: '2026-12-24T13:45:00.000Z',
+        workProfile: 'b'
+      },
+      trigger: { source: 'binding' },
+      versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+      start: '2026-12-24T13:45:49.373Z',
+      end: '2026-12-24T13:46:23.321Z',
+      success: false,
+      status: 'errored',
+      step_count: 20,
+      error: { name: 'Error', message: 'reservation is not pending' },
+      steps: [{
+        name: 'rusty-online-20261224224500000:18:public-readback:public-readback:fd8d4615-1',
+        success: false,
+        attempts: [{
+          success: false,
+          error: { name: 'Error', message: 'reservation is not pending' }
+        }]
+      }],
+      steps: [{
+        name: 'rusty-online-20261224134500000:18:public-readback:public-readback:759faffd-1',
+        success: false,
+        attempts: [{
+          success: false,
+          error: { name: 'Error', message: 'reservation is not pending' }
+        }]
+      }],
+      ...overrides
+    }
+  };
+}
+
 const knownReservationRecoveryErroredInstanceId = 'rusty-online-20261224224500000';
 
 function reservationRecoveryErroredInstance(overrides = {}) {
@@ -1389,15 +1438,15 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
   }), /started after candidate activation/);
 });
 
-test('runCloudflareFreeReserveCheck verifies all six exact historical failures through read-only instance detail requests', async () => {
+test('runCloudflareFreeReserveCheck verifies all seven exact historical failures through read-only instance detail requests', async () => {
   const calls = [];
   const now = new Date('2026-12-24T23:35:00.000Z');
   const cpuUntil = '2026-12-24T23:30:00.000Z';
   const cpuStart = '2026-12-22T23:30:00.000Z';
   const workflowCpuStart = '2026-12-24T17:30:00.000Z';
-  const workflowWithSixErrors = activeRustyWorkflow({
+  const workflowWithSevenErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 6,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 7,
       complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
@@ -1412,7 +1461,8 @@ test('runCloudflareFreeReserveCheck verifies all six exact historical failures t
               completedKeyLimitErroredInstance(),
               profileB0645ErroredInstance(),
               profileB0845ErroredInstance(),
-              reservationRecoveryErroredInstance()
+              reservationRecoveryErroredInstance(),
+              reservationRecovery1345ErroredInstance()
             ])
           : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
             ? historicalErroredWorkflowDetails()
@@ -1424,9 +1474,11 @@ test('runCloudflareFreeReserveCheck verifies all six exact historical failures t
                   ? profileB0645ErroredWorkflowDetails()
                   : String(url).endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
                     ? profileB0845ErroredWorkflowDetails()
-                    : String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
-                      ? reservationRecoveryErroredWorkflowDetails()
-                      : workflowWithSixErrors;
+                    : String(url).endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)
+                      ? reservationRecovery1345ErroredWorkflowDetails()
+                      : String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
+                        ? reservationRecoveryErroredWorkflowDetails()
+                        : workflowWithSevenErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1444,6 +1496,7 @@ test('runCloudflareFreeReserveCheck verifies all six exact historical failures t
     knownCompletedKeyLimitErroredInstanceId,
     knownProfileB0645ErroredInstanceId,
     knownProfileB0845ErroredInstanceId,
+    knownReservationRecovery1345ErroredInstanceId,
     knownReservationRecoveryErroredInstanceId
   ];
   for (const id of expectedIds) {
@@ -1452,8 +1505,8 @@ test('runCloudflareFreeReserveCheck verifies all six exact historical failures t
     ));
   }
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 196);
-  assert.equal(result.projectedWorkflowStepsToday, 245);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 245);
+  assert.equal(result.projectedWorkflowStepsToday, 294);
 
   const mismatchedDetailsFetch = async (url, options) => {
     if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
