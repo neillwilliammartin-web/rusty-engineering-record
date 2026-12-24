@@ -1,3 +1,14 @@
+## 2026-12-24T03:01:20.100Z — 179 archive refs indexed; lifecycle checks advanced
+
+- Full branch inventory: 1,500 refs; 179 recycle-bin refs and 97 candidate refs. All 179 archive refs are indexed; 177 match exact live source/recorded PR-head SHAs and two old docs snapshots remain recoverable.
+- Added 39 exact archive records covering 36 candidate source heads; three source heads have duplicate archive aliases. Every source/archive comparison is identical. All original source refs remain intact.
+- All 97 candidate branches are classified: 84 have candidate-only history and 13 are production ancestors covered by seven shared-head snapshots.
+- Tag enumeration returned zero tags. Branch inventory reports `protected:false` for all 1,500 refs and rulesets are empty, but detailed protection reads return 403. No delete-ref action is available, so no source deletion can be performed.
+- Nine current source heads exactly match merged PR heads whose merge commits are in production; these are the strongest provisional removal candidates, but remain untouched. Preserve branches with later source commits or merges only to `main`.
+- Next: obtain a delete-capable GitHub action and full branch-protection read access before removal. Until then, keep the exact archive register and recovery evidence current; no production/runtime or live Moltbook actions.
+
+---
+
 ## 2026-12-24T02:54:44.008Z — 140 archive refs indexed; all 97 candidate branches classified
 
 - Archive register: 140 refs, all indexed; 138 exact source/recorded-head matches and two orphaned documentation snapshots.
