@@ -1667,3 +1667,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - PRs #176, #185 and #552 are confirmed merged; their exact merge commits are ancestors of production. Four other branch-name searches found no exact PR association.
 - These seven refs are stale aliases, not seven unique candidate code histories. They remain intact; tag/workflow/protection checks are still unconfirmed and no deletion approval is recorded.
 - Next: continue the remaining candidate-only histories, prioritising those with merged PRs and checking their exact current refs against release plus their archived snapshot. No production/runtime or live Moltbook changes.
+
+
+## 2026-12-24 — first-pass writing and adaptive-length groups reviewed
+
+- First-pass writing group: three branch refs share `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d`; the exact archive exists. The candidate has 29 unique commits relative to current production and changes release workflows, writing code/tests and operator docs. PR #600 says merged, #599 closed unmerged, but #600's merge commit is not an ancestor of today's production release (30 ahead / 2,087 behind). Retain all three refs and investigate this history divergence before cleanup.
+- Adaptive-length group: two branch refs share `b96e294d4459725b148bacfae18317f0601cef9e`; exact archive exists. The head is 171 commits ahead / 986 behind production with unique heartbeat, writing, guidance and test changes. PRs #827/#828 closed unmerged. Retain both refs.
+- No new archive refs required; no source refs deleted or rewritten; no production/runtime or live Moltbook activity changed.
+- Next: continue through the remaining duplicate-head groups, beginning with post-variety candidates. Keep closed-unmerged PR heads and any merged-but-not-currently-reachable history preserved.
