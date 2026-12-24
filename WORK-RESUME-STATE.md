@@ -1,3 +1,16 @@
+## 24 December 2026 — wider branch scan and twelve verified archives
+
+The first 1,252 repository branch refs have been scanned. There are 24 duplicate-head groups across that range. Twelve commit groups are now preserved in the recycle bin under exact-SHA archive refs; all twelve comparisons returned identical.
+
+Newly archived:
+- Readback evidence telemetry: `fa02cd067482c041890d50cde9d8b49352fcc551`; PR #667 superseded by merged #669.
+- Behaviour recovery / temporary CI: `363920188db39f357d95d6de34f27a9cd9960183`; PR #95 superseded, PR #101 explicitly temporary validation-only.
+- The wider scan also found three additional aliases for the previously archived `aec42a6051f34acd5301b09cd53d8746d163d618` group and one additional alias for `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d`; these aliases are now listed in the canonical register.
+
+The remaining duplicate-head groups include potentially useful unmerged candidate work and diagnostics; they are not being archived merely because their names or commits are old. All original refs remain because the connected GitHub actions do not expose supported delete-ref. No production runtime, Cloudflare, D1 or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — corrected recycle-bin register and additional archive batch
 
 The canonical recycle-bin register has been corrected on `docs/recycle-bin-register-final-20261224`. It now has a proper table header and ten verified archive refs. All ten exact-SHA comparisons returned identical.
