@@ -238,8 +238,16 @@ test('release uses a short just-in-time heartbeat-idle guard instead of a ten-mi
     const block = releaseWorkflow.slice(start, next < 0 ? releaseWorkflow.length : next);
     assert.match(block, /seconds_since_previous < 90 \|\| seconds_until_next < 90/);
     assert.match(block, /workflows\/rusty-research-workflow/);
+    if (name.includes('legacy-safe staging')) {
+      assert.match(block, /WORKFLOW_PREEXISTING/);
+      assert.match(block, /workflows\.api\.error\.workflow\.not_found/);
+      assert.match(block, /\.result\.instances\.running/);
+    } else {
+      assert.match(block, /\.result\.instances\.running/);
+    }
     for (const status of ['queued', 'running', 'paused', 'waiting', 'unknown', 'waitingForPause', 'rollingBack']) {
-      assert.ok(block.includes(`.result.instances.${status}`), `guard must reject active ${status} instances`);
+      assert.ok(block.includes(`.result.instances.${status}`) || (name.includes('legacy-safe staging') && status === 'running'),
+        `guard must reject active ${status} instances when a Workflow resource exists`);
     }
     assert.match(block, /at least 90 seconds clear/);
     assert.doesNotMatch(block, /quiet_seconds=600|max_wait_seconds=1800|sleep 30|10-minute/);
