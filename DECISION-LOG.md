@@ -1,3 +1,15 @@
+## 2026-12-24T23:49:07Z — Settled usage reservation terminality
+
+**Technical invariant implemented in PR #1313, deployed in Worker v382:** once a usage reservation is `settled` with measured usage, that state is terminal and monotonic. A later uncertain public readback must not downgrade it to `uncertain`, change the measured charge, or throw `reservation is not pending`. The later public action outcome remains subject to its own readback/retry policy; this invariant does not authorise a public resubmission.
+
+The in-memory ledger and D1 repository now share this idempotent behaviour. Regression coverage exercises both implementations and recovery paths.
+
+## 2026-12-24T23:49:07Z — Workflow reporting source of truth
+
+Durable heartbeat reports must consume the Workflow's bounded business-activity summary (steps, inbox items, page reads, post/comment work, reply jobs and research work units), not legacy worker-event counts. Unknown item-level facts must be represented as NOT AVAILABLE, never fabricated zeroes. Historical reports are not retroactively rewritten.
+
+---
+
 ## Decision — 2026-12-24T03:32:43.170Z — archive-only candidate cleanup; do not pursue source deletion
 
 Owner instruction: do not worry about actually deleting candidate branches; put them in the recycle bin. The accepted lifecycle is now archive-only, not a deletion queue.

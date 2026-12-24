@@ -1,3 +1,14 @@
+## 2026-12-24T23:50:27Z — consolidated heartbeat remediation released
+
+- Worker v382 is live at 100% traffic from `2026-12-24T23:49:01.466322Z`; deployment `30758cb6-db42-4ee5-9b40-5886ff0f7b25`; release SHA `0053de72e4d13eacec07b76e82058bc6181716a2`.
+- Controlled release run [51688808498](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51688808498) completed successfully at `23:49:07Z`. Exact-SHA Source CI, first-pass writing regression, offline CPU profile, D1 reserve, Cloudflare Free reserve, bundle, bindings, 100% traffic and unchanged Cron passed.
+- Settled usage reservations are now terminal/idempotent; Workflow business-step and inbox/job summaries now feed durable heartbeat reports. Seven historical errored Workflow instances are individually fingerprinted; two settled-reservation incidents (13:45 and 22:45) are fixed by this release.
+- Outstanding public verification, notification cursor/backlog, bounded research/checkpoint and Social Pulse availability holds remain explicit; no unsafe retry or bypass.
+- 23:45 Profile B completed before deployment and is not post-deploy proof. Next natural post-release slot: **2026-12-25T00:15Z Profile A**, review **00:30Z**.
+- Full evidence: [Consolidated heartbeat remediation & production release](https://app.notion.com/p/44081affb0fd81ad889fcc4e5a217963?pvs=204).
+
+---
+
 ## 2026-12-24T06:36:19Z — independent v376 metadata confirmation; operational validation pending
 
 - Cloudflare version metadata independently confirms production version number 376, version ID `237068a7-df17-4e30-b596-47c31f27fbac`, deployment `75999757-2a4e-4d8e-972f-468bd72d017f`, exact release source `ba177df866644eae31b3864d3b75b0074bda4b7b`, bundle ETag `2ebcc4f6a8aeccebf15776c299f11ae71f0fa430601996164b57fd6bd7fc09d5`, and 100% traffic. This resolves the earlier tentative v375 label; v376 is the confirmed final Workflow-enabled production version.

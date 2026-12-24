@@ -1,3 +1,21 @@
+## 2026-12-24T23:50:27Z — consolidated release and branch archive checkpoint
+
+- Production release branch head: `0053de72e4d13eacec07b76e82058bc6181716a2`; Worker v382 deployed at 100%.
+- PR #1313 merged: source reservation/report fixes.
+- PR #1314 merged: initial exact historical-error verifier support.
+- PR #1317 merged: exact 13:45/22:45 failed-step fingerprints.
+- PR #1321 merged: final explicit release trigger.
+- PR #1323 closed unmerged as a duplicate; its exact head was archived. No source ref was deleted.
+- Four completed/closed branches were copied to exact-SHA archive refs; original refs remain:
+  - `fix/heartbeat-ledger-reporting-20261224` → `archive/recycle-bin/2026-12/branch-fix-heartbeat-ledger-reporting-20261224` — `c4a04e1efbeac6a8b06f814409edfc3a491c324e`.
+  - `fix/release-gate-known-2245-error-20261224` → `archive/recycle-bin/2026-12/branch-fix-release-gate-known-2245-error-20261224` — `03bb4e17258a39e408f4c436252e3ad06a7dbe1b`.
+  - `release/trigger-consolidated-heartbeat-fix-20261224` → `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224` — `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d`.
+  - `fix/reconcile-1345-settled-reservation-20261224` → `archive/recycle-bin/2026-12/branch-fix-reconcile-1345-settled-reservation-20261224` — `e788d05900ad58b9514e07a55624cd92c9ec42d5`.
+- All four archive refs were independently read back and matched their source SHAs 4/4. Original source refs were retained.
+- First post-deploy natural heartbeat acceptance: 2026-12-25T00:15Z Profile A; review 00:30Z.
+
+---
+
 # Branch and PR status — v376 public-comment starvation fix released (2026-12-24T06:33:28Z)
 
 - Production release branch rusty-production-release-20261211 head: ba177df866644eae31b3864d3b75b0074bda4b7b.

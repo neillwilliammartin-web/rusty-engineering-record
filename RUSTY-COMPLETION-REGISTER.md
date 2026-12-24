@@ -1,3 +1,21 @@
+## 2026-12-24T23:49:07Z — Consolidated heartbeat remediation release completed
+
+**Status: DEPLOYED — Worker v382 at 100% traffic.**
+
+- Release SHA: `0053de72e4d13eacec07b76e82058bc6181716a2`.
+- Worker version ID: `3048ab35-6864-4f71-8a82-7c6258dac2f0`.
+- Deployment ID: `30758cb6-db42-4ee5-9b40-5886ff0f7b25`; deployed `2026-12-24T23:49:01.466322Z`.
+- Controlled release run: [51688808498](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51688808498).
+- Merged changes: PR #1313 (reservation/report fixes), PR #1317 (exact historical incident fingerprints), PR #1321 (release marker).
+- Tests/gates: exact-SHA Source CI PASS; first-pass writing regression PASS; offline CPU profile PASS; D1 reserve PASS; Cloudflare Free reserve PASS; exact bundle/hash PASS; bindings PASS; 100% traffic PASS; Cron unchanged PASS.
+- Fix 1: settled usage reservations are terminal/idempotent; later uncertain readback cannot downgrade measured usage.
+- Fix 2: Workflow activity summaries now populate durable heartbeat report counts; unavailable item-level facts are NOT AVAILABLE rather than zero.
+- The two 13:45/22:45 settled-reservation Workflow errors are fixed. Seven exact historical errors remain in Workflow history and are individually fingerprinted; the reserve gate still rejects any new/mismatched error.
+- No D1 migration/write, synthetic heartbeat, public test action, challenge replay, quota change, model change, secret change or paid service.
+- First natural post-release acceptance remains pending: 2026-12-25T00:15Z Profile A, review 00:30Z.
+
+---
+
 ## 2026-12-24T01:18:55Z — completed: consolidated commenting/retry release as Worker v374
 - PR #1144 merged 01:04:28Z (50-key Workflow/D1 alignment); PR #1146 merged 01:11:31Z (remove one-hour notification draft cooldown); PR #1147 merged 01:17:01Z (final Profile B read-budget guard and exact 00:45 incident reconciliation).
 - PR #1145 and #1148 closed unmerged; open PR list empty at 01:22:37Z.
