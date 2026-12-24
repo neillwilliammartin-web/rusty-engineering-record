@@ -198,6 +198,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 | 2026-12-24 | `docs/index-242-pr1264-head-20261224` (merged PR #1266 head) | `188b623b3391ccef3901411683662005ceeb0289` | `archive/recycle-bin/2026-12/pr-1266-head-docs-index-242-pr1264-head-20261224-188b623b33` | [#1266](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1266), merged | Exact merged PR head preserved separately from the merge commit; archive ref matches the exact source branch head SHA. | Original working ref retained; no source branch deleted |
 | 2026-12-24 | `docs/index-242-pr1264-head-20261224` (closed PR #1267 head) | `38dd2293430da0948ad00cfea4168ec009e89ea3` | `archive/recycle-bin/2026-12/pr-1267-head-docs-index-242-pr1264-head-20261224-38dd229343` | [#1267](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1267), closed unmerged | Exact PR head archived before closing the redundant stale-base documentation-only index follow-up. | Original working ref retained; no source branch deleted |
 
+| 2026-12-24 | `docs/index-244-pr1265-head-20261224` (merged PR #1268 head) | `eb38111623827895929844512418f7ed665aa004` | `archive/recycle-bin/2026-12/pr-1268-head-docs-index-244-pr1265-head-20261224-eb38111623` | [#1268](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1268), merged | Exact archive SHA equals the recorded merged PR head; preserve the pre-merge documentation snapshot separately from its resulting main merge commit. | Original documentation branch retained; no deletion |
 ## Working candidate groups retained (archive snapshots only)
 
 These ten groups remain in their original working branches as potentially useful candidates/diagnostics. Their exact commits also have archive snapshots for rollback and audit; that copy does not classify the working branch as obsolete or authorise its removal. The Gemma/inbox group is excluded here because PR #450 was explicitly superseded by merged PRs #456 and #458. Keep these original branches available until their behaviour and future-work value receive separate review.
@@ -315,8 +316,8 @@ All four archive refs were independently read back and matched the source SHA ex
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; two hundred and thirty-four archive refs have been created.
-- **Verify archive refs:** available; two hundred and thirty-two archive refs have been independently confirmed against their original branch or recorded PR-head/merge-commit SHA; two orphaned documentation archives have no current source ref.
+- **Create exact-SHA archive refs:** available; two hundred and forty-six archive refs have been created.
+- **Verify archive refs:** available; two hundred and forty-four archive refs have been independently confirmed against their exact current source or recorded PR-head/merge-commit SHA; two older documentation snapshots have no current source ref. Duplicate aliases are counted as refs, not unique commit histories.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
