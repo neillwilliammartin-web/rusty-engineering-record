@@ -126,12 +126,10 @@ export function selectNextResearchWorkUnit({
   const firstConversation = eligibleConversations.find(item =>
     !completed.has(workUnitKey({ kind: 'conversation', recordId: item.id })));
 
-  // When discovery is not due, keep joined conversations ahead of saved
-  // candidates. When Profile B discovery is due, its protected source scan
-  // remains first so conversations cannot starve the seven-source reserve.
-  if (workProfile === 'b' && discoveryDue !== true && firstConversation) {
-    return Object.freeze({ kind: 'conversation', recordId: firstConversation.id });
-  }
+  // Profile B's protected discovery scan remains first when due. Once it is
+  // complete, the fresh-thread allowance is reserved for eligible new
+  // discussion candidates below; due conversations resume when that allowance
+  // is spent or no eligible candidate remains.
 
   // Profile B's protected seven-source discovery scan runs before fresh
   // discussion candidates and before the bounded notification lane.

@@ -62,6 +62,32 @@ test('Profile B rotates eligible comment candidates away from the most recently 
   assert.deepEqual(next, { kind: 'discussion-candidate', recordId: 'discussion-candidate:recent-a' });
 });
 
+test('Profile B uses fresh-thread reads for eligible new discussions before due conversations', () => {
+  const selected = selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'b',
+    conversations: [{
+      id: 'conversation:due',
+      status: 'active',
+      nextCheckAt: '2026-12-21T20:00:00.000Z'
+    }],
+    candidates: [{
+      id: 'discussion-candidate:fresh',
+      kind: 'discussion-candidate',
+      status: 'discovered',
+      score: 8,
+      submolt: 'technology'
+    }],
+    freshThreadReadsRemaining: 3,
+    discoveryDue: false
+  });
+  assert.deepEqual(selected, {
+    kind: 'discussion-candidate',
+    recordId: 'discussion-candidate:fresh'
+  });
+});
+
 test('Profile B returns to joined conversations after its three protected fresh-thread reads are used', () => {
   const selected = selectNextResearchWorkUnit({
     now,

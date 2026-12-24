@@ -173,50 +173,86 @@ test('selects and completes one due conversation as a durable bounded unit', asy
   assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-optional'].used, 1);
 });
 
-test('a completed conversation refreshes candidate selection before discovery', async () => {
+test('Profile B gives fresh discussion candidates first access to protected reads before due conversations', async () => {
   const conversation = {
-    id: 'conversation:priority',
+    id: 'conversation:due',
     status: 'active',
     nextCheckAt: '2026-12-21T20:30:00.000Z'
   };
   const candidate = {
-    id: 'discussion-candidate:waiting',
+    id: 'discussion-candidate:fresh',
     kind: 'discussion-candidate',
     status: 'discovered',
-    score: 8
+    score: 8,
+    submolt: 'technology'
   };
   const candidateQueries = [];
+  const conversationQueries = [];
+  let historyLoads = 0;
+  let observedUnit;
+  const afterFreshRead = snapshot({
+    scopeId: 'heartbeat-scope',
+    used: { 'research-thread-reads': 1 }
+  });
   const repository = {
-    async listDueJoinedConversations() { return [conversation]; },
+    async getNextJoinedConversationWorkUnit(input) {
+      conversationQueries.push(input);
+      return input.completedWorkUnitKeys.includes('conversation:' + conversation.id)
+        ? null : conversation;
+    },
     async getNextDiscussionCandidateWorkUnit(input) {
       candidateQueries.push(input);
-      return candidate;
+      return input.completedWorkUnitKeys.includes('discussion-candidate:' + candidate.id)
+        ? null : candidate;
+    },
+    async listRecentPublicComments(limit) {
+      historyLoads += 1;
+      assert.equal(limit, 10);
+      return [];
     },
     async listResearchRecords() { return []; },
     async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
   };
-  let observedUnit;
   const fake = fakeRuntime({
     repository,
     result: async input => {
       observedUnit = input.workUnit;
       return {
         workUnit: { ...input.workUnit, completed: true },
-        subrequestBudgetSnapshot: snapshot({ scopeId: 'heartbeat-scope' })
+        subrequestBudgetSnapshot: afterFreshRead
       };
     }
   });
+
   const outcome = await runResearchWorkflowUnitStep({
-    envelope: envelope(), env: {}, now, runtimeFactory: fake.factory
+    envelope: envelope({
+      subrequestBudgetSnapshot: snapshot({
+        scopeId: 'heartbeat-scope',
+        used: { 'research-thread-reads': 0 }
+      })
+    }),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
   });
-  assert.deepEqual(observedUnit, { kind: 'conversation', recordId: conversation.id });
-  assert.deepEqual(outcome.nextWorkUnit, {
-    kind: 'discussion-candidate', recordId: candidate.id
+
+  assert.deepEqual(observedUnit, {
+    kind: 'discussion-candidate',
+    recordId: candidate.id
   });
-  assert.equal(candidateQueries.length, 1);
-  assert.deepEqual(candidateQueries[0].completedWorkUnitKeys, [
-    'conversation:' + conversation.id
+  assert.equal(candidateQueries.length, 2,
+    'load the bounded candidate shortlist before the first read and after completing the candidate');
+  assert.equal(conversationQueries.length, 2,
+    'due conversation work remains available before and after the fresh candidate');
+  assert.equal(historyLoads, 2,
+    'community diversity history is loaded with each candidate shortlist');
+  assert.deepEqual(outcome.envelope.completedWorkUnitKeys, [
+    'discussion-candidate:' + candidate.id
   ]);
+  assert.deepEqual(outcome.nextWorkUnit, {
+    kind: 'conversation',
+    recordId: conversation.id
+  });
 });
 
 test('selects one saved discussion candidate without repeating discovery', async () => {
