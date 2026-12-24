@@ -131,6 +131,7 @@ All four archive refs were independently read back and matched the source SHA ex
 - [#1172](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1172) — final thirty-five-ref audit checkpoint; merged.
 - [#1173](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1173) — corrected final control PR history; merged at `2d85b9bd68186c48cd13f034943ff6fe5b62a51a`.
 - [#1176](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1176) — four exact-SHA temporary candidate-sync snapshots preserved; source refs retained because their unique history is not proven obsolete; documentation-only.
+- [#1178](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1178) — reconciled five first-attempt SLO archive refs and two stale documentation PR-head snapshots; documentation-only.
 
 ## Required audit record for every future entry
 
