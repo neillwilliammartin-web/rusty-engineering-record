@@ -131,6 +131,30 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'TypeError',
     errorMessage: 'completed conversation work-unit keys must be an array of at most 45 entries',
     stepCount: 48
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261224064500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T06:45:00.000Z',
+    startedAt: '2026-12-24T06:45:49.006Z',
+    endedAt: '2026-12-24T06:46:43.066Z',
+    errorName: 'Error',
+    errorMessage: 'Profile B attempted work outside GET-only community-action recovery',
+    stepCount: 19,
+    resolvedByCommit: '0ef8be4f72d6f13118f55e4ea9de35af7787e2d2',
+    resolution: 'Profile B now permits only pending-marker GET-only recovery; fresh due jobs are excluded from its public-action coordinator.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261224084500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T08:45:00.000Z',
+    startedAt: '2026-12-24T08:45:48.270Z',
+    endedAt: '2026-12-24T08:46:55.497Z',
+    errorName: 'Error',
+    errorMessage: 'Profile B attempted work outside GET-only community-action recovery',
+    stepCount: 26,
+    resolvedByCommit: '0ef8be4f72d6f13118f55e4ea9de35af7787e2d2',
+    resolution: 'The same pre-deployment Profile B fresh-action selection defect; fixed in source but not yet deployed.'
   })
 ]);
 
@@ -152,7 +176,7 @@ export function verifyHistoricalWorkflowInstance(instance, expected, until) {
     Number.isFinite(endedAt) &&
     Number.isFinite(untilAt) &&
     endedAt <= untilAt,
-    'Cloudflare historical Workflow failure does not match an exact approved pre-release incident.'
+    'Cloudflare historical Workflow failure does not match an exact approved historical incident.'
   );
   return expected.id;
 }
