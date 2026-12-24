@@ -66,7 +66,7 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 - [#1158](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1158) — 15-alias correction and 1,262-ref / 29-group scan; merged.
 - [#1159](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1159) — stale final-audit branch; closed unmerged after main advanced; no changes merged.
 - [#1160](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1160) — final twenty-ref audit and two superseded documentation refs archived; merged.
-- [#1161](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1161) — Gemma/inbox candidate shared-head archive and final 1,268-ref / 30-group reconciliation.
+- [#1161](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1161) — superseded nineteenth-archive PR; closed unmerged after the branch scan changed.\n- [#1162](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1162) — twenty-first archive and final 1,268-ref / 30-group reconciliation.
 
 ## Required audit record for every future entry
 
