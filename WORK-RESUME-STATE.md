@@ -1,3 +1,13 @@
+## 2026-12-24T02:57:28.542Z — 13 zero-unique candidates shortlisted; no deletions possible
+
+- All 97 candidate branches classified: 84 contain unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
+- All thirteen source/archive comparisons are identical; seven archive refs cover the thirteen aliases.
+- Final removal gate is blocked: no connected GitHub delete-ref action, no branch-protection read and no tag enumeration. Do not delete or move source refs by workaround. Keep all original refs intact.
+- Archive inventory: 140 refs, all indexed; 138 verified exact matches and two orphaned documentation snapshots.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T02:54:44.008Z — 140 archive refs indexed; all 97 candidate branches classified
 
 - Archive register: 140 refs, all indexed; 138 exact source/recorded-head matches and two orphaned documentation snapshots.
