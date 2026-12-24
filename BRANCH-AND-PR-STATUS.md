@@ -992,3 +992,11 @@ The eight no-result refs belong to two duplicate-head groups, so only two unique
 - Shared head `cd94d337b9d6a1bd799e2c7f2162ef9b641b370d` (`rusty-writing-candidate-isolated-20261217`): compare against the production release branch reports **29 commits ahead / 1,605 behind** and diverged. Against current `main`, it reports **2,471 ahead / 920 behind** and diverged. This branch contains a distinct line of history and must be retained pending detailed review, despite no PR being returned for its own branch name. A similarly named sibling has PR #600 merged and #599 closed unmerged, but that does not make this branch's unique history disposable.
 
 These comparisons reinforce the rule: duplicate head and PR-search results are not enough to delete a ref. No branch was deleted.
+
+### Recycle-bin continuation — temporary candidate-sync snapshots (2026-12-24 02:02 UTC)
+
+- Fresh full paginated scan: **1,299 branch refs**, **21 duplicate-head groups**. Every duplicate-head SHA is already represented in `RECYCLE-BIN.md`; no duplicate archive refs were added for those groups.
+- Four distinct temporary sync heads were identified and exact-SHA archive refs created: `temp/rusty-candidate-sync-20261215` (`f5e61765...`), `temp/rusty-candidate-sync2-20261215` (`924240ff...`), `temp/rusty-candidate-sync3-20261215` (`248138e4...`), and `temp/rusty-candidate-sync4-20261215` (`f36df6f0...`). All four archive refs were read back and matched their exact original SHA.
+- These four refs have no exact PR association, no workflow-name references, no matching tag refs, and no branch protection. Each diverges substantially from current main (1,611–1,618 ahead / 1,234 behind); therefore they are preserved as historical candidate snapshots, **not** classified as obsolete or safe to remove.
+- Archive refs now total **39**; 38 match a live source/recorded PR-head SHA, plus one previously orphaned documentation snapshot whose Git object remains intact.
+- No original branch ref was deleted, moved or rewritten. No runtime, production, Cloudflare, D1, secret, Cron, model, quota or public Moltbook action was taken.
