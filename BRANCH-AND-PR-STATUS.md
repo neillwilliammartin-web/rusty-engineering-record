@@ -1,13 +1,15 @@
-# Final lifecycle review — 227 archive refs reconciled (2026-12-24T03:04:30Z)
+# Final lifecycle review — 228 archive refs indexed (2026-12-24T03:22:00Z)
 
-- Live Git refs readback returned 227 `archive/recycle-bin/` refs; all 227 are indexed in RECYCLE-BIN.md and all 227 ref SHAs match their recorded exact SHAs.
-- Two additional refs were indexed: one orphaned PR #1240 working-update documentation snapshot and one secondary exact-SHA alias for PR #1246's closed-unmerged documentation head. Three documentation snapshots now have no current source branch and remain recoverable.
-- Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
-- Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
-- No connected GitHub delete-ref action is available. No original source ref has been deleted, moved or rewritten; no ref-update workaround will be used.
+- All 97 candidate branches remain classified: 84 contain unique candidate-only commits and must be preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots. All 91 distinct candidate-head SHAs remain recoverable.
+- Archive inventory: 228 refs, all indexed; 226 exact current-source/recorded-PR-head/merge SHA matches and two older documentation snapshots without a current source branch. Duplicate aliases are included in the ref count, not as unique commit histories.
+- PR #1251 merged its 227-ref reconciliation; its exact pre-merge head is now separately archived and indexed.
+- Fresh repository reference readback: tags [], releases [], rulesets []. Classic branch-protection read returned HTTP 403, so protection remains unverified.
+- Actions artifact inventory: 4,339 total across 44 pages. Seven of thirteen zero-unique branch names have non-expired workflow artifacts; their evidence links are recorded in RECYCLE-BIN.md. Preserve those workflow evidence links.
+- No delete-ref action is exposed by connected GitHub tools. No original source branch has been deleted, moved or rewritten; no workaround via ref update will be used.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
+
 
 # Final lifecycle review — 225 archive refs reconciled (2026-12-24T03:04:00Z)
 
