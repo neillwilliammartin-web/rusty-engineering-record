@@ -474,6 +474,10 @@ test('post readback only confirms exact content, Rusty author and matching time'
     },
     profileListed: true, renderedListed: true,
     profileReadbackSource: 'anonymous-rendered-public-profile-posts-tab-and-api',
+    renderedProfileReadback: {
+      attempted: true, status: 'parsed', reason: null, htmlChars: 492, postsParsed: 1,
+      errorCode: null, errorStatus: null
+    },
     readbackSource: 'anonymous-public-individual-post-api',
     evidence: 'individual-post-public-profile-list-and-rendered-card-confirmed'
   });
