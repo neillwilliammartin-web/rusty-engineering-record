@@ -2259,7 +2259,6 @@ The following records are preserved as historical evidence only. Their archive c
 
 # Archived duplicate release candidate — PR #1315 — 2026-12-24T23:38:53Z
 
-- PR #1315 `Fix Workflow recovery idempotency and heartbeat evidence reporting` closed unmerged at 23:38:53Z. It was superseded by the already-merged core fix PR #1313 and the active release-gate reconciliation PR #1314.
-- Exact source branch: `candidate/rusty-workflow-report-and-reservation-idempotency-20261224`; exact head: `140e37396f04cccc40ed5eaa731d011ad24d4503`.
-- Exact archive copy: `archive/recycle-bin/2026-12/branch-candidate-rusty-workflow-report-and-reservation-idempotency-20261224`; independently read back at the exact same SHA (1/1).
-- The original source branch remains unchanged. No deletion, movement, rewrite or force-update. The unmerged extra failure-reporting/notification-telemetry changes are retained only as a recoverable archive snapshot, not part of the active release.
+- PR #1315 was first closed unmerged at 23:38:53Z with head `140e37396f04cccc40ed5eaa731d011ad24d4503`; that exact snapshot is preserved at `archive/recycle-bin/2026-12/branch-candidate-rusty-workflow-report-and-reservation-idempotency-20261224` (1/1 SHA match).
+- The same source branch was subsequently advanced by parallel follow-up work to `cf6de814ff325c5d07e124949a8f1479aa5ecb45`; PR #1315 closed again at 23:45:07Z. That later head is separately preserved at `archive/recycle-bin/2026-12/branch-candidate-rusty-workflow-report-and-reservation-idempotency-20261224-head-cf6de814ff325c5d07e124949a8f1479aa5ecb45` (1/1 SHA match).
+- Both candidate snapshots remain recoverable; the original branch ref remains present. No source ref was deleted or force-updated. The unmerged extra failure-reporting/notification-telemetry changes are archived only and are not part of the active release.
