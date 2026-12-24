@@ -1,3 +1,14 @@
+# Branch and PR status — 24 December 2026, 1,413-ref scan (2026-12-24T02:35:20Z)
+
+- Fresh complete branch enumeration: 1,413 refs across 16 pages, including 104 `archive/recycle-bin/` refs and 97 `candidate/` refs. All 104 archive refs are indexed in RECYCLE-BIN.md. One hundred and two archive refs match extant original source branches or recorded PR heads; two older documentation snapshots have no current source branch but retain exact commit objects.
+- PR #1211 closed unmerged as redundant after PR #1210 merged. Its exact documentation-only head `df992850b2528ad8108468a821f7930d0b9a38ab` is preserved at `archive/recycle-bin/2026-12/docs-reconcile-103-archive-refs-20261224`; direct source/archive comparison is identical. Original source branch remains present.
+- Five merged writing/diagnostics PR heads (#843, #835, #833, #817, #810) have exact-SHA archive snapshots. All five merge commits are ancestors of current production. A fresh branch-specific lookup confirms all five original source refs remain present; the earlier claim that #843's source branch was absent was incorrect. The other four original source refs are also present.
+- Candidate audit: all 97 `candidate/` branches compared against `rusty-production-release-20261211`. Eighty-four contain commits not present in production; thirteen have zero candidate-only commits and are already represented by seven exact-SHA archive refs (six individual snapshots plus one shared-head snapshot). Of the 84 unique-work candidates, 14 already have archive snapshots and 70 remain unarchived; preserve all 84 for individual review, not deletion. All thirteen zero-unique branches remain untouched.
+- Candidate aliases at shared head `aec42a6051f34acd5301b09cd53d8746d163d618` remain indexed by `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618`. The #895 and #880 workstreams remain protected for review because they contain unique commits.
+- No original branch ref deleted, moved or rewritten. Tag enumeration and branch-protection inspection remain unavailable through the connected actions; no deletion-readiness claim is made. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 24 December 2026, 1,400-ref scan (2026-12-24T02:42:00Z)
 
 - Fresh full scan: 1,400 branch refs across 14 pages; 103 archive refs, all 103 indexed in RECYCLE-BIN.md. Ninety-nine archive SHAs match live source branches; two more match recorded merged PR heads whose original source branches are no longer present (#843 and #1064); two older documentation snapshots have no current source branch or associated merged PR head and remain orphaned but recoverable.
