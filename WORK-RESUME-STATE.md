@@ -1,3 +1,15 @@
+## 2026-12-24T04:25:34.690Z — PR #1295 live-ref catch-up
+
+- Live archive refs read: 1134; 11 late-arriving refs added to the register.
+- Previously indexed SHAs: no mismatches.
+- PR #1295 remains draft; final pre-merge reconciliation is required because archive refs are arriving concurrently.
+- Original source refs remain untouched; archive-only scope remains in force.
+
+### Next
+Re-read the live archive refs, confirm register equality and review PR #1295's full diff/checks before any merge. Do not delete original refs.
+
+---
+
 ## 2026-12-24T04:24:57.170Z — archive register snapshot refreshed
 
 - Live archive refs read: 1123; 8 late-arriving refs added; no previously indexed SHA mismatches.
