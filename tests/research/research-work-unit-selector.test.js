@@ -339,3 +339,72 @@ test('selects a conversation at its follow-up cap for closure even when its next
     now, heartbeatId, conversations: [capped]
   }), { kind: 'conversation', recordId: capped.id });
 });
+
+
+test('expired discussion candidates cannot starve fresh Profile B candidates after their skip window ends', () => {
+  const stale = {
+    id: 'discussion-candidate:stale-ai-skipped',
+    kind: 'discussion-candidate',
+    status: 'ai-skipped',
+    lastDraftReason: 'provider-timeout',
+    skipUntil: '2026-12-15T00:00:00.000Z',
+    sourceCreatedAt: '2026-12-14T17:16:00.000Z',
+    firstDiscoveredAt: '2026-12-14T17:16:00.000Z',
+    createdAt: '2026-12-14T17:16:00.000Z',
+    score: 100
+  };
+  const fresh = {
+    id: 'discussion-candidate:fresh-after-stale',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    sourceCreatedAt: '2026-12-21T21:30:00.000Z',
+    firstDiscoveredAt: '2026-12-21T21:30:00.000Z',
+    createdAt: '2026-12-21T21:30:00.000Z',
+    score: 10
+  };
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b',
+    candidates: [stale, fresh],
+    discoveryDue: false,
+    freshThreadReadsRemaining: 3
+  }), { kind: 'discussion-candidate', recordId: fresh.id });
+  assert.equal(selectNextResearchWorkUnit({
+    now, heartbeatId, workProfile: 'b',
+    candidates: [stale],
+    discoveryDue: false,
+    freshThreadReadsRemaining: 3
+  }), null);
+});
+
+test('discussion candidate age window is configurable and rejects invalid bounds', () => {
+  const candidate = {
+    id: 'discussion-candidate:one-day-old',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    sourceCreatedAt: '2026-12-20T21:00:00.000Z',
+    createdAt: '2026-12-20T21:00:00.000Z'
+  };
+  assert.equal(selectNextResearchWorkUnit({
+    now, heartbeatId, candidates: [candidate], discoveryDue: false,
+    maxCandidateAgeHours: 24
+  }), null);
+  assert.throws(() => selectNextResearchWorkUnit({
+    now, heartbeatId, maxCandidateAgeHours: 0
+  }), /maxCandidateAgeHours must be between/u);
+});
+
+
+test('future-dated candidates remain eligible within the same age window used by ranking', () => {
+  const future = {
+    id: 'discussion-candidate:clock-skew-future',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    sourceCreatedAt: '2026-12-21T23:00:00.000Z',
+    firstDiscoveredAt: '2026-12-21T23:00:00.000Z',
+    createdAt: '2026-12-21T23:00:00.000Z',
+    score: 5
+  };
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now, heartbeatId, candidates: [future], discoveryDue: false
+  }), { kind: 'discussion-candidate', recordId: future.id });
+});

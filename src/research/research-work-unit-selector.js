@@ -1,5 +1,5 @@
 import { conversationFollowUpLimitReached } from './conversation-policy.js';
-import { isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
+import { DISCUSSION_MAX_AGE_HOURS, isDiscussionCandidateTemporarilySkipped } from './discussion-candidate-policy.js';
 
 function recordId(record) {
   const id = record?.id;
@@ -26,6 +26,17 @@ function compareCandidates(a, b) {
     (Date.parse(a.firstDiscoveredAt ?? a.createdAt ?? '') || 0) -
       (Date.parse(b.firstDiscoveredAt ?? b.createdAt ?? '') || 0) ||
     String(a.id).localeCompare(String(b.id));
+}
+
+function candidateWithinAgeWindow(item, nowMs, maxAgeHours) {
+  const sourceTimestamp = [item.sourceCreatedAt, item.firstDiscoveredAt, item.createdAt]
+    .map(value => Date.parse(value ?? ''))
+    .find(Number.isFinite);
+  // Legacy records without a usable timestamp retain their previous eligibility;
+  // known-old records must never monopolise the one-row D1 candidate selector.
+  if (!Number.isFinite(sourceTimestamp)) return true;
+  const ageMs = nowMs - sourceTimestamp;
+  return ageMs <= maxAgeHours * 60 * 60 * 1000;
 }
 
 function normalizedCommunity(value) {
@@ -84,6 +95,7 @@ export function selectNextResearchWorkUnit({
   discoveryScanId = heartbeatId,
   recentCommunityHistory = [],
   freshThreadReadsRemaining = 3,
+  maxCandidateAgeHours = DISCUSSION_MAX_AGE_HOURS,
   rssFeedIds = [],
   rssFeedDue = false,
   nextRssFeedId = null,
@@ -104,6 +116,9 @@ export function selectNextResearchWorkUnit({
       freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
+  if (!Number.isFinite(maxCandidateAgeHours) || maxCandidateAgeHours <= 0 || maxCandidateAgeHours > 720) {
+    throw new TypeError('maxCandidateAgeHours must be between 0 and 720');
+  }
   const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
   const eligibleConversations = workProfile === 'a' ? [] : conversations
     .filter(item => recordId(item, 'conversation') &&
@@ -116,6 +131,7 @@ export function selectNextResearchWorkUnit({
     .filter(item => recordId(item, 'discussion-candidate') &&
       item.kind === 'discussion-candidate' &&
       !isDiscussionCandidateTemporarilySkipped(item, nowMs) &&
+      candidateWithinAgeWindow(item, nowMs, maxCandidateAgeHours) &&
       (!item.nextAttemptAt || !Number.isFinite(Date.parse(item.nextAttemptAt)) ||
         Date.parse(item.nextAttemptAt) <= nowMs))
     .sort(compareCandidates);

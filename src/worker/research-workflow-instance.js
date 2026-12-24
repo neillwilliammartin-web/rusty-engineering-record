@@ -146,6 +146,28 @@ function validateWorkflowPayload(event) {
   });
 }
 
+function releaseResearchWorkUnitForNotifications(envelope, reason) {
+  const current = validateHeartbeatWorkflowEnvelope(envelope);
+  const active = current.workUnit;
+  if (active && String(active.kind ?? '').startsWith('notification-')) {
+    throw new Error('Only an unfinished research work unit may be released to the independent notification lane.');
+  }
+  const safeReason = String(reason ?? 'research-work-deferred').slice(0, 96);
+  const deferredWorkUnit = active ? Object.freeze({
+    kind: active.kind,
+    recordId: active.recordId ?? null,
+    reason: safeReason
+  }) : null;
+  const nextEnvelope = current.workUnit === null && current.phase === 'notification-page'
+    ? current
+    : createHeartbeatWorkflowEnvelope({
+        ...current,
+        phase: 'notification-page',
+        workUnit: null
+      });
+  return Object.freeze({ envelope: nextEnvelope, deferredWorkUnit, reason: safeReason });
+}
+
 function releaseNotificationWorkUnitForResearch(envelope, reason) {
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const active = current.workUnit;
@@ -260,6 +282,8 @@ async function runResearchWorkflowWork({
   // A selected-but-not-started next unit is reselected from durable completion
   // keys after notifications; an incomplete unit is never retried in this run.
   let protectedResearchOutcome = null;
+  let protectedResearchIncomplete = false;
+  let protectedResearchDeferredWorkUnit = null;
   let workflowEnvelope = envelope;
   if (payload.workProfile === 'b') {
     protectedResearchOutcome = await runResearchWorkflowLoop({
@@ -271,7 +295,7 @@ async function runResearchWorkflowWork({
       maxSteps: 11
     });
     workflowEnvelope = protectedResearchOutcome.envelope;
-    if (['incomplete', 'step-ceiling'].includes(protectedResearchOutcome.status)) {
+    if (protectedResearchOutcome.status === 'step-ceiling') {
       return Object.freeze({
         status: 'deferred-protected-research',
         notificationStatus: 'deferred',
@@ -299,15 +323,28 @@ async function runResearchWorkflowWork({
         envelope: workflowEnvelope
       });
     }
-    // runResearchWorkflowLoop may have selected the next research unit after
-    // completing the protected slice. It has not been started; clearing this
-    // pointer is safe because completedWorkUnitKeys and the repository cursor
-    // are durable, so the final research loop will select it again.
-    workflowEnvelope = createHeartbeatWorkflowEnvelope({
-      ...workflowEnvelope,
-      phase: 'notification-page',
-      workUnit: null
-    });
+    if (protectedResearchOutcome.status === 'incomplete') {
+      // An incomplete protected research unit remains durable in the repository.
+      // Release only the envelope pointer so independent notifications can run;
+      // do not mark the unit complete or retry it again in this heartbeat.
+      protectedResearchIncomplete = true;
+      const releasedResearch = releaseResearchWorkUnitForNotifications(
+        workflowEnvelope,
+        'protected-research-incomplete'
+      );
+      workflowEnvelope = releasedResearch.envelope;
+      protectedResearchDeferredWorkUnit = releasedResearch.deferredWorkUnit;
+    } else {
+      // runResearchWorkflowLoop may have selected the next research unit after
+      // completing the protected slice. It has not been started; clearing this
+      // pointer is safe because completedWorkUnitKeys and the repository cursor
+      // are durable, so the final research loop will select it again.
+      workflowEnvelope = createHeartbeatWorkflowEnvelope({
+        ...workflowEnvelope,
+        phase: 'notification-page',
+        workUnit: null
+      });
+    }
   }
 
   const notificationOutcome = await runNotificationInboxPageWorkflow({
@@ -368,7 +405,17 @@ async function runResearchWorkflowWork({
     });
     workflowEnvelope = postQueueOutcome.envelope;
     if (workflowEnvelope.workUnit !== null) {
-      deferNotificationLane(workflowEnvelope, postQueueOutcome.reason ?? 'notification-post-work-pending');
+      // The notification-comment page remains pending and its cursor stays held,
+      // but saved reply jobs are an independent lane. Release this page unit
+      // without deferring acknowledgement and reply selection.
+      const releasedPostWork = releaseNotificationWorkUnitForResearch(
+        workflowEnvelope,
+        postQueueOutcome.reason ?? 'notification-post-work-pending'
+      );
+      workflowEnvelope = releasedPostWork.envelope;
+      if (releasedPostWork.deferredWorkUnit) {
+        notificationDeferredWorkUnits.push(releasedPostWork.deferredWorkUnit);
+      }
     }
     // A bounded post/comment page may remain pending, but already-saved
     // notification replies are independent public work. Keep the page cursor
@@ -575,14 +622,22 @@ async function runResearchWorkflowWork({
     });
   }
 
-  const outcome = await runResearchWorkflowLoop({
-    step,
-    envelope: workflowEnvelope,
-    env,
-    now: payload.scheduledAt,
-    runtimeFactory,
-    maxSteps: researchStepsAvailable - 1
-  });
+  const outcome = protectedResearchIncomplete
+    ? Object.freeze({
+        status: 'incomplete',
+        envelope: workflowEnvelope.workUnit === null
+          ? createHeartbeatWorkflowEnvelope({ ...workflowEnvelope, phase: 'complete' })
+          : workflowEnvelope,
+        executedSteps: 0
+      })
+    : await runResearchWorkflowLoop({
+        step,
+        envelope: workflowEnvelope,
+        env,
+        now: payload.scheduledAt,
+        runtimeFactory,
+        maxSteps: researchStepsAvailable - 1
+      });
 
   const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
     publicActionOutcome?.pendingHeartbeatCompletion ?? null;
@@ -611,9 +666,10 @@ async function runResearchWorkflowWork({
     heartbeatCompletionStatus: pendingHeartbeatCompletion ? 'pending-research' : 'not-pending',
     pendingHeartbeatCompletion,
     heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
-    researchPhaseCheckpointed: true,
+    researchPhaseCheckpointed: outcome.status !== 'incomplete',
     protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
     protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
+    protectedResearchDeferredWorkUnit,
     homeActivityStatus: 'deferred',
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
@@ -922,6 +978,11 @@ function workflowPendingWork(result, envelope, reportStatus) {
   if (envelope.workUnit) {
     pending.push('The saved ' + envelope.workUnit.kind +
       ' work unit remains unfinished and is retained for a later natural heartbeat.');
+  }
+  if (result?.protectedResearchDeferredWorkUnit) {
+    const item = result.protectedResearchDeferredWorkUnit;
+    pending.push('Protected research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
+      ' remains deferred (' + item.reason + '); it was not marked complete and will be reselected by the next natural heartbeat.');
   }
   for (const item of Array.isArray(result?.notificationDeferredWorkUnits)
     ? result.notificationDeferredWorkUnits : []) {
