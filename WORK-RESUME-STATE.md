@@ -2470,3 +2470,14 @@ Fresh live GitHub readback: **1732** recycle-bin archive refs; **1494** non-recy
 - PR #1295 remains the single consolidated documentation candidate, open and draft. Its latest head has no check runs or commit statuses; this is not a CI pass and it has not been merged.
 - Live inventory at this readback: 1,732 archive refs; 1,494 non-archive refs; 1,492 exact-SHA covered. The two refs without snapshots remain `main` and the active PR #1295 branch. All 1,732 live archive refs are represented in the register.
 - Archive-only scope remains in force: no original source ref deletion, movement or rewrite; no production/runtime or live Moltbook actions.
+
+
+## 2026-12-24 — documentation PR consolidation checkpoint
+
+- Reconciled PR #1293's unique archive attribution into PR #1295's `RECYCLE-BIN.md`: 172 individual source mappings and one shared-head mapping covering three branches. The 171 still-current individual source heads match their archive SHAs; one has advanced and is explicitly labelled historical, with its newer head separately pinned. The three shared-head source refs match their archive SHA.
+- Fresh live refs: 3,226 total; 1,732 recycle-bin archive refs; 1,494 other branch refs. Register lists all 1,732 live archive refs.
+- PR #1295 remains open/draft, mergeable true, with zero check runs and zero commit statuses at the updated head. Do not describe this as CI passing or merge it automatically. PR #1293 remains open and unmerged pending a final overlap/review decision.
+- No original refs deleted, moved or rewritten; no production/runtime or live Moltbook activity.
+
+### Next
+Compare PR #1293's remaining documentation-only history with the consolidated PR #1295 diff. Preserve both PR heads until the overlap is understood and review/check status is available. Do not close or merge either PR merely to tidy the list.
