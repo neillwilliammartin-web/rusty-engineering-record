@@ -1,3 +1,13 @@
+## 2026-12-24T02:45:10.598Z — 124 archive refs reconciled; five merged candidate heads snapshotted
+
+- Full branch scan: 1,447 refs across 16 pages; 124 archive refs and 97 candidate refs. All 124 archive refs are now indexed: 122 match extant source refs and two orphaned docs snapshots retain exact commits.
+- Added five exact-SHA archive snapshots for merged PR heads #957, #709, #1069, #608 and #607. Each source branch head matches its PR head, each PR merge commit is in current production, and each archive compares identical to its source. Added the previously missing shared-head docs archive `shared-head-7948c6f7fdbae3959163173b61af944fb7fc2de1`, identical to both documentation source refs.
+- No source branch refs were deleted or moved. Delete-ref capability is still unavailable; tag enumeration and some branch-protection checks are also unavailable. No runtime, production, Cloudflare, D1, secret, Cron, model, quota or Moltbook changes.
+- All 97 candidate branches have been compared to production: 84 have branch-only commits; 13 have zero. The 24 currently unarchived/unindexed candidate branches are listed with exact head SHAs and PR evidence in BRANCH-AND-PR-STATUS.md. Preserve them pending individual review; PR head mismatch is a specific warning, not a reason to delete.
+- Next: continue by resolving the 24 candidates against their exact PR merge histories and current production content, then review the 41 already-recorded but still-unarchived unique candidate refs. Archive only when the current head is demonstrably superseded and exact-SHA recovery is verified. Do not delete original refs until a supported delete-ref action, tag checks and branch-protection checks are available.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
