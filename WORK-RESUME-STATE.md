@@ -1,3 +1,12 @@
+## 2026-12-24T04:40:48.076Z — late archive refs indexed
+
+- Live archive refs: 1678; 13 new refs added to the register; total indexed: 1678.
+- Non-archive branches: 1494; exact-SHA archive coverage: 1438; 56 retained for separate review.
+- Remaining refs include production/release controls, backups/automation, main, open documentation work and workflow/verification branches; no blanket archiving of those categories.
+- Original source refs remain intact; no deletion, movement, rewrite, production/runtime or live Moltbook change.
+
+---
+
 ## 2026-12-24T04:40:22.488Z — source archive coverage updated
 
 - Live archive refs: 1665; additional refs indexed this pass: 377; total distinct refs represented: 1665.
