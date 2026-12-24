@@ -518,32 +518,59 @@ async function runResearchWorkflowWork({
 
   workflowEnvelope = pageCursorOutcome.envelope;
 
-  let publicActionOutcome = null;
-  let publicReadbackOutcome = null;
+  // Run research before selecting public work so comments drafted during this
+  // wake are visible to the public-action selector. Reserve four durable steps
+  // for one preparation, its submission/readback (when required), and report
+  // finalisation. This prevents a readback-only recovery pass from consuming
+  // the only selection before new discussion drafts exist.
+  const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat -
+    workflowEnvelope.stepCount;
+  const publicActionCanRun = publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 43;
+  const researchStepReserve = publicActionCanRun ? 4 : 1;
+  const researchStepBudget = Math.max(0, researchStepsAvailable - researchStepReserve);
+  let outcome = protectedResearchIncomplete
+    ? Object.freeze({
+        status: 'incomplete',
+        envelope: workflowEnvelope,
+        executedSteps: 0
+      })
+    : researchStepBudget > 0
+      ? await runResearchWorkflowLoop({
+          step,
+          envelope: workflowEnvelope,
+          env,
+          now: payload.scheduledAt,
+          runtimeFactory,
+          maxSteps: researchStepBudget
+        })
+      : Object.freeze({
+          status: 'step-limit',
+          envelope: workflowEnvelope,
+          executedSteps: 0
+        });
+  workflowEnvelope = outcome.envelope;
 
-  // Leave enough durable steps for a public submission, its separate GET-only
-  // readback, at least one research unit, and heartbeat completion. When the
-  // notification lane has consumed that allowance, defer public work safely.
-  if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
-    return Object.freeze({
-      status: 'step-ceiling',
-      notificationStatus: pageCursorOutcome.status,
-      postQueueStatus: postQueueOutcome.status,
-      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-      notificationReplyStatus: replyOutcome.status,
-      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-      notificationDeferredWorkUnits,
-      notificationLaneDeferredReason,
-      notificationPageCursorStatus: pageCursorOutcome.status,
-      publicActionStatus: 'deferred-step-ceiling',
-      heartbeatId: payload.heartbeatId,
-      workProfile: payload.workProfile,
-      executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
-      envelope: workflowEnvelope
+  let researchDeferredWorkUnit = null;
+  if (workflowEnvelope.workUnit !== null) {
+    const releasedResearch = releaseResearchWorkUnitForNotifications(
+      workflowEnvelope,
+      'research-work-deferred-public-action-lane'
+    );
+    workflowEnvelope = releasedResearch.envelope;
+    researchDeferredWorkUnit = releasedResearch.deferredWorkUnit;
+  } else {
+    // Research progress is already durable in D1 and completedWorkUnitKeys.
+    // Clear only the phase before entering the independent public action lane.
+    workflowEnvelope = createHeartbeatWorkflowEnvelope({
+      ...workflowEnvelope,
+      phase: 'notification-page',
+      workUnit: null
     });
   }
 
-  if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 38) {
+  let publicActionOutcome = null;
+  let publicReadbackOutcome = null;
+  if (publicActionCanRun && workflowEnvelope.stepCount <= 43) {
     publicActionOutcome = await publicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
@@ -568,13 +595,6 @@ async function runResearchWorkflowWork({
       workflowEnvelope = publicActionOutcome.envelope;
     }
 
-    // A held, unavailable or absent public action is isolated work. It must
-    // never prevent the independent research lane from using the remaining
-    // durable-step allowance; the final completion step still settles any
-    // heartbeat lease returned by the public-action coordinator.
-
-
-
     if (workflowEnvelope.phase === 'public-readback') {
       publicReadbackOutcome = await publicActionReadbackStep({
         step,
@@ -585,7 +605,6 @@ async function runResearchWorkflowWork({
         runtimeFactory
       });
       workflowEnvelope = publicReadbackOutcome.envelope;
-
     }
   }
 
@@ -596,51 +615,13 @@ async function runResearchWorkflowWork({
   const publicActionRecoveryEvidence = createWorkflowPublicActionRecoveryEvidence(
     publicActionOutcome?.readbackRecoveries
   );
-  const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
-  if (researchStepsAvailable <= 1) {
-    return Object.freeze({
-      status: 'step-ceiling',
-      notificationStatus: pageCursorOutcome.status,
-      postQueueStatus: postQueueOutcome.status,
-      postQueuePostsProcessed: postQueueOutcome.postsProcessed,
-      notificationReplyStatus: replyOutcome.status,
-      notificationReplyAcknowledgementStatus: replyAcknowledgementOutcome.status,
-      notificationDeferredWorkUnits,
-      notificationLaneDeferredReason,
-      notificationPageCursorStatus: pageCursorOutcome.status,
-      publicActionStatus: publicActionStatuses.publicActionStatus,
-      publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
-      publicActionEvidence,
-      publicActionRecoveryEvidence,
-      pendingHeartbeatCompletion: publicReadbackOutcome?.pendingHeartbeatCompletion ?? publicActionOutcome?.pendingHeartbeatCompletion ?? null,
-      heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
-      researchPhaseCheckpointed: false,
-      heartbeatId: payload.heartbeatId,
-      workProfile: payload.workProfile,
-      executedSteps: workflowEnvelope.stepCount - envelope.stepCount,
-      envelope: workflowEnvelope
-    });
-  }
-
-  const outcome = protectedResearchIncomplete
-    ? Object.freeze({
-        status: 'incomplete',
-        envelope: workflowEnvelope.workUnit === null
-          ? createHeartbeatWorkflowEnvelope({ ...workflowEnvelope, phase: 'complete' })
-          : workflowEnvelope,
-        executedSteps: 0
-      })
-    : await runResearchWorkflowLoop({
-        step,
-        envelope: workflowEnvelope,
-        env,
-        now: payload.scheduledAt,
-        runtimeFactory,
-        maxSteps: researchStepsAvailable - 1
-      });
-
   const pendingHeartbeatCompletion = publicReadbackOutcome?.pendingHeartbeatCompletion ??
     publicActionOutcome?.pendingHeartbeatCompletion ?? null;
+  const finalEnvelope = createHeartbeatWorkflowEnvelope({
+    ...workflowEnvelope,
+    phase: 'complete',
+    workUnit: null
+  });
 
   return Object.freeze({
     status: outcome.status,
@@ -666,19 +647,20 @@ async function runResearchWorkflowWork({
     heartbeatCompletionStatus: pendingHeartbeatCompletion ? 'pending-research' : 'not-pending',
     pendingHeartbeatCompletion,
     heartbeatState: publicReadbackOutcome?.heartbeatState ?? publicActionOutcome?.heartbeatState ?? null,
-    researchPhaseCheckpointed: outcome.status !== 'incomplete',
+    researchPhaseCheckpointed: outcome.status !== 'incomplete' &&
+      (outcome.executedSteps > 0 || outcome.status === 'complete'),
     protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
     protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
     protectedResearchDeferredWorkUnit,
+    researchDeferredWorkUnit,
     homeActivityStatus: 'deferred',
     homeActivityPostsAvailable: 0,
     heartbeatId: payload.heartbeatId,
     workProfile: payload.workProfile,
-    executedSteps: outcome.envelope.stepCount - envelope.stepCount,
-    envelope: outcome.envelope
+    executedSteps: finalEnvelope.stepCount - envelope.stepCount,
+    envelope: finalEnvelope
   });
 }
-
 
 export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOutcome) {
   if (!readbackOutcome) {
@@ -982,6 +964,11 @@ function workflowPendingWork(result, envelope, reportStatus) {
   if (result?.protectedResearchDeferredWorkUnit) {
     const item = result.protectedResearchDeferredWorkUnit;
     pending.push('Protected research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
+      ' remains deferred (' + item.reason + '); it was not marked complete and will be reselected by the next natural heartbeat.');
+  }
+  if (result?.researchDeferredWorkUnit) {
+    const item = result.researchDeferredWorkUnit;
+    pending.push('Research ' + item.kind + ' ' + (item.recordId ?? 'work unit') +
       ' remains deferred (' + item.reason + '); it was not marked complete and will be reselected by the next natural heartbeat.');
   }
   for (const item of Array.isArray(result?.notificationDeferredWorkUnits)
