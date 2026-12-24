@@ -1,3 +1,14 @@
+## 2026-12-24T02:28:00Z — 81 archive refs indexed
+
+- Three previously unindexed archive refs are now recorded: candidate/stale-reservation-scope test-only snapshot, stale PR #1193 documentation head, and stale PR #1192 documentation head. All three source/archive SHA pairs match; original refs remain present and unprotected.
+- The candidate's latest unique commit only changes tests/release-workflow-staging.test.mjs (1 insertion, 1 deletion); compared with rusty-production-release-20261216 it is 1 ahead / 2,049 behind. PR/tag/workflow association checks remain unconfirmed; preserve as historical test work only.
+- PR #1192 closed after merge conflict; PR #1193 closed unmerged after stale-base changes. Both exact heads are archived and indexed.
+- Canonical register: 81 archive refs, 79 current source/PR-head matches and two orphaned docs snapshots.
+- No original refs deleted, moved or rewritten. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Next: continue auditing remaining branches for merged/superseded status and rollback value; protect release, automation, D1 backup and explicitly deferred work. Do not delete original refs.
+
+---
+
 ## 2026-12-24T02:18:31Z — 78 archive refs indexed
 
 - Fresh scan: 1,355 branch refs across 14 pages; 78 archive refs, all indexed in RECYCLE-BIN.md. Seventy-six archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
