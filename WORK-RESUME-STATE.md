@@ -1,3 +1,13 @@
+## 2026-12-24T03:01:13.531Z — 222 archive refs indexed; all candidate heads recoverable
+
+- Archive register: 222 refs, all indexed; 220 exact live-source or recorded-PR-head matches and two orphaned documentation snapshots.
+- All 97 candidate branches (91 distinct commit heads) have exact-SHA archive coverage. Eighty-four have candidate-only commits; thirteen are production ancestors covered by seven archive refs.
+- PR #1240 closed unmerged; exact lifecycle-review head archived. Retirement checks: zero tag refs, empty repository rulesets, no literal candidate refs in twelve current workflows, classic branch-protection read denied with 403, and no delete-ref action. Do not infer unprotected from 403.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Next: wait for admin-capable protection/ruleset reads and a supported delete-ref operation; preserve #895 and #880.
+
+---
+
 ## 2026-12-24T02:59:00Z — zero-unique lifecycle gate completed; no deletion capability
 
 - Thirteen zero-unique candidate branches remain the only commit-graph retirement shortlist; 84 unique-work candidates remain preserved.
