@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only scope; 623 live archive refs (2026-12-24T03:56:35.722Z)
+
+- Owner direction: archive-only. Do not delete, move or rewrite original source branches.
+- Live readback: 623 `archive/recycle-bin/` refs; this update indexes 13 newly observed exact-SHA archive refs.
+- Candidate inventory: 97 `candidate/*` branches / 91 distinct heads; all canonical archive refs match exact current source heads.
+- Every indexed archive row points to a live archive ref at its recorded SHA. Historical snapshots are distinguished from current source heads where the source has advanced.
+- No original source branch was deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 610 live archive refs (2026-12-24T03:56:02.040Z)
 
 - Owner direction: archive-only. Do not delete, move or rewrite original source branches.
