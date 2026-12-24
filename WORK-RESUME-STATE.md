@@ -1,3 +1,12 @@
+## 2026-12-24T04:26:26.708Z — PR #1295 latest archive reconciliation
+
+- Live archive refs read: 1152; 18 late-arriving refs indexed.
+- No mismatch in previously indexed archive SHAs.
+- PR #1295 is still a draft; no merge performed. Archive refs have been arriving concurrently, so perform one final exact-ref check before considering merge.
+- Original source refs remain untouched. User's archive-only instruction continues to govern; no deletion.
+
+---
+
 ## 2026-12-24T04:25:34.690Z — PR #1295 live-ref catch-up
 
 - Live archive refs read: 1134; 11 late-arriving refs added to the register.
