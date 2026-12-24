@@ -1349,3 +1349,13 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Canonical archive total: 39 refs; 38 verified against source/recorded PR-head SHAs, plus one orphaned documentation archive whose Git object remains intact.
 - Next cleanup action: inspect remaining non-duplicate branch families for supersession and unique work. Do not infer obsolescence from age, temporary naming, duplicate-head status or PR closure alone.
 - Recorded at 2026-12-24T02:02:38Z.
+
+## 2026-12-24T02:04:58Z — first-attempt SLO branch archive and inventory reconciliation
+
+- Fresh scan: 1,309 branch refs; 22 duplicate-head groups among non-archive refs. Twenty-one groups are already represented in the recycle-bin register. The new group is `main` plus `docs/recycle-bin-stale-pr-heads-20261224` at the same main SHA; no archive was created for the no-change alias.
+- Five old first-attempt SLO branches were archived at exact source SHAs. PRs #411 and #415 were merged; #408, #413 and #414 were closed unmerged/superseded. Each archive ref and each original source ref was independently read back and matched the expected SHA.
+- Two additional exact-SHA documentation snapshots from closed-unmerged PRs #1175 and #1177 were reconciled into the register; both archive refs match their PR heads and their source refs remain available.
+- Archive register now accounts for 46 archive refs: 45 matched to live source/recorded PR-head SHAs and one orphaned documentation snapshot with its Git object preserved.
+- No source refs were deleted, moved or rewritten. No production, Worker, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Next: continue reviewing non-duplicate branch families for stale/superseded work, with particular care not to archive recent or explicitly deferred work (including `fix/utc-post-attempt-reconciliation-20261223`).
+- Recorded at 2026-12-24T02:04:58Z.
