@@ -86,3 +86,55 @@ test('D1 research selectors accept the shared Workflow key ceiling and reject ov
     now, completedWorkUnitKeys: [...candidateKeys, 'discussion-candidate:overflow']
   }), /bounded arrays/u);
 });
+
+
+test('D1 discussion candidate selector filters source age before its ranked LIMIT', async () => {
+  const queryCalls = [];
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          queryCalls.push({ sql, values });
+          return {
+            async all() {
+              return { results: [{
+                id: 'discussion-candidate:fresh',
+                score: 9,
+                submolt: 'technology',
+                first_discovered_at: '2026-12-21T21:30:00.000Z',
+                source_created_at: '2026-12-21T21:30:00.000Z',
+                status: 'discovered',
+                created_at: '2026-12-21T21:30:00.000Z'
+              }] };
+            }
+          };
+        }
+      };
+    }
+  };
+  const repository = createD1ResearchRepository(db);
+  const selected = await repository.getNextDiscussionCandidateWorkUnit({
+    now: '2026-12-21T22:00:00.000Z',
+    maxAgeHours: 72
+  });
+  assert.equal(selected.id, 'discussion-candidate:fresh');
+  assert.equal(selected.sourceCreatedAt, '2026-12-21T21:30:00.000Z');
+  assert.match(queryCalls[0].sql, /sourceCreatedAt/u);
+  assert.match(queryCalls[0].sql, /julianday\(created_at\)/u);
+  assert.match(queryCalls[0].sql, />= julianday\(\?\) - \(\? \/ 24\.0\)/u);
+  assert.deepEqual(queryCalls[0].values, [
+    'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+    '2026-12-21T22:00:00.000Z',
+    '2026-12-21T22:00:00.000Z',
+    '2026-12-21T22:00:00.000Z',
+    '2026-12-21T22:00:00.000Z',
+    72,
+    '2026-12-21T22:00:00.000Z',
+    '[]',
+    1
+  ]);
+  await assert.rejects(repository.getNextDiscussionCandidateWorkUnit({
+    now: '2026-12-21T22:00:00.000Z',
+    maxAgeHours: 0
+  }), /maximum age/u);
+});
