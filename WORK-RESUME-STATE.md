@@ -1,3 +1,14 @@
+## 2026-12-24T02:49:02.523Z — 137 archive refs indexed; writing-family snapshots reconciled
+
+- Full REST branch scan: 1,473 refs across 15 pages; 137 archive refs and 97 candidate refs. All 137 archive refs are indexed: 135 match extant source refs or recorded PR heads, and two older documentation snapshots are orphaned but recoverable.
+- Indexed four writing/first-pass candidate source heads and the current head of `candidate/2026-12-21-first-pass-seven-source`. That current head has two archive aliases at the same SHA; both are verified. Corrected the PR #944 record: its exact merged PR head is an older SHA, while the source branch still exists one documentation-only commit beyond it.
+- Candidate refs: 97 total, 91 distinct heads; seven aliases share the already-indexed `aec42a...` head. Fourteen current candidate refs remain unindexed; their exact SHAs, branch-only counts and PR evidence are in BRANCH-AND-PR-STATUS.md. Preserve them while reviewing their closed/unmerged PR histories and overlapping candidate families.
+- Pairwise CPU/writing candidate comparisons show divergence, not safe supersession. In particular, the 1,306-commit `rusty-cpu` and 867-commit `rusty-release-clean` histories are distinct; keep both. Current heads for #959/#687/#963/#962 also include post-PR changes and remain preserved.
+- No source refs deleted, moved or rewritten. The GitHub connection still exposes no delete-ref action; tag enumeration and some branch-protection checks remain unavailable. No runtime, production, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+- Next: resolve the fourteen remaining candidate refs against their exact PR/merge histories and test evidence. Only archive branches whose current head is demonstrably superseded; never delete until a supported delete-ref action and tag/protection checks are available.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
