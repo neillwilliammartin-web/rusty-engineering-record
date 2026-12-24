@@ -1,3 +1,15 @@
+## 2026-12-24T04:02:58.455Z — latest-main recycle-bin register reconciliation
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; branch: `docs/reconcile-696-live-archive-index-20261224`; base main SHA: `f895e264c9b91686b8e1523c770f1bae552425d8`.
+- Live archive refs: 702; latest-main register before this pass: 686; rows added: 16.
+- Every carried-forward row was matched to the live archive SHA. Any newly appeared refs were checked against exact current docs source heads before indexing.
+- No source/archive refs created, deleted, moved or rewritten. No production/runtime/live Moltbook changes.
+
+### Next
+Verify complete live archive name/SHA coverage, review this documentation-only diff, and open one PR to main. Merge only after checks pass. Keep original source branches untouched.
+
+---
+
 ## 2026-12-24T04:00:39.491Z — historical head snapshots indexed (690 refs)
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
