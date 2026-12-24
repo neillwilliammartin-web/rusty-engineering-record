@@ -1,4 +1,14 @@
-## 2026-12-24T03:07:00Z — 230 archive refs indexed; all candidate heads recoverable
+## 2026-12-24T03:30:00Z — 233 archive refs indexed; all candidate heads recoverable
+
+- Live archive inventory: 233 refs, all indexed; 231 exact live-source, recorded-PR-head or historical-merge matches and two older orphaned documentation snapshots.
+- Indexed the exact closed/merged PR heads for #1255, #1256 and #1257. The current source branch `docs/index-pr1240-head-20261224` remains present at SHA `6a67fbdd5cdf3c9dce699206357be71d10617cb4`; its archive entry is not an orphan.
+- All 97 candidate branches remain classified: 84 unique-work branches retained; thirteen zero-unique production ancestors preserved with exact archives. All 91 distinct candidate-head SHAs have archive coverage.
+- Held-post-intent pair remains preserved with two non-expired source-CI artifacts through 12 January 2027. Branch-protection read remains 403; tags, releases and rulesets are empty; no delete-ref action is exposed.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Next: retain all source refs until authoritative branch-protection access and a supported auditable delete-ref action exist. Recheck held-post-intent artifacts after expiry.
+
+---
+
 
 - Archive register: 230 refs, all indexed; 228 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
 - Candidate inventory: 97 branches, 91 distinct heads; all 91 have exact-SHA archive refs. Eighty-four unique-work branches remain preserved; thirteen production ancestors are the only commit-graph retirement shortlist.
