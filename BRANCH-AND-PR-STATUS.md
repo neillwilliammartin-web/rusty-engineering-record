@@ -1,3 +1,13 @@
+# Branch and PR status — archive-only scope; 702 refs indexed (2026-12-24T04:03:01.048Z)
+
+- Live readback: 702 archive/recycle-bin refs; 12 further documentation head snapshots are now indexed, bringing the register to 702 names.
+- Candidate inventory remains 97/97 exact-SHA archived; original candidate refs remain untouched.
+- Documentation snapshots are recorded at their exact stored commits; historical heads are distinguished from current branch heads where they advanced.
+- PR #1289 was closed as superseded by the newer main reconciliation. This replacement PR is documentation-only; no original source-ref deletion, movement or rewriting is proposed.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only scope; 690 live archive refs (2026-12-24T04:00:39.491Z)
 
 - Owner direction: archive-only; do not delete, move or rewrite original source branches.
