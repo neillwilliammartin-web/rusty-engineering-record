@@ -1,7 +1,7 @@
-# Final lifecycle review — 227 archive refs reconciled (2026-12-24T03:04:30Z)
+# Final lifecycle review — 229 archive refs reconciled (2026-12-24T03:04:30Z)
 
 - Held-post-intent pair: two source refs share exact archived head `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expire 12 January 2027; keep refs and artifacts through expiry.
-- Live Git refs readback returned 227 `archive/recycle-bin/` refs; all 227 are indexed in RECYCLE-BIN.md and all 227 ref SHAs match their recorded exact SHAs.
+- Live Git refs readback returned 229 `archive/recycle-bin/` refs; all 229 are indexed in RECYCLE-BIN.md and all 227 ref SHAs match their recorded exact SHAs.
 - Two additional refs were indexed: one orphaned PR #1240 working-update documentation snapshot and one secondary exact-SHA alias for PR #1246's closed-unmerged documentation head. Three documentation snapshots now have no current source branch and remain recoverable.
 - Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
 - Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
