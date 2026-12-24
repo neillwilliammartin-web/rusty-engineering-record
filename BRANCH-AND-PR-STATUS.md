@@ -1,6 +1,8 @@
-# Branch and PR status — 127 archive refs indexed (2026-12-24T02:50:00Z)
+# Branch and PR status — 127 archive refs indexed (2026-12-24T02:46:01Z)
 
-- Current reconciled inventory: 124 archive refs are present and all 124 are indexed in RECYCLE-BIN.md; 122 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
+- Live SHA-level scan of all 97 candidate branches found 91 distinct heads and one seven-branch duplicate group at `aec42a6051f34acd5301b09cd53d8746d163d618`. The head is archived exactly, is an ancestor of production (zero candidate-only commits), and is the merged PR #926 commit. Exact branch-name PR searches found no direct PR associations for those seven aliases.
+- Classify those seven candidate refs as duplicate aliases of already-released history, but retain originals until tags, workflow references and branch protection can be checked and a supported delete-ref action exists. No source ref was deleted, moved or rewritten.
+- Current reconciled inventory: 127 archive refs are present and all 127 are indexed in RECYCLE-BIN.md; 125 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
 - Since the 118-ref checkpoint, five additional candidate snapshots were matched exactly to their still-present source branches, and one historical shared-main head was indexed as an ancestor of current main. PR #1222 merged the five-entry correction; PR #1221 indexed the historical main checkpoint.
 - Fifty-one distinct candidate branches have been documented as retained because they contain unique candidate-only commits or divergent histories. This is preservation, not deployment approval.
 - No original source branch was deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
