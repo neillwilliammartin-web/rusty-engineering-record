@@ -1646,3 +1646,12 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Main base used: `ea5351eae3aa9b8941ca8879305250d61c3f14bf`.
 - Four additional candidate snapshots are indexed and each compares identical with its still-present source branch (0 ahead / 0 behind). Source branches remain retained pending PR/release/rollback review.
 - Canonical inventory is now 131 refs: 129 verified and two orphaned documentation snapshots. No source refs deleted, moved or rewritten; no production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+
+
+## 2026-12-24 — seven shared-head aliases individually reviewed
+
+- Read the live Git refs for seven older candidates. All seven currently point to exact SHA `aec42a6051f34acd5301b09cd53d8746d163d618`; each is 0 commits ahead / 701 behind `rusty-production-release-20261211`.
+- Their shared exact head is already preserved at `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618`; no new archive ref required.
+- PRs #176, #185 and #552 are confirmed merged; their exact merge commits are ancestors of production. Four other branch-name searches found no exact PR association.
+- These seven refs are stale aliases, not seven unique candidate code histories. They remain intact; tag/workflow/protection checks are still unconfirmed and no deletion approval is recorded.
+- Next: continue the remaining candidate-only histories, prioritising those with merged PRs and checking their exact current refs against release plus their archived snapshot. No production/runtime or live Moltbook changes.

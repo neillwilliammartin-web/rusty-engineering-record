@@ -1296,3 +1296,22 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Fresh paginated scan returned 131 archive refs; four more candidate snapshots are now indexed. Each original branch remains present and each source/archive comparison is identical (0 ahead / 0 behind).
 - These four candidate branches remain retained pending individual PR/release/rollback review; no source branch is classified as obsolete from archive presence alone.
 - Canonical inventory is now 131 refs: 129 verified and two orphaned documentation snapshots. No source refs deleted, moved or rewritten; no production/runtime changes.
+
+
+## 24 December 2026 — seven older shared-head aliases individually reviewed
+
+The following seven currently present candidate refs were read directly from Git's refs API. All seven point to the same exact SHA, `aec42a6051f34acd5301b09cd53d8746d163d618`, and all compare with `rusty-production-release-20261211` as zero commits ahead / 701 behind. That exact shared head is already preserved at `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618`; the archive comparison is already recorded as identical. These are stale aliases to an ancestor, not seven independent candidate code histories.
+
+| Current candidate ref | Current ref SHA | PR-history result | Decision |
+|---|---|---|---|
+| `candidate/allowance-lock-reset-hardening-20261213` | `aec42a6051f34acd5301b09cd53d8746d163d618` | PR #176 merged; PR head `e5b9d5b390cb3d7b373802f2951a1067c6d1c615`, merge commit `9c94e661ce13113d1a3a8efa637b5a33f9a3d72c` is an ancestor of production. | Historical change integrated; current ref is shared-head alias. |
+| `candidate/notification-editorial-repair-feedback-20261213` | `aec42a6051f34acd5301b09cd53d8746d163d618` | PR #185 merged; PR head `93fc4a98199334b4aca904eddbe93be413f113ca`, merge commit `33b3d2461b6905481c03e67e58b8026dde766a89` is an ancestor of production. | Historical change integrated; current ref is shared-head alias. |
+| `candidate/rusty-v234-all-five-workstreams-20261216` | `aec42a6051f34acd5301b09cd53d8746d163d618` | PR #552 merged; PR head `35604b4625f70a42efb46333ac627f5310638460`, merge commit `185be6e922b6522dfee687349edbd97173fc2ce7` is an ancestor of production. | Historical change integrated; current ref is shared-head alias. |
+| `candidate/fix-d1-replay-validation-order-20261212` | `aec42a6051f34acd5301b09cd53d8746d163d618` | No exact PR association found in branch-name search. | Shared-head alias; no candidate-only commits. |
+| `candidate/operations-runbook-status-20261212` | `aec42a6051f34acd5301b09cd53d8746d163d618` | No exact PR association found in branch-name search. | Shared-head alias; no candidate-only commits. |
+| `candidate/operations-runbook-status-final-20261212` | `aec42a6051f34acd5301b09cd53d8746d163d618` | No exact PR association found in branch-name search. | Shared-head alias; no candidate-only commits. |
+| `candidate/revalidate-legacy-post-drafts-20261212` | `aec42a6051f34acd5301b09cd53d8746d163d618` | No exact PR association found in branch-name search. | Shared-head alias; no candidate-only commits. |
+
+This refines the earlier 15-alias inventory: these seven are confirmed members of that same shared-head group. The three merged PRs preserve their distinct historical PR-head SHAs and production merge commits; do not confuse those historical PR heads with the current candidate refs, which all point to the shared baseline. The four unmatched branch names remain unassociated with a PR; absence of a search result is not proof that no related PR exists.
+
+No archive ref needed to be created because the exact shared-head archive already exists. No original branch was deleted, moved or rewritten. Tag/workflow/protection checks remain unavailable or unconfirmed; no deletion approval is recorded.
