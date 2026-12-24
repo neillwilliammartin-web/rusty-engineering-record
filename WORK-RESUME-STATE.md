@@ -1,3 +1,14 @@
+## 2026-12-24T02:20:52Z — 85 archive refs indexed
+
+- Fresh scan: 1,368 branch refs across 14 pages; 85 archive refs, all indexed in RECYCLE-BIN.md. Eighty-three archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
+- Four merged production source branches (#852, #851, #848, #847) now have exact-SHA archive refs. Their source heads match their merged PR heads and their merge commits are ancestors of current production. No matching tags/workflow references found; branch-protection status unavailable through the connector.
+- PR #1192 stale-base documentation head is indexed and preserved exactly; it closed unmerged after main advanced.
+- Duplicate-head inventory: 22 groups; 21 historical groups archived, plus the main/current-doc-branch shared head.
+- Keep #895 and #880 active because their branch heads contain unique commits not present in production. Do not delete original refs.
+- No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+
+---
+
 ## 2026-12-24T02:18:31Z — 78 archive refs indexed
 
 - Fresh scan: 1,355 branch refs across 14 pages; 78 archive refs, all indexed in RECYCLE-BIN.md. Seventy-six archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
