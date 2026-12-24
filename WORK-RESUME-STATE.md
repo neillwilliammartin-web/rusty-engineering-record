@@ -1,3 +1,13 @@
+## 2026-12-24T02:34:33Z — 103 archive refs fully reconciled
+
+- Fresh scan: 1,400 branch refs across 14 pages; 103 archive refs, all indexed in RECYCLE-BIN.md. Ninety-six archive SHAs match extant source branches; five more are exact merged/closed PR-head snapshots whose source branches are absent; two orphaned docs archives have no source or PR-head record.
+- PR-head-only archives: #843, #881, #1058, #1059 and #1064. Their exact commits remain recoverable.
+- Duplicate-head inventory: 23 groups; 21 historical candidate groups archived, plus two docs working-branch shared-head groups. No unarchived historical candidate duplicate group remains.
+- PR #1210 merged the five writing/diagnostics archives. No original branch ref was deleted by this pass; no production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+- Next: continue reviewing older merged PR branches and unique historical candidates; preserve any unmerged work.
+
+---
+
 ## 2026-12-24T02:31:27Z — 103 archive refs indexed
 
 - Fresh scan: 1,400 branch refs across 14 pages; 103 archive refs, all indexed in RECYCLE-BIN.md. One hundred and one archive SHAs match current source/PR-head records; two orphaned docs snapshots have no current source branch but retain exact commit objects.
