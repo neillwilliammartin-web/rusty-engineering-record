@@ -668,6 +668,7 @@ export function createMoltbookHeartbeatPlatform({
     let agentStatusError = null;
     let agentStatusReadbackStatus = 'deferred-until-profile-readback';
     let renderedProfileReadback = null;
+    let publicReadBatchStarted = false;
     async function readAgentStatusIfAvailable() {
       if (typeof readClient.getAgentStatus !== 'function') {
         agentStatusReadbackStatus = 'capability-unavailable';
@@ -727,6 +728,7 @@ export function createMoltbookHeartbeatPlatform({
       // even while the public profile APIs return the live Posts and Comments
       // tabs. Use those author-filtered public endpoints as the source of truth;
       // rendered cards remain an optional extra cross-check when available.
+      publicReadBatchStarted = true;
       const [publicResponse, postsResponse, commentsResponse] = await Promise.all([
         readbackClient.getPublicAgentProfile(expectedAgent),
         readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
@@ -890,7 +892,11 @@ export function createMoltbookHeartbeatPlatform({
       };
     } catch (error) {
       if (agentStatusReadbackStatus === 'deferred-until-profile-readback') {
-        await readAgentStatusIfAvailable();
+        if (publicReadBatchStarted) {
+          agentStatusReadbackStatus = 'skipped-after-public-read-failure';
+        } else {
+          await readAgentStatusIfAvailable();
+        }
       }
       return {
         available: false,
