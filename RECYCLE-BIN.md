@@ -2340,3 +2340,13 @@ The live Git refs readback returned **1731** archive refs. The following **14** 
 | `archive/recycle-bin/2026-12/branch-workflow-sync-rusty-rollback-cleanup-env-20261222-ba5dfb83` | `workflow-sync/rusty-rollback-cleanup-env-20261222` | `ba5dfb8306fd512b67632a4a8da9d979a5357a6c` | Exact live SHA match; source refs retained |
 
 No original source ref was deleted, moved or rewritten.
+
+
+## Final point-in-time inventory — 2026-12-24
+
+- Live `archive/recycle-bin/` refs: **1731**.
+- Non-recycle-bin branch refs: **1494**; exact-SHA archive coverage: **1491**.
+- The **3** retained refs without recycle-bin snapshots are: `main`, `archive-register/index-all-1091-refs-20261224`, `docs/finalize-archive-701-reconciliation-20261224`.
+- Register coverage: **1731/1731** unique archive refs; **0** missing entries.
+- Original branch refs remain intact. No source ref was deleted, moved or rewritten. No production/runtime or live Moltbook actions were performed.
+
