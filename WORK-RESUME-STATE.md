@@ -1,6 +1,6 @@
 ## 24 December 2026 — wider branch scan and twelve verified archives
 
-The first 1,252 repository branch refs have been scanned. There are 24 duplicate-head groups across that range. Twelve commit groups are now preserved in the recycle bin under exact-SHA archive refs; all twelve comparisons returned identical.
+The complete repository scan covers 1,254 branch refs across 13 populated pages and identifies 23 duplicate-head groups. Twelve commit groups are now preserved in the recycle bin under exact-SHA archive refs; all twelve comparisons returned identical.
 
 Newly archived:
 - Readback evidence telemetry: `fa02cd067482c041890d50cde9d8b49352fcc551`; PR #667 superseded by merged #669.
