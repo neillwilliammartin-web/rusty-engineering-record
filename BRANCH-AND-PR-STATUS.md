@@ -1,6 +1,9 @@
-# Branch and PR status — 131 archive refs indexed (2026-12-24T02:50:00Z)
+# Branch and PR status — 137 archive refs indexed (2026-12-24T02:48:35Z)
 
-- Current reconciled inventory: 131 archive refs are present and all 131 are indexed in RECYCLE-BIN.md; 129 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
+- Five further unique writing-related candidate branches were archived at their exact current source SHAs and independently compared identical: first-pass precision (2 candidate-only commits), rubric-aligned prompts (3), writing-cues current-base (8), writing-cues rebased (6), and first-pass-seven-source (102). The two pairs of similarly named variants are divergent histories, not simple ancestor/descendant duplicates. Exact branch-name PR searches returned no direct PR associations.
+- A secondary archive alias for `candidate/2026-12-21-first-pass-seven-source` points to the same SHA as its primary archive ref. Both archive refs are indexed; this adds no unique source history. Candidate inventory remains 97 branches; 32 candidate refs now have exact archive snapshots (one head has two archive aliases).
+- All five source branches remain present. Their exact archives are recovery copies only; retain the branches pending semantic review. No original refs deleted, moved or rewritten.
+- Current reconciled inventory: 137 archive refs are present and all 137 are indexed in RECYCLE-BIN.md; 135 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
 - Since the 118-ref checkpoint, the register also reconciled five further candidate snapshots, one historical shared-main head, three exact candidate/PR-head snapshots (#954, #944 and #962), and four more exact candidate snapshots. PRs #1221–#1225 merged the corresponding index/count corrections.
 - Fifty-one distinct candidate branches have been documented as retained because they contain unique candidate-only commits or divergent histories. This is preservation, not deployment approval.
 - No original source branch was deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
