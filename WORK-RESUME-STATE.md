@@ -1,3 +1,15 @@
+## 24 December 2026 — final thirty-five-ref ledger checkpoint
+
+PR #1170 merged at `74f1f65d7c3b17154d0cda81213324f5f2ca732a`. The canonical recycle-bin register has one clean table of thirty-five archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned docs archive has no current source branch, but its archive ref and Git commit object agree.
+
+Latest complete scan: 1,293 branch refs across 13 populated pages; 33 duplicate-head groups, all represented by archive refs. Ten working candidate/diagnostic groups remain active in their original refs with exact archive snapshots; they are not classified as obsolete or safe to remove. The Gemma/inbox group is superseded by merged PRs #456/#458.
+
+PR #1168 reconciled the earlier 33-ref ledger. PR #1170 then consolidated all 35 refs into one verified table, corrected the retained-candidate section, and recorded the two shared-head-review archives. No original ref was deleted or rewritten. The connected GitHub actions still lack delete-ref; project rules prohibit a public admin backdoor or separate workflow workaround.
+
+Four temporary candidate-sync branches remain untouched because their divergent histories contain extensive unique source/docs. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — thirty-five archive refs and clean ledger
 
 The canonical register now has one clean table of thirty-five archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned docs archive has no current source branch, but its archive ref and Git commit object agree.
