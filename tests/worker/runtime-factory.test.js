@@ -2330,12 +2330,12 @@ test('core profile check can complete all five required API reads within its pro
   assert.equal(profile.available, true);
   assert.equal(profile.profile.name, 'rustybollocks');
   assert.deepEqual(calls, [
-    '/api/v1/agents/status',
     '/api/v1/agents/me',
     '/api/v1/agents/profile',
     '/api/v1/posts',
-    '/api/v1/agents/rustybollocks/comments'
-  ], 'the five core reads complete; the optional rendered profile fetch is deferred at the lane boundary');
+    '/api/v1/agents/rustybollocks/comments',
+    '/api/v1/agents/status'
+  ], 'the empty Posts tab leaves the spare slot for supplementary status without spending a rendered-page read');
 });
 
 test('joined conversation reads split the full post and comments across their existing lanes', async () => {
