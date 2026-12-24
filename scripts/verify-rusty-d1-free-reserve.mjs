@@ -105,7 +105,7 @@ export function evaluateD1FreeReserve({
 
 const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
 const EXPECTED_WORKFLOW_NAME = 'rusty-research-workflow';
-const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
+export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   Object.freeze({
     id: 'rusty-online-20261223061500000',
     versionId: 'f4995221-5d16-4885-899d-3ade5a728e14',
@@ -121,8 +121,42 @@ const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorName: 'TypeError',
     errorMessage: 'prepared public action did not preserve its exact job, intent and reservation',
     stepCount: 21
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261224004500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T00:45:00.000Z',
+    startedAt: '2026-12-24T00:45:48.547Z',
+    endedAt: '2026-12-24T00:46:29.309Z',
+    errorName: 'TypeError',
+    errorMessage: 'completed conversation work-unit keys must be an array of at most 45 entries',
+    stepCount: 48
   })
 ]);
+
+export function verifyHistoricalWorkflowInstance(instance, expected, until) {
+  const endedAt = Date.parse(instance?.end ?? '');
+  const untilAt = Date.parse(until ?? '');
+  requireCondition(
+    instance?.params?.heartbeatId === expected.id &&
+    instance?.params?.scheduledAt === expected.scheduledAt &&
+    instance?.trigger?.source === 'binding' &&
+    instance?.versionId === expected.versionId &&
+    instance?.status === 'errored' &&
+    instance?.success === false &&
+    instance?.error?.name === expected.errorName &&
+    instance?.error?.message === expected.errorMessage &&
+    instance?.step_count === expected.stepCount &&
+    (!expected.startedAt || instance?.start === expected.startedAt) &&
+    (!expected.endedAt || instance?.end === expected.endedAt) &&
+    Number.isFinite(endedAt) &&
+    Number.isFinite(untilAt) &&
+    endedAt <= untilAt,
+    'Cloudflare historical Workflow failure does not match an exact approved pre-release incident.'
+  );
+  return expected.id;
+}
+
 export const FREE_PLAN_LIMITS = Object.freeze({
   workersAiNeuronsPerDay: 10_000,
   workersAiWorkingLimit: 6_821,
@@ -1070,20 +1104,7 @@ export async function runCloudflareFreeReserveCheck({
         { method: 'GET', headers },
         'known historical errored Rusty Workflow instance');
       const instance = detail?.result;
-      const endedAt = Date.parse(instance?.end ?? '');
-      requireCondition(
-        instance?.params?.heartbeatId === expected.id &&
-        instance?.params?.scheduledAt === expected.scheduledAt &&
-        instance?.trigger?.source === 'binding' &&
-        instance?.versionId === expected.versionId &&
-        instance?.status === 'errored' &&
-        instance?.success === false &&
-        instance?.error?.name === expected.errorName &&
-        instance?.error?.message === expected.errorMessage &&
-        instance?.step_count === expected.stepCount &&
-        Number.isFinite(endedAt) && endedAt <= Date.parse(until),
-        'Cloudflare historical Workflow failure does not match an exact approved pre-release incident.'
-      );
+      verifyHistoricalWorkflowInstance(instance, expected, until);
       verifiedHistoricalErroredWorkflowInstanceIds.push(expected.id);
     }
   }

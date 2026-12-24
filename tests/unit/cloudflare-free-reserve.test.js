@@ -1,7 +1,11 @@
 // Release gate coverage for account-wide Free usage and post-activation Workflow CPU.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateCloudflareFreeReserve } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+import {
+  evaluateCloudflareFreeReserve,
+  KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
+  verifyHistoricalWorkflowInstance
+} from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T00:01:00.000Z';
@@ -311,4 +315,68 @@ test('no individual Workflow step may reach the Cloudflare 10 ms CPU ceiling whe
     workflowStepCpuMs: 2,
     workflowStepOutlierMs: 10
   }), /per-step CPU p95 .* max/);
+});
+
+
+test('release guard reconciles the exact pre-release 00:45 Profile B Workflow failure', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224004500000'
+  );
+  assert.ok(expected);
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: 'b'
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T01:05:00.000Z'),
+    expected.id
+  );
+});
+
+test('release guard rejects any mismatch in the exact 00:45 Workflow failure identity', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224004500000'
+  );
+  assert.ok(expected);
+  const instance = {
+    params: { heartbeatId: expected.id, scheduledAt: expected.scheduledAt },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt
+  };
+  const mismatches = [
+    { versionId: '00000000-0000-0000-0000-000000000000' },
+    { start: '2026-12-24T00:45:48.548Z' },
+    { end: '2026-12-24T00:46:29.310Z' },
+    { step_count: 47 },
+    { error: { name: 'TypeError', message: 'different failure' } },
+    { trigger: { source: 'manual' } },
+    { params: { heartbeatId: expected.id, scheduledAt: '2026-12-24T00:45:00.001Z' } }
+  ];
+  for (const mismatch of mismatches) {
+    assert.throws(
+      () => verifyHistoricalWorkflowInstance({ ...instance, ...mismatch }, expected, '2026-12-24T01:05:00.000Z'),
+      /exact approved pre-release incident/u
+    );
+  }
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T00:46:00.000Z'),
+    /exact approved pre-release incident/u
+  );
 });

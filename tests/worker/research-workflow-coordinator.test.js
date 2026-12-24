@@ -255,6 +255,68 @@ test('Profile B gives fresh discussion candidates first access to protected read
   });
 });
 
+test('Profile B stops scheduling read-dependent research work after its protected thread-read lane is exhausted', async () => {
+  const usedSnapshot = snapshot({
+    scopeId: 'heartbeat-scope',
+    used: { 'research-thread-reads': 3 }
+  });
+  const conversationQueries = [];
+  const candidateQueries = [];
+  let historyLoads = 0;
+  let cycleCalls = 0;
+  const repository = {
+    async getNextJoinedConversationWorkUnit(input) {
+      conversationQueries.push(input);
+      return { id: 'conversation:due', status: 'active' };
+    },
+    async getNextDiscussionCandidateWorkUnit(input) {
+      candidateQueries.push(input);
+      return {
+        id: 'discussion-candidate:waiting',
+        kind: 'discussion-candidate',
+        status: 'discovered',
+        score: 9
+      };
+    },
+    async listRecentPublicComments() {
+      historyLoads += 1;
+      return [];
+    },
+    async getResearchRecord() { return null; },
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
+  };
+  const fake = fakeRuntime({
+    repository,
+    initialSnapshot: usedSnapshot,
+    result: async () => {
+      cycleCalls += 1;
+      throw new Error('no read-dependent work unit should run after the protected lane is exhausted');
+    }
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({
+      completedWorkUnitKeys: [
+        'conversation:read-one',
+        'conversation:read-two',
+        'conversation:read-three'
+      ],
+      subrequestBudgetSnapshot: usedSnapshot
+    }),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.equal(conversationQueries.length, 0);
+  assert.equal(candidateQueries.length, 0);
+  assert.equal(historyLoads, 0);
+  assert.equal(cycleCalls, 0);
+  assert.equal(outcome.status, 'complete');
+  assert.equal(outcome.workUnit, null);
+  assert.equal(outcome.envelope.phase, 'complete');
+});
+
 test('selects one saved discussion candidate without repeating discovery', async () => {
   const candidate = {
     id: 'discussion-candidate:one',
@@ -1205,68 +1267,3 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
   assert.doesNotMatch(JSON.stringify(persistedSteps[0].diagnostics), /private-thread-id|Bearer private-detail/u);
   assert.equal(outcome.status, 'step-limit');
 });
-
-test('Profile B selects saved discussion candidates after its protected thread-read lane is exhausted', async () => {
-  const candidate = {
-    id: 'discussion-candidate:waiting',
-    kind: 'discussion-candidate',
-    status: 'discovered',
-    score: 9
-  };
-  const completedWorkUnitKeys = [
-    'conversation:already-read-one',
-    'conversation:already-read-two',
-    'conversation:already-read-three'
-  ];
-  const usedSnapshot = snapshot({ used: { 'research-thread-reads': 3 } });
-  const candidateQueries = [];
-  let conversationQueries = 0;
-  let observedUnit;
-  const repository = {
-    async getNextJoinedConversationWorkUnit() {
-      conversationQueries += 1;
-      throw new Error('exhausted thread-read lane must not select another conversation');
-    },
-    async getNextDiscussionCandidateWorkUnit(input) {
-      candidateQueries.push(input);
-      return input.completedWorkUnitKeys.includes('discussion-candidate:' + candidate.id)
-        ? null : candidate;
-    },
-    async listRecentPublicComments() { return []; },
-    async getResearchRecord() { return null; },
-    async listResearchRecords() { return []; },
-    async getSchedule() { return '2026-12-21T21:00:00.000Z'; }
-  };
-  const fake = fakeRuntime({
-    repository,
-    initialSnapshot: usedSnapshot,
-    result: async input => {
-      observedUnit = input.workUnit;
-      return {
-        workUnit: { ...input.workUnit, completed: true },
-        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
-      };
-    }
-  });
-  const outcome = await runResearchWorkflowUnitStep({
-    envelope: envelope({
-      completedWorkUnitKeys,
-      subrequestBudgetSnapshot: usedSnapshot
-    }),
-    env: {}, now, runtimeFactory: fake.factory
-  });
-
-  assert.equal(conversationQueries, 0);
-  assert.deepEqual(observedUnit, {
-    kind: 'discussion-candidate',
-    recordId: candidate.id
-  });
-  assert.equal(candidateQueries.length, 2);
-  assert.deepEqual(candidateQueries[0].completedWorkUnitKeys, completedWorkUnitKeys);
-  assert.deepEqual(candidateQueries[1].completedWorkUnitKeys, [
-    ...completedWorkUnitKeys, 'discussion-candidate:' + candidate.id
-  ]);
-  assert.equal(outcome.status, 'completed');
-  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 3);
-});
-

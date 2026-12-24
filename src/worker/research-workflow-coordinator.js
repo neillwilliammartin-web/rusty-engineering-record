@@ -91,11 +91,10 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
   }
   const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
     nextDiscussionScanAt <= Date.parse(now);
-  // Profile B's protected discovery scan must not be delayed by even a due
-  // conversation lookup. Defer that D1 read until the next selection cycle.
+  // Profile B's protected discovery scan must not be delayed by a due
+  // conversation lookup. Joined conversations also require a fresh thread
+  // read, so never schedule them after that lane is exhausted.
   let conversations = [];
-  // Once Profile B has spent its three protected thread reads, stop selecting joined
-  // conversations: they can only defer on the exhausted lane and starve new discussion candidates.
   if (envelope.workProfile !== 'a' && freshThreadReadsRemaining > 0 &&
       !(envelope.workProfile === 'b' && discoveryDue)) {
     if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
@@ -183,12 +182,13 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
   // Profile B defers candidate and community-history reads while protected
   // discovery is pending. Once it is complete, use the protected fresh-thread
   // allowance for new discussion candidates even when joined conversations are
-  // due; conversation maintenance resumes when that allowance is spent or no
-  // eligible candidate remains.
+  // due. If no candidate is eligible, conversations may use remaining reads;
+  // once the lane is exhausted, stop read-dependent work until the next heartbeat.
   const prioritiseFreshDiscussion = envelope.workProfile === 'b' &&
     !discoveryStillPending && freshThreadReadsRemaining > 0;
-  if ((!conversation || prioritiseFreshDiscussion) &&
-      (envelope.workProfile !== 'b' || !discoveryStillPending)) {
+  const canLoadFreshCandidates = envelope.workProfile !== 'b' ||
+    (!discoveryStillPending && freshThreadReadsRemaining > 0);
+  if ((!conversation || prioritiseFreshDiscussion) && canLoadFreshCandidates) {
     if (envelope.workProfile === 'b' && typeof repository.listRecentPublicComments === 'function') {
       try {
         const recentComments = await repository.listRecentPublicComments(10);
