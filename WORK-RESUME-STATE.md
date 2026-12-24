@@ -1,3 +1,17 @@
+## 24 December 2026 — second duplicate-head archive
+
+A second duplicate-head group has been preserved:
+- Original refs: `rusty-held-post-intent-gate-20261213` and `rusty-held-post-intent-gate-final-20261213`.
+- Shared exact SHA: `b05a3148315036f19cab61f6e815eabfd2c250dc`.
+- Archive ref: `archive/recycle-bin/2026-12/shared-head-b05a3148315036f19cab61f6e815eabfd2c250dc`.
+- Archive comparison returned identical; shared source is 0 commits ahead of production release.
+- PR #239 explicitly says superseded by #242; #242 is merged. Its historical head SHA differs from the current shared alias head, so the comparison/reachability evidence is based on the exact current branch SHA, not the historical PR head.
+- Both original refs remain present; no branch deletion or ref rewriting performed.
+
+The 12-name shared-head group at `aec42a6051f34acd5301b09cd53d8746d163d618` remains preserved under its own archive ref. The `fix/workflow-completion-cap-and-comment-diagnostics-20261224` branch is recorded as another alias of the already archived `3b1b28a6e9b215fe0d7de992db37e7161c0c6172` commit.
+
+---
+
 ## 24 December 2026 — duplicate-head group archived
 
 A further exact-SHA archive was created and verified identical:
