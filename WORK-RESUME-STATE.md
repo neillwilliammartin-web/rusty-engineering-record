@@ -1,3 +1,15 @@
+## 2026-12-24T02:14:13Z — 66 archive refs indexed
+
+- Fresh scan: 1,339 branch refs across 14 pages; 66 archive refs, all indexed in RECYCLE-BIN.md. Sixty-four archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
+- Five merged documentation snapshots added to the register: #1107, #1108, #1109, #1113 and #1120. All source/archive SHAs match.
+- Six merged production source heads (#898, #896, #888, #887, #886, #879) have exact-SHA archive snapshots and were verified as ancestors of current production.
+- Keep #895 active: its branch head contains 17 commits not in production, including D1 repository/watchdog/research work. Keep #880 active: its head contains one unique maintainer-skill documentation commit.
+- Duplicate-head inventory: 22 groups; 21 historical candidate groups archived, plus the current main/documentation working-branch shared head.
+- No original refs deleted or rewritten; no production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+- Next: continue reviewing unique historical branches for supersession; preserve branches with unmerged unique work.
+
+---
+
 ## 2026-12-24T02:12:54Z — 61 archive refs indexed
 
 - Fresh scan: 1,332 branch refs across 14 pages; 61 archive refs, all indexed in RECYCLE-BIN.md. Fifty-nine archive SHAs match current original branch refs; two orphaned documentation snapshots have no current source branch but retain exact commit objects.
