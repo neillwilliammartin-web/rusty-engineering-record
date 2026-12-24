@@ -1,4 +1,11 @@
-# Final lifecycle review — thirteen zero-unique candidates identified (2026-12-24T02:57:28.542Z)
+# Branch and PR status — 221 archive refs indexed; all candidate heads recoverable (2026-12-24T02:59:41Z)
+
+- Current archive-prefix scan returned 221 refs; RECYCLE-BIN.md indexes all 221. Two hundred and nineteen match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
+- All 97 candidate branches (91 distinct commit heads) now have exact-SHA archive coverage. The previously missing candidate-head snapshots and their additional exact-head aliases are included in the canonical index. Original source refs remain unchanged.
+- This is preservation, not deletion approval. Branch-protection reads are denied to the connected GitHub integration (403); tag enumeration returned no tag refs, but absence of workflow references is not established. No delete-ref action is exposed by the connector.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
 
 - The 97-branch candidate audit is complete: 84 branches retain candidate-only commits and must remain preserved; thirteen are already production ancestors with zero unique commits.
 - All thirteen zero-unique branches were re-compared with production and all thirteen exact source/archive comparisons returned identical. They are covered by seven archive refs and are the only commit-graph-based future retirement shortlist.
