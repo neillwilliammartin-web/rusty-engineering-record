@@ -1,3 +1,14 @@
+## 2026-12-24T03:01:10.084Z — 221 archive refs; final candidate PR audit complete
+
+- Canonical recycle-bin inventory: 221 refs, all indexed; 219 exact live-source/PR-head matches and two older orphaned documentation snapshots.
+- Candidate inventory: 97 refs and 91 distinct commit heads; all 91 distinct heads have exact-SHA archive coverage. Eighty-four branches retain candidate-only commit histories; thirteen are production ancestors covered by seven exact-SHA snapshots.
+- Final eight unique-work branch PR history is reconciled. Seven exact source heads are merged (#957, #709, #1069, #608, #607, #954, #187) and their merge commits are ancestors of production. Current candidate/rusty-final has four commits beyond merged PR #962's archived head; both heads are preserved separately.
+- Three additional archive-backed branches (rusty-followup, rusty-combined-r2, rusty-consolidated-20261223) are zero-ahead production ancestors. All thirteen ancestor refs remain preserved; none is deleted.
+- No exact default-branch code references for the eight reviewed unique-work names; all 12 workflow files inspected with no literal candidate refs. No tags/rulesets returned; branch-protection reads are 403 and no delete-ref action is exposed.
+- No original refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+- Next: wait for supported branch-protection read and delete-ref capability before considering the thirteen zero-ahead refs or seven merged exact-head refs for retirement.
+
+---
 ## 2026-12-24T02:59:41Z — 221 archive refs indexed; all candidate heads recoverable
 
 - Canonical recycle-bin register: 221 archive refs, all indexed; 219 exact live-source or recorded-PR-head matches and two older orphaned documentation snapshots.
