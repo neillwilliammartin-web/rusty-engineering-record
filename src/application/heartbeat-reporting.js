@@ -454,10 +454,10 @@ function buildScheduledWakeSummaries(events) {
         researchProfiles: [],
         internalActionBudgets: [],
         notificationReplyBudgets: [],
-        notificationChecks: 0,
-        notificationsSeen: 0,
-        notificationPagesRead: 0,
-        notificationPostsChecked: 0,
+        notificationChecks: null,
+        notificationsSeen: null,
+        notificationPagesRead: null,
+        notificationPostsChecked: null,
         notificationCommentsChecked: 0,
         publicActionsAttempted: 0,
         publicActionsVisible: 0,
@@ -486,12 +486,12 @@ function buildScheduledWakeSummaries(events) {
       });
     }
     if (event.type === 'notification-inbox-checked') {
-      wake.notificationChecks += 1;
-      wake.notificationPagesRead += Number(event.details?.notificationPagesRead ?? 0);
-      wake.notificationPostsChecked += Number(event.details?.postsChecked ?? 0);
+      wake.notificationChecks = (wake.notificationChecks ?? 0) + 1;
+      wake.notificationPagesRead = (wake.notificationPagesRead ?? 0) + Number(event.details?.notificationPagesRead ?? 0);
+      wake.notificationPostsChecked = (wake.notificationPostsChecked ?? 0) + Number(event.details?.postsChecked ?? 0);
       wake.notificationCommentsChecked += Number(event.details?.commentsChecked ?? 0);
     }
-    if (event.type === 'notification-seen') wake.notificationsSeen += 1;
+    if (event.type === 'notification-seen') wake.notificationsSeen = (wake.notificationsSeen ?? 0) + 1;
     if (event.details?.workflow === true && event.details?.workflowSummary &&
         typeof event.details.workflowSummary === 'object') {
       const summary = event.details.workflowSummary;
@@ -499,13 +499,26 @@ function buildScheduledWakeSummaries(events) {
       if (Number.isSafeInteger(summary.workflowStepCount)) {
         wake.workflowSteps = (wake.workflowSteps ?? 0) + summary.workflowStepCount;
       }
-      wake.notificationChecks += Number.isSafeInteger(summary.notificationReadAttempts) ? summary.notificationReadAttempts : 0;
-      wake.notificationPagesRead += Number.isSafeInteger(summary.notificationPagesRead) ? summary.notificationPagesRead : 0;
-      wake.notificationsSeen += Number.isSafeInteger(summary.notificationsSeen) ? summary.notificationsSeen : 0;
-      wake.notificationPostsChecked += Number.isSafeInteger(summary.notificationPostsChecked) ? summary.notificationPostsChecked : 0;
-      wake.notificationCommentWorkUnitsProcessed += Number.isSafeInteger(summary.notificationCommentWorkUnitsProcessed)
-        ? summary.notificationCommentWorkUnitsProcessed : 0;
-      if (summary.postQueueStatus === 'more-pending') wake.notificationPostContinuations += 1;
+      if (Number.isSafeInteger(summary.notificationReadAttempts)) {
+        wake.notificationChecks = (wake.notificationChecks ?? 0) + summary.notificationReadAttempts;
+      }
+      if (Number.isSafeInteger(summary.notificationPagesRead)) {
+        wake.notificationPagesRead = (wake.notificationPagesRead ?? 0) + summary.notificationPagesRead;
+      }
+      if (Number.isSafeInteger(summary.notificationsSeen)) {
+        wake.notificationsSeen = (wake.notificationsSeen ?? 0) + summary.notificationsSeen;
+      }
+      if (Number.isSafeInteger(summary.notificationPostsChecked)) {
+        wake.notificationPostsChecked = (wake.notificationPostsChecked ?? 0) + summary.notificationPostsChecked;
+      }
+      if (Number.isSafeInteger(summary.notificationCommentWorkUnitsProcessed)) {
+        wake.notificationCommentWorkUnitsProcessed = (wake.notificationCommentWorkUnitsProcessed ?? 0) +
+          summary.notificationCommentWorkUnitsProcessed;
+      }
+      if (typeof summary.postQueueStatus === 'string') {
+        wake.notificationPostContinuations = (wake.notificationPostContinuations ?? 0) +
+          (summary.postQueueStatus === 'more-pending' ? 1 : 0);
+      }
       if (typeof summary.workProfile === 'string') {
         wake.researchProfiles.push({
           profile: summary.workProfile,
