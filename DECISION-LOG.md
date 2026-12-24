@@ -1,3 +1,16 @@
+## Decision — 2026-12-24T03:32:43.170Z — archive-only candidate cleanup; do not pursue source deletion
+
+Owner instruction: do not worry about actually deleting candidate branches; put them in the recycle bin. The accepted lifecycle is now archive-only, not a deletion queue.
+
+- Each of the 97 current `candidate/` branches has a canonical `archive/recycle-bin/2026-12/candidate-...` ref created at its exact original 40-character commit SHA.
+- Fresh live Git ref readback confirms 97/97 canonical archive refs match their current source branch SHAs. This pass created 72 missing per-branch aliases; 25 canonical names already existed. The 97 refs represent 91 distinct head SHAs; aliases preserve branch identity, not additional unique history.
+- Keep all original candidate refs intact. Do not delete, move, rewrite or force-update them. The archive copy is reversible and does not imply the branch is obsolete, mergeable or approved for release.
+- Archive inventory is 325 refs. The current documentation branch indexes all 325; 323 match exact current source or recorded PR-head/merge-commit SHAs and two older documentation snapshots have no current source branch.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota, or live Moltbook activity changed. No paid services, separate observers, new jobs or workaround delete mechanisms are involved.
+- Archive-ref creation actions did not return per-ref event timestamps; the exact observation/readback timestamp above is recorded rather than inventing event times.
+
+---
+
 ## 2026-12-24 — recycle-bin final audit, 35 refs
 
 The canonical recycle-bin register records 35 archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned docs archive has no current source branch but its archive ref and Git commit object agree. Latest complete scan: 1,293 branch refs across 13 populated pages, 33 duplicate-head groups, all with archive refs.
