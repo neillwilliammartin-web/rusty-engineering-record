@@ -1,3 +1,13 @@
+## 24 December 2026 — retained-candidate register added
+
+PR #1162 merged at `2e1e45c904ff0cddf1dfbab9e6dc1df74a7ccd75`. The canonical recycle-bin index now includes all twenty verified archive refs and an explicit list of the eleven remaining duplicate-head groups that must be preserved for review: adaptive-length, held-post recovery/CPU, public-activity schedule, Cockney voice, Cockney diagnostics, draft SLO, Gemma inbox/research quality, first-pass comment quality, discussion repair, Moltbook read recovery and verification speed/unit parsing.
+
+These groups have closed unmerged PRs and potentially useful unique work. Do not archive them merely due to age or duplicate branch names. The GPT-OSS/GLM first-pass-comment proposal conflicts with the current Gemma 4 26B default and must not be promoted without separate review. Four old temporary sync branches also remain untouched because they contain extensive divergent source/documentation.
+
+Latest completed scan before this documentation branch: 1,271 refs, 13 populated pages, 30 duplicate-head groups. Twenty exact-SHA archive refs have all verified identical. Original refs remain because the connected GitHub actions do not expose delete-ref. No production runtime or public activity changed.
+
+---
+
 ## 24 December 2026 — post-merge recycle-bin checkpoint
 
 PR #1160 merged at `ced4955ba844ef3c6802cce6e7f6cbe91a7cda77`. The canonical register is `RECYCLE-BIN.md` and records twenty exact-SHA archive refs; all twenty comparisons returned identical. The latest complete branch scan covered 1,265 refs and found 30 duplicate-head groups. Eleven remaining groups are intentionally retained because their unmerged candidate/diagnostic work has not been shown obsolete.
