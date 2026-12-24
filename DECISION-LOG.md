@@ -1,3 +1,13 @@
+## 2026-12-24 — recycle-bin final audit, 35 refs
+
+The canonical recycle-bin register records 35 archive refs. Thirty-four match their original branch or recorded PR-head SHA exactly; one orphaned docs archive has no current source branch but its archive ref and Git commit object agree. Latest complete scan: 1,293 branch refs across 13 populated pages, 33 duplicate-head groups, all with archive refs.
+
+Ten working candidate/diagnostic groups remain active in their original refs with exact archive snapshots; archive copies do not classify them as obsolete or safe to remove. The Gemma/inbox group is superseded by merged PRs #456/#458. Four temporary candidate-sync branches remain untouched due to extensive divergent source/docs.
+
+PR #1170 merged at `74f1f65d7c3b17154d0cda81213324f5f2ca732a`. The connected GitHub actions do not expose delete-ref. No original refs were deleted or rewritten; no public admin backdoor or separate workflow workaround was introduced. No runtime/Cloudflare/D1/secret/Cron/model/quota/public Moltbook activity changed.
+
+---
+
 ## 2026-12-24T01:54:15Z — recycle-bin ledger reconciled to thirty-three exact refs
 
 The canonical register now records 33 archive refs. Current full branch scan including the ledger branch: 1,288 refs; 21 duplicate-head groups among non-archive source refs, all 21 have exact-SHA archive refs; 31 duplicate-SHA groups counting archive aliases. The 11 candidate/diagnostic groups previously listed as retained now have recovery snapshots, but their original refs remain present and must not be treated as obsolete or removed without separate review.
