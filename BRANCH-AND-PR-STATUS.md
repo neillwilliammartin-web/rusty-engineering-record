@@ -1120,3 +1120,10 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Two other candidates are already indexed and fully reachable from production; no PR association is asserted for these exact source refs — `candidate/rusty-0045-boundary-and-notification-retry-20261224` (0 unique, 11 production-only) and `candidate/rusty-commenting-recovery-consolidated-20261224` (0 unique, 16 production-only). Their archive snapshots already exist.
 - Older branches with 1–27 unique candidate-only commits remain retained pending individual PR/tag/workflow/recovery checks. Tag enumeration and branch-protection status are unavailable through the connected actions.
 - No source branch was deleted, moved or rewritten; no runtime or production actions.
+
+
+## 24 December 2026 — documentation snapshot archive continuation
+
+- Archived `docs/correct-v354-release-step-counts-20261223` (`b955d4a91c907c7eee68078f6a47ff484f39bf7f`) and `docs/readme-branch-status-20261223` (`1b045c9dd43fb5360f6b633539baed39b822f348`); both source heads are ancestors of `main` and their exact archive comparisons are identical.
+- PR #1197 became stale after main advanced; exact head `3bbb09fbfa543fdbe0b8468dc9251576889007fe` was archived and verified identical, then PR #1197 was closed unmerged. Clean-base replacement is #1198.
+- PR association, tag/workflow references and branch-protection status remain unconfirmed for the two original docs refs. All source refs retained; no deletion action is available.
