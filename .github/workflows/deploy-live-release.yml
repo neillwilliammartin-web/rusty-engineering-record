@@ -24,16 +24,18 @@ permissions:
   actions: read
   pull-requests: read
 
+# A newer approved release supersedes any older queued or waiting promotion.
+# This is workflow-level so it cancels stale runs before their jobs can promote.
+concurrency:
+  group: rusty-controlled-production-promotion
+  cancel-in-progress: true
+
 jobs:
   offline-cpu-profile:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
     uses: ./.github/workflows/rusty-candidate-offline-cpu-profile.yml
 
   validate-and-deploy:
-    # Serialize only production promotion. Post-release monitoring stays in the existing heartbeat reports.
-    concurrency:
-      group: rusty-controlled-production-promotion
-      cancel-in-progress: false
     needs: offline-cpu-profile
 # Workflow-only maintenance does not trigger a production deployment.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/rusty-production-release-20261211' && github.actor == 'neillwilliammartin-web' }}
@@ -509,6 +511,21 @@ jobs:
             sleep 30
             elapsed=$((elapsed + 30))
           done
+
+      - name: Recheck current release head after the quiet-window wait
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_BRANCH: rusty-production-release-20261211
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "$RELEASE_BRANCH"
+          current_release_head="$(git rev-parse FETCH_HEAD)"
+          if [[ "$current_release_head" != "$RELEASE_SHA" ]]; then
+            echo "::error::Candidate was superseded while waiting for a safe window; refusing all production promotion."
+            exit 1
+          fi
+          echo "Candidate remains the exact release-branch head after the quiet-window wait."
 
       - name: Promote the exact legacy-safe staging version to 100 percent
         id: promote_stage
