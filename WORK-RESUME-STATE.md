@@ -1,3 +1,13 @@
+## 2026-12-24T02:16:00Z — ten merged documentation snapshots preserved
+
+- Archived exact heads for ten merged docs-only branches: #1087, #1089, #1090, #1092, #1105, #1107, #1108, #1109, #1113 and #1120. Source and archive SHAs were independently read back and match exactly; all ten source branches remain unprotected and untouched.
+- Current-main comparisons show 114–181 commits ahead and 0–14 behind; changed paths are documentation/operator records only. Two branch heads are ancestors of main; eight preserve divergent historical documentation. Default-branch code search found no exact branch-name references. Tag enumeration is not exposed by the connected GitHub actions, so tag status is unverified; no original refs were deleted.
+- Register now contains 59 archive refs: 57 current source/PR-head SHA matches and two orphaned documentation snapshots.
+- No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Next: continue reviewing merged historical branches for genuinely unique, docs-only or otherwise superseded work. Do not archive release/automation/backup refs or the explicitly deferred UTC post-attempt reconciliation branch. Do not delete original refs.
+
+---
+
 ## 2026-12-24T02:14:00Z — five merged documentation snapshots preserved
 
 - Archived exact heads for five merged docs-only branches: #1087, #1089, #1090, #1092 and #1105. Source and archive SHAs were independently read back and match exactly; all five source branches remain unprotected and untouched.
