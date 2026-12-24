@@ -1,3 +1,13 @@
+# Branch and PR status — live archive reconciliation (2026-12-24T04:40:48.076Z)
+
+- Live archive refs: 1678; prior distinct index entries: 1665; late refs added: 13; total indexed: 1678.
+- Non-archive source branches: 1494; exact-SHA archive coverage: 1438; uncovered: 56.
+- Remaining uncovered refs are retained for separate review, including main, the active archive-register PR branch, a second open documentation PR branch, release/production gates, safety controls, and workflow/sync/verification branches.
+- No original branch deleted, moved or rewritten. No production/runtime or live Moltbook changes.
+- PR #1295 remains draft; review all three file diffs and confirm repository-required checks before merge.
+
+---
+
 # Branch and PR status — source archive coverage (2026-12-24T04:40:22.488Z)
 
 - Live archive refs: 1665; distinct refs previously indexed: 1288; additional refs indexed: 377; total indexed: 1665.
