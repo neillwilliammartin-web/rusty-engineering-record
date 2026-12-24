@@ -1,3 +1,17 @@
+## 2026-12-24T01:54:15Z — thirty-three exact-SHA archive refs; ledger reconciled
+
+The canonical register now records 33 archive refs. The latest complete scan before this documentation branch covered 1,287 refs across 13 populated pages: 21 duplicate-head groups among non-archive source refs, all 21 with matching exact-SHA archive refs; 31 duplicate-SHA groups when archive aliases are included. The 11 previously retained candidate/diagnostic groups now have recovery snapshots, but their original branch refs remain available and are not classified as obsolete.
+
+Two previously omitted documentation snapshots are now in the canonical register:
+- `docs/recycle-bin-alias-count-20261224` at `87ad90514032dd3c214e500014d81059d81272d8`, archived as `archive/recycle-bin/2026-12/docs-recycle-bin-alias-count-followup-20261224`; PR #1161 closed unmerged.
+- `docs/recycle-bin-19th-archive-20261224` at `faccae02cdf5c7ca08b3925dea4503297b491e74`, archived as `archive/recycle-bin/2026-12/docs-recycle-bin-19th-archive-stale-base-20261224`; PR #1163 closed unmerged.
+
+Both archive refs compare identical to their exact source SHAs. The 11 additional shared-head archive refs were also independently rechecked in this session; all 11 comparisons returned identical. Original refs remain untouched. No supported delete-ref action is exposed by the connected GitHub actions; no deletion workaround was used.
+
+No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 ## 24 December 2026 — retained-candidate register merged
 
 PR #1164 merged at `aac1a66065cfda9ec504d1f2b6e8b1ae19c7ecb1`. The canonical register now lists all twenty verified archive refs and the eleven duplicate-head groups deliberately retained for review. The retained list identifies the exact SHAs, PR context and reasons not to archive yet.
