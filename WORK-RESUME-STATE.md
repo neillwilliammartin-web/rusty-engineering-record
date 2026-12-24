@@ -1,3 +1,14 @@
+## 24 December 2026 — duplicate-head group archived
+
+A further exact-SHA archive was created and verified identical:
+- Shared source SHA: `aec42a6051f34acd5301b09cd53d8746d163d618`
+- Archive ref: `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618`
+- It preserves 12 original branch names that all point to that exact same commit. The names and historical PR context are recorded in `RECYCLE-BIN.md`.
+- The shared head is 0 commits ahead of production release; comparison identifies the shared commit as the merge base. PRs #176, #185 and #552 are merged; historical PRs whose recorded head SHA differs from the current branch head are not treated as proof of current-head equivalence.
+- All original branch refs remain present. No delete-ref operation is available through the connected GitHub actions.
+
+---
+
 ## 24 December 2026 — recycle-bin control merged
 
 PR #1149 (`docs: add reversible branch recycle bin`) was merged into `main` at `f69b7759228175f44a3caff2005e5579a8c8655f`. Canonical index: `RECYCLE-BIN.md`.
