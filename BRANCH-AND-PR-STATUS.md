@@ -1344,3 +1344,11 @@ No archive ref needed to be created because the exact shared-head archive alread
 - Decision: retain both branch refs and the existing exact archive. Do not delete or merge by name similarity. Review the 171-commit diff and any successor/replacement branch before any future disposition.
 
 No new archive refs were needed; both shared heads are already in the canonical recycle-bin register. No original branch was deleted, moved or rewritten. No production/runtime changes.
+
+
+## 2026-12-24T02:53:26.389Z — exact first-pass writing PR references corrected
+
+- PR #612 is closed unmerged and its exact head matches `candidate/2026-12-17-first-pass-writing-precision` at `64b53b8310ad5294d6dbc514bb525a757b8f1c56`.
+- PR #609 is closed unmerged and its exact head matches `candidate/2026-12-17-rubric-aligned-first-pass-prompts` at `48f1f5b0167d5d9c04b8edd3c0353c7f302e2652`.
+- PR #944 is merged at `e55d47b8fbe98eaa2758690c22817a72cdb45c33`; its source branch remains present one documentation-only commit later at `2c2be2c126df1a96dcb6727c803dea91493215d9`. The current head has two exact archive aliases; the older PR head is separately archived.
+- Corrected the register's PR associations and removed the inaccurate claim that the #944 source branch is absent. No refs changed; no production/runtime changes.
