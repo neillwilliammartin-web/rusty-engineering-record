@@ -1163,3 +1163,11 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - A fresh paginated archive-branch search found 89 actual `archive/recycle-bin/` refs; one was missing from the canonical register: `archive/recycle-bin/2026-12/docs-recycle-bin-87-ref-index-stale-base-20261224`.
 - The archive points exactly to PR #1201's recorded head `efa8ed0d95a27367bbc7f5f3a96cc928d2e6d44a`; direct GitHub comparison is identical (0 ahead / 0 behind). PR #1201 was closed unmerged as redundant; its source branch no longer appears in the branch search.
 - Canonical accounting is now 89 refs: 87 verified source/PR-head matches and two orphaned documentation snapshots. Original source refs were not deleted, moved or rewritten. No runtime or production changes.
+
+
+## 24 December 2026 — eight older unique candidates retained
+
+- Compared eight older candidates with `rusty-production-release-20261211`. Candidate-only commit counts range from 2 to 199; all eight contain unique source, test or workflow changes and remain retained.
+- The branches cover bounded public readback recovery (3), idea-bank benchmark workflow/tests (4), stored pending-verification classification (2), manual-resume allowance handling (4), isolated-runtime visibility (3), isolated-runtime proof (3), runtime config tests (2), and a larger isolated-runtime gate history (199).
+- Exact PR searches returned no associations for these eight branch names. Tag enumeration and branch-protection status remain unavailable through the connected actions. No source refs were deleted, moved or rewritten.
+- Canonical archive inventory remains 93 refs: 91 independently verified source/PR-head matches and two orphaned documentation snapshots. PR #1204 merged the 89th-ref correction; PR #1206 was closed as redundant after a concurrent clean reconciliation landed the same 93-ref index on main. No runtime or production changes.
