@@ -1040,3 +1040,12 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Current archive accounting: **50 total**, **48 matching source/PR-head refs**, and **two orphaned closed-unmerged documentation PR-head snapshots** (#1175 and #1177).
 - PRs #1180 and #1181 were closed unmerged after concurrent main updates; their documentation branches remain intact for recovery. PR #1182 is merged.
 - No source branch refs deleted, moved or rewritten. No runtime/production/Cloudflare/D1/secrets/Cron/model/quota/public Moltbook changes.
+
+### Recycle-bin continuation — 61-ref archive index reconciliation (2026-12-24 02:11 UTC)
+
+- Fresh paginated scan: **1,332 branch refs**, **61 archive refs**, and **22 duplicate-head groups** among non-archive refs.
+- The 12 previously unindexed archive refs all have matching source branches at the same exact SHA. Eleven are merged PR heads (#1087, #1089, #1090, #1092, #1105, #879, #886, #887, #888, #896 and #898); the twelfth is the merged documentation-only PR #1157 head. Their source branches remain unchanged.
+- The 21 historical duplicate-head groups are registered. The additional group is `main` plus `docs/recycle-bin-56-ref-index-20261224` at the same current main SHA; no archive was created for this no-change docs alias.
+- Archive index now totals **61**: **59** refs match live source/recorded PR-head SHAs, and two closed-unmerged documentation PR-head snapshots (#1175 and #1177) have no source branch but remain exactly recoverable.
+- PR #1183 merged the prior 50-ref reconciliation. The 61-ref index update is documentation-only. No source branch was deleted, moved or rewritten.
+- No runtime/production/Cloudflare/D1/secrets/Cron/model/quota/public Moltbook changes. Explicitly deferred `fix/utc-post-attempt-reconciliation-20261223` remains untouched.
