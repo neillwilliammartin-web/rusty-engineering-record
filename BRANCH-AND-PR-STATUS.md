@@ -1,3 +1,18 @@
+# Branch and PR status — 24 December 2026, 00:10 UTC
+
+- Production branch `rusty-production-release-20261211` head: `1db06615fa8ab38e8e86c237dfac007be2b94ee7`.
+- PR #1134 capacity fix merged and deployed as v366 at 23:58:29Z.
+- PR #1136 rendered green Verified badge parser merged 00:08:13Z (merge SHA `9a3f4bc81b6b927766d0b96ba04b15568bb2d5a0`).
+- PR #1135 approved 55 shared / 15 notification-reply limits merged 00:09:42Z; combined head `1db06615fa8ab38e8e86c237dfac007be2b94ee7`.
+- Open PR list empty. Source merge is not production deployment.
+- Parser-only controlled release #51470076164 waits at safe-gap step22. Combined controlled release #51470310183 has Source CI #51470310295 PASS, first-pass writing #51470310203 PASS, offline CPU profile PASS; deploy job queued behind parser-only run.
+- Current Worker remains v366 at 100%; Cron unchanged. 00:15 Profile A expected on v366, review 00:30.
+- Older candidate branches remain audit-only and must not be merged wholesale.
+
+**prepared_at:** `2026-12-24T00:10:40Z`. Older entries below are historical.
+
+---
+
 # Branch and PR status — 23 December 2026, 23:59 UTC
 
 - Production branch `rusty-production-release-20261211` head: `247cc522404b8d17514e44573f4e86b79be85530` (PR #1134 merged).
