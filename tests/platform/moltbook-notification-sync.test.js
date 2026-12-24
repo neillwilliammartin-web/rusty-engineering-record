@@ -1460,11 +1460,11 @@ test('unfinished AI reply drafts are rejected rather than queued', async () => {
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'reply-format-check-failed');
   assert.equal(held.payload.draftAttemptCount, 1);
-  assert.equal(held.nextAttemptAt, '2026-12-07T13:05:00.000Z');
+  assert.equal(held.nextAttemptAt, '2026-12-07T12:05:00.000Z');
   assert.ok(result.warnings.length > 0);
 });
 
-test('an incomplete notification reply gets one stricter retry after the one-hour cooldown, including across UTC midnight', async () => {
+test('an incomplete notification reply gets one stricter retry on the next wake, including across UTC midnight', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T23:50:00.000Z';
   let draftCount = 0;
@@ -1504,13 +1504,9 @@ test('an incomplete notification reply gets one stricter retry after the one-hou
   assert.equal(repository.jobs.get(jobId).payload.draftOutcome, 'transient-failure');
   assert.equal(repository.jobs.get(jobId).payload.draftFailureReason, 'reply-format-check-failed');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 1);
-  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-10T00:50:00.000Z');
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-09T23:50:00.000Z');
 
   now = '2026-12-10T00:05:00.000Z';
-  await sync.sync();
-  assert.equal(draftCount, 1, 'the one-hour cooldown still applies after the UTC date changes');
-
-  now = '2026-12-10T00:55:00.000Z';
   const retried = await sync.sync();
   assert.equal(draftCount, 2);
   assert.deepEqual(retryAttempts, [0, 1]);
@@ -1555,7 +1551,7 @@ test('an uncertain held notification reply is never replaced or resent', async (
 });
 
 
-test('a rejected notification draft is recorded and retried at most once after its cooldown', async () => {
+test('a rejected notification draft retries on the next wake but remains capped at two attempts per UTC day', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   let draftCount = 0;
@@ -1582,15 +1578,17 @@ test('a rejected notification draft is recorded and retried at most once after i
   assert.equal(draftCount, 1);
   const jobId = 'notification-reply:comment-retry';
   assert.equal(repository.jobs.get(jobId).state, 'held');
-  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T13:05:00.000Z');
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T12:05:00.000Z');
 
+  // Simulate a legacy production job carrying the old future cooldown. The
+  // new policy deliberately ignores that obsolete timestamp.
+  const legacyHeld = repository.jobs.get(jobId);
+  repository.jobs.set(jobId, Object.freeze({
+    ...legacyHeld, nextAttemptAt: '2026-12-07T13:05:00.000Z'
+  }));
   now = '2026-12-07T12:45:00.000Z';
   await sync.sync();
-  assert.equal(draftCount, 1, 'the next heartbeat must not regenerate during the cooldown');
-
-  now = '2026-12-07T13:06:00.000Z';
-  await sync.sync();
-  assert.equal(draftCount, 2, 'only one retry is allowed after the cooldown');
+  assert.equal(draftCount, 2, 'the next natural heartbeat retries without the obsolete one-hour delay');
   assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
@@ -1741,8 +1739,10 @@ test('separate notifications keep separate retry counts and an accepted neighbou
   assert.equal(repository.jobs.get('notification-reply:comment-one').payload.draftAttemptCount, 1);
 
   now = '2026-12-09T10:40:00.000Z';
-  await sync.sync();
-  assert.equal(draftCount, 2, 'the first item stays in its one-hour retry cooldown and accepted neighbour is not redrafted');
+  const thirdWake = await sync.sync();
+  assert.equal(draftCount, 3, 'the next distinct public notification is drafted without a wall-clock cooldown');
+  assert.equal(thirdWake.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get('notification-reply:comment-one').state, 'queued');
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
 });
 
@@ -2933,7 +2933,7 @@ test('legacy resource-exhausted and output-limited notification holds recover on
   }
 });
 
-test('output-limited notification replies use one controlled cooldown retry instead of terminal content rejection', async () => {
+test('output-limited notification replies use one controlled next-wake retry instead of terminal content rejection', async () => {
   const repository = makeRepository();
   let now = '2026-12-12T12:00:00.000Z';
   let draftCalls = 0;
@@ -2963,7 +2963,7 @@ test('output-limited notification replies use one controlled cooldown retry inst
   assert.equal(held.reason, 'notification-draft-rejected-retryable');
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'ai-response-output-limited');
-  assert.equal(held.nextAttemptAt, '2026-12-12T13:00:00.000Z');
+  assert.equal(held.nextAttemptAt, '2026-12-12T12:00:00.000Z');
 
   now = '2026-12-12T13:05:00.000Z';
   const result = await sync.sync({ now });

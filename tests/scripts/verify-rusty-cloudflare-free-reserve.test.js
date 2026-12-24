@@ -365,6 +365,42 @@ function preparedActionErroredWorkflowDetails(overrides = {}) {
   };
 }
 
+const knownWorkUnitBoundaryErroredInstanceId = 'rusty-online-20261224004500000';
+
+function workUnitBoundaryErroredInstance(overrides = {}) {
+  return {
+    id: knownWorkUnitBoundaryErroredInstanceId,
+    created_on: '2026-12-24T00:45:48.547Z',
+    status: 'errored',
+    trigger_source: 'binding',
+    ...overrides
+  };
+}
+
+function workUnitBoundaryErroredWorkflowDetails(overrides = {}) {
+  return {
+    result: {
+      params: {
+        heartbeatId: knownWorkUnitBoundaryErroredInstanceId,
+        scheduledAt: '2026-12-24T00:45:00.000Z',
+        workProfile: 'b'
+      },
+      trigger: { source: 'binding' },
+      versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+      start: '2026-12-24T00:45:48.547Z',
+      end: '2026-12-24T00:46:29.309Z',
+      success: false,
+      status: 'errored',
+      step_count: 48,
+      error: {
+        name: 'TypeError',
+        message: 'completed conversation work-unit keys must be an array of at most 45 entries'
+      },
+      ...overrides
+    }
+  };
+}
+
 function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
     id: 'rusty-workflow-resource-id',
@@ -1248,15 +1284,15 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
   }), /started after candidate activation/);
 });
 
-test('runCloudflareFreeReserveCheck verifies both exact historical failures through read-only instance detail requests', async () => {
+test('runCloudflareFreeReserveCheck verifies all three exact historical failures through read-only instance detail requests', async () => {
   const calls = [];
-  const now = new Date('2026-12-23T14:20:00.000Z');
-  const cpuUntil = '2026-12-23T14:15:00.000Z';
-  const cpuStart = '2026-12-21T14:15:00.000Z';
-  const workflowCpuStart = '2026-12-23T08:15:00.000Z';
-  const workflowWithTwoErrors = activeRustyWorkflow({
+  const now = new Date('2026-12-24T01:10:00.000Z');
+  const cpuUntil = '2026-12-24T01:00:00.000Z';
+  const cpuStart = '2026-12-22T01:00:00.000Z';
+  const workflowCpuStart = '2026-12-23T19:00:00.000Z';
+  const workflowWithThreeErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 2,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 3,
       complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
@@ -1267,14 +1303,14 @@ test('runCloudflareFreeReserveCheck verifies both exact historical failures thro
       : String(url).endsWith('/settings')
         ? workerSettingsResponse()
         : String(url).includes('/instances?')
-          ? workflowInstancesResponse([
-            historicalErroredInstance(), preparedActionErroredInstance()
-          ])
+          ? workflowInstancesResponse([workUnitBoundaryErroredInstance()])
           : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
             ? historicalErroredWorkflowDetails()
             : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
               ? preparedActionErroredWorkflowDetails()
-              : workflowWithTwoErrors;
+              : String(url).endsWith('/instances/' + knownWorkUnitBoundaryErroredInstanceId)
+                ? workUnitBoundaryErroredWorkflowDetails()
+                : workflowWithThreeErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1286,19 +1322,25 @@ test('runCloudflareFreeReserveCheck verifies both exact historical failures thro
     fetchImpl,
     now
   });
-  for (const id of [knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId]) {
+  for (const id of [
+    knownHistoricalErroredInstanceId,
+    knownPreparedActionErroredInstanceId,
+    knownWorkUnitBoundaryErroredInstanceId
+  ]) {
     assert.ok(calls.some(call =>
       call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + id)
     ));
   }
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [
-    knownHistoricalErroredInstanceId, knownPreparedActionErroredInstanceId
+    knownHistoricalErroredInstanceId,
+    knownPreparedActionErroredInstanceId,
+    knownWorkUnitBoundaryErroredInstanceId
   ]);
 
   const mismatchedDetailsFetch = async (url, options) => {
-    if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
+    if (String(url).endsWith('/instances/' + knownWorkUnitBoundaryErroredInstanceId)) {
       calls.push({ url: String(url), method: options?.method });
-      return new Response(JSON.stringify(preparedActionErroredWorkflowDetails({
+      return new Response(JSON.stringify(workUnitBoundaryErroredWorkflowDetails({
         error: { name: 'TypeError', message: 'unapproved error detail' }
       })), {
         status: 200,
@@ -1314,6 +1356,7 @@ test('runCloudflareFreeReserveCheck verifies both exact historical failures thro
     now
   }), /does not match an exact approved pre-release incident/);
 });
+
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
   assert.throws(() => evaluate({
     workflowActivatedOn: null,

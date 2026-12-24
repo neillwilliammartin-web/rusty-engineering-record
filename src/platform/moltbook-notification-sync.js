@@ -5,8 +5,6 @@ import { createJob, transitionJob } from '../domain/jobs.js';
 import { buildInspirationContext } from '../content/inspiration-context.js';
 import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
 
-const NOTIFICATION_REPLY_DRAFT_COOLDOWN_MS = 20 * 60 * 1000;
-
 function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
 }
@@ -1348,7 +1346,6 @@ function deterministicId(prefix, value) {
 
 
 const MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY = 2;
-const NOTIFICATION_DRAFT_RETRY_DELAY_MS = 60 * 60 * 1000;
 const NOTIFICATION_DRAFT_RETRYABLE_REASON = 'notification-draft-rejected-retryable';
 const NOTIFICATION_DRAFT_DAILY_CAP_REASON = 'notification-draft-rejected-daily-cap';
 const NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON = 'notification-draft-content-rejected';
@@ -1546,12 +1543,6 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
       attemptsToday >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
     return { allowed: false, reason: 'daily-draft-attempt-limit-reached', attemptsToday };
   }
-  if (job.reason === NOTIFICATION_DRAFT_RETRYABLE_REASON) {
-    const nextAttempt = Date.parse(job.nextAttemptAt ?? '');
-    if (!Number.isFinite(nextAttempt) || nextAttempt > Date.parse(checkedAt)) {
-      return { allowed: false, reason: 'draft-retry-cooldown-active', attemptsToday };
-    }
-  }
   return { allowed: true, attemptsToday };
 }
 
@@ -1688,8 +1679,10 @@ async function saveRejectedDraftMarker({
   const resourceExhausted = failureKind === 'resource';
   const finalForDay = contentRejected || resourceExhausted ||
     attemptCount >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY;
-  const nextAttemptAt = finalForDay ? null :
-    new Date(Date.parse(checkedAt) + NOTIFICATION_DRAFT_RETRY_DELAY_MS).toISOString();
+  // A transient draft failure may retry on the next natural heartbeat.
+  // The per-notification daily attempt cap and per-wake draft budget remain
+  // the pacing controls; no extra wall-clock cooldown is applied.
+  const nextAttemptAt = finalForDay ? null : checkedAt;
   const marker = createJob({
     id: jobId,
     idempotencyKey: jobId,
@@ -1836,7 +1829,7 @@ async function draftNotificationReplyWorkUnit({
         }
         summary.alreadyHandled += 1;
         summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
-          ? 'A reply is waiting for its one-hour retry window.'
+          ? 'A reply is eligible for its next natural heartbeat retry.'
           : rejectedRetry.reason === 'draft-content-rejected-terminal'
             ? 'A rejected reply is held and will not be regenerated automatically.'
             : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
@@ -1894,7 +1887,7 @@ async function draftNotificationReplyWorkUnit({
           }
           summary.alreadyHandled += 1;
           summary.pendingWork.push(rejectedRetry.reason === 'draft-retry-cooldown-active'
-            ? `A reply to ${author} is waiting for its one-hour retry window.`
+            ? `A reply to ${author} is eligible for its next natural heartbeat retry.`
             : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
               ? `A reply to ${author} is held until the daily AI resource allowance refreshes at 00:00 UTC.`
               : rejectedRetry.reason === 'output-limited-until-next-utc-day'
@@ -1932,7 +1925,7 @@ async function draftNotificationReplyWorkUnit({
   }
   const draftCheckedAt = iso(clock.now()) ?? checkedAt;
   summary.draftAttempts += 1;
-  // Save the attempt and its one-hour back-off BEFORE calling AI. If
+  // Save the attempt marker BEFORE calling AI; a transient failure can retry on the next natural heartbeat. If
   // D1 cannot confirm this marker, no paid-for draft call is allowed.
   const draftRetryAttempt = rejectedDraftRetry?.policyUpgradeRecovery
     ? 0
@@ -2003,7 +1996,7 @@ async function draftNotificationReplyWorkUnit({
     summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
     summary.pendingWork.push(held.finalForDay
       ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
-      : `A reply to ${author} is held for one controlled retry after the one-hour cooldown.`);
+      : `A reply to ${author} is held for one controlled retry on the next natural heartbeat.`);
     return Object.freeze({ status: 'handled' });
   }
   const replyText = typeof draft === 'string' ? draft : draft?.text;
@@ -2055,7 +2048,7 @@ async function draftNotificationReplyWorkUnit({
         ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
         : held.finalForDay
           ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
-          : 'The reply is held for one controlled retry after the one-hour cooldown.');
+          : 'The reply is held for one controlled retry on the next natural heartbeat.');
     return Object.freeze({ status: 'handled' });
   }
   const job = createJob({
