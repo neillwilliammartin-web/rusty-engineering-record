@@ -1,6 +1,6 @@
-# Branch and PR status — 234 archive refs indexed (2026-12-24T03:11:30.814Z)
+# Branch and PR status — 241 archive refs indexed (2026-12-24T03:11:30.814Z)
 
-- Archive-prefix scan returned 234 refs; RECYCLE-BIN.md now indexes all 234. Two hundred and thirty-two match exact live-source or recorded PR-head/merge-commit SHAs; two older documentation snapshots remain orphaned but recoverable.
+- Archive-prefix scan returned 241 refs; RECYCLE-BIN.md now indexes all 241. Two hundred and thirty-nine match exact live-source or recorded PR-head/merge-commit SHAs; two older documentation snapshots remain orphaned but recoverable.
 - PR #1259 closed unmerged after stale-base divergence; its exact documentation head is archived. PR #1255 merged; #1256/#1257 closed unmerged and their exact heads remain archived.
 - All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four contain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
 - Held-post-intent pair remains preserved with two non-expired source-CI artifacts expiring 12 January 2027. Branch-protection read remains 403; tags/releases/rulesets empty; no delete-ref action exposed.
