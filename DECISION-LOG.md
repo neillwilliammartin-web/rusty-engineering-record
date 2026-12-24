@@ -1,3 +1,13 @@
+## 2026-12-24T01:56:22Z — final documentation archive ledger: thirty-five refs
+
+The canonical register records 35 exact-SHA archive refs. Latest paginated branch scan before this ledger branch: 1,291 refs; 21 duplicate-head groups among non-archive source refs, all 21 have exact-SHA archive refs; 34 duplicate-SHA groups counting archive aliases. The ledger branch itself adds one ref while open.
+
+The two latest documentation snapshots are `docs/recycle-bin-shared-head-review-20261224` at `1371008719e3fa3cfe4c41d78f6c8160c0e67ded` (PR #1166, closed unmerged) and `docs/recycle-bin-shared-head-review-v2-20261224` at `1fd735a99b54d11953a1c8b95da2428c8f570c0b` (PR #1167, merged). Both archive comparisons returned identical. All 21 non-archive duplicate-head groups have exact-SHA archive refs, but original refs remain; this is preservation, not permission to remove candidate or diagnostic work.
+
+No original ref was deleted or rewritten. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 ## 2026-12-24T01:54:15Z — recycle-bin ledger reconciled to thirty-three exact refs
 
 The canonical register now records 33 archive refs. Current full branch scan including the ledger branch: 1,288 refs; 21 duplicate-head groups among non-archive source refs, all 21 have exact-SHA archive refs; 31 duplicate-SHA groups counting archive aliases. The 11 candidate/diagnostic groups previously listed as retained now have recovery snapshots, but their original refs remain present and must not be treated as obsolete or removed without separate review.
