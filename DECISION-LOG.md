@@ -1,3 +1,11 @@
+## 2026-12-24T01:50:29Z — archive lifecycle checkpoint: twenty-two exact refs
+
+The recycle bin now contains 22 exact-SHA archive refs. The latest full branch scan covers 1,271 refs across 13 populated pages. There are 22 duplicate-head groups among non-archive refs: 11 have matching shared-head archive refs and 11 remain under review. Counting archive aliases as well, 31 commit-SHA groups have multiple refs. No original refs were deleted or rewritten. The two newly preserved refs are the superseded Gemma/inbox candidate group at SHA `634c88845a05482d4907653843f2208b780a8f7d` and the stale documentation follow-up head at `87ad90514032dd3c214e500014d81059d81272d8`. Both archive comparisons returned identical. Tag/workflow-reference and protection checks were unavailable through connected actions; originals remain untouched.
+
+No production runtime, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 ## Decision — 24 December 2026 — reversible branch recycle bin
 
 Owner direction: use a reversible recycle-bin/archive lifecycle for obsolete Rusty branches rather than immediate deletion, and make ChatGPT the operator of the process without routine manual GitHub steps.
@@ -7,7 +15,7 @@ Owner direction: use a reversible recycle-bin/archive lifecycle for obsolete Rus
 - Preserve production/release, D1 backup, automation and explicitly retained future-work branches unless separately reviewed.
 - Restore by creating a branch from the exact recorded SHA.
 - The current GitHub connector exposes exact-SHA branch creation and read-only verification but no delete-branch/delete-ref action. Therefore original refs remain; no unsupported deletion workaround is permitted.
-- Twenty exact-SHA archive refs are listed in `RECYCLE-BIN.md`; all twenty archive refs compared identical to their source SHAs. This is branch housekeeping only and does not change runtime source or production resources.
+- Twenty-two exact-SHA archive refs are listed in `RECYCLE-BIN.md`; all twenty-two archive refs compared identical to their source SHAs. This is branch housekeeping only and does not change runtime source or production resources.
 - Use existing connected tools only: no paid service, separate observer, new recurring job, public admin backdoor or secret-sharing route.
 
 Exact instruction timestamp is not exposed in the repository tools; GitHub commit timestamps provide the recorded persistence time.
