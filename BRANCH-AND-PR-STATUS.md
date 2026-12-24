@@ -1,3 +1,13 @@
+# Branch and PR status — ten merged documentation snapshots (2026-12-24T02:16:00Z)
+
+- Ten additional merged documentation branches were preserved as exact-SHA recovery snapshots: PRs #1087, #1089, #1090, #1092, #1105, #1107, #1108, #1109, #1113 and #1120. All ten source branches remain present and unprotected; all ten archive refs read back at the exact original SHA.
+- The associated PRs are merged. Current-main comparisons show 114–181 commits ahead and 0–14 behind; the compared changed paths are documentation/operator records only. Two branch heads are ancestors of current main; the other eight retain divergent historical documentation lines.
+- Default-branch code search found no exact references to the ten branch names. The connected GitHub actions do not expose tag enumeration, so tag-reference status is explicitly unavailable; this is archive-only preservation and no original ref was removed.
+- Canonical register now contains 59 archive refs: 57 match extant source/recorded PR-head SHAs; two older documentation snapshots have no current source branch but remain recoverable through exact archive refs.
+- No original branch ref deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — documentation snapshot review (2026-12-24T02:14:00Z)
 
 - Five additional merged documentation branches were preserved as exact-SHA recovery snapshots: PRs #1087, #1089, #1090, #1092 and #1105. All five source branches remain present and unprotected; all five archive refs read back at the exact original SHA.
