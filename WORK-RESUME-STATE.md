@@ -1,3 +1,14 @@
+## 2026-12-24T03:10:02.328Z — 233 archive refs indexed; held-intent expiry gate preserved
+
+- Archive register: 233 refs, all indexed; 231 exact live-source/recorded-PR-head/merge-commit matches and two orphaned documentation snapshots.
+- PR #1255 merged; #1256 and #1257 closed unmerged. Their exact documentation heads are archived separately.
+- Candidate inventory: 97 branches, 91 distinct heads; 84 unique-work branches preserved, thirteen production ancestors covered by seven exact-SHA snapshots.
+- Held-post-intent pair remains intact at shared head `b05a3148315036f19cab61f6e815eabfd2c250dc`; two non-expired source-CI artifacts (IDs 16681658426 and 16681429657) expire 12 January 2027. Do not delete either source ref before expiry and re-checks.
+- Branch protection remains unverified (403), tag/release/ruleset lists are empty, and no delete-ref action is exposed. No original refs deleted, moved or rewritten.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:07:00Z — 230 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 230 refs, all indexed; 228 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
