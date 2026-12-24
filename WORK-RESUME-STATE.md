@@ -1,3 +1,14 @@
+## 2026-12-24T03:04:51Z — 227 archive refs reconciled; held-post-intent artifacts retained
+
+- Archive register: 227 refs, all indexed; 225 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
+- Indexed the working head related to PR #1245 and the secondary exact archive alias for PR #1246; both source/archive comparisons are identical.
+- Held-post-intent pair shares exact head `b05a3148315036f19cab61f6e815eabfd2c250dc`, already merged via PR #242 and preserved by an exact archive. Two source-CI artifacts remain unexpired until 12 January 2027 (run IDs 49127870360 / 49127817041; artifact IDs 16681658426 / 16681429657).
+- All 97 candidate refs remain classified: 84 unique histories preserved; thirteen zero-unique production ancestors retained. No original source refs deleted, moved or rewritten.
+- Tags [], releases [], rulesets []; classic branch-protection read denied (403); no delete-ref action. Preserve the held-intent pair and artifacts through expiry.
+- No production/runtime/Worker/Cloudflare/D1/secrets/Cron/model/quota/live-Moltbook changes.
+
+---
+
 ## 2026-12-24T03:04:00Z — 225 archive refs reconciled; deletion unavailable
 
 - Live Git refs readback returned 225 archive refs; RECYCLE-BIN.md indexes all 225. PR #1246's exact closed-unmerged documentation head is newly indexed alongside #1240, #1245 and the PR #600 merge result.
