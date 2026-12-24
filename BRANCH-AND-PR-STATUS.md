@@ -1235,3 +1235,11 @@ These comparisons reinforce the rule: duplicate head and PR-search results are n
 - Archived `candidate/engineering-workflow-timestamps-20261213` at exact SHA `c327570692d91e5495619c7a905e641e281143e9`. PR #187 is merged; changed paths are documentation/operator records only and the commit explicitly records no runtime source, tests, D1 or Worker changes.
 - Archive `archive/recycle-bin/2026-12/candidate-engineering-workflow-timestamps-20261213` compares identical with the original branch (0 ahead / 0 behind). Original source branch remains intact.
 - Canonical inventory is now 104 refs: 102 verified source/PR-head matches and two orphaned documentation snapshots. No production or runtime changes.
+
+
+## 24 December 2026 — fourteen further candidates retained
+
+- Compared fourteen additional candidates with `rusty-production-release-20261211`. Candidate-only commit counts range from 1 to 616 and the branches contain distinct source, test, configuration or workflow history.
+- The three 18 December release-candidate branches were pairwise compared and diverge from one another. The GPT6-named candidate's inspected unique paths are tests only; no model switch is inferred or recommended.
+- PR/tag/workflow-reference and branch-protection reconciliation remains pending for this batch. All fourteen source refs remain intact; no archive/deletion action was taken.
+- Archive inventory remains 104 refs, all indexed; 102 independently verified and two orphaned documentation snapshots. No runtime or production changes.

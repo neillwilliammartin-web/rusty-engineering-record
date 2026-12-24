@@ -1591,3 +1591,11 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Main base used: `3c53e5bc22d5ff3f77b73398f36ed879a1444298`.
 - Archived the documentation-only candidate `candidate/engineering-workflow-timestamps-20261213` at exact SHA `c327570692d91e5495619c7a905e641e281143e9`; direct source/archive comparison is identical. PR #187 is merged, and the branch's changed paths are operator/process documentation only.
 - Canonical inventory is now 104 refs: 102 independently verified and two orphaned documentation snapshots. Original branch remains intact; no source deletion. No runtime, production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+
+
+## 2026-12-24 — fourteen candidate preservation checkpoint
+
+- Main base used: `324b68bbe84035bab4d3fe7f60339ebad824a4da`.
+- Fourteen further candidate branches were compared with `rusty-production-release-20261211`; each has 1–616 candidate-only commits and distinct source/test/config/workflow history. All remain preserved pending PR, tag, workflow-reference, protection and rollback-value review.
+- Pairwise comparisons confirm the three 18 December release candidates diverge; the GPT6-named candidate's inspected unique paths are tests only, and no model change is inferred.
+- Archive inventory remains 104 refs, all indexed; 102 independently verified and two orphaned documentation snapshots. No original refs deleted, moved or rewritten; no production, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
