@@ -1,3 +1,13 @@
+## 2026-12-24T03:12:00Z — 225 archive refs reconciled; removal remains blocked
+
+- Archive inventory: 225 refs, all indexed; 223 exact source/recorded-PR-head/merge SHA matches and two older documentation snapshots with no current source ref.
+- Indexed closed-unmerged PR #1245 head `a402526bc2c47f3039173c477b8df34b91be445d` and PR #1246 head `066e1a9b1b358f38be6fe240dc57052780af9ee0`. Both archive refs match the exact recorded PR heads.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only future retirement shortlist. Seven of those thirteen have non-expired workflow artifacts; preserve their evidence.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action. Do not delete, move or rewrite any source refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:01:00Z — 223 archive refs reconciled; deletion still unavailable
 
 - Live Git refs endpoint returned 223 archive refs; RECYCLE-BIN.md now indexes all 223. All 223 archive refs match their recorded exact SHA.
