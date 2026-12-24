@@ -2079,3 +2079,13 @@ Fresh live GitHub readback: **1732** recycle-bin archive refs; **1494** non-recy
 - PR #1295 remains the single consolidated documentation candidate, open and draft. Its latest head has no check runs or commit statuses; this is not a CI pass and it has not been merged.
 - Live inventory at this readback: 1,732 archive refs; 1,494 non-archive refs; 1,492 exact-SHA covered. The two refs without snapshots remain `main` and the active PR #1295 branch. All 1,732 live archive refs are represented in the register.
 - Archive-only scope remains in force: no original source ref deletion, movement or rewrite; no production/runtime or live Moltbook actions.
+
+
+# Branch and PR status — PR #1293 mapping reconciliation (2026-12-24)
+
+- PR #1293's explicit source-branch-to-archive attribution has been carried into PR #1295's canonical register: 172 individual mapping rows plus one shared-head row covering three source branches.
+- The 172 individual mappings were reconciled against live Git refs: 171 source heads still match their recorded archive SHA; one source branch has advanced. Its historical SHA remains pinned, and its newer PR #1293 head is separately archived.
+- The shared-head row's three source refs and its archive ref were independently read back at the same exact SHA.
+- Live inventory at this checkpoint: 3,226 branch refs total; 1,732 recycle-bin refs; 1,494 non-archive refs. Register lists 1,732 unique archive refs, all 1,732 present live.
+- PR #1295 remains draft/open; mergeability is reported true, but the latest head has zero check runs and zero commit statuses. This is not a CI pass. PR #1293 remains open; neither PR has been merged or closed.
+- Original branch refs remain in place. No branch deletion, movement, force update, production/runtime, Worker, D1, Cloudflare, secrets, Cron, model, quota or live Moltbook activity occurred.
