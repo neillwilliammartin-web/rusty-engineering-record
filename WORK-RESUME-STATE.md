@@ -1,3 +1,17 @@
+## 2026-12-24T03:45:02.708Z — 399 archive refs indexed; candidate and documentation histories preserved
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-399th-self-archive-20261224`; base main SHA: `c81c6a5ddb1beac9645cee7a70c5e041911c192f`.
+- Live archive inventory: 399 refs; RECYCLE-BIN.md now indexes all 399. 397 refs match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source branch.
+- Candidate inventory: 97 branches / 91 distinct head SHAs. All 97 canonical named archive refs match exact current candidate heads.
+- Historical docs-index inventory: 73 original branches, all 73 canonical archive refs match exact source heads. PR #1284 working branch final head is also archived and indexed separately.
+- Owner's scope is archive-only. Do not delete, move or rewrite original source refs. Restore by creating the original branch name at the recorded SHA.
+- No runtime/production, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+### Next action
+Review and merge this documentation-only reconciliation, then verify all 399 live archive refs are indexed on main.
+
+---
+
 ## 2026-12-24T03:42:25.296Z — 398 archive refs; 73 documentation-index branches archived
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/index-398-archive-refs-20261224`; base main SHA: `7ebcacf0e8546e6bb2c20ed053a97e76376461a1`.
