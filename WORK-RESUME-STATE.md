@@ -1,3 +1,13 @@
+## 2026-12-24T02:46:01Z — 127 archive refs; seven duplicate candidate aliases confirmed
+
+- Canonical archive inventory: 127 refs, all indexed; 125 exact source/recorded-PR-head matches and two orphaned documentation snapshots. PR #1224 merged the three additional candidate/PR-head archive records.
+- Exact live SHA scan covered all 97 candidate refs: 91 distinct heads and one seven-branch alias group. The shared head `aec42a6051f34acd5301b09cd53d8746d163d618` is already archived and is an ancestor of `rusty-production-release-20261211` (zero candidate-only commits); the commit is the merged PR #926 head.
+- The seven aliases are duplicate historical refs, not unique pending code. Keep them until tags, workflow references and branch protection are checked and a supported delete action exists. No source refs were deleted, moved or rewritten.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed. Tag enumeration and branch-protection inspection remain unavailable.
+- Next: continue reviewing the remaining candidate branches for exact production ancestry and unique changed paths; preserve #895 and #880.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
