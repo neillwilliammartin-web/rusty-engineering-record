@@ -1,3 +1,18 @@
+## 2026-12-24T23:50:27Z — four exact-SHA branch archives
+
+These branches are archived in the recycle bin. Original source refs are deliberately retained; no source branch was deleted or rewritten.
+
+| Original source branch | Archive ref | Exact SHA | PR disposition |
+|---|---|---|---|
+| `fix/heartbeat-ledger-reporting-20261224` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-ledger-reporting-20261224` | `c4a04e1efbeac6a8b06f814409edfc3a491c324e` | PR #1313 merged |
+| `fix/release-gate-known-2245-error-20261224` | `archive/recycle-bin/2026-12/branch-fix-release-gate-known-2245-error-20261224` | `03bb4e17258a39e408f4c436252e3ad06a7dbe1b` | PR #1314 merged |
+| `release/trigger-consolidated-heartbeat-fix-20261224` | `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224` | `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d` | PR #1318 merged; superseded by final marker |
+| `fix/reconcile-1345-settled-reservation-20261224` | `archive/recycle-bin/2026-12/branch-fix-reconcile-1345-settled-reservation-20261224` | `e788d05900ad58b9514e07a55624cd92c9ec42d5` | PR #1323 closed as duplicate |
+
+**Verification:** all four archive refs were fetched from GitHub after creation; each archive SHA exactly matched its original source SHA (4/4). No deletion or force-update occurred.
+
+---
+
 # Rusty repository recycle bin
 
 Canonical reversible archive register for `neillwilliammartin-web/rusty-engineering-record`. Archive refs preserve the exact Git commit; original branch refs remain until a supported, auditable delete-ref action is available.

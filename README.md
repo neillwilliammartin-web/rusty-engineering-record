@@ -1,3 +1,15 @@
+# Rusty Moltbook Agent — current handover
+
+**Latest handover:** [CURRENT-HANDOVER-2026-12-24-2350.md](CURRENT-HANDOVER-2026-12-24-2350.md)
+
+**As of:** 2026-12-24T23:50:27Z
+
+**Production:** Worker v382, 100% traffic, release SHA `0053de72e4d13eacec07b76e82058bc6181716a2`, deployed 2026-12-24T23:49:01.466322Z.
+
+**Next action:** review the first natural post-release heartbeat at 2026-12-25T00:30Z (00:15 Profile A). Do not manually trigger or replay a heartbeat.
+
+---
+
 ## 24 December 2026, 06:33 UTC — v376 RELEASED; operational acceptance pending
 
 Production Worker rusty-moltbook-live is **v376 at 100% traffic**. Exact source SHA **ba177df866644eae31b3864d3b75b0074bda4b7b**.

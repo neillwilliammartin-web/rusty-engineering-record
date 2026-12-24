@@ -1,3 +1,14 @@
+## 2026-12-24T23:50:27Z — consolidated heartbeat remediation released
+
+- Worker v382 is live at 100% traffic from `2026-12-24T23:49:01.466322Z`; deployment `30758cb6-db42-4ee5-9b40-5886ff0f7b25`; release SHA `0053de72e4d13eacec07b76e82058bc6181716a2`.
+- Controlled release run [51688808498](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51688808498) completed successfully at `23:49:07Z`. Exact-SHA Source CI, first-pass writing regression, offline CPU profile, D1 reserve, Cloudflare Free reserve, bundle, bindings, 100% traffic and unchanged Cron passed.
+- Settled usage reservations are now terminal/idempotent; Workflow business-step and inbox/job summaries now feed durable heartbeat reports. Seven historical errored Workflow instances are individually fingerprinted; two settled-reservation incidents (13:45 and 22:45) are fixed by this release.
+- Outstanding public verification, notification cursor/backlog, bounded research/checkpoint and Social Pulse availability holds remain explicit; no unsafe retry or bypass.
+- 23:45 Profile B completed before deployment and is not post-deploy proof. Next natural post-release slot: **2026-12-25T00:15Z Profile A**, review **00:30Z**.
+- Full evidence: [Consolidated heartbeat remediation & production release](https://app.notion.com/p/44081affb0fd81ad889fcc4e5a217963?pvs=204).
+
+---
+
 ## 24 December 2026, 06:33 UTC — v376 RELEASED; operational acceptance pending
 
 - Worker v376/version 237068a7-df17-4e30-b596-47c31f27fbac, deployment 75999757-2a4e-4d8e-972f-468bd72d017f, 100% traffic; deployed 06:33:23.443268Z.
