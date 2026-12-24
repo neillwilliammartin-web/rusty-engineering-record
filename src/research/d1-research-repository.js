@@ -441,8 +441,8 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
              ELSE COALESCE(julianday(created_at), 0) END ASC,
            id COLLATE BINARY ASC
          LIMIT ?`,
-        'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
-        freshnessCutoffIso, nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
+        freshnessCutoffIso, 'rusty-final-v5-edge-aligned-first-pass-2026-12-19',
+        nowIso, nowIso, nowIso, completedKeysJson, recentCommunityHistory.length > 0 ? 12 : 1
       );
       if (!candidateRows.length) return null;
       const lastSeen = new Map();
