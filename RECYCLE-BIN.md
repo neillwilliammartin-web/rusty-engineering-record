@@ -75,11 +75,24 @@ These ten groups remain in their original working branches as potentially useful
 
 
 
+### Additional exact-SHA snapshots: temporary candidate-sync branches (24 December 2026)
+
+These four temporary sync refs have exact-SHA archive snapshots, but are **not classified as obsolete**. Each has substantial distinct history and no exact PR association was returned. All four are unprotected, no current workflow file references their branch names, and no matching tag refs were found. Comparisons against current main (`7371c0fd34e2a00745be0eadeee7913617d7e012`) report diverged histories: 1,611–1,618 commits ahead and 1,234 behind. That is too much unique history to discard merely because the refs are old or named temporary. Keep the source refs available pending separate content/future-work review.
+
+| Original branch | Exact SHA | Archive ref | Head commit (UTC) | PR / assessment |
+|---|---|---|---|---|
+| `temp/rusty-candidate-sync-20261215` | `f5e61765e87215adb2ba06b70400bc7247355c9b` | `archive/recycle-bin/2026-12/temp-rusty-candidate-sync-20261215` | 2026-12-15 01:42:25 — recommendation wiring fixture date isolation and stored source evidence | No exact PR found; distinct history retained. |
+| `temp/rusty-candidate-sync2-20261215` | `924240ff424f477b698b899d0727fb8793b564bb` | `archive/recycle-bin/2026-12/temp-rusty-candidate-sync2-20261215` | 2026-12-15 01:47:35 — compact writing briefs against reserved input limit | No exact PR found; distinct history retained. |
+| `temp/rusty-candidate-sync3-20261215` | `248138e4bbfe9a4e41ed829d7c3c3beccd65a427` | `archive/recycle-bin/2026-12/temp-rusty-candidate-sync3-20261215` | 2026-12-15 01:50:22 — shorten one-shot notification repair and retain full research marker titles | No exact PR found; distinct history retained. |
+| `temp/rusty-candidate-sync4-20261215` | `f36df6f0906afc4e12604a804f55b36b3f04b42b` | `archive/recycle-bin/2026-12/temp-rusty-candidate-sync4-20261215` | 2026-12-15 01:52:35 — corrected default-branch benchmark proof gate | No exact PR found; distinct history retained. |
+
+All four archive refs were independently read back and matched the source SHA exactly. Original refs remain untouched. These are recovery snapshots only; no deployment or release suitability is implied.
+
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; thirty-five archive refs have been created.
-- **Verify archive refs:** available; thirty-four archive refs match their original branch or recorded PR-head SHA exactly; one orphaned documentation archive has no current source ref, but its archive ref and Git commit object agree.
+- **Create exact-SHA archive refs:** available; thirty-nine archive refs have been created.
+- **Verify archive refs:** available; thirty-eight archive refs match their original branch or recorded PR-head SHA exactly; one orphaned documentation archive has no current source ref, but its archive ref and Git commit object agree.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
