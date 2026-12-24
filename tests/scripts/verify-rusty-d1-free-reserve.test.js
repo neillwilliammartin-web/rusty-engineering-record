@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateD1FreeReserve } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+import {
+  evaluateD1FreeReserve,
+  KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
+  verifyHistoricalWorkflowInstance
+} from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const requiredDatabaseIds = ['rusty-live-db', 'rusty-support-db'];
 const since = '2026-12-19T00:00:00.000Z';
@@ -169,4 +173,44 @@ test('fails closed when Cloudflare omits a database file size', () => {
       result_info: { total_count: 1 }
     }
   }), /invalid database file size/);
+});
+
+
+test('recognises only the two exact 24 December settled-reservation Workflow failures', () => {
+  const expectedIds = [
+    'rusty-online-20261224134500000',
+    'rusty-online-20261224224500000'
+  ];
+  assert.deepEqual(
+    KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES
+      .filter(item => expectedIds.includes(item.id))
+      .map(item => item.id),
+    expectedIds
+  );
+  assert.equal(KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.length, 7);
+
+  for (const expected of KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.filter(item => expectedIds.includes(item.id))) {
+    const instance = {
+      params: { heartbeatId: expected.id, scheduledAt: expected.scheduledAt },
+      trigger: { source: 'binding' },
+      versionId: expected.versionId,
+      status: 'errored',
+      success: false,
+      error: { name: expected.errorName, message: expected.errorMessage },
+      step_count: expected.stepCount,
+      start: expected.startedAt,
+      end: expected.endedAt
+    };
+    assert.equal(
+      verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:35:00.000Z'),
+      expected.id
+    );
+    assert.throws(
+      () => verifyHistoricalWorkflowInstance({
+        ...instance,
+        error: { name: 'Error', message: 'different failure' }
+      }, expected, '2026-12-24T23:35:00.000Z'),
+      /does not match an exact approved historical incident/
+    );
+  }
 });
