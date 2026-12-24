@@ -1,3 +1,16 @@
+## 2026-12-24T03:44:51.944Z — PR #1284 merged; 399 archive refs reconciled
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; main merge commit: `c81c6a5ddb1beac9645cee7a70c5e041911c192f`.
+- Archive inventory: 399 live refs, all 399 indexed. 397 exact current-source/recorded-PR-head matches; two older documentation snapshots have no current source branch but remain recoverable.
+- Candidate group: 97 branches / 91 distinct heads; all exact-SHA aliases verified. Documentation-index group: 74 branches / 72 distinct heads; all exact-SHA aliases verified, including PR #1284's own merged head.
+- All original source branches remain. Archive-only direction: do not delete, move or rewrite original refs.
+- Other engineering branch families are untouched pending separate evidence-based classification. No production/runtime or live Moltbook changes.
+
+### Next action
+Review the remaining non-candidate branch families in small groups. Start with documentation-only branches other than `docs/index-*`; inspect their PR state, exact head SHA, workflow references and unique work before creating additional archive aliases. Keep active release, backup, automation, observer and operational branches out of bulk operations.
+
+---
+
 ## 2026-12-24T03:42:25.296Z — 398 archive refs; 73 documentation-index branches archived
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/index-398-archive-refs-20261224`; base main SHA: `7ebcacf0e8546e6bb2c20ed053a97e76376461a1`.
