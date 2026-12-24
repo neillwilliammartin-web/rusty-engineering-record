@@ -730,6 +730,16 @@ export function buildHeartbeatReport({
   const hasWorkflowMetric = key => workflowSummaryEvents.some(item =>
     Number.isSafeInteger(item.summary?.[key]) && item.summary[key] >= 0
   );
+  const hasWorkflowBoolean = key => workflowSummaryEvents.some(item =>
+    typeof item.summary?.[key] === 'boolean'
+  );
+  const hasWorkflowString = key => workflowSummaryEvents.some(item =>
+    typeof item.summary?.[key] === 'string'
+  );
+  const hasWorkflowObject = key => workflowSummaryEvents.some(item =>
+    item.summary?.[key] && typeof item.summary[key] === 'object' && !Array.isArray(item.summary[key])
+  );
+  const hasLegacyInboxEvent = normalizedEvents.some(event => event.type === 'notification-inbox-checked');
   const maxWorkflowMetric = key => Math.max(0, ...workflowSummaryEvents
     .map(item => item.summary?.[key])
     .filter(value => Number.isSafeInteger(value) && value >= 0));
@@ -883,13 +893,19 @@ export function buildHeartbeatReport({
     profileChecks: countEvents(normalizedEvents, (event) => ['profile-check-completed', 'profile-check-unavailable'].includes(event.type)),
     profileChecksVerified: countEvents(normalizedEvents, (event) => event.type === 'profile-check-completed'),
     profileChecksUnavailable: countEvents(normalizedEvents, (event) => event.type === 'profile-check-unavailable'),
-    notificationsSeen: countEvents(normalizedEvents, (event) => event.type === 'notification-seen') +
-      sumWorkflowMetric('notificationsSeen'),
-    notificationReadAttempts: sumWorkflowMetric('notificationReadAttempts'),
-    notificationItemsProcessed: sumWorkflowMetric('notificationItemsProcessed'),
-    notificationItemsPersisted: sumWorkflowMetric('notificationItemsPersisted'),
-    notificationUnclassifiedItems: sumWorkflowMetric('notificationUnclassifiedItems'),
-    notificationCategoryCounts: workflowCategoryCounts,
+    notificationsSeen: workflowSummaryEvents.length && !hasWorkflowMetric('notificationsSeen') &&
+      countEvents(normalizedEvents, event => event.type === 'notification-seen') === 0
+      ? null : countEvents(normalizedEvents, event => event.type === 'notification-seen') + sumWorkflowMetric('notificationsSeen'),
+    notificationReadAttempts: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReadAttempts')
+      ? null : sumWorkflowMetric('notificationReadAttempts'),
+    notificationItemsProcessed: workflowSummaryEvents.length && !hasWorkflowMetric('notificationItemsProcessed')
+      ? null : sumWorkflowMetric('notificationItemsProcessed'),
+    notificationItemsPersisted: workflowSummaryEvents.length && !hasWorkflowMetric('notificationItemsPersisted')
+      ? null : sumWorkflowMetric('notificationItemsPersisted'),
+    notificationUnclassifiedItems: workflowSummaryEvents.length && !hasWorkflowMetric('notificationUnclassifiedItems')
+      ? null : sumWorkflowMetric('notificationUnclassifiedItems'),
+    notificationCategoryCounts: workflowSummaryEvents.length && !hasWorkflowObject('notificationCategoryCounts')
+      ? null : workflowCategoryCounts,
     notificationsReplied: countEvents(normalizedEvents, (event) => event.type === 'notification-reply-confirmed'),
     notificationsAcknowledged: countEvents(normalizedEvents, (event) => event.type === 'notification-acknowledged'),
     notificationsRetired: countEvents(normalizedEvents, (event) => event.type === 'notification-retired'),
@@ -902,26 +918,35 @@ export function buildHeartbeatReport({
     notificationRetirementFailures: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationRetirementFailures'),
     unclassifiedNotificationsHeld: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'unclassifiedNotificationsHeld'),
     unreadNotificationsReported: maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'unreadCount'),
-    notificationPagesRead: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRead') +
-      sumWorkflowMetric('notificationPagesRead'),
-    notificationPageContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRemaining') +
-      workflowSummaryEvents.filter(item => item.summary.notificationPageHasMore === true).length,
-    notificationPostsAvailable: Math.max(
-      maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsAvailableInPage'),
-      maxWorkflowMetric('notificationPagePostCount')
-    ),
+    notificationPagesRead: workflowSummaryEvents.length && !hasWorkflowMetric('notificationPagesRead') && !hasLegacyInboxEvent
+      ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRead') +
+        sumWorkflowMetric('notificationPagesRead'),
+    notificationPageContinuations: workflowSummaryEvents.length && !hasWorkflowBoolean('notificationPageHasMore') && !hasLegacyInboxEvent
+      ? null : countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'notificationPagesRemaining') +
+        workflowSummaryEvents.filter(item => item.summary.notificationPageHasMore === true).length,
+    notificationPostsAvailable: workflowSummaryEvents.length && !hasWorkflowMetric('notificationPagePostCount') && !hasLegacyInboxEvent
+      ? null : Math.max(
+        maxEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsAvailableInPage'),
+        maxWorkflowMetric('notificationPagePostCount')
+      ),
     notificationPostsSelected: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsSelected'),
-    notificationPostsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsChecked') +
-      sumWorkflowMetric('notificationPostsChecked'),
-    notificationCommentWorkUnitsProcessed: sumWorkflowMetric('notificationCommentWorkUnitsProcessed'),
-    notificationPostContinuations: countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsRemainingInPage') +
-      workflowSummaryEvents.filter(item => item.summary.postQueueStatus === 'more-pending').length,
+    notificationPostsChecked: workflowSummaryEvents.length && !hasWorkflowMetric('notificationPostsChecked') && !hasLegacyInboxEvent
+      ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsChecked') +
+        sumWorkflowMetric('notificationPostsChecked'),
+    notificationCommentWorkUnitsProcessed: workflowSummaryEvents.length && !hasWorkflowMetric('notificationCommentWorkUnitsProcessed')
+      ? null : sumWorkflowMetric('notificationCommentWorkUnitsProcessed'),
+    notificationPostContinuations: workflowSummaryEvents.length && !hasWorkflowString('postQueueStatus') && !hasLegacyInboxEvent
+      ? null : countTrueEventDetail(normalizedEvents, 'notification-inbox-checked', 'postsRemainingInPage') +
+        workflowSummaryEvents.filter(item => item.summary.postQueueStatus === 'more-pending').length,
     notificationCommentsChecked: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'commentsChecked'),
     notificationCommentsMatched: sumNotificationDiagnosticDetail(normalizedEvents, 'matchedNotificationCommentCount'),
-    notificationDraftAttempts: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts') +
-      sumWorkflowMetric('notificationReplyDraftAttempts'),
-    notificationReplyDraftsAccepted: sumWorkflowMetric('notificationReplyDraftAccepted'),
-    notificationReplyJobsPersisted: sumWorkflowMetric('notificationReplyJobsPersisted'),
+    notificationDraftAttempts: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReplyDraftAttempts') && !hasLegacyInboxEvent
+      ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'draftAttempts') +
+        sumWorkflowMetric('notificationReplyDraftAttempts'),
+    notificationReplyDraftsAccepted: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReplyDraftAccepted')
+      ? null : sumWorkflowMetric('notificationReplyDraftAccepted'),
+    notificationReplyJobsPersisted: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReplyJobsPersisted')
+      ? null : sumWorkflowMetric('notificationReplyJobsPersisted'),
     notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected|reply draft failed/iu.test(event.description ?? '')),
     initialCommentsDraftFailures: sumResearchProfileDetail('initialCommentsDraftFailures'),
     initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted', { missingAsNull: true }),
@@ -929,9 +954,11 @@ export function buildHeartbeatReport({
     initialCommentsRepairedAccepted: sumResearchProfileDetail('initialCommentsRepairedAccepted', { missingAsNull: true }),
     initialCommentDraftFailureReasons: sumResearchProfileMap('initialCommentDraftFailureReasons'),
     initialCommentDraftQaFailures: sumResearchProfileMap('initialCommentDraftQaFailures'),
-    notificationReplyJobsCreated: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
-    notificationPendingWork: sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork') +
-      sumWorkflowMetric('replyWorkPendingCount'),
+    notificationReplyJobsCreated: workflowSummaryEvents.length && !hasLegacyInboxEvent
+      ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
+    notificationPendingWork: workflowSummaryEvents.length && !hasWorkflowMetric('replyWorkPendingCount') && !hasLegacyInboxEvent
+      ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'pendingWork') +
+        sumWorkflowMetric('replyWorkPendingCount'),
     notificationWarnings: Math.max(
       sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'warnings'),
       countEvents(normalizedEvents, isNotificationWarningEvent)
@@ -940,7 +967,8 @@ export function buildHeartbeatReport({
     researchItemsSaved: workflowSummaryEvents.length && !workflowResearchItemsAvailable && savedResearchItemsFromEvents === 0
       ? null
       : savedResearchItemsFromEvents + sumWorkflowMetric('researchItemsSaved'),
-    researchStepsExecuted: sumWorkflowMetric('researchStepsExecuted'),
+    researchStepsExecuted: workflowSummaryEvents.length && !hasWorkflowMetric('researchStepsExecuted')
+      ? null : sumWorkflowMetric('researchStepsExecuted'),
     researchProfilesAttempted: countEvents(normalizedEvents, (event) =>
       ['research-profile-completed', 'research-profile-failed', 'research-profile-execution', 'research-profile-execution-failed'].includes(event.type)) +
       workflowRuns,
@@ -1242,50 +1270,66 @@ export function buildHeartbeatReport({
     proof.notificationInbox.push({
       wakeSlot: scheduledSlot,
       unreadCount: null,
-      notificationPagesRead: workflowSummary.notificationPagesRead ?? 0,
-      notificationPagesRemaining: workflowSummary.notificationPageHasMore === true,
-      postsAvailableInPage: workflowSummary.notificationPagePostCount ?? 0,
+      notificationPagesRead: workflowSummary.notificationPagesRead ?? null,
+      notificationPagesRemaining: typeof workflowSummary.notificationPageHasMore === 'boolean'
+        ? workflowSummary.notificationPageHasMore : null,
+      postsAvailableInPage: workflowSummary.notificationPagePostCount ?? null,
       postsSelected: null,
-      postsChecked: workflowSummary.notificationPostsChecked ?? 0,
+      postsChecked: workflowSummary.notificationPostsChecked ?? null,
       postsRemainingInPage: null,
-      postQueueMorePending: workflowSummary.postQueueStatus === 'more-pending',
+      postQueueMorePending: workflowSummary.postQueueStatus === 'more-pending'
+        ? true : workflowSummary.postQueueStatus === 'complete' ? false : null,
       commentsChecked: null,
-      notificationCommentWorkUnitsProcessed: workflowSummary.notificationCommentWorkUnitsProcessed ?? 0,
+      notificationCommentWorkUnitsProcessed: workflowSummary.notificationCommentWorkUnitsProcessed ?? null,
       notificationInboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus)
         ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null,
-      pendingNotificationRecordsLoaded: workflowSummary.notificationItemsPersisted ?? 0,
-      pendingNotificationReplyJobs: workflowSummary.notificationReplyJobsPersisted ?? 0,
-      draftAttempts: workflowSummary.notificationReplyDraftAttempts ?? 0,
+      pendingNotificationRecordsLoaded: workflowSummary.notificationItemsPersisted ?? null,
+      pendingNotificationReplyJobs: workflowSummary.notificationReplyJobsPersisted ?? null,
+      draftAttempts: workflowSummary.notificationReplyDraftAttempts ?? null,
       replyJobsCreated: null,
-      replyJobsPersisted: workflowSummary.notificationReplyJobsPersisted ?? 0,
-      pendingReplyWork: workflowSummary.replyWorkPendingCount ?? 0,
-      warnings: workflowSummary.notificationUnclassifiedItems ?? 0,
-      notificationPageFullyProcessed: workflowSummary.notificationPageFullyProcessed === true,
+      replyJobsPersisted: workflowSummary.notificationReplyJobsPersisted ?? null,
+      pendingReplyWork: workflowSummary.replyWorkPendingCount ?? null,
+      warnings: workflowSummary.notificationUnclassifiedItems ?? null,
+      notificationPageFullyProcessed: typeof workflowSummary.notificationPageFullyProcessed === 'boolean'
+        ? workflowSummary.notificationPageFullyProcessed : null,
       notificationPageCursorStatus: workflowSummary.notificationPageCursorStatus ?? 'not-recorded',
-      notificationCategoryCounts: structuredClone(workflowSummary.notificationCategoryCounts ?? {})
+      notificationCategoryCounts: workflowSummary.notificationCategoryCounts
+        ? structuredClone(workflowSummary.notificationCategoryCounts) : null
     });
     proof.notificationInboxDiagnostics.push({
       at: scheduledSlot,
-      available: workflowSummary.notificationInboxReadStatus === 'available',
+      available: workflowSummary.notificationInboxReadStatus === 'available'
+        ? true : ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus) ? false : null,
       inboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus)
         ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null,
-      inboxReadDeferredForBudget: workflowSummary.notificationInboxReadStatus === 'deferred',
-      durableBacklogAvailable: workflowSummary.notificationPageHasMore === true,
-      notificationReplyProcessingHeld: workflowSummary.replyWorkPendingCount > 0,
-      pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed',
-      pageCursorAdvanced: workflowSummary.notificationPageCursorStatus === 'committed',
-      pageCursorHasMore: workflowSummary.notificationPageHasMore === true
+      inboxReadDeferredForBudget: workflowSummary.notificationInboxReadStatus === 'deferred'
+        ? true : ['available', 'failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus) ? false : null,
+      durableBacklogAvailable: workflowSummary.notificationPageHasMore === true ||
+        workflowSummary.postQueueStatus === 'more-pending' ? true
+        : workflowSummary.notificationPageHasMore === false || workflowSummary.postQueueStatus === 'complete' ? false : null,
+      notificationReplyProcessingHeld: Number.isSafeInteger(workflowSummary.replyWorkPendingCount)
+        ? workflowSummary.replyWorkPendingCount > 0 : null,
+      pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed'
+        ? true : ['held', 'skipped', 'deferred'].includes(workflowSummary.notificationPageCursorStatus) ? false : null,
+      pageCursorAdvanced: workflowSummary.notificationPageCursorStatus === 'committed'
+        ? true : ['held', 'skipped', 'deferred'].includes(workflowSummary.notificationPageCursorStatus) ? false : null,
+      pageCursorHasMore: typeof workflowSummary.notificationPageHasMore === 'boolean'
+        ? workflowSummary.notificationPageHasMore : null
     });
     proof.notificationContinuity.push({
       wakeSlot: scheduledSlot,
-      pendingWorkCount: workflowSummary.replyWorkPendingCount ?? 0,
+      pendingWorkCount: workflowSummary.replyWorkPendingCount ?? null,
       postsRemainingInPage: workflowSummary.notificationPageFullyProcessed === true
         ? false : workflowSummary.notificationPageFullyProcessed === false ? true : null,
-      pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed',
-      pageCursorAdvanced: workflowSummary.notificationPageCursorStatus === 'committed',
-      pageCursorHasMore: workflowSummary.notificationPageHasMore === true,
+      pageCursorPersisted: workflowSummary.notificationPageCursorStatus === 'committed'
+        ? true : ['held', 'skipped', 'deferred'].includes(workflowSummary.notificationPageCursorStatus) ? false : null,
+      pageCursorAdvanced: workflowSummary.notificationPageCursorStatus === 'committed'
+        ? true : ['held', 'skipped', 'deferred'].includes(workflowSummary.notificationPageCursorStatus) ? false : null,
+      pageCursorHasMore: typeof workflowSummary.notificationPageHasMore === 'boolean'
+        ? workflowSummary.notificationPageHasMore : null,
       durableBacklogAvailable: workflowSummary.notificationPageHasMore === true ||
-        workflowSummary.postQueueStatus === 'more-pending',
+        workflowSummary.postQueueStatus === 'more-pending' ? true
+        : workflowSummary.notificationPageHasMore === false || workflowSummary.postQueueStatus === 'complete' ? false : null,
       inboxReadFailed: ['failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus)
         ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null
     });
@@ -1466,7 +1510,7 @@ export function formatHeartbeatReport(report) {
       );
       const workflowActivity = wake.workflowRuns > 0
         ? `; ${wake.workflowSteps ?? 'not recorded'} Workflow step(s)` : '';
-      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 0} inbox check(s), ${wake.notificationsSeen ?? 0} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 0} comment work unit(s), ${wake.notificationPostContinuations ?? 0} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification.`);
+      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 'not recorded'} inbox check(s), ${wake.notificationsSeen ?? 'not recorded'} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 'not recorded'} comment work unit(s), ${wake.notificationPostContinuations ?? 'not recorded'} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification.`);
       for (const budget of wake.internalActionBudgets ?? []) {
         const shared = budget.sharedBudget;
         if (shared) {
@@ -1671,13 +1715,13 @@ export function formatHeartbeatReport(report) {
   lines.push(`- Latest public post: ${profileFeed.latestPublicPostAt ?? 'not confirmed'}${profileFeed.latestPublicPostId ? ` (ID ${profileFeed.latestPublicPostId})` : ''}`);
   lines.push(`- Latest public comment: ${profileFeed.latestPublicCommentAt ?? 'not confirmed'}${profileFeed.latestPublicCommentId ? ` (ID ${profileFeed.latestPublicCommentId})` : ''}`);
   lines.push(`- Workflow runs: ${report.counts?.workflowRuns ?? 0}; Workflow steps: ${report.counts?.workflowSteps ?? 'NOT AVAILABLE'}`);
-  lines.push(`- Notifications seen: ${report.counts?.notificationsSeen ?? 0}`);
-  lines.push(`- Notifications processed: ${report.counts?.notificationItemsProcessed ?? 0}; persisted: ${report.counts?.notificationItemsPersisted ?? 0}; unclassified: ${report.counts?.notificationUnclassifiedItems ?? 0}`);
+  lines.push(`- Notifications seen: ${report.counts?.notificationsSeen ?? 'NOT AVAILABLE'}`);
+  lines.push(`- Notifications processed: ${report.counts?.notificationItemsProcessed ?? 'NOT AVAILABLE'}; persisted: ${report.counts?.notificationItemsPersisted ?? 'NOT AVAILABLE'}; unclassified: ${report.counts?.notificationUnclassifiedItems ?? 'NOT AVAILABLE'}`);
   const notificationCategories = report.counts?.notificationCategoryCounts ?? {};
   if (Object.keys(notificationCategories).length) {
     lines.push('- Notification categories: ' + Object.entries(notificationCategories).map(([category, count]) => `${category} ${count}`).join(', '));
   }
-  lines.push(`- Notification reply drafts accepted: ${report.counts?.notificationReplyDraftsAccepted ?? 0}; reply jobs persisted: ${report.counts?.notificationReplyJobsPersisted ?? 0}`);
+  lines.push(`- Notification reply drafts accepted: ${report.counts?.notificationReplyDraftsAccepted ?? 'NOT AVAILABLE'}; reply jobs persisted: ${report.counts?.notificationReplyJobsPersisted ?? 'NOT AVAILABLE'}`);
   lines.push(`- Notification replies confirmed: ${report.counts?.notificationsReplied ?? 0}`);
   lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 0}`);
   lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 0}`);
@@ -1693,7 +1737,7 @@ export function formatHeartbeatReport(report) {
   lines.push(`- Notifications that could not be safely retired: ${report.counts?.notificationRetirementFailures ?? 0}`);
   lines.push(`- Research items saved: ${report.counts?.researchItemsSaved ?? 'NOT AVAILABLE'}`);
   if (report.workflowSummary) {
-    lines.push(`- Research Workflow: ${report.workflowSummary.researchStepStatus ?? 'not recorded'}; ${report.workflowSummary.researchStepsExecuted ?? 0} research step(s); checkpointed: ${report.workflowSummary.researchPhaseCheckpointed === true ? 'yes' : 'no'}; protected lane: ${report.workflowSummary.protectedResearchStatus ?? 'not applicable'} (${report.workflowSummary.protectedResearchSteps ?? 0} step(s)).`);
+    lines.push(`- Research Workflow: ${report.workflowSummary.researchStepStatus ?? 'not recorded'}; ${report.workflowSummary.researchStepsExecuted ?? 'NOT AVAILABLE'} research step(s); checkpointed: ${report.workflowSummary.researchPhaseCheckpointed === true ? 'yes' : report.workflowSummary.researchPhaseCheckpointed === false ? 'no' : 'not recorded'}; protected lane: ${report.workflowSummary.protectedResearchStatus ?? 'not recorded'} (${report.workflowSummary.protectedResearchSteps ?? 'NOT AVAILABLE'} step(s)).`);
   }
   const researchProfiles = Array.isArray(report.proof?.researchProfiles) ? report.proof.researchProfiles : [];
   if (researchProfiles.length) {
