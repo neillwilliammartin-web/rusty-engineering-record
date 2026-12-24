@@ -5,7 +5,7 @@ import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.j
 import { saveResearchRecordWithTransientRetry } from '../persistence/research-record-retry.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { canPublishPost, POST_DRAFT_RECOVERY_VERSION } from '../domain/post-slots.js';
-import { acquireHeartbeatLease, completeHeartbeat } from '../domain/heartbeat.js';
+import { acquireHeartbeatLease, completeHeartbeat, isHeartbeatLeaseContinuationValid } from '../domain/heartbeat.js';
 import { getBudgetDecision, reserveUsage, settleUsage, holdUnknownUsage } from '../domain/resource-ledger.js';
 import { getLondonDate } from '../domain/time.js';
 import { sortWorkByPriority } from './priority.js';
@@ -1813,18 +1813,7 @@ export async function runHeartbeat(input, ports) {
   };
   let lease;
   if (input.leaseContinuation !== undefined && input.leaseContinuation !== null) {
-    const activeRun = input.heartbeatState.activeRun;
-    const continuation = input.leaseContinuation;
-    const continuationValid = continuation && typeof continuation === 'object' &&
-      continuation.runId === input.runId &&
-      activeRun?.runId === input.runId &&
-      typeof activeRun.startedAt === 'string' &&
-      continuation.startedAt === activeRun.startedAt &&
-      typeof activeRun.leaseExpiresAt === 'string' &&
-      continuation.leaseExpiresAt === activeRun.leaseExpiresAt &&
-      Number.isFinite(Date.parse(activeRun.leaseExpiresAt)) &&
-      Date.parse(activeRun.leaseExpiresAt) > nowMs;
-    if (!continuationValid) {
+    if (!isHeartbeatLeaseContinuationValid(input.heartbeatState, input.runId, input.leaseContinuation, now)) {
       return {
         status: 'skipped',
         reason: 'heartbeat-lease-continuation-invalid',
@@ -1838,8 +1827,8 @@ export async function runHeartbeat(input, ports) {
     lease = {
       acquired: true,
       runId: input.runId,
-      startedAt: activeRun.startedAt,
-      leaseExpiresAt: activeRun.leaseExpiresAt
+      startedAt: input.heartbeatState.activeRun.startedAt,
+      leaseExpiresAt: input.heartbeatState.activeRun.leaseExpiresAt
     };
   } else {
     lease = typeof ports.storage.acquireHeartbeatLease === 'function'
