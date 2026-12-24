@@ -192,6 +192,30 @@ All four archive refs were independently read back and matched the source SHA ex
 | 2026-12-24 | `docs/reconcile-103-archive-refs-20261224` | `df992850b2528ad8108468a821f7930d0b9a38ab` | `archive/recycle-bin/2026-12/docs-reconcile-103-archive-refs-20261224` | No direct PR association found | Stale documentation checkpoint for the 103-ref archive index; latest commit changes only WORK-RESUME-STATE.md. Exact source/archive SHA match; source branch unprotected. | Original ref retained; no deletion |
 | 2026-12-24 | `docs/recycle-bin-103-final-audit-20261224` | `f9b306c668a95ae6928e72dcf429ae2b834ea355` | `archive/recycle-bin/2026-12/docs-recycle-bin-103-final-audit-20261224` | [#1214](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1214), closed unmerged | Stale-base 103-ref final audit; PR #1214 closed after main advanced. Exact source/archive SHA match verified; its previous classification of five PR-head-only archives was superseded by a fresh scan showing those source refs still exist. | Original ref retained; no deletion |
 
+## Final lifecycle eligibility review — 13 production-ancestor candidate refs (24 December 2026)
+
+All 13 candidate refs below have zero candidate-only commits against `rusty-production-release-20261211`; each current head is an ancestor of production and is covered by one of seven exact-SHA archive refs. They are potential retirement candidates by code reachability, not deletion-approved refs.
+
+| Candidate branch ref(s) | Exact shared/current head SHA | Candidate-only commits | Production-only commits | Exact archive ref | Lifecycle decision |
+|---|---|---:|---:|---|---|
+| `candidate/allowance-lock-reset-hardening-20261213`; `candidate/fix-d1-replay-validation-order-20261212`; `candidate/notification-editorial-repair-feedback-20261213`; `candidate/operations-runbook-status-20261212`; `candidate/operations-runbook-status-final-20261212`; `candidate/revalidate-legacy-post-drafts-20261212`; `candidate/rusty-v234-all-five-workstreams-20261216` | `aec42a6051f34acd5301b09cd53d8746d163d618` | 0 | 701 | `archive/recycle-bin/2026-12/shared-head-aec42a6051f34acd5301b09cd53d8746d163d618` | Seven duplicate aliases of one already-released head. Keep refs until protection and deletion controls are available. |
+| `candidate/rusty-0045-boundary-and-notification-retry-20261224` | `9f13bfd5979afd734134914b5a470d09711550c7` | 0 | 11 | `archive/recycle-bin/2026-12/candidate-rusty-0045-boundary-and-notification-retry-20261224` | Production ancestor; exact snapshot exists. Potential retirement only after controls pass. |
+| `candidate/rusty-commenting-recovery-consolidated-20261224` | `3b1b28a6e9b215fe0d7de992db37e7161c0c6172` | 0 | 16 | `archive/recycle-bin/2026-12/candidate-rusty-commenting-recovery-consolidated-20261224` | Production ancestor; exact snapshot exists. Potential retirement only after controls pass. |
+| `candidate/stale-reservation-scope-20261223` | `23dff9092e272c45b5359fb24f5b95f124dbc263` | 0 | 41 | `archive/recycle-bin/2026-12/candidate-stale-reservation-scope-20261223` | Production ancestor; exact snapshot exists. Potential retirement only after controls pass. |
+| `candidate/rusty-combined-20261221-r2` | `da4ccaf4a246d5ff866d7b837a5f8fd2167a9d7d` | 0 | 421 | `archive/recycle-bin/2026-12/candidate-rusty-combined-20261221-r2` | Production ancestor; exact snapshot exists. Potential retirement only after controls pass. |
+| `candidate/rusty-consolidated-20261223` | `503d3261e0181ba4125a1126e01b32bdcd66c95f` | 0 | 380 | `archive/recycle-bin/2026-12/candidate-rusty-consolidated-20261223` | Production ancestor; exact snapshot exists. Potential retirement only after controls pass. |
+| `candidate/rusty-followup-20261221` | `72d8ef0d6fa4e6f13fb4d61e58d6e72d55847755` | 0 | 384 | `archive/recycle-bin/2026-12/candidate-rusty-followup-20261221` | Production ancestor; exact snapshot exists. Potential retirement only after controls pass. |
+
+### Retirement checks performed
+
+- Git tag enumeration: zero tag refs returned.
+- Repository rulesets: empty list returned.
+- Workflow reference scan: all 12 current `.github/workflows/*.yml` files inspected; no literal candidate branch refs found. Explicit branch refs are limited to `main` and `rusty-production-release-20261211`.
+- Classic branch-protection read: GitHub returned HTTP 403 `Resource not accessible by integration`; protection status is therefore unknown, not assumed absent.
+- Delete-ref capability: no GitHub delete-branch/delete-ref action is exposed by the connected tools.
+
+**Decision:** none of the 13 original candidate refs is currently deletion-ready through this connection. The seven archive snapshots are exact and recoverable, but deletion must wait until branch protection can be authoritatively checked and a supported, auditable delete-ref action is available. The 84 unique-work candidate histories remain retained. No source ref was deleted, moved or rewritten.
+
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
