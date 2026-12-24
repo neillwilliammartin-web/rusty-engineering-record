@@ -3,7 +3,7 @@
 - All 97 current `candidate/` branches have been compared with `rusty-production-release-20261211`: 84 have candidate-only commits; 13 are already ancestors of production and are covered by seven exact-SHA archive snapshots.
 - Nineteen further unique-work branches now have detailed head-SHA, candidate-only-count and PR-history records. The documented unique candidate set rises from 51 to 70; fourteen of the 84 unique-work candidates still need individual written review. This is preservation and triage, not deployment approval.
 - Closed-unmerged PRs #958, #1055, #952, #890, #959, #963 and #971 remain historical work, not successful merges. PR #944 merged, but its source branch has one later commit beyond the exact archived PR head. Validation-only PRs #991/#992 are not treated as merges.
-- The archive register remains 131 refs, all indexed; 129 exact source/recorded-head matches and two orphaned documentation snapshots. No original source refs deleted, moved or rewritten.
+- The archive register now contains 137 refs, all indexed; 135 exact source/recorded-head matches and two orphaned documentation snapshots. The five writing candidates in the latest batch are already documented as unique histories; their exact archive snapshots are now indexed. No original source refs deleted, moved or rewritten.
 - No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
 
 ---
