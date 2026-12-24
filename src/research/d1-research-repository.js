@@ -375,7 +375,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
                      COALESCE(CAST(json_extract(payload_json, '$.draftQaAttemptCount') AS REAL), 0) > 0
                      OR json_extract(payload_json, '$.lastDraftReason') IN (
                        'no-worthy-contribution', 'comment-self-check-failed',
-                       'writing-quality-rejected', 'comment-incomplete-or-unpunctuated',
+                       'writing-quality-rejected', 'discussion-expired', 'comment-incomplete-or-unpunctuated',
                        'comment-too-long'
                      )
                    ),
