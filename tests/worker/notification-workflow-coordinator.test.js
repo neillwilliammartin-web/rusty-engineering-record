@@ -635,6 +635,10 @@ test('held inbox page keeps the consumed request budget while leaving the durabl
     }
   });
   assert.equal(outcome.status, 'failed');
+  assert.equal(outcome.pageReadStatus, 'failed');
+  assert.equal(outcome.pageItemCount, 0);
+  assert.equal(outcome.pageHasMore, null);
+  assert.equal(outcome.pageFullyProcessed, null);
   assert.equal(outcome.envelope.stepCount, 1);
   assert.equal(outcome.envelope.workUnit, null);
   assert.equal(outcome.envelope.cursor.notificationPageCursor, 'page-1');

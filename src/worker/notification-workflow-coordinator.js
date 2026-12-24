@@ -1671,8 +1671,8 @@ export async function runNotificationInboxPageWorkflow({
       notificationItemsPersisted: 0,
       notificationUnclassifiedItems: 0,
       notificationCategoryCounts: {},
-      pageHasMore: false,
-      pageFullyProcessed: false
+      pageHasMore: null,
+      pageFullyProcessed: null
     });
   }
   const readLimit = Math.min(pageLimit, remainingSteps - 2);
@@ -1778,8 +1778,8 @@ export async function runNotificationInboxPageWorkflow({
       notificationItemsPersisted: 0,
       notificationUnclassifiedItems: 0,
       notificationCategoryCounts: {},
-      pageHasMore: pageOutcome.hasMore === true,
-      pageFullyProcessed: false
+      pageHasMore: typeof pageOutcome.hasMore === 'boolean' ? pageOutcome.hasMore : null,
+      pageFullyProcessed: pageOutcome.status === 'available' ? false : null
     });
   };
   if (pageOutcome.status !== 'available') {

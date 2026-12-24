@@ -807,9 +807,13 @@ async function runResearchWorkflowWork({
     notificationItemsPersisted: notificationOutcome.notificationItemsPersisted ?? 0,
     notificationUnclassifiedItems: notificationOutcome.notificationUnclassifiedItems ?? 0,
     notificationCategoryCounts: notificationOutcome.notificationCategoryCounts ?? {},
-    notificationPageHasMore: notificationOutcome.pageHasMore === true || notificationOutcome.pageCommit?.hasMore === true,
-    notificationPageFullyProcessed: notificationOutcome.pageFullyProcessed === true ||
-      notificationOutcome.pageCommit?.pageFullyProcessed === true,
+    notificationPageHasMore: typeof notificationOutcome.pageHasMore === 'boolean'
+      ? notificationOutcome.pageHasMore
+      : typeof notificationOutcome.pageCommit?.hasMore === 'boolean' ? notificationOutcome.pageCommit.hasMore : null,
+    notificationPageFullyProcessed: typeof notificationOutcome.pageFullyProcessed === 'boolean'
+      ? notificationOutcome.pageFullyProcessed
+      : typeof notificationOutcome.pageCommit?.pageFullyProcessed === 'boolean'
+        ? notificationOutcome.pageCommit.pageFullyProcessed : null,
     notificationPagePostCount: notificationOutcome.pagePostCount ?? 0,
     notificationPostsChecked: postQueueOutcome.postsProcessed ?? 0,
     notificationCommentWorkUnitsProcessed: postQueueOutcome.commentWorkUnitsProcessed ?? 0,
