@@ -1,3 +1,13 @@
+# Branch and PR status — complete archive-ref index (2026-12-24T04:24:01.035Z)
+
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`.
+- Live archive refs: 1107; register now includes all 1107 unique archive names and exact target commit SHAs. 12 refs appearing during the previous reconciliation were added in this pass.
+- Source inventory at last read: 380 fix, 357 docs and 97 candidate branches. All 380 current fix heads have exact-SHA archive coverage.
+- Source names and PR associations are marked provisional where the archive naming scheme normalised slashes or no independent PR mapping was captured.
+- Archive-only scope: no original refs deleted, moved or rewritten; no production/runtime or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — complete archive-ref index (2026-12-24T04:23:28.162Z)
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `archive-register/index-all-1091-refs-20261224`; base main SHA: `c9a58f21897c29d5aaea4a85d02935b972994c46`.
