@@ -1,3 +1,15 @@
+# Branch lifecycle checkpoint — 2026-12-24T03:01:20.100Z (179 archive refs)
+
+- A fresh paginated Git refs scan found 1,500 branch refs, including 179 `archive/recycle-bin/` refs and 97 `candidate/` refs. The canonical register now indexes all 179 archive refs: 177 match exact current source or recorded PR-head SHAs; two older documentation snapshots have no current source branch but retain exact commit objects.
+- Reconciled 39 previously unindexed archive refs across 36 distinct candidate source heads. Three source heads have two archive aliases each (Moltbook transient-read retry; operations-runbook isolated proof; operations-runbook visibility). All 39 source/archive comparisons returned identical (0 ahead / 0 behind); no source branch was changed.
+- All 97 candidate branches are classified: 84 have candidate-only ancestry and individual records; 13 are production ancestors covered by seven shared-head snapshots. No candidate branch was deleted, moved or rewritten.
+- Tag enumeration returned zero tags. Branch metadata reports `protected:false` for all 1,500 listed refs; repository rulesets returned zero. The detailed branch-protection endpoint is HTTP 403 for this integration, so protection details cannot be fully inspected. The connected GitHub tools expose no delete-ref action.
+- Nine exact-current-head branches have merged PRs whose merge commits are ancestors of production and now have verified exact archive snapshots: `candidate/fix-deferred-post-retry-state-20261212` (#151), `candidate/verification-noisy-evidence-repair-20261213` (#200), `candidate/visible-pending-verification-20261212` (#129), `candidate/reset-isolated-d1-before-replay-20261212` (#153), `candidate/reset-isolated-d1-before-scheduled-proof-20261212` (#152), `candidate/recognise-explicit-grabs-away-force-cue-20261213` (#191), `candidate/rendered-public-profile-current-base-20261212` (#135), `candidate/heartbeat-comment-diagnostics-cpu-20261218` (#707), and `candidate/two-claw-scalar-total-ellipsis-20261223` (#1095). These are provisional removal candidates only; no original refs were deleted.
+- Preserve current branches with post-PR commits or non-production merge histories: heartbeat-reporting CPU diagnostics (one later writing-quality-spec commit beyond #950); separate-release-monitor-lock (three later D1/runtime-test commits beyond #1071); manual-release-validator (#138 merged into `main`, but its merge commit is not in the production release); and all closed-unmerged PR histories. No branch is declared safe to delete while delete-ref and full protection inspection are unavailable.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 140 archive refs indexed; candidate audit complete (2026-12-24T02:54:44.008Z)
 
 - Current archive-prefix scan returned 140 refs; RECYCLE-BIN.md now indexes all 140. One hundred and thirty-eight match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
