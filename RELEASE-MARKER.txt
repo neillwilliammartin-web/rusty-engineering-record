@@ -1,3 +1,26 @@
+## 2026-12-24 23:45:46 UTC — retry consolidated heartbeat remediation after exact Workflow history reconciliation
+
+Request a fresh guarded production release against the current release branch after PR #1317 was merged at 23:45:14 UTC.
+
+- **Consolidated runtime fix:** PR #1313, merge commit `cd7871e9044451b248b0ddd16303c099409e60db`; source fix commit `c4a04e1efbeac6a8b06f814409edfc3a491c324e`.
+  - Settled usage reservations are terminal and idempotent; later uncertain readback cannot downgrade measured usage or abort recovery.
+  - Workflow heartbeat reports reconcile authoritative Workflow activity, durable job and research outcomes, notification/page/cursor work and supported counts; unsupported item-level metrics remain NOT AVAILABLE.
+  - Workflow exceptions now best-effort persist a redacted failure report only while the exact heartbeat owns its lease, then rethrow the original error without clearing the lease or recovery alarm.
+  - Public-action recovery remains isolated and non-retryable when public visibility is uncertain.
+- **Exact historical failure reconciliation:** PR #1317, merge commit `83e068b7ac23436407e49d3f42c85ba331f57a58`.
+  - Independently read back and fingerprinted the 13:45 and 22:45 UTC Profile B failures: `rusty-online-20261224134500000` and `rusty-online-20261224224500000`.
+  - Both were from Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`, each failed in its single exact `public-readback` step with `Error: reservation is not pending`, and each recorded 20 steps.
+  - The verifier now checks the exact heartbeat, profile, schedule, binding trigger, version, status, failure message, start/end, step count, exact failed step and failed attempt. Any mismatch, additional error or post-activation failure remains a hard blocker.
+- **Previous guarded attempt:** run [51686973288](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51686973288) stopped at the Cloudflare Free reserve gate after D1 reserve passed. Cloudflare reported seven errored Workflow instances while the historical register covered five. The run stopped before production candidate upload/promotion; no Worker or traffic change occurred.
+- **Validation:** PR #1317 exact-head Rusty Source CI, first-pass writing regression and fast PR feedback all passed on `8a5c1c98605d299aae52264fcafdb9ec8571ed2d`. The new marker commit must trigger fresh exact-SHA source CI and first-pass writing regression on the current release head.
+- **Review window:** 2026-12-24 16:15–23:15 UTC. Do not replay missed or uncertain actions; keep public verification, bounded research deferrals and notification cursor holds fail-closed.
+
+This marker is a release trigger only. The controlled workflow must revalidate the exact owner-merged marker PR, current release SHA, exact-SHA Source CI, first-pass writing regression, offline CPU profile, immutable bundle, production/staging dry-runs, Cloudflare Free and D1 reserves, exact bindings, 100% traffic, unchanged :15/:45 UTC Cron and safe promotion window. After promotion, verify the exact Cloudflare Worker version and traffic independently and wait for natural heartbeats for operational acceptance.
+
+No D1 migration/write, synthetic/manual heartbeat, Workflow replay, lease mutation, challenge replay, public test action, secret exposure, paid service, quota change, Cron change or model change is authorised.
+
+---
+
 ## 2026-12-24 23:40:51 UTC — consolidated heartbeat remediation release trigger
 
 Request the guarded production release of the exact owner-merged remediation now present on the release branch at base commit `2feaf825f34704d874b7619aa6dd17143218259d`:
