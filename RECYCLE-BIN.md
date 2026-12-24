@@ -103,7 +103,8 @@ These groups remain as original branch refs for review. Exact-SHA archive copies
 - [#1163](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1163) — stale-base documentation ledger; closed unmerged; exact head archived.
 - [#1164](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1164) — retained-candidate register; merged.
 - [#1166](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1166) — stale shared-head ledger branch; closed unmerged, no changes merged.
-- [#1167](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1167) — current clean-base ledger reconciliation.
+- [#1167](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1167) — Gemma/inbox and ten additional shared-head archive refs; merged.
+- [#1168](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1168) — current 33-ref ledger reconciliation, including the two stale documentation snapshots.
 
 ## Required audit record for every future entry
 
