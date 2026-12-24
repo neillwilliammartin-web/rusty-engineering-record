@@ -1,3 +1,13 @@
+## 2026-12-24T03:05:00Z — 222 archive refs reconciled; removal remains blocked
+
+- Archive inventory: 222 refs, all indexed; 220 exact source/recorded-PR-head SHA matches and two older documentation snapshots with no current source ref.
+- Added the exact archive row for PR #1240 head `5957a2a638006af6407dcd1544b21693519085cd` at `archive/recycle-bin/2026-12/pr-1240-head-docs-lifecycle-review-13-ancestor-candidates-20261224`. Exact source/archive SHA match confirmed.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only future retirement shortlist. Seven of those thirteen have non-expired workflow artifacts; preserve their evidence.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action. Do not delete, move or rewrite any source refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T02:59:00Z — zero-unique lifecycle gate completed; no deletion capability
 
 - Thirteen zero-unique candidate branches remain the only commit-graph retirement shortlist; 84 unique-work candidates remain preserved.
