@@ -113,9 +113,11 @@ export function selectNextResearchWorkUnit({
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
       !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys) ||
       !Array.isArray(recentCommunityHistory) || !Number.isInteger(freshThreadReadsRemaining) ||
-      freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3 ||
-      !Number.isFinite(maxCandidateAgeHours) || maxCandidateAgeHours <= 0 || maxCandidateAgeHours > 720) {
+      freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
+  }
+  if (!Number.isFinite(maxCandidateAgeHours) || maxCandidateAgeHours <= 0 || maxCandidateAgeHours > 720) {
+    throw new TypeError('maxCandidateAgeHours must be between 0 and 720');
   }
   const completed = new Set(completedWorkUnitKeys.filter(key => typeof key === 'string'));
   const eligibleConversations = workProfile === 'a' ? [] : conversations
