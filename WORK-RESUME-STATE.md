@@ -1732,3 +1732,15 @@ PR #206, “Preserve notification inbox retry diagnostics”, merged as 29545a1f
 - Gemma/inbox/research-quality group: two refs share `634c88845a05482d4907653843f2208b780a8f7d`, exact archive exists; 60 commits ahead of production and 26 changed files. PRs #450/#459 closed unmerged. Retain; do not change Gemma 4 26B default or deploy from this historical candidate.
 - No new archive refs required; no source refs deleted or rewritten; no production/runtime or live Moltbook changes.
 - Next: continue through remaining duplicate-head groups and review closed-unmerged first-pass, verification and release-gate histories.
+
+
+## 2026-12-24 — final six duplicate-head groups reviewed
+
+- Discussion-repair: two refs share `83c54044105691cf739465443ff2223aa36dc980`, exact archive exists; 7 commits ahead of production. PRs #771/#773 closed unmerged. Retain.
+- Held-post intent-gate: two refs share `b05a3148315036f19cab61f6e815eabfd2c250dc`, exact archive exists and head is an ancestor of production. PR #242 merged the exact head; #239 closed unmerged. Mark as source-level cleanup shortlist only; tags/workflows/artifacts/protection still need checking and delete-ref action must be supported. No deletion performed.
+- Moltbook read-recovery: two refs share `0f926456e90fcefd70359fee13bc8348d3a2c43c`, exact archive exists; 8 candidate-only commits. PRs #292/#294 closed unmerged. Retain.
+- QA-feedback/RSS: two refs share `fed0537e44bb9d90d291dd8506f7b973d600210b`, exact archive exists; 13 candidate-only commits. PR #938 merged, #937 closed unmerged, but current branch diverges from merged commit. Retain.
+- Public readback telemetry: two refs share `fa02cd067482c041890d50cde9d8b49352fcc551`, exact archive exists; 3 candidate-only commits. PR #669 merged, #667 closed unmerged, but current branch diverges from merged commit. Retain.
+- Verification speed-unit: two refs share `fd534c245428f3dc2a2116d5092067198e1aa871`, exact archive exists; 4 candidate-only commits. PRs #117/#118 closed unmerged. Retain.
+- No new archive refs required; no source refs deleted or rewritten; no production/runtime or live Moltbook changes.
+- Next: reconcile the current head-vs-merged-PR deltas for first-pass writing, post-variety, QA/RSS and readback telemetry; finish tag/workflow/artifact checks for the held-post-intent cleanup shortlist.
