@@ -1,4 +1,14 @@
-## 2026-12-24T03:11:30.814Z — 234 archive refs indexed; PR1259 exact head preserved
+## 2026-12-24T03:40:00Z — 242 archive refs indexed; all candidate heads recoverable
+
+- Live archive inventory: 242 refs, all indexed; 240 exact live-source, recorded-PR-head or historical-merge matches and two older orphaned documentation snapshots.
+- Indexed exact heads for PR #1260, #1261, #1262, #1263 and #1264. The six PR #1261–#1263 refs include three secondary aliases; each alias pair shares one SHA and adds no unique commit history.
+- All 97 candidate branches remain classified: 84 unique-work branches retained; thirteen zero-unique production ancestors preserved with exact archives. All 91 distinct candidate-head SHAs have archive coverage.
+- Held-post-intent pair remains preserved with two non-expired source-CI artifacts through 12 January 2027. Branch-protection read remains 403; tags, releases and rulesets are empty; no delete-ref action is exposed.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Next: retain all source refs until authoritative branch-protection access and a supported auditable delete-ref action exist. Recheck held-post-intent artifacts after expiry.
+
+---
+
 
 - Archive register: 234 refs, all indexed; 232 exact source/recorded-PR-head/merge-commit matches and two orphaned documentation snapshots.
 - PR #1259 closed unmerged; exact head archived. PR #1255 merged; #1256/#1257 closed unmerged with exact heads preserved.
