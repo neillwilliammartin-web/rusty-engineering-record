@@ -113,12 +113,13 @@ These four temporary sync refs have exact-SHA archive snapshots, but are **not c
 | 2026-12-24 | `docs/v356-v357-21-15-checkpoint-20261223` | `8b3a427255944fe243fd9a97b4c42be451f30d7c` | `archive/recycle-bin/2026-12/docs-v356-v357-21-15-checkpoint-20261223` | [#1113](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1113), merged | Superseded v356 heartbeat/v357 safe-gap documentation checkpoint; exact merged PR head preserved. Source/archive SHA match. | Original ref retained; no deletion |
 
 All four archive refs were independently read back and matched the source SHA exactly. Original refs remain untouched. These are recovery snapshots only; no deployment or release suitability is implied.
+| 2026-12-24 | `docs/recycle-bin-54-ref-index-20261224` | `7e7221eee02287e32b5b333f0c92d48f9ef4a77f` | `archive/recycle-bin/2026-12/docs-recycle-bin-54-ref-index-stale-base-20261224` | [#1184](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1184), closed unmerged | Stale-base ten-snapshot documentation reconciliation; PR closed unmerged after main advanced. Exact branch/archive SHA match verified; source branch remains present and unprotected as a recovery copy. | Original ref retained; no deletion |
 
 ## Current control capability
 
 - **Discover and inspect branches / PRs:** available through connected GitHub read actions.
-- **Create exact-SHA archive refs:** available; sixty-six archive refs have been created.
-- **Verify archive refs:** available; sixty-four archive refs match their original branch or recorded PR-head SHA exactly; two orphaned documentation archives have no current source ref, but each archive ref resolves to its recorded exact commit SHA.
+- **Create exact-SHA archive refs:** available; sixty-seven archive refs have been created.
+- **Verify archive refs:** available; sixty-five archive refs match their original branch or recorded PR-head SHA exactly; two orphaned documentation archives have no current source ref, but each archive ref resolves to its recorded exact commit SHA.
 - **Restore refs:** available by creating a branch at the recorded SHA.
 - **Delete original refs:** not exposed by the currently connected GitHub actions. No production or candidate source branch has been deleted or rewritten. Documentation-only working refs were advanced during PR preparation; their earlier exact heads are preserved in archive refs.
 - **Autonomous operation:** ChatGPT can discover, assess, archive, index, verify and restore through the connected GitHub actions without routine user intervention. Original-ref deletion remains a documented capability gap until a supported action is available.
