@@ -1,3 +1,13 @@
+## 2026-12-24T02:43:00Z — 124 archive refs reconciled
+
+- Fresh full scan: 1,447 branch refs across 16 pages; 124 archive refs, 97 candidate branches and zero open PRs. All 124 archive refs are now indexed in RECYCLE-BIN.md.
+- Added five missing archive entries after independently confirming each live source branch SHA equals its archive SHA. No exact PR associations were found. The register now records 124 total archives: 122 live source/PR-head matches and two orphaned documentation snapshots with exact recovery refs.
+- The five newly indexed candidates have divergent histories from the current production release; preserve them for individual review. Archiving is a recovery safeguard, not a deletion decision.
+- No original refs deleted, moved or rewritten. Do not touch protected production/release/automation/D1-backup branches. No runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes. Tag enumeration and branch-protection inspection remain unavailable.
+- Next: continue candidate-by-candidate review, starting with duplicate/ancestor heads and exact PR history. Preserve #895 and #880. No deletion until supported delete-ref capability and all reference/protection/recovery checks are available.
+
+---
+
 ## 2026-12-24T02:50:00Z — 118 archive refs indexed
 
 - Fourteen previously unindexed archive refs are now recorded: twelve merged production PR heads (#1131, #1135, #1134, #1138, #1143, #1112, #1144, #1140, #1142, #1136, #1110 and #1137) and two docs checkpoint heads. All source/archive SHAs match.
