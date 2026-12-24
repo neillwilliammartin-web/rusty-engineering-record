@@ -2520,3 +2520,13 @@ Recheck PR mergeability and checks. Merge only if clean; then continue auditing 
 - The updated commit keeps the previous PR head and current main as parents; its tree is based on current main and adds only the missing exact-SHA archive rows plus current status/resume notes.
 - Original refs remain untouched. No deletion, movement, rewriting, or production/runtime/live Moltbook changes.
 Check PR mergeability and CI. Merge only if GitHub reports it clean; then perform a final live ref readback. Keep archive-only scope.
+
+
+## 2026-12-24 — PR #1293 historical evidence reconciled
+
+- PR #1293 is closed unmerged; its exact head `57e5bca9167450ade12ab22e5abd7a085c5a0313` is preserved in the recycle bin at `archive/recycle-bin/2026-12/branch-docs-finalize-archive-701-reconciliation-20261224-head-57e5bca9`. The source branch remains intact.
+- Carried 14 distinct previously missing source-to-archive mappings from #1293 into `RECYCLE-BIN.md`; each corresponding live archive ref was independently checked against its listed SHA. Also retained the superseded status and resume checkpoint excerpts.
+- Current inventory: 1,732 live archive refs and 1,732 represented ref names; 1,731 standard table rows independently SHA-matched, plus the separately itemized #1293 PR-head archive entry exact-matched. No SHA mismatches.
+- PR #1295 remains the sole active reconciliation PR: open, draft, unmerged, head `d04fa4b52a8623a644c7f6f286907c647cfb9ebe`; three documentation files, +1,779 / -0. Zero check runs and zero commit statuses; CI has not passed.
+- Next: continue review of PR #1295 documentation and repository-required checks. Do not merge without review/check evidence. Keep original refs and archive refs intact; branch deletion remains out of scope.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
