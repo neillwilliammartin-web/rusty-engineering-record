@@ -1,3 +1,14 @@
+## 2026-12-24T03:01:00Z — 223 archive refs reconciled; deletion still unavailable
+
+- Live Git refs endpoint returned 223 archive refs; RECYCLE-BIN.md now indexes all 223. All 223 archive refs match their recorded exact SHA.
+- Added PR #1240's exact closed-unmerged documentation head and PR #600's exact historical merge commit (not an ancestor of current production). Both are preserved as separate recoverable objects.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique production ancestors remain intact with exact archives.
+- Tags [], releases [], rulesets []; classic branch-protection read denied (403). Full 4,339-artifact listing checked; seven zero-unique candidate branch names have non-expired artifacts.
+- No delete-ref action is exposed; do not emulate deletion with ref updates. No source refs deleted, moved or rewritten.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook changes.
+
+---
+
 ## 2026-12-24T02:59:00Z — zero-unique lifecycle gate completed; no deletion capability
 
 - Thirteen zero-unique candidate branches remain the only commit-graph retirement shortlist; 84 unique-work candidates remain preserved.
