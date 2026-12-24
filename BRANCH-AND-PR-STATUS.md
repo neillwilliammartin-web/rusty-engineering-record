@@ -1,3 +1,13 @@
+# Branch and PR status — 131 archive refs; all 97 current candidate refs documented (2026-12-24T02:49:09.357Z)
+
+- Canonical archive inventory: 131 exact-SHA refs are present and all 131 are indexed. One hundred and twenty-nine refs are verified against extant source or exact recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
+- The 19 previously unrecorded current candidate refs are now documented with exact head SHA and exact-SHA comparisons against rusty-production-release-20261211. All 19 have non-zero candidate-only commit ancestry (1–1,306); this does not prove their code is unreleased where squash-merged PRs exist.
+- Current candidate inventory: 97 refs. All 97 current candidate branches now have named audit entries; one historical candidate alias remains in the register although its source ref is no longer present. The 19 candidates have one merged PR (#944), eleven closed-unmerged PR associations (#958, #1055, #952, #145, #180, #890, #694, #971, #154, #612 and #609), and seven with no exact PR association confirmed.
+- PR #944's earlier merged head is archived exactly; its current source branch has advanced to a newer head and remains preserved. Other merged candidate heads (#150, #202, #146 and #189) are separately archived; #189 merged to main only, not production.
+- No original candidate/source ref was deleted, moved or rewritten. The connected GitHub actions expose no delete-ref operation; tag enumeration and some branch-protection checks remain unavailable. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 131 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Current reconciled inventory: 131 archive refs are present and all 131 are indexed in RECYCLE-BIN.md; 129 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
