@@ -115,20 +115,20 @@ const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     stepCount: 35
   }),
   Object.freeze({
-    id: 'rusty-online-20261224004500000',
-    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
-    scheduledAt: '2026-12-24T00:45:00.000Z',
-    errorName: 'TypeError',
-    errorMessage: 'completed conversation work-unit keys must be an array of at most 45 entries',
-    stepCount: 48
-  }),
-  Object.freeze({
     id: 'rusty-online-20261223131500000',
     versionId: 'f4995221-5d16-4885-899d-3ade5a728e14',
     scheduledAt: '2026-12-23T13:15:00.000Z',
     errorName: 'TypeError',
     errorMessage: 'prepared public action did not preserve its exact job, intent and reservation',
     stepCount: 21
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261224004500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-24T00:45:00.000Z',
+    errorName: 'TypeError',
+    errorMessage: 'completed conversation work-unit keys must be an array of at most 45 entries',
+    stepCount: 48
   })
 ]);
 export const FREE_PLAN_LIMITS = Object.freeze({
