@@ -1,3 +1,13 @@
+## 2026-12-24T02:56:00Z — 140 archive refs reconciled; candidate review at 77/84
+
+- Archive register: 140 refs, all indexed; 138 exact source/recorded-head matches and two older orphaned documentation snapshots.
+- Indexed exact closed-unmerged PR #1233 documentation head `f30f4853613fb23f957841de59a92e1a248b574d` and exact current head of `candidate/rusty-final-20261221` (`c01e3943f11c7bf6d24ccc8351837f1daa7dd26f`). Both archive/source comparisons are identical. The current candidate is four commits beyond the separately archived PR #962 head.
+- Candidate audit: 97 candidate refs, 84 with candidate-only commits and 13 production ancestors. Seventy-seven of 84 unique-work histories now have detailed records; seven remain for individual written review.
+- No source branch deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+- Next: review the held-post recovery/D1/CPU group and Cockney voice/diagnostic groups (#934/#939, #718/#721, #724/#726); retain all source aliases until reference/protection checks and a supported deletion action are available.
+
+---
+
 ## 2026-12-24T02:52:18.145Z — 138 archive refs indexed; candidate review at 76/84
 
 - Archive register: 138 refs, all indexed; 136 exact source/recorded-head matches and two orphaned documentation snapshots.
