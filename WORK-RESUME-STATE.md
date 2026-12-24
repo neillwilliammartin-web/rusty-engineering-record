@@ -1,3 +1,16 @@
+## 2026-12-24T04:03:01.048Z — current-main archive index reconciliation: 702 refs
+
+- Repository: neillwilliammartin-web/rusty-engineering-record; working branch: docs/reconcile-final-696-archive-refs-20261224; base main SHA: f895e264c9b91686b8e1523c770f1bae552425d8.
+- Live archive inventory: 702; 12 additional exact-commit archive refs are indexed in this checkpoint.
+- Candidate inventory remains 97/97 exact-SHA archived; originals retained.
+- Documentation source and historical head snapshots are indexed by exact stored SHA. Where source branches advanced, entries remain clearly historical.
+- Archive-only scope: no original ref deletion, movement or rewriting. PR #1289 was closed as superseded; this is a fresh-main documentation reconciliation.
+
+### Next action
+Verify the live archive prefix against the register and merge the replacement documentation-only PR only if the readback is complete.
+
+---
+
 ## 2026-12-24T04:00:39.491Z — historical head snapshots indexed (690 refs)
 
 - Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/reconcile-archive-live-635-20261224`.
