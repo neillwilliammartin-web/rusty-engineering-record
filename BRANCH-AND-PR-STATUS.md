@@ -1,3 +1,16 @@
+# Branch and PR status — 24 December 2026, recycle-bin housekeeping
+
+- Production release branch `rusty-production-release-20261211` remains at `2fe2bb66833b4812371e5ecae872d2591740660e`; Worker v374 remains the independently recorded 100% live version. No production source change.
+- Canonical documentation branch `main` was `9b3ef1cc12bb5bb08aedb8dcd6b44dfdcfc00804` when this docs-only branch was created.
+- PR #1149, `docs: add reversible branch recycle bin`, is the only open PR in this housekeeping work; head `2541890aed9b0fa0d0be55ce32992748acd5ed82`, base `main` at `9b3ef1cc12bb5bb08aedb8dcd6b44dfdcfc00804`. GitHub reports it mergeable/clean.
+- Three exact-SHA archive refs are verified identical; see `RECYCLE-BIN.md` for the source SHA, archive ref and evidence for each.
+- Original refs remain present. The connected GitHub actions do not expose a supported branch/ref deletion operation, so no original ref has been removed or rewritten.
+- Do not archive or remove production/release, D1 backup, automation or explicitly preserved future-work refs. Continue with one-by-one exact-head, PR, tag, workflow-reference, reachability and rollback-value review.
+- This is documentation and branch housekeeping only: no runtime code, Cloudflare, D1, secret, Cron, model, quota or public Moltbook action changed.
+Prepared at GitHub PR head `2541890aed9b0fa0d0be55ce32992748acd5ed82`; exact commit time is available in GitHub metadata.
+
+---
+
 # Branch and PR status — 24 December 2026, 01:23 UTC
 - Production branch rusty-production-release-20261211 head: 2fe2bb66833b4812371e5ecae872d2591740660e.
 - Worker v374 at 100%; version 327a2a53-8b14-49d7-bf39-4f1607011b41; deployment 311b6d44-c146-45ca-809c-7576ceba0fd1.
