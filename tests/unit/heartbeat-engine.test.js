@@ -517,6 +517,41 @@ test('shared public action selector preserves notification fairness and cross-la
   }).id, 'ordinary-comment');
 });
 
+test('fresh comments and replies outrank recovered scheduled posts without starving an otherwise eligible post', () => {
+  const now = Date.parse('2026-12-24T08:15:00.000Z');
+  const recoveredPost = createJob({
+    ...job('recovered-scheduled-post', 'post', 2, '2026-12-23T12:00:00.000Z'),
+    payload: {
+      postSlotKey: '2026-12-23:participation',
+      postSlotRecoveryAttemptCount: 1,
+      postDraftAttemptCount: 1
+    }
+  });
+  const ordinary = job('fresh-ordinary-comment', 'ordinary-comment', 2, '2026-12-24T08:15:00.000Z');
+  const thread = job('fresh-thread-comment', 'thread-participation', 2, '2026-12-24T08:15:00.000Z');
+  const agedNotification = job(
+    'aged-notification-reply', 'notification-reply', 3, '2026-12-24T07:30:00.000Z'
+  );
+  const eligible = () => true;
+  const noRecovery = () => false;
+  const select = jobs => engine.selectRunnablePublicActionJob({
+    jobs, nowMs: now, isRunnableNow: eligible, isReadbackRecoveryJob: noRecovery
+  });
+
+  assert.equal(select([recoveredPost, ordinary]).id, ordinary.id,
+    'fresh ordinary discussion must not wait behind an editorially recovered post');
+  assert.equal(select([recoveredPost, thread]).id, thread.id,
+    'fresh joined-thread comments must not wait behind an editorially recovered post');
+  assert.equal(select([recoveredPost, agedNotification]).id, agedNotification.id,
+    'an aged notification reply must not wait behind an editorially recovered post');
+  assert.equal(select([recoveredPost]).id, recoveredPost.id,
+    'a recovered post remains eligible when no comment or reply is due');
+
+  const freshScheduledPost = job('fresh-scheduled-post', 'post', 1, '2026-12-24T08:15:00.000Z');
+  assert.equal(select([freshScheduledPost, ordinary]).id, freshScheduledPost.id,
+    'a fresh scheduled original keeps its normal higher priority');
+});
+
 test('shared public action selector alternates notification and discussion lanes', () => {
   const now = Date.parse('2026-12-23T12:00:00.000Z');
   const notification = job('alternate-notification', 'notification-reply', 2, '2026-12-23T11:45:00.000Z');
