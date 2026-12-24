@@ -1,3 +1,13 @@
+# Branch and PR status — 223 archive refs indexed (2026-12-24T03:02:14.498Z)
+
+- Archive-prefix scan returned 223 refs; RECYCLE-BIN.md now indexes all 223. Two hundred and twenty-one match exact live source or recorded PR-head/merge-commit SHAs; two older documentation snapshots remain orphaned but recoverable.
+- Added the exact merged PR #600 merge-commit snapshot. Its merge commit is not an ancestor of the current production-release branch, so it remains a separate historical main-line recovery point.
+- All 97 candidate branches (91 distinct commit heads) have exact-SHA archive coverage. Eighty-four contain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
+- No source refs deleted, moved or rewritten. Branch-protection read remains 403; tag listing returned zero; rulesets list empty; no delete-ref action is exposed. A 403 is not evidence of an unprotected branch.
+- No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+---
+
 # Branch and PR status — 222 archive refs indexed; lifecycle blockers recorded (2026-12-24T03:01:13.531Z)
 
 - Archive-prefix scan returned 222 refs; all 222 are indexed. Two hundred and twenty match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
