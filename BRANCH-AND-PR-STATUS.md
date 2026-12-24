@@ -1,3 +1,14 @@
+# Branch and PR status — 399 archive refs reconciled (2026-12-24T03:44:51.944Z)
+
+- PR #1284 merged as `c81c6a5ddb1beac9645cee7a70c5e041911c192f`; its exact head `1084036a4eba7ad766aea3101c4dbf7118afe8a5` is separately preserved in the recycling bin.
+- Live Git readback: 399 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 399 exact names. 397 match exact current source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source branch but remain recoverable.
+- Candidate group: 97 branches, 91 distinct heads; all 97 have exact canonical archive aliases. Documentation-index group: 74 current `docs/index-*` branches, 72 distinct heads; all 74 have individually named exact-SHA archive aliases. The 74th is merged PR #1284's own head.
+- Original candidate and docs/index source refs remain present and unchanged. All work is archive-only; deletion is not a pending objective.
+- Other engineering branch families remain unclassified and untouched. No bulk archiving of `fix/`, `feat/`, `release/`, `automation/`, `observer/`, backups or other operational branches.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 # Branch and PR status — archive-only cleanup; 398 refs indexed (2026-12-24T03:42:34.023Z)
 
 - Owner direction: recycling-bin cleanup means reversible archive refs only. Deletion is not a goal; do not delete, move or rewrite original source branches.
