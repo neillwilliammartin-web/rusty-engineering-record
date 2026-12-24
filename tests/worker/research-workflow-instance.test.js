@@ -1739,6 +1739,51 @@ test('a failed Workflow writes a safe failed D1 report without changing its acti
   assert.ok(step.calls.some(call => call.name.endsWith(':failure-report')));
 });
 
+test('a Workflow exception does not write a failure report after its exact heartbeat lease expires', async () => {
+  const step = durableStepStore();
+  const repository = createHeartbeatReportRepository();
+  const heartbeatState = {
+    activeRun: {
+      runId: 'rusty-online-20261224224500000',
+      startedAt: '2026-12-24T22:45:00.000Z',
+      leaseExpiresAt: '2026-12-24T22:46:20.000Z'
+    },
+    recoveryAlarm: {
+      scheduledAt: '2026-12-24T22:46:20.000Z',
+      alarmId: 'existing-recovery-alarm'
+    }
+  };
+  repository.getHeartbeatState = async () => structuredClone(heartbeatState);
+  let runtimeFactoryCalls = 0;
+  const runtimeFactory = () => {
+    runtimeFactoryCalls += 1;
+    if (runtimeFactoryCalls === 1) throw new Error('reservation is not pending');
+    return {
+      repository,
+      ports: { clock: { now: () => '2026-12-24T22:46:30.000Z' } }
+    };
+  };
+
+  await assert.rejects(runResearchWorkflowInstance({
+    event: {
+      payload: {
+        heartbeatId: 'rusty-online-20261224224500000',
+        scheduledAt: '2026-12-24T22:45:00.000Z',
+        workProfile: 'b',
+        scopeId: 'rusty-online-20261224224500000'
+      }
+    },
+    step,
+    env: {},
+    runtimeFactory
+  }), /reservation is not pending/u);
+
+  assert.equal(repository.events.length, 0);
+  assert.equal(repository.reports.length, 0);
+  assert.deepEqual(await repository.getHeartbeatState(), heartbeatState,
+    'an expired lease and its recovery alarm must remain untouched');
+});
+
 test('safe-work-pending public action work does not starve independent research', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
