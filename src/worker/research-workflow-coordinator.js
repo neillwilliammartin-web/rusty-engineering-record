@@ -91,10 +91,13 @@ async function loadResearchSelectionContext({ repository, envelope, now }) {
   }
   const discoveryDue = !Number.isFinite(nextDiscussionScanAt) ||
     nextDiscussionScanAt <= Date.parse(now);
-  // Profile B's protected discovery scan must not be delayed by even a due
-  // conversation lookup. Defer that D1 read until the next selection cycle.
+  // Do not select joined conversations after their protected thread-read lane is
+  // exhausted. Those units can only defer with worker_subrequest_budget_exhausted;
+  // keeping them ahead of saved candidates starves the discussion-comment lane.
+  // Profile B's protected discovery scan must not be delayed by a due conversation.
   let conversations = [];
-  if (envelope.workProfile !== 'a' && !(envelope.workProfile === 'b' && discoveryDue)) {
+  if (envelope.workProfile !== 'a' && freshThreadReadsRemaining > 0 &&
+      !(envelope.workProfile === 'b' && discoveryDue)) {
     if (typeof repository.getNextJoinedConversationWorkUnit === 'function') {
       const conversation = await repository.getNextJoinedConversationWorkUnit({
         now,

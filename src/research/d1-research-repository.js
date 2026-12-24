@@ -1,3 +1,5 @@
+import { MAX_HEARTBEAT_COMPLETED_WORK_UNIT_KEYS } from '../domain/heartbeat-workflow-limits.js';
+
 function assertDatabase(db) {
   if (!db || typeof db.prepare !== 'function') throw new TypeError('Cloudflare D1 binding is required');
 }
@@ -247,8 +249,8 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     async getNextJoinedConversationWorkUnit({ now, completedWorkUnitKeys = [], maxFollowUps = 3 } = {}) {
       const nowMs = Date.parse(now ?? '');
       if (!Number.isFinite(nowMs)) throw new TypeError('conversation selection requires a valid timestamp');
-      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45) {
-        throw new TypeError('completed conversation work-unit keys must be an array of at most 45 entries');
+      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > MAX_HEARTBEAT_COMPLETED_WORK_UNIT_KEYS) {
+        throw new TypeError(`completed conversation work-unit keys must be an array of at most ${MAX_HEARTBEAT_COMPLETED_WORK_UNIT_KEYS} entries`);
       }
       const followUpLimit = Math.max(1, Math.min(20, Math.floor(Number(maxFollowUps) || 3)));
       const completedKeysJson = JSON.stringify(completedWorkUnitKeys);
@@ -339,7 +341,7 @@ export function createD1ResearchRepository(db, { clock = () => new Date().toISOS
     async getNextDiscussionCandidateWorkUnit({ now, completedWorkUnitKeys = [], recentCommunityHistory = [] } = {}) {
       const nowMs = Date.parse(now ?? '');
       if (!Number.isFinite(nowMs)) throw new TypeError('candidate selection requires a valid timestamp');
-      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > 45 ||
+      if (!Array.isArray(completedWorkUnitKeys) || completedWorkUnitKeys.length > MAX_HEARTBEAT_COMPLETED_WORK_UNIT_KEYS ||
           !Array.isArray(recentCommunityHistory) || recentCommunityHistory.length > 10 ||
           recentCommunityHistory.some(value => typeof value !== 'string' || value.length > 80)) {
         throw new TypeError('completed candidate keys and recent community history must be bounded arrays');

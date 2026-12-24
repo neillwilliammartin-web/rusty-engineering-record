@@ -285,6 +285,31 @@ test('D1 selects one eligible discussion candidate and excludes completed unit I
   await assert.rejects(repo.getNextDiscussionCandidateWorkUnit({ now: 'bad-date' }), /valid timestamp/u);
 });
 
+test('D1 conversation and candidate selectors accept the full 50-key Workflow envelope limit', async () => {
+  const completedWorkUnitKeys = Array.from({ length: 50 }, (_, index) => 'conversation:thread:' + index);
+  const now = '2026-12-21T22:00:00.000Z';
+
+  const conversationDb = fakeD1();
+  const conversationRepo = createD1ResearchRepository(conversationDb);
+  assert.equal(await conversationRepo.getNextJoinedConversationWorkUnit({
+    now, completedWorkUnitKeys
+  }), null);
+  assert.equal(conversationDb.calls.at(-1).values.at(-1), JSON.stringify(completedWorkUnitKeys));
+  await assert.rejects(conversationRepo.getNextJoinedConversationWorkUnit({
+    now, completedWorkUnitKeys: [...completedWorkUnitKeys, 'conversation:thread:50']
+  }), /at most 50 entries/u);
+
+  const candidateDb = fakeD1();
+  const candidateRepo = createD1ResearchRepository(candidateDb);
+  assert.equal(await candidateRepo.getNextDiscussionCandidateWorkUnit({
+    now, completedWorkUnitKeys
+  }), null);
+  assert.equal(candidateDb.calls.at(-1).values[4], JSON.stringify(completedWorkUnitKeys));
+  await assert.rejects(candidateRepo.getNextDiscussionCandidateWorkUnit({
+    now, completedWorkUnitKeys: [...completedWorkUnitKeys, 'conversation:thread:50']
+  }), /bounded arrays/u);
+});
+
 test('D1 adapter returns compact candidate scheduling projections without loading payloads', async () => {
   const db = fakeD1();
   const repo = createD1ResearchRepository(db, { clock: () => '2026-12-21T20:00:00.000Z' });

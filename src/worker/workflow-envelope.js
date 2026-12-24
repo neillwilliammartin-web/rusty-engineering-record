@@ -1,3 +1,5 @@
+import { MAX_HEARTBEAT_COMPLETED_WORK_UNIT_KEYS } from '../domain/heartbeat-workflow-limits.js';
+
 const ENVELOPE_VERSION = 1;
 // Workers Free permits 1,024 steps per Workflow instance and 3,000 Workflow steps per day.
 // The 48-step envelope cap plus one PostHog summary step yields at most 2,352 steps/day
@@ -10,7 +12,6 @@ const RESERVED_TELEMETRY_SUBREQUESTS = 1;
 const MAX_CURSOR_BYTES = 8_192;
 const MAX_PUBLIC_WRITES = 3;
 const MIN_PUBLIC_WRITE_GAP_MS = 21_000;
-const MAX_COMPLETED_UNITS = 50;
 
 const LANE_LIMITS = Object.freeze({
   'core-reads': 5,
@@ -171,8 +172,8 @@ function workUnitKey(workUnit) {
 }
 
 function validateCompletedWorkUnitKeys(value, activeWorkUnit) {
-  if (!Array.isArray(value) || value.length > MAX_COMPLETED_UNITS) {
-    throw new TypeError('completedWorkUnitKeys must be an array of at most 50 entries');
+  if (!Array.isArray(value) || value.length > MAX_HEARTBEAT_COMPLETED_WORK_UNIT_KEYS) {
+    throw new TypeError(`completedWorkUnitKeys must be an array of at most ${MAX_HEARTBEAT_COMPLETED_WORK_UNIT_KEYS} entries`);
   }
   const keys = value.map((key, index) => requireText(key, 'completedWorkUnitKeys[' + index + ']', 256));
   if (new Set(keys).size !== keys.length) {
