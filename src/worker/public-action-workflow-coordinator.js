@@ -150,10 +150,57 @@ function isSafelyIsolatedQuarantinedPost(pending) {
     submissionEvidence?.verificationAnswerWasSubmitted === false;
 }
 
+function isSafelyIsolatedVisibleUnverifiedComment(pending) {
+  const submission = pending?.submission;
+  const outcome = pending?.outcome;
+  const evidence = outcome?.publicReadbackEvidence;
+  const submissionEvidence = outcome?.submissionEvidence;
+  const actionId = submission?.actionId;
+  const idempotencyKey = submission?.idempotencyKey;
+  const remoteId = evidence?.remoteId;
+  const kind = pending?.intent?.kind;
+  return typeof actionId === 'string' && actionId.trim() &&
+    submission?.jobId === actionId &&
+    pending?.intent?.id === actionId &&
+    pending?.job?.id === actionId &&
+    typeof idempotencyKey === 'string' && idempotencyKey.trim() &&
+    pending?.intent?.idempotencyKey === idempotencyKey &&
+    pending?.job?.idempotencyKey === idempotencyKey &&
+    submission?.state === 'receipt-saved' &&
+    ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(kind) &&
+    pending?.job?.kind === kind &&
+    outcome?.transportOutcome === 'accepted' &&
+    outcome?.publicReadback === 'visible-unverified' &&
+    outcome?.resolution?.state === 'uncertain' &&
+    outcome?.resolution?.retryable === false &&
+    outcome?.resolution?.reason === 'comment-visible-verification-pending' &&
+    evidence?.available === true &&
+    evidence?.authoritative === true &&
+    evidence?.found === true &&
+    evidence?.visible === true &&
+    evidence?.verified === false &&
+    typeof remoteId === 'string' && /^[A-Za-z0-9_-]{1,128}$/u.test(remoteId) &&
+    evidence.commentId === remoteId &&
+    (evidence.threadListed === true ||
+      (evidence.profileListed === true && evidence.parentRelationConfirmed === true)) &&
+    submissionEvidence?.accepted === true &&
+    submissionEvidence?.verificationRequired === true &&
+    submissionEvidence?.verificationStatus === 'quarantined' &&
+    submissionEvidence?.verificationReason === 'force-direction-ambiguous' &&
+    submissionEvidence?.remoteId === remoteId &&
+    submissionEvidence?.verificationAnswerWasSubmitted !== true &&
+    (submissionEvidence?.verificationAttemptCount === undefined ||
+      submissionEvidence.verificationAttemptCount === 0);
+}
+
 function pendingSubmissionNeedsRecovery(pending, now) {
-  if (!isSafelyIsolatedQuarantinedPost(pending)) return true;
-  const readbackAt = pending.outcome.publicReadbackEvidence.readbackAt;
-  const readbackMs = Date.parse(readbackAt);
+  if (!isSafelyIsolatedQuarantinedPost(pending) &&
+      !isSafelyIsolatedVisibleUnverifiedComment(pending)) return true;
+  // D1 records the most recent outcome timestamp even when older readback
+  // adapters did not persist readbackAt inside publicReadbackEvidence.
+  const readbackAt = pending?.outcome?.publicReadbackEvidence?.readbackAt ??
+    pending?.outcome?.recordedAt;
+  const readbackMs = Date.parse(readbackAt ?? '');
   const nowMs = Date.parse(now ?? '');
   return !Number.isFinite(readbackMs) || !Number.isFinite(nowMs) ||
     nowMs - readbackMs >= PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS;
@@ -507,10 +554,12 @@ export async function runPublicActionPreparationStep({
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
-    const canIsolatePendingPosts = pendingSubmissions.length > 0 &&
+    const canIsolatePendingPublicActions = pendingSubmissions.length > 0 &&
       pendingSubmissions.length < 50 &&
-      pendingSubmissions.every(isSafelyIsolatedQuarantinedPost);
-    const permittedKinds = canIsolatePendingPosts
+      pendingSubmissions.every(pending =>
+        isSafelyIsolatedQuarantinedPost(pending) ||
+        isSafelyIsolatedVisibleUnverifiedComment(pending));
+    const permittedKinds = canIsolatePendingPublicActions
       ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
       : null;
     const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
