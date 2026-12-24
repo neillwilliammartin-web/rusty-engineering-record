@@ -1,3 +1,16 @@
+## 24 December 2026, 01:38 UTC — v374 LIVE; pre-01:45 recovery check
+
+- Worker v374/version 327a2a53-8b14-49d7-bf39-4f1607011b41, deployment 311b6d44-c146-45ca-809c-7576ceba0fd1, 100% traffic; independently confirmed at 01:38:21Z.
+- Source/merge SHA 2fe2bb66833b4812371e5ecae872d2591740660e; bundle SHA-256 ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9.
+- Release #51480927930 SUCCESS at 01:18:55Z; PR #1147 merged; all exact-head checks passed; zero open PRs. Cron unchanged 15,45 * * * *; existing Workflow binding/resource retained; Gemma 4 26B unchanged.
+- 00:45 Profile B failed at Workflow step 46/48 on the 45-key selector vs 50-key envelope mismatch; 7/7 discovery, 3/3 fresh-thread reads, zero public writes. 01:15 Profile A ran pre-v374 and accepted a separate reply draft, but public action was held by the previous lease.
+- 00:45 notification reply expired at 01:33:27.272Z before its 01:46:21.672 retry time; no resend/extension. Separate 01:15 reply job 1bdb100b-2541-4f16-885e-a9e1d62ed001 remains queued/pending and valid until 03:28:43.306Z.
+- 01:38:21 read-only D1 state still shows activeRun rusty-online-20261224004500000 with lease/recoveryAlarm expired at 01:16:21.827Z. No manual lease release. 01:45 natural Profile B must inspect and clear only if no unresolved jobs/actions/reservations remain.
+- Next: 01:45 natural Profile B; review 02:00. If recovery-only, next public-action checkpoint 02:15 Profile A; review 02:30. Deployment RELEASED; operational acceptance PENDING.
+- Prepared at 2026-12-24T01:38:21Z. Current handover: CURRENT-HANDOVER-2026-12-24-0138.md.
+
+---
+
 ## 24 December 2026, 01:23 UTC — v374 RELEASED; natural acceptance pending
 - Worker v374/version 327a2a53-8b14-49d7-bf39-4f1607011b41, deployment 311b6d44-c146-45ca-809c-7576ceba0fd1, 100% traffic.
 - Source/release SHA 2fe2bb66833b4812371e5ecae872d2591740660e; bundle SHA-256 ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9.
