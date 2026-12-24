@@ -1,3 +1,14 @@
+## 2026-12-24T03:30:00Z — 233 archive refs reconciled; original branches retained
+
+- Live Git refs readback: 233 archive refs; RECYCLE-BIN.md indexes all 233 exact ref names and SHAs. 230 refs match exact current source or recorded PR-head/merge SHAs; three older documentation snapshots have no current source branch.
+- Added exact PR #1255 merged head `a9fe3c8dc409671300b3848d764b62de11ac6c2b`, closed-unmerged PR #1256 head `d0328084fbd11c7f81fa750e881e2beb5308824e`, and closed-unmerged PR #1257 head `815b77476836b6e72717ef273ffc900f3cdc9c1e`. Each archive ref was independently read back and matched its recorded PR head SHA.
+- Held-post-intent pair remains protected: two source refs share SHA `b05a3148315036f19cab61f6e815eabfd2c250dc`; PR #242 merged it. Two non-expired CI artifacts expire 12 January 2027; preserve their evidence and source refs through expiry.
+- All 97 candidate branches remain classified: 84 unique-work branches preserved; thirteen zero-unique branches remain the only future retirement shortlist. All 91 distinct candidate-head SHAs have exact archive coverage.
+- Tags [], releases [], rulesets []; classic branch-protection read returned HTTP 403. No connected delete-ref action. Do not delete, move or rewrite any source refs or emulate deletion through ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:07:00Z — 230 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 230 refs, all indexed; 228 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
