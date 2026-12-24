@@ -1,7 +1,7 @@
-# Branch and PR status — 234 archive refs indexed (2026-12-24T03:11:30.814Z)
+# Branch and PR status — 242 archive refs indexed (2026-12-24T03:40:00Z)
 
-- Archive-prefix scan returned 234 refs; RECYCLE-BIN.md now indexes all 234. Two hundred and thirty-two match exact live-source or recorded PR-head/merge-commit SHAs; two older documentation snapshots remain orphaned but recoverable.
-- PR #1259 closed unmerged after stale-base divergence; its exact documentation head is archived. PR #1255 merged; #1256/#1257 closed unmerged and their exact heads remain archived.
+- Archive-prefix scan returned 242 refs; RECYCLE-BIN.md now indexes all 242. Two hundred and forty match exact live-source, recorded PR-head or historical merge SHAs; two older documentation snapshots remain orphaned but recoverable.
+- PR #1255, #1260 and #1264 merged; their exact heads are archived. PR #1256, #1257, #1259, #1261, #1262 and #1263 closed unmerged after stale-base divergence; their exact heads and duplicate aliases are preserved.
 - All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four contain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
 - Held-post-intent pair remains preserved with two non-expired source-CI artifacts expiring 12 January 2027. Branch-protection read remains 403; tags/releases/rulesets empty; no delete-ref action exposed.
 - No original source refs deleted, moved or rewritten. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
