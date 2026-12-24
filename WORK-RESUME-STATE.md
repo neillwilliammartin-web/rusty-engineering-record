@@ -1,3 +1,14 @@
+## 2026-12-24T02:35:20Z — 104 archive refs indexed; candidate inventory reviewed
+
+- Full branch scan: 1,413 refs across 16 pages; 104 recycle-bin refs and 97 candidate refs. All 104 archive refs are indexed; 102 match extant source branches or recorded PR heads, and two orphaned documentation snapshots retain exact commit objects.
+- PR #1211 closed unmerged as redundant; exact head `df992850b2528ad8108468a821f7930d0b9a38ab` is preserved at `archive/recycle-bin/2026-12/docs-reconcile-103-archive-refs-20261224`. Source branch remains present.
+- Candidate audit of all 97 refs: 84 have commits not present in current production; 13 have zero candidate-only commits and are covered by seven exact-SHA archives. Fourteen of the 84 unique-work candidates already have snapshots; 70 remain unarchived. Preserve all 84 unique-work branches for individual review; do not infer they are obsolete.
+- Five merged writing/diagnostics PRs (#843, #835, #833, #817, #810) are now archived. All five original source refs are present at the latest branch-specific lookup; the previous #843-absent statement was incorrect.
+- No original refs deleted or rewritten. Tag enumeration and branch-protection checks remain unavailable; no deletion-readiness claim. No production/runtime, Cloudflare, D1, secrets, Cron, model, quota or Moltbook changes.
+- Next: review 70 unarchived unique-work candidates for supersession, tests, PR/merge history, tag/workflow references and recovery value. Keep #895 and #880 protected; no deletion until a supported auditable delete-ref action exists.
+
+---
+
 ## 2026-12-24T02:42:00Z — 103 archive refs fully audited
 
 - Full scan: 1,400 branch refs across 14 pages; 103 archive refs, all 103 indexed. Ninety-nine match live source branches, two match recorded merged PR heads (#843, #1064) whose source refs are absent, and two are orphaned documentation snapshots with exact commit objects.
