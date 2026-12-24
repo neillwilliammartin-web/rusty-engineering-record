@@ -1801,5 +1801,5 @@ test('an incomplete protected Profile B research unit is carried forward without
   assert.equal(outcome.envelope.completedWorkUnitKeys.includes(
     'discussion-candidate:' + candidateWorkUnit.id
   ), false);
-  assert.equal(workflowHeartbeatReportStatus(outcome), 'completed-with-holds');
+  assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
 });
