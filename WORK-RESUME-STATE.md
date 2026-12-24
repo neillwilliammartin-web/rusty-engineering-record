@@ -1,30 +1,25 @@
-## 2026-12-24T04:05:07.810Z — 714 archive refs indexed; 7 further source-head entries reconciled
+## 2026-12-24T04:07:43.658Z — PR #1293 reconciled with current main (771 live archive refs)
 
-- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/finalize-archive-701-reconciliation-20261224`.
-- Live archive inventory: 714 refs. RECYCLE-BIN.md contains 714 unique archive-ref names; all refs in this snapshot are indexed.
-- This pass added 7 previously unlisted source-head archive refs. Matching live source heads were checked for exact SHA equality.
-- Candidate group: 97 branches / 91 distinct heads; all 97 canonical archive refs match exact source heads.
-- Completed documentation branches and PR/source-head snapshots remain individually identifiable and recoverable. Current working branch remains intact.
-- Owner's scope is archive-only. Do not delete, move or rewrite original source refs. Restore by creating the original branch name at its recorded exact SHA.
-- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; branch: `docs/finalize-archive-701-reconciliation-20261224`.
+- Main SHA: `c9a58f21897c29d5aaea4a85d02935b972994c46`; previous PR head: `86120c173fc300f4d6caad7a098253770203c1ab`.
+- Live archive refs: 771; main register before this pass: 707; new rows added: 64; SHA mismatches: 0.
+- The updated commit keeps the previous PR head and current main as parents; its tree is based on current main and adds only the missing exact-SHA archive rows plus current status/resume notes.
+- Original refs remain untouched. No deletion, movement, rewriting, or production/runtime/live Moltbook changes.
 
-### Next action
-Recheck the live archive count and merge this documentation-only reconciliation if GitHub remains clean. Continue with separate evidence-based review of protected engineering branch families.
+### Next
+Check PR mergeability and CI. Merge only if GitHub reports it clean; then perform a final live ref readback. Keep archive-only scope.
 
 ---
 
-## 2026-12-24T04:03:28.335Z — 707 archive refs indexed; final docs heads preserved
+## 2026-12-24T04:04:07.904Z — latest-main archive register reconciliation
 
-- Repository: `neillwilliammartin-web/rusty-engineering-record`; working branch: `docs/finalize-archive-701-reconciliation-20261224`; base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
-- Live archive inventory: 707 refs. RECYCLE-BIN.md contains 707 unique archive-ref names; all refs in this snapshot are indexed.
-- This pass indexed 11 previously unlisted refs and created 3 final-head archive snapshots for completed documentation reconciliation branches. Original refs remain unchanged.
-- Candidate group: 97 branches; 97 exact canonical archive matches. Any mismatch must be reviewed before claiming full coverage.
-- Documentation group: 351 branches; 350 exact-SHA archive matches. Remaining unmatched heads are active working branches and remain untouched.
-- Owner's scope is archive-only. Do not delete, move or rewrite original source refs. Restore by creating the original branch name at its recorded exact SHA.
-- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; branch: `docs/reconcile-707-live-archive-index-20261224`; base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
+- Live archive refs: 707; latest-main register before this pass: 692; entries added: 15.
+- Newly appearing refs were either carried forward from the independently verified prior register or matched to their docs source branch. Exact matches and historical snapshots are distinguished in the register.
+- No source/archive refs created, deleted, moved or rewritten. No production/runtime/live Moltbook changes.
 
-### Next action
-Review and merge this documentation-only reconciliation, then continue the protected branch-family audit. Do not bulk-archive release, fix, feature, automation, observer or backup branches without individual evidence.
+### Next
+Verify all live archive refs and exact recorded SHAs, review the documentation-only diff, and open one PR to main. Merge only after checks pass.
 
 ---
 

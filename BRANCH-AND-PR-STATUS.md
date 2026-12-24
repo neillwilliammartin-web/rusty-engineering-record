@@ -1,24 +1,19 @@
-# Branch and PR status — archive-only scope; 714 refs reconciled (2026-12-24T04:05:07.810Z)
+# Branch and PR status — live archive reconciliation (2026-12-24T04:07:43.658Z)
 
-- Owner direction: recycling-bin cleanup means reversible archive refs only. Deletion is not a goal; do not delete, move or rewrite original source branches.
-- Live Git inventory: 714 `archive/recycle-bin/` refs. RECYCLE-BIN.md indexes 714 unique archive-ref names; all refs in this readback are represented.
-- This pass added 7 newly discovered source-head archive entries. Each matching live source branch was checked for exact SHA equality; any unlinked historical snapshots remain explicitly labelled.
-- Candidate inventory: 97 `candidate/*` branches, 91 distinct heads; all 97 have canonical named archive refs at exact current source SHAs.
-- Documentation inventory: completed docs branches and PR/source-head snapshots have individually identifiable exact-SHA archive refs; the current working branch remains intact.
-- Other engineering families (`fix/`, `feat/`, `release/`, `automation/`, `observer/`, backups) remain outside bulk archival and require separate evidence-based review.
-- No source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Live archive refs observed: 771; canonical main register before this pass: 707; newly indexed: 64; existing recorded SHA mismatches: 0.
+- All newly indexed archive refs were independently read back at their exact 40-character SHAs. Where a current `fix/*` or `docs/*` source branch exists, its head was checked; historical source-head advances are distinguished from exact current-head matches.
+- PR #1293 is the existing documentation-only reconciliation. Its branch is being brought up to current main using a two-parent merge commit; no force-push or forced merge.
+- No original source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Owner direction remains archive-only; no branch deletion is part of this work.
 
 ---
 
-# Branch and PR status — archive-only scope; 707 refs reconciled (2026-12-24T04:03:28.335Z)
+# Branch and PR status — latest-main archive reconciliation (2026-12-24T04:04:07.904Z)
 
-- Owner direction: recycling-bin cleanup means reversible archive refs only. Deletion is not a goal; do not delete, move or rewrite original source branches.
-- Live Git inventory: 707 `archive/recycle-bin/` refs. RECYCLE-BIN.md indexes 707 unique archive-ref names; all refs in this readback are represented.
-- This pass indexed 11 previously unlisted archive refs and created 3 final-head snapshots for completed documentation reconciliation branches. The three source refs remain intact.
-- Candidate inventory: 97 `candidate/*` branches; all 97 canonical named archive refs match exact current source SHAs.
-- Documentation inventory: 351 `docs/*` branches; 350 currently have exact-SHA archive coverage. Any remaining unmatched heads are active working branches and are not being moved or rewritten.
-- Other engineering families (`fix/`, `feat/`, `release/`, `automation/`, `observer/`, backups) remain outside bulk archival and require separate evidence-based review.
-- No source refs deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+- Base main SHA: `12a56bbb71a4c53507f0e44a835535f2791fa9c1`.
+- Live archive refs readback: 707; latest-main register before this pass: 692; 15 missing entries are now added.
+- Each newly added entry is an existing archive ref. Previously verified records were carried forward; new docs entries were mapped to current source branches and their exact SHAs compared. 15 of 15 match current source heads; the remainder are historical snapshots with later source advancement or archive aliases.
+- Documentation-only change. No source/archive refs created, deleted, moved or rewritten. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
 
 ---
 
