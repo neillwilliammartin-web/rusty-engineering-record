@@ -1,7 +1,7 @@
 # Final lifecycle review — 227 archive refs reconciled (2026-12-24T03:04:30Z)
 
 - Live Git refs readback returned 227 `archive/recycle-bin/` refs; all 227 are indexed in RECYCLE-BIN.md and all 227 ref SHAs match their recorded exact SHAs.
-- Two additional refs were indexed: one orphaned PR #1240 working-update documentation snapshot and one secondary exact-SHA alias for PR #1246's closed-unmerged documentation head. Three documentation snapshots now have no current source branch and remain recoverable.
+- Two additional refs were indexed: one orphaned PR #1240 working-update documentation snapshot and one secondary exact-SHA alias for PR #1246's closed-unmerged documentation head. Two older documentation snapshots now have no current source branch and remain recoverable; the PR #1240 working-update archive has a live matching source branch.
 - Candidate lifecycle: 97 branches classified; 84 have unique candidate-only commits and remain preserved; thirteen are production ancestors with zero unique commits and exact archive snapshots.
 - Tags [], GitHub Releases [], rulesets []. Classic branch-protection read returned HTTP 403; protection remains unverified. Actions artifact inventory: 4,339 across 44 pages; seven zero-unique candidate names have non-expired artifacts.
 - No connected GitHub delete-ref action is available. No original source ref has been deleted, moved or rewritten; no ref-update workaround will be used.
