@@ -1,3 +1,14 @@
+## 2026-12-24 — 252 archive refs reconciled; PR #1277 head indexed
+
+- Live archive inventory: 252 refs; all 252 exact names and SHAs indexed in RECYCLE-BIN.md. 250 match exact live source or recorded PR-head/merge-commit SHAs; two older documentation snapshots have no current source branch and remain preserved.
+- Added exact closed-unmerged PR #1277 head `275a7a6e5db039ea01de37f4c2466f4a1cba20bc`; source branch, PR metadata and archive ref match exactly. PR #1278 merged the prior 251-ref reconciliation; PR #1277 was a duplicate and closed unmerged.
+- Candidate inventory remains 97 branches / 91 distinct heads: 84 unique-work candidates retained; 13 zero-unique production ancestors preserved with seven exact-SHA snapshots. No candidate branch deleted.
+- Held-post-intent pair and two non-expired source-CI artifacts remain protected through 12 January 2027; re-check expiry, PR/workflow references, tags and branch protection before any retirement.
+- Tags/releases/rulesets empty; classic branch-protection read denied (403); no supported GitHub delete-ref action exposed. Do not emulate deletion with ref updates.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-24T03:50:00Z — 251 archive refs indexed; all candidate heads recoverable
 
 - Archive register: 251 refs, all indexed; 249 exact live-source/recorded-PR-head matches and two orphaned documentation snapshots.
