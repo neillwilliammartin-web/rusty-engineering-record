@@ -1,3 +1,42 @@
+# Branch and PR status — 2026-12-24T02:49:02.523Z; 1,473 refs / 137 archives
+
+- Fresh complete REST branch enumeration: 1,473 refs across 15 pages, including 137 `archive/recycle-bin/` refs and 97 `candidate/` refs. The canonical register now indexes all 137 archive refs: 135 match extant source refs or recorded PR heads; two older documentation snapshots have no current source ref but retain exact commit objects.
+- Six archive refs were reconciled after the 131-ref checkpoint: four first-pass/writing branch snapshots, two aliases for the current head of `candidate/2026-12-21-first-pass-seven-source`, and one of these is an additional alias to the same exact SHA. All six were independently compared with their source and returned identical (0 ahead / 0 behind). The separate PR #944 head archive is retained at its own older SHA; the current source branch is present and one documentation-only commit beyond that PR head.
+- Candidate inventory: 97 refs resolve to 91 distinct head SHAs. Seven legacy candidate aliases share the already-indexed head `aec42a6051f34acd5301b09cd53d8746d163d618`; the remaining 90 refs have distinct heads. No candidate branch was deleted, moved or rewritten.
+- Fourteen currently unindexed candidate refs remain, listed below with exact current head SHAs and PR evidence. Their branch-only counts are relative to `rusty-production-release-20261211`; they are ancestry counts, not a claim that all commits are unique across every candidate. Pairwise comparisons show the CPU/writing and first-pass prompt families diverge rather than form simple supersets. Preserve all fourteen pending review.
+- The `rusty-final`, `rusty-combined`, `rusty-consolidated` and `rusty-cpu` current branch heads differ from their historical PR heads; their extra commits include source, tests or release workflow/config, so only the historical merged PR head is archived where applicable. Do not delete these current refs.
+- Tag enumeration and some branch-protection checks remain unavailable through the connected GitHub actions. No production source, Worker, Cloudflare, D1, secrets, Cron, model, quota or public Moltbook activity changed.
+
+### Remaining 14 unindexed candidate refs — exact current head and production comparison
+
+| Candidate branch | Current head SHA | Branch-only commits vs production | PR evidence |
+|---|---|---:|---|
+| `candidate/consolidated-cpu-writing-20261221` | `0f0c9037dd73ae5eb50290ed612bc8a3e11ad54b` | 14 | #958 closed unmerged; current branch head matches PR head |
+| `candidate/consolidated-post-reliability-comment-variety-no-auto-rollback-20261223` | `d05eb0792f2ae2920a6b3bbe3b1e4ffafaba1711` | 61 | #1055 closed unmerged; current branch head matches PR head |
+| `candidate/cpu-reduce-draft-tokenisation-20261221` | `6925c76efef38eefc84453f1b8c6429f131b86e9` | 13 | #952 closed unmerged; current branch head matches PR head |
+| `candidate/durable-notification-comment-retries-20261213` | `8f5a98609688a200f1eedad327ba210314690ae7` | 2 | No matching PR found in recent-PR inventory |
+| `candidate/manual-resume-allowance-lock-tests-20261212` | `b6d44401bc39b82c6984e1c48e59a0f412172d85` | 1 | No matching PR found in recent-PR inventory |
+| `candidate/retry-queue-read-failure-guard-20261213` | `ad79b740f9cee714cad30b4441b0e9e26e7d442b` | 1 | No matching PR found in recent-PR inventory |
+| `candidate/rusty-all-reliability-fixes-20261219` | `8d369d0d3aa425128f7e25219221b48adf64370c` | 27 | #890 closed unmerged; current branch head matches PR head |
+| `candidate/rusty-combined-20261221` | `70dea430ccc47a1a7464cdeb281665eb23aea668` | 20 | #959 closed unmerged; current branch is two commits beyond PR head; one change is verification source |
+| `candidate/rusty-consolidated-20261218` | `b317eb4e05ce978427f7421b4d821ee84c6b65c0` | 32 | #687 closed unmerged; current branch is two commits beyond PR head, including heartbeat-engine/test changes |
+| `candidate/rusty-cpu-20261221` | `724ad23cdce4e3f4fa412ef7f294dfbc8bdb3b3a` | 1306 | #963 closed unmerged; current branch is three commits beyond PR head, including release workflow/staging config changes |
+| `candidate/rusty-one-candidate-variety-voice-slo-20261214` | `d81276fbe31987c6dd78f56a7023715a642a8962` | 38 | No matching PR found in recent-PR inventory |
+| `candidate/rusty-release-20261218-single` | `2c4690c7f9cc4c4be15ebda52caa009bf0d63ebe` | 3 | #694 closed unmerged; #692 merged older, different PR head |
+| `candidate/rusty-release-clean-20261222` | `574ba7b6b5e685dde5252729b3bb7209ca269169` | 867 | #971 closed unmerged; #991/#992 are separate validation-only heads |
+| `candidate/v121-pr149-gate-handover-20261212` | `53925873debcfa888987cdd19d3336c074d482f7` | 5 | No matching PR found in recent-PR inventory |
+
+### Pairwise divergence checks
+
+- `candidate/cpu-reduce-draft-tokenisation-20261221` vs `candidate/consolidated-cpu-writing-20261221`: diverged (13 vs 18 commits from their merge base); neither is a simple superset.
+- `candidate/consolidated-cpu-writing-20261221` vs `candidate/rusty-combined-20261221`: diverged (14 vs 21); neither is a simple superset.
+- `candidate/rusty-combined-20261221` vs `candidate/rusty-final-20261221`: diverged (20 vs 51); neither is a simple superset.
+- `candidate/rusty-final-20261221` vs `candidate/rusty-cpu-20261221`: the latter adds 1,315 commits while omitting four commits from the former; preserve both histories.
+- `candidate/rusty-cpu-20261221` vs `candidate/rusty-release-clean-20261222`: diverged (1,306 vs 867); preserve both.
+- The four first-pass writing branches (`writing-precision`, `rubric-aligned`, `writing-cues-current-base`, `writing-cues-rebased`) also diverge pairwise; the seven-source branch is only one documentation commit beyond its merged #944 head. Their exact snapshots are now indexed.
+
+---
+
 # Branch and PR status — 131 archive refs indexed (2026-12-24T02:50:00Z)
 
 - Current reconciled inventory: 131 archive refs are present and all 131 are indexed in RECYCLE-BIN.md; 129 are independently verified against exact source/recorded-head SHAs and two older documentation snapshots remain orphaned but recoverable.
