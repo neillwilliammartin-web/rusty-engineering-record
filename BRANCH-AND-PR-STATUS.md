@@ -1410,3 +1410,22 @@ No new archive refs were required. All reviewed current heads are already repres
 - Decision: retain both refs and archive.
 
 No new archive refs were required. All four shared heads are already preserved at exact archive refs. All source branches remain untouched. No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or Moltbook activity changed.
+
+
+## 24 December 2026 — first-pass SLO and Gemma/inbox duplicate-head groups
+
+### First-pass editorial SLO group
+
+- `fix/rusty-draft-slo-counts-completed-rejections-20261215` and `fix/rusty-draft-slo-v5-verified-20261215` both point to `599235e65ec64b471b22a54d192bae5fc49c300d`; exact archive `archive/recycle-bin/2026-12/shared-head-599235e65ec64b471b22a54d192bae5fc49c300d` exists.
+- Current head is **11 commits ahead / 3,321 behind** production. It changes writing-reliability implementation, tests, runtime factory and SLO documentation.
+- PRs #404 and #407 are both closed unmerged at the exact shared head. Their key SLO distinction is that only eligible natural live first attempts count; repairs, quarantines, technical failures and simulated/replayed work must not inflate first-pass success.
+- Decision: retain both refs and archive; no deletion.
+
+### Gemma drafting / inbox recovery / research-quality group
+
+- `fix/rusty-gemma-inbox-research-quality-20261215` and `fix/rusty-release-candidate-20261215` both point to `634c88845a05482d4907653843f2208b780a8f7d`; exact archive `archive/recycle-bin/2026-12/shared-head-634c88845a05482d4907653843f2208b780a8f7d` exists.
+- Current head is **60 commits ahead / 3,204 behind** production, with 26 changed files spanning AI writing, inspiration, Moltbook read/notification/verification, research cycle, D1 repository, isolated-runtime config and tests.
+- PRs #450 and #459 are both closed unmerged at the exact shared head. The candidate is Gemma-oriented, but its closed/unmerged status is not permission to change the configured brain or deploy any part of it. Keep the standing Gemma 4 26B default unchanged.
+- Decision: retain both refs and archive as historical implementation/recovery evidence; no merge/deployment.
+
+No new archive refs were required. All four branch refs are already represented by exact shared-head archives. No source refs deleted, moved or rewritten; no production/runtime or live Moltbook changes.
