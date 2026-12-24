@@ -1,6 +1,6 @@
-# Final lifecycle review — 233 archive refs reconciled (2026-12-24T03:28:00Z)
+# Final lifecycle review — 236 archive refs reconciled (2026-12-24T03:28:00Z)
 
-- Direct Git refs readback returned 233 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 233. Two hundred and thirty-one match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
+- Direct Git refs readback returned 236 `archive/recycle-bin/` refs; RECYCLE-BIN.md indexes all 236. Two hundred and thirty-four match exact live source or recorded PR-head SHAs; two older documentation snapshots remain orphaned but recoverable.
 - All 97 candidate branches (91 distinct heads) have exact-SHA archive coverage. Eighty-four retain candidate-only commits; thirteen are production ancestors covered by seven exact-SHA snapshots.
 - PR #1255 merged the 230-ref reconciliation; its exact head is archived. PR #1256 and #1257 closed unmerged after stale-base divergence; both exact heads are archived. The PR #1240 working-update branch is still present at its exact archived SHA, not orphaned.
 - Held-post-intent gate: two exact-head refs remain preserved with two non-expired source-CI artifacts expiring 12 January 2027. Twelve-workflow scan found no literal refs; tags/rulesets empty; branch protection remains unverified (403).
