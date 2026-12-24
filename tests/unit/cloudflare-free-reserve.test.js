@@ -319,6 +319,42 @@ test('no individual Workflow step may reach the Cloudflare 10 ms CPU ceiling whe
 });
 
 
+test('release guard reconciles the exact 13:45 settled-reservation recovery failure after its source fix', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261224134500000'
+  );
+  assert.ok(expected);
+  assert.equal(expected.resolvedByCommit, 'c4a04e1efbeac6a8b06f814409edfc3a491c324e');
+  assert.match(expected.resolution, /already settled with measured usage 1/u);
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: 'b'
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-24T23:44:30.000Z'),
+    expected.id
+  );
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance({ ...instance, error: { name: 'Error', message: 'different error' } }, expected, '2026-12-24T23:44:30.000Z'),
+    /exact approved historical incident/u
+  );
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance({ ...instance, params: { ...instance.params, workProfile: 'a' } }, expected, '2026-12-24T23:44:30.000Z'),
+    /exact approved historical incident/u
+  );
+});
+
 test('release guard reconciles the exact 22:45 settled-reservation recovery failure after its source fix', () => {
   const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
     item.id === 'rusty-online-20261224224500000'

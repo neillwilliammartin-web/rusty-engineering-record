@@ -1,3 +1,17 @@
+## 2026-12-24 23:44:30 UTC — exact 13:45 incident reconciliation and guarded release retry
+
+The preceding controlled release attempt correctly stopped because Cloudflare exposed one additional historical errored Workflow instance not yet in the incident register: `rusty-online-20261224134500000`.
+
+- **13:45 Profile B:** exact error `Error: reservation is not pending`; version `55bae53e-bcea-48b6-859a-790b6ac79181`; start `2026-12-24T13:45:49.373Z`; end `2026-12-24T13:46:23.321Z`; 20 steps.
+- **Durable evidence:** prior notification reply `notification-reply:88a355c4-aec9-4cc5-8146-54cffed5d32c`; usage reservation `usage-8342af06-4aca-4e5b-bb5f-349044edc99e` was already `settled`, measured actual usage `1`. A later unavailable public readback attempted to mark it uncertain.
+- The same source fix from PR #1313 makes settled usage terminal/idempotent. The reserve verifier now contains exact records for both 13:45 and 22:45; any mismatch or additional error remains a hard failure.
+- The reserve check now expects seven total known historical errors (two older than 24 Dec, five on 24 Dec). The current-day test fixture covers all five exact error instances; projected daily Workflow steps remain below the 2,400 reserve threshold.
+- **No production change:** the prior release attempt stopped before Worker upload, staging or traffic promotion. The new marker PR will rerun all gates against its exact merge SHA. The 23:45 natural Cron and any existing lease remain untouched.
+
+This is a precise historical classification, not a generic error allowance. The Cloudflare Free reserve calculation, D1 reserve, CPU, source CI, first-pass writing, exact-SHA and safe-window gates are unchanged.
+
+---
+
 ## 2026-12-24 23:40:51 UTC — consolidated heartbeat remediation release trigger
 
 Request the guarded production release of the exact owner-merged remediation now present on the release branch at base commit `2feaf825f34704d874b7619aa6dd17143218259d`:
