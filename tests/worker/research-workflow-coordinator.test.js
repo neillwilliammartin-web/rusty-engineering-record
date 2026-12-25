@@ -1269,3 +1269,37 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
   assert.doesNotMatch(JSON.stringify(persistedSteps[0].diagnostics), /private-thread-id|Bearer private-detail/u);
   assert.equal(outcome.status, 'step-limit');
 });
+
+
+test('durable Workflow checkpoints preserve bounded opaque job IDs for heartbeat reporting', async () => {
+  const activeUnit = { kind: 'discussion-candidate', recordId: 'discussion-candidate:job-id-evidence' };
+  const initial = envelope({ phase: 'discussion-candidate', workUnit: activeUnit });
+  const step = {
+    async do(_name, _options, callback) { return callback(); }
+  };
+  const runtime = fakeRuntime({
+    result: async () => ({
+      workUnit: { ...activeUnit, completed: true },
+      jobIds: [
+        'thread:discussion-one',
+        'thread:discussion-two',
+        'thread:discussion-one',
+        '',
+        null,
+        '  notification-reply:one  ',
+        'Bearer private-token-must-not-be-copied'
+      ],
+      subrequestBudgetSnapshot: initial.subrequestBudgetSnapshot
+    })
+  });
+  const outcome = await runResearchWorkflowLoop({
+    step, envelope: initial, env: {}, now, runtimeFactory: runtime.factory, maxSteps: 1
+  });
+  assert.deepEqual(outcome.outcomes[0].diagnostics.jobIds, [
+    'thread:discussion-one',
+    'thread:discussion-two',
+    'notification-reply:one',
+    'Bearer private-token-must-not-be-copied'
+  ]);
+  assert.equal(outcome.status, 'complete');
+});
