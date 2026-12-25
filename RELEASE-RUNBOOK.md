@@ -1,3 +1,14 @@
+# Current checkpoint — 2026-12-25T16:01:34Z
+
+## 16:00 review and exact release-gate classification
+
+- Run #51809172783 passed Cloudflare Free and D1 reserve checks, then failed in validate-and-deploy at the no-active-Workflow safety gate because the natural 15:45 instance was still active. It failed before upload, staging, traffic shift or binding changes. This is not Cloudflare quota exhaustion.
+- Worker v417/version d131cf49-bc7f-4933-9cda-db17798b427f remains at 100%. PR #1364 is source-merged but not deployed.
+- PR #1366 remains draft. Four GitHub Actions checks pass; offline verification regression is N/A under its path filter and the Source CI full offline suite covers the affected tests. The separate Cloudflare Workers and Pages check suite remains queued; although it is not one of the five repository release gates, keep the current hold until the queued suite and the public readback recovery are resolved.
+- Public-action recovery lease expires 16:17:32.148Z; readback alarm 16:17:57.708Z. Do not merge or deploy before recovery is observed and the release preflight confirms a clean Workflow inventory.
+
+---
+
 # Current checkpoint — 2026-12-25T15:52:00Z
 
 ## Release state
