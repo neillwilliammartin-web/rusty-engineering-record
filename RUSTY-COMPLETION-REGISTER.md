@@ -1,3 +1,40 @@
+## 2026-12-25T01:08:33Z — full 16:15–00:45 heartbeat remediation verified through v397
+
+**The original four-part remediation scope is complete in production.** It was rolled out as a sequence of guarded releases rather than one atomic deployment; later natural-heartbeat evidence then required further reporting/continuation corrections. Current production v397 contains the full chain.
+
+### Original four defects and production fixes
+
+1. **Settled reservation recovery was not idempotent** (`reservation is not pending` on the 13:45/22:45 historical cases). Fixed by PR #1313: terminal reservation states are recognized and not re-settled; historical failure fingerprints registered by #1317.
+2. **An accepted, non-retryable public action with a matching remote ID could block unrelated eligible work.** Fixed by PR #1324: durable accepted action/receipt/readback is isolated by exact identity and never blindly retried; bounded unrelated work can continue only with zero new public writes and the exact live lease.
+3. **Workflow summary aggregation was incomplete/assumed obsolete events.** Fixed by #1313 and #1327; subsequent evidence fixes #1340 (durable discussion job IDs), #1342 (nested per-wake public action/profile/home-activity evidence), and #1343 (readback-only recovery separate from new per-wake attempts).
+4. **A Workflow throw could leave no useful durable failure report or mis-handle an expiring lease.** Fixed by #1327/#1330: redacted best-effort failure report is persisted only under exact unexpired lease ownership; no lease is cleared or mutated by the reporting path.
+
+### Guarded production deployment sequence
+
+| Worker | Deployment created UTC | Source release SHA | Main change |
+|---|---|---|---|
+| v382 | 2026-12-24 23:49:01.466322 | `0053de72e4d13eacec07b76e82058bc6181716a2` | Reservation idempotency, historical fingerprints, guarded release marker |
+| v384 | 2026-12-24 23:56:21.636993 | `b459d36fff09ece0d1b6bdc99673ca8852fcf51b` | Accepted-action isolation and Workflow/report/failure evidence |
+| v386 | 2026-12-25 00:02:41.739756 | `f1a7519d893b11b1d4bc7ec8f1cede261a7d15e0` | Unexpired-lease failure-report guard |
+| v388 | 2026-12-25 00:08:24.176345 | `39847f26beab81627f9909f0f88094e0bc4d85ee` | Bounded Profile A research continuation after safe notification readback |
+| v390 | 2026-12-25 00:18:47.770459 | `33ed666602014b45ac7b6487427b088b599cc480` | Fix continuation to read actual public-readback completion result |
+| v392 | 2026-12-25 00:28:30.655908 | `f6209637b2088cd9c5523940f01797babed12b2f` | Persist discussion job IDs into durable reports |
+| v395 | 2026-12-25 00:36:55.019644 | `b3a85284715ca819ea557a16d47ebdf9c5400aca` | Correct nested per-wake public-action verification/profile report |
+| v397 | 2026-12-25 00:47:23.332798 | `38fa5d29a3351f3fb440b135c866fff47996a054` | Readback-only recovery not counted as a new public attempt |
+
+PRs #1313, #1317, #1321, #1324, #1327, #1330, #1335, #1339, #1340, #1342 and #1343 are merged; the above exact release SHAs were independently confirmed at 100% traffic. PR #1334 was superseded by #1335 and was not merged. All source refs remain preserved; archive-only cleanup does not delete or rewrite originals.
+
+### Current verification and remaining work
+
+- Latest Worker v397, version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`, deployment `d3f4302b-e445-47e3-903a-eb5655c76326`, 100% traffic. Release #51696312009 SUCCESS, 36/36 steps. Cron `15,45 * * * *` unchanged; Gemma 4 26B; £0/Cloudflare Free.
+- 00:15 Profile A and 00:45 Profile B were pre-v397. First live validation of #1343 is 01:15 Profile A / 01:30 review; Profile B RSS cursor resumes at 01:45 / 02:00.
+- 18:45 historical writing-draft warning was a warning, not a Workflow error; its old aggregate report was incomplete, while 00:15/00:45 current reports have populated counts. No current regression observed.
+- RST-HB-20261225-005 closed as expected legacy lease-projection behavior.
+- RST-CPU-20261225-001 remains OPEN: stable continuous Workflow-backed Cron boundary v340 at `2026-12-23T12:25:16.984113Z`; 73/73 subsequent slots had Workflow instances, CPU median 4.912ms / p95 10.622ms / max 10.981ms. No scheduled failures or Worker analytics errors. Do not enable strict 5ms/10ms release gate until a safe repair-forward strategy exists; offline profiles do not prove a production root cause.
+- No manual/synthetic heartbeat, Workflow replay, public retry, challenge replay, lease mutation, production D1 write/migration, quota change, model change, Cron change, paid service or automatic rollback.
+
+---
+
 ## 2026-12-24T23:49:07Z — Consolidated heartbeat remediation release completed
 
 **Status: DEPLOYED — Worker v382 at 100% traffic.**
