@@ -1349,3 +1349,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Keep PR #1364 draft/unmerged. Apply only these exact corrections and rerun all five exact-head gates. v417 remains live; no natural heartbeat, AI inference, public action, production D1 write, Worker operation, restart or rollback occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:39:06Z.
+
+
+## 2026-12-25T15:39:07Z — PR #1364 repair-reservation failure exposed attempt-counting defect
+
+- Exact candidate head at failure: `e4240fe164a0dc6941dd45bb4671f6ea2acc2e41`. First-pass writing regression #51808397079 failed one of 108 tests: `a repair reservation failure preserves the first draft and records a safe pipeline diagnosis`. The failed reservation threw `D1_QUERY_FAILED` before the provider call, but the repair pipeline counted it as one inference.
+- Root cause: `repository.reserveUsage` exceptions are not tagged as `pre-inference-reservation` / `providerInvoked=false`, so the repair catch cannot distinguish a reservation failure from a provider call followed by usage-settlement failure. In addition, the recursive repair wrapper unconditionally increments `repairAttempts` when a returned reservation denial occurs before inference.
+- Candidate correction: mark thrown reservation failures as pre-inference and provider-not-invoked (while propagating confirmed D1 daily resource exhaustion unchanged); ensure a returned reservation denial also leaves the repair inference count unchanged; preserve counting for a provider inference whose later settlement fails, even if that settlement uses a D1 error code. Keep the regression asserting zero for reservation failure and two for the settlement failure.
+- PR #1364 remains draft and undeployed. Re-run all five exact-head gates on the resulting head. No production state changed; no D1 write/migration, Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:39:07Z`.
