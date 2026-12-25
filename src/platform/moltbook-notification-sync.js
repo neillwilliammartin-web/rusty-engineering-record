@@ -1593,6 +1593,27 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
     const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt);
     if (retry?.allowed === true && !['draft-content-rejected-terminal', 'notification-reply-expired'].includes(retry.reason)) {
       result.push(notification);
+      continue;
+    }
+    // Migrate old retryable draft holds into scheduled deferred work. Only
+    // uncertain public submissions/readbacks remain held for duplicate safety.
+    if (linkedJob.state === 'held' && retry && typeof repository.updateJob === 'function') {
+      if (retry.reason === 'draft-content-rejected-terminal') {
+        await repository.updateJob(transitionJob(linkedJob, 'failed', {
+          reason: 'notification-draft-content-rejected-terminal',
+          nextAttemptAt: null
+        }));
+      } else if ([
+        'draft-attempt-in-progress',
+        'resource-exhausted-until-next-utc-day',
+        'output-limited-until-next-utc-day',
+        'daily-draft-attempt-limit-reached'
+      ].includes(retry.reason)) {
+        const nextAttemptAt = retry.reason === 'draft-attempt-in-progress'
+          ? checkedAt
+          : new Date(Date.parse(checkedAt.slice(0, 10) + 'T00:00:00.000Z') + 24 * 60 * 60 * 1000).toISOString();
+        await repository.updateJob(transitionJob(linkedJob, 'deferred', { nextAttemptAt }));
+      }
     }
   }
   return result;
