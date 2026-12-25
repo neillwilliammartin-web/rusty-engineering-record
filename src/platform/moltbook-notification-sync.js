@@ -1938,7 +1938,7 @@ async function draftNotificationReplyWorkUnit({
               ? `A reply to ${author} is deferred until the daily AI resource allowance refreshes at 00:00 UTC.`
               : rejectedRetry.reason === 'output-limited-until-next-utc-day'
                 ? `An output-limited reply to ${author} is deferred until the next UTC day.`
-                : `A reply to ${author} is deferred until the next UTC day after three draft attempts.`);
+                : `A reply to ${author} is deferred until the next UTC day after two draft attempts.`);
           return Object.freeze({ status: 'handled' });
         }
         jobId = replacement.id;
@@ -2093,9 +2093,11 @@ async function draftNotificationReplyWorkUnit({
     summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
     summary.pendingWork.push(held.resourceExhausted
       ? 'The reply is deferred until the daily AI resource allowance refreshes at 00:00 UTC.'
-      : held.finalForDay
-        ? 'The reply is deferred until the next UTC day after three draft attempts; it is not left in the held queue.'
-        : 'The reply is scheduled for another controlled draft attempt on the next natural heartbeat.');
+      : held.terminalContentFailure
+        ? 'The rejected reply was closed as a terminal editorial outcome; it is not left in the retry queue.'
+        : held.finalForDay
+          ? 'The reply is deferred until the next UTC day after two draft attempts; it is not left in the held queue.'
+          : 'The reply is scheduled for another controlled draft attempt on the next natural heartbeat.');
     return Object.freeze({ status: 'handled' });
   }
   const job = createJob({
