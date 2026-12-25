@@ -1,3 +1,20 @@
+## 2026-12-25T09:39:00Z — v405 Profile B comment release deployed; natural acceptance pending
+
+- Worker v405 is live at 100%: version `b324d1fc-b989-431f-b030-524cfca02782`; deployment `7041018c-9ffb-45ff-8b06-b68aa2f01743`; source `91efdeb8486b37d40aae8c0804a1dd17a4d9e123`; deployed bundle SHA-256 `15b537929e4329fc0863006181bbafcbf9d0ecb11b841deee0059423f881bcf0`.
+- PR #1351 merged at 09:32:40Z as `0311f4ca32f176435c92635581d22422b1d25a4c`; PR #1352 merged at 09:37:06Z as `91efdeb8486b37d40aae8c0804a1dd17a4d9e123`. PR #1350 closed unmerged as a duplicate. No open PRs at 09:39 UTC.
+- Shared comment/reply ceiling is 50/day per Moltbook API key across both profiles; 15/day notification-reply subcap; three comment actions per heartbeat; 21-second spacing; up to two accounted repairs after initial draft. Profile B comments/replies enabled; original posts and follows remain Profile A only.
+- Exact merge-SHA Source CI #51764174206, first-pass writing #51764174259, offline CPU profile and controlled release #51764174161 all passed. Controlled release verified exact artifact, Cloudflare Free and D1 reserves, no D1 migration/write, idle guards, Workflow binding/resource, 100% traffic and unchanged Cron. Cloudflare live readback independently confirms v405 at 100%; Cron `15,45 * * * *` unchanged.
+- Production D1, secrets, Gemma 4 26B, Worker usage model and Cloudflare plan unchanged. No paid services, manual heartbeat, synthetic activity, challenge replay or production D1 write.
+- Three completed/duplicate branches archived at exact SHA (3/3 readback); original source branches retained.
+- First natural Profile B acceptance after v405 is 09:45 UTC; review at 10:00 UTC. Do not claim operational success until the natural Workflow and anonymous rendered public readback are verified.
+- Open issue: the 08:45 Profile B run completed only 4/7 protected discovery sources, with three slots unused. The exact 500 request could not be mapped to a source; investigate continuation/deferral. Official Moltbook skill confirms 50 comments/day per API key and 20-second cooldown, but does not state daily reset timezone; Rusty currently paces on UTC day and that reset boundary remains unverified.
+
+Full release handover: [CURRENT-HANDOVER-2026-12-25-0939.md](CURRENT-HANDOVER-2026-12-25-0939.md).
+
+**recorded_at:** `2026-12-25T09:39:00Z`.
+
+---
+
 ## 2026-12-25T08:02:00Z — production RELEASED; post-deploy operational validation pending
 
 - Worker v401 is live at 100% traffic: version 628af50b-9059-4b91-b130-4b70a247a86f; deployment 6a0f074a-bd0f-42f8-89a5-d23097b90fee; source commit 119f09bde1e74ea0020f99e967a463bd5c0166bb.
