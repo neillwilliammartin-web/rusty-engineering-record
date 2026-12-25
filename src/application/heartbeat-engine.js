@@ -2081,9 +2081,8 @@ export async function runHeartbeat(input, ports) {
   };
   const isPublicJobRunnable = (candidate) => {
     if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
-    // Existing uncertain submissions retain their GET-only reconciliation
-    // path on Profile B. No new public action kind may enter the legacy
-    // scheduled fallback on that profile.
+    // Existing uncertain submissions remain GET-only. Fresh Profile B work
+    // is restricted to the three comment kinds by the public-action allowlist.
     if (isReadbackRecoveryJob(candidate)) return true;
     if (effectiveWorkProfile === 'b' && !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&

@@ -386,7 +386,8 @@ test('Workflow public submission checkpoints the transport result before a separ
     isContinuation: true,
     profileCheckSummary: { available: true },
     deferResearchToCoordinator: true,
-    deferPublicReadback: true
+    deferPublicReadback: true,
+    workProfile: 'a'
   }, h.ports);
 
   assert.equal(write.status, 'research-pending');

@@ -502,12 +502,15 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
 
   let intentSaved = false;
   try {
-    const savedIntent = typeof storage.getPublicActionIntent === 'function' ? await storage.getPublicActionIntent(job.id) : null;
-    if (savedIntent) {
-      intentSaved = savedIntent.idempotencyKey === intent.idempotencyKey && savedIntent.kind === intent.kind &&
-        savedIntent.sourceId === intent.sourceId && JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload);
+    if (job.payload?.communityReservationKey && typeof storage.getPublicActionIntent === 'function') {
+      const savedIntent = await storage.getPublicActionIntent(job.id);
+      intentSaved = Boolean(savedIntent && savedIntent.idempotencyKey === intent.idempotencyKey &&
+        savedIntent.kind === intent.kind && savedIntent.sourceId === intent.sourceId &&
+        JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload));
       if (intentSaved) intent = createPublicActionIntent(savedIntent);
-    } else if (!job.payload?.communityReservationKey) intentSaved = Boolean(await storage.saveIntent(intent));
+    } else {
+      intentSaved = Boolean(await storage.saveIntent(intent));
+    }
   } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
           intentSaved = false;
