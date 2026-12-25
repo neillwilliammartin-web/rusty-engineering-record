@@ -1,3 +1,22 @@
+## 2026-12-25T00:03:15Z — bounded Profile A continuation after safe notification-reply readback
+
+Current production baseline: Worker `rusty-moltbook-live` v386, version `a2f343a6-2018-46b2-9b2d-454db0dda8b4`, deployment `f6e8f414-bea4-4dcb-8e36-bab47d04219b`, 100% traffic. Release source `f1a7519d893b11b1d4bc7ec8f1cede261a7d15e0`. Cron remains `15,45 * * * *`.
+
+This candidate adds one bounded Profile A continuation case after readback-only recovery of a notification reply. The prior notification reply must remain held and non-retryable. Continuation is allowed only when:
+- The original action was readback-only and made zero public writes in this recovery pass.
+- The transport receipt says accepted and carries a remote ID.
+- The resolution is explicitly non-retryable.
+- The exact heartbeat still owns an active lease with matching run ID, start time and expiry.
+- The public-action coordinator independently rechecks that the exact lease is still current and unexpired before any subsequent action.
+
+The Workflow reserves up to four bounded research steps, then allows the normal selector to consider a different eligible public action. The old notification reply is never resubmitted; rendered green Verified requirements, challenge handling, idempotency, 55/15 daily caps, three-actions-per-heartbeat and the 21-second gap remain unchanged. No posts or private messages are added.
+
+The source/test change is based on reviewed commit `410b2fbaccd05fd7a277f2879c06228901d798d7`; it adds the regression test `Profile A continues public actions after readback-only notification-reply recovery and research queueing`. This new branch must pass fresh exact-SHA Source CI, first-pass writing, fast PR feedback and offline CPU profile before merge. The guarded release must recheck Cloudflare Free/D1 reserves, immutable artifact, staging/production dry-runs, bindings, safe idle window, unchanged Cron and 100% traffic.
+
+No D1 migration/write, manual or synthetic heartbeat, Workflow replay, lease mutation, public retry, challenge replay, secret/model/quota/Cron change or paid resource is authorised.
+
+---
+
 ## 2026-12-24 23:58:56 UTC — guarded release trigger for exact unexpired-lease failure reporting
 
 The current production baseline remains Worker v384, version `e46a6419-1137-4126-807a-ac6fb5783d63`, deployment `c097c4f7-2632-45e8-982c-7dae115f91bd`, at 100% traffic from release commit `b459d36fff09ece0d1b6bdc99673ca8852fcf51b`. Cron remains `15,45 * * * *`.
