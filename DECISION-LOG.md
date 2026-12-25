@@ -1228,3 +1228,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Updated the resource-ledger table and regression to prove either notification replies or ordinary comments may consume all 50 shared submissions, while the parent ledger rejects submission 51. Updated the two unrelated AI/verification exhaustion fixtures to use the same 50/day notification child bucket; their AI/verification assertions are unchanged.
 - The heartbeat harness and legacy-hold regression are already restored to 50/day and clearing the old notification-only hold. No runtime source, model, AI inference budget, profile pacing, public action cap, or Workflow ceiling changed.
 - PR #1363 remains draft/unmerged/unreleased. Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must all pass on the resulting SHA. No production operation, D1 write/migration, live heartbeat, public action, synthetic activity, challenge replay, paid service or plan change occurred.
+
+
+## 2026-12-25T15:22:38Z — remove the last heartbeat-engine 15/day publishing assertion
+
+- Offline CPU profile #51806323667 on candidate SHA 7954b51c8c2bbd0526defd5c628bcb939a7f0d5b completed with one failing test out of 134 (133 passed): the heartbeat-engine regression still expected notification replies to stop at 15/day. The current runtime policy and test harness correctly use the shared 50/day ledger, so the old test was asserting the superseded sub-cap.
+- Replaced that obsolete test with a positive shared-pool regression: after 15 notification reservations, the next notification reply is processed, then an ordinary comment is also processed from the same remaining shared capacity. The 3-per-heartbeat ceiling, daily parent cap, profile pacing, 21-second spacing and readback safeguards remain in force.
+- Source CI #51806323682 and fast feedback #51806323641 were cancelled when the branch advanced; first-pass writing #51806323640 passed. CPU failure was isolated to the obsolete test expectation, not a measured CPU regression. All required gates must rerun on the new exact head.
+- The branch already contains the 50/day D1 and resource-ledger fixture corrections recorded at 15:21:59Z. No runtime source or production configuration changed in this correction.
+- PR #1363 remains draft/unmerged/unreleased. No production D1 write/migration, Worker operation/deployment, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:22:38Z.
