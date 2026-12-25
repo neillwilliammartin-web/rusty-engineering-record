@@ -696,6 +696,10 @@ async function runResearchWorkflowWork({
         });
 
   workflowEnvelope = outcome.envelope;
+  const researchJobIds = [...new Set((Array.isArray(outcome.outcomes) ? outcome.outcomes : [])
+    .flatMap(item => Array.isArray(item?.diagnostics?.jobIds) ? item.diagnostics.jobIds : [])
+    .filter(id => typeof id === 'string' && id.trim() && id.length <= 200)
+    .map(id => id.trim()))].slice(0, 12);
 
   // A GET-only thread recovery can consume the first public-action pass before
   // the research lane creates fresh discussion jobs. Continue the same exact
@@ -859,6 +863,7 @@ async function runResearchWorkflowWork({
     researchPhaseCheckpointed: outcome.status !== 'incomplete',
     researchStepStatus: outcome.status,
     researchStepsExecuted: outcome.executedSteps ?? 0,
+    researchJobIds,
     protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
     protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
     protectedResearchDeferredWorkUnit,
@@ -1554,6 +1559,7 @@ async function runWorkflowHeartbeatReportStep({
     const jobIds = [...new Set([
       result?.notificationReplyJobId,
       result?.publicActionJobId,
+      ...(Array.isArray(result?.researchJobIds) ? result.researchJobIds : []),
       ...(Array.isArray(result?.publicActionRecoveryEvidence)
         ? result.publicActionRecoveryEvidence.map(item => item?.jobId ?? item?.actionId) : [])
     ].filter(value => typeof value === 'string' && value.trim()).map(value => value.trim().slice(0, 200)))].slice(0, 12);
