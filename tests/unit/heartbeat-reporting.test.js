@@ -1977,6 +1977,59 @@ test('Workflow-nested public action evidence is included in scheduled wake total
 });
 
 
+
+test('readback-only recovery is visible evidence, not a new public action attempt in that wake', () => {
+  const heartbeatId = 'hb-readback-only-recovery';
+  const wakeSlot = '2026-12-25T00:15:00.000Z';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: wakeSlot,
+    updatedAt: '2026-12-25T00:17:33.000Z',
+    finishedAt: '2026-12-25T00:17:33.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: heartbeatId + ':workflow-report-updated',
+      heartbeatId,
+      at: '2026-12-25T00:17:33.000Z',
+      type: 'heartbeat-report-updated',
+      description: 'A previously submitted reply was checked without resubmitting it.',
+      details: {
+        workerRunId: heartbeatId,
+        wakeSlot,
+        workflow: true,
+        workflowSummary: { workProfile: 'a', workflowStatus: 'incomplete', workflowStepCount: 30 },
+        publicActionEvent: {
+          id: heartbeatId + ':public-action:prior-reply',
+          heartbeatId,
+          at: '2026-12-25T00:16:23.000Z',
+          type: 'public-action-held',
+          description: 'The earlier reply is visible but not Verified.',
+          details: {
+            actionId: 'notification-reply:prior-reply',
+            actionKind: 'notification-reply',
+            attempted: true,
+            readbackOnlyRecovery: true,
+            publicReadbackStatus: 'visible-unverified',
+            publicReadbackVisible: true,
+            publicVerificationStatus: 'unverified',
+            renderedVerificationStatus: 'unknown',
+            verificationRequired: true
+          }
+        }
+      }
+    })]
+  });
+  const wake = report.scheduledWakes[0];
+  assert.equal(wake.publicActionsAttempted, 0);
+  assert.equal(wake.publicActionsVisible, 1);
+  assert.equal(wake.publicActionsConfirmed, 0);
+  assert.equal(wake.publicActionsPendingVerification, 1);
+  assert.equal(wake.publicActionsReadbackOnly, 1);
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /0 attempted, 1 publicly visible, 0 Verified, 0 held, 1 awaiting verification, 1 readback-only recovery/u);
+});
+
+
 test('Workflow heartbeat reports reuse profile-check evidence and preserve unavailable notification values', () => {
   const heartbeatId = 'hb-profile-and-inbox-diagnostics';
   const wakeSlot = '2026-12-25T00:15:00.000Z';
