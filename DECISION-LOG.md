@@ -1401,3 +1401,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1364 remains draft/open/unmerged. Await Source CI and fast feedback, then review the final exact diff. Do not merge during the 15:45 natural heartbeat window; first v417 operational review is due 16:00 UTC. No production action occurred.
 
 **event_at:** 2026-12-25T15:40:16Z (test failure) and 2026-12-25T15:40:33Z (test correction); **recorded_at:** 2026-12-25T15:41:57Z.
+
+
+## 2026-12-25T15:43:09Z — make all pre-inference failures explicit before enforcing repair attempt accounting
+
+- Review of the current PR #1364 branch identified a remaining fail-open ambiguity: an untagged `D1_QUERY_FAILED` can arise before provider invocation from reservation reads, but it can also arise after provider invocation if daily-quota-lock persistence fails. Treating every untagged D1 error as zero-attempt could undercount a real provider call.
+- Decision: explicitly tag thrown pre-inference quota-lock/reservation checks with `stage=pre-inference-reservation` and `providerInvoked=false`; mark a quota-lock persistence failure after a provider response as provider-invoked; and count zero only when the result/error proves no provider call occurred. Remove the broad untagged D1 error heuristic.
+- Returned reservation denials and a pre-existing daily quota lock must also remain zero-inference results. Provider-invoked failures and all usage-settlement failures remain consumed attempts, including when their error code is D1_QUERY_FAILED.
+- Add regressions for returned reservation denial and quota-lock persistence failure; preserve existing tests for thrown reservation failure, provider-invoked D1 failure and settlement failure. All five gates must pass on the exact resulting head before merge.
+- PR #1364 remains draft/unmerged/undeployed. Worker v417 remains unchanged. No production D1 write/migration, Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:43:09Z`.
