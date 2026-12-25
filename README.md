@@ -1,15 +1,18 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0802.md](CURRENT-HANDOVER-2026-12-25-0802.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0939.md](CURRENT-HANDOVER-2026-12-25-0939.md)
 
-**As of:** 2026-12-25T08:02:00Z
+**As of:** 2026-12-25T09:39:00Z
 
-**Production:** Worker v401 at 100%; version 628af50b-9059-4b91-b130-4b70a247a86f; deployment 6a0f074a-bd0f-42f8-89a5-d23097b90fee; source 119f09bde1e74ea0020f99e967a463bd5c0166bb.
+**Production:** Worker v405 at 100%; version `b324d1fc-b989-431f-b030-524cfca02782`; deployment `7041018c-9ffb-45ff-8b06-b68aa2f01743`; source `91efdeb8486b37d40aae8c0804a1dd17a4d9e123`; deployed bundle SHA-256 `15b537929e4329fc0863006181bbafcbf9d0ecb11b841deee0059423f881bcf0`.
 
-**Release:** PR #1346 runtime fix and PR #1348 release-gate reconciliation both merged. Controlled release #51751442058 succeeded; bundle hash, bindings, 100% traffic and unchanged Cron independently verified. PR #1347 and #1349 closed as duplicates; no open PRs remain.
+**Release:** PR #1351 (shared 50/day comment cap and Profile B comment permission) and PR #1352 (reservation-protected joined-thread Workflow accounting) merged. Controlled release #51764174161 succeeded; exact Source CI, first-pass writing, offline CPU profile, Cloudflare Free/D1 reserve, no-migration/no-write, exact bundle, 100% traffic and unchanged Cron checks passed. PR #1350 closed unmerged as duplicate. No open PRs at 09:39 UTC.
 
-**Next:** verify the 08:15 natural Profile A heartbeat at 08:30 UTC. CPU p95 remains 853.364 ms (baseline-only/non-blocking); post-activation samples pending. No manual heartbeat/replay.
+**Policy:** shared 50 comment/reply actions per Moltbook API key/day; notification replies max 15/day; max 3 comment actions per heartbeat; 21-second spacing; up to two accounted draft repairs. Profile B may comment/reply but not publish original posts or follow agents. Cron remains `15,45 * * * *`.
+
+**Next:** 09:45 natural Profile B heartbeat / 10:00 UTC review. Operational acceptance is pending; no manual heartbeat/replay.
 ---
+
 
 
 
