@@ -442,7 +442,10 @@ async function planDiscoveredFollowJobs({
     maxFollowsPerDay: settings.maxFollowsPerDay ?? 3,
     now
   });
-  for (const job of planned.jobs) await repository.saveJob(job);
+  for (const job of planned.jobs) {
+    await repository.saveJob(job);
+    recordQueuedJobId(job);
+  }
   stats.jobsQueued = planned.jobs.length;
   stats.candidatesHeld = planned.held.length;
   stats.heldReasons = planned.held.slice(0, 10).map(item => ({
@@ -656,13 +659,18 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   for (const method of ['saveResearchRecord', 'listResearchRecords', 'setSchedule', 'getSchedule']) {
     if (typeof repository[method] !== 'function') throw new TypeError(`research repository missing ${method}`);
   }
-  const summary = { observedAt, agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {},
+  const summary = { observedAt, queuedJobIds: [], agentsFound: 0, discussionsFound: 0, initialThreadsChecked: 0, initialCommentsQueued: 0, initialCommentsSkipped: 0, initialCommentsDraftFailures: 0, initialCommentsFirstPassAccepted: 0, initialCommentsFirstPassFailures: 0, initialCommentsRepairedAccepted: 0, initialCommentDraftFailureReasons: {}, initialCommentDraftQaFailures: {},
     initialCommentDraftEditorialScores: {
       attempts: 0,
       totalScoreSum: 0,
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
     }, conversationsChecked: 0, conversationsDeferred: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionCandidatesExpired: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
+  const recordQueuedJobId = job => {
+    const id = typeof job?.id === 'string' ? job.id.trim() : '';
+    if (id && id.length <= 200 && summary.queuedJobIds.length < 12 &&
+        !summary.queuedJobIds.includes(id)) summary.queuedJobIds.push(id);
+  };
   let discussionPlanWorkProfile = workProfile;
   if (workUnit?.kind === 'discussion-discovery') {
     const heartbeatId = workUnit.recordId.startsWith('discussion-discovery:')
@@ -1359,6 +1367,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   }
                 });
                 await repository.saveJob(job);
+                recordQueuedJobId(job);
                 savedConversation.status = 'reply-queued';
                 savedConversation.draftQaAttemptCount = 0;
                 savedConversation.draftQaFeedback = null;
@@ -1906,6 +1915,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             commentDraftEditorialReview: sanitiseWritingExampleReview(drafted)
           } });
           await repository.saveJob(job);
+          recordQueuedJobId(job);
           await repository.saveResearchRecord({
             ...candidateRecord, status: 'join-queued', joinJobId: job.id,
             draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
