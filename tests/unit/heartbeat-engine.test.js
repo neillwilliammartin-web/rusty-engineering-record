@@ -29,9 +29,9 @@ test('explicit work profile fails closed when it conflicts with the natural wake
   }, h.ports), /does not match its natural UTC schedule slot/);
 });
 
-test('legacy :45 Profile B blocks new posts, ordinary comments and notification replies', async () => {
+test('legacy :45 Profile B blocks original posts but can submit eligible comments and notification replies', async () => {
   const now = '2026-12-22T00:45:00.000Z';
-  for (const kind of ['post', 'ordinary-comment', 'notification-reply']) {
+  for (const kind of ['post']) {
     const h = createHarness({ now });
     const candidate = job('profile-b-new-' + kind, kind, 2, now, now);
     const result = await engine.runHeartbeat({
@@ -48,6 +48,23 @@ test('legacy :45 Profile B blocks new posts, ordinary comments and notification 
     assert.equal(result.publicWrites, 0, kind + ' must not create a new public write on Profile B');
     assert.equal(candidate.state, 'queued', kind + ' must remain queued for Profile A');
     assert.equal(h.platform.writes.length, 0, kind + ' must not reach the platform submit adapter');
+  }
+  for (const kind of ['ordinary-comment', 'notification-reply']) {
+    const h = createHarness({ now });
+    const candidate = job('profile-b-comment-' + kind, kind, 2, now, now);
+    const result = await engine.runHeartbeat({
+      runId: 'profile-b-comment-' + kind,
+      logicalHeartbeatId: 'profile-b-comment-' + kind,
+      scheduledTime: Date.parse(now),
+      leaseMs: 60_000,
+      jobs: [candidate],
+      heartbeatState: h.heartbeatState,
+      isContinuation: true,
+      profileCheckSummary: { available: true },
+      deferResearchToCoordinator: true
+    }, h.ports);
+    assert.equal(result.publicWrites, 1, kind + ' should be eligible on Profile B');
+    assert.equal(h.platform.writes.length, 1, kind + ' should reach the public submit adapter');
   }
 });
 

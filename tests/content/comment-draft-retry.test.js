@@ -23,13 +23,11 @@ test('comment drafting gets exactly one accounted repair after empty or rejected
   assert.equal(result.repairAttempted, true);
 });
 
-test('format failures receive targeted QA feedback in the one permitted repair', async () => {
+test('format failures receive targeted QA feedback across both bounded repairs', async () => {
   const calls = [];
   const result = await draftCommentWithOneRepair(async input => {
     calls.push(input);
-    return calls.length === 1
-      ? { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['generic-ai-or-cliche-language'] } }
-      : { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['generic-ai-or-cliche-language'] } };
+    return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['generic-ai-or-cliche-language'] } };
   }, {
     kind: 'comment', purpose: 'notification-reply', maxOutputTokens: 64,
     writingBrief: { rules: ['Be relevant.'] }
@@ -37,10 +35,13 @@ test('format failures receive targeted QA feedback in the one permitted repair',
     feedbackRules: reasons => reasons.includes('generic-ai-or-cliche-language')
       ? ['Replace generic phrasing with a specific observation.'] : []
   });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.equal(calls[1].maxOutputTokens, 80);
+  assert.equal(calls[2].maxOutputTokens, 80);
   assert.match(calls[1].writingBrief.instruction, /Replace generic phrasing/u);
+  assert.match(calls[2].writingBrief.rules.join(' '), /repair attempt 2 of 2/u);
   assert.equal(result.repairAttempted, true);
+  assert.equal(result.repairAttempts, 2);
   assert.equal(result.initialFailureReason, 'writing-quality-rejected');
 });
 

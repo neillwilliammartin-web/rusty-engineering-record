@@ -2096,13 +2096,14 @@ export async function runHeartbeat(input, ports) {
   };
   const isPublicJobRunnable = (candidate) => {
     if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
-    // Existing uncertain submissions retain their GET-only reconciliation
-    // path on Profile B. No new public action kind may enter the legacy
-    // scheduled fallback on that profile.
+    // Existing uncertain submissions retain GET-only reconciliation. Profile B
+    // may also submit the three comment kinds; posts and unrelated public
+    // actions remain exclusive to Profile A.
     if (isReadbackRecoveryJob(candidate)) return true;
     if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
         input.commentPacingHold) return false;
-    if (effectiveWorkProfile === 'b' && PUBLIC_ACTION_KINDS.has(candidate.kind)) return false;
+    if (effectiveWorkProfile === 'b' && PUBLIC_ACTION_KINDS.has(candidate.kind) &&
+        !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
       canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind) &&
@@ -2409,7 +2410,7 @@ export async function runHeartbeat(input, ports) {
   };
 
   const applyCommentDailyPacing = async () => {
-    // Pace the combined 55/day allowance across UTC day. The ceiling grows
+    // Pace the combined 50/day allowance across UTC day. The ceiling grows
     // by roughly one action per natural :15/:45 wake; unused capacity carries
     // forward, while lane selection alternates notification and discussion.
     input.commentPacingHold = null;
