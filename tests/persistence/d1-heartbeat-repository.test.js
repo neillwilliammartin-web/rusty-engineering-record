@@ -196,7 +196,7 @@ test('due job listing includes held public-readback recovery jobs but not unrela
 test('stale public-action outcome holds are reselected for readback after a settled reservation', async () => {
   const { repository } = fixture();
   const at = '2026-12-24T22:45:00.000Z';
-  const running = job('notification-reply:stale-action-recovery', 'notification-reply', 2);
+  const running = { ...job('notification-reply:stale-action-recovery', 'notification-reply', 2), state: 'running' };
   await repository.saveJob(running);
   const reserved = await repository.reserveUsage('notificationReplies', 1, running.id, at);
   assert.equal(reserved.ok, true);
