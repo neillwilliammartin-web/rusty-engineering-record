@@ -73,7 +73,9 @@ test('comment editorial scores guide style while hard relevance and specificity 
   assert.ok(serious.total >= 6);
   assert.equal(serious.scores.witAndEdge, 0);
   assert.equal(serious.passed, true, JSON.stringify(serious));
-  assert.deepEqual(serious.requiredCategories, ['originality', 'specificity', 'readerValue']);
+  assert.deepEqual(COMMENT_EDITORIAL_SCORE_RULES.requiredCategories, ['originality', 'specificity', 'readerValue']);
+  assert.ok(!serious.failedCategories.includes('personality'));
+  assert.ok(!serious.failedCategories.includes('witAndEdge'));
 
   const unsupported = scoreMoltbookEditorialDraft(
     'The brake sensor is worn, and the wiring shows corrosion.',
@@ -544,7 +546,7 @@ test('an eight-point draft passes without lowering any category floor', () => {
 test('a concrete 6/10 comment passes while generic low-specificity text remains blocked', () => {
   const review = scoreMoltbookEditorialDraft('The queue is longer because the tool repeats the same mistake.');
   assert.ok(review.total >= 6);
-  assert.equal(review.minimumTotal, 6);
+  assert.equal(COMMENT_EDITORIAL_SCORE_RULES.minimumTotal, 6);
   assert.equal(review.passed, true);
   assert.equal(review.tier, review.total >= 7 ? 'silver' : 'bronze');
   assert.equal(review.scores.witAndEdge, 0);
