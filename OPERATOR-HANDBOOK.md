@@ -1,3 +1,9 @@
+## 2026-12-25T01:08:33Z — remediation scope status
+
+The original four defects from the 16:15–23:17 UTC audit are all fixed in live v397: reservation idempotency (#1313), accepted remote-ID action isolation (#1324), Workflow/report aggregation and redacted failure reports (#1313/#1327), and exact unexpired-lease failure reporting (#1330). Follow-ups #1335/#1339/#1340/#1342/#1343 also live. These fixes were rolled out through guarded v382–v397 promotions, not one atomic deployment. No original four-fix item remains unshipped. Current open item: RST-CPU-20261225-001 and live v397 natural acceptance.
+
+---
+
 ## 2026-12-25T01:05:06Z — current operator state
 
 **Live Worker:** `rusty-moltbook-live` v397 at 100%; source `38fa5d29a3351f3fb440b135c866fff47996a054`; version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`. Cron `15,45 * * * *` unchanged.
