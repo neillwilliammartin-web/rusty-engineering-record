@@ -1288,9 +1288,13 @@ test('public-submit step fails closed when its prepared marker is missing', asyn
 test('public-submit step treats an existing started marker as GET-only recovery', async () => {
   const step = durableStep();
   const calls = [];
+  const state = {
+    ...heartbeatState(),
+    notificationReplyActionsByHeartbeat: { heartbeatId, count: 2 }
+  };
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); },
+      async getHeartbeatState() { return state; },
       async getJob() { return job; },
       async getPublicActionIntent() { return intent; },
       async getPublicActionSubmission() {
@@ -1336,8 +1340,10 @@ test('public-submit step treats an existing started marker as GET-only recovery'
 
   assert.equal(result.submissionMarkerStatus, 'already-started');
   assert.equal(result.transportOutcome, 'unknown-before-recovery');
-  assert.equal(result.publicWrites, 1, 'an uncertain prior attempt must consume the write allowance conservatively');
-  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['public-actions'].used, 1);
+  assert.equal(result.publicWrites, 0, 'a marker started before this heartbeat is readback-only, not a new attempt');
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['public-actions'].used, 0);
+  assert.equal(state.notificationReplyActionsByHeartbeat.count, 2, 'readback recovery must not consume this heartbeat action cap');
+  assert.equal(state.lastPublicWriteAt, '2026-12-22T00:30:30.000Z', 'readback recovery must not move the last-write timestamp');
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.equal(calls.some(call => call[0] === 'save-receipt'), false);
@@ -1346,6 +1352,7 @@ test('public-submit step treats an existing started marker as GET-only recovery'
 
 test('accepted POST before receipt checkpoint replays through the started marker without a second POST', async () => {
   const saved = new Map();
+  const submissionStartedAt = '2026-12-22T00:45:10.000Z';
   let crashAfterFirstCallback = true;
   const step = {
     calls: [],
@@ -1380,7 +1387,7 @@ test('accepted POST before receipt checkpoint replays through the started marker
         async getPublicActionSubmission(id) { assert.equal(id, actionId); return markerAfter; }
       },
       ports: {
-        clock: { now: () => now },
+        clock: { now: () => submissionStartedAt },
         storage: {
           async savePublicActionPreparation() {
             return markerAfter?.state === 'prepared'
