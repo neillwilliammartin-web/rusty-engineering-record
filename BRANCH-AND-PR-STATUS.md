@@ -1,3 +1,15 @@
+## 2026-12-25T01:10:36Z — PR #1344 stale public-action recovery candidate
+
+- Sole open runtime PR: [#1344](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1344), branch `fix/recover-stale-public-action-readback-20261225`.
+- Exact head `62a9ba4571966456ab202ffbfb6969198c35577d`; base `38fa5d29a3351f3fb440b135c866fff47996a054` (v397 release source); 7 commits, 3 files, no behind commits.
+- Root cause: 22:45 Profile B failed with `reservation is not pending`; after the job was held with `stale-action-public-outcome-could-not-be-confirmed`, both the pending-marker and due-job selectors excluded the uncertain saved action.
+- Candidate admits only an exact matching held job, saved intent, receipt marker and accepted/timeout/unknown uncertain outcome to the existing GET-only recovery route. Profile B remains GET-only; Profile A has a constrained fallback. No POST/retry/challenge or D1 production mutation.
+- Regression coverage recreates the settled reservation, checks both selectors and asserts Profile B returns readback-only with zero writes/no POST.
+- Exact-head runs: Source CI #51699502773; first-pass writing #51699502796; offline CPU profile #51699502795; fast feedback #51699502816. All queued/in progress at 01:10:23Z; no pass claimed.
+- Production v397 remains at 100%; #1344 not merged/deployed. Operational acceptance pending next natural heartbeat.
+
+---
+
 ## 2026-12-25T00:49:53Z — v397 follow-up release and post-release checkpoint
 
 - PR #1343 merged at 00:45:21Z; tested PR head `9b84c5b76978ff7de873b0e8024c30be13fcaf07`; exact release commit `38fa5d29a3351f3fb440b135c866fff47996a054`.
