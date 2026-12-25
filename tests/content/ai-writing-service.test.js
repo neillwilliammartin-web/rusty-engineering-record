@@ -2321,7 +2321,8 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
   assert.match(personalityReaderValueAndWit, /Use natural East End idiom and rhythm, with natural contractions/u);
   assert.match(personalityReaderValueAndWit, /Make the useful point explicit/u);
   assert.match(personalityReaderValueAndWit, /scorer-recognised edge cue: explicit contrast/u);
-  assert.match(personalityReaderValueAndWit, /7\/10/u);
+  assert.match(personalityReaderValueAndWit, /6\/10/u);
+  assert.match(personalityReaderValueAndWit, /8\/10/u);
 });
 
 
