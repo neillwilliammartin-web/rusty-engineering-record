@@ -193,7 +193,7 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [legacyVisibleUnverifiedHeld, dueHeld, visibleUnverifiedHeld]);
 });
 
-test('stale public-action outcome holds are reselected for readback after a settled reservation', async () => {
+test('eligible stale public-action holds are reselected for readback but expired notification holds remain held', async () => {
   const { repository } = fixture();
   const at = '2026-12-24T22:45:00.000Z';
   const scheduledAt = '2026-12-24T20:15:00.000Z';
@@ -203,7 +203,7 @@ test('stale public-action outcome holds are reselected for readback after a sett
     state: 'running',
     createdAt: scheduledAt,
     scheduledAt,
-    payload: { text: 'hello stale action', notificationReceivedAt: scheduledAt }
+    payload: { text: 'hello stale action', notificationReceivedAt: '2026-12-22T22:24:44.227Z' }
   };
   await repository.saveJob(running);
   const reserved = await repository.reserveUsage('notificationReplies', 1, running.id, at);
@@ -246,11 +246,11 @@ test('stale public-action outcome holds are reselected for readback after a sett
   assert.ok(RECOVERABLE_HELD_JOB_REASONS.includes(held.reason));
   assert.equal(READBACK_RECOVERY_HELD_JOB_REASONS.includes(held.reason), false,
     'this reason is admitted only through the stricter saved-intent/outcome predicate');
-  const pending = await repository.listPendingPublicActionSubmissions(10, at);
-  assert.equal(pending.length, 1);
-  assert.equal(pending[0].job.id, held.id);
-  assert.equal(pending[0].submission.state, 'receipt-saved');
-  assert.equal(pending[0].outcome.resolution.state, 'uncertain');
+  assert.deepEqual(
+    await repository.listPendingPublicActionSubmissions(10, at),
+    [],
+    'uncertain held outcomes stay out of the pending-marker shortcut so they cannot starve Profile A work'
+  );
   assert.deepEqual(
     (await repository.listDueJobs(at, 10)).map(item => item.id),
     [held.id],
@@ -261,6 +261,16 @@ test('stale public-action outcome holds are reselected for readback after a sett
     [held.id],
     'held-job diagnostics must classify the stale public-action outcome as recoverable'
   );
+
+  const expired = {
+    ...held,
+    payload: { ...held.payload, notificationReceivedAt: '2026-12-21T22:24:44.227Z' }
+  };
+  assert.equal(await repository.updateJob(expired), true);
+  assert.deepEqual(await repository.listDueJobs(at, 10), [],
+    'the original 72-hour notification expiry is never bypassed');
+  assert.deepEqual(await repository.listRecoverableHeldJobs(10, at), [],
+    'expired stale-action holds are not presented as recoverable');
 });
 
 test('completed uncertain joined-discussion jobs load for readback-only recovery after the thread freshness window', async () => {
