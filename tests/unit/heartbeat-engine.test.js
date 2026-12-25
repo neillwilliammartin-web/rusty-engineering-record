@@ -1880,7 +1880,7 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
+    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' }, commentReplyAttempts: { dailyLimit: 50 }
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const draftHistoryLimits = [];
@@ -2396,39 +2396,50 @@ test('notification replies cannot exceed the shared three-comment heartbeat cap'
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
-test('notification replies can use the full shared 50/day allowance and stop only at the shared cap', async () => {
+test('notification replies stop at 15/day while ordinary comments can use the remaining shared pool', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now });
-  for (let index = 0; index < 50; index += 1) {
+  for (let index = 0; index < 15; index += 1) {
     const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
     assert.equal(reservation.ok, true);
     settleUsage(h.ledger, reservation.reservation.id, 1);
   }
 
-  const notification = job('notification-at-shared-daily-cap', 'notification-reply', 3, now);
+  const notification = job('notification-at-sub-cap', 'notification-reply', 3, now);
   const result = await engine.runHeartbeat({
-    runId: 'notification-shared-daily-cap-diagnostics',
-    logicalHeartbeatId: 'notification-shared-daily-cap-heartbeat',
+    runId: 'notification-sub-cap-diagnostics',
+    logicalHeartbeatId: 'notification-sub-cap-heartbeat',
     leaseMs: 60_000,
     jobs: [notification],
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.job.reason, 'shared-comment-reply-daily-limit');
+  assert.equal(result.job.reason, 'notification-reply-daily-limit');
   assert.equal(result.job.state, 'deferred');
   assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
   assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
-  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(result.resourceBudgetDiagnostics.actionBudget, null,
-    'the shared parent check stops the action before a child reservation is attempted');
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 50);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies']);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget.dailyLimit, 15);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 35);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
   assert.equal(h.platform.writes.length, 0);
+
+  const ordinary = job('ordinary-after-notification-sub-cap', 'ordinary-comment', 2, now);
+  const spillover = await engine.runHeartbeat({
+    runId: 'ordinary-notification-sub-cap-spillover',
+    logicalHeartbeatId: 'ordinary-notification-sub-cap-spillover',
+    leaseMs: 60_000,
+    jobs: [ordinary],
+    heartbeatState: h.heartbeatState
+  }, h.ports);
+  assert.equal(spillover.status, 'processed');
+  assert.equal(spillover.publicWrites, 1);
+  assert.equal(h.platform.writes.length, 1,
+    'the notification lane cap must not block ordinary comments using the remaining 35 shared slots');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
 });
 
 test('a legacy 15/day notification-only hold is cleared so replies use the shared pool', async () => {
