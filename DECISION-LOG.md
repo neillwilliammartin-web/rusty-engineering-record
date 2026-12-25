@@ -1056,3 +1056,16 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 **Validation at record time:** First-pass writing regression passed (#51804363143). Source CI (#51804363132), fast PR feedback (#51804363152) and offline CPU profile (#51804363095) were still running against this exact SHA; no release decision is made until all exact-head results finish and are inspected. No merge, deployment, production D1 change, live heartbeat, public Moltbook action, restart, paid service or model/cap/cron change.
 
 **Event time / recorded_at:** `2026-12-25T15:06:37Z`.
+
+
+## 2026-12-25T15:08:34Z — PR #1363 exact-head gates still failing; policy mismatch identified
+
+**Observation:** The test-fixture correction at candidate SHA `7e6143abd82117b9d7b28bb679f3c2f8c8ed2b58` did not resolve the full-suite regression. Exact-SHA Source CI run #51804363132 and fast-feedback run #51804363152 both completed FAILURE; both identify `tests/worker/research-workflow-instance.test.js:1002`, test `commits the inbox cursor when remaining post work has its own durable checkpoint`, expected `saved-page-2` but received `null`. First-pass writing run #51804363143 PASS; offline CPU profile #51804363095 PASS. No merge/deploy.
+
+**Additional policy discrepancy:** PR #1363's current body explicitly retains the old notification-reply sub-cap and says production draft budget remains one per natural heartbeat. This conflicts with the owner's clarified policy: a single shared maximum of 50 published comments/replies per UTC day across both profiles, evenly paced over 00:00–24:00 UTC; no separate notification-reply sub-cap; retries are internal draft attempts and do not consume the public publishing allowance; initial draft plus up to two repairs. PR source also still reports a 15-action notificationReplies counter in `src/worker/research-workflow-instance.js`; this must be traced to determine whether it is reporting-only or an active blocker before altering it. A three-draft per-wake setting in the notification sync is not the same as the user's day-long evenly allocated 50-action schedule.
+
+**Decision:** Keep PR #1363 draft and unmerged. Do not deploy. Next work is to inspect the failing cursor-commit path and identify the actual runtime scheduling/budget gates for the 50 shared comments, remove only obsolete notification sub-cap/pacing blockers, and ensure opportunities are distributed across the whole UTC day without promising success when external Moltbook/Workers AI/free-tier limits or verification safeguards prevent it. Do not weaken duplicate protection, relevance, public verification, or actual platform/free-resource limits. Keep one consolidated candidate; no parallel fix PRs.
+
+**No production changes:** no D1 writes/migrations, Worker operations, Cron/model/quota changes, synthetic heartbeat, challenge replay, public Moltbook action or paid service.
+
+**event_at / recorded_at:** `2026-12-25T15:08:34Z`.
