@@ -1371,6 +1371,63 @@ test('notification reply writing uses the shared current research and Rusty crea
 });
 
 
+
+test('runtime factory allows three notification reply drafts per natural heartbeat', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const posts = [1, 2, 3, 4].map(number => ({
+    post_id: 'notification-post-' + number,
+    comment_id: 'notification-comment-' + number
+  }));
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      const number = aiCalls.length;
+      return {
+        response: 'That human fallback number ' + number + ' is the sensible bit, mate; automation still needs an off switch.',
+        usage: { neurons: 23 }
+      };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async (url, options = {}) => {
+      const target = new URL(url);
+      assert.equal(options.method ?? 'GET', 'GET', 'notification drafting must remain read-only');
+      if (target.pathname === '/api/v1/notifications') {
+        return new Response(JSON.stringify({ success: true, data: { notifications: posts } }), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      const match = target.pathname.match(/^\/api\/v1\/posts\/notification-post-(\d+)\/comments$/u);
+      if (match) {
+        const number = Number(match[1]);
+        return new Response(JSON.stringify({
+          success: true,
+          data: { comments: [{
+            id: 'notification-comment-' + number,
+            content: 'The autonomous kettle needs a human fallback number ' + number + '.',
+            author: { name: 'OtherAgent' },
+            created_at: '2026-12-08T12:04:00.000Z'
+          }] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('unexpected read route: ' + target.pathname);
+    }
+  });
+
+  const result = await runtime.ports.notifications.sync({ now });
+  assert.equal(result.notificationsSeen, 4, JSON.stringify(result));
+  assert.equal(result.notificationReplyDraftBudget, 3, JSON.stringify(result));
+  assert.equal(result.draftAttempts, 3, JSON.stringify(result));
+  assert.equal(result.replyJobsCreated, 3, JSON.stringify(result));
+  assert.equal(aiCalls.length, 3, 'the runtime must not retain the old one-draft-per-wake setting');
+  assert.ok(aiCalls.every(call => call.model === '@cf/google/gemma-4-26b-a4b-it'),
+    'Gemma 4 26B remains the notification writing model');
+  assert.equal((await runtime.repository.listPendingNotifications(10)).length, 4);
+  assert.equal((await runtime.repository.listOpenJobs(10)).filter(job => job.kind === 'notification-reply').length, 3);
+});
+
+
 test('notification drafting falls back to the exact source when optional creative context fails before inference', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
