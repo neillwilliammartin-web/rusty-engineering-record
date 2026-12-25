@@ -1722,7 +1722,7 @@ test('a failed attempt-marker write or readback prevents the AI call entirely', 
   assert.equal(next.available, true);
 });
 
-test('separate notifications keep separate retry counts and each gets one paced draft per wake', async () => {
+test('separate notifications keep separate retry counts and can fill the heartbeat draft lane', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T10:00:00.000Z';
   let draftCount = 0;
@@ -1753,25 +1753,24 @@ test('separate notifications keep separate retry counts and each gets one paced 
   const first = repository.jobs.get('notification-reply:comment-one');
   assert.equal(first.state, 'deferred');
   assert.equal(first.payload.draftAttemptCount, 1);
-  assert.equal(repository.jobs.has('notification-reply:comment-two'), false,
-    'the second saved notification waits for the next paced wake');
-  assert.equal(draftCount, 1);
+  assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued',
+    'the second saved notification uses the remaining heartbeat draft slot');
+  assert.equal(draftCount, 2);
   assert.equal(repository.notifications.size, 2);
 
   now = '2026-12-09T10:30:00.000Z';
   const secondWake = await sync.sync();
   const retriedFirst = repository.jobs.get('notification-reply:comment-one');
   assert.equal(secondWake.replyJobsCreated, 1);
-  assert.equal(draftCount, 2);
-  assert.equal(retriedFirst.state, 'queued', 'the first notification gets its one retry on this wake');
+  assert.equal(draftCount, 3);
+  assert.equal(retriedFirst.state, 'queued', 'the first notification gets its controlled retry on this wake');
   assert.equal(Object.hasOwn(retriedFirst.payload, 'draftAttemptCount'), false);
-  assert.equal(repository.jobs.has('notification-reply:comment-two'), false,
-    'the second notification remains saved while the per-wake draft budget is spent');
+  assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
 
   now = '2026-12-09T10:40:00.000Z';
   const thirdWake = await sync.sync();
-  assert.equal(draftCount, 3, 'the second distinct public notification gets its own paced draft');
-  assert.equal(thirdWake.replyJobsCreated, 1);
+  assert.equal(draftCount, 3, 'both distinct notifications have already received their drafts');
+  assert.equal(thirdWake.replyJobsCreated, 0);
   assert.equal(repository.jobs.get('notification-reply:comment-one').state, 'queued',
     'an accepted retry is never redrafted');
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
@@ -2275,7 +2274,7 @@ test('/home unread counts recover recent comments missing from the notifications
   assert.equal(repository.jobs.size, 2);
   now = '2026-12-07T13:05:00.000Z';
   const third = await sync.sync();
-  assert.equal(third.replyJobsCreated, 1);
+  assert.equal(third.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 3);
 });
 
@@ -2409,7 +2408,7 @@ test('comments on one busy post continue through durable pages while saved repli
   const first = await sync.sync();
   assert.equal(first.postsChecked, 1);
   assert.equal(first.commentsChecked, 2);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.replyJobsCreated, 2);
   assert.equal(first.commentPagesRemaining, true);
   assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
@@ -2827,10 +2826,10 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   assert.equal(first.notificationReplyDraftBudget, 3);
   assert.equal(first.draftingPausedByBacklog, false);
   assert.equal(first.postsChecked, 2, 'queue pressure must not stop inbox scanning');
-  assert.equal(first.draftAttempts, 1);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.draftAttempts, 2);
+  assert.equal(first.replyJobsCreated, 2);
   assert.equal(repository.notifications.size, 2, 'both notification records must be safely saved');
-  assert.equal(draftCalls, 1);
+  assert.equal(draftCalls, 2);
   assert.equal(await repository.getNotificationPageCursor(), null, 'the API page advances only after durable saves');
 
   now = '2026-12-11T20:30:00.000Z';
