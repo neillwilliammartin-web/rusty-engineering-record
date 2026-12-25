@@ -1,16 +1,19 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-25-1436.md](CURRENT-HANDOVER-2026-12-25-1436.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-1600.md](CURRENT-HANDOVER-2026-12-25-1600.md)
 
-**As of:** 2026-12-25T14:40:03Z
+**As of:** 2026-12-25T16:01:34Z
 
-**Production:** Worker v414 at 100%; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; source `8d9a31231f3acc08bd7811967826b615d12e7aa9`; index.js SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`.
+**Production:** Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`. PR #1364 is source-merged but not deployed; its controlled release was blocked safely by the active-Workflow gate.
 
-**Release:** PR #1359 and controlled release #51800502439 succeeded (34/34). Exact-head and merged-SHA CI, first-pass writing, offline verification and offline CPU profile passed. Cloudflare Free/D1 reserves, no-migration/no-write, existing Workflow resource, exact bundle, 100% traffic and unchanged Cron passed. No open runtime PRs.
+**Latest heartbeat:** 15:45 Profile B completed at Workflow level (33 steps, no execution error), but logical status is `completed-with-holds`. One new notification reply is visible-unverified; no green Verified badge. Full report: [Notion — 15:45 Profile B, reviewed 16:00](https://app.notion.com/p/44181affb0fd81c8a25ac7bdcf73babd?pvs=204).
 
-**Policy:** shared 50 comment/reply actions per Moltbook API key/day; notification replies max 15/day; max 3 comment actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
+**Active candidate:** PR #1366 is the single open draft follow-up at exact head `8c2dc18a0303f3e632a596e031c9879b8173e744`. Four GitHub Actions checks pass; offline verification regression is N/A by path filter and covered by Source CI. Keep draft until the pending public readback recovery is observed.
 
-**Next:** 14:45 natural Profile B heartbeat / 15:00 UTC review. Operational acceptance is pending; no manual heartbeat/replay.
+**Policy:** 50 shared published comments/replies per UTC day across both profiles; no notification-only publishing sub-cap; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
+
+**Next:** 16:15 natural Profile A / 16:30 UTC review. Pending public readback recovery at 16:17:57.708 UTC; no manual heartbeat/replay, public test, restart, pause, rollback or redeploy.
+
 
 ---
 
