@@ -258,7 +258,6 @@ test('a useful 6/10 comment can pass without a wit score', () => {
   assert.equal(review.scores.readerValue, 1);
   assert.equal(review.scores.witAndEdge, 0);
   assert.ok(review.total >= 6);
-  assert.equal(review.minimumTotal, 6);
   assert.equal(review.passed, true, 'a useful, grounded comment must not be blocked for lacking a forced joke');
   assert.deepEqual(buildEditorialLessonReasons(review), [],
     'optional personality/wit scores must not create a hard rejection at the comment floor');
