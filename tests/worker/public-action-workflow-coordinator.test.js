@@ -2605,7 +2605,7 @@ test('prepared original post is deferred without submission when durable daily c
 });
 
 
-test('Profile B can publish a fresh joined-thread comment while quarantined posts remain isolated', async () => {
+test('Profile B can prepare a fresh due thread-participation comment while quarantined posts remain isolated', async () => {
   const step = durableStep();
   const calls = [];
   const remoteId = 'remote-quarantined-post';
@@ -2678,16 +2678,15 @@ test('Profile B can publish a fresh joined-thread comment while quarantined post
       assert.equal(input.workProfile, 'b');
       assert.deepEqual(input.jobs.map(item => item.kind), ['thread-participation']);
       return {
-        status: 'processed', job: threadJob, publicWrites: 1,
-        publicReadback: 'visible', resolution: { state: 'visible', retryable: false },
-        publicReadbackEvidence: { available: true, visible: true, threadListed: true, verificationStatus: 'verified' }
+        status: 'prepared', job: threadJob, publicWrites: 0,
+        preparedPublicAction: { actionId: threadJob.id, reservationId: 'usage-reservation:thread', kind: 'thread-participation', utcDate: now.slice(0, 10) }
       };
     }
   });
 
-  assert.equal(result.status, 'processed');
-  assert.equal(result.publicWrites, 1);
-  assert.equal(result.job.kind, 'thread-participation');
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.preparedPublicAction.kind, 'thread-participation');
   assert.equal(heartbeatRunnerCalls, 1);
   assert.deepEqual(calls, [['pending', 50], ['due-jobs', now, 500]]);
 });
