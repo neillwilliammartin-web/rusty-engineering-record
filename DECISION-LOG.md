@@ -1483,3 +1483,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No manual heartbeat, public Moltbook action, D1 write/migration, Worker restart/pause, challenge replay, paid service, model/secret/quota/plan/Cron change occurred in this checkpoint.
 
 **recorded_at:** `2026-12-25T15:46:18Z`.
+
+
+## 2026-12-25T15:46:39Z — PR #1364 promotion safely aborted by live-heartbeat idle guard
+
+- Controlled release workflow #51809172783 for merge SHA `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` completed its account-wide Cloudflare Free reserve and legacy Cron CPU baseline checks successfully, but failed at `Wait for safe Cron gap and heartbeat-idle confirmation`. It did not reach or execute any promotion step.
+- Read-only Cloudflare Workflow inspection confirmed the genuine natural Profile B heartbeat `rusty-online-20261225154500000` was still running at the time of the gate: workflow `rusty-research-workflow`, status `running`, 14 steps, 12 completed, one incomplete and one in progress (notification-page), with zero public writes at the readback. This explains the no-idle-window result.
+- Production remains Worker v417 at 100%; no candidate version was promoted, no rollback/restart/pause occurred, Cron remains `15,45 * * * *`, and D1 remained untouched. The failure is a timing guard, not a Cloudflare Free reserve or CPU-baseline failure.
+- Decision: do not bypass or manually restart the heartbeat. Wait for this natural instance to complete, review it at the user's normal 16:00 checkpoint using Notion control board, timetable and actual heartbeat evidence, then retry only the controlled release workflow on the same exact merge SHA after a fresh safe-idle check. No manual Worker deployment.
+- The post-merge source branch commit `fc48de4eadd8713c8a3dc084aa99f01a12811aa1` remains outside the merged PR and unvalidated; keep it separate from the v418 release retry.
+
+**event_at:** `2026-12-25T15:46:39Z`; **recorded_at:** `2026-12-25T15:47:20Z`.
