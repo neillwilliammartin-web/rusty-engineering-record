@@ -2465,24 +2465,26 @@ test('shared 50-per-day exhaustion is identified as Rusty internal policy with i
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('legacy unattributed comment reservations count against both profile caps', async () => {
+test('legacy unattributed comments follow the shared pacing schedule, not a hard profile cap', async () => {
   const now='2026-12-19T12:00:00.000Z',h=createHarness({now});
   for(let i=0;i<30;i++){const r=reserveUsage(h.ledger,'ordinaryComments',1,'legacy-comment-'+i,now);assert.equal(r.ok,true);settleUsage(h.ledger,r.reservation.id,1);}
   const waiting=job('legacy-unattributed-comment','ordinary-comment',2,now);
   const result=await engine.runHeartbeat({runId:'legacy-unattributed-comment',logicalHeartbeatId:'legacy-unattributed-comment-hb',leaseMs:60000,jobs:[waiting],heartbeatState:h.heartbeatState},h.ports);
-  assert.equal(result.job.reason,'profile-comment-daily-limit');assert.equal(result.job.nextAttemptAt,'2026-12-20T00:00:00.000Z');assert.equal(h.platform.writes.length,0);
+  assert.equal(result.job.reason,'profile-comment-pacing');
+  assert.equal(result.job.nextAttemptAt,'2026-12-19T14:15:00.000Z');
+  assert.equal(h.platform.writes.length,0);
 });
 
-test('Profile A and Profile B independently pace and cap at 25 comments each', async () => {
+test('the shared 50-action pool is paced across both profiles without a hard 25-action cap', async () => {
   const scenarios=[
-    {profile:'a',now:'2026-12-25T11:15:00.000Z',a:13,b:0,reason:'profile-comment-pacing',next:'2026-12-25T12:15:00.000Z'},
-    {profile:'b',now:'2026-12-25T11:45:00.000Z',a:0,b:13,reason:'profile-comment-pacing',next:'2026-12-25T12:45:00.000Z'},
-    {profile:'a',now:'2026-12-25T23:15:00.000Z',a:25,b:10,reason:'profile-comment-daily-limit',next:'2026-12-26T00:00:00.000Z'},
-    {profile:'b',now:'2026-12-25T23:45:00.000Z',a:25,b:24,reason:null}
+    {profile:'a',now:'2026-12-25T11:15:00.000Z',a:13,b:11,total:24,reason:'profile-comment-pacing',next:'2026-12-25T11:45:00.000Z'},
+    {profile:'b',now:'2026-12-25T11:45:00.000Z',a:13,b:13,total:26,reason:'profile-comment-pacing',next:'2026-12-25T12:15:00.000Z'},
+    {profile:'a',now:'2026-12-25T23:15:00.000Z',a:35,b:15,total:50,reason:'profile-comment-daily-limit',next:'2026-12-26T00:00:00.000Z'},
+    {profile:'b',now:'2026-12-25T23:45:00.000Z',a:30,b:19,total:49,reason:null}
   ];
   for(const s of scenarios){
-    const id='profile-paced-'+s.profile,h=createHarness({now:s.now,visibleIds:[id]}),total=s.a+s.b;
-    h.storage.getSharedCommentReplyBudgetSnapshot=async at=>({dayUtc:at.slice(0,10),snapshotAt:at,sharedCommitted:total,joinedCommitted:0,committed:total,sharedUsed:total,sharedPending:0,sharedUncertain:0,joinedUsed:0,joinedPending:0,joinedUncertain:0,profileACommitted:s.a,profileBCommitted:s.b,profileUnknownCommitted:0,limit:50,remaining:50-total});
+    const id='profile-paced-'+s.profile,h=createHarness({now:s.now,visibleIds:[id]});
+    h.storage.getSharedCommentReplyBudgetSnapshot=async at=>({dayUtc:at.slice(0,10),snapshotAt:at,sharedCommitted:s.total,joinedCommitted:0,committed:s.total,sharedUsed:s.total,sharedPending:0,sharedUncertain:0,joinedUsed:0,joinedPending:0,joinedUncertain:0,profileACommitted:s.a,profileBCommitted:s.b,profileUnknownCommitted:0,limit:50,remaining:50-s.total});
     const candidate=job(id,'ordinary-comment',2,s.now,s.now);
     const result=await engine.runHeartbeat({runId:id,logicalHeartbeatId:id,scheduledTime:Date.parse(s.now),workProfile:s.profile,leaseMs:60000,jobs:[candidate],heartbeatState:h.heartbeatState,profileCheckSummary:{available:true},deferResearchToCoordinator:true},h.ports);
     if(s.reason){assert.equal(result.job.reason,s.reason);assert.equal(result.job.nextAttemptAt,s.next);assert.equal(h.platform.writes.length,0);}
