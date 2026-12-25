@@ -1,3 +1,12 @@
+## 2026-12-25T16:01:34Z — post-review release and candidate state
+
+- Production: Worker v417 remains at 100%; PR #1364 is merged to source as f4f6719 but not deployed. Controlled release run #51809172783 failed safely at the no-active-Workflow gate while the 15:45 natural instance was active. No upload, staging, traffic shift or production mutation occurred.
+- PR #1366 is the single active draft candidate: branch fix/20261225-repair-attempt-reservation-accounting, exact head 8c2dc18a0303f3e632a596e031c9879b8173e744, base f4f6719fb15ebfd9c4d15e1353ac0fafb660d401. Four GitHub Actions checks pass: Source CI, fast feedback, first-pass writing, offline CPU profile. Offline verification regression is N/A under its path filter and included in Source CI's full offline test collector. Cloudflare Workers and Pages check suite is queued but is not one of the five repository release gates.
+- The 15:45 heartbeat review found one public reply visible-unverified; readback recovery is scheduled for 16:17:57.708Z. Do not merge PR #1366 or deploy until the recovery window is observed and all exact-head release requirements are resolved.
+- Duplicate branch fix/notification-total-attempt-budget-20261225 remains preserved at fc48de4eadd8713c8a3dc084aa99f01a12811aa1; archive refs for both 7bcf49516e57d774590e00855f8290305cf293d4 and fc48de4eadd8713c8a3dc084aa99f01a12811aa1 are recorded in RECYCLE-BIN.md. Original branch not deleted or rewritten.
+
+---
+
 ## 2026-12-25T15:52:00Z — branch and PR inventory
 
 - PR #1363: MERGED, source merge d79666029c637dccac22a75292409deb990910f0; release deployed v417; follow-up inference-cap PR #1364 is merged as f4f6719fb15ebfd9c4d15e1353ac0fafb660d401 but its controlled release run failed safely at preflight and is NOT deployed.
