@@ -1,3 +1,39 @@
+## 2026-12-25T06:18:42.346Z — six-heartbeat audit complete; one candidate ready
+
+**Audit window:** 25 December 2026, 02:45–05:15 UTC. The full ten-section report and 17-department scorecard (3 PASS / 16 assessable; 1 N/A) are recorded in the [Notion heartbeat audit](https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b?pvs=204).
+
+| UTC slot | Profile | Workflow outcome | Key note |
+|---|---|---|---|
+| 02:45 | B | Completed | No Workflow failure |
+| 03:15 | A | Failed | Duplicate completed work-unit identity |
+| 03:45 | B | Completed | No Workflow failure |
+| 04:15 | A | Failed | Same work-unit identity error |
+| 04:45 | B | Completed | Notification inbox read failed |
+| 05:15 | A | Failed | Same work-unit identity error; notification read failure and repeated saved-comment work |
+
+**Confirmed issues and evidence**
+
+1. Profile A at 03:15, 04:15 and 05:15 failed with the exact TypeError: active Workflow work unit is already marked complete. The public-action continuation reused the completed public-action:next-due key.
+2. At 05:15, eight notification-comment steps revisited the same saved comment after a failed thread read. D1 page state retained the comment as both processed and pending, with readFailed=true and hasMoreSelected=true. The internal notification allowance reached 10/10; this is Rusty's internal cap, not a Cloudflare quota.
+3. Profile B at 04:45 and Profile A at 05:15 received notification-inbox-read-failed. The upstream HTTP/provider status was not captured, so the underlying cause remains unclassified. Pending work and cursor were retained.
+4. All six public-action steps were readback-only recovery with publicWrites=0. Existing accepted submissions remain uncertain, non-retryable and without green public verification. No new public POST was attempted or confirmed.
+
+**Single consolidated candidate:** [PR #1346](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1346), branch fix/comment-editorial-floor-consolidated-20261225, based on production release SHA 9847a8593fc58a39bab1b0b5ca43e314b42c2222; exact head b85e87d13d5bd5c058243a7c92baf87619ea4598.
+
+- Uses a deterministic continuation work-unit key without weakening the strict completion validator.
+- Tracks comment IDs processed during the current heartbeat and, after a failed thread read, reuses saved D1 notification data instead of issuing another thread GET. Distinct saved comments remain eligible; a new natural heartbeat can resume pending work.
+- Allows comments to pass from 6/10 when originality, specificity and reader value are present; personality/wit are advisory. Original-post thresholds and hard relevance, repetition and generic-acknowledgement protections remain unchanged.
+- All five exact-head checks passed: full Source CI/offline suite and dry-run build, fast feedback, offline verification regression, first-pass writing regression and offline CPU profile. Optional non-matching CPU comparisons were skipped.
+- 13 changed files, source and regression tests only; no migration, configuration, secret, model, quota, pacing or Cron change.
+
+**Production remains unchanged:** Worker v399, version 59c25ee6-370c-4c29-8c97-2ff80b6a6e01, deployment 06ffcb8a-082d-4283-ada5-c977c2ff4a5e, 100% traffic; source SHA 9847a8593fc58a39bab1b0b5ca43e314b42c2222; bundle SHA-256 7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345; Cron 15,45 * * * *. Gemma 4 26B, £0/Cloudflare Free and all public-action limits remain unchanged. PR #1346 is open, mergeable and not merged or deployed.
+
+**Next review:** 06:30 UTC for the natural 06:15 Profile A heartbeat; then 07:00 UTC for 06:45 Profile B. Do not trigger or replay heartbeats.
+
+**recorded_at:** 2026-12-25T06:18:42.346Z.
+
+---
+
 ## 2026-12-25T01:33:46Z — additional Profile B source denials identified
 
 A deeper read of durable discovery records found two further outcomes that were not fully represented in the earlier heartbeat summaries:

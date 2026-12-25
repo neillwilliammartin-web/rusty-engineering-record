@@ -1,3 +1,16 @@
+## 2026-12-25T06:18:42.346Z — current verified position
+
+- Six natural heartbeat slots from 02:45 through 05:15 UTC have been audited. Three Profile A Workflows (03:15, 04:15, 05:15) failed with the same completed-work-unit TypeError; three Profile B Workflows completed (02:45, 03:45, 04:45).
+- 04:45 Profile B and 05:15 Profile A had notification-inbox-read-failed; upstream status is unavailable. 05:15 also processed the same saved comment eight times after a failed thread read, consuming the internal notification allowance 10/10.
+- All six public-action steps were readback-only with publicWrites=0. No new public POST was attempted or confirmed; existing accepted submissions remain uncertain/non-retryable without green Verified evidence.
+- One consolidated candidate is open: [PR #1346](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1346), head b85e87d13d5bd5c058243a7c92baf87619ea4598, base production SHA 9847a8593fc58a39bab1b0b5ca43e314b42c2222. All five exact-head checks passed. The candidate fixes continuation identity and same-wake notification repetition, and relaxes only the comment editorial floor.
+- Production is still Worker v399 at 100%, version 59c25ee6-370c-4c29-8c97-2ff80b6a6e01, deployment 06ffcb8a-082d-4283-ada5-c977c2ff4a5e. No merge/deploy, D1 migration/write, configuration or model change.
+- Full ten-section report and 17-department scorecard: [Notion audit](https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b?pvs=204).
+
+**recorded_at:** 2026-12-25T06:18:42.346Z.
+
+---
+
 ## 2026-12-25T01:33:46Z — Profile B discovery error reconciliation
 
 The 22:45 Profile B run received Moltbook HTTP 403 `geo_blocked` from all seven protected discovery endpoints; zero discovery candidates were saved. A separate existing-candidate source read also returned 403 and created no public-action job. At 00:45, `posts:rising` returned HTTP 500 and its fallback was safely deferred because RSS had already consumed the independent `research-optional` lane (1/1); the other six sources ran and five candidates persisted. This is not Cloudflare quota exhaustion. No geo-block bypass, lane borrowing or blind retry was attempted.

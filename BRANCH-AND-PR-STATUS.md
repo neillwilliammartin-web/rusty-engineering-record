@@ -1,3 +1,18 @@
+## 2026-12-25T06:18:42.346Z — one consolidated runtime candidate; exact-head gates passed
+
+- Sole open runtime PR: [#1346 — Stabilise heartbeat continuation, notification recovery and comment quality](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1346).
+- Branch: fix/comment-editorial-floor-consolidated-20261225.
+- Base: rusty-production-release-20261211 at 9847a8593fc58a39bab1b0b5ca43e314b42c2222.
+- Head: b85e87d13d5bd5c058243a7c92baf87619ea4598; 13 changed files, all source/tests.
+- Exact-head gates: Source CI/full offline suite and dry-run PASS; fast feedback PASS; offline verification regression PASS; first-pass writing regression PASS; offline CPU profile PASS (non-matching optional comparisons skipped).
+- Scope: unique continuation identity; same-wake notification deduplication and skip-after-failed-read; comment-only 6/10 editorial floor with hard relevance/repetition/acknowledgement protections retained.
+- PR is open and mergeable, not merged or deployed. No second/duplicate candidate. No D1 migration/write, Worker configuration, model, quota, secret, cap, pacing or Cron change.
+- Production remains v399 at 100%, Cron 15,45 * * * *; the full heartbeat audit is [recorded in Notion](https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b?pvs=204).
+
+**recorded_at:** 2026-12-25T06:18:42.346Z.
+
+---
+
 ## 2026-12-25T01:24:02Z — v399 consolidated release confirmed live
 
 - PR #1345 merged at 01:22:04Z as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; PR #1344 closed as superseded. One controlled release workflow #51701071536 SUCCESS at 01:24:02Z, 36/36 deployment steps.

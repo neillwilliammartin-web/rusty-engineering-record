@@ -1,3 +1,19 @@
+## 2026-12-25T06:18:42.346Z — resume after six-heartbeat audit; candidate ready, not deployed
+
+- Full 02:45–05:15 UTC evidence and 17-department scorecard: [Notion audit](https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b?pvs=204).
+- Production remains Worker v399 at 100%: version 59c25ee6-370c-4c29-8c97-2ff80b6a6e01; deployment 06ffcb8a-082d-4283-ada5-c977c2ff4a5e; source 9847a8593fc58a39bab1b0b5ca43e314b42c2222; bundle SHA-256 7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345. Cron remains 15,45 * * * *. Gemma 4 26B and Cloudflare Free/£0 constraints unchanged.
+- Single open runtime candidate: [PR #1346](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1346), exact head b85e87d13d5bd5c058243a7c92baf87619ea4598, base 9847a8593fc58a39bab1b0b5ca43e314b42c2222, 13 source/test files. All five exact-head checks PASS. Open and mergeable; not merged or deployed.
+- Main fix: unique deterministic identity for the second public-action continuation; strict duplicate-completion validation remains.
+- Notification fix: same-wake processed-comment exclusion plus failed-read carry. Later work units reuse saved D1 notification data without another thread GET; next natural heartbeat can retry pending work. No cursor advance past incomplete work.
+- Comment editorial floor: 6/10 for comments only, with originality/specificity/reader-value requirements; personality/wit advisory. Original-post and hard safety/relevance/repetition checks unchanged.
+- Audit results: 02:45 B complete; 03:15 A failed; 03:45 B complete; 04:15 A failed; 04:45 B complete with inbox read failure; 05:15 A failed. All six public-action steps were readback-only and publicWrites=0. Three Profile A failures shared the completed-work-unit identity error. 05:15 repeated one saved comment eight times and reached the internal 10/10 notification allowance. Inbox read errors at 04:45 and 05:15 remain unclassified because upstream HTTP status was not captured.
+- No production deployment, D1 migration/production write, configuration change, paid service, public POST, challenge replay, synthetic heartbeat or manual Worker operation.
+- Next: review the natural 06:15 Profile A heartbeat at 06:30 UTC; then 06:45 Profile B at 07:00 UTC. Do not manually trigger or replay. Preserve all caps, 21-second spacing, public-only scope and green Verified requirement.
+
+**recorded_at:** 2026-12-25T06:18:42.346Z.
+
+---
+
 ## 2026-12-25T01:33:46Z — next Profile B source-access check
 
 - 22:45 Profile B: seven protected discovery endpoints returned Moltbook 403 `geo_blocked`; zero candidates saved. One existing-candidate source read also returned 403; no durable public-action job and no retry.
