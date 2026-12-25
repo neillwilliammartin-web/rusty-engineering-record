@@ -1631,3 +1631,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production changes, D1 writes/migrations, Worker operations, Cron/model/secret/quota/plan changes, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
 
 **event_at / recorded_at:** `2026-12-25T16:04:42Z`.
+
+
+## 2026-12-25T16:05:51Z — consolidate PR #1367 into #1366 and restore draft release hold
+
+- PR #1367 (`fix/20261225-notification-attempt-accounting-hardening`) was closed unmerged at 16:03:13Z after exact preservation. Its four source/test file blob SHAs match PR #1366 head `8391f3d682cb5c6b24480639895125bc239d1341` exactly. Archive ref `archive/recycle-bin/2026-12/branch-fix/20261225-notification-attempt-accounting-hardening-82b6d63c` was compared against source SHA `82b6d63c42d18656030e5aecb38da142fc829e2c`: identical, 0 ahead / 0 behind. Original branch retained; no deletion or rewrite. RECYCLE-BIN.md updated.
+- Canonical PR #1366 advanced from `8c2dc18a0303f3e632a596e031c9879b8173e744` to `8391f3d682cb5c6b24480639895125bc239d1341` via commit `Make notification inference attempt accounting fail-closed`. The added change tags pre-inference quota-lock read failures as not provider-invoked, removes the broad untagged D1-query heuristic, and ensures quota-lock persistence failures after provider invocation still settle reserved usage and consume the attempt. Two regression tests were added.
+- Exact-head checks at `8391f3d...`: Source CI `51811385456` PASS; fast feedback `51811385349` PASS; first-pass writing `51811385483` PASS; offline CPU profile `51811385386` PASS. Offline verification regression is N/A under its documented path filter; Source CI full offline suite covers the affected verification tests. Separate Cloudflare Workers and Pages check is queued but is not one of the five repository release gates.
+- PR #1366 was briefly marked ready at 16:04:39Z by a parallel action. Because the new public reply remains visible-unverified and its readback recovery is pending, it was converted back to DRAFT at 16:05:41Z. PR body was updated at 16:05:51Z to record the exact current head, checks, absorbed duplicate and recovery hold. PR #1366 remains the sole active candidate.
+- No merge/deploy, production D1 write/migration, Worker/Cron/Workflow change, model/secret/quota/plan change, synthetic heartbeat, challenge replay, public Moltbook action, paid service or new service occurred.
+
+**event_at:** `2026-12-25T16:02:35Z–16:05:51Z`; **recorded_at:** `2026-12-25T16:05:51Z`.
