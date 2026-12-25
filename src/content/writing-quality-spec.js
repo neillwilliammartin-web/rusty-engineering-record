@@ -44,7 +44,7 @@ const EDITORIAL_CATEGORY_SLUGS = Object.freeze({
   witAndEdge: 'wit-and-edge'
 });
 
-export function buildEditorialLessonReasons(review) {
+export function buildEditorialLessonReasons(review, kind = 'comment') {
   if (!review || typeof review !== 'object' || !review.scores || typeof review.scores !== 'object') return [];
   const reasons = [];
   // Specific hard editorial defects must reach the next prompt before broad
@@ -67,12 +67,14 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('catchwordOnly')) {
     reasons.push('editorial-catchword-only-below-minimum');
   }
-  const minimumTotal = Number.isFinite(review.minimumTotal)
-    ? review.minimumTotal : EDITORIAL_SCORE_RULES.minimumTotal;
-  const requiredCategories = Array.isArray(review.requiredCategories)
-    ? review.requiredCategories : EDITORIAL_SCORE_CATEGORIES;
-  const requiredCategoryMinimums = review.requiredCategoryMinimums &&
-    typeof review.requiredCategoryMinimums === 'object' ? review.requiredCategoryMinimums : null;
+  const minimumTotal = kind === 'comment'
+    ? COMMENT_EDITORIAL_SCORE_RULES.minimumTotal
+    : EDITORIAL_SCORE_RULES.minimumTotal;
+  const requiredCategories = kind === 'comment'
+    ? COMMENT_EDITORIAL_SCORE_RULES.requiredCategories
+    : EDITORIAL_SCORE_CATEGORIES;
+  const requiredCategoryMinimums = kind === 'comment'
+    ? COMMENT_EDITORIAL_SCORE_RULES.requiredCategoryMinimums : null;
   for (const category of requiredCategories) {
     const score = review.scores[category];
     if (!Number.isFinite(score)) continue;
@@ -441,10 +443,6 @@ export function scoreMoltbookEditorialDraft(text, {
     : total >= EDITORIAL_SCORE_RULES.goldMinimum ? 'gold'
       : total >= EDITORIAL_SCORE_RULES.silverMinimum ? 'silver' : 'bronze';
   return Object.freeze({
-    kind,
-    minimumTotal,
-    requiredCategories: Object.freeze([...requiredCategories]),
-    ...(requiredCategoryMinimums ? { requiredCategoryMinimums } : {}),
     scores: Object.freeze(scores),
     premiseAlignment,
     questionAlignment,
