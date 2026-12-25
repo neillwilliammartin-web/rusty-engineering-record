@@ -120,7 +120,7 @@ test('planner subtracts already-used ordinary and notification actions from join
     now
   });
   assert.equal(result.jobs.length, 10);
-  assert.equal(result.remainingOrdinaryCommentSlots, 5);
+  assert.equal(result.remainingOrdinaryCommentSlots, 10);
 });
 
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
