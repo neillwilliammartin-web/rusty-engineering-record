@@ -1,3 +1,16 @@
+## 2026-12-25T01:24:02Z — consolidated stale-recovery and original-wake accounting release v399
+
+- PR #1345 merged at 01:22:04Z as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; PR #1344 closed as superseded. PR #1345 is the single consolidated production change for the two follow-up issues found in the 01:15 v397 natural acceptance check.
+- Exact PR head `983f38b90524cd91cc38ca1e1af02811a2bbf9f6`: Source CI/test-and-dry-run, fast feedback, first-pass writing regression and isolated CPU profile PASS.
+- Controlled release workflow #51701071536 SUCCESS at 01:24:02Z; 36/36 deployment steps passed, including stale-promotion guard, exact merged-SHA CI/writing, Cloudflare Free/D1 reserves, no-migration/no-D1-write, natural idle, exact bundle, Workflow binding and Cron.
+- Production Worker v399; version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`; deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`; created `01:23:57.185461Z`; 100% traffic. Source `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`.
+- Existing Workflow resource reused; Cron `15,45 * * * *` unchanged; no D1 migration or production D1 row write, no model/secret/limit/paid-service change.
+- Consolidated code: exact-identity, freshness-bounded GET-only recovery for stale accepted-but-uncertain actions; no POST retry, challenge replay or reservation mutation. Same-wake POST+GET counts as one attempt; prior-wake GET is not a new current-wake attempt. Daily/global caps and 21-second gap unchanged.
+- 01:15 v397 heartbeat reproduced the bug; the new v399 code's first natural acceptance is pending at 01:45 Profile B / 02:00 review. D1 state after 01:15 completion showed `activeRun=null`, `recoveryAlarm=null`; no lease mutation.
+- Exact-SHA archive refs for PR #1344, #1345 and the abandoned partial consolidation are recorded in `RECYCLE-BIN.md`; all source refs retained and archive SHA matches independently verified.
+
+---
+
 ## 2026-12-25T01:08:33Z — full 16:15–00:45 heartbeat remediation verified through v397
 
 **The original four-part remediation scope is complete in production.** It was rolled out as a sequence of guarded releases rather than one atomic deployment; later natural-heartbeat evidence then required further reporting/continuation corrections. Current production v397 contains the full chain.
