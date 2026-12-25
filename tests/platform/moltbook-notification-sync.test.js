@@ -1499,7 +1499,7 @@ test('an incomplete notification reply gets one stricter retry on the next wake,
   const jobId = 'notification-reply:comment-day-reset';
   assert.equal(draftCount, 1);
   assert.deepEqual(retryAttempts, [0]);
-  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
   assert.equal(repository.jobs.get(jobId).payload.draftOutcome, 'transient-failure');
   assert.equal(repository.jobs.get(jobId).payload.draftFailureReason, 'reply-format-check-failed');
@@ -1551,7 +1551,7 @@ test('an uncertain held notification reply is never replaced or resent', async (
 });
 
 
-test('a rejected notification draft retries on the next wake but remains capped at two attempts per UTC day', async () => {
+test('a rejected notification draft retries across three attempts per UTC day and resumes after reset', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   let draftCount = 0;
@@ -1577,7 +1577,7 @@ test('a rejected notification draft retries on the next wake but remains capped 
   await sync.sync();
   assert.equal(draftCount, 1);
   const jobId = 'notification-reply:comment-retry';
-  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T12:05:00.000Z');
 
   // Simulate a legacy production job carrying the old future cooldown. The
@@ -1589,13 +1589,21 @@ test('a rejected notification draft retries on the next wake but remains capped 
   now = '2026-12-07T12:45:00.000Z';
   await sync.sync();
   assert.equal(draftCount, 2, 'the next natural heartbeat retries without the obsolete one-hour delay');
-  assert.equal(repository.jobs.get(jobId).state, 'held');
-  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
+
+  now = '2026-12-07T13:05:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 3, 'a third bounded attempt is allowed on the same UTC day');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
+  assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 3);
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-08T00:00:00.000Z');
 
   now = '2026-12-07T13:45:00.000Z';
   await sync.sync();
-  assert.equal(draftCount, 2, 'the daily cap must stop further calls on the same UTC day');
+  assert.equal(draftCount, 3, 'the daily cap must stop further calls on the same UTC day');
 
   now = '2026-12-08T00:05:00.000Z';
   const thirdDraft = async () => ({ text: 'That idea needs a proper rethink, mate.', aiWriting: {
@@ -1663,7 +1671,7 @@ test('a writing-quality-rejected notification draft retries next wake with struc
   const jobId = 'notification-reply:comment-accepted-retry';
   const held = repository.jobs.get(jobId);
   assert.equal(draftCount, 1);
-  assert.equal(held.state, 'held');
+  assert.equal(held.state, 'deferred');
   assert.equal(held.payload.draftAttemptCount, 1);
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'writing-quality-rejected');
@@ -2134,7 +2142,7 @@ test('v3 notification holds caused by resource exhaustion do not receive a polic
   });
   await sync.sync({ now });
   assert.equal(draftCalls, 0);
-  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
@@ -2312,7 +2320,7 @@ test('post batches stay on the current API page until every post has been scanne
 });
 
 
-test('notification drafting is capped to one attempt per wake and resumes saved notifications without duplicates', async () => {
+test('notification drafting can fill the three-action heartbeat lane and resumes saved notifications without duplicates', async () => {
   const repository = makeRepository();
   let draftCalls = 0;
   const sync = createMoltbookNotificationSynchronizer({
@@ -2333,29 +2341,27 @@ test('notification drafting is capped to one attempt per wake and resumes saved 
   });
   let now = '2026-12-07T12:05:00.000Z';
   const first = await sync.sync();
-  assert.equal(first.draftAttempts, 1);
+  assert.equal(first.draftAttempts, 2);
+  assert.equal(first.notificationReplyDraftBudget, 2);
   assert.equal(first.notificationDraftPacingAvailable, true);
   assert.equal(first.draftLimitReached, true);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.replyJobsCreated, 2);
   assert.equal(repository.notifications.size, 4);
-  assert.equal(repository.jobs.size, 1);
+  assert.equal(repository.jobs.size, 2);
   for (const job of repository.jobs.values()) job.state = 'completed';
   for (const notification of repository.notifications.values()) {
     if (notification.replyJobId) notification.acknowledgedAt = now;
   }
 
-  const wakeTimes = ['2026-12-07T12:35:00.000Z', '2026-12-07T13:05:00.000Z', '2026-12-07T13:35:00.000Z'];
-  for (const wake of wakeTimes) {
-    now = wake;
-    const result = await sync.sync();
-    assert.equal(result.draftAttempts, 1);
-    assert.equal(result.replyJobsCreated, 1);
-    for (const job of repository.jobs.values()) {
-      if (job.state === 'queued') job.state = 'completed';
-    }
-    for (const notification of repository.notifications.values()) {
-      if (notification.replyJobId) notification.acknowledgedAt = wake;
-    }
+  now = '2026-12-07T12:35:00.000Z';
+  const result = await sync.sync();
+  assert.equal(result.draftAttempts, 2);
+  assert.equal(result.replyJobsCreated, 2);
+  for (const job of repository.jobs.values()) {
+    if (job.state === 'queued') job.state = 'completed';
+  }
+  for (const notification of repository.notifications.values()) {
+    if (notification.replyJobId) notification.acknowledgedAt = now;
   }
   assert.equal(draftCalls, 4);
   assert.equal(repository.jobs.size, 4);
@@ -2722,7 +2728,7 @@ test('terminal held notification replies remain visible but do not block active 
   assert.equal(result.heldNotificationReplyJobs, 15);
   assert.equal(result.outstandingNotificationReplyJobs, 0, 'the queue snapshot is taken before the newly drafted reply is queued');
   assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
-  assert.equal(result.notificationReplyDraftBudget, 1);
+  assert.equal(result.notificationReplyDraftBudget, 3);
   assert.equal(result.draftingPausedByBacklog, false);
   assert.equal(result.postsChecked, 1, 'held reply backlog must not stop inbox scanning');
   assert.equal(result.notificationsSeen, 1);
@@ -2818,7 +2824,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   const first = await sync.sync();
   assert.equal(first.notificationReplyQueueChecked, true);
   assert.equal(first.pendingNotificationReplyJobs, 2);
-  assert.equal(first.notificationReplyDraftBudget, 1);
+  assert.equal(first.notificationReplyDraftBudget, 3);
   assert.equal(first.draftingPausedByBacklog, false);
   assert.equal(first.postsChecked, 2, 'queue pressure must not stop inbox scanning');
   assert.equal(first.draftAttempts, 1);
@@ -2831,8 +2837,8 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   const second = await sync.sync();
   assert.equal(second.pendingNotificationRecordsLoaded, 2);
   assert.equal(second.postsChecked, 1, 'only the still-unreplied notification post must be resumed');
-  assert.equal(second.draftAttempts, 1);
-  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(second.draftAttempts, 0);
+  assert.equal(second.replyJobsCreated, 0);
   assert.equal(draftCalls, 2);
   assert.equal(repository.jobs.size, 4);
 
@@ -3363,7 +3369,7 @@ test('restores a saved notification with an existing held reply job when absent 
         neurons: 12, reservationId: 'recovered-held-retry', usageVerified: true } }; }
   });
   await sync.sync({ now });
-  assert.equal(draftCalls, 0, 'same-day content rejection remains held');
+  assert.equal(draftCalls, 1, 'safe content rejection is retried on the next natural heartbeat');
   assert.equal((await repository.getNotificationCommentPageState(postId)).retry, true, 'the full thread scan remains queued');
   now = '2026-12-13T00:15:00.000Z';
   const result = await sync.sync({ now });
