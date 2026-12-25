@@ -1266,3 +1266,27 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Clarified both the synchronizer parameter comment and live runtime configuration comment: one notification AI draft per natural heartbeat remains the drafting pace; six/15 queue-depth values are report-only diagnostics; actual public submissions use the shared 50/day ledger and three-action-per-heartbeat ceiling.
 - This is comment-only; no runtime behaviour, AI resource reservation, model, profile pacing, D1 schema, Workflow ceiling, Cron, secret, Cloudflare setting or public-action limit changed.
 - PR #1363 remains draft/unmerged/unreleased. All four exact-head gates must rerun on the resulting SHA before merge.
+
+## 2026-12-25T15:29:27Z — make notification retry ceiling count total AI inferences, not Workflow entries
+
+- Exact-head review of the passing 62a3aff57757d08abd9e11fe7beb952398900719 candidate found a mismatch between its release description and implementation: MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY was 3 per synchronizer entry while the shared comment writer could perform up to two internal repairs per entry. A notification could therefore consume up to nine inference calls in one UTC day, exceeding the agreed initial draft plus two repairs.
+- Correct the budget accounting so the durable per-notification counter includes the initial AI inference and each repair. Pass only the remaining repair allowance into the shared writer, preserve up to two repairs total, and stop at three total inference attempts for that notification per UTC day. A technical failure before repairs can retry on the next natural heartbeat using only the remaining allowance.
+- Fail closed on a stale attempt-started marker whose repair progress is unknown: after the 25-minute in-progress window, defer it until the next UTC day rather than risk repeating already-consumed inference attempts. Policy-upgrade recovery must also respect the same total daily ceiling.
+- Add regressions for writer-level remaining-repair enforcement, runtime propagation, cumulative daily attempts, and recovery of an interrupted draft after UTC reset. No model switch, AI resource limit increase, public-action change, queue-depth veto, D1 schema/migration or production operation is part of this correction.
+- Candidate-only source/test changes: src/content/ai-writing-service.js, src/platform/moltbook-notification-sync.js, src/worker/runtime-factory.js, tests/content/ai-writing-service.test.js, tests/platform/moltbook-notification-sync.test.js, tests/worker/runtime-factory.test.js, plus this DECISION-LOG.md entry.
+- PR #1363 remains draft/unmerged/unreleased. All four exact-head gates must rerun on the resulting SHA. No production D1 write/migration, Worker deployment/restart/pause, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:29:27Z.
+
+
+## 2026-12-25T15:30:03Z — PR #1363 merged; controlled release completed on the merged SHA
+
+- PR #1363 merged at 2026-12-25T15:30:03Z as release commit d79666029c637dccac22a75292409deb990910f0. Its merged head was d91049e2e38b4b4852284ad4ae1cdf39abd63cea.
+- Controlled release workflow 51807358047 completed successfully at 2026-12-25T15:32:08Z. Cloudflare Worker rust-moltbook-live is version **v417**, version ID d131cf49-bc7f-4933-9cda-db17798b427f, deployment ID 525b38a5-4838-44bf-8017-784676d83ec0, at 100% traffic.
+- The existing Workflow resource 1d58ffe8-7e3e-4b3f-85b8-04c1f4a1e59a was verified and reused. Cron schedule remains 15,45 * * * *. Release evidence confirms no production D1 write or migration, no new paid resource and no plan change.
+- Account-wide reserve evidence at release: Workers AI estimated remaining 8,331.10 neurons against 10,000/day with 3,179 protected; Workers requests 99,907 remaining against 100,000/day with 25,000 protected; D1 rows read 2,384,601 and written 7,423 in the UTC day with 1,250,000 read and 25,000 write protected reserves. Projected Workflow steps 2,352/3,000 with 648 headroom; planned 50 subrequests per instance (49 plus one telemetry), leaving zero spare per-instance subrequest headroom.
+- CPU result is **baseline-only, not a post-release PASS**: 96 pre-activation Cron samples, median 4.608 ms, p95 10.622 ms and max 11.42 ms; protected target p95 5 ms and hard limit 10 ms were not met by that old baseline. Post-activation CPU samples were zero at release completion. Do not describe CPU as verified; collect only natural post-release heartbeat/CPU evidence.
+- The total-inference retry correction recorded at 15:29:27Z was not included in the merged SHA. Its source commit b36c8fb28e66f67fe2536c1df3e670171333f2b2 was created on the already-merged PR #1363 branch at 15:30:59Z and remains unvalidated/undeployed. It limits each notification to three total AI inferences (one initial plus up to two repairs), with crash-safe daily deferral.
+- A clean follow-up candidate branch is being prepared from the deployed release head so that only the retry-budget correction is proposed. No rollback, Worker restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action or D1 write occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:32:08Z.
