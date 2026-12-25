@@ -2837,3 +2837,18 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - No production D1 migration/write, secret, model, Cron, quota or paid-service change occurred in the archive operation.
 
 **verified_at:** `2026-12-25T09:39:00Z`.
+
+
+## 2026-12-25T15:36:24Z — closed PR #1361/#1362 branch snapshots archived (2/2 exact SHA)
+
+| PR outcome | Original source branch | Exact source SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1361 closed unmerged at 15:33:54Z | `fix/20261225-no-comment-backlog` | `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b` | `archive/recycle-bin/2026-12/branch-fix-20261225-no-comment-backlog` | Source and archive refs independently read back at exact SHA |
+| #1362 closed unmerged at 15:33:59Z | `fix/20261225-comment-throughput-no-backlog` | `41055f8daf715f1b912eb2587d8d6fe437d06355` | `archive/recycle-bin/2026-12/branch-fix-20261225-comment-throughput-no-backlog` | Source and archive refs independently read back at exact SHA |
+
+- Both PRs are closed and unmerged. Their branch snapshots are preserved for audit/recovery; this archive entry does not claim every proposed change was merged. In particular, PR #1362's proposed three notification AI drafts per heartbeat was not adopted; released runtime remains one notification AI draft per natural heartbeat under the separate Workers AI reservation.
+- **2/2 exact SHA matches.** Both original source branches remain present and unchanged. Archive refs were created from their exact recorded heads. No deletion, movement, rewrite or force-update.
+- No production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed by this archive operation.
+- GitHub branch-creation API does not expose a creation timestamp. Archive creation occurred during the 15:36:09–15:36:24 UTC operation window; exact source/archive equality was independently observed at `2026-12-25T15:36:24Z`.
+
+**verified_at:** `2026-12-25T15:36:24Z`.
