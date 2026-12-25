@@ -2347,7 +2347,7 @@ test('notification drafting uses the configured bounded per-wake allowance and r
 
   now = '2026-12-07T12:35:00.000Z';
   const second = await sync.sync();
-  assert.equal(second.pendingNotificationRecordsLoaded, 4);
+  assert.equal(second.pendingNotificationRecordsLoaded, 2);
   assert.equal(second.draftAttempts, 2);
   assert.equal(second.replyJobsCreated, 2);
   for (const job of repository.jobs.values()) {
