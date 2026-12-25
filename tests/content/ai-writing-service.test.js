@@ -2960,6 +2960,36 @@ test('a repair usage-settlement failure still counts the provider inference agai
   ]);
 });
 
+test('a provider-invoked repair failure with D1_QUERY_FAILED still consumes its attempt', async () => {
+  const repo = repository();
+  let modelCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      modelCalls += 1;
+      if (modelCalls === 1) return { response: 'Not quite yet', usage: { neurons: 8 } };
+      throw Object.assign(new Error('provider repair failure'), { code: 'D1_QUERY_FAILED' });
+    } },
+    repository: repo,
+    clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A reply about a queue that keeps backing up',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The author says arrival times are not recorded and asks how to stop the queue backing up.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    maxRewriteAttempts: 2
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'draft-repair-pipeline-failed');
+  assert.equal(result.repairAttempts, 1, 'a confirmed provider invocation consumes the repair attempt');
+  assert.equal(result.repairDiagnostics.providerInvoked, true);
+  assert.equal(result.repairDiagnostics.failureStage, 'workers-ai-inference');
+  assert.equal(modelCalls, 2);
+});
+
 test('independent critic is skipped when the first discussion draft fails local QA', async () => {
   const repo = repository();
   const calls = [];

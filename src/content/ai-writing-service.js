@@ -1560,7 +1560,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         // Only a proven pre-inference failure may leave the attempt uncounted.
         const repairInferenceNotInvoked = error?.providerInvoked === false ||
           error?.stage === 'pre-inference-reservation' ||
-          (error?.code === 'D1_QUERY_FAILED' && error?.stage !== 'usage-settlement');
+          (error?.providerInvoked !== true && error?.stage !== 'usage-settlement' &&
+            error?.code === 'D1_QUERY_FAILED');
         return {
           accepted: false,
           reason: 'draft-repair-pipeline-failed',

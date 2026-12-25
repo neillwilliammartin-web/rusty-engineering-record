@@ -1337,3 +1337,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Production remains Worker v417 at 100%; no D1 write/migration, Worker operation, Cron/model/secret/quota/plan change, synthetic heartbeat, challenge replay, public Moltbook action or paid service occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:39:18Z.
+
+
+## 2026-12-25T15:39:40Z — preserve provider-invoked status when D1 error codes occur
+
+- Tightened the D1_QUERY_FAILED classification so a known provider invocation always counts, even if the error code is D1_QUERY_FAILED. Only providerInvoked=false, explicit pre-inference-reservation, or an untagged D1_QUERY_FAILED outside usage-settlement is treated as a zero-inference reservation failure.
+- Added a regression where the repair provider is invoked and then throws D1_QUERY_FAILED; it must consume one repair attempt. Existing tests separately cover an untagged reservation failure (zero repairs) and a D1 usage-settlement failure (repair consumed).
+- PR #1364 remains draft/unmerged/undeployed. All five gates must rerun on the resulting exact SHA. No production action occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:39:40Z.
