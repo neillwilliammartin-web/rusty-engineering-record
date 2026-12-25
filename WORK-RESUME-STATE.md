@@ -1,3 +1,15 @@
+## 2026-12-25T01:00:40Z — resume checkpoint after CPU and report-shape investigation
+
+- Latest handover: [CURRENT-HANDOVER-2026-12-25-0100.md](CURRENT-HANDOVER-2026-12-25-0100.md). PR #1343 is merged; exact release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; Worker v397 is live at 100% traffic. Operational acceptance remains pending.
+- Correction to the 00:15 reporting diagnosis: the saved per-wake summary omitted the nested readback-only event entirely (0 attempted / 0 visible); it did not count it as a new attempt. The separate historical totals and readback list showed the prior accepted, visible-unverified reply. PR #1343 now surfaces that evidence as visible-unverified/readback-only without incrementing new attempts.
+- 00:45 Profile B was pre-v397, successful at Workflow level with no runtime error. Seven discovery sources and 3/3 protected reads completed; the next RSS feed cursor is durably active for `federal-reserve-press`, to resume at natural 01:45 only. One reply draft was rejected on its second/final attempt and remains held; no public write.
+- 00:45 pre-v397 Cron telemetry: CPU 4 ms, wall 751 ms, outcome ok. Exact first 100%-traffic Workflow-enabled production activation: v360 deployment `a0f3daeb-c2a9-401b-b0eb-f0a0fb9faaba` at `2026-12-23T22:25:17.944206Z`.
+- RST-CPU-20261225-001 remains open: 49-sample Workflow-era baseline p95 10.622 ms / max 10.939 ms, above the <5/<10 ms targets. Do not set `RUSTY_WORKFLOW_ACTIVATED_AT` or enable strict CPU gating until over-target samples are understood and performance is improved. Offline profiles are not production CPU evidence.
+- Avoid repeating costly broad Observability queries. The 00:45 filtered query scanned 257,756 rows / 131,967,807 bytes for two events; a separate broad query scanned 8,604,202 rows / 124,281,265 bytes. Use the established narrow Cron metric source on natural samples.
+- Next: 01:15 Profile A / 01:30 review; then 01:45 Profile B / 02:00 review. No manual trigger, replay, restart/pause, lease mutation, D1 write/migration, synthetic activity, paid service or model/cap change.
+
+---
+
 ## 2026-12-25T00:57:13Z — resume checkpoint after v397 release
 
 - Repository `neillwilliammartin-web/rusty-engineering-record`; documentation branch `main`; runtime branch `rusty-production-release-20261211`.
