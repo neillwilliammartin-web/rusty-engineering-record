@@ -1299,3 +1299,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Candidate-only repair: allow the scheduling branch for both `held` and `deferred` records when `inspectRejectedDraftRetry` returns a known wait reason. Keep held-to-deferred transition semantics, preserve deferred state when already deferred, require the durable update to return true, and retain the UTC reset timestamp. Do not change the three-total-inference cap, 25-minute in-progress lease, crash-safe unknown-progress deferral, Gemma 4 26B, Workers AI reservations, shared 50/day public-action pool, three public actions/heartbeat, 21-second spacing or public verification safeguards.
 - No production action occurred. No Worker deployment/restart/pause, D1 write/migration, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan change or quota change.
 - **event_at:** test failure at `2026-12-25T15:35:25.307705Z`; **recorded_at:** `2026-12-25T15:36:41Z`.
+
+## 2026-12-25T15:37:10Z — repair deferred-job reset scheduling on PR #1364
+
+- Candidate source commit `c76dfc981b2faf293f61d7d24f14f20d237590e9` (15:37:07Z) and regression-test commit `63d34eb03c2fc94ec35d6ce1173a2b00e12e512b` (15:37:10Z); current exact head is `63d34eb03c2fc94ec35d6ce1173a2b00e12e512b`.
+- `pendingNotificationsNeedingRecovery` now applies the known-wait scheduling update to both `held` and already-`deferred` notification jobs. A held item still uses the validated held-to-deferred transition; a deferred item retains its state while its `nextAttemptAt` is durably set. Terminal editorial rejection remains restricted to held items. The regression test now asserts that unknown repair progress remains deferred and is scheduled for the next UTC reset.
+- This repairs only the failing scheduling metadata path. It does not increase or weaken the three-total-inference-per-notification/day limit, the 25-minute in-progress guard, crash-safe unknown-progress handling, AI reservation, Gemma 4 26B, shared 50/day public-action limit, three actions/heartbeat, 21-second spacing, idempotency or rendered green Verified requirement.
+- All exact-head CI must run again on `63d34eb03c2fc94ec35d6ce1173a2b00e12e512b`; no previous result transfers. PR #1364 remains draft and undeployed.
+- No production Worker operation, D1 write/migration, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan or quota change occurred.
+
+**event_at:** `2026-12-25T15:37:10Z`; **recorded_at:** pending readback confirmation.
