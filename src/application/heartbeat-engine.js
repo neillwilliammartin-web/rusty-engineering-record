@@ -1726,7 +1726,7 @@ export function pacedCommentAllowance(now) {
   const profileAWakes = hour + (minute >= 15 ? 1 : 0);
   const profileBWakes = hour + (minute >= 45 ? 1 : 0);
   return Math.min(COMMENT_POLICY.PER_DAY,
-    allowanceAtWakeCount(profileAWakes) + allowanceAtWakeCount(profileBWakes));
+    Math.max(1, allowanceAtWakeCount(profileAWakes) + allowanceAtWakeCount(profileBWakes)));
 }
 
 function nextPacedCommentWake(now, committed) {
