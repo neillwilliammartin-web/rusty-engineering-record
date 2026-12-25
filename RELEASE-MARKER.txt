@@ -1,3 +1,30 @@
+## 2026-12-25T00:08:24Z — bounded Profile A continuation after accepted notification-reply readback
+
+Current live baseline: Worker v386, version `a2f343a6-2018-46b2-9b2d-454db0dda8b4`, deployment `f6e8f414-bea4-4dcb-8e36-bab47d04219b`, 100% traffic from exact release `f1a7519d893b11b1d4bc7ec8f1cede261a7d15e0`. Cron remains `15,45 * * * *`.
+
+This code correction allows bounded Profile A research to continue after a readback-only recovery of an accepted notification reply, in the same safe way as the existing thread-participation recovery. The old notification action remains held and non-retryable. Continuation requires: accepted transport receipt for a comment; a non-empty receipt remote ID exactly matching the public-readback remote ID; readback state visible-unverified or unavailable; explicit uncertain/non-retryable resolution with a known reason; zero public writes during recovery; exact heartbeat run ID/start/lease context; and the existing public-action coordinator's independent current-lease recheck before any distinct later public write.
+
+The Workflow reserves at most four bounded research steps and then uses the existing normal selector. No old reply resubmission, challenge replay, new post, private message, public-limit increase, or rendered-green-Verified relaxation. Daily limits (55 shared, 15 notification replies), three actions per heartbeat, 21-second spacing and six-hour readback cooldown are unchanged.
+
+The regression covers matching receipt/readback remote IDs, held non-retryable old reply, zero-public-write recovery, bounded research, and a distinct subsequent action. The exact PR head must pass Source CI, first-pass writing regression, fast PR feedback and offline CPU profile before merge; the full guarded release gates remain mandatory.
+
+No D1 migration/write, manual/synthetic heartbeat, Workflow replay, lease mutation, public retry, challenge replay, secret exposure, model/quota/Cron change or paid service is authorised.
+
+---
+
+## 2026-12-25 00:02:10 UTC — final bounded notification-reply continuation release
+
+**Live baseline:** Worker v386, version a2f343a6-2018-46b2-9b2d-454db0dda8b4, deployment f6e8f414-bea4-4dcb-8e36-bab47d04219b, created 2026-12-25T00:02:41.739756Z, is at 100% traffic from release commit f1a7519d893b11b1d4bc7ec8f1cede261a7d15e0. This live release includes the unexpired-lease failure-report guard from PRs #1329/#1330 and the D1-shaped safe notification-reply isolation from PR #1324. It does not yet include the bounded notification-reply research-continuation change in this PR.
+
+**Final code change in this candidate:** Profile A may continue its bounded research phase after safe notification-reply readback recovery as well as thread-participation recovery. This is allowed only when the action is readback-only, publicWrites is zero, the durable receipt is accepted and contains a matching remote ID, the resolution is explicitly non-retryable, and the exact heartbeat still owns its active lease. No public action is retried or replayed.
+
+**Regression coverage:** exact notification-reply continuation, accepted durable receipt and remote-ID checks, non-retryable resolution, zero-public-write requirement, exact heartbeat lease context, and existing expired-lease failure-report protection.
+
+**Release restrictions:** no D1 migration/manual D1 write, no manual or synthetic heartbeat, no Workflow replay, no public-action retry, no challenge replay, no lease mutation, no private messaging, no secret exposure, no paid resource, no quota change, no model change and no Cron change. Preserve Gemma 4 26B, £0/Cloudflare Free, public-only rules, 55/15 limits and natural :15/:45 schedule.
+
+**Promotion gates:** exact-SHA Source CI, first-pass writing regression, fast PR feedback, offline CPU profile, Cloudflare Free/D1 reserve, immutable artifact and binding verification, unchanged Cron, safe-heartbeat window, exact release-head recheck and independent Cloudflare confirmation of the exact deployed version at 100% traffic. This candidate supersedes any older marker-only promotion request; do not roll back v384.
+
+---
 ## 2026-12-24 23:58:56 UTC — guarded release trigger for exact unexpired-lease failure reporting
 
 The current production baseline remains Worker v384, version `e46a6419-1137-4126-807a-ac6fb5783d63`, deployment `c097c4f7-2632-45e8-982c-7dae115f91bd`, at 100% traffic from release commit `b459d36fff09ece0d1b6bdc99673ca8852fcf51b`. Cron remains `15,45 * * * *`.
