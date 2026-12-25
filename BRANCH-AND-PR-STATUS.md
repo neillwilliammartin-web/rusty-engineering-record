@@ -1,3 +1,11 @@
+## 2026-12-25T22:18:30Z — exact 22:15 Cron CPU value and 13-sample statistics
+
+- The dedicated Cloudflare `workersInvocationsScheduled` dataset now returns the 22:15 scheduled invocation at **4,161 µs (4.161 ms)**, 22:15:46Z, status success. Workers Observability's 4 ms / 959 ms log was rounded.
+- The 13 post-v419 Cron samples from 16:15 through 22:15 UTC are: 5.348, 9.281, 4.136, 5.893, 5.863, 4.144, 3.257, 3.847, 4.551, 4.085, 7.036, 4.160, 4.161 ms.
+- Median 4.161 ms; max 9.281 ms; nearest-rank p95 9.281 ms (13-point sample selects the maximum); linear-interpolated Type-7 p95 7.934 ms. Eight of 13 samples are below 5 ms; five exceed 5 ms. The <5 ms p95 target therefore remains unmet under either common estimator; max <10 ms passes.
+- Keep this 13-point post-v419 window separate from the 96-point 48-hour baseline, which includes pre-v419 history. Use a consistent, explicitly stated percentile convention and collect more natural samples before drawing a stronger conclusion.
+- No production code hotspot is proven. PR #1366 remains OPEN / DRAFT at exact head `3a2f523ad4ecc2f0367a88eb54cbcbf0d56522b8`; all four exact-head gates pass. No merge or deployment.
+
 ## 2026-12-25T22:18:00Z — exact-head validation complete; release still held
 
 - PR #1366 exact head `3a2f523ad4ecc2f0367a88eb54cbcbf0d56522b8` remains OPEN / DRAFT / NOT MERGED.
