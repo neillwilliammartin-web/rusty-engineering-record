@@ -1,3 +1,13 @@
+## 2026-12-25T16:05:18Z — canonical PR inventory after duplicate consolidation
+
+- PR #1364: MERGED to release branch as `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`; NOT DEPLOYED. Controlled release run #51809172783 failed safely at the active-Workflow safe-idle gate before upload/staging/traffic shift. Production Worker v417 remains at 100%.
+- PR #1366: sole canonical follow-up, OPEN / READY FOR REVIEW / NOT MERGED. Branch `fix/20261225-repair-attempt-reservation-accounting`; exact head `8391f3d682cb5c6b24480639895125bc239d1341`; base f4f. Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile pass; separate challenge-fixture offline verification is N/A under its path filter and covered by Source CI. Do not merge until f4f is safely deployed and the next natural heartbeat is reviewed.
+- PR #1367: CLOSED UNMERGED duplicate; exact head `82b6d63c42d18656030e5aecb38da142fc829e2c` preserved at `archive/recycle-bin/2026-12/branch-fix/20261225-notification-attempt-accounting-hardening-82b6d63c`.
+- Post-merge source branch `fix/notification-total-attempt-budget-20261225` at fc48 and earlier duplicate d1b9 snapshots remain separately archived; original refs unchanged. PR #1361/#1362/#1365 remain closed and archived. No source refs deleted or rewritten.
+- No other open runtime PR is canonical. The 50/day shared public allowance and three-provider-inference-per-notification daily cap remain unchanged.
+
+---
+
 ## 2026-12-25T16:01:34Z — post-review release and candidate state
 
 - Production: Worker v417 remains at 100%; PR #1364 is merged to source as f4f6719 but not deployed. Controlled release run #51809172783 failed safely at the no-active-Workflow gate while the 15:45 natural instance was active. No upload, staging, traffic shift or production mutation occurred.
