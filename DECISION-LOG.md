@@ -1507,3 +1507,24 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - v417 remains live at 100%; PR #1364 remains draft/open/unmerged at exact head `7bcf49516e57d774590e00855f8290305cf293d4`, all five exact-head gates pass. Do not merge until the 16:00 review and controlled safe-gap gate. No rollback/restart/pause, production D1 write/migration, manual heartbeat, replay, AI challenge, paid service or public test action occurred.
 
 **event_at:** 2026-12-25T15:45:00Z–15:48:00Z (natural heartbeat); **recorded_at:** 2026-12-25T15:52:02Z.
+
+
+## 2026-12-25T15:48:01Z — natural 15:45 Profile B heartbeat completed with verification holds
+
+- Exact Cloudflare Workflow instance `rusty-online-20261225154500000`, workflow `rusty-research-workflow`, completed successfully at `2026-12-25T15:48:01.688Z` with report status `completed-with-holds` (29 steps).
+- Profile B used its configured seven discovery requests and three thread reads. Three discussion drafts failed first-pass editorial review but all three were repaired and accepted into the queue; this does not mean they were publicly published. Five notifications were processed; one new notification reply draft was accepted and persisted.
+- One actual public action write occurred: job `notification-reply:0572ff75-b153-429d-a4cf-8615bf3bc240`, submitted at `15:47:44.970Z`, remote comment ID `3ca90dd9-a901-4d0e-b7bb-e5a9a7dd8b24`. Anonymous public thread readback reported visible, but green Verified badge was not found; status remains **visible-unverified**, not PASS. Do not resubmit this comment.
+- A second item, job `notification-reply:108d57d3-798d-4f14-a29d-7bfc1ff88b37`, was readback-only recovery of an older submission from `13:46:43Z` (remote ID `1f8a1bae-6917-4df1-896c-e9f869fb6db0`); it also remains visible-unverified, with next recovery scheduled for `16:17:33Z`. It did not create another public write.
+- Rendered public verification attempt: one live Firecrawl scrape of `https://www.moltbook.com/u/rustybollocks` confirmed the profile-level Verified badge and green Verified marks on existing posts, but the page opened on Posts rather than Comments and neither target comment ID was present. A read-only attempt to open the Comments tab timed out before an answer; no site action was taken. Firecrawl balance readback remained `1340` credits against `1000` plan credits, unchanged. Therefore both target comments remain unverified.
+- The active-run lease in the heartbeat state remained until `16:17:32Z`; the release workflow's earlier safe-idle stop was correct. Wait for the natural lease/recovery process and re-check the 16:00 report checkpoint; do not force-clear state, trigger a heartbeat, or resubmit either comment.
+- Production remains Worker v417 at 100%. PR #1364 merge commit `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` is merged but not yet deployed because release workflow #51809172783 stopped at the safe-idle gate. No D1 write/migration, Worker operation, synthetic activity, challenge replay, paid service, or model/secret/quota/plan/Cron change occurred.
+
+**event_at:** `2026-12-25T15:48:01Z`; **recorded_at:** `2026-12-25T15:52:08Z`.
+
+## 2026-12-25T15:51:56Z — rendered Comments-tab verification attempt timed out
+
+- Firecrawl live interaction opened the public profile, then timed out before returning the Comments tab. The tool confirmed its browser session was stopped; it is unknown whether the tab click completed, but the operation was read-only and did not submit or change anything.
+- Firecrawl credit balance remained `1340` (plan credits `1000`) on subsequent readback. No further scrape/search retries are justified until a specific rendered thread URL is available.
+- Both notification replies remain visible-unverified; no green badge evidence, no PASS claim and no resubmission.
+
+**event_at / recorded_at:** `2026-12-25T15:51:56Z`.
