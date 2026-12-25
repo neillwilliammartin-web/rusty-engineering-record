@@ -1346,3 +1346,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - PR #1364 remains draft/unmerged/undeployed. All five gates must rerun on the resulting exact SHA. No production action occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:39:40Z.
+
+
+## 2026-12-25T15:40:33Z — align provider-error regression with the writer's safe result shape
+
+- First-pass writing on exact SHA 7cfdd700861200b88e636da573e38cd87efe12cf failed only the new provider-invoked repair test: the AI runner safely converts a provider exception into `ai-provider-error` with `responseDiagnostics`, rather than throwing into the `draft-repair-pipeline-failed` catch. The attempt counter was not shown to be wrong; the test asserted the wrong result shape.
+- Correct the regression to assert `ai-provider-error`, `repairAttempts=1`, and `responseDiagnostics.providerInvoked=true` at `workers-ai-inference`. No runtime logic changes in this correction.
+- PR #1364 remains draft/unmerged/undeployed. Rerun all five exact-head gates on the resulting SHA; no prior result transfers. No production action occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:40:33Z.

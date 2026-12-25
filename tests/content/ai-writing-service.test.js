@@ -2983,10 +2983,10 @@ test('a provider-invoked repair failure with D1_QUERY_FAILED still consumes its 
     maxRewriteAttempts: 2
   });
   assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'draft-repair-pipeline-failed');
+  assert.equal(result.reason, 'ai-provider-error');
   assert.equal(result.repairAttempts, 1, 'a confirmed provider invocation consumes the repair attempt');
-  assert.equal(result.repairDiagnostics.providerInvoked, true);
-  assert.equal(result.repairDiagnostics.failureStage, 'workers-ai-inference');
+  assert.equal(result.responseDiagnostics.providerInvoked, true);
+  assert.equal(result.responseDiagnostics.failureStage, 'workers-ai-inference');
   assert.equal(modelCalls, 2);
 });
 
