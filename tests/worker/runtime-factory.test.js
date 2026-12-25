@@ -1423,8 +1423,13 @@ test('runtime factory allows three notification reply drafts per natural heartbe
   assert.equal(aiCalls.length, 3, 'the runtime must not retain the old one-draft-per-wake setting');
   assert.ok(aiCalls.every(call => call.model === '@cf/google/gemma-4-26b-a4b-it'),
     'Gemma 4 26B remains the notification writing model');
-  assert.equal((await runtime.repository.listPendingNotifications(10)).length, 4);
-  assert.equal((await runtime.repository.listOpenJobs(10)).filter(job => job.kind === 'notification-reply').length, 3);
+  const pending = await runtime.repository.listPendingNotificationsWithJobs(10);
+  assert.equal(pending.length, 4);
+  for (let number = 1; number <= 3; number += 1) {
+    const job = await runtime.repository.getJob('notification-reply:notification-comment-' + number);
+    assert.equal(job?.state, 'queued');
+  }
+  assert.equal(await runtime.repository.getJob('notification-reply:notification-comment-4'), null);
 });
 
 
