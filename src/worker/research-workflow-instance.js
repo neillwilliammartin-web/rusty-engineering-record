@@ -465,7 +465,6 @@ async function runResearchWorkflowWork({
   let notificationReplyDraftAttempts = 0;
   let notificationReplyDraftAccepted = 0;
   const notificationReplyDraftFailureReasons = {};
-  const notificationReplyDraftWarnings = [];
 
   const deferNotificationLane = (nextEnvelope, reason) => {
     const released = releaseNotificationWorkUnitForResearch(nextEnvelope, reason);
@@ -594,9 +593,6 @@ async function runResearchWorkflowWork({
             (notificationReplyDraftFailureReasons[reason] ?? 0) + count;
         }
       }
-      if (Array.isArray(draftOutcome.warnings)) {
-        notificationReplyDraftWarnings.push(...draftOutcome.warnings.filter(value => typeof value === 'string').slice(0, 5));
-      }
       replyOutcome = {
         ...draftOutcome,
         status: notificationReplyJobIds.length > 0 ? 'queued' : draftOutcome.status,
@@ -605,7 +601,6 @@ async function runResearchWorkflowWork({
         draftAttempts: notificationReplyDraftAttempts,
         draftAccepted: notificationReplyDraftAccepted,
         draftFailureReasons: { ...notificationReplyDraftFailureReasons },
-        warnings: notificationReplyDraftWarnings.slice(0, 10),
         envelope: workflowEnvelope
       };
 
@@ -642,7 +637,6 @@ async function runResearchWorkflowWork({
       draftAttempts: notificationReplyDraftAttempts,
       draftAccepted: notificationReplyDraftAccepted,
       draftFailureReasons: { ...notificationReplyDraftFailureReasons },
-      warnings: notificationReplyDraftWarnings.slice(0, 10),
       envelope: workflowEnvelope
     };
   }
@@ -717,6 +711,7 @@ async function runResearchWorkflowWork({
       notificationReplyDraftAccepted,
       notificationReplyJobsPersisted: notificationReplyJobIds.length,
       notificationReplyDraftFailureReasons: { ...notificationReplyDraftFailureReasons },
+      notificationReplyReason: replyOutcome.reason ?? null,
       notificationDeferredWorkUnits,
       notificationLaneDeferredReason,
       notificationPageCursorStatus: pageCursorOutcome.status,
