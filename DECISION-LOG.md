@@ -1412,3 +1412,27 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1364 remains draft/unmerged/undeployed. Worker v417 remains unchanged. No production D1 write/migration, Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at / recorded_at:** `2026-12-25T15:43:09Z`.
+
+
+## 2026-12-25T15:43:24Z — PR #1363 release confirmed; follow-up AI-attempt cap isolated
+
+- PR #1363 was merged by the connected GitHub workflow at 15:30:03Z (squash merge); merge commit `d79666029c637dccac22a75292409deb990910f0`. The later 15:35 merge attempt was correctly aborted because the PR was already merged; no duplicate merge occurred.
+- Controlled release run `51807358047` completed successfully. Production Worker `rusty-moltbook-live` is v417, version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, 100% traffic. Worker index SHA-256 `2b1653d9…`; candidate bundle SHA-256 `71386b…`.
+- Release workflow verified Cron unchanged (`15,45 * * * *`), `RUSTY_LIVE_TEST_MODE=false`, public actions enabled, standard usage model, and existing Workflow resource `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` reused without updating/recreating. The temporary legacy-safe staging version v416 was at 100% for about 13 seconds before v417; this was inside the guarded safe gap and did not overlap a Cron heartbeat.
+- Release made no production D1 row reads/writes/migrations; only read-only inventory/usage checks. Free reserves: 10/10 D1 databases (zero spare DB slots; no new DB needed); D1 storage 131,289,088 bytes with 4,868,710,912-byte protected reserve; D1 reads 2,384,601 plus 1,250,000 protected reserve, writes 7,423 plus 25,000 reserve; Workers AI 1,668.9 neurons used of 10,000 plus 3,179 protected reserve; Worker requests 93 of 100,000 plus 25,000 reserve. These remained within Free limits.
+- CPU/step budget caveats: 48-hour scheduled-Cron CPU p95 baseline was 10.622ms against the preferred 5ms target and 10ms Free Cron CPU limit; release marked this baseline-only/non-blocking, not a post-activation sample. Worker invocation CPU p95 726.564ms/max 806.805ms over 23 requests; Workflow-step CPU sample not available. Estimated Workflow steps 2,352/3,000 daily (648 headroom); per-instance subrequests 50/50 with zero spare headroom, including one PostHog summary request. Monitor the first natural post-release heartbeat; do not add requests.
+- Workflow resource snapshot had zero queued/running/paused/unknown instances; 13 historical errored instances were explicitly identified by the release gate as historical, not active. The 15:15 heartbeat itself completed successfully at the Workflow layer before deployment, though its heartbeat report was `completed-with-holds`.
+- Archive-only cleanup: PRs #1361, #1362 and duplicate #1365 are closed; exact archive refs created and verified while original branches remain untouched:
+  - `archive/2026-12/pr-1361-ea599058` → `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b`
+  - `archive/2026-12/pr-1362-41055f8d` → `41055f8daf715f1b912eb2587d8d6fe437d06355`
+  - `archive/2026-12/pr-1363-merged-d91049e2` → `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`
+  - `archive/2026-12/pr-1363-followup-b36c8fb2` → `b36c8fb28e66f67fe2536c1df3e670171333f2b2`
+  - `archive/2026-12/pr-1365-duplicate-29d6dd89` → `29d6dd89d6db2922278fe14c5b5c1f133e0ce544`
+  Original source branches still point to those exact heads; no branch was deleted or rewritten.
+- Post-release code review found a distinct accounting defect in v417: the notification daily counter tracked draft cycles, while a cycle could invoke one initial model call plus two repairs, allowing up to nine inferences for one notification. This is not a public comment sub-cap, but it weakens the agreed three-total-inference limit and can waste the £0 AI allowance. Keep v417 running; do not manually pause/restart/rollback.
+- One consolidated follow-up is PR #1364, currently draft at exact head `7bcf49516e57d774590e00855f8290305cf293d4`. It counts the initial inference and each repair against three total calls per notification per UTC day, treats unknown repair progress/usage settlement conservatively, and preserves the shared 50/day public allowance. First-pass writing and offline verification checks pass; Source CI, fast feedback and offline CPU profile are still running. Do not merge until all five exact-head gates pass and the first natural v417 heartbeat is reviewed.
+- Duplicate PR #1365 was closed; its exact head is archived above. PR #1364 is the only active follow-up candidate.
+- Next natural heartbeat is 15:45 UTC (Profile B); review at 16:00 using current UTC, Notion Control Board, Notion Timetable, then exact Workflow/Workers Observability and rendered public evidence. No synthetic heartbeat or public test.
+- Tooling issues during this checkpoint: an archive-ref update was attempted against nonexistent refs and rejected; no refs were created by that attempt, then five archive refs were created with the create-branch action and verified. A percent-encoded branch URL was rejected by GitHub Fetch; exact ref reads succeeded via GitHub Git-ref endpoints. A guessed commit SHA and a local orchestration variable-name error caused read-only inspection failures; both were retried with exact branch heads. No production or source mutation resulted from these failures.
+
+**recorded_at:** `2026-12-25T15:43:24Z`.
