@@ -1,3 +1,16 @@
+## 2026-12-25T01:24:02Z — v399 consolidated recovery/accounting release live; acceptance pending
+
+- Consolidated PR #1345 merged as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; duplicate #1344 closed as superseded. One controlled release #51701071536 SUCCESS at 01:24:02Z; 36 deployment steps passed.
+- Production Worker v399, version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`, deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, 100% traffic; bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`. Existing Workflow resource reused; Cron unchanged.
+- The consolidated fix restores stale accepted actions only through GET-only readback with exact identity/freshness checks, and counts same-wake POST+GET as one new attempt; prior-wake GET does not consume a new attempt.
+- Cloudflare Free/D1 reserve, no-migration/no-D1-write, natural idle, exact bundle, binding and Cron gates passed. No manual trigger/replay/restart, lease mutation, public retry or paid service.
+- 01:15 Profile A was pre-v399 and reproduced the accounting bug; one submitted reply visible-unverified/non-retryable. D1 state after completion: activeRun=null, recoveryAlarm=null. 01:15 Cron CPU 3.606ms.
+- Next natural v399 acceptance: 01:45 Profile B / 02:00 review. Verify GET-only recovery, unrelated eligible work, attempt/readback counts, RSS cursor `federal-reserve-press`, report aggregation, public Verified badge and Cron CPU.
+- RST-CPU-20261225-001 remains OPEN; stable Workflow-backed CPU median 4.912ms / p95 10.622ms / max 10.981ms; first post-v399 CPU sample pending. Strict 5/10ms gate not enabled until repair-forward strategy is safe.
+- Full handover: [CURRENT-HANDOVER-2026-12-25-0124.md](CURRENT-HANDOVER-2026-12-25-0124.md).
+
+---
+
 ## 2026-12-25T01:22:36Z — consolidated fix merged; v397 still live
 
 - Current handover: [CURRENT-HANDOVER-2026-12-25-0122.md](CURRENT-HANDOVER-2026-12-25-0122.md).
