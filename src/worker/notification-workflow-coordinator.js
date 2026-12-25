@@ -955,6 +955,7 @@ export async function runNotificationReplySelectionStep({
   envelope,
   env,
   now,
+  excludedNotificationIds = [],
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
   if (!step || typeof step.do !== 'function') {
@@ -965,6 +966,12 @@ export async function runNotificationReplySelectionStep({
   }
   const current = validateHeartbeatWorkflowEnvelope(envelope);
   const checkedAt = validTimestamp(now);
+  if (!Array.isArray(excludedNotificationIds) || excludedNotificationIds.length > 3 ||
+      excludedNotificationIds.some(id => typeof id !== 'string' || !id.trim() ||
+        id.length > 200 || /[\\u0000-\\u001f]/u.test(id)) ||
+      new Set(excludedNotificationIds).size !== excludedNotificationIds.length) {
+    throw new TypeError('notification reply selection excluded IDs must be unique bounded strings');
+  }
   if (current.phase !== 'notification-page' || current.workUnit !== null) {
     throw new TypeError('notification reply selection must follow completed post processing');
   }
@@ -989,7 +996,7 @@ export async function runNotificationReplySelectionStep({
           typeof runtime.ports?.notifications?.selectReplyWorkUnit !== 'function') {
         throw new TypeError('notification Workflow runtime is missing reply selection or budget snapshot support');
       }
-      const result = await runtime.ports.notifications.selectReplyWorkUnit({ checkedAt });
+      const result = await runtime.ports.notifications.selectReplyWorkUnit({ checkedAt, excludedNotificationIds });
       if (!result || !['available', 'empty', 'unavailable'].includes(result.status)) {
         throw new TypeError('notification reply selector returned an invalid result');
       }
@@ -1267,6 +1274,7 @@ export async function runNotificationReplyDraftStep({
     status: persisted.status,
     reason: persisted.reason,
     envelope: next,
+    notificationId,
     jobId: persisted.jobId,
     draftAttempts: persisted.draftAttempts,
     draftAccepted: persisted.draftAccepted,
