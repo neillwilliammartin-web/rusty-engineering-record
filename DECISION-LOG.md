@@ -1,3 +1,17 @@
+## 2026-12-25T08:02:00Z — v401 production release confirmed; CPU baseline remains monitor-only
+
+**Decision/result:** PR #1346's runtime fix and PR #1348's exact historical Workflow-error reconciliation are merged and deployed through controlled release #51751442058. Cloudflare independently confirms Worker v401 at 100%, exact approved index.js hash, unchanged Cron and Workflow binding, and no production D1 modification.
+
+**Release safety:** The first attempt failed closed on 13 Workflow errors vs seven exact historical entries. The six additional Profile A v399 errors were individually verified and added without relaxing the exact count or metadata matching. The second attempt passed all account-wide D1/Cloudflare Free reserve, idle, artifact, binding, Cron and 100%-traffic checks. A 14th unknown error remains a blocker.
+
+**CPU policy:** Scheduled Cron CPU p95 is 853.364 ms over 96 samples; the 5 ms target is not met, but the release evidence labels this baseline-only and non-blocking. Keep CPU profiling enabled and continue natural post-activation observation; do not convert this baseline into an unapproved hard gate or change thresholds without a separate evidence-based decision.
+
+**Next:** Validate v401 on the next natural 08:15 Profile A heartbeat, review at 08:30 UTC. No synthetic heartbeat, replay, manual restart, quota increase or D1 write/migration.
+
+**recorded_at:** 2026-12-25T08:02:00Z.
+
+---
+
 ## 2026-12-25T07:56:00Z — exact pre-activation Workflow-error reconciliation; no generic allowance
 
 **Decision:** The release verifier may recognise the six additional v399 Profile A continuation failures only as individually exact, pre-activation historical instances. Each record must match exact Workflow instance ID, scheduled time, Profile A, binding trigger, Worker version, error name/message, start/end timestamps and step count. The exact total remains 13; a 14th, unknown, mismatched or post-activation error must continue to block the release.
