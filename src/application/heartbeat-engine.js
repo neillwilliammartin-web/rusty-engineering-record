@@ -3310,14 +3310,13 @@ export async function runHeartbeat(input, ports) {
 
   if (sharedCommentReplyBudget) {
     const profileHold = getProfileCommentPacingHold({ now, actionProfile: intent.workProfile ?? null,
-      currentWorkProfile: effectiveWorkProfile, profileACommitted: sharedCommentReplyBudget.profileACommitted,
-      profileBCommitted: sharedCommentReplyBudget.profileBCommitted });
+      currentWorkProfile: effectiveWorkProfile, sharedCommitted: sharedCommentReplyBudget.committed });
     if (profileHold) {
       const deferred = transitionJob(job, 'deferred', { reason: profileHold.reason, nextAttemptAt: profileHold.nextAttemptAt });
       const resourceBudgetDiagnostics = {
         scope: 'rusty-internal-daily-action-budget', resourceClass: 'application-policy',
         actionKind: job.kind, reservationBucket: bucket, parentBucket: 'commentReplyAttempts',
-        reservationReason: profileHold.reason, limitingBuckets: ['profileCommentAllocation'],
+        reservationReason: profileHold.reason, limitingBuckets: profileHold.reason === 'comment-profile-mismatch' ? ['profileOwnership'] : ['commentReplyAttempts'],
         attributionStatus: intent.workProfile ? 'identified' : 'unattributed', actionBudget: null,
         sharedBudget: { status: 'temporarily-held', committed: sharedCommentReplyBudget.committed,
           sharedLedgerCommitted: sharedCommentReplyBudget.sharedCommitted ?? null,
