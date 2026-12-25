@@ -997,7 +997,7 @@ test('a saved conversation follow-up survives the daily comment cap and resumes 
       joinedAt: '2026-12-06T10:00:00.000Z', parentCommentId: 'human-7',
       lastCommentCount: 12, lastCommentIds: ['human-7'], newCommentsSinceJoin: 5 }
   });
-  let result = await runHeartbeat({ runId: 'midnight-followup-before-reset', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  let result = await runHeartbeat({ runId: 'midnight-followup-before-reset', workProfile: 'a', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
   job = result.job;
   assert.equal(job.state, 'deferred');
   assert.equal(job.nextAttemptAt, '2026-12-08T00:00:00.000Z');
@@ -1006,7 +1006,7 @@ test('a saved conversation follow-up survives the daily comment cap and resumes 
 
   // The saved action resumes at Profile A's first natural wake after reset.
   h.clock.advanceBy(12 * 60 * 60_000 + 15 * 60_000);
-  result = await runHeartbeat({ runId: 'midnight-followup-after-reset', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  result = await runHeartbeat({ runId: 'midnight-followup-after-reset', workProfile: 'a', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(calls.submits.length, 1);
   assert.equal(conversationRecords.length, 1);
