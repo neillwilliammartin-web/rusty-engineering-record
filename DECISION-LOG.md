@@ -1379,3 +1379,15 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1364 remains draft/open/undeployed. No result transfers between SHAs; all five gates must pass on the final exact head. Production remains Worker v417 at 100%; no production D1 write/migration, Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan/quota change occurred.
 
 **event_at:** first-pass failure at `2026-12-25T15:40:21.7259058Z`; **recorded_at:** `2026-12-25T15:40:54Z`.
+
+
+## 2026-12-25T15:41:01Z — PR #1364 exact-head validation and archive reconciliation
+
+- Production remains Worker v417 at 100%: version d131cf49-bc7f-4933-9cda-db17798b427f; deployment 525b38a5-4838-44bf-8017-784676d83ec0; deployed index.js SHA-256 2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1; merge d79666029c637dccac22a75292409deb990910f0. Cron remains 15,45 * * * *; existing Workflow resource reused; no D1 migration/write or model/secret/quota/paid-plan change.
+- Potential defect: PR #1363 did not count internal AI repair inferences in the per-notification daily attempt marker. This could allow more than the agreed three total AI inference calls for one notification across later natural heartbeats. No evidence of an actual overrun has been found. The shared 50/day public publishing cap remains intact.
+- Canonical follow-up PR #1364 is draft/open on fix/notification-total-attempt-budget-20261225, exact head 178736add4ac6f8c101a5cd5da0393f3fb03288d, based on deployed merge d79666029c637dccac22a75292409deb990910f0. It counts initial plus internal repairs, caps at three total inference attempts per notification per UTC day and defers exhausted/unknown progress until reset. Usage-settlement failures count as consumed; a raw D1 reservation failure before inference counts zero.
+- Exact-head PR #1364 gates: first-pass writing #51808541006 PASS; offline verification #51808541023 PASS; Source CI #51808541008 running; fast feedback #51808541010 running; offline CPU profile #51808541056 running. Earlier SHA results do not transfer. Keep draft/unmerged until all five pass.
+- PR #1361/#1362 are closed unmerged and their source/archive refs match exact SHA. Duplicate PR #1365 is closed; its branch snapshot is archived. PR #1363 tested head d91049e and later post-merge branch tip b36c8fb are separately archived; original refs retained. RECYCLE-BIN.md updated in commit a369a0a81168cbc5cd3596941551d3cb7b478f24.
+- Next natural heartbeat is 15:45 Profile B, review at 16:00. Monitor only genuine activity and observe inference-attempt counters/readback; no manual heartbeat/replay, public test, Worker restart/pause, rollback, D1 write/migration or paid service.
+
+**event_at / recorded_at:** 2026-12-25T15:41:01Z.
