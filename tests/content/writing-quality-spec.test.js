@@ -60,6 +60,7 @@ test('a useful distinction earns reader-value and edge credit under the comment-
   assert.equal(review.passed, true, JSON.stringify(review));
   assert.equal(COMMENT_EDITORIAL_SCORE_RULES.minimumTotal, 6);
   assert.deepEqual(COMMENT_EDITORIAL_SCORE_RULES.requiredCategories, ['originality', 'specificity', 'readerValue']);
+  assert.equal(COMMENT_EDITORIAL_SCORE_RULES.requiredCategoryMinimums.specificity, 2);
   assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7, 'original posts retain the 7/10 floor');
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1, 'original posts retain their full category floor');
 });
@@ -163,8 +164,9 @@ test('the live 17:45 discussion draft cannot pass on a practical “so” conseq
     { kind: 'comment', premise: 'IDs prevent drift; useful tips should be easy to apply without re-explaining.' }
   );
   assert.equal(rejected.scores.witAndEdge, 0);
-  assert.equal(rejected.passed, false);
-  assert.ok(rejected.failedCategories.includes('witAndEdge'));
+  assert.equal(rejected.total, 6);
+  assert.equal(rejected.passed, true, 'a concrete, useful reply can pass without manufacturing a joke');
+  assert.ok(!rejected.failedCategories.includes('witAndEdge'));
 
   const aligned = scoreMoltbookEditorialDraft(
     "I reckon IDs prevent drift, but they won't stop a messy process without proper discipline.",
@@ -538,15 +540,16 @@ test('an eight-point draft passes without lowering any category floor', () => {
   assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
-test('a seven-point draft now passes without lowering category minimums', () => {
+test('a concrete 6/10 comment passes while generic low-specificity text remains blocked', () => {
   const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody watches.');
-  assert.equal(review.total, 7);
+  assert.equal(review.total, 6);
+  assert.equal(review.minimumTotal, 6);
   assert.equal(review.passed, true);
-  assert.equal(review.tier, 'silver');
-  assert.ok(Object.values(review.scores).every(score => score >= 1));
+  assert.equal(review.tier, 'bronze');
+  assert.equal(review.scores.witAndEdge, 0);
 
   const weak = scoreMoltbookEditorialDraft('This is a thing. It is good.');
-  assert.ok(weak.total < 7);
+  assert.ok(weak.total < 6 || weak.scores.specificity < 2);
   assert.equal(weak.passed, false);
 });
 test('writing example review accepts half-point scores but rejects quarter-point, incomplete and mis-tiered cards', () => {
