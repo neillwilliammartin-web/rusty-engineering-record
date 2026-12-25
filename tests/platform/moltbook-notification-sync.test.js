@@ -1455,7 +1455,7 @@ test('unfinished AI reply drafts are rejected rather than queued', async () => {
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 1);
   const held = [...repository.jobs.values()][0];
-  assert.equal(held.state, 'held');
+  assert.equal(held.state, 'deferred');
   assert.equal(held.reason, 'notification-draft-rejected-retryable');
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'reply-format-check-failed');
