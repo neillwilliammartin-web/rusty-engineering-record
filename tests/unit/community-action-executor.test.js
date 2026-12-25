@@ -119,6 +119,23 @@ test('legacy :45 Profile B blocks follows but can publish joined-thread comments
     assert.equal(candidate.state, 'queued', kind + ' must remain queued for Profile A');
     assert.equal(calls.submits.length, 0, kind + ' must not reach the community submit adapter');
   }
+
+  const h = createHarness({ now: scheduledAt });
+  const { ports, calls } = communityPorts(h, { visible: ['profile-b-thread'] });
+  const thread = makeJob('thread-participation', 'profile-b-thread', 2, { scheduledAt });
+  const result = await runHeartbeat({
+    runId: 'profile-b-thread-participation',
+    logicalHeartbeatId: 'profile-b-thread-participation',
+    scheduledTime: Date.parse(scheduledAt),
+    leaseMs: 60_000,
+    jobs: [thread],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, ports);
+  assert.equal(result.publicWrites, 1, 'Profile B may publish joined-thread comments');
+  assert.equal(calls.submits.length, 1);
 });
 
 test('follow-agent readback-only recovery reuses its saved reservation and never submits', async () => {
