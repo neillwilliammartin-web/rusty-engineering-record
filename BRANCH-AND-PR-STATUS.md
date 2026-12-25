@@ -1,3 +1,11 @@
+## 2026-12-25T16:06:41Z — canonical candidate head and duplicate closure
+
+- PR #1366 is the sole active candidate, OPEN / DRAFT, branch fix/20261225-repair-attempt-reservation-accounting, exact head 8391f3d682cb5c6b24480639895125bc239d1341, base f4f6719fb15ebfd9c4d15e1353ac0fafb660d401.
+- Four exact-head GitHub Actions checks pass: Source CI, fast feedback, first-pass writing, offline CPU profile. Offline verification regression is N/A under its documented path filter and covered by Source CI's full offline suite. The separate Cloudflare Workers and Pages check is queued but not one of the five repository release gates.
+- PR #1367 closed unmerged at 16:03:13Z; its four source/test file blob SHAs match PR #1366 exactly. Its original branch is archived at exact SHA in RECYCLE-BIN.md. No unique code remains outside canonical PR #1366.
+- PR #1366 was briefly marked ready at 16:04:39Z and restored to DRAFT at 16:05:41Z due the pending public readback. Do not merge/deploy until recovery at 16:17:57.708Z and a clean controlled release preflight.
+- Production remains Worker v417 at 100%; PR #1364 is merged to source but not deployed.
+
 ## 2026-12-25T16:05:18Z — canonical PR inventory after duplicate consolidation
 
 - PR #1364: MERGED to release branch as `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`; NOT DEPLOYED. Controlled release run #51809172783 failed safely at the active-Workflow safe-idle gate before upload/staging/traffic shift. Production Worker v417 remains at 100%.
