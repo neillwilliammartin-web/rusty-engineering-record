@@ -1608,13 +1608,13 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
     }
     // Migrate old retryable draft holds into scheduled deferred work. Only
     // uncertain public submissions/readbacks remain held for duplicate safety.
-    if (linkedJob.state === 'held' && retry && typeof repository.updateJob === 'function') {
-      if (retry.reason === 'draft-content-rejected-terminal') {
+    if (retry && typeof repository.updateJob === 'function') {
+      if (linkedJob.state === 'held' && retry.reason === 'draft-content-rejected-terminal') {
         await repository.updateJob(transitionJob(linkedJob, 'failed', {
           reason: 'notification-draft-content-rejected-terminal',
           nextAttemptAt: null
         }));
-      } else if ([
+      } else if (['held', 'deferred'].includes(linkedJob.state) && [
         'draft-attempt-in-progress',
         'draft-attempt-outcome-unknown-until-next-utc-day',
         'resource-exhausted-until-next-utc-day',
