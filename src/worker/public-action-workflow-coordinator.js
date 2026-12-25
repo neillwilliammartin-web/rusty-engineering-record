@@ -911,11 +911,6 @@ export async function runPublicActionSubmissionStep({
     if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
       throw new Error('public-action heartbeat lease was lost before its submission step');
     }
-    const storage = runtime.ports.storage;
-    if (typeof storage?.beginPublicActionSubmission !== 'function' ||
-        typeof storage?.savePublicActionSubmissionReceipt !== 'function') {
-      throw new TypeError('public-action submission requires durable marker and receipt storage');
-    }
     if (typeof runtime.repository.getJob !== 'function' ||
         typeof runtime.repository.getPublicActionIntent !== 'function') {
       throw new TypeError('prepared public-action job and intent readers are unavailable');
@@ -932,6 +927,11 @@ export async function runPublicActionSubmissionStep({
     if (current.workProfile === 'b' &&
         !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind)) {
       throw new Error('Profile B may submit comments and replies only');
+    }
+    const storage = runtime.ports.storage;
+    if (typeof storage?.beginPublicActionSubmission !== 'function' ||
+        typeof storage?.savePublicActionSubmissionReceipt !== 'function') {
+      throw new TypeError('public-action submission requires durable marker and receipt storage');
     }
     if (job.state === 'deferred') {
       const previousOutcome = await storage.getPublicOutcome(actionId);
