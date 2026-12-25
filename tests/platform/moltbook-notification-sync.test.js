@@ -2232,7 +2232,7 @@ test('notification pagination advances only after the current page is fully proc
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
 
-test('/home unread counts recover recent comments missing from the notifications list and continue drafts across wakes', async () => {
+test('/home unread counts recover recent comments missing from the notifications list and draft all eligible comments within the heartbeat budget', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   const sync = createMoltbookNotificationSynchronizer({
@@ -2264,14 +2264,14 @@ test('/home unread counts recover recent comments missing from the notifications
   assert.equal(first.homeActivityCommentsReported, 3);
   assert.equal(first.commentsRecoveredFromHomeActivity, 2);
   assert.equal(first.notificationsSeen, 3);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.replyJobsCreated, 3);
   assert.equal(repository.notifications.size, 3);
-  assert.equal(repository.jobs.size, 1);
+  assert.equal(repository.jobs.size, 3);
 
   now = '2026-12-07T12:35:00.000Z';
   const second = await sync.sync();
-  assert.equal(second.replyJobsCreated, 1);
-  assert.equal(repository.jobs.size, 2);
+  assert.equal(second.replyJobsCreated, 0);
+  assert.equal(repository.jobs.size, 3);
   now = '2026-12-07T13:05:00.000Z';
   const third = await sync.sync();
   assert.equal(third.replyJobsCreated, 0);
@@ -2427,7 +2427,7 @@ test('comments on one busy post continue through durable pages while saved repli
 
   now = '2026-12-07T13:05:00.000Z';
   const third = await sync.sync();
-  assert.equal(third.replyJobsCreated, 1);
+  assert.equal(third.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 3);
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
 });
@@ -2851,7 +2851,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
 });
 
 
-test('daily Neuron exhaustion holds a notification draft until the next UTC day without retrying during the lock', async () => {
+test('daily Neuron exhaustion defers a notification draft until the next UTC day without retrying during the lock', async () => {
   const repository = makeRepository();
   let now = '2026-12-12T16:00:00.000Z';
   let draftCalls = 0;
