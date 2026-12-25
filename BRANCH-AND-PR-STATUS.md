@@ -2303,3 +2303,13 @@ Eight additional source branches associated with merged/closed PRs #1313, #1314,
 - No production/runtime, Worker, Workflow, D1, secrets, Cron, model, quota or live Moltbook activity changed by this archive pass.
 
 **event_at:** `2026-12-25T00:05:25.701Z`; **prepared_at:** `2026-12-25T00:05:25.701Z`.
+
+# Profile A notification-reply continuation archive pass — 2026-12-25T00:10:16.108Z
+
+- Four exact archive refs for PRs #1335, #1336 and #1337 were independently read back at the intended SHA (4/4).
+- PR #1335 merged as `39847f26beab81627f9909f0f88094e0bc4d85ee` and was deployed in Worker v388. Its branch head `72d82c3104db411cbce448e41a4bbd6b03d15af5` is preserved at `archive/recycle-bin/2026-12/branch-candidate-rusty-notification-reply-continuation-20261225`.
+- PR #1336 and #1337 were closed unmerged as superseded. PR #1336's later branch head `7cf3437fe1bfd1ef91dcf1375a4f0838f9507132` and PR head `8a6acf112f401cd2679372d0ccc9a2246ced0e58` are separately archived. PR #1337's head `1654b64cd68a9135bedb96f74460b71e03741e32` is archived.
+- All three original source refs remain present. No deletion, movement, rewrite or force-update. `RECYCLE-BIN.md` updated on main in commit `81089dcde8102f0e3e396a14053c56503a2dec23`.
+- No production/runtime, Worker, Workflow, D1, secrets, Cron, model, quota or live Moltbook activity changed by this archive pass.
+
+**event_at:** `2026-12-25T00:10:16.108Z`; **prepared_at:** `2026-12-25T00:10:16.108Z`.
