@@ -1033,7 +1033,7 @@ test('commits the inbox cursor when remaining post work has its own durable chec
           },
           async commitInboxPageWorkUnit() {
             events.push('inbox-page-cursor-commit');
-            return { status: 'committed', pageCursorHasMore: false };
+            return { status: 'committed', pageCursorHasMore: true };
           },
           async selectPostQueueWorkUnit(input) {
             events.push('post-queue-selection');
@@ -1055,7 +1055,6 @@ test('commits the inbox cursor when remaining post work has its own durable chec
                 isPrioritizedRetry: false
               }],
               hasMore: true,
-              cursorCheckpointed: true,
               remainingCount: 1,
               nextScanCursor: 'post-queue-1'
             };
