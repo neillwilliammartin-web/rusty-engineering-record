@@ -1324,3 +1324,18 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production D1 write/migration, Worker deployment/restart/pause, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at / recorded_at:** `2026-12-25T15:37:49Z`.
+
+
+## 2026-12-25T15:38:20Z — after-action: release and operational records reconciled
+
+- `BRANCH-AND-PR-STATUS.md` refreshed in commit `c91cdc203fabca836222214e9c1e6d7e9a2de2e7`.
+- `OPERATOR-HANDBOOK.md` refreshed in commit `61c7b8d6a49a8abee3afffb6556e087d8d8aaaa1`.
+- `CURRENT-HANDOVER-2026-12-25-0124.md` refreshed in commit `198a0dd65680b2ee96729739aefd0ebe50b66ab4`.
+- `RELEASE-RUNBOOK.md` records v417 deployment and first-natural-acceptance plan in commit `fdef760bb7cb0644b764f798d2e8c224726e54e3`.
+- `RECYCLE-BIN.md` records PR #1361/#1362 archive refs and exact-SHA checks in commit `73af181e04e34d2ef3d78a8785e699905b1d0b56`.
+- `CURRENT-STATUS.md` and `WORK-RESUME-STATE.md` were already refreshed by a concurrent authorised update at 15:35:14Z; they were not overwritten after the SHA conflict.
+- Notion report page `44181aff-b0fd-81be-a939-f0dc2f0f0811` appended the post-release update; Control Board `43581aff-b0fd-81ca-baff-d6faf5ac576f` and Heartbeat Timetable `43c81aff-b0fd-8106-9423-d348efe785d0` were updated to v417/current policy/16:00 review. Notion automatically removed an unsupported `<small>` tag while preserving its text; no content loss.
+- Canva copy remains uncommitted/unverified; original master unchanged.
+- No production changes, D1 writes, live public actions, manual heartbeat, replay, restart, pause, rollback or redeploy were performed by these documentation updates.
+
+**recorded_at:** `2026-12-25T15:38:20Z`.
