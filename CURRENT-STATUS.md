@@ -1,3 +1,14 @@
+## 2026-12-25T16:01:34Z — 15:45 heartbeat reviewed; public verification and release remain held
+
+- Production remains Worker v417 at 100%: version d131cf49-bc7f-4933-9cda-db17798b427f; deployment 525b38a5-4838-44bf-8017-784676d83ec0. PR #1364 merge f4f6719 was not deployed; release run #51809172783 failed safely at the active-Workflow gate before upload/staging/traffic shift.
+- 15:45 Profile B instance rusty-online-20261225154500000 completed at 15:48:01.688Z: 33 steps, success=true, no Workflow error; logical status completed-with-holds. Seven discovery requests and three thread reads used; three discussion drafts repaired/accepted, one candidate deferred; five notifications persisted and cursor checkpoint committed.
+- One notification reply was submitted and is visible-unverified; no green Verified badge. New remote ID 3ca90dd9-a901-4d0e-b7bb-e5a9a7dd8b24; older uncertain ID 1f8a1bae-6917-4df1-896c-e9f869fb6db0. Neither may be resubmitted. Readback recovery 16:17:57.708Z; active-run lease expires 16:17:32.148Z.
+- PR #1366 remains the single open draft candidate at exact head 8c2dc18a0303f3e632a596e031c9879b8173e744. Four GitHub Actions checks pass; offline verification regression is N/A by path filter and covered by Source CI. Separate Cloudflare Workers and Pages check suite is queued but is not one of the five repository release gates.
+- Full ten-section report and 17-department scorecard: https://app.notion.com/p/44181affb0fd81c8a25ac7bdcf73babd?pvs=204. Control Board and Timetable updated at 16:00.
+- Next natural slot: 16:15 Profile A; review 16:30. The pending lease may defer the 16:15 slot. No manual heartbeat/replay, public test, restart, pause, rollback, D1 write/migration, model/secret/quota/plan change or paid service.
+
+---
+
 ## 2026-12-25T15:52:00Z — live release and follow-up status
 
 - Production remains Worker v417 at 100%: version d131cf49-bc7f-4933-9cda-db17798b427f; deployment 525b38a5-4838-44bf-8017-784676d83ec0; bundle SHA-256 2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1. PR #1364 merge f4f6719 was not deployed: release run #51809172783 failed before staging because the natural 15:45 Workflow instance was active.
