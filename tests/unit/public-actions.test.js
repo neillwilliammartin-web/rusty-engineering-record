@@ -21,6 +21,12 @@ test('creates a deeply immutable intent before a public write', () => {
   assert.equal(Object.isFrozen(intent.payload.meta), true);
 });
 
+test('profile attribution is internal intent metadata, not public payload', () => {
+  const intent = actions.createPublicActionIntent({ id: 'profiled-comment', idempotencyKey: 'profiled-comment-key', kind: 'ordinary-comment', sourceId: 'thread-1', payload: { text: 'comment' }, createdAt: '2026-12-07T09:00:00.000Z', workProfile: 'b' });
+  assert.equal(intent.workProfile, 'b'); assert.equal(intent.payload.workProfile, undefined);
+  assert.throws(() => actions.createPublicActionIntent({ id: 'bad-profile', idempotencyKey: 'bad-profile-key', kind: 'ordinary-comment', sourceId: 'thread-1', payload: { text: 'comment' }, createdAt: '2026-12-07T09:00:00.000Z', workProfile: 'all' }), /workProfile/u);
+});
+
 test('only independent public readback proves a write is visible', () => {
   assert.equal(typeof actions.resolvePublicAction, 'function');
   assert.deepEqual(actions.resolvePublicAction(makeIntent(), 'accepted', 'visible'), {

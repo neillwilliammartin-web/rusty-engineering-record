@@ -2464,64 +2464,29 @@ test('shared 50-per-day exhaustion is identified as Rusty internal policy with i
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('shared comment pacing releases 25 opportunities to each alternating profile', () => {
-  let previousAllowance = 0;
-  const profileTotals = { a: 0, b: 0 };
-  const bonusWakes = [];
-
-  for (let index = 0; index < 48; index += 1) {
-    const at = new Date(Date.UTC(2026, 11, 25, 0, 15 + index * 30)).toISOString();
-    const allowance = engine.pacedCommentAllowance(at);
-    const released = allowance - previousAllowance;
-    const profile = index % 2 === 0 ? 'a' : 'b';
-    profileTotals[profile] += released;
-    if (released > 1) bonusWakes.push({ at, profile, released });
-    assert.ok(released === 1 || released === 2,
-      'each natural wake should release one opportunity, with only the profile bonus wake releasing two');
-    previousAllowance = allowance;
-  }
-
-  assert.deepEqual(profileTotals, { a: 25, b: 25 });
-  assert.deepEqual(bonusWakes, [
-    { at: '2026-12-25T11:15:00.000Z', profile: 'a', released: 2 },
-    { at: '2026-12-25T11:45:00.000Z', profile: 'b', released: 2 }
-  ]);
-  assert.equal(previousAllowance, 50);
-  assert.equal(engine.pacedCommentAllowance('2026-12-26T00:15:00.000Z'), 1,
-    'the next UTC day starts a fresh pacing window');
+test('legacy unattributed comment reservations count against both profile caps', async () => {
+  const now='2026-12-19T12:00:00.000Z',h=createHarness({now});
+  for(let i=0;i<30;i++){const r=reserveUsage(h.ledger,'ordinaryComments',1,'legacy-comment-'+i,now);assert.equal(r.ok,true);settleUsage(h.ledger,r.reservation.id,1);}
+  const waiting=job('legacy-unattributed-comment','ordinary-comment',2,now);
+  const result=await engine.runHeartbeat({runId:'legacy-unattributed-comment',logicalHeartbeatId:'legacy-unattributed-comment-hb',leaseMs:60000,jobs:[waiting],heartbeatState:h.heartbeatState},h.ports);
+  assert.equal(result.job.reason,'profile-comment-daily-limit');assert.equal(result.job.nextAttemptAt,'2026-12-20T00:00:00.000Z');assert.equal(h.platform.writes.length,0);
 });
 
-test('combined comment pacing defers early excess and releases it as the UTC-day allowance grows', async () => {
-  const now = '2026-12-19T12:00:00.000Z';
-  const h = createHarness({ now, visibleIds: ['paced-comment'] });
-  for (let index = 0; index < 30; index += 1) {
-    const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'early-comment-' + index, now);
-    assert.equal(reservation.ok, true);
-    settleUsage(h.ledger, reservation.reservation.id, 1);
+test('Profile A and Profile B independently pace and cap at 25 comments each', async () => {
+  const scenarios=[
+    {profile:'a',now:'2026-12-25T11:15:00.000Z',a:13,b:0,reason:'profile-comment-pacing',next:'2026-12-25T12:15:00.000Z'},
+    {profile:'b',now:'2026-12-25T11:45:00.000Z',a:0,b:13,reason:'profile-comment-pacing',next:'2026-12-25T12:45:00.000Z'},
+    {profile:'a',now:'2026-12-25T23:15:00.000Z',a:25,b:10,reason:'profile-comment-daily-limit',next:'2026-12-26T00:00:00.000Z'},
+    {profile:'b',now:'2026-12-25T23:45:00.000Z',a:25,b:24,reason:null}
+  ];
+  for(const s of scenarios){
+    const id='profile-paced-'+s.profile,h=createHarness({now:s.now,visibleIds:[id]}),total=s.a+s.b;
+    h.storage.getSharedCommentReplyBudgetSnapshot=async at=>({dayUtc:at.slice(0,10),snapshotAt:at,sharedCommitted:total,joinedCommitted:0,committed:total,sharedUsed:total,sharedPending:0,sharedUncertain:0,joinedUsed:0,joinedPending:0,joinedUncertain:0,profileACommitted:s.a,profileBCommitted:s.b,profileUnknownCommitted:0,limit:50,remaining:50-total});
+    const candidate=job(id,'ordinary-comment',2,s.now,s.now);
+    const result=await engine.runHeartbeat({runId:id,logicalHeartbeatId:id,scheduledTime:Date.parse(s.now),workProfile:s.profile,leaseMs:60000,jobs:[candidate],heartbeatState:h.heartbeatState,profileCheckSummary:{available:true},deferResearchToCoordinator:true},h.ports);
+    if(s.reason){assert.equal(result.job.reason,s.reason);assert.equal(result.job.nextAttemptAt,s.next);assert.equal(h.platform.writes.length,0);}
+    else{assert.equal(result.publicWrites,1);assert.equal(h.platform.writes.length,1);}
   }
-  const waiting = job('paced-comment', 'ordinary-comment', 2, now);
-  const first = await engine.runHeartbeat({
-    runId: 'paced-comment-noon',
-    logicalHeartbeatId: 'paced-comment-noon-hb',
-    leaseMs: 60_000,
-    jobs: [waiting],
-    heartbeatState: h.heartbeatState
-  }, h.ports);
-  assert.equal(first.status, 'idle');
-  assert.equal((await h.storage.getJob(waiting.id)).reason, 'comment-daily-pacing');
-  assert.equal((await h.storage.getJob(waiting.id)).nextAttemptAt, '2026-12-19T14:15:00.000Z');
-  assert.equal(h.platform.writes.length, 0);
-
-  h.clock.set('2026-12-19T18:00:00.000Z');
-  const second = await engine.runHeartbeat({
-    runId: 'paced-comment-evening',
-    logicalHeartbeatId: 'paced-comment-evening-hb',
-    leaseMs: 60_000,
-    jobs: [await h.storage.getJob(waiting.id)],
-    heartbeatState: h.heartbeatState
-  }, h.ports);
-  assert.equal(second.job.state, 'completed');
-  assert.equal(h.platform.writes.length, 1);
 });
 
 test('a ready community discussion takes priority over a waiting notification reply', async () => {
