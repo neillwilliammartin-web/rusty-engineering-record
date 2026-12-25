@@ -2904,6 +2904,60 @@ test('a repair reservation failure preserves the first draft and records a safe 
   assert.equal(modelCalls, 1, 'the repair model is not called without a successful reservation');
 });
 
+test('a repair usage-settlement failure still counts the provider inference against the notification attempt cap', async () => {
+  const repo = repository();
+  const originalSettle = repo.settleUsage.bind(repo);
+  let settleCalls = 0;
+  repo.settleUsage = async (...args) => {
+    settleCalls += 1;
+    if (settleCalls === 3) throw new TypeError('temporary settlement failure');
+    return originalSettle(...args);
+  };
+  const outputs = [
+    'Not quite yet',
+    'Still not enough',
+    'A complete reply with a useful point and full punctuation.'
+  ];
+  const models = [];
+  let modelCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: {
+      async run(model) {
+        models.push(model);
+        const response = outputs[modelCalls];
+        modelCalls += 1;
+        return { response, usage: { neurons: 8 } };
+      }
+    },
+    repository: repo,
+    clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A reply about a queue that keeps backing up',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The author says arrival times are not recorded and asks how to stop the queue backing up.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    maxRewriteAttempts: 2
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'draft-repair-pipeline-failed');
+  assert.equal(result.repairAttempts, 2,
+    'both provider repair inferences count even when the second settlement fails');
+  assert.equal(result.repairDiagnostics.failureStage, 'usage-settlement');
+  assert.equal(result.repairDiagnostics.providerInvoked, null,
+    'usage-settlement failures do not prove invocation in the error metadata, so the repair is counted conservatively');
+  assert.equal(modelCalls, 3);
+  assert.equal(settleCalls, 3);
+  assert.deepEqual(models, [
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+});
+
 test('independent critic is skipped when the first discussion draft fails local QA', async () => {
   const repo = repository();
   const calls = [];
