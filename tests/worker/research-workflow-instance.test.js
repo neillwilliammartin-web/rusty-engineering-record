@@ -1898,6 +1898,7 @@ test('Profile A continues public actions after readback-only thread recovery and
   const oldActionId = 'thread-d19a2db5-6a7a-4e0f-ba25-09d636e2286c';
   const newActionId = 'thread-participation:new-after-research';
   let preparationCalls = 0;
+  let readbackCalls = 0;
   const baseRuntimeFactory = publicActionReadyRuntimeFactory(runtime, researchCalls);
   const runtimeFactory = (env, options) => {
     const instance = baseRuntimeFactory(env, options);
@@ -1919,17 +1920,23 @@ test('Profile A continues public actions after readback-only thread recovery and
       if (preparationCalls === 1) {
         assert.equal(leaseContinuation, undefined);
         const nextEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
-          phase: 'research-discovery',
-          workUnit: null,
+          phase: 'public-readback',
+          workUnit: { kind: 'public-readback', recordId: oldActionId },
           subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
         });
         return {
-          status: 'processed',
+          status: 'readback-recovery-pending',
           job: { id: oldActionId, kind: 'thread-participation', state: 'held' },
           actionId: oldActionId,
           readbackOnlyRecovery: true,
           transportOutcome: 'accepted',
           resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+          publicReadback: 'visible-unverified',
+          publicReadbackEvidence: {
+            available: true, visible: true, verified: false,
+            remoteId: 'remote-old-thread-comment', commentId: 'remote-old-thread-comment',
+            threadListed: true, renderedVerificationStatus: 'unknown'
+          },
           receipt: {
             transportOutcome: 'accepted',
             submissionResult: { accepted: true, remoteId: 'remote-old-thread-comment', remoteKind: 'comment' }
@@ -1945,14 +1952,14 @@ test('Profile A continues public actions after readback-only thread recovery and
               available: true,
               visible: true,
               verified: false,
-              remoteId: 'remote-old-comment',
-              commentId: 'remote-old-comment',
+              remoteId: 'remote-old-thread-comment',
+              commentId: 'remote-old-thread-comment',
               threadListed: true,
               renderedVerificationStatus: 'unknown'
             }
           }],
           publicWrites: 0,
-          pendingHeartbeatCompletion: firstCompletion,
+          pendingHeartbeatCompletion: null,
           heartbeatState: { activeRun },
           profileCheckSummary,
           envelope: nextEnvelope
@@ -2005,7 +2012,35 @@ test('Profile A continues public actions after readback-only thread recovery and
       };
     },
     publicActionReadbackStep: async ({ envelope, heartbeatState, pendingHeartbeatCompletion }) => {
+      readbackCalls += 1;
       assert.equal(heartbeatState.activeRun.runId, runId);
+      if (readbackCalls === 1) {
+        assert.equal(envelope.phase, 'public-readback');
+        assert.equal(pendingHeartbeatCompletion, null);
+        return {
+          status: 'readback-recovery-pending',
+          actionId: oldActionId,
+          job: { id: oldActionId, kind: 'thread-participation', state: 'held' },
+          readbackOnlyRecovery: true,
+          publicWrites: 0,
+          resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+          publicReadback: 'visible-unverified',
+          publicVerificationStatus: 'unknown',
+          publicReadbackEvidence: {
+            available: true, visible: true, verified: false,
+            remoteId: 'remote-old-thread-comment', commentId: 'remote-old-thread-comment',
+            threadListed: true, renderedVerificationStatus: 'unknown'
+          },
+          heartbeatState,
+          pendingHeartbeatCompletion: firstCompletion,
+          envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+            phase: 'research-discovery',
+            workUnit: null,
+            completedWorkUnit: true,
+            subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+          })
+        };
+      }
       assert.equal(pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
       return {
         status: 'processed',
@@ -2036,6 +2071,7 @@ test('Profile A continues public actions after readback-only thread recovery and
   });
 
   assert.equal(preparationCalls, 2);
+  assert.equal(readbackCalls, 2);
   assert.ok(researchCalls.count > 0);
   assert.equal(outcome.publicActionJobId, newActionId);
   assert.equal(outcome.publicActionWrites, 1);
@@ -2068,6 +2104,7 @@ test('Profile A continues public actions after readback-only notification-reply 
   const oldActionId = 'notification-reply:old-after-readback';
   const newActionId = 'notification-reply:new-after-research';
   let preparationCalls = 0;
+  let readbackCalls = 0;
   const baseRuntimeFactory = publicActionReadyRuntimeFactory(runtime, researchCalls);
   const runtimeFactory = (env, options) => {
     const instance = baseRuntimeFactory(env, options);
@@ -2089,17 +2126,23 @@ test('Profile A continues public actions after readback-only notification-reply 
       if (preparationCalls === 1) {
         assert.equal(leaseContinuation, undefined);
         const nextEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
-          phase: 'research-discovery',
-          workUnit: null,
+          phase: 'public-readback',
+          workUnit: { kind: 'public-readback', recordId: oldActionId },
           subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
         });
         return {
-          status: 'processed',
+          status: 'readback-recovery-pending',
           job: { id: oldActionId, kind: 'notification-reply', state: 'held' },
           actionId: oldActionId,
           readbackOnlyRecovery: true,
           transportOutcome: 'accepted',
           resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+          publicReadback: 'visible-unverified',
+          publicReadbackEvidence: {
+            available: true, visible: true, verified: false,
+            remoteId: 'remote-old-comment', commentId: 'remote-old-comment',
+            threadListed: true, renderedVerificationStatus: 'unknown'
+          },
           receipt: {
             transportOutcome: 'accepted',
             submissionResult: { accepted: true, remoteId: 'remote-old-comment', remoteKind: 'comment' }
@@ -2122,7 +2165,7 @@ test('Profile A continues public actions after readback-only notification-reply 
             }
           }],
           publicWrites: 0,
-          pendingHeartbeatCompletion: firstCompletion,
+          pendingHeartbeatCompletion: null,
           heartbeatState: { activeRun },
           profileCheckSummary,
           envelope: nextEnvelope
@@ -2175,7 +2218,35 @@ test('Profile A continues public actions after readback-only notification-reply 
       };
     },
     publicActionReadbackStep: async ({ envelope, heartbeatState, pendingHeartbeatCompletion }) => {
+      readbackCalls += 1;
       assert.equal(heartbeatState.activeRun.runId, runId);
+      if (readbackCalls === 1) {
+        assert.equal(envelope.phase, 'public-readback');
+        assert.equal(pendingHeartbeatCompletion, null);
+        return {
+          status: 'readback-recovery-pending',
+          actionId: oldActionId,
+          job: { id: oldActionId, kind: 'notification-reply', state: 'held' },
+          readbackOnlyRecovery: true,
+          publicWrites: 0,
+          resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+          publicReadback: 'visible-unverified',
+          publicVerificationStatus: 'unknown',
+          publicReadbackEvidence: {
+            available: true, visible: true, verified: false,
+            remoteId: 'remote-old-comment', commentId: 'remote-old-comment',
+            threadListed: true, renderedVerificationStatus: 'unknown'
+          },
+          heartbeatState,
+          pendingHeartbeatCompletion: firstCompletion,
+          envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+            phase: 'research-discovery',
+            workUnit: null,
+            completedWorkUnit: true,
+            subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+          })
+        };
+      }
       assert.equal(pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
       return {
         status: 'processed',
@@ -2206,6 +2277,7 @@ test('Profile A continues public actions after readback-only notification-reply 
   });
 
   assert.equal(preparationCalls, 2);
+  assert.equal(readbackCalls, 2);
   assert.ok(researchCalls.count > 0);
   assert.equal(outcome.publicActionJobId, newActionId);
   assert.equal(outcome.publicActionWrites, 1);

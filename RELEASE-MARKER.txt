@@ -1,3 +1,18 @@
+## 2026-12-25 00:10 UTC — use the actual public-readback completion for bounded continuation
+
+**Current production baseline:** Worker v388, version `8c375432-8fd6-4ce2-a68e-5a703878c5d0`, deployment `0ab8d283-e608-4866-b796-6f7ed99112c0`, at 100% traffic from release commit `39847f26beab81627f9909f0f88094e0bc4d85ee`.
+
+**Exact defect:** The preparation step correctly returns `pendingHeartbeatCompletion: null` while advancing to `public-readback`. The readback step then creates the actual completion record. The previous continuation gate incorrectly read the completion from the preparation result, so it could never continue after a real readback-only recovery. Earlier tests had mocked the completion on the preparation result and did not exercise the real step sequence.
+
+**Candidate correction:** Read the completion and active heartbeat state from the actual `publicActionReadbackStep` result; preserve the pre-existing thread-participation continuation path; allow notification-reply continuation only for held/deferred, accepted, zero-write, non-retryable comment recovery with an exact matching receipt remote ID and public-readback evidence. Require that the recovery completion occurred before the exact lease expiry and did not reach its deadline. The next public-action coordinator call still independently validates the live lease and all daily/per-heartbeat limits.
+
+**Regression coverage:** Both thread-participation and notification-reply tests now execute the real sequence: preparation returns the `public-readback` phase with no completion, readback returns the completion, bounded research runs, then a separate fresh action is prepared and read back. No old action is resubmitted or challenge-replayed.
+
+**Release restrictions:** No D1 migration/manual write, no synthetic/manual heartbeat, no Workflow replay, no public-action retry, no lease mutation, no private messaging, no secret exposure, no paid resource, no quota change, no model change and no Cron change. Preserve Gemma 4 26B, £0/Cloudflare Free, public-only rules, the 55/15 daily caps and natural :15/:45 schedule.
+
+**Promotion gates:** Exact-SHA Source CI, first-pass writing regression, fast PR feedback, offline CPU profile, Cloudflare Free/D1 reserve, immutable artifact and binding verification, unchanged Cron, safe-heartbeat window, exact release-head recheck and independent Cloudflare confirmation of the exact deployed version at 100% traffic. This marker supersedes earlier bounded-continuation candidates; do not roll back Worker v387.
+
+---
 ## 2026-12-25 00:02:10 UTC — final bounded notification-reply continuation release
 
 **Live baseline:** Worker v386, version a2f343a6-2018-46b2-9b2d-454db0dda8b4, deployment f6e8f414-bea4-4dcb-8e36-bab47d04219b, created 2026-12-25T00:02:41.739756Z, is at 100% traffic from release commit f1a7519d893b11b1d4bc7ec8f1cede261a7d15e0. This live release includes the unexpired-lease failure-report guard from PRs #1329/#1330 and the D1-shaped safe notification-reply isolation from PR #1324. It does not yet include the bounded notification-reply research-continuation change in this PR.
