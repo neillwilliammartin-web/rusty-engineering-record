@@ -1261,7 +1261,8 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
       'conversation-check-error'
     ],
     conversationsChecked: 0,
-    conversationsDeferred: 1
+    conversationsDeferred: 1,
+    jobIds: []
   };
   assert.deepEqual(persistedSteps[0].diagnostics, expected);
   assert.deepEqual(outcome.outcomes[0].diagnostics, expected);
