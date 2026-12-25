@@ -1967,6 +1967,12 @@ test('an interrupted notification draft with unknown repair progress waits until
     }
   }));
   let draftCalls = 0;
+  let deferralWrites = 0;
+  const updateJob = repository.updateJob.bind(repository);
+  repository.updateJob = async job => {
+    deferralWrites += 1;
+    return updateJob(job);
+  };
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => now },
     readClient: {
@@ -1983,6 +1989,12 @@ test('an interrupted notification draft with unknown repair progress waits until
   assert.equal(repository.jobs.get(jobId).state, 'deferred',
     'unknown repair progress remains safely deferred rather than being retried or terminally closed');
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-08T00:00:00.000Z');
+  assert.equal(deferralWrites, 1, 'the first observation durably schedules the next UTC reset');
+
+  await sync.sync({ now });
+  assert.equal(draftCalls, 0, 'unknown repair progress must not trigger another inference');
+  assert.equal(deferralWrites, 1,
+    'an already-correct reset timestamp must not cause a repeated D1 job write');
 
   const nextDay = '2026-12-08T00:05:00.000Z';
   const nextDaySync = createMoltbookNotificationSynchronizer({

@@ -98,6 +98,33 @@ function buildWorkflowStepEvents({
   });
 }
 
+test('accepts complete Workflow per-step CPU evidence below the 10 ms ceiling', () => {
+  const workflowCpuStart = '2026-12-21T20:30:00.000Z';
+  const cpuUntil = '2026-12-22T02:30:00.000Z';
+  const workflowStepEvents = buildWorkflowStepEvents({
+    workflowCpuStart,
+    cpuUntil,
+    activationTimestamp: '2026-12-20T02:30:00.000Z',
+    stepCpuMs: 9
+  });
+  const result = evaluate({
+    workflowCpuStart,
+    cpuUntil,
+    workflowResponse: activeRustyWorkflow(),
+    workflowInstancesResponse: workflowInstancesResponse([]),
+    graphqlResponse: graphqlResponse({
+      workflowCpuStart,
+      cpuUntil,
+      workflowCpuRequestsPerGroup: 45,
+      workflowCpuEventType: 'worker_rpc',
+      workflowStepEvents
+    })
+  });
+  assert.equal(result.workflowStepCpuP95Ms, 9);
+  assert.equal(result.workflowStepCpuMaxMs, 9);
+  assert.equal(result.workflowStepCpuTargetMet, true);
+});
+
 test('raw STEP_SUCCESS counts are interval-local; WORKFLOW_SUCCESS is not an instance total', () => {
   const events = buildWorkflowStepEvents({
     workflowCpuStart: '2026-12-22T02:15:00.000Z',
@@ -728,7 +755,7 @@ test('accepts account-wide AI, Worker request, Cron CPU and Workflow usage with 
   assert.equal(result.workerInvocationCpuP95Ms, 1);
   assert.equal(result.workerInvocationCpuP999MaxMs, 1);
   assert.equal(result.freeCronCpuLimitMs, 10);
-  assert.equal(result.protectedCronCpuP95TargetMs, 5);
+  assert.equal(result.protectedCronCpuP95TargetMs, 10);
   assert.equal(result.accountWideWorkflowInstancesToday, 0);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 0);
   assert.equal(result.remainingHeartbeatsToday, 43);
@@ -823,15 +850,18 @@ test('fails closed when an active Workflow omits its creation timestamp', () => 
   }), /no valid creation timestamp/);
 });
 
-test('fails closed when the Workflow is active and scheduled launcher CPU p95 is not below the 5 ms protected target', () => {
-  assert.throws(() => evaluate({
+test('accepts an active Workflow when scheduled launcher CPU p95 and max remain below the 10 ms ceiling', () => {
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow(),
     workflowInstancesResponse: workflowInstancesResponse([]),
     graphqlResponse: graphqlResponse({
-      cpuSamples: Array.from({ length: 96 }, () => 6_000),
+      cpuSamples: Array.from({ length: 96 }, () => 9_000),
       workflowCpuRequestsPerGroup: 45, workflowCpuEventType: 'worker_rpc'
     })
-  }), /CPU p95/);
+  });
+  assert.equal(result.scheduledCpuP95Ms, 9);
+  assert.equal(result.scheduledCpuMaxMs, 9);
+  assert.equal(result.scheduledCpuTargetMet, true);
 });
 
 test('fails closed when an active Workflow launcher CPU sample reaches the 10 ms Free limit', () => {

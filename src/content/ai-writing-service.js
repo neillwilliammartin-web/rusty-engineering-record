@@ -1015,21 +1015,35 @@ async function hasDailyAiQuotaLock(repository, at) {
 async function persistDailyAiQuotaLock(repository, at, model) {
   if (typeof repository.saveAiQuotaLock !== 'function') return false;
   const lockedAt = new Date(Date.parse(at)).toISOString();
-  const saved = await repository.saveAiQuotaLock({
-    dayUtc: utcDay(lockedAt),
-    lockedAt,
-    resetAt: nextUtcMidnight(lockedAt),
-    reason: 'cloudflare-daily-neuron-quota-exhausted',
-    model: typeof model === 'string' ? model.slice(0, 120) : null
-  });
-  if (saved?.saved !== true) throw new Error('AI daily quota lock save was not confirmed');
-  return true;
+  try {
+    const saved = await repository.saveAiQuotaLock({
+      dayUtc: utcDay(lockedAt),
+      lockedAt,
+      resetAt: nextUtcMidnight(lockedAt),
+      reason: 'cloudflare-daily-neuron-quota-exhausted',
+      model: typeof model === 'string' ? model.slice(0, 120) : null
+    });
+    if (saved?.saved !== true) throw new Error('AI daily quota lock save was not confirmed');
+    return true;
+  } catch (cause) {
+    // This persistence follows an actual provider request, so its failure must
+    // not make the inference look like a free pre-inference attempt.
+    const error = new Error(String(cause?.message ?? cause ?? 'AI quota lock persistence failed'));
+    error.name = 'AiQuotaLockPersistenceError';
+    error.code = safePipelineErrorCode(cause?.code) ?? 'AI_QUOTA_LOCK_PERSIST_FAILED';
+    error.stage = 'workers-ai-response';
+    error.providerInvoked = true;
+    error.cause = cause;
+    throw error;
+  }
 }
 
 function dailyAiQuotaBlockedResult() {
   return {
     accepted: false,
     reason: 'ai-daily-neuron-quota-exhausted',
+    providerInvoked: false,
+    stage: 'pre-inference-reservation',
     responseDiagnostics: {
       responseShape: 'none',
       failureClass: 'provider-error',
@@ -1207,7 +1221,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const rewriteLimitForDraft = kind === 'comment'
       ? (requestedRewriteAttempts ?? COMMENT_REWRITE_LIMIT)
       : purpose === 'scheduled-post' ? 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
-    if (await hasDailyAiQuotaLock(repository, clock.now())) return dailyAiQuotaBlockedResult();
+    let dailyQuotaLocked;
+    try {
+      dailyQuotaLocked = await hasDailyAiQuotaLock(repository, clock.now());
+    } catch (cause) {
+      if (isD1DailyResourceLimitError(cause)) throw cause;
+      const error = new Error(String(cause?.message ?? cause ?? 'AI daily quota lock read failed'));
+      error.name = 'AiQuotaLockReadError';
+      error.code = safePipelineErrorCode(cause?.code) ?? 'AI_QUOTA_LOCK_READ_FAILED';
+      error.stage = 'pre-inference-reservation';
+      error.providerInvoked = false;
+      error.cause = cause;
+      throw error;
+    }
+    if (dailyQuotaLocked) return dailyAiQuotaBlockedResult();
     const inputLimit = Number.isInteger(requestedInputChars)
       ? Math.min(maxInputChars, Math.max(1, requestedInputChars)) : maxInputChars;
     const compactNotificationPrompt = compactPrompt === true;
@@ -1559,9 +1586,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         // of the notification's daily attempts even if the pipeline then threw.
         // Only a proven pre-inference failure may leave the attempt uncounted.
         const repairInferenceNotInvoked = error?.providerInvoked === false ||
-          error?.stage === 'pre-inference-reservation' ||
-          (error?.providerInvoked !== true && !error?.stage &&
-            error?.code === 'D1_QUERY_FAILED');
+          error?.stage === 'pre-inference-reservation';
         return {
           accepted: false,
           reason: 'draft-repair-pipeline-failed',
@@ -1578,14 +1603,25 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
-          repairAttempts: repairInferenceNotInvoked ? 0 : repairAttempt + 1,
+          repairAttempts: repairInferenceNotInvoked ? repairAttempt : repairAttempt + 1,
           firstAttemptFailure: failureReason,
           firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
           ...(diagnostics?.criticReview ? { criticReview: diagnostics.criticReview } : {})
         };
       }
+      const currentRepairNotInvoked = repaired?.providerInvoked === false ||
+        repaired?.reservationDiagnostics?.providerInvoked === false ||
+        repaired?.reservationDiagnostics?.stage === 'pre-inference-reservation' ||
+        repaired?.responseDiagnostics?.providerInvoked === false ||
+        repaired?.reason === 'ai-daily-neuron-quota-exhausted' ||
+        repaired?.repairDiagnostics?.providerInvoked === false ||
+        repaired?.repairDiagnostics?.failureStage === 'pre-inference-reservation';
+      const repairAttemptsUsed = Math.max(
+        repairAttempt + (currentRepairNotInvoked ? 0 : 1),
+        Number(repaired?.repairAttempts ?? 0)
+      );
       return { ...repaired,
-        repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)),
+        repairAttempts: repairAttemptsUsed,
         repairAttempted: true,
         firstAttemptFailure: failureReason,
         firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
@@ -2269,7 +2305,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       'research-synthesizer': 'aiResearchRecommendations'
     };
     const neuronBucket = neuronBuckets[purpose] ?? 'aiCommunityComments';
-    const reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
+    let reservation;
+    try {
+      reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
+    } catch (cause) {
+      // A reservation exception occurs before the provider call. Preserve its
+      // error chain for D1 quota classification and mark it as no inference.
+      const error = new Error(String(cause?.message ?? cause ?? 'AI reservation failed'));
+      error.name = cause?.name ?? 'Error';
+      if (cause?.code !== undefined) error.code = cause.code;
+      error.stage = 'pre-inference-reservation';
+      error.providerInvoked = false;
+      error.cause = cause;
+      throw error;
+    }
     if (reservation?.ok !== true || reservation.reservation?.status !== 'pending') {
       const reason = reservation?.reason ?? 'neuron-budget-reservation-denied';
       return {
@@ -2311,11 +2360,17 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       }, aiTimeoutMs);
     } catch (error) {
       const classified = await classifyProviderError(error, resolvedModel);
+      let quotaLockPersistenceError = null;
       if (classified.responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
-        await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
+        try {
+          await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
+        } catch (lockError) {
+          quotaLockPersistenceError = lockError;
+        }
       }
       // The request may have consumed compute even if the response was lost.
       await settleReservedUsage(reserved.id, callReservationEstimate, { usageSource: 'estimated' });
+      if (quotaLockPersistenceError) throw quotaLockPersistenceError;
       return { accepted: false, ...classified };
     }
     const measured = positiveNeuronUsage(result);
@@ -2323,10 +2378,16 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     const text = responseText(result);
     // Keep the exact model that answered, including when editorial QA later rejects the text.
     const responseDiagnostics = { ...summarizeAiResponse(result, text), providerModel: resolvedModel };
+    let quotaLockPersistenceError = null;
     if (responseDiagnostics.providerCode === 'daily-neuron-quota-exhausted') {
-      await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
+      try {
+        await persistDailyAiQuotaLock(repository, clock.now(), resolvedModel);
+      } catch (lockError) {
+        quotaLockPersistenceError = lockError;
+      }
     }
     await settleReservedUsage(reserved.id, settled, { usageSource: measured === null ? 'estimated' : 'measured' });
+    if (quotaLockPersistenceError) throw quotaLockPersistenceError;
     if (responseDiagnostics.failureClass === 'provider-error') {
       if (responseDiagnostics.providerCode !== 'daily-neuron-quota-exhausted' &&
           purpose === 'notification-reply' && kind === 'comment' && repairAttempt === 0) {

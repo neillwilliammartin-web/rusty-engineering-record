@@ -1364,3 +1364,37 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - This change does not alter the three-total-attempt cap or AI reservation; it only prevents undercounting after ambiguous provider/settlement failures. Re-run all five exact-head gates on the resulting SHA.
 
 **event_at / recorded_at:** 2026-12-25T15:42:02Z.
+
+
+## 2026-12-25T15:46:04Z — notification repair reservation accounting and D1 deferral idempotency
+
+- PR #1364 merged as f4f6719fb15ebfd9c4d15e1353ac0fafb660d401. Its tested head 7bcf49516e57d774590e00855f8290305cf293d4 enforces the three-total-inference-per-notification/UTC-day ceiling. A later post-merge branch commit fc48de4eadd8713c8a3dc084aa99f01a12811aa1 was created before the merge completed but was not part of the tested/merged head.
+- That post-merge source review found two conservative-accounting refinements: (1) a repair denied before provider invocation should not consume an inference attempt, while preserving any earlier successful repair counts; (2) already-deferred unknown-progress records should not rewrite the same nextAttemptAt on every heartbeat/sync, avoiding unnecessary D1 writes.
+- The new candidate branch fix/20261225-repair-attempt-reservation-accounting is based on production merge f4f6719fb15ebfd9c4d15e1353ac0fafb660d401 and copies only the four affected source/test files. It counts actual provider-invoked repairs, excludes proven structured/thrown pre-inference reservation denials and daily AI quota locks, preserves earlier repair counts, and skips repeated deferral writes when the reset timestamp is already correct.
+- This is an accuracy/availability and Free-tier D1 write-efficiency refinement, not a relaxation of the three-attempt ceiling. Gemma 4 26B, one notification AI draft per natural heartbeat, shared 50/day public action pool, three public actions/heartbeat, 21-second spacing, public-only behaviour, deduplication and green Verified readback remain unchanged.
+- No production Worker/D1/Workflow/Cron operation, synthetic heartbeat, challenge replay, public Moltbook action, paid service, model/secret/quota/plan change occurred in this branch preparation. Open PR as draft and require all five exact-head gates before any further release.
+
+**event_at / recorded_at:** 2026-12-25T15:46:04Z.
+
+
+
+## 2026-12-25T16:00:51Z — consolidate additional fail-closed quota-lock handling into canonical PR #1366
+
+- PR #1367's additional hardening is absorbed into this canonical PR #1366 branch. The two branches were compared: `src/platform/moltbook-notification-sync.js` and its tests were identical; PR #1367's `src/content/ai-writing-service.js` and its tests contained all PR #1366 changes plus the explicit quota-lock hardening and two additional regressions. Those complete source/test files are now copied into this branch.
+- Added explicit pre-inference quota-lock-read tagging, removed the ambiguous untagged D1-query zero-attempt heuristic, tagged quota-lock persistence failures after provider invocation, and settled the reserved AI usage before propagating such a persistence failure.
+- PR #1366 remains the sole canonical follow-up; its head changes in this commit, so all exact-head release gates must rerun. Keep it draft until those gates pass. Do not merge while the prior controlled release and natural heartbeat acceptance are pending.
+- PR #1367 is a duplicate and will be closed unmerged after exact source preservation. Its original source ref remains unchanged and will be archived at exact SHA.
+- No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
+
+**event_at / recorded_at:** `2026-12-25T16:00:51Z`.
+
+
+## 2026-12-25T22:59:08Z — owner-approved CPU acceptance ceiling clarified
+
+- Owner confirms the Rusty CPU acceptance criterion is **strictly below 10 ms**, not a separate 5 ms p95 target. Apply the same <10 ms ceiling to scheduled Cron p95, scheduled Cron maximum, and complete unsampled Workflow per-step p95/maximum evidence. Equality at 10 ms fails.
+- This replaces the former internal 5 ms p95 working target in the release acceptance logic; it does not change Cloudflare's Free-plan 10 ms Worker CPU limit, Worker settings, usage model, account plan or quotas.
+- Production evidence at decision time: post-v419 13-sample scheduled Cron maximum 9.281 ms; natural 22:45 UTC sample 3.727 ms (3,727 µs), status success. Both are below 10 ms.
+- PR #1366 is the sole candidate. The CPU policy implementation changes only the release-reserve acceptance script and its regression tests; all exact-head checks must rerun after the commit.
+- No production Worker, D1, Workflow, Cron, model, secret, plan, quota or public-action state was changed by this decision.
+
+**event_at / recorded_at:** 2026-12-25T22:59:08Z.
