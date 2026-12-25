@@ -1,3 +1,16 @@
+## 2026-12-25T11:43:22.708Z — v413 RELEASED; first natural operational acceptance pending
+
+- Worker `rusty-moltbook-live` v413 at 100%; version `66cb03e8-ec59-49ad-b899-20547620a5b4`; deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0`; exact source `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`; deployed `index.js` SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`.
+- PR #1357 merged; controlled release #51779149806 SUCCESS at 11:40:54Z. Exact merged-SHA Source CI: 2,403 tests + 11 release-validator tests passed, zero failures; first-pass writing 106 passed; offline CPU profile passed.
+- Candidate adds content-free writing-draft outcome diagnostics only. No generation, prompt, editorial threshold, repair limit, model, cap, pacing, public-action, D1, Cron, binding or secret change.
+- Cloudflare readback: 100% traffic, existing Workflow resource reused, D1/AI/secret binding names retained, Cron `15,45 * * * *` unchanged. Free/D1 reserve checks passed. No D1 migration or production row write.
+- 10:45 Profile B (v409): Workflow completed, 5 notifications persisted, cursor held safely, 7/7 protected discovery, 3/3 thread reads, one reply draft queued but not published, zero new public comments/replies. One older reply remains visible-unverified and non-retryable; research stopped at step limit.
+- 11:15 Profile A (v411): Workflow outcome `ok`, 65 RPC, 544 ms Workflow CPU / 84,098 ms wall. Three comment-draft warning events with provider invoked; root causes and public outcome NOT AVAILABLE. No Workflow exception or Cloudflare `resource-exhausted` event in trace. See [Notion report](https://app.notion.com/p/44181affb0fd8174bd27fcbd783b3e73).
+- Next natural v413 acceptance: **11:45 Profile B / 12:00 review**. Do not claim operational success until Workflow/report agreement and rendered public readback are verified.
+- No manual heartbeat, replay, restart, pause, challenge replay, synthetic activity or public test action. No open runtime PRs.
+
+---
+
 ## 2026-12-25T09:39:00Z — v405 Profile B comment release deployed; natural acceptance pending
 
 - Worker v405 is live at 100%: version `b324d1fc-b989-431f-b030-524cfca02782`; deployment `7041018c-9ffb-45ff-8b06-b68aa2f01743`; source `91efdeb8486b37d40aae8c0804a1dd17a4d9e123`; deployed bundle SHA-256 `15b537929e4329fc0863006181bbafcbf9d0ecb11b841deee0059423f881bcf0`.

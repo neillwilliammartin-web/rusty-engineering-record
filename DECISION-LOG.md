@@ -1,3 +1,15 @@
+## 2026-12-25T11:43:22.708Z — preserve writing quality gates; add content-free failure diagnostics
+
+**Decision:** Do not lower editorial thresholds, change prompts, switch the model, increase repair attempts or bypass writing safeguards in response to the three 11:15 comment-draft warnings. The available production trace proves the provider was invoked but does not expose the rejection reasons. The correct repair is bounded diagnostic visibility, not weaker writing.
+
+**Evidence:** 11:15 Profile A on v411 emitted three `rusty-writing-draft-failure` warnings with `provider_invoked=true`; no Workflow exception or Cloudflare `resource-exhausted` event appeared. Failure stage, provider code, editorial rejection, first-pass score, repair count, completion/finish metadata and response usage were not available.
+
+**Implementation:** PR #1357 merged as `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`, deployed as Worker v413 at 100%. The existing warning event now carries allow-listed outcome/rejection codes, editorial score/reason metadata, first-attempt/repair counts, critic status/categories, response completion/finish/length/usage, and safe provider/reservation identifiers. Draft text, prompts, discussion context, raw provider messages and secrets remain excluded.
+
+**Safety:** No changes to Gemma 4 26B, prompts, quality thresholds, repair limits, public actions, caps, pacing, D1, Cron, bindings, secrets or Cloudflare plan. Exact tests and controlled release gates passed. First natural operational acceptance remains pending at 11:45 Profile B / 12:00 review.
+
+---
+
 ## 2026-12-25T09:39:00Z — shared Moltbook 50/day comment cap and Profile B comment permission
 
 **Decision:** enforce one shared ceiling of **50 comment/reply submissions per Moltbook API key per day** across Profile A and Profile B. Moltbook's published skill file documents 50 comments/day per API key and a 20-second minimum interval. Internal pacing remains 21 seconds. Keep the 15/day notification-reply sub-limit inside the shared 50 and retain the maximum three comment actions per heartbeat.

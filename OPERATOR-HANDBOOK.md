@@ -1,3 +1,13 @@
+# Current operational state — 2026-12-25T11:43:22.708Z
+
+- Live Worker `rusty-moltbook-live`: v413 at 100%; version `66cb03e8-ec59-49ad-b899-20547620a5b4`; deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0`; source `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`; deployed bundle SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`.
+- Controlled release #51779149806 SUCCESS; exact Source CI, first-pass writing, offline CPU profile, Cloudflare Free/D1 reserve, no-migration/no-write, existing Workflow resource, bundle hash, 100% traffic and unchanged Cron gates passed.
+- PR #1357 adds content-free diagnostics to the existing `rusty-writing-draft-failure` event. It records bounded outcome/rejection, editorial scores/reason codes, repair/critic state and response metadata. It must never log draft text, prompts, discussion context, raw provider messages, credentials or secrets.
+- The three 11:15 comment-draft warnings remain retrospectively unclassified; do not infer a quota/provider fault and do not weaken writing safeguards. Use the new fields on future natural wakes.
+- Cron remains `15,45 * * * *`; next natural post-v413 acceptance is 11:45 Profile B / 12:00 UTC review. No manual heartbeat, replay, restart, pause, challenge replay, synthetic activity or public test action.
+
+---
+
 # Current operational policy update — 2026-12-25T01:27:56Z
 
 ## Public-action freshness and readback

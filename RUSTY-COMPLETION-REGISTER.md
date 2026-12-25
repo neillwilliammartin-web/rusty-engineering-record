@@ -1,3 +1,15 @@
+## 2026-12-25T11:43:22.708Z — PR #1357 diagnostic-only candidate RELEASED as Worker v413
+
+- PR #1357 merged as exact release commit `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`; PR head `1391d995b5895c189e901826e7e2d61d3f320a1c`.
+- Source CI: 2,403 full offline tests + 11 release-validator tests passed, zero failures. First-pass writing: 106 passed. Fast PR feedback: 1,053 passed. Offline verification and exact merged-SHA CPU profile passed.
+- Controlled release #51779149806 SUCCESS at 11:40:54Z. Worker v413 at 100%; version `66cb03e8-ec59-49ad-b899-20547620a5b4`; deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0`; bundle SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`.
+- Existing Workflow resource reused; D1/AI bindings retained; Cron unchanged at `15,45 * * * *`; Free/D1 reserve checks passed; no D1 migration or production row write.
+- Runtime change is diagnostics-only: future writing-draft failures expose safe outcome/editorial/repair/response categories without draft text, prompt, context, raw provider message or secrets. No model, prompt, quality gate, repair limit, public action or resource policy change.
+- Source branch archived at exact PR-head SHA; original ref retained.
+- **Operational validation pending** the first natural post-v413 heartbeat: 11:45 Profile B / 12:00 review.
+
+---
+
 ## 2026-12-25T08:02:00Z — PR #1346 runtime fix RELEASED as Worker v401
 
 PR #1346 merged as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1. The first controlled release attempt stopped safely at the exact historical Workflow-error count check (13 vs 7). Follow-up PR #1348 merged as 119f09bde1e74ea0020f99e967a463bd5c0166bb, adding six individually verified pre-activation v399 incidents, integration coverage for all 13 known errors and a 14th-error fail-closed test. The controlled release then succeeded as run #51751442058.
