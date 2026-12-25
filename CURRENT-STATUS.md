@@ -1,3 +1,14 @@
+## 2026-12-25T01:10:36Z — v397 live; stale public-action readback correction in PR #1344
+
+- Current handover: [CURRENT-HANDOVER-2026-12-25-0110.md](CURRENT-HANDOVER-2026-12-25-0110.md).
+- Production v397 remains at 100% traffic, Cron unchanged. Post-v397 natural acceptance is still pending.
+- Heartbeat sweep 16:15–00:45 UTC: 17 successful Workflow instances and reports; 22:45 Profile B failed at the public-readback step with `reservation is not pending`, leaving no final report. The reservation idempotency fix is in v397 source; the stale held reason was missing from pending and due-job selectors.
+- PR #1344 (sole runtime candidate), exact head `62a9ba4571966456ab202ffbfb6969198c35577d`, adds exact saved-intent/receipt/outcome matching for GET-only recovery. Exact-SHA Source CI, fast feedback, first-pass writing and offline CPU profile are pending/in progress. No production change.
+- Four notification replies were accepted in the sweep; none has rendered green Verified evidence. Three challenge outcomes remain quarantined; no retries. Draft learning recorded 37 repaired-pass and 17 final rejected outcomes.
+- Next natural: 01:15 Profile A / 01:30 review. Do not manually trigger, replay, restart, pause or mutate leases/D1.
+
+---
+
 ## 2026-12-25T01:08:33Z — original four-part audit remediation confirmed deployed
 
 The four original defects are all fixed in current v397: reservation settlement idempotency (#1313), accepted remote-ID action isolation (#1324), Workflow/report aggregation and redacted failure reports (#1313/#1327), and strict unexpired-lease failure reporting (#1330). The subsequent safe continuation and report corrections are also in production: #1335/#1339/#1340/#1342/#1343. These were rolled out through guarded v382–v397 promotions, not one atomic deployment; no original four-fix item remains unshipped. See [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) and [CURRENT-HANDOVER-2026-12-25-0105.md](CURRENT-HANDOVER-2026-12-25-0105.md).
