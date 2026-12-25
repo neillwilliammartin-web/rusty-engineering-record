@@ -545,6 +545,100 @@ test('preparation step routes an unfinished marker to readback without selecting
 });
 
 
+test('stale uncertain public-action holds route to readback without a new POST', async () => {
+  const step = durableStep();
+  const staleActionId = 'notification-reply:stale-action-recovery';
+  const staleJob = {
+    ...job,
+    id: staleActionId,
+    idempotencyKey: 'moltbook:notification-reply:stale-action-recovery',
+    state: 'held',
+    reason: 'stale-action-public-outcome-could-not-be-confirmed'
+  };
+  const staleIntent = {
+    ...intent,
+    id: staleActionId,
+    idempotencyKey: staleJob.idempotencyKey,
+    sourceId: staleJob.sourceId,
+    payload: staleJob.payload
+  };
+  const staleOutcome = {
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: {
+      remoteId: 'remote-stale-action',
+      usageReservationId: 'usage-reservation:already-settled'
+    },
+    resolution: {
+      state: 'uncertain',
+      retryable: false,
+      reason: 'public-readback-unavailable'
+    }
+  };
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending-submissions', limit]);
+        return [];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [staleJob];
+      },
+      async listPublicActionStatesForJobs(ids) {
+        assert.deepEqual(ids, [staleActionId]);
+        return [{ jobId: staleActionId, intent: staleIntent, outcome: staleOutcome }];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {},
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('uncertain saved public actions must never be resubmitted');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      calls.push(['readback-only-runner', input.jobs.map(item => item.id)]);
+      assert.deepEqual(input.jobs.map(item => item.id), [staleActionId]);
+      assert.equal(input.deferPublicReadback, true);
+      assert.equal(input.deferPublicSubmissionToCoordinator, true);
+      return {
+        status: 'readback-recovery-pending',
+        job: staleJob,
+        publicWrites: 0,
+        readbackOnlyRecovery: true,
+        transportOutcome: 'accepted',
+        publicReadback: 'unavailable',
+        resolution: staleOutcome.resolution
+      };
+    }
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(result.envelope.workUnit.recordId, staleActionId);
+  assert.deepEqual(calls, [
+    ['pending-submissions', 50],
+    ['due-jobs', now, 500],
+    ['readback-only-runner', [staleActionId]]
+  ]);
+});
+
 test('a quarantined post with matching visible readback is isolated while only independent comments and replies proceed', async () => {
   const step = durableStep();
   const calls = [];
