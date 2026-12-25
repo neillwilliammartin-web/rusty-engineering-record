@@ -968,7 +968,7 @@ export async function runNotificationReplySelectionStep({
   const checkedAt = validTimestamp(now);
   if (!Array.isArray(excludedNotificationIds) || excludedNotificationIds.length > 3 ||
       excludedNotificationIds.some(id => typeof id !== 'string' || !id.trim() ||
-        id.length > 200 || /[\\u0000-\\u001f]/u.test(id)) ||
+        id.length > 200 || /[\u0000-\u001f]/u.test(id)) ||
       new Set(excludedNotificationIds).size !== excludedNotificationIds.length) {
     throw new TypeError('notification reply selection excluded IDs must be unique bounded strings');
   }
