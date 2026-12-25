@@ -1,3 +1,13 @@
+## 2026-12-25T22:17:30Z — PR #1366 remains sole draft candidate; CPU-path evidence added
+
+- PR #1366 is the only active candidate, OPEN / DRAFT / NOT MERGED; branch `fix/20261225-repair-attempt-reservation-accounting`; exact head `3a2f523ad4ecc2f0367a88eb54cbcbf0d56522b8`; base `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`.
+- Production remains Worker v419 at 100%; no release or production change occurred during this investigation.
+- PR #1366 still contains the notification inference/reservation accounting and idempotent deferral-write fixes. Additional changes on this head are offline-only: one production-default scheduled-launch test with fake D1/stub Workflow bindings, a deterministic phase benchmark script, and a CPU workflow step to run/profile it. No production runtime module changed.
+- Exact-head checks: offline CPU profile run `51856101661` PASS; first-pass writing run `51856101645` PASS; Source CI run `51856101729` and fast feedback run `51856101679` were still in progress at 22:17:30Z. Do not treat earlier-SHA results as proof for this head.
+- Offline launch benchmark uses no live credentials, external network, production D1, Workers AI or Moltbook actions. Its Node CPU figures are not Cloudflare CPU evidence.
+- Keep PR #1366 DRAFT. No parallel PR/branch. No merge/deploy until exact-head gates, CPU acceptance evidence and the controlled release preflight all pass.
+- Current detailed CPU investigation and artifact evidence are recorded in the Notion Rusty Heartbeat Control Board and Timetable, and in the latest WORK-RESUME-STATE.md / CURRENT-STATUS.md entries.
+
 ## 2026-12-25T16:06:41Z — canonical candidate head and duplicate closure
 
 - PR #1366 is the sole active candidate, OPEN / DRAFT, branch fix/20261225-repair-attempt-reservation-accounting, exact head 8391f3d682cb5c6b24480639895125bc239d1341, base f4f6719fb15ebfd9c4d15e1353ac0fafb660d401.
