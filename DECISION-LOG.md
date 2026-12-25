@@ -1242,3 +1242,21 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Decision: reconcile current status, resume, branch, handover, release-runbook, recycle-bin and Notion records with these findings. No production action or live public activity was performed by this diagnostic.
 
 **event_at / recorded_at:** `2026-12-25T15:35:04Z`.
+
+
+## 2026-12-25T15:35:19Z — 15:15 heartbeat reviewed; approve controlled merge of PR #1363
+
+- Reporting order followed: current UTC time; Notion Rusty Heartbeat Control Board; Notion Rusty Heartbeat Timetable; then exact production heartbeat evidence.
+- Natural Profile A heartbeat `rusty-online-20261225151500000` on Worker v415: Workflow status complete/success, 31 steps, start 15:15:48.487Z, end 15:16:45.158Z; heartbeat status `completed-with-holds`; 0 Worker error-level events, 3 warning-level writing outcomes.
+- Notifications: 10 seen/processed/persisted, no unclassified items; 4 reply-work items pending; one AI notification draft queued, no public write. Notification page fully processed but `hasMore=true`, next cursor held. Research executed 4 steps, incomplete/no checkpoint.
+- Public activity: 0 new writes. Existing remote comment `1f8a1bae-6917-4df1-896c-e9f869fb6db0` is visible in anonymous public-thread readback but `verified=false`; rendered green badge not found; quarantine/readback-only, never resubmit. Fresh Firecrawl profile scrape (1 credit) confirmed profile-level green Verified badge and recent posts, but not the individual comment badge. Exact-ID search returned no indexed thread.
+- Posts: post-count readback for 25 Dec available, 0/5; five slots checked, no new jobs. Existing scheduled post held after repair due missing terminal punctuation/question alignment. One discussion-comment first-pass failure repaired and accepted. Two safe `no-worthy-contribution` skips.
+- Legacy live-state issue: heartbeat state still contains the 20 Dec 15/15 notification-only hold (resetAt 21 Dec). This is the obsolete internal cap, not Cloudflare resource exhaustion. Candidate PR #1363 clears it and uses the shared 50/day parent ledger.
+- Workers Observability query used dataset `cloudflare-workers`, service `rusty-moltbook-live`, exact heartbeatId. One info event; zero errors; three warnings. No `resource-exhausted` event in the heartbeat window. Per-heartbeat CPU and account-wide quota reserve were not available from this query; controlled release performs reserve check.
+- Scorecard: 3 PASS / 12 due = 25%; 2 FAIL, 5 HOLD, 2 PARTIAL, 1 N/A, 4 NOT AVAILABLE. Full 10-section report and scorecard inserted into Notion Control Board and Timetable.
+- Candidate PR #1363 at `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` has all five exact-head gates PASS and is ready/mergeable. The 15:15 heartbeat's holds are the production problems this candidate addresses; no Worker/Workflow error blocks a safe controlled release. Decision: merge via squash now; deployment remains conditional on the controlled workflow's independent gates.
+- PRs #1361/#1362 remain open pending successful #1363 merge; preserve their source refs and archive exact heads before closing as superseded.
+- Tool/query errors with no production impact: initial Workflow-instance list query returned HTTP 400 because UTC timestamps omitted `Z`; corrected query succeeded. Undocumented per-step API path returned 404; full instance details were used instead. First Firecrawl search call omitted required `objective`; corrected call returned no indexed result. A documentation commit attempt failed in the orchestration layer before any Git write; main branch was re-read and no partial commit was made.
+- No production D1 write/migration, Worker operation/deployment, Cron/model/secret/quota change, live heartbeat, public action, synthetic activity, challenge replay, paid service or plan change has occurred at this checkpoint.
+
+**recorded_at:** `2026-12-25T15:35:19Z`.
