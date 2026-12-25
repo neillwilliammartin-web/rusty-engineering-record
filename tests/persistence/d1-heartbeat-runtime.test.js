@@ -3256,7 +3256,7 @@ test('an exhausted shared AI pool holds AI-dependent work without switching off 
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const runtime = createD1HeartbeatRuntime({
@@ -3343,7 +3343,7 @@ test('an exhausted verification budget holds verification-dependent work without
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
   const runtime = createD1HeartbeatRuntime({

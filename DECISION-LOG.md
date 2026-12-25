@@ -1220,3 +1220,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Re-run all required exact-head gates on the resulting branch SHA. PR #1363 remains draft/unmerged/unreleased. No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:21:14Z.
+
+
+## 2026-12-25T15:21:59Z — remove the last test-only 15/day notification fixtures
+
+- Rechecked the candidate after the owner-policy correction was restored. Runtime source and the primary D1 integration test already use the shared 50/day allowance, but `tests/unit/resource-ledger.test.js` still encoded a 15/day child cap and two unrelated D1 resource-exhaustion fixtures still declared that obsolete child limit.
+- Updated the resource-ledger table and regression to prove either notification replies or ordinary comments may consume all 50 shared submissions, while the parent ledger rejects submission 51. Updated the two unrelated AI/verification exhaustion fixtures to use the same 50/day notification child bucket; their AI/verification assertions are unchanged.
+- The heartbeat harness and legacy-hold regression are already restored to 50/day and clearing the old notification-only hold. No runtime source, model, AI inference budget, profile pacing, public action cap, or Workflow ceiling changed.
+- PR #1363 remains draft/unmerged/unreleased. Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile must all pass on the resulting SHA. No production operation, D1 write/migration, live heartbeat, public action, synthetic activity, challenge replay, paid service or plan change occurred.
