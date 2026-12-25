@@ -2613,9 +2613,13 @@ export function createMoltbookNotificationSynchronizer({
       }
       return Object.freeze({ status: 'empty' });
     },
-    async selectReplyWorkUnit({ checkedAt = clock.now() } = {}) {
+    async selectReplyWorkUnit({ checkedAt = clock.now(), excludedNotificationIds = [] } = {}) {
       const at = iso(checkedAt);
-      if (!at) throw new TypeError('notification reply selection requires a valid timestamp');
+      if (!at || !Array.isArray(excludedNotificationIds) || excludedNotificationIds.length > 3 ||
+          excludedNotificationIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 200 || /[\\u0000-\\u001f]/u.test(id))) {
+        throw new TypeError('notification reply selection requires a valid timestamp and bounded excluded IDs');
+      }
+      const excludedIds = new Set(excludedNotificationIds);
       const listPending = typeof repository.listPendingNotificationsWithJobs === 'function'
         ? repository.listPendingNotificationsWithJobs.bind(repository)
         : typeof repository.listPendingNotifications === 'function'
@@ -2628,6 +2632,7 @@ export function createMoltbookNotificationSynchronizer({
       const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
       const candidates = [];
       for (const item of recoverable) {
+        if (excludedIds.has(item?.id)) continue;
         if (item?.source !== 'moltbook-post-comment' ||
             typeof item.id !== 'string' || !item.id.trim() || item.id.length > 200 ||
             /[\u0000-\u001f]/u.test(item.id) ||
