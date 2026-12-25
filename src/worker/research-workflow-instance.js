@@ -366,8 +366,10 @@ async function runResearchWorkflowWork({
   // primary inbox is being drained. This Workflow uses only the saved inbox,
   // current page IDs and durable comment retry markers for post selection.
   // Profile B must spend its protected discovery and fresh-thread-read
-  // allowance before the notification lane gets a turn. The 11-unit slice
-  // covers seven discovery sources, their finalization, and three fresh reads.
+  // allowance before the notification lane gets a turn. Production evidence
+  // showed the former 11-unit slice stopping after only four of seven discovery
+  // requests despite completing all three fresh reads; allow a bounded 16-unit
+  // slice while retaining the global 48-step heartbeat ceiling.
   // A selected-but-not-started next unit is reselected from durable completion
   // keys after notifications; an incomplete unit is never retried in this run.
   let protectedResearchOutcome = null;
@@ -381,7 +383,7 @@ async function runResearchWorkflowWork({
       env,
       now: payload.scheduledAt,
       runtimeFactory,
-      maxSteps: 11
+      maxSteps: 16
     });
     workflowEnvelope = protectedResearchOutcome.envelope;
     if (protectedResearchOutcome.status === 'step-ceiling') {
@@ -725,8 +727,7 @@ async function runResearchWorkflowWork({
     leaseStartedAtMs <= recoveryFinishedAtMs &&
     recoveryFinishedAtMs < leaseExpiresAtMs &&
     readbackRecoveryCompletion?.deadlineReached === false;
-  const canContinueAfterReadbackRecovery = payload.workProfile === 'a' &&
-    publicActionWorkflowAvailable &&
+  const canContinueAfterReadbackRecovery = publicActionWorkflowAvailable &&
     (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
     initialPublicActionOutcome.readbackOnlyRecovery === true &&
     Number(initialPublicActionOutcome.publicWrites ?? 0) === 0 &&
@@ -786,10 +787,10 @@ async function runResearchWorkflowWork({
 
   workflowEnvelope = outcome.envelope;
 
-  // A GET-only thread recovery can consume the first public-action pass before
-  // the research lane creates fresh discussion jobs. Continue the same exact
-  // heartbeat lease after research so those newly queued comments can use the
-  // normal selector and all existing public-action safeguards in this wake.
+  // A GET-only recovery can consume the first public-action pass before fresh
+  // discussion jobs are submitted. Continue the same exact heartbeat lease for
+  // either profile when the recovered item is a safely isolated comment/reply;
+  // Profile B remains restricted to comment/reply kinds by the public selector.
   if (canContinueAfterReadbackRecovery && workflowEnvelope.stepCount <= 44) {
     if (workflowEnvelope.workUnit !== null) {
       const released = releaseResearchWorkUnitForNotifications(
