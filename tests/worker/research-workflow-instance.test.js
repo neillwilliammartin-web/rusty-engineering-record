@@ -1293,27 +1293,37 @@ test('Profile B can draft saved notification replies while comment-page work rem
 });
 
 
-test('multiple saved replies keep the inbox cursor held after one durable reply draft', async () => {
+test('multiple saved replies drain three distinct drafts per heartbeat and keep the remaining inbox cursor open', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   let pageCursorCommits = 0;
+  let selectionCalls = 0;
+  let draftCalls = 0;
   const events = [];
+  const notificationIds = [
+    'moltbook-notification:pending-one',
+    'moltbook-notification:pending-two',
+    'moltbook-notification:pending-three',
+    'moltbook-notification:pending-four'
+  ];
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
-    instance.ports.notifications.selectReplyWorkUnit = async () => {
+    instance.ports.notifications.selectReplyWorkUnit = async ({ excludedNotificationIds = [] } = {}) => {
+      selectionCalls += 1;
       events.push('reply-selection');
+      const remaining = notificationIds.filter(id => !excludedNotificationIds.includes(id));
       return {
-        status: 'available',
-        notificationId: 'moltbook-notification:oldest-pending',
-        selectedCount: 2
+        status: remaining.length ? 'available' : 'empty',
+        notificationId: remaining[0] ?? null,
+        selectedCount: remaining.length
       };
     };
     instance.ports.notifications.draftReplyWorkUnit = async ({ notificationId }) => {
+      draftCalls += 1;
       events.push('reply-draft');
-      assert.equal(notificationId, 'moltbook-notification:oldest-pending');
       return {
         status: 'queued',
-        jobId: 'notification-reply:oldest-pending',
+        jobId: 'notification-reply:' + notificationId.split(':').at(-1),
         draftAttempts: 1,
         draftAccepted: 1
       };
@@ -1335,12 +1345,101 @@ test('multiple saved replies keep the inbox cursor held after one durable reply 
 
   assert.equal(outcome.status, 'complete');
   assert.equal(outcome.notificationReplyStatus, 'queued');
+  assert.equal(outcome.notificationReplyDraftAttempts, 3);
+  assert.equal(outcome.notificationReplyDraftAccepted, 3);
+  assert.equal(outcome.notificationReplyJobsPersisted, 3);
+  assert.equal(outcome.notificationReplyJobIds.length, 3);
   assert.equal(outcome.notificationPageCursorStatus, 'held');
   assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
   assert.equal(pageCursorCommits, 0);
-  assert.deepEqual(events, ['reply-selection', 'reply-draft']);
+  assert.equal(selectionCalls, 3);
+  assert.equal(draftCalls, 3);
+  assert.deepEqual(events, [
+    'reply-selection', 'reply-draft',
+    'reply-selection', 'reply-draft',
+    'reply-selection', 'reply-draft'
+  ]);
   assert.equal(step.calls.some(call => call.name.includes(':notification-cursor-commit:')), false);
+  assert.equal(new Set(step.calls.map(call => call.name)).size, step.calls.length);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
+});
+
+test('a retryable notification draft failure does not block two other replies in the same heartbeat', async () => {
+  const step = durableStepStore();
+  const runtime = runtimeFactoryCalls();
+  const events = [];
+  const notificationIds = [
+    'moltbook-notification:failed-first',
+    'moltbook-notification:success-second',
+    'moltbook-notification:success-third',
+    'moltbook-notification:still-pending'
+  ];
+  let draftCalls = 0;
+  let pageCursorCommits = 0;
+  const factory = (env, options) => {
+    const instance = runtime.factory(env, options);
+    instance.ports.notifications.selectReplyWorkUnit = async ({ excludedNotificationIds = [] } = {}) => {
+      const remaining = notificationIds.filter(id => !excludedNotificationIds.includes(id));
+      events.push({ kind: 'selection', excluded: [...excludedNotificationIds] });
+      return {
+        status: remaining.length ? 'available' : 'empty',
+        notificationId: remaining[0] ?? null,
+        selectedCount: remaining.length
+      };
+    };
+    instance.ports.notifications.draftReplyWorkUnit = async ({ notificationId }) => {
+      draftCalls += 1;
+      events.push({ kind: 'draft', notificationId });
+      if (draftCalls === 1) {
+        return {
+          status: 'held',
+          reason: 'A reply is scheduled for another controlled draft attempt on the next natural heartbeat.',
+          draftAttempts: 1,
+          draftAccepted: 0,
+          draftFailureReasons: { 'ai-request-failed': 1 },
+          warnings: ['The first draft attempt failed safely.']
+        };
+      }
+      return {
+        status: 'queued',
+        jobId: 'notification-reply:' + notificationId.split(':').at(-1),
+        draftAttempts: 1,
+        draftAccepted: 1
+      };
+    };
+    instance.ports.notifications.commitInboxPageWorkUnit = async () => {
+      pageCursorCommits += 1;
+      return { status: 'committed', pageCursorHasMore: false };
+    };
+    return instance;
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory: factory
+  });
+
+  assert.equal(outcome.notificationReplyStatus, 'queued');
+  assert.equal(outcome.notificationReplyDraftAttempts, 3);
+  assert.equal(outcome.notificationReplyDraftAccepted, 2);
+  assert.equal(outcome.notificationReplyJobsPersisted, 2);
+  assert.deepEqual(outcome.notificationReplyDraftFailureReasons, { 'ai-request-failed': 1 });
+  assert.equal(outcome.notificationReplyDraftWarnings.length, 1);
+  assert.equal(outcome.notificationReplyJobIds.length, 2);
+  assert.deepEqual(outcome.notificationReplyJobIds, [
+    'notification-reply:success-second',
+    'notification-reply:success-third'
+  ]);
+  assert.equal(draftCalls, 3, 'the failed first notification is not regenerated again in the same heartbeat');
+  assert.equal(events.filter(item => item.kind === 'selection').length, 3);
+  assert.equal(events.filter(item => item.kind === 'draft').length, 3);
+  assert.deepEqual(events[1], { kind: 'draft', notificationId: 'moltbook-notification:failed-first' });
+  assert.deepEqual(events[2], { kind: 'selection', excluded: ['moltbook-notification:failed-first'] });
+  assert.equal(pageCursorCommits, 0, 'one unprocessed notification remains for the next natural heartbeat');
+  assert.equal(outcome.notificationPageCursorStatus, 'held');
+  assert.equal(outcome.notificationLaneDeferredReason, null);
 });
 
 test('replay reuses the persisted initialization and completed research steps without recreating runtimes', async () => {
