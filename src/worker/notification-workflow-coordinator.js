@@ -44,6 +44,15 @@ function validTimestamp(value) {
   return new Date(timestamp).toISOString();
 }
 
+function safeDraftFailureReasons(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key, count]) =>
+      /^[a-z0-9][a-z0-9-]{0,79}$/iu.test(key) &&
+      Number.isSafeInteger(count) && count > 0)
+    .slice(0, 8));
+}
+
 function notificationReplyWorkUnitId(notificationId) {
   let first = 0x811c9dc5;
   let second = 0x9e3779b9;
@@ -1230,6 +1239,7 @@ export async function runNotificationReplyDraftStep({
     const draftAttempts = result?.draftAttempts ?? 0;
     const draftAccepted = result?.draftAccepted ?? 0;
     const jobId = result?.jobId ?? null;
+    const draftFailureReasons = safeDraftFailureReasons(result?.draftFailureReasons);
     if (!result || !allowedStatuses.includes(result.status) ||
         !Number.isInteger(draftAttempts) || draftAttempts < 0 || draftAttempts > 1 ||
         !Number.isInteger(draftAccepted) || draftAccepted < 0 || draftAccepted > draftAttempts ||
@@ -1242,6 +1252,7 @@ export async function runNotificationReplyDraftStep({
       jobId,
       draftAttempts,
       draftAccepted,
+      draftFailureReasons,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };
   });
@@ -1252,6 +1263,8 @@ export async function runNotificationReplyDraftStep({
       !Number.isInteger(persisted.draftAttempts) || persisted.draftAttempts < 0 || persisted.draftAttempts > 1 ||
       !Number.isInteger(persisted.draftAccepted) || persisted.draftAccepted < 0 ||
       persisted.draftAccepted > persisted.draftAttempts ||
+      !persisted.draftFailureReasons || typeof persisted.draftFailureReasons !== 'object' ||
+      Array.isArray(persisted.draftFailureReasons) ||
       (persisted.jobId !== null && (typeof persisted.jobId !== 'string' ||
         !persisted.jobId.trim() || persisted.jobId.length > 200))) {
     throw new TypeError('durable notification reply draft returned an invalid checkpoint');
@@ -1278,6 +1291,7 @@ export async function runNotificationReplyDraftStep({
     jobId: persisted.jobId,
     draftAttempts: persisted.draftAttempts,
     draftAccepted: persisted.draftAccepted,
+    draftFailureReasons: persisted.draftFailureReasons,
     stepName
   });
 }
