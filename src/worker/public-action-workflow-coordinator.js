@@ -1062,8 +1062,17 @@ export async function runPublicActionSubmissionStep({
       throw new Error('public-action submission marker did not retain its exact reservation');
     }
     const transportOutcome = submission.transportOutcome;
-    const attempted = !['not-sent', 'disabled'].includes(transportOutcome);
     const submittedAt = validNow(submission.submissionStartedAt ?? marker.startedAt ?? now);
+    const wakeStartedAtMs = Date.parse(current.scheduledAt);
+    const submittedAtMs = Date.parse(submittedAt);
+    const wakeEndsAtMs = wakeStartedAtMs + 30 * 60_000;
+    // A replayed marker is a new attempt for this wake only when its original
+    // submission start falls inside this exact :15/:45 UTC slot. Older
+    // readback recovery must not consume a fresh heartbeat or daily allowance.
+    const attempted = !['not-sent', 'disabled'].includes(transportOutcome) &&
+      Number.isFinite(wakeStartedAtMs) &&
+      submittedAtMs >= wakeStartedAtMs && submittedAtMs < wakeEndsAtMs &&
+      submittedAtMs <= Date.parse(now);
     if (attempted) {
       recordCommentActionAttempt(heartbeatState, current.heartbeatId, job.kind, submittedAt);
       const previousWriteAt = Date.parse(heartbeatState.lastPublicWriteAt ?? '');

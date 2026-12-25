@@ -545,6 +545,129 @@ test('preparation step routes an unfinished marker to readback without selecting
 });
 
 
+test('eligible stale uncertain public-action holds route through bounded readback without starving unrelated due jobs or posting', async () => {
+  const step = durableStep();
+  const staleActionId = 'notification-reply:stale-action-recovery';
+  const staleJob = {
+    ...job,
+    id: staleActionId,
+    idempotencyKey: 'moltbook:notification-reply:stale-action-recovery',
+    state: 'held',
+    reason: 'stale-action-public-outcome-could-not-be-confirmed',
+    payload: { ...job.payload, notificationReceivedAt: '2026-12-21T22:24:44.227Z' }
+  };
+  const unrelatedJob = {
+    ...job,
+    id: 'ordinary-comment:independent-work',
+    idempotencyKey: 'moltbook:ordinary-comment:independent-work',
+    kind: 'ordinary-comment',
+    state: 'queued',
+    reason: 'queued'
+  };
+  const staleIntent = {
+    ...intent,
+    id: staleActionId,
+    idempotencyKey: staleJob.idempotencyKey,
+    sourceId: staleJob.sourceId,
+    payload: staleJob.payload
+  };
+  const staleOutcome = {
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: {
+      accepted: true,
+      status: 201,
+      remoteId: 'remote-stale-action',
+      submittedAt: '2026-12-22T00:30:59.000Z',
+      usageReservationId: 'usage-reservation:already-settled'
+    },
+    resolution: {
+      state: 'uncertain',
+      retryable: false,
+      reason: 'public-readback-unavailable'
+    }
+  };
+  const calls = [];
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending-submissions', limit]);
+        return [];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [staleJob, unrelatedJob];
+      },
+      async listPublicActionStatesForJobs(ids) {
+        assert.deepEqual(ids, [staleActionId]);
+        calls.push(['action-states', ids]);
+        return [{ jobId: staleActionId, intent: staleIntent, outcome: staleOutcome }];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {},
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('uncertain saved public actions must never be resubmitted');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'a' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      const ids = input.jobs.map(item => item.id);
+      calls.push(['readback-only-runner', ids]);
+      assert.deepEqual(new Set(ids), new Set([staleActionId, unrelatedJob.id]),
+        'the held recovery and independent due work must both reach the normal heartbeat runner');
+      assert.equal(input.deferPublicReadback, true);
+      assert.equal(input.deferPublicSubmissionToCoordinator, true);
+      return {
+        status: 'readback-recovery-pending',
+        job: staleJob,
+        publicWrites: 0,
+        readbackOnlyRecovery: true,
+        transportOutcome: 'accepted',
+        publicReadback: 'unavailable',
+        publicReadbackEvidence: {
+          available: false,
+          visible: false,
+          remoteId: 'remote-stale-action',
+          verificationStatus: 'unknown',
+          readbackSource: 'anonymous-public-thread-comments',
+          readbackAt: now
+        },
+        resolution: staleOutcome.resolution
+      };
+    }
+  });
+
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.job.id, staleActionId);
+  assert.equal(result.actionId, staleActionId);
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.resolution.state, 'uncertain');
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(result.envelope.workUnit.recordId, staleActionId);
+  assert.deepEqual(calls, [
+    ['pending-submissions', 50],
+    ['due-jobs', now, 500],
+    ['readback-only-runner', [staleActionId, unrelatedJob.id]],
+    ['action-states', [staleActionId]]
+  ]);
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+});
+
+
 test('a quarantined post with matching visible readback is isolated while only independent comments and replies proceed', async () => {
   const step = durableStep();
   const calls = [];
@@ -1285,12 +1408,16 @@ test('public-submit step fails closed when its prepared marker is missing', asyn
   assert.deepEqual(calls, [], 'the marker check must stop before marker creation or POST');
 });
 
-test('public-submit step treats an existing started marker as GET-only recovery', async () => {
+test('a same-wake started marker remains charged once while recovery stays GET-only', async () => {
   const step = durableStep();
   const calls = [];
+  const state = {
+    ...heartbeatState(),
+    notificationReplyActionsByHeartbeat: { heartbeatId, count: 2 }
+  };
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); },
+      async getHeartbeatState() { return state; },
       async getJob() { return job; },
       async getPublicActionIntent() { return intent; },
       async getPublicActionSubmission() {
@@ -1306,7 +1433,7 @@ test('public-submit step treats an existing started marker as GET-only recovery'
         async beginPublicActionSubmission(id, startedAt, reservationId) {
           calls.push(['begin-marker', id, reservationId]);
           return { status: 'already-started', submission: {
-            ...marker, startedAt: scheduledAt, usageReservationId: reservationId
+            ...marker, startedAt: marker.startedAt, usageReservationId: reservationId
           } };
         },
         async savePublicActionSubmissionReceipt() {
@@ -1336,8 +1463,76 @@ test('public-submit step treats an existing started marker as GET-only recovery'
 
   assert.equal(result.submissionMarkerStatus, 'already-started');
   assert.equal(result.transportOutcome, 'unknown-before-recovery');
-  assert.equal(result.publicWrites, 1, 'an uncertain prior attempt must consume the write allowance conservatively');
+  assert.equal(result.publicWrites, 1, 'the marker began inside this heartbeat, so its original attempt remains charged');
   assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['public-actions'].used, 1);
+  assert.equal(state.notificationReplyActionsByHeartbeat.count, 3, 'the original same-wake attempt is charged exactly once');
+  assert.equal(state.lastPublicWriteAt, now, 'the original same-wake attempt retains its write timestamp');
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+  assert.equal(calls.some(call => call[0] === 'save-receipt'), false);
+});
+
+
+test('a prior-wake started marker does not consume the current heartbeat action allowance', async () => {
+  const step = durableStep();
+  const calls = [];
+  const priorMarker = { ...marker, startedAt: '2026-12-22T00:15:10.000Z' };
+  const state = {
+    ...heartbeatState(),
+    notificationReplyActionsByHeartbeat: { heartbeatId, count: 2 }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async getJob() { return job; },
+      async getPublicActionIntent() { return intent; },
+      async getPublicActionSubmission() {
+        return { ...priorMarker, usageReservationId: 'usage-reservation:one' };
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation() {
+          return { status: 'already-started', submission: priorMarker };
+        },
+        async beginPublicActionSubmission(id, startedAt, reservationId) {
+          calls.push(['begin-marker', id, reservationId]);
+          return { status: 'already-started', submission: {
+            ...priorMarker, usageReservationId: reservationId
+          } };
+        },
+        async savePublicActionSubmissionReceipt() {
+          calls.push(['save-receipt']);
+          return true;
+        }
+      },
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('a prior-wake marker must never POST again');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: 'usage-reservation:one' },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.submissionMarkerStatus, 'already-started');
+  assert.equal(result.transportOutcome, 'unknown-before-recovery');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['public-actions'].used, 0);
+  assert.equal(state.notificationReplyActionsByHeartbeat.count, 2);
+  assert.equal(state.lastPublicWriteAt, '2026-12-22T00:30:30.000Z');
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.equal(calls.some(call => call[0] === 'save-receipt'), false);
@@ -1346,6 +1541,7 @@ test('public-submit step treats an existing started marker as GET-only recovery'
 
 test('accepted POST before receipt checkpoint replays through the started marker without a second POST', async () => {
   const saved = new Map();
+  const submissionStartedAt = '2026-12-22T00:45:10.000Z';
   let crashAfterFirstCallback = true;
   const step = {
     calls: [],
@@ -1380,7 +1576,7 @@ test('accepted POST before receipt checkpoint replays through the started marker
         async getPublicActionSubmission(id) { assert.equal(id, actionId); return markerAfter; }
       },
       ports: {
-        clock: { now: () => now },
+        clock: { now: () => submissionStartedAt },
         storage: {
           async savePublicActionPreparation() {
             return markerAfter?.state === 'prepared'

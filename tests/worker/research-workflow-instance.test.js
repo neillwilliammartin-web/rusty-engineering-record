@@ -201,6 +201,79 @@ test('a new public submission remains pending until authoritative rendered readb
   assert.equal(event.details.publicVerificationStatus, 'unknown');
 });
 
+test('a same-wake POST remains an attempt when its following GET-only readback is marked recovery', () => {
+  const actionId = 'notification-reply:same-wake-post';
+  const submission = {
+    status: 'submitted',
+    actionId,
+    publicWrites: 1,
+    submissionStartedAt: '2026-12-25T00:16:23.076Z',
+    transportOutcome: 'accepted',
+    job: { id: actionId, kind: 'notification-reply', state: 'deferred' }
+  };
+  const readback = {
+    status: 'processed',
+    actionId,
+    readbackOnlyRecovery: true,
+    job: { id: actionId, kind: 'notification-reply', state: 'deferred' },
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, visible: true, remoteId: 'remote-same-wake',
+      verificationStatus: 'pending', renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: { source: 'public-post-page-html', found: false, verified: false },
+      readbackSource: 'anonymous-public-thread-comments', threadListed: true,
+      readbackAt: '2026-12-25T00:16:29.272Z'
+    },
+    resolution: { state: 'uncertain', retryable: false }
+  };
+  const statuses = derivePublicActionWorkflowStatuses(submission, readback);
+  const evidence = createWorkflowPublicActionEvidence(submission, readback, statuses);
+  assert.equal(evidence.attempted, true);
+  assert.equal(evidence.publicWrites, 1);
+  assert.equal(evidence.readbackOnlyRecovery, false);
+  const event = createWorkflowPublicActionEvent({ heartbeatId, at: '2026-12-25T00:15:00.000Z', evidence });
+  assert.equal(event.type, 'public-action-held');
+  assert.equal(event.details.attempted, true);
+  assert.equal(event.details.readbackOnlyRecovery, false);
+  assert.equal(event.details.publicReadbackVisible, true);
+  assert.equal(event.details.publicVerificationStatus, 'unverified');
+});
+
+test('a prior-wake public action remains readback-only and consumes no new attempt', () => {
+  const actionId = 'notification-reply:prior-wake-post';
+  const submission = {
+    status: 'submitted',
+    actionId,
+    publicWrites: 0,
+    readbackOnlyRecovery: true,
+    transportOutcome: 'accepted',
+    job: { id: actionId, kind: 'notification-reply', state: 'deferred' }
+  };
+  const readback = {
+    status: 'processed',
+    actionId,
+    readbackOnlyRecovery: true,
+    job: { id: actionId, kind: 'notification-reply', state: 'deferred' },
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true, visible: true, remoteId: 'remote-prior-wake',
+      verificationStatus: 'pending', renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: { source: 'public-post-page-html', found: false, verified: false },
+      readbackSource: 'anonymous-public-thread-comments', threadListed: true,
+      readbackAt: '2026-12-25T00:16:29.272Z'
+    },
+    resolution: { state: 'uncertain', retryable: false }
+  };
+  const statuses = derivePublicActionWorkflowStatuses(submission, readback);
+  const evidence = createWorkflowPublicActionEvidence(submission, readback, statuses);
+  assert.equal(evidence.attempted, false);
+  assert.equal(evidence.publicWrites, 0);
+  assert.equal(evidence.readbackOnlyRecovery, true);
+  const event = createWorkflowPublicActionEvent({ heartbeatId, at: scheduledAt, evidence });
+  assert.equal(event.details.attempted, false);
+  assert.equal(event.details.readbackOnlyRecovery, true);
+});
+
 test('a submitted post records its required verification even before challenge metadata is available', () => {
   const submission = {
     status: 'submitted',
