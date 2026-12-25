@@ -2431,9 +2431,9 @@ test('notification replies can use the full shared 50/day allowance and stop onl
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('a legacy 15/day notification-only hold is cleared so replies use the shared pool', async () => {
+test('a legacy 15/day notification hold remains active until UTC reset without blocking other work', async () => {
   const now = '2026-12-19T20:15:00.000Z';
-  const h = createHarness({ now, visibleIds: ['legacy-notification-subcap'] });
+  const h = createHarness({ now });
   h.heartbeatState.notificationReplyDailyLimitHold = {
     status: 'exhausted',
     resetAt: '2026-12-20T00:00:00.000Z',
@@ -2450,10 +2450,12 @@ test('a legacy 15/day notification-only hold is cleared so replies use the share
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
-  assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.status, 'processed');
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.dailyLimit, 15);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(result.status, 'idle');
+  assert.equal(result.job, undefined);
+  assert.equal(h.platform.writes.length, 0);
 });
 
 test('shared 50-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
