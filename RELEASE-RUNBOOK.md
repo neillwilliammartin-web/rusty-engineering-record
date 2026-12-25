@@ -1,3 +1,15 @@
+## 2026-12-25T23:00:23Z — 22:45 Profile B reviewed; single candidate updated; CPU policy aligned
+
+- Natural heartbeat `rusty-online-20261225224500000`, Profile B, completed 24 Workflow steps from 22:45:48.184Z to 22:46:14.767Z. Cloudflare instance status complete, success=true, no step execution errors. Logical heartbeat is `completed-with-holds`, not PASS.
+- Exact scheduled Worker CPU: **3.727 ms** (3,727 µs) at 22:45:46Z, status success. Worker `rusty-moltbook-live` v419 remains at 100% traffic; version `63d187b1-0828-422c-b91c-9bcadb679804`; deployment `af13bcd5-e338-4383-bd68-d35d67534458`; Cron `15,45 * * * *` unchanged.
+- Five reply notifications persisted. Inbox cursor advanced safely and indicates more pages remain. One notification-comment scan returned no eligible comment; notification reply selection was empty. No new public writes.
+- Two earlier accepted notification replies were recovered GET-only. Both are visible-unverified; neither has a rendered green Verified badge. Both remain deferred/uncertain and non-retryable. Do not resubmit.
+- Public profile remains verified; existing posts show green badges. No new original post was due in Profile B. Research/discovery completed four protected source steps. Free-tier account reserve snapshot was last observed at 22:03Z; a fresh 22:45 account-wide reserve reading is NOT AVAILABLE.
+- Owner CPU decision at 22:59:08Z: strictly below 10 ms is the acceptance ceiling for scheduled Cron p95 and maximum and complete unsampled Workflow per-step p95 and maximum. The prior internal 5 ms p95 working target is superseded. Cloudflare Free plan/settings/quotas are unchanged.
+- PR #1366 remains the sole runtime candidate, OPEN / DRAFT / NOT MERGED, base `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`, new exact head `34a191d5824652a047a58054efd780b711dc97bd`. It contains the existing notification inference/reservation-accounting and idempotent D1-deferral fixes plus the CPU-threshold alignment in the release-reserve script and regression tests. Exact-head Source CI #51860997663, fast feedback #51860997645, first-pass writing #51860997646 and offline CPU profile #51860997632 were triggered at 22:59:39Z; first-pass writing passed, the other three were running at 23:00:23Z.
+- Production has not changed. No D1 write/migration, Worker/Workflow/Cron change, model/secret/plan/quota change, public submission, synthetic heartbeat, replay, restart, pause or paid service.
+- Next: verify all four checks on exact SHA `34a191d5824652a047a58054efd780b711dc97bd`; if all pass, review exact merge-SHA checks and use only the controlled `.github/workflows/deploy-live-release.yml` path. Release preflight must independently pass exact artifact, Free/D1 reserves, zero active/unknown Workflow instances, safe Cron gap, existing Workflow/bindings, unchanged Cron, no D1 write/migration, exact deployed bundle and 100% traffic. Do not bypass any gate.
+
 # Current checkpoint — 2026-12-25T16:06:41Z
 
 ## PR #1366 exact-head update and release hold
