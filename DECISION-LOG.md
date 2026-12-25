@@ -1174,3 +1174,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Production was last independently confirmed as Worker v415 at 100% with Cron `15,45 * * * *`; no production D1 write/migration, Worker restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan or Cron change occurred at this checkpoint. Natural-heartbeat and rendered green Verified acceptance remain separate after deployment.
 
 **event_at:** `2026-12-25T15:30:03Z`; **recorded_at:** `2026-12-25T15:30:24Z`.
+
+
+## 2026-12-25T15:30:03Z — PR #1363 merged by authorised owner; controlled release started
+
+- PR #1363 was merged by `neillwilliammartin-web` at `2026-12-25T15:30:03Z`, using the exact ready head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` and base `8d9a31231f3acc08bd7811967826b615d12e7aa9`.
+- Exact merge/release commit: `d79666029c637dccac22a75292409deb990910f0`; production branch `rusty-production-release-20261211` now resolves to this SHA. The original PR branch and tested head remain intact.
+- The exact-head five-gate result and immutable artifact evidence are recorded in the preceding 15:30:14Z decision entry. Merged-SHA Source CI run #51807358015 and first-pass writing run #51807358120 have started; the controlled production release is run #51807358047. Its supersession guard completed SUCCESS and its offline CPU profile stage is running. No production promotion has yet been confirmed.
+- Cloudflare readback immediately after merge still showed the previous Worker v415 at 100%, Cron unchanged and zero active Workflow instances. No deployment has been inferred from the Git merge.
+- Continue only through the existing controlled workflow. It must pass merged-SHA Source CI, first-pass writing, offline CPU profile, Free/D1 reserve, no-production-D1-write/migration, exact immutable artifact, safe-gap/idle, exact bundle, required bindings/Workflow resource, 100% traffic and unchanged Cron. On any failure, preserve the current live Worker and repair forward; no automatic rollback.
+- **event_at:** `2026-12-25T15:30:03Z`; **recorded_at:** `2026-12-25T15:30:55Z`.
+
