@@ -1907,6 +1907,75 @@ test('notification replies require public badge evidence even when submission ve
     'visible-but-unverified replies are reported separately, not as invisible held actions');
 });
 
+
+test('Workflow-nested public action evidence is included in scheduled wake totals and distinguishes visible from Verified replies', () => {
+  const heartbeatId = 'hb-workflow-nested-public-action';
+  const wakeSlot = '2026-12-25T00:15:00.000Z';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: wakeSlot,
+    updatedAt: '2026-12-25T00:17:33.000Z',
+    finishedAt: '2026-12-25T00:17:33.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: heartbeatId + ':workflow-report-updated',
+      heartbeatId,
+      at: '2026-12-25T00:17:33.000Z',
+      type: 'heartbeat-report-updated',
+      description: 'The Workflow report includes one public notification reply.',
+      details: {
+        workerRunId: heartbeatId,
+        wakeSlot,
+        workflow: true,
+        workflowSummary: {
+          workProfile: 'a',
+          workflowStatus: 'incomplete',
+          workflowStepCount: 30,
+          publicWrites: 1,
+          researchStepStatus: 'incomplete'
+        },
+        publicActionEvent: {
+          id: heartbeatId + ':public-action:notification-reply-1',
+          heartbeatId,
+          at: '2026-12-25T00:16:23.000Z',
+          type: 'public-action-held',
+          description: 'The reply is visible but its rendered green Verified badge is not confirmed.',
+          details: {
+            actionId: 'notification-reply:notification-reply-1',
+            jobId: 'notification-reply:notification-reply-1',
+            actionKind: 'notification-reply',
+            attempted: true,
+            publicReadbackStatus: 'visible-unverified',
+            publicReadbackVisible: true,
+            publicVerificationStatus: 'unverified',
+            renderedVerificationStatus: 'unknown',
+            renderedBadgeEvidence: {
+              source: 'public-post-page-html',
+              found: false,
+              verified: false
+            },
+            remoteId: 'remote-comment-1',
+            verificationRequired: true
+          }
+        }
+      }
+    })]
+  });
+  assert.equal(report.counts.publicActionsAttempted, 1);
+  assert.equal(report.counts.publicActionsVisible, 1);
+  assert.equal(report.counts.publicActionsConfirmed, 0);
+  assert.equal(report.counts.notificationsReplied, 1);
+  assert.equal(report.counts.notificationRepliesConfirmed, 0);
+  assert.equal(report.scheduledWakes.length, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsAttempted, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsVisible, 1);
+  assert.equal(report.scheduledWakes[0].publicActionsConfirmed, 0);
+  assert.equal(report.scheduledWakes[0].publicActionsPendingVerification, 1);
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /Notification replies publicly visible \(including unverified\): 1; Verified: 0/u);
+  assert.doesNotMatch(formatted, /Notification replies confirmed: 1/u);
+});
+
 test('heartbeat reports scheduled-post QA categories, editorial scores and the resolved writer model', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-scheduled-post-diagnostics',
