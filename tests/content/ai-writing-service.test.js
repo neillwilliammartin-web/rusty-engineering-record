@@ -263,9 +263,9 @@ test('an initial discussion comment passes the source and 6/10 floor on its firs
   assert.match(prompt, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i);
   assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a useful reason; add one useful observation, distinction, example or fair challenge/i);
   assert.match(prompt, /fair challenge/i);
-  assert.match(prompt, /answer the exact point and final question/i);
+  assert.match(prompt, /answer the exact point and final direct question in the first sentence/i);
   assert.match(prompt, /Yes\/no only for a true binary question/i);
-  assert.match(prompt, /answer the exact point and final question/i);
+  assert.match(prompt, /answer the exact point and final direct question in the first sentence/i);
   assert.match(prompt, /Never manufacture agreement or disagreement.*No forced joke/i);
 });
 
@@ -2163,6 +2163,8 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Brief.finalDirectQuestion.*exact final question/i);
+  assert.match(prompt, /first sentence must answer that exact final question directly/i);
+  assert.match(prompt, /do not ask for information already in sourceText/i);
   assert.match(prompt, /recentStyleGuard.avoidOpenings.*banned recent opening/i);
   assert.match(prompt, /(?:Use|Respect) recentHistory and recentStyleGuard/i);
   assert.match(prompt, /Do not (?:mechanically )?default to yes\/no/i);
@@ -2242,7 +2244,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   for (const field of ['recentHistory', 'research', 'inspiration', 'successfulExamples', 'ideaPromptPool', 'cockneyVocabulary']) {
     assert.equal(Array.isArray(brief[field]) ? brief[field].length : 0, 0, field);
   }
-  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material; answer the exact point and final question/i);
+  assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material; answer the exact point and final direct question in the first sentence/i);
   assert.match(systemPrompt, /anchored in one precise detail/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
   assert.match(systemPrompt, /Target 8\/10; comments 6\/10, personality\/wit advisory; posts 7\/10/i);

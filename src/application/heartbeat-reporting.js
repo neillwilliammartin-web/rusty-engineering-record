@@ -210,20 +210,30 @@ function countHeldItems(events, status) {
   for (const event of events) {
     const details = event.details ?? {};
     const publiclyVisible = details.publicReadbackVisible === true ||
-      ['visible', 'visible-unverified'].includes(details.publicReadbackStatus);
-    const isHeld = !publiclyVisible && (event.type === 'public-action-held' ||
-      event.type === 'public-action-readback-updated' || event.type === 'work-item-held' ||
-      details.held === true || details.status === 'held' || details.state === 'held' ||
-      details.jobState === 'held' || details.job?.state === 'held');
+      details.visible === true ||
+      ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
+      ['visible', 'visible-unverified'].includes(details.readbackStatus);
+    const isHeld = !publiclyVisible && (
+      ['public-action-held', 'public-action-readback-updated', 'work-item-held'].includes(event.type) ||
+      details.held === true ||
+      details.status === 'held' ||
+      details.state === 'held' ||
+      details.jobState === 'held' ||
+      details.job?.state === 'held' ||
+      details.status === 'paused' ||
+      details.state === 'paused' ||
+      details.jobState === 'paused' ||
+      details.job?.state === 'paused'
+    );
     if (!isHeld) continue;
-    const key = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ?? event.id ??
-      ('anonymous-held-' + heldKeys.size);
+    const key = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ??
+      details.reservationId ?? event.id ?? ('anonymous-held-' + heldKeys.size);
     heldKeys.add(String(key));
   }
-  // A completed-with-holds status can describe normal daily capacity use.
-  // Count explicit held work here; capacity holds are evaluated separately.
-  const statusImpliesHold = status === 'held' || status === 'paused';
-  return Math.max(heldKeys.size, statusImpliesHold ? 1 : 0);
+  if (heldKeys.size === 0 && ['held', 'paused'].includes(status)) {
+    heldKeys.add('heartbeat-final-status');
+  }
+  return heldKeys.size;
 }
 
 function isNotificationWarningEvent(event) {
@@ -829,6 +839,18 @@ export function buildHeartbeatReport({
   const hasWorkflowObject = key => workflowSummaryEvents.some(item =>
     item.summary?.[key] && typeof item.summary[key] === 'object' && !Array.isArray(item.summary[key])
   );
+  const maxWorkflowMap = key => {
+    const totals = {};
+    for (const item of workflowSummaryEvents) {
+      const value = item.summary?.[key];
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      for (const [label, count] of Object.entries(value)) {
+        if (!/^[a-z0-9][a-z0-9-]{0,79}$/iu.test(label) || !Number.isSafeInteger(count) || count < 0) continue;
+        totals[label] = Math.max(totals[label] ?? 0, count);
+      }
+    }
+    return totals;
+  };
   const hasLegacyInboxEvent = normalizedEvents.some(event => event.type === 'notification-inbox-checked');
   const maxWorkflowMetric = key => Math.max(0, ...workflowSummaryEvents
     .map(item => item.summary?.[key])
@@ -1050,12 +1072,24 @@ export function buildHeartbeatReport({
     notificationReplyJobsPersisted: workflowSummaryEvents.length && !hasWorkflowMetric('notificationReplyJobsPersisted')
       ? null : sumWorkflowMetric('notificationReplyJobsPersisted'),
     notificationDraftFailures: countEvents(normalizedEvents, event => isNotificationWarningEvent(event) && /draft was rejected|reply draft failed/iu.test(event.description ?? '')),
-    initialCommentsDraftFailures: sumResearchProfileDetail('initialCommentsDraftFailures'),
-    initialCommentsFirstPassAccepted: sumResearchProfileDetail('initialCommentsFirstPassAccepted', { missingAsNull: true }),
-    initialCommentsFirstPassFailures: sumResearchProfileDetail('initialCommentsFirstPassFailures', { missingAsNull: true }),
-    initialCommentsRepairedAccepted: sumResearchProfileDetail('initialCommentsRepairedAccepted', { missingAsNull: true }),
-    initialCommentDraftFailureReasons: sumResearchProfileMap('initialCommentDraftFailureReasons'),
-    initialCommentDraftQaFailures: sumResearchProfileMap('initialCommentDraftQaFailures'),
+    initialCommentsDraftFailures: workflowSummaryEvents.length
+      ? (hasWorkflowMetric('initialCommentsDraftFailures') ? maxWorkflowMetric('initialCommentsDraftFailures') : null)
+      : (researchProfileEvents.length ? sumResearchProfileDetail('initialCommentsDraftFailures') : null),
+    initialCommentsFirstPassAccepted: workflowSummaryEvents.length
+      ? (hasWorkflowMetric('initialCommentsFirstPassAccepted') ? maxWorkflowMetric('initialCommentsFirstPassAccepted') : null)
+      : (researchProfileEvents.length ? sumResearchProfileDetail('initialCommentsFirstPassAccepted', { missingAsNull: true }) : null),
+    initialCommentsFirstPassFailures: workflowSummaryEvents.length
+      ? (hasWorkflowMetric('initialCommentsFirstPassFailures') ? maxWorkflowMetric('initialCommentsFirstPassFailures') : null)
+      : (researchProfileEvents.length ? sumResearchProfileDetail('initialCommentsFirstPassFailures', { missingAsNull: true }) : null),
+    initialCommentsRepairedAccepted: workflowSummaryEvents.length
+      ? (hasWorkflowMetric('initialCommentsRepairedAccepted') ? maxWorkflowMetric('initialCommentsRepairedAccepted') : null)
+      : (researchProfileEvents.length ? sumResearchProfileDetail('initialCommentsRepairedAccepted', { missingAsNull: true }) : null),
+    initialCommentDraftFailureReasons: workflowSummaryEvents.length
+      ? (hasWorkflowObject('initialCommentDraftFailureReasons') ? maxWorkflowMap('initialCommentDraftFailureReasons') : null)
+      : (researchProfileEvents.length ? sumResearchProfileMap('initialCommentDraftFailureReasons') : null),
+    initialCommentDraftQaFailures: workflowSummaryEvents.length
+      ? (hasWorkflowObject('initialCommentDraftQaFailures') ? maxWorkflowMap('initialCommentDraftQaFailures') : null)
+      : (researchProfileEvents.length ? sumResearchProfileMap('initialCommentDraftQaFailures') : null),
     notificationReplyJobsCreated: workflowSummaryEvents.length && !hasLegacyInboxEvent
       ? null : sumEventDetail(normalizedEvents, 'notification-inbox-checked', 'replyJobsCreated'),
     notificationPendingWork: workflowSummaryEvents.length && !hasWorkflowMetric('replyWorkPendingCount') && !hasLegacyInboxEvent
@@ -1112,10 +1146,10 @@ export function buildHeartbeatReport({
   if (counts.initialCommentsFirstPassFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsFirstPassFailures} of ${firstPassAttempts} initial discussion draft(s) needed a repair or failed on the first pass; ${counts.initialCommentsRepairedAccepted} were accepted after repair.`);
   }
-  const failureReasonSummary = Object.entries(counts.initialCommentDraftFailureReasons)
+  const failureReasonSummary = Object.entries(counts.initialCommentDraftFailureReasons ?? {})
     .map(([reason, count]) => `${reason} ${count}`).join(', ');
   if (failureReasonSummary) cleanProblems.push(`Initial discussion draft failure reasons: ${failureReasonSummary}.`);
-  const qaFailureSummary = Object.entries(counts.initialCommentDraftQaFailures)
+  const qaFailureSummary = Object.entries(counts.initialCommentDraftQaFailures ?? {})
     .map(([reason, count]) => `${reason} ${count}`).join(', ');
   if (qaFailureSummary) cleanProblems.push(`Initial discussion QA checks failed: ${qaFailureSummary}.`);
   if (counts.heldItems > 0) {

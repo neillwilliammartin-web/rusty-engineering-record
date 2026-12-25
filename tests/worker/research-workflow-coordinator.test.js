@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  aggregateResearchStepDiagnostics,
   compactResearchStepDiagnostics,
   runResearchWorkflowLoop,
   runResearchWorkflowUnitStep
@@ -1291,4 +1292,33 @@ test('durable Workflow diagnostics preserve bounded opaque job IDs for heartbeat
     'notification-reply:one'
   ]);
   assert.doesNotMatch(JSON.stringify(diagnostics), /private-token|Bearer/u);
+});
+
+
+test('research workflow aggregates partial initial-comment diagnostics across bounded work units', () => {
+  const first = compactResearchStepDiagnostics({
+    initialCommentsDraftFailures: 1,
+    initialCommentsFirstPassAccepted: 0,
+    initialCommentsFirstPassFailures: 1,
+    initialCommentsRepairedAccepted: 0,
+    initialCommentDraftFailureReasons: { 'editorial-question-alignment-below-minimum': 1 },
+    initialCommentDraftQaFailures: { 'question-alignment': 1 }
+  });
+  const second = compactResearchStepDiagnostics({
+    initialCommentsDraftFailures: 2,
+    initialCommentsFirstPassAccepted: 1,
+    initialCommentsFirstPassFailures: 2,
+    initialCommentsRepairedAccepted: 0,
+    initialCommentDraftFailureReasons: { 'editorial-question-alignment-below-minimum': 2 },
+    initialCommentDraftQaFailures: { 'question-alignment': 1, 'comment-missing-detail': 1 }
+  });
+  const aggregate = aggregateResearchStepDiagnostics([{ diagnostics: first }, { diagnostics: second }]);
+  assert.deepEqual(aggregate, {
+    initialCommentsDraftFailures: 3,
+    initialCommentsFirstPassAccepted: 1,
+    initialCommentsFirstPassFailures: 3,
+    initialCommentsRepairedAccepted: 0,
+    initialCommentDraftFailureReasons: { 'editorial-question-alignment-below-minimum': 3 },
+    initialCommentDraftQaFailures: { 'question-alignment': 2, 'comment-missing-detail': 1 }
+  });
 });

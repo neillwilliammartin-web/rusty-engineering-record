@@ -27,40 +27,82 @@ function validNow(value) {
   return new Date(timestamp).toISOString();
 }
 
-export function compactResearchStepDiagnostics(result) {
-  if (!result || typeof result !== 'object') return null;
-  const warnings = (Array.isArray(result.warnings) ? result.warnings : [])
-    .slice(0, 8)
-    .map(warning => {
-      if (typeof warning !== 'string') return null;
-      if (warning.startsWith('conversation-check-unavailable:')) {
-        const reason = warning.slice('conversation-check-unavailable:'.length).split(':', 1)[0];
-        return /^[a-z0-9_-]{1,64}$/u.test(reason)
-          ? 'conversation-check-unavailable:' + reason : 'conversation-check-unavailable';
-      }
-      if (warning.startsWith('conversation-check-error:')) {
-        const category = warning.slice('conversation-check-error:'.length).split(':', 1)[0];
-        return /^[a-z0-9_-]{1,64}$/u.test(category)
-          ? 'conversation-check-error:' + category : 'conversation-check-error';
-      }
-      if (warning.startsWith('conversation-check:')) return 'conversation-check-error';
-      if (warning.startsWith('conversation-list:')) return 'conversation-list-error';
-      if (warning.startsWith('research-work-unit-not-found:')) return 'research-work-unit-not-found';
-      const prefix = warning.split(':', 1)[0].toLowerCase().replace(/[^a-z0-9_-]/gu, '-').slice(0, 64);
-      return prefix || 'unclassified';
-    })
-    .filter(Boolean);
-  const jobIds = [...new Set((Array.isArray(result.jobIds) ? result.jobIds : [])
-    .map(value => typeof value === 'string' ? value.trim() : '')
-    .filter(value => /^[A-Za-z0-9:_-]{1,200}$/u.test(value)))].slice(0, 12);
-  return Object.freeze({
-    warnings: Object.freeze(warnings),
-    conversationsChecked: Number.isInteger(result.conversationsChecked) ? result.conversationsChecked : 0,
-    conversationsDeferred: Number.isInteger(result.conversationsDeferred) ? result.conversationsDeferred : 0,
-    jobIds: Object.freeze(jobIds)
-  });
+function compactJobIds(values) {
+  if (!Array.isArray(values)) return [];
+  const seen = new Set();
+  const ids = [];
+  for (const value of values) {
+    const id = typeof value === 'string' ? value.trim() : '';
+    if (!/^[A-Za-z0-9:_-]{1,200}$/u.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+    if (ids.length >= 12) break;
+  }
+  return Object.freeze(ids);
 }
 
+function compactResearchStepCountMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value)
+    .filter(([key, count]) => /^[a-z0-9][a-z0-9-]{0,79}$/iu.test(key) && Number.isSafeInteger(count) && count >= 0)
+    .slice(0, 24);
+  return Object.freeze(Object.fromEntries(entries));
+}
+
+function compactResearchWarning(value) {
+  if (typeof value !== 'string') return 'research-warning';
+  const warning = value.trim();
+  const known = warning.match(/^(conversation-check-(?:unavailable|error))[:\-]([a-z0-9_-]{1,120})$/iu);
+  if (known) return known[1] + ':' + known[2];
+  if (/^conversation-check(?::|[-])/iu.test(warning)) return 'conversation-check-error';
+  if (/^[A-Za-z0-9][A-Za-z0-9:_-]{0,179}$/u.test(warning)) return warning;
+  return 'research-warning';
+}
+
+export function compactResearchStepDiagnostics(result) {
+  if (!result || typeof result !== 'object') return null;
+  const warnings = Array.isArray(result.warnings)
+    ? result.warnings.slice(0, 5).map(compactResearchWarning)
+    : [];
+  const diagnostics = {
+    warnings,
+    conversationsChecked: Number.isSafeInteger(result.conversationsChecked) ? result.conversationsChecked : 0,
+    conversationsDeferred: Number.isSafeInteger(result.conversationsDeferred) ? result.conversationsDeferred : 0,
+    jobIds: compactJobIds(result.jobIds)
+  };
+  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted']) {
+    if (Number.isSafeInteger(result[key]) && result[key] >= 0) diagnostics[key] = result[key];
+  }
+  for (const key of ['initialCommentDraftFailureReasons', 'initialCommentDraftQaFailures']) {
+    const value = compactResearchStepCountMap(result[key]);
+    if (value !== null) diagnostics[key] = value;
+  }
+  return Object.freeze(diagnostics);
+}
+
+export function aggregateResearchStepDiagnostics(outcomes = []) {
+  const diagnostics = (Array.isArray(outcomes) ? outcomes : [])
+    .map(outcome => outcome?.diagnostics)
+    .filter(value => value && typeof value === 'object' && !Array.isArray(value));
+  const aggregate = {};
+  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted']) {
+    const values = diagnostics.map(item => item[key]).filter(value => Number.isSafeInteger(value) && value >= 0);
+    if (values.length) aggregate[key] = values.reduce((total, value) => total + value, 0);
+  }
+  for (const key of ['initialCommentDraftFailureReasons', 'initialCommentDraftQaFailures']) {
+    const maps = diagnostics.map(item => item[key]).filter(value => value && typeof value === 'object' && !Array.isArray(value));
+    if (!maps.length) continue;
+    const totals = {};
+    for (const map of maps) {
+      for (const [reason, count] of Object.entries(map)) {
+        if (!/^[a-z0-9][a-z0-9-]{0,79}$/iu.test(reason) || !Number.isSafeInteger(count) || count < 0) continue;
+        totals[reason] = (totals[reason] ?? 0) + count;
+      }
+    }
+    aggregate[key] = Object.freeze(totals);
+  }
+  return Object.freeze(aggregate);
+}
 async function loadResearchSelectionContext({ repository, envelope, now, maxAgeHours = DISCUSSION_MAX_AGE_HOURS }) {
   for (const method of ['listResearchRecords', 'getSchedule']) {
     if (typeof repository?.[method] !== 'function') {

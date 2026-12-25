@@ -683,3 +683,13 @@ test('large recent-history comparison preserves the exact score for an unrelated
 
   assert.deepEqual(withHistory, withoutHistory);
 });
+
+
+test('question-alignment repair lesson directs the first sentence to the final question', () => {
+  const guidance = buildWritingLessonInstruction(
+    ['editorial-question-alignment-below-minimum'],
+    'comment'
+  );
+  assert.match(guidance, /exact final direct question in the first sentence/i);
+  assert.match(guidance, /do not .*ask for information already present/i);
+});

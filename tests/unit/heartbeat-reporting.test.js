@@ -671,7 +671,7 @@ test('allowance-exhausted heartbeat report is a short, clear UTC resource lock n
 });
 
 
-test('heartbeat report counts the exhausted post slots and shared 55-comment allowance', () => {
+test('heartbeat report counts the exhausted post slots and shared 50-comment allowance', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-daily-activity-limits',
     startedAt: '2026-12-12T18:39:00.000Z',
@@ -679,28 +679,28 @@ test('heartbeat report counts the exhausted post slots and shared 55-comment all
     status: 'completed-with-holds',
     dailyActivity: {
       originalPosts: { used: 5, limit: 5 },
-      communityComments: { used: 35, limit: 55 },
-      joinedDiscussionComments: { used: 12, limit: 55 },
+      communityComments: { used: 35, limit: 50 },
+      joinedDiscussionComments: { used: 12, limit: 50 },
       notificationReplies: { used: 3, limit: 15 },
-      combinedCommentReplies: { used: 55, limit: 55 }
+      combinedCommentReplies: { used: 50, limit: 50 }
     }
   });
 
   assert.deepEqual(report.dailyActivity, {
     originalPosts: { used: 5, limit: 5, remaining: 0 },
-    communityComments: { used: 35, limit: 55, remaining: 20 },
-    joinedDiscussionComments: { used: 12, limit: 55, remaining: 43 },
+    communityComments: { used: 35, limit: 50, remaining: 15 },
+    joinedDiscussionComments: { used: 12, limit: 50, remaining: 38 },
     notificationReplies: { used: 3, limit: 15, remaining: 12 },
-    combinedCommentReplies: { used: 55, limit: 55, remaining: 0 },
+    combinedCommentReplies: { used: 50, limit: 50, remaining: 0 },
     resetAt: '2026-12-13T00:00:00.000Z'
   });
   assert.match(report.plainEnglish, /used all 5 original post slots for today/i);
   assert.match(report.plainEnglish, /Original post slots: 5\/5 used/);
-  assert.match(report.plainEnglish, /Ordinary community comments: 35\/55 used/);
-  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/55 used/);
+  assert.match(report.plainEnglish, /Ordinary community comments: 35\/50 used/);
+  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/50 used/);
   assert.match(report.plainEnglish, /Notification replies: 3\/15 used/);
-  assert.match(report.plainEnglish, /Shared comment\/reply allowance: 55\/55 used/);
-  assert.match(report.plainEnglish, /shared daily ceiling of 55 comment\/reply actions across ordinary comments, joined discussions and notification replies/i);
+  assert.match(report.plainEnglish, /Shared comment\/reply allowance: 50\/50 used/);
+  assert.match(report.plainEnglish, /shared daily ceiling of 50 comment\/reply actions across ordinary comments, joined discussions and notification replies/i);
   assert.match(report.plainEnglish, /not a Cloudflare outage/i);
 });
 
@@ -729,14 +729,14 @@ test('saved heartbeat progress keeps daily activity counts in the persisted repo
     }),
     dailyActivity: {
       originalPosts: { used: 5, limit: 5 },
-      communityComments: { used: 30, limit: 55 }
+      communityComments: { used: 30, limit: 50 }
     }
   });
 
   assert.equal(savedReport.dailyActivity.originalPosts.used, 5);
   assert.equal(savedReport.dailyActivity.communityComments.used, 30);
   assert.match(result.text, /Original post slots: 5\/5 used/);
-  assert.match(result.text, /Ordinary community comments: 30\/55 used/);
+  assert.match(result.text, /Ordinary community comments: 30\/50 used/);
 });
 
 
@@ -748,18 +748,18 @@ test('heartbeat report identifies the shared comment ceiling when post slots rem
     status: 'completed',
     dailyActivity: {
       originalPosts: { used: 2, limit: 5 },
-      communityComments: { used: 30, limit: 55 },
-      joinedDiscussionComments: { used: 12, limit: 55 },
+      communityComments: { used: 30, limit: 50 },
+      joinedDiscussionComments: { used: 12, limit: 50 },
       notificationReplies: { used: 8, limit: 15 },
-      combinedCommentReplies: { used: 50, limit: 55 }
+      combinedCommentReplies: { used: 50, limit: 50 }
     }
   });
 
   assert.match(report.plainEnglish, /Original post slots: 2\/5 used/);
-  assert.match(report.plainEnglish, /Ordinary community comments: 30\/55 used/);
-  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/55 used/);
+  assert.match(report.plainEnglish, /Ordinary community comments: 30\/50 used/);
+  assert.match(report.plainEnglish, /Joined-discussion comments: 12\/50 used/);
   assert.match(report.plainEnglish, /Notification replies: 8\/15 used/);
-  assert.match(report.plainEnglish, /Shared comment\/reply allowance: 50\/55 used/);
+  assert.match(report.plainEnglish, /Shared comment\/reply allowance: 50\/50 used/);
 
 });
 
@@ -1093,6 +1093,40 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.counts.commentActionsNotVerified, 1);
   assert.equal(report.heldPublicActions.length, 0);
   assert.equal(report.visibleButUnverifiedActions.length, 1);
+});
+
+test('pending readback-only public actions and legacy held states remain counted', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-pending-readback-hold',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed',
+    events: [
+      createHeartbeatEvent({
+        id: 'readback-pending',
+        heartbeatId: 'hb-pending-readback-hold',
+        at: '2026-12-22T20:45:30.000Z',
+        type: 'public-action-readback-updated',
+        description: 'The exact public item is still awaiting readback.',
+        details: {
+          actionId: 'reply-pending-42',
+          readbackOnlyRecovery: true,
+          publicReadbackVisible: false,
+          publicReadbackStatus: 'readback-pending'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'legacy-held-state',
+        heartbeatId: 'hb-pending-readback-hold',
+        at: '2026-12-22T20:45:40.000Z',
+        type: 'work-item-updated',
+        description: 'A legacy work item remains held.',
+        details: { job: { id: 'job-legacy-held', state: 'held' } }
+      })
+    ]
+  });
+  assert.equal(report.counts.heldItems, 2);
+  assert.equal(report.outcome, 'FAIL');
 });
 
 test('duplicate held events for the same job count once and cannot receive PASS', () => {
@@ -2589,10 +2623,10 @@ test('notification route diagnostics show platform hints, saved backlog and curs
 
 function fullCommentCapacityActivity(overrides = {}) {
   return {
-    communityComments: { used: 0, limit: 55, remaining: 55 },
-    joinedDiscussionComments: { used: 40, limit: 55, remaining: 15 },
+    communityComments: { used: 0, limit: 50, remaining: 50 },
+    joinedDiscussionComments: { used: 35, limit: 50, remaining: 15 },
     notificationReplies: { used: 15, limit: 15, remaining: 0 },
-    combinedCommentReplies: { used: 55, limit: 55, remaining: 0 },
+    combinedCommentReplies: { used: 50, limit: 50, remaining: 0 },
     ...overrides
   };
 }
@@ -2622,14 +2656,14 @@ test('a full daily comment allowance passes only when every counted action is pu
     heartbeatId: 'capacity-verified-hb',
     startedAt: '2026-12-20T20:45:00.000Z',
     updatedAt: '2026-12-20T20:47:10.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [],
     pendingWork: [],
     problems: [],
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
-        used: 55, limit: 55, remaining: 0,
-        publiclyVisible: 55, heldOrInvisible: 0
+        used: 50, limit: 50, remaining: 0,
+        publiclyVisible: 50, heldOrInvisible: 0
       }
     })
   });
@@ -2649,8 +2683,8 @@ test('a full daily comment allowance fails when any counted action is held or no
     problems: [],
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
-        used: 55, limit: 55, remaining: 0,
-        publiclyVisible: 54, heldOrInvisible: 1
+        used: 50, limit: 50, remaining: 0,
+        publiclyVisible: 49, heldOrInvisible: 1
       }
     })
   });
@@ -2678,8 +2712,8 @@ test('an unrelated held public action still fails even when the daily comment al
     problems: [],
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
-        used: 55, limit: 55, remaining: 0,
-        publiclyVisible: 55, heldOrInvisible: 0
+        used: 50, limit: 50, remaining: 0,
+        publiclyVisible: 50, heldOrInvisible: 0
       }
     })
   });
@@ -2706,8 +2740,8 @@ test('heartbeat proof reports the shared ceiling and category-level comment usag
         reservationReason: 'shared-comment-reply-daily-limit',
         limitingBuckets: ['commentReplyAttempts'],
         sharedBudget: {
-          committed: 55, sharedLedgerCommitted: 15,
-          joinedDiscussionCommitted: 40, limit: 55, remaining: 0
+          committed: 50, sharedLedgerCommitted: 15,
+          joinedDiscussionCommitted: 35, limit: 50, remaining: 0
         }
       },
       notificationReplyBudget: {
@@ -2730,10 +2764,10 @@ test('heartbeat proof reports the shared ceiling and category-level comment usag
   });
   const wake = report.scheduledWakes[0];
   assert.equal(wake.internalActionBudgets[0].actionKind, 'thread-participation');
-  assert.equal(wake.internalActionBudgets[0].sharedBudget.committed, 55);
+  assert.equal(wake.internalActionBudgets[0].sharedBudget.committed, 50);
   assert.equal(wake.notificationReplyBudgets[0].actionBudget.committed, 15);
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /combined 55\/55/u);
+  assert.match(formatted, /combined 50\/50/u);
   assert.match(formatted, /Notification-reply allowance: 15\/15 used/u);
 });
 
@@ -2790,7 +2824,7 @@ test('legacy settled comments without a public-readback source fail closed', () 
     problems: [],
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
-        used: 55, limit: 55, remaining: 0,
+        used: 50, limit: 50, remaining: 0,
         publiclyVisible: 50, unverified: 5, heldOrInvisible: 0
       }
     })
@@ -2829,8 +2863,8 @@ test('publicly visible but verification-pending comments consume capacity withou
     problems: [],
     dailyActivity: fullCommentCapacityActivity({
       combinedCommentReplies: {
-        used: 55, limit: 55, remaining: 0,
-        publiclyVisible: 55, unverified: 0, heldOrInvisible: 0
+        used: 50, limit: 50, remaining: 0,
+        publiclyVisible: 50, unverified: 0, heldOrInvisible: 0
       }
     })
   });
@@ -2965,10 +2999,10 @@ test('planned comment pacing is reported as not verified rather than a failure',
     status: 'completed-with-holds',
     dailyActivity: {
       originalPosts: { used: 2, limit: 5 },
-      communityComments: { used: 10, limit: 55 },
-      joinedDiscussionComments: { used: 15, limit: 55 },
+      communityComments: { used: 10, limit: 50 },
+      joinedDiscussionComments: { used: 15, limit: 50 },
       notificationReplies: { used: 10, limit: 15 },
-      combinedCommentReplies: { used: 35, limit: 55 }
+      combinedCommentReplies: { used: 35, limit: 50 }
     },
     events: [createHeartbeatEvent({
       id: 'hb-comment-pacing:deferred',
@@ -3019,3 +3053,78 @@ test('Workflow-only reports keep absent first-pass metrics unavailable', () => {
   assert.equal(report.counts.initialCommentsFirstPassAcceptancePercent, null);
   assert.match(report.plainEnglish, /initial comments first pass accepted: not available/iu);
 });
+
+
+test('Workflow summary carries partial initial-comment failures into heartbeat counts', () => {
+  const event = createHeartbeatEvent({
+    id: 'workflow-report-updated-draft-metrics',
+    heartbeatId: 'hb-draft-metrics',
+    at: '2026-12-25T11:17:13.769Z',
+    type: 'heartbeat-report-updated',
+    description: 'Workflow report updated.',
+    details: {
+      workflow: true,
+      workflowStatus: 'incomplete',
+      workflowSummary: {
+        workflowStatus: 'incomplete',
+        researchStepsExecuted: 4,
+        researchPhaseCheckpointed: false,
+        initialCommentsDraftFailures: 3,
+        initialCommentsFirstPassAccepted: 0,
+        initialCommentsFirstPassFailures: 3,
+        initialCommentsRepairedAccepted: 0,
+        initialCommentDraftFailureReasons: { 'editorial-question-alignment-below-minimum': 3 },
+        initialCommentDraftQaFailures: {}
+      }
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-draft-metrics',
+    startedAt: '2026-12-25T11:15:00.000Z',
+    updatedAt: '2026-12-25T11:17:13.769Z',
+    status: 'completed-with-holds',
+    events: [event],
+    pendingWork: ['Four notification reply items remain pending.'],
+    problems: []
+  });
+  assert.equal(report.counts.initialCommentsDraftFailures, 3);
+  assert.equal(report.counts.initialCommentsFirstPassAccepted, 0);
+  assert.equal(report.counts.initialCommentsFirstPassFailures, 3);
+  assert.equal(report.counts.initialCommentsFirstPassAcceptancePercent, 0);
+  assert.deepEqual(report.counts.initialCommentDraftFailureReasons, {
+    'editorial-question-alignment-below-minimum': 3
+  });
+});
+
+test('Workflow reports leave absent partial research metrics NOT AVAILABLE instead of inventing zeroes', () => {
+  const event = createHeartbeatEvent({
+    id: 'workflow-report-missing-draft-metrics',
+    heartbeatId: 'hb-missing-draft-metrics',
+    at: '2026-12-25T11:17:13.769Z',
+    type: 'heartbeat-report-updated',
+    description: 'Workflow report updated.',
+    details: {
+      workflow: true,
+      workflowStatus: 'incomplete',
+      workflowSummary: {
+        workflowStatus: 'incomplete',
+        researchStepsExecuted: 4,
+        researchPhaseCheckpointed: false
+      }
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-missing-draft-metrics',
+    startedAt: '2026-12-25T11:15:00.000Z',
+    updatedAt: '2026-12-25T11:17:13.769Z',
+    status: 'completed-with-holds',
+    events: [event],
+    pendingWork: [],
+    problems: []
+  });
+  assert.equal(report.counts.initialCommentsDraftFailures, null);
+  assert.equal(report.counts.initialCommentsFirstPassAccepted, null);
+  assert.equal(report.counts.initialCommentsFirstPassFailures, null);
+  assert.equal(report.counts.initialCommentDraftFailureReasons, null);
+});
+

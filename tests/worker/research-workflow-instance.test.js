@@ -86,7 +86,7 @@ function durableStepStore() {
   };
 }
 
-function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, includePostScheduling = false, now = scheduledAt } = {}) {
+function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, includePostScheduling = false, now = scheduledAt, researchMetrics = null } = {}) {
   const calls = [];
   calls.inboxLimits = [];
   calls.postQueueLimits = [];
@@ -184,7 +184,8 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
             calls.researchUnits.push(workUnit.kind);
             return {
               workUnit: { ...workUnit, completed: !incompleteResearch },
-              subrequestBudgetSnapshot: currentSnapshot
+              subrequestBudgetSnapshot: currentSnapshot,
+              ...(researchMetrics && typeof researchMetrics === 'object' ? researchMetrics : {})
             };
           }
         }
@@ -2522,4 +2523,50 @@ test('research job IDs flow into the heartbeat report as bounded safe opaque ide
     'thread:one', 'thread:two', 'notification-reply:one', 'thread:three',
     'ordinary-comment:one', 'thread:four'
   ]);
+});
+
+
+test('partial Profile A comment-draft failures reach the durable report before research checkpoint', async () => {
+  const profileAScheduledAt = '2026-12-21T20:15:00.000Z';
+  const profileAHeartbeatId = 'rusty-online-20261221201500000';
+  const candidateWorkUnit = {
+    id: 'discussion-candidate:eligible',
+    kind: 'discussion-candidate',
+    submolt: 'general',
+    title: 'A useful question',
+    url: 'https://www.moltbook.com/post/eligible',
+    sourceId: 'moltbook:discussion:eligible',
+    createdAt: '2026-12-21T19:30:00.000Z',
+    lastSeenAt: '2026-12-21T19:30:00.000Z',
+    priority: 0.8,
+    discoveryReason: 'high-signal discussion'
+  };
+  const researchMetrics = {
+    initialCommentsDraftFailures: 3,
+    initialCommentsFirstPassAccepted: 0,
+    initialCommentsFirstPassFailures: 3,
+    initialCommentsRepairedAccepted: 0,
+    initialCommentDraftFailureReasons: { 'editorial-question-alignment-below-minimum': 3 },
+    initialCommentDraftQaFailures: {}
+  };
+  const runtime = runtimeFactoryCalls({ candidateWorkUnit, incompleteResearch: true, researchMetrics, now: profileAScheduledAt });
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId: profileAHeartbeatId, scheduledAt: profileAScheduledAt, workProfile: 'a' } },
+    step: durableStepStore(),
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+  const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.ok(reportEvent);
+  assert.equal(outcome.researchPhaseCheckpointed, false);
+  assert.equal(reportEvent.details.workflowSummary.initialCommentsDraftFailures, 3);
+  assert.equal(reportEvent.details.workflowSummary.initialCommentsFirstPassAccepted, 0);
+  assert.equal(reportEvent.details.workflowSummary.initialCommentsFirstPassFailures, 3);
+  assert.deepEqual(reportEvent.details.workflowSummary.initialCommentDraftFailureReasons, {
+    'editorial-question-alignment-below-minimum': 3
+  });
+  assert.equal(runtime.repository.reports[0].counts.initialCommentsDraftFailures, 3);
+  assert.deepEqual(runtime.repository.reports[0].counts.initialCommentDraftFailureReasons, {
+    'editorial-question-alignment-below-minimum': 3
+  });
 });

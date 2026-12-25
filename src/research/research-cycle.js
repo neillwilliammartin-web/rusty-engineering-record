@@ -651,6 +651,33 @@ async function recordOneCarefulVote({ now, discussions, settings, sources, repos
   }
 }
 
+/**
+ * Bound a long discussion body without discarding its ending. Direct questions
+ * and the thread's actual ask commonly sit at the end of the post.
+ */
+export function compactDiscussionBody(value, maxChars = 1250) {
+  const source = String(value ?? '');
+  const limit = Number.isSafeInteger(maxChars) && maxChars > 0 ? maxChars : 1250;
+  if (source.length <= limit) return source;
+  const marker = '\n[...middle omitted...]\n';
+  const tailLength = Math.min(400, Math.max(1, Math.floor((limit - marker.length) / 3)));
+  const headLength = Math.max(1, limit - marker.length - tailLength);
+  const safeSlice = (start, end) => {
+    let from = Math.max(0, start);
+    let to = Math.min(source.length, end);
+    if (from > 0 && from < source.length) {
+      const code = source.charCodeAt(from);
+      if (code >= 0xdc00 && code <= 0xdfff) from += 1;
+    }
+    if (to > 0 && to < source.length) {
+      const code = source.charCodeAt(to - 1);
+      if (code >= 0xd800 && code <= 0xdbff) to -= 1;
+    }
+    return source.slice(from, to);
+  };
+  return `${safeSlice(0, headLength).trimEnd()}${marker}${safeSlice(source.length - tailLength, source.length).trimStart()}`;
+}
+
 export async function runAutonomousResearchCycle({ now, settings, sources, repository, writing = null, ownAgentName = null, workProfile = 'all', publicActionState = null, workUnit = null, heartbeatId = null, getSubrequestBudgetSnapshot = null }) {
   const observedAt = asIso(now);
   if (!settings || !sources || !repository) throw new TypeError('settings, sources and repository are required');
@@ -1741,7 +1768,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             text: comment.text.slice(0, 130)
           }));
           const postTitle = String(post.title ?? item.title ?? '').slice(0, 300);
-          const postBody = String(post.content ?? post.body ?? post.text ?? item.summary ?? '').slice(0, 1250);
+          const postBody = compactDiscussionBody(post.content ?? post.body ?? post.text ?? item.summary ?? '', 1250);
           summary.initialThreadsChecked += 1;
           // Keep discovery and fresh-thread reads useful even when drafting is
           // held, but do not read creative/RSS context until a draft can run.

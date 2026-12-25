@@ -458,6 +458,7 @@ export function scoreMoltbookEditorialDraft(text, {
 
 const COMMENT_WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 with originality, specificity and reader value; personality and wit are coaching.',
+  'editorial-question-alignment-below-minimum': 'Answer the exact final direct question in the first sentence; do not merely restate its topic or ask for information already present. For a binary question, state the answer; for who/what/when/where/why/how questions, resolve that exact point.',
   'editorial-specificity-below-minimum': 'For a comment, anchor the reply in one precise detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural, cheeky Cockney voice; do not force slang.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question.',
