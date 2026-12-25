@@ -766,6 +766,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                   ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
                 WHERE intent.record_type='action_intent'
                   AND intent.parent_id=job.record_id
+                  AND submission.parent_id=job.record_id
+                  AND json_extract(intent.payload_json,'$.intent.kind')=json_extract(job.payload_json,'$.kind')
                   AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
                   AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
               )
