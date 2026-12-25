@@ -4321,7 +4321,45 @@ test('one-post comment selector prioritises explicit notifications and restores 
   });
   assert.deepEqual(next.items.map(item => item.id), ['already-done']);
   assert.equal(next.items[0].resumePending, true,
-    'a saved held notification remains due even when its source comment was scanned');
+    'a saved held notification remains due on a later heartbeat');
+
+  const sameWake = selectNotificationPostCommentWorkUnit({
+    comments,
+    postNotifiedCommentIds: new Set(['notified']),
+    processedCommentIds: new Set(['already-done', 'notified']),
+    processedCommentIdsThisWake: new Set(['already-done']),
+    homeReportedCount: 2,
+    pendingNotifications: pending,
+    agentName: 'rustybollocks',
+    homeLatestAt: '2026-12-21T20:30:00.000Z',
+    limit: 1
+  });
+  assert.deepEqual(sameWake.items, [],
+    'a pending notification already processed in this wake is not reselected');
+
+  const otherPending = selectNotificationPostCommentWorkUnit({
+    comments: [...comments, {
+      id: 'other-pending',
+      content: 'Another saved reply',
+      author: { name: 'Cal' },
+      created_at: '2026-12-21T20:24:00.000Z'
+    }],
+    postNotifiedCommentIds: new Set(['notified', 'other-pending']),
+    processedCommentIds: new Set(['already-done', 'notified']),
+    processedCommentIdsThisWake: new Set(['already-done']),
+    homeReportedCount: 3,
+    pendingNotifications: [...pending, {
+      commentId: 'other-pending',
+      authorName: 'Cal',
+      content: 'Another saved reply',
+      receivedAt: '2026-12-21T20:24:00.000Z'
+    }],
+    agentName: 'rustybollocks',
+    homeLatestAt: '2026-12-21T20:30:00.000Z',
+    limit: 1
+  });
+  assert.deepEqual(otherPending.items.map(item => item.id), ['other-pending'],
+    'other distinct saved notifications remain eligible in the same wake');
 });
 
 test('one-post comment selector fills /home counts without selecting deleted, self or post-snapshot comments', () => {
