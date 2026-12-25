@@ -1199,3 +1199,11 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production state changed by these documentation updates.
 
 **event_at:** `2026-12-25T15:32:02.767833Z`; **release_workflow_completed_at:** `2026-12-25T15:32:08Z`; **recorded_at:** `2026-12-25T15:32:35Z`.
+
+## 2026-12-25T15:33:11Z — correct documentation-recording timestamp for the PR #1363 release entry
+
+- Correction to the preceding release entry: its `recorded_at` value of `2026-12-25T15:32:35Z` was the time the documentation operation began, not the final decision-log commit time.
+- Exact GitHub commit timestamps establish: WORK-RESUME-STATE.md update `7e6c80339a3c4bab689c4ef2b75baddbee91c2e3` committed `2026-12-25T15:32:57Z`; CURRENT-STATUS.md update `a8dd4fed02c12f898af705a507c291aa0f91e44c` committed `2026-12-25T15:33:01Z`; the preceding DECISION-LOG.md release entry was committed `2026-12-25T15:33:05Z` as `e7b33ea8f2fea64cadfaa6f440dbc58d98bc0acc`.
+- The deployment event timestamp `2026-12-25T15:32:02.767833Z`, release workflow completion `2026-12-25T15:32:08Z`, deployment/version IDs and bundle SHA remain unchanged and correct. The correction does not alter any production state or release decision.
+
+**correction recorded_at:** `2026-12-25T15:33:11Z`.
