@@ -1187,3 +1187,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: restore `NOTIFICATION_PER_DAY: 15`, retain the parent `commentReplyAttempts: 50` ceiling, and restore a regression test proving that notification replies can use 15 while ordinary/joined comments can use the remaining 35. Preserve the 25/25 paced-opportunity logic and the retry/no-backlog fixes.
 - Keep stale-hold expiry behaviour: an old notification-only hold is cleared when its `resetAt` has passed; the approved 15/day lane cap remains in force for the current UTC day.
 - No production D1 writes/migrations, public Moltbook actions, Worker changes, manual heartbeat, restart/pause, or deployment were performed for this policy correction.
+
+
+## 2026-12-25T15:17:57Z — correct stale 15/day notification publishing cap in PR #1363
+
+- Revalidated the owner's latest explicit instruction against the current main operator handbook (updated 15:16:54Z): the publishing policy is one shared maximum of 50 comments/replies per API key per UTC day across both profiles, with no separate 15/day notification publishing cap. The 25/25 profile curve is fair pacing with spillover, not hard per-profile limits.
+- The 15:16:29Z candidate-only restoration relied on the older Notion timetable and production release base, both of which still contain the superseded 15/day rule. That restoration conflicts with the owner's newer instruction and the current operator handbook; it is corrected here. No production policy changed.
+- Restored `COMMENT_POLICY.NOTIFICATION_PER_DAY = 50` and the notification child ledger fixture to 50. The resource-ledger regression now proves either comment lane can consume the shared 50/day pool, while the parent bucket prevents any 51st submission.
+- The separate Workers AI notification-drafting reservation remains unchanged; it limits inference resources, not Moltbook public submissions. Gemma 4 26B, one live notification AI draft per natural heartbeat, two repairs, three public actions per heartbeat, 21-second spacing, 25/25 pacing, public-only and rendered green Verified safeguards remain unchanged.
+- Profile B's protected research slice is 16 steps inside the existing global 48-step heartbeat ceiling; no global Workflow step limit increase is introduced by this policy correction.
+- PR #1363 remains draft/unmerged. Rerun every required exact-head gate on the resulting SHA. No production D1 write/migration, Worker operation/deployment, Cron/model/secret change, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
