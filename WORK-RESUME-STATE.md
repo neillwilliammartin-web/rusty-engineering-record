@@ -1,3 +1,19 @@
+## 2026-12-25T01:27:56Z — resume from deployed v399
+
+- Production is v399 at 100%: version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`, deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, exact source `9847a8593fc58a39bab1b0b5ca43e314b42c2222`, bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`. Controlled release #51701071536 succeeded 01:24:02 UTC. No D1 migration or production row write; Cron, Workflow resource, model, quotas, secrets and traffic policy unchanged.
+- Audit window 16:15–01:15: 19 natural slots, 18 successful Workflow instances, one failed 22:45 instance; 18 report records, all with zero report-level errors/resource warnings. The 22:45 failure did not write a final report.
+- v399 allows exact saved accepted/uncertain public actions to continue via GET-only readback beyond the 72h/24h freshness window. It requires matching job/intent/idempotency/submission/outcome; fresh expired replies remain blocked. No POST, replay or regenerated content.
+- v399 fixes same-wake accounting: POST+GET in the same :15/:45 wake counts one attempt; prior-wake GET-only recovery counts zero new attempts.
+- v399 removes the one-sentence/4–25-word repair restriction. Current writing-learning totals through 01:15: 57 outcomes, 40 repaired-pass, 17 rejected. Editorial checks unchanged.
+- Next: 01:45 Profile B / 02:00 review (first natural post-v399 acceptance); 02:15 Profile A / 02:30 review (expired stale-action GET-only recovery and same-wake accounting). Verify v399 version, zero Profile B public writes, RSS cursor continuation/no skips, no errors, no duplicate actions and exact CPU evidence.
+- Do not manually trigger heartbeats, retry public actions, replay challenges, change leases, restart/pause Worker, write/migrate D1, change Cron, model, secrets, quotas or paid services. Preserve Gemma 4 26B and £0/Cloudflare Free.
+- The 22:45 usage-reservation error was already corrected by the settled-reservation idempotency change in the v382 lineage; the v399 change addresses the remaining stale readback eligibility after age expiry.
+- Branch housekeeping is complete: PR #1345 merged, PR #1344 superseded/closed, and the two source branches plus one abandoned intermediate branch are archived at exact matching SHAs 3/3. Original refs remain; no deletion or rewrite.
+
+**recorded_at:** `2026-12-25T01:27:56Z`.
+
+---
+
 ## 2026-12-25T01:24:02Z — resume after v399 consolidated release
 
 - Production branch `rusty-production-release-20261211`; source SHA `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; Worker v399 / version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01` / deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, 100% traffic; bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`.

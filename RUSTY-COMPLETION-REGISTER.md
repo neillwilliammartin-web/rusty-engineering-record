@@ -1,3 +1,20 @@
+## 2026-12-25T01:27:56Z — consolidated v399 release complete
+
+PR #1345 merged as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; controlled release #51701071536 succeeded at 01:24:02 UTC. Production Worker v399 is live at 100% (version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`, deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`).
+
+Completed fixes:
+- Exact-identity stale accepted/uncertain actions may continue via GET-only readback beyond the original 72h notification / 24h discussion freshness window. The saved job, intent, idempotency key, submission marker and uncertain outcome must match. Fresh expired replies remain excluded; no second POST, challenge replay or content regeneration.
+- Same-wake POST followed by GET counts exactly one attempt in that wake. A prior-wake GET-only recovery consumes no new attempt.
+- Comment repair no longer forces one sentence or 4–25 words; response length and structure follow the subject. Editorial quality checks remain unchanged.
+
+Evidence: PR-head CI and merged-SHA source CI passed (2,375/2,375 tests); fast feedback, first-pass writing, offline CPU profile, production/legacy-safe/isolated dry-runs, Cloudflare Free reserve, D1 reserve, Cron baseline, safe-gap and exact-bundle gates passed. No production D1 write/migration; no Cron, model, secret, quota or paid-service change.
+
+Audit totals through 01:15 UTC: 19 natural slots, 18 successful Workflows, one 22:45 Workflow failure; 18 D1 reports, all with zero report-level errors/resource warnings. Writing-learning records: 57 total, 40 repaired-pass, 17 rejected. Operational acceptance remains pending the 01:45 Profile B / 02:00 review and 02:15 Profile A / 02:30 review.
+
+**event_at:** `2026-12-25T01:24:02Z`. **recorded_at:** `2026-12-25T01:27:56Z`.
+
+---
+
 ## 2026-12-25T01:24:02Z — consolidated stale-recovery and original-wake accounting release v399
 
 - PR #1345 merged at 01:22:04Z as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; PR #1344 closed as superseded. PR #1345 is the single consolidated production change for the two follow-up issues found in the 01:15 v397 natural acceptance check.
@@ -5,7 +22,7 @@
 - Controlled release workflow #51701071536 SUCCESS at 01:24:02Z; 36/36 deployment steps passed, including stale-promotion guard, exact merged-SHA CI/writing, Cloudflare Free/D1 reserves, no-migration/no-D1-write, natural idle, exact bundle, Workflow binding and Cron.
 - Production Worker v399; version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`; deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`; created `01:23:57.185461Z`; 100% traffic. Source `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`.
 - Existing Workflow resource reused; Cron `15,45 * * * *` unchanged; no D1 migration or production D1 row write, no model/secret/limit/paid-service change.
-- Consolidated code: exact-identity, freshness-bounded GET-only recovery for stale accepted-but-uncertain actions; no POST retry, challenge replay or reservation mutation. Same-wake POST+GET counts as one attempt; prior-wake GET is not a new current-wake attempt. Daily/global caps and 21-second gap unchanged.
+- Consolidated code: exact-identity, exact-identity GET-only recovery beyond freshness expiry for already accepted/uncertain actions; fresh expired submissions remain excluded for stale accepted-but-uncertain actions; no POST retry, challenge replay or reservation mutation. Same-wake POST+GET counts as one attempt; prior-wake GET is not a new current-wake attempt. Daily/global caps and 21-second gap unchanged.
 - 01:15 v397 heartbeat reproduced the bug; the new v399 code's first natural acceptance is pending at 01:45 Profile B / 02:00 review. D1 state after 01:15 completion showed `activeRun=null`, `recoveryAlarm=null`; no lease mutation.
 - Exact-SHA archive refs for PR #1344, #1345 and the abandoned partial consolidation are recorded in `RECYCLE-BIN.md`; all source refs retained and archive SHA matches independently verified.
 

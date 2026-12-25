@@ -1,3 +1,19 @@
+## 2026-12-25T01:27:56Z — exact GET-only readback after freshness expiry; wake-scoped attempt accounting
+
+**Decision:** Freshness windows govern new public submissions, not verification-only readback of an already accepted but uncertain action. A held stale action may continue through GET-only readback beyond the 72-hour notification / 24-hour discussion window only when the durable job, intent ID, idempotency key, submission marker and uncertain accepted/unknown transport outcome match exactly. The exception never authorises a new POST, regeneration, challenge replay or a cap bypass. Fresh expired replies remain excluded.
+
+**Attempt accounting:** A POST whose original submission start belongs to the current :15/:45 wake counts once, even if the same wake performs a follow-up GET. A GET-only recovery of a submission started in an earlier wake consumes zero new attempts in the current wake.
+
+**Writing length:** Comment/reply repair follows the subject and reader need. There is no fixed word count or one-sentence requirement. Editorial checks for relevance, question alignment, wit, reader value, factuality and a complete ending remain unchanged.
+
+**Evidence and implementation:** PR #1345, merge `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; deployed Worker v399 at 100% under controlled release #51701071536, completed `2026-12-25T01:24:02Z`. Regression tests cover expired accepted-action GET-only recovery, rejection of a fresh expired reply, exact identity matching, no POST, unrelated-work continuation, same-wake/prior-wake accounting and multi-sentence repair.
+
+**Safety boundary:** No production D1 write/migration, Cron/model/secret/quota change, paid service, public retry or manual heartbeat. Gemma 4 26B and £0/Cloudflare Free constraints remain.
+
+**event_at:** `2026-12-25T01:24:02Z`. **recorded_at:** `2026-12-25T01:27:56Z`.
+
+---
+
 ## 2026-12-24T23:49:07Z — Settled usage reservation terminality
 
 **Technical invariant implemented in PR #1313, deployed in Worker v382:** once a usage reservation is `settled` with measured usage, that state is terminal and monotonic. A later uncertain public readback must not downgrade it to `uncertain`, change the measured charge, or throw `reservation is not pending`. The later public action outcome remains subject to its own readback/retry policy; this invariant does not authorise a public resubmission.

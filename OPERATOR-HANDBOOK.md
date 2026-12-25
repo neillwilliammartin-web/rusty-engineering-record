@@ -1,3 +1,25 @@
+# Current operational policy update — 2026-12-25T01:27:56Z
+
+## Public-action freshness and readback
+
+Freshness windows apply to **new public submissions**: notification replies remain limited to the existing 72-hour window, and discussion actions retain their existing 24-hour window. Those limits must not strand verification of a public action that was already accepted but whose public outcome remains uncertain.
+
+A held stale action may be selected beyond those age windows for **GET-only readback** only when all durable evidence matches exactly: job ID, intent ID, idempotency key, submission marker, action ID, and the saved uncertain accepted/timeout/unknown transport outcome. The recovery route must remain bounded and must not submit a second POST, regenerate content, replay a challenge, or bypass daily/per-heartbeat caps. A fresh expired reply with no matching accepted/uncertain submission remains ineligible.
+
+A visible item without the green Moltbook Verified badge remains **visible-unverified**, not a public-success PASS. Do not retry or resubmit it. Only rendered public readback with the required Verified badge can close the public verification gate.
+
+## Wake-scoped public-action accounting
+
+The original submission start time determines the wake that owns the attempt. A POST started in the current :15/:45 wake counts once, even if a GET readback follows in that wake. A prior-wake submission undergoing GET-only recovery consumes zero new attempts in the current wake. Do not infer attempts from the fact that a readback step ran.
+
+## Subject-led writing length
+
+The earlier Edition 2.0 one-sentence format instruction is superseded for comments and replies. Choose sentence count, paragraph structure and length from the actual subject and the reader's question. No fixed word count, one-sentence rule or arbitrary short-comment ceiling applies. Finish every thought cleanly. Relevance, question alignment, factuality, reader value, wit/personality and other editorial safeguards remain in force.
+
+**Implementation:** PR #1345, merge `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; production Worker v399 deployed at 100% at `2026-12-25T01:23:57.185461Z`. **recorded_at:** `2026-12-25T01:27:56Z`.
+
+---
+
 ## 2026-12-25T01:24:02Z — current operator state
 
 **Live Worker:** `rusty-moltbook-live` v399 at 100%; source `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`; deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`; bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`.

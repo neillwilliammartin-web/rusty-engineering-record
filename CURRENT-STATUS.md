@@ -1,3 +1,21 @@
+## 2026-12-25T01:27:56Z — audit totals and v399 operational state
+
+The complete window 2026-12-24 16:15 through 2026-12-25 01:15 contains 19 natural slots: 18 successful Workflow instances and one 22:45 Profile B failure (`reservation is not pending`). Eighteen D1 heartbeat reports were saved; all 18 have zero report-level errors and zero resource warnings. The failed 22:45 instance did not save a final heartbeat report.
+
+The 22:45 notification reply was already accepted but uncertain, with a settled usage reservation. Its original notification expired at 2026-12-24 22:24:44.227 UTC; recovery at 22:45 was about 20m16s late. v399 now permits only an exact saved accepted/uncertain action to receive GET-only readback after the 72h/24h freshness window. Fresh expired replies remain excluded; no POST or challenge replay is permitted.
+
+At 01:15, a new same-wake reply was submitted at 01:16:03.968 UTC and accepted at 01:16:04.552 UTC; it was visible but not green-Verified. The old scheduled-wake summary misclassified its POST+GET as readback-only. v399 now counts same-wake POST+GET once and prior-wake GET-only recovery as zero new attempts.
+
+Writing-learning totals through 01:15: 57 outcomes, 40 repaired-pass and 17 rejected (discussion 34/12; notification replies 6/5). The one-sentence/4–25-word repair restriction is removed; subject-led length is now used without weakening editorial checks.
+
+Production v399 is live at 100%: version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`, deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, source `9847a8593fc58a39bab1b0b5ca43e314b42c2222`, bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`. Controlled release #51701071536 succeeded at 01:24:02 UTC. Cron, Gemma 4 26B, £0/Cloudflare Free settings, public caps, secrets and D1 schema remain unchanged; no production D1 write/migration.
+
+Operational acceptance is pending the next natural heartbeats: 01:45 Profile B / 02:00 review, then 02:15 Profile A / 02:30 review. Do not manually trigger or replay activity. The first post-v397 natural CPU sample was 3.606ms at 01:15; keep the strict account-wide p95/max gate unchanged.
+
+**event_at:** `2026-12-25T01:24:02Z`. **recorded_at:** `2026-12-25T01:27:56Z`.
+
+---
+
 ## 2026-12-25T01:24:02Z — v399 consolidated recovery/accounting release live; acceptance pending
 
 - Consolidated PR #1345 merged as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; duplicate #1344 closed as superseded. One controlled release #51701071536 SUCCESS at 01:24:02Z; 36 deployment steps passed.
