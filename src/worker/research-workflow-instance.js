@@ -606,9 +606,24 @@ async function runResearchWorkflowWork({
   let publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
   const initialPublicActionOutcome = publicActionOutcome;
   const initialPublicReadbackOutcome = publicReadbackOutcome;
-  const canContinueAfterThreadReadback = payload.workProfile === 'a' &&
+  const readbackRecoveryReceipt = initialPublicActionOutcome?.receipt?.submissionResult;
+  const readbackRecoveryEvidence = initialPublicActionOutcome?.publicReadbackEvidence;
+  const recoveredActionKind = initialPublicActionOutcome?.job?.kind;
+  const safeNotificationReplyRecovery = recoveredActionKind === 'notification-reply' &&
+    initialPublicActionOutcome?.job?.state === 'held' &&
+    initialPublicActionOutcome.transportOutcome === 'accepted' &&
+    ['visible-unverified', 'unavailable'].includes(initialPublicActionOutcome.publicReadback) &&
+    initialPublicActionOutcome.resolution?.state === 'uncertain' &&
+    initialPublicActionOutcome.resolution?.retryable === false &&
+    ['comment-visible-verification-pending', 'public-readback-unavailable'].includes(initialPublicActionOutcome.resolution?.reason) &&
+    readbackRecoveryReceipt?.accepted === true &&
+    readbackRecoveryReceipt.remoteKind === 'comment' &&
+    typeof readbackRecoveryReceipt.remoteId === 'string' &&
+    readbackRecoveryReceipt.remoteId.trim() !== '' &&
+    readbackRecoveryReceipt.remoteId === readbackRecoveryEvidence?.remoteId;
+  const canContinueAfterReadbackRecovery = payload.workProfile === 'a' &&
     publicActionWorkflowAvailable &&
-    initialPublicActionOutcome?.job?.kind === 'thread-participation' &&
+    (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
     initialPublicActionOutcome.readbackOnlyRecovery === true &&
     Number(initialPublicActionOutcome.publicWrites ?? 0) === 0 &&
     initialPublicActionOutcome.pendingHeartbeatCompletion !== null &&
@@ -617,7 +632,7 @@ async function runResearchWorkflowWork({
     typeof initialPublicActionOutcome.heartbeatState.activeRun.startedAt === 'string' &&
     typeof initialPublicActionOutcome.heartbeatState.activeRun.leaseExpiresAt === 'string';
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
-  const researchStepReserve = canContinueAfterThreadReadback && researchStepsAvailable >= 4 ? 4 : 1;
+  const researchStepReserve = canContinueAfterReadbackRecovery && researchStepsAvailable >= 4 ? 4 : 1;
   const researchStepBudget = Math.max(0, researchStepsAvailable - researchStepReserve);
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
@@ -673,7 +688,7 @@ async function runResearchWorkflowWork({
   // the research lane creates fresh discussion jobs. Continue the same exact
   // heartbeat lease after research so those newly queued comments can use the
   // normal selector and all existing public-action safeguards in this wake.
-  if (canContinueAfterThreadReadback && workflowEnvelope.stepCount <= 44) {
+  if (canContinueAfterReadbackRecovery && workflowEnvelope.stepCount <= 44) {
     if (workflowEnvelope.workUnit !== null) {
       const released = releaseResearchWorkUnitForNotifications(
         workflowEnvelope,
