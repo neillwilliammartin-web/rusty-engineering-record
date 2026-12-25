@@ -419,7 +419,7 @@ export async function runNotificationCommentWorkUnitStep({
         pendingNotifications.some(saved => !saved || typeof saved.commentId !== 'string' ||
           !saved.commentId.trim() || saved.commentId.length > 160 ||
           (saved.content !== null && saved.content !== undefined &&
-            (typeof saved.content !== 'string' || saved.content.length > 16_000)))) ||
+            (typeof saved.content !== 'string' || saved.content.length > 16_000))))) ||
       !Array.isArray(processedCommentIdsThisWake) || processedCommentIdsThisWake.length > 45 ||
       processedCommentIdsThisWake.some(id => typeof id !== 'string' ||
         !/^[A-Za-z0-9_-]{1,160}$/u.test(id))) {
