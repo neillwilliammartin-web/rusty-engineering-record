@@ -1,3 +1,20 @@
+## 2026-12-25T00:57:13Z — resume checkpoint after v397 release
+
+- Repository `neillwilliammartin-web/rusty-engineering-record`; documentation branch `main`; runtime branch `rusty-production-release-20261211`.
+- PR #1343 merged at 00:45:21Z; tested head `9b84c5b76978ff7de873b0e8024c30be13fcaf07`; release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`.
+- Controlled release #51696312009 SUCCESS at 00:47:35Z; 36/36 steps. Worker v397, version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`, deployment `d3f4302b-e445-47e3-903a-eb5655c76326`, 100% traffic; bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`; Cron unchanged.
+- No open runtime PR at 00:49:53Z. The merged feature branch was exact-SHA archived; source branch retained; `RECYCLE-BIN.md` records the exact archive ref.
+- 00:15 and 00:45 heartbeats are pre-v397. Next natural review: 01:15 Profile A / 01:30; then 01:45 Profile B / 02:00. Never trigger or replay.
+- 00:15: visible-unverified readback-only recovery of earlier reply; rendered green badge absent/unconfirmed; non-retryable. PR #1343 adds explicit readback-only count and excludes it from new per-wake attempts.
+- 00:45: Workflow success true, no error, logical completed-with-holds. Five replies persisted; one rejected reply held without regeneration; one comment processed; zero public writes. Seven Profile B discovery sources + finalisation and 3/3 protected thread reads completed. RSS feed cursor persisted active: last `bank-of-england-news`, next `federal-reserve-press`, budget exhausted; reselect on next Profile B. No lost cursor.
+- RST-HB-20261225-005 closed: `heartbeat_state.lastRun` is a lease-managed public-action projection, not global Workflow last-run. Active lease/alarm both null.
+- RST-CPU-20261225-001 open: prior 49-sample Workflow-era Cron baseline p95 10.622 ms / max 10.939 ms. These are pre-v397; collect exact post-v397 CPU at natural 01:15. Targets p95 <5 ms, max <10 ms.
+- Avoid repeating broad Observability query (8,604,202 rows / 124,281,265 bytes; only two scheduled-start records, no CPU). Do not use D1 for routine monitoring; the one exact feed-cursor lookup read 1 row / wrote 0.
+- Preserve £0 / Cloudflare Free, Gemma 4 26B, public-only, 55 shared / 15 notification caps, max 3 public actions/heartbeat, 21-second spacing, green Verified badge requirement, no secret values, no paid services, no synthetic activity, no manual heartbeat, no restart/pause, no lease mutation, no production D1 write/migration, no automatic rollback.
+- Full handover: [CURRENT-HANDOVER-2026-12-25-0057.md](CURRENT-HANDOVER-2026-12-25-0057.md).
+
+---
+
 ## 2026-12-24T23:50:27Z — consolidated heartbeat remediation released
 
 - Worker v382 is live at 100% traffic from `2026-12-24T23:49:01.466322Z`; deployment `30758cb6-db42-4ee5-9b40-5886ff0f7b25`; release SHA `0053de72e4d13eacec07b76e82058bc6181716a2`.
