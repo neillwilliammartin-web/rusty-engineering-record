@@ -1313,3 +1313,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Keep PR #1364 draft/open/unmerged. Patch only these precise issues, update its audit record, then rerun all five exact-head gates. v417 remains live; no post-release heartbeat has run yet, no AI/public action has been performed, and no rollback/restart/pause or production D1 operation is authorised.
 
 **event_at / recorded_at:** 2026-12-25T15:37:10Z.
+
+
+## 2026-12-25T15:37:49Z — PR #1364 deferred-job recovery failure corrected; exact-head validation restarted
+
+- PR #1364 head `7a764b506187e693449ff5b3de9aec1b460170e9` failed Source CI (2,415/2,416), fast feedback (2,285/2,286) and offline CPU profile (140/141) on the same regression: a notification already in `deferred` state with unknown repair progress did not receive its next-UTC-day `nextAttemptAt`.
+- Root cause: `pendingNotificationsNeedingRecovery` guarded the scheduling update with `linkedJob.state === 'held'`, even though the inner scheduling logic was already designed to preserve a deferred state. Candidate fix now allows the known-wait update for both held and deferred jobs; terminal editorial rejection remains restricted to held jobs. Durable update confirmation is still required.
+- A regression now asserts the item remains deferred and is scheduled at UTC reset; the candidate adds a repeat-sync assertion to prove the reset timestamp remains stable and no AI draft is attempted before reset.
+- Latest PR #1364 candidate head at decision time: `2c9b41cbd6c6310d693c9b9b50ae7ffbc46c85f3`; the full exact-head gate set must pass on the next resulting SHA. Earlier results do not transfer. PR remains draft/unmerged/undeployed; Worker v417 remains unchanged.
+- No production D1 write/migration, Worker deployment/restart/pause, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:37:49Z`.
