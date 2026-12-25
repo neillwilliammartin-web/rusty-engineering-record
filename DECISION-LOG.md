@@ -1302,3 +1302,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No source code, Worker, Workflow, D1 data, public Moltbook activity or production configuration was changed by this failed documentation batch.
 
 **event_at / recorded_at:** `2026-12-25T15:37:02Z`.
+
+
+## 2026-12-25T15:37:10Z — PR #1364 first exact-head gates fail on deferred retry scheduling
+
+- Exact head `7a764b506187e693449ff5b3de9aec1b460170e9`: first-pass writing #51807966290 PASS and offline verification #51807966236 PASS; fast feedback #51807966247 FAIL, Source CI #51807966308 FAIL, offline CPU profile #51807966365 FAIL. All three failures share one assertion in `tests/platform/moltbook-notification-sync.test.js:1983`: an interrupted notification draft with unknown repair progress must be scheduled for next UTC midnight, but `nextAttemptAt` remained null.
+- Root cause: `pendingNotificationsNeedingRecovery` only persists the next-attempt time for legacy `held` jobs. The current `deferred` job is correctly denied further AI inference while progress is unknown, but is left due on every heartbeat instead of being scheduled to UTC reset. This is safe against extra inference but causes needless repeated queue inspection and fails the intended durable deferral contract. Extend the same confirmed deferral to already-deferred jobs; avoid repeated D1 writes when the saved nextAttemptAt is already correct.
+- Additional writer-level edge case: if a repair inference is invoked but usage settlement throws, the repair pipeline catch currently reports `repairAttempts: 0`. Preserve zero for a pre-inference reservation failure, but count one for a provider-invoked repair or a `usage-settlement` stage failure. Add a regression proving the distinction and the durable per-notification total remains at three.
+- Correct the candidate's copied release record to the independently verified Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` (not the incorrect copied ID).
+- Keep PR #1364 draft/open/unmerged. Patch only these precise issues, update its audit record, then rerun all five exact-head gates. v417 remains live; no post-release heartbeat has run yet, no AI/public action has been performed, and no rollback/restart/pause or production D1 operation is authorised.
+
+**event_at / recorded_at:** 2026-12-25T15:37:10Z.
