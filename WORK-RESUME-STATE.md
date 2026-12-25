@@ -1,3 +1,14 @@
+## 2026-12-25T01:22:36Z — PR #1345 merged; controlled release in progress
+
+- Current handover: [CURRENT-HANDOVER-2026-12-25-0122.md](CURRENT-HANDOVER-2026-12-25-0122.md).
+- PR #1345 squash-merged at 01:22:04Z as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`. Exact-head gates passed: Source CI 2,375/2,375, fast feedback, first-pass writing and offline CPU profile. Merge-SHA CI and controlled release run #51701071536 are still in progress.
+- PR #1344 was closed as superseded, not merged; branch retained.
+- v397 remains live at 100% until controlled release confirms promotion. Do not claim deployment yet.
+- 01:15 Profile A on v397 completed successfully. Cron CPU 3.606ms, 1 request, 1 subrequest, 0 errors. Its one new public reply remains visible-unverified; no green rendered badge. Old 22:45 held action not yet recovered.
+- Next review: 01:30. Next natural Profile B: 01:45. After release, validate stale-action GET-only recovery on natural Profile A with no new POST/attempt and unrelated eligible work preserved.
+
+---
+
 ## 2026-12-25T01:10:36Z — resume after full heartbeat sweep and PR #1344 candidate
 
 - Current handover: [CURRENT-HANDOVER-2026-12-25-0110.md](CURRENT-HANDOVER-2026-12-25-0110.md).
