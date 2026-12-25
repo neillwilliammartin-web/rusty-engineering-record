@@ -183,6 +183,85 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
     failedStepName: 'rusty-online-20261224224500000:18:public-readback:public-readback:fd8d4615-1',
     resolution: 'Settled usage reservations are now terminal and idempotent; a later uncertain readback preserves the earlier measured charge instead of aborting recovery.'
+  }),
+  // Exact 25 December pre-release Profile A continuation failures; unknown or additional failures still fail closed.
+  Object.freeze({
+    id: 'rusty-online-20261225021500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T02:15:00.000Z',
+    startedAt: '2026-12-25T02:15:48.967Z',
+    endedAt: '2026-12-25T02:17:17.019Z',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 31,
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225031500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T03:15:00.000Z',
+    startedAt: '2026-12-25T03:15:49.073Z',
+    endedAt: '2026-12-25T03:17:05.997Z',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 31,
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225041500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T04:15:00.000Z',
+    startedAt: '2026-12-25T04:15:48.511Z',
+    endedAt: '2026-12-25T04:17:15.686Z',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 30,
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225051500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T05:15:00.000Z',
+    startedAt: '2026-12-25T05:15:49.226Z',
+    endedAt: '2026-12-25T05:16:21.160Z',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 22,
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225061500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T06:15:00.000Z',
+    startedAt: '2026-12-25T06:15:48.431Z',
+    endedAt: '2026-12-25T06:17:22.043Z',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 30,
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225071500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T07:15:00.000Z',
+    startedAt: '2026-12-25T07:15:48.497Z',
+    endedAt: '2026-12-25T07:16:38.751Z',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 30,
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
   })
 ]);
 
