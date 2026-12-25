@@ -1055,6 +1055,7 @@ test('commits the inbox cursor when remaining post work has its own durable chec
                 isPrioritizedRetry: false
               }],
               hasMore: true,
+              cursorCheckpointed: true,
               remainingCount: 1,
               nextScanCursor: 'post-queue-1'
             };
