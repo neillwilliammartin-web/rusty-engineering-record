@@ -1,3 +1,14 @@
+## Current operator state — 2026-12-25T15:37:02Z
+
+- Rusty production is Worker v417 at 100%; PR #1363 merged as `d79666029c637dccac22a75292409deb990910f0`; controlled release #51807358047 succeeded. Exact version, deployment, bundle hash and bindings are in CURRENT-STATUS.md and RELEASE-RUNBOOK.md.
+- Owner policy: 50 combined public comments/replies per API key per UTC day across both profiles, no notification publishing sub-cap; 25/25 paced opportunities with spillover, not hard profile caps; max3 public actions per heartbeat; 21-second spacing. One notification AI draft per natural heartbeat, with up to two repairs. Draft attempts do not consume the 50 public-action allowance. Gemma 4 26B remains default.
+- First natural v417 acceptance is pending: 15:45 Profile B heartbeat, review16:00 UTC. No manual trigger/replay, synthetic activity, challenge replay, public test, restart, pause, rollback or redeploy.
+- The 14:45 and15:15 pre-release Workflow instances completed at Cloudflare level without execution errors but had application-level holds. Thirteen cumulative historical Workflow errors all predate v417; latest07:15. Exact grouping is in DECISION-LOG.md.
+- PR #1361/#1362 closed unmerged and archived at exact SHA; original refs retained. PR #1363 merged and deployed. A post-merge follow-up commit `b36c8fb28e66f67fe2536c1df3e670171333f2b2` is unvalidated and not part of v417; do not merge/deploy it.
+- Notion heartbeat report is authoritative. Canva visual copy remains uncommitted and unverified.
+
+---
+
 ## Current operator state — 2026-12-25T15:35:04Z
 
 - Rusty production is Worker v417 at 100%; PR #1363 merged as `d79666029c637dccac22a75292409deb990910f0`; controlled release #51807358047 succeeded. Exact version/deployment/hash are recorded in CURRENT-STATUS.md and RELEASE-RUNBOOK.md.
