@@ -1,6 +1,6 @@
-## 2026-12-24 23:59:51 UTC — final exact-head marker after lease-expiry hardening merge
+## 2026-12-25 00:01:00 UTC — final notification-reply continuation release
 
-Authorize a fresh guarded release of the complete consolidated heartbeat remediation at exact source commit `b9834037b46d3009fe9a756f68e1dc89cdf8ed24`.
+Authorize a fresh guarded release from exact current production base `b9834037b46d3009fe9a756f68e1dc89cdf8ed24`, adding the bounded notification-reply readback continuation carried by this PR. The exact owner-merged PR commit must receive fresh exact-SHA evidence before promotion.
 
 ### Exact merged fixes on this release head
 - PR #1313 — `cd7871e9044451b248b0ddd16303c099409e60db`: settled usage reservations remain terminal/idempotent when readback recovery revisits them; Workflow activity and durable work feed heartbeat reporting.
@@ -8,6 +8,15 @@ Authorize a fresh guarded release of the complete consolidated heartbeat remedia
 - PR #1324 — `2cab6a26c28b06d9656bb730f6d75fbf209478b0`: safely isolate three accepted legacy comment readback shapes (two visible-unverified, one unavailable) only with exact durable action/job/intent/idempotency/remote-ID evidence. Held jobs remain non-retryable; independent eligible comments/replies may proceed; six-hour readback cooldown and rendered green Verified requirement are unchanged.
 - PR #1327 — `b459d36fff09ece0d1b6bdc99673ca8852fcf51b`: complete measured Workflow/report aggregation, notification page/category/cursor outcomes and explicit NOT AVAILABLE semantics; best-effort redacted failure reports preserve the lease and recovery alarm.
 - PR #1329 — `1b021247d2a2f183e2e532e6e618c37b9a0976ec`, and equivalent PR #1330 — `b9834037b46d3009fe9a756f68e1dc89cdf8ed24`: failure reports require both the exact heartbeat ID and a valid future lease expiry at report time. Expired/unknown leases receive no report; original Workflow errors are rethrown. PR #1330 is the final merged exact-head hardening commit.
+### Final code change carried by this PR
+- Profile A now receives the same bounded research continuation after safe notification-reply readback recovery as it already receives after thread-participation recovery.
+- Continuation is allowed only when the action is readback-only, publicWrites is zero, the durable receipt says accepted, a matching remote ID exists, the resolution is explicitly non-retryable, and the exact heartbeat still owns its active lease.
+- The already-live D1-shaped safe isolation remains unchanged. No public action is retried, no challenge is replayed, and no verification requirement is weakened.
+- The already-merged failure-report guard requires leaseExpiresAt to be strictly later than reportAt; expired/mismatched leases are not written and their recovery alarms remain untouched.
+
+### Updated validation requirement
+The lease-expiry code and its tests already passed exact-SHA Source CI and first-pass writing regression on their merged candidate. The notification-reply continuation is new in this PR; its final exact head must pass Source CI, first-pass writing regression, fast PR feedback and offline CPU profile before merge and final controlled promotion.
+
 
 ### Previous guarded attempts
 - Run [#51690046379](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51690046379) stopped at step 4, exact owner-merged release-marker authorisation, because the PR #1329 code commit had no matching marker PR on that exact head. It stopped before candidate upload or production changes.
