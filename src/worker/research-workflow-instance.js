@@ -607,15 +607,17 @@ async function runResearchWorkflowWork({
   const initialPublicActionOutcome = publicActionOutcome;
   const initialPublicReadbackOutcome = publicReadbackOutcome;
   const readbackRecoveryReceipt = initialPublicActionOutcome?.receipt?.submissionResult;
-  const canContinueAfterReadbackRecovery = payload.workProfile === 'a' &&
-    publicActionWorkflowAvailable &&
-    ['thread-participation', 'notification-reply'].includes(initialPublicActionOutcome?.job?.kind) &&
-    initialPublicActionOutcome.readbackOnlyRecovery === true &&
-    Number(initialPublicActionOutcome.publicWrites ?? 0) === 0 &&
+  const recoveredActionKind = initialPublicActionOutcome?.job?.kind;
+  const safeNotificationReplyRecovery = recoveredActionKind === 'notification-reply' &&
     initialPublicActionOutcome.transportOutcome === 'accepted' &&
     initialPublicActionOutcome.resolution?.retryable === false &&
     readbackRecoveryReceipt?.accepted === true &&
-    typeof readbackRecoveryReceipt.remoteId === 'string' &&
+    typeof readbackRecoveryReceipt.remoteId === 'string';
+  const canContinueAfterReadbackRecovery = payload.workProfile === 'a' &&
+    publicActionWorkflowAvailable &&
+    (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
+    initialPublicActionOutcome.readbackOnlyRecovery === true &&
+    Number(initialPublicActionOutcome.publicWrites ?? 0) === 0 &&
     initialPublicActionOutcome.pendingHeartbeatCompletion !== null &&
     initialPublicActionOutcome.pendingHeartbeatCompletion !== undefined &&
     initialPublicActionOutcome.heartbeatState?.activeRun?.runId === payload.heartbeatId &&
