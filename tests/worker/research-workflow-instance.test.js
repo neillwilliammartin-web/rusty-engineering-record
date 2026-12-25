@@ -854,7 +854,6 @@ test('acknowledges only selected rendered-verified replies before selecting new 
 test('selects protected research before processing public notification posts', async () => {
   const step = durableStepStore();
   const events = [];
-  let replySelectionCalls = 0;
   const researchRepository = {
     async getNextJoinedConversationWorkUnit() { events.push('research-selection'); return null; },
     async getNextDiscussionCandidateWorkUnit() { return null; },
@@ -949,7 +948,6 @@ test('selects protected research before processing public notification posts', a
           async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
           async selectReplyWorkUnit() {
             events.push('reply-selection');
-            if (replySelectionCalls++ > 0) return { status: 'empty', selectedCount: 0 };
             return {
               status: 'available',
               notificationId: 'moltbook-notification:comment-work-unit',
@@ -1001,7 +999,6 @@ test('selects protected research before processing public notification posts', a
 test('continues protected research while the post queue has more work without advancing the inbox cursor', async () => {
   const step = durableStepStore();
   const events = [];
-  let replySelectionCalls = 0;
   const researchRepository = {
     async getNextJoinedConversationWorkUnit() { events.push('research-selection'); return null; },
     async getNextDiscussionCandidateWorkUnit() { return null; },
@@ -1097,7 +1094,6 @@ test('continues protected research while the post queue has more work without ad
           async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
           async selectReplyWorkUnit() {
             events.push('reply-selection');
-            if (replySelectionCalls++ > 0) return { status: 'empty', selectedCount: 0 };
             return {
               status: 'available',
               notificationId: 'moltbook-notification:comment-work-unit',
@@ -1155,7 +1151,6 @@ test('continues protected research while the post queue has more work without ad
 test('Profile B can draft saved notification replies while comment-page work remains deferred', async () => {
   const step = durableStepStore();
   const events = [];
-  let replySelectionCalls = 0;
   const researchRepository = {
     async getNextJoinedConversationWorkUnit() { events.push('research-selection'); return null; },
     async getNextDiscussionCandidateWorkUnit() { return null; },
@@ -1236,7 +1231,6 @@ test('Profile B can draft saved notification replies while comment-page work rem
           async acknowledgeReplyWorkUnit() { throw new Error('no verified reply is ready to acknowledge'); },
           async selectReplyWorkUnit() {
             events.push('reply-selection');
-            if (replySelectionCalls++ > 0) return { status: 'empty', selectedCount: 0 };
             return {
               status: 'available',
               notificationId: 'notification-reply-queued',
@@ -1299,30 +1293,27 @@ test('Profile B can draft saved notification replies while comment-page work rem
 });
 
 
-test('drains multiple saved replies in one heartbeat before committing the inbox cursor', async () => {
+test('multiple saved replies do not hold the inbox cursor after one durable reply draft', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   let pageCursorCommits = 0;
-  let selectionIndex = 0;
   const events = [];
-  const selectedReplies = [
-    { id: 'moltbook-notification:oldest-pending', selectedCount: 2 },
-    { id: 'moltbook-notification:next-pending', selectedCount: 1 }
-  ];
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.ports.notifications.selectReplyWorkUnit = async () => {
       events.push('reply-selection');
-      const selected = selectedReplies[selectionIndex++];
-      return selected
-        ? { status: 'available', notificationId: selected.id, selectedCount: selected.selectedCount }
-        : { status: 'empty', selectedCount: 0 };
+      return {
+        status: 'available',
+        notificationId: 'moltbook-notification:oldest-pending',
+        selectedCount: 2
+      };
     };
     instance.ports.notifications.draftReplyWorkUnit = async ({ notificationId }) => {
       events.push('reply-draft');
+      assert.equal(notificationId, 'moltbook-notification:oldest-pending');
       return {
         status: 'queued',
-        jobId: 'notification-reply:' + notificationId.split(':').at(-1),
+        jobId: 'notification-reply:oldest-pending',
         draftAttempts: 1,
         draftAccepted: 1
       };
@@ -1344,57 +1335,43 @@ test('drains multiple saved replies in one heartbeat before committing the inbox
 
   assert.equal(outcome.status, 'complete');
   assert.equal(outcome.notificationReplyStatus, 'queued');
+  assert.equal(outcome.notificationReplyJobsPersisted, 1);
   assert.equal(outcome.notificationPageCursorStatus, 'committed');
-  assert.equal(outcome.notificationReplyJobsPersisted, 2);
-  assert.deepEqual(outcome.notificationReplyJobIds, [
-    'notification-reply:oldest-pending',
-    'notification-reply:next-pending'
-  ]);
   assert.equal(pageCursorCommits, 1);
-  assert.deepEqual(events, [
-    'reply-selection', 'reply-draft',
-    'reply-selection', 'reply-draft',
-    'reply-selection', 'inbox-page-cursor-commit'
-  ]);
+  assert.deepEqual(events, ['reply-selection', 'reply-draft', 'inbox-page-cursor-commit']);
+  assert.equal(outcome.notificationLaneDeferredReason, null);
+  assert.equal(outcome.envelope.workUnit, null);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('a retryable held draft does not block later replies and drafting stops at three per heartbeat', async () => {
+test('a terminal held notification draft does not pin the inbox cursor or starve unrelated work', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls();
   let pageCursorCommits = 0;
-  let selectionIndex = 0;
   const events = [];
-  const selectedReplies = [
-    { id: 'moltbook-notification:first', selectedCount: 4 },
-    { id: 'moltbook-notification:first', selectedCount: 3 },
-    { id: 'moltbook-notification:second', selectedCount: 2 },
-    { id: 'moltbook-notification:third', selectedCount: 1 }
-  ];
   const factory = (env, options) => {
     const instance = runtime.factory(env, options);
     instance.ports.notifications.selectReplyWorkUnit = async () => {
       events.push('reply-selection');
-      const selected = selectedReplies[selectionIndex++];
-      return selected
-        ? { status: 'available', notificationId: selected.id, selectedCount: selected.selectedCount }
-        : { status: 'empty', selectedCount: 0 };
-    };
-    instance.ports.notifications.draftReplyWorkUnit = async ({ notificationId }) => {
-      events.push('reply-draft:' + notificationId);
-      if (notificationId.endsWith(':first') && events.filter(item => item.startsWith('reply-draft:')).length === 1) {
-        return { status: 'held', reason: 'notification-draft-rejected-retryable',
-          jobId: null, draftAttempts: 1, draftAccepted: 0 };
-      }
       return {
-        status: 'queued',
-        jobId: 'notification-reply:' + notificationId.split(':').at(-1),
+        status: 'available',
+        notificationId: 'moltbook-notification:rejected',
+        selectedCount: 3
+      };
+    };
+    instance.ports.notifications.draftReplyWorkUnit = async () => {
+      events.push('reply-draft');
+      return {
+        status: 'held',
+        reason: 'notification-draft-content-rejected',
+        jobId: null,
         draftAttempts: 1,
-        draftAccepted: 1
+        draftAccepted: 0
       };
     };
     instance.ports.notifications.commitInboxPageWorkUnit = async () => {
       pageCursorCommits += 1;
+      events.push('inbox-page-cursor-commit');
       return { status: 'committed', pageCursorHasMore: false };
     };
     return instance;
@@ -1408,16 +1385,13 @@ test('a retryable held draft does not block later replies and drafting stops at 
   });
 
   assert.equal(outcome.status, 'complete');
-  assert.equal(outcome.notificationReplyDraftAttempts, 3);
-  assert.equal(outcome.notificationReplyDraftAccepted, 2);
-  assert.equal(outcome.notificationReplyJobsPersisted, 2);
-  assert.equal(outcome.notificationPageCursorStatus, 'held');
-  assert.equal(pageCursorCommits, 0);
-  assert.deepEqual(events.filter(item => item.startsWith('reply-draft:')), [
-    'reply-draft:moltbook-notification:first',
-    'reply-draft:moltbook-notification:first',
-    'reply-draft:moltbook-notification:second'
-  ]);
+  assert.equal(outcome.notificationReplyStatus, 'held');
+  assert.equal(outcome.notificationReplyJobsPersisted, 0);
+  assert.equal(outcome.notificationPageCursorStatus, 'committed');
+  assert.equal(pageCursorCommits, 1);
+  assert.deepEqual(events, ['reply-selection', 'reply-draft', 'inbox-page-cursor-commit']);
+  assert.equal(outcome.notificationLaneDeferredReason, null);
+  assert.equal(outcome.envelope.workUnit, null);
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
