@@ -8,7 +8,7 @@ const RETRYABLE_COMMENT_DRAFT_REASONS = new Set([
 ]);
 
 /**
- * One bounded repair for transient or editorial comment-draft failures.
+ * Up to two bounded repairs for transient or editorial comment-draft failures.
  * Each call goes through the supplied accounted writer, so both attempts
  * reserve and settle usage independently. Skips, refusals, budget denials and
  * uncertain provider errors are never blindly repeated.

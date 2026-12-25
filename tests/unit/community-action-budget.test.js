@@ -37,7 +37,7 @@ test('follow reservations are atomic, idempotent and capped at three per UTC day
   assert.equal(snapshot.buckets.follow.remaining, 0);
 });
 
-test('joined discussion reservations can use the full shared 55-action ceiling', async () => {
+test('joined discussion reservations can use the full shared 50-action ceiling', async () => {
   const { repository } = fixture();
   for (let i = 0; i < 50; i++) {
     const result = await repository.reserveCommunityAction({ idempotencyKey: `comment-${i}`, actionType: 'thread-participation', now: '2026-12-07T12:00:00Z' });

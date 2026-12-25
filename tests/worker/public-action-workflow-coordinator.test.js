@@ -1208,8 +1208,13 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
   const step = durableStep();
   const calls = [];
   const leaseCalls = [];
+  const preparedJob = { ...job, id: 'scheduled-post:profile-b-prepared', kind: 'post', idempotencyKey: 'post-slot:profile-b-prepared', sourceId: 'slot-profile-b-prepared' };
+  const preparedIntent = { ...intent, id: preparedJob.id, kind: 'post', idempotencyKey: preparedJob.idempotencyKey, sourceId: preparedJob.sourceId };
   const preparedMarker = {
     ...marker,
+    actionId: preparedJob.id,
+    jobId: preparedJob.id,
+    idempotencyKey: preparedIntent.idempotencyKey,
     state: 'prepared',
     preparedAt: now,
     startedAt: null,
@@ -1220,7 +1225,7 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
       async getHeartbeatState() { return { ...heartbeatState(), activeRun: null }; },
       async listPendingPublicActionSubmissions(limit) {
         calls.push(['pending', limit]);
-        return [{ submission: preparedMarker, job, intent, outcome: null }];
+        return [{ submission: preparedMarker, job: preparedJob, intent: preparedIntent, outcome: null }];
       },
       async listDueJobs() { throw new Error('Profile B must not reselect or submit prepared work'); }
     },
