@@ -954,8 +954,10 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
 export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOutcome, statuses = {}) {
   const job = readbackOutcome?.job ?? submissionOutcome?.job ?? null;
   const actionId = readbackOutcome?.actionId ?? submissionOutcome?.actionId ?? job?.id ?? null;
-  const attempted = Number(submissionOutcome?.publicWrites ?? 0) > 0 ||
-    ['submitted', 'sent'].includes(submissionOutcome?.status);
+  const hasPublicWriteCount = Number.isFinite(submissionOutcome?.publicWrites);
+  const attempted = hasPublicWriteCount
+    ? submissionOutcome.publicWrites > 0
+    : ['submitted', 'sent'].includes(submissionOutcome?.status);
   const hasReadbackState = Boolean(readbackOutcome) ||
     submissionOutcome?.readbackOnlyRecovery === true ||
     ['readback-recovery-pending', 'readback-pending', 'readback-unresolved'].includes(submissionOutcome?.status);
@@ -991,8 +993,12 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     actionKind: job.kind,
     jobState: typeof job.state === 'string' ? job.state : 'unknown',
     attempted,
-    readbackOnlyRecovery: readbackOutcome?.readbackOnlyRecovery === true ||
-      submissionOutcome?.readbackOnlyRecovery === true,
+    // A GET-only readback after a POST in this same wake is not a recovery-only
+    // action. The submission marker's publicWrites count is authoritative here.
+    readbackOnlyRecovery: !attempted && (
+      readbackOutcome?.readbackOnlyRecovery === true ||
+      submissionOutcome?.readbackOnlyRecovery === true
+    ),
     publicWrites: Number.isFinite(Number(submissionOutcome?.publicWrites))
       ? Math.max(0, Number(submissionOutcome.publicWrites)) : 0,
     publicActionStatus: statuses.publicActionStatus ?? submissionOutcome?.status ?? 'unknown',
