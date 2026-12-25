@@ -1,3 +1,11 @@
+## 2026-12-25T22:19:00Z — scheduled CPU tail comparison across three natural slots
+
+- Read-only Workers Observability confirms three natural `rusty-moltbook-live` scheduled invocations, all entrypoint `default`, outcome `ok`: 16:45 Profile B = 9.281 ms exact / 9 ms rounded / 1,402 ms wall; 21:15 Profile A = 7.036 ms exact / 7 ms rounded / 1,340 ms wall; 22:15 Profile A = 4.161 ms exact / 4 ms rounded / 959 ms wall.
+- These are intermittent successful invocations, not a persistent profile-specific or failing scheduled path. Wall time is asynchronous elapsed time, not CPU time. Current trace data does not provide actionable per-span names/durations.
+- Do not remove D1 operation-mode preflight or bypass Workflow creation. No production code defect is established.
+- The 13-point post-v419 sample has median 4.161 ms, nearest-rank p95 9.281 ms, Type-7 p95 7.934 ms and max 9.281 ms. Both p95 estimators remain above the <5 ms target; max <10 ms passes. Continue natural samples; do not treat 13 observations as a robust long-run tail estimate.
+- PR #1366 remains OPEN / DRAFT at exact head `3a2f523ad4ecc2f0367a88eb54cbcbf0d56522b8`; all four exact-head checks pass. No merge/deploy.
+
 ## 2026-12-25T22:18:30Z — exact 22:15 Cron CPU value and 13-sample statistics
 
 - The dedicated Cloudflare `workersInvocationsScheduled` dataset now returns the 22:15 scheduled invocation at **4,161 µs (4.161 ms)**, 22:15:46Z, status success. Workers Observability's 4 ms / 959 ms log was rounded.
