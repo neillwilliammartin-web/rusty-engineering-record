@@ -1016,6 +1016,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
     } });
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsQueued, 1, JSON.stringify({ result, candidate: (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0] }));
+  assert.deepEqual(result.jobIds, [queued[0].id]);
   assert.equal(writerCalls, 1);
   assert.equal(writerInput.purpose, 'initial-discussion-comment');
   assert.equal(writerInput.maxInputChars, 2_500);
