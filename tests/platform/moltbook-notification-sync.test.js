@@ -1980,6 +1980,8 @@ test('an interrupted notification draft with unknown repair progress waits until
   });
   await sync.sync({ now });
   assert.equal(draftCalls, 0);
+  assert.equal(repository.jobs.get(jobId).state, 'deferred',
+    'unknown repair progress remains safely deferred rather than being retried or terminally closed');
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-08T00:00:00.000Z');
 
   const nextDay = '2026-12-08T00:05:00.000Z';
