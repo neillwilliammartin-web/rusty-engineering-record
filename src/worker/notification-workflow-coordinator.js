@@ -48,7 +48,7 @@ function safeDraftFailureReasons(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value)
     .filter(([key, count]) =>
-      /^[a-z0-9][a-z0-9-]{0,79}$/iu.test(key) &&
+      /^[a-z0-9][a-z0-9_-]{0,79}$/iu.test(key) &&
       Number.isSafeInteger(count) && count > 0)
     .slice(0, 8));
 }
