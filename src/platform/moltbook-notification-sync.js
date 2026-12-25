@@ -369,6 +369,7 @@ export function selectNotificationPostCommentWorkUnit({
   comments,
   postNotifiedCommentIds = [],
   processedCommentIds = [],
+  processedCommentIdsThisWake = [],
   homeReportedCount = 0,
   pendingNotifications = [],
   agentName,
@@ -389,6 +390,7 @@ export function selectNotificationPostCommentWorkUnit({
   if (homeLatestAt !== null && !iso(homeLatestAt)) throw new TypeError('home activity timestamp is invalid');
   const notifiedIds = asSet(postNotifiedCommentIds, 'notified comment IDs');
   const processedIds = asSet(processedCommentIds, 'processed comment IDs');
+  const processedThisWakeIds = asSet(processedCommentIdsThisWake, 'same-wake processed comment IDs');
   const flattenedComments = [...flattenComments(comments)];
   const deletedCommentIds = new Set(flattenedComments
     .filter(isDeletedComment)
@@ -433,19 +435,19 @@ export function selectNotificationPostCommentWorkUnit({
   const allEligibleComments = [...eligibleById.values()];
   const selectedComments = new Map();
   for (const item of allEligibleComments) {
-    if (notifiedIds.has(item.id) && !processedIds.has(item.id)) {
+    if (notifiedIds.has(item.id) && !processedIds.has(item.id) && !processedThisWakeIds.has(item.id)) {
       selectedComments.set(item.id, item);
     }
   }
   for (const item of allEligibleComments) {
-    if (pendingNotifications.some(saved => saved?.commentId === item.id)) {
+    if (!processedThisWakeIds.has(item.id) && pendingNotifications.some(saved => saved?.commentId === item.id)) {
       selectedComments.set(item.id, { ...item, resumePending: true });
     }
   }
   if (homeReportedCount > processedIds.size + selectedComments.size) {
     for (const item of allEligibleComments) {
       if (processedIds.size + selectedComments.size >= homeReportedCount) break;
-      if (!processedIds.has(item.id) && !selectedComments.has(item.id)) {
+      if (!processedIds.has(item.id) && !processedThisWakeIds.has(item.id) && !selectedComments.has(item.id)) {
         selectedComments.set(item.id, item);
       }
     }
@@ -1015,6 +1017,8 @@ export async function processNotificationCommentWorkUnit({
   cursor = null,
   limit = null,
   processedCommentIds = null,
+  processedCommentIdsThisWake = [],
+  readFailedPrevious = false,
   postNotifiedCommentIds = [],
   homeReportedCount = 0,
   pendingNotifications = null,
@@ -1052,6 +1056,12 @@ export async function processNotificationCommentWorkUnit({
       !(processedCommentIds instanceof Set)) {
     throw new TypeError('processed comment IDs must be an array, Set or null');
   }
+  if (!Array.isArray(processedCommentIdsThisWake) && !(processedCommentIdsThisWake instanceof Set)) {
+    throw new TypeError('same-wake processed comment IDs must be an array or Set');
+  }
+  if (typeof readFailedPrevious !== 'boolean') {
+    throw new TypeError('previous comment read failure marker must be boolean');
+  }
   const alreadyProcessed = new Set([
     ...savedProcessed,
     ...(processedCommentIds instanceof Set ? [...processedCommentIds] : processedCommentIds ?? [])
@@ -1059,9 +1069,11 @@ export async function processNotificationCommentWorkUnit({
   const effectiveCursor = savedState && Object.hasOwn(savedState, 'cursor')
     ? savedState.cursor : cursor;
   const effectiveLimit = limit ?? savedState?.limit ?? 100;
-  const read = await readNotificationPostWorkUnit({
-    readClient, postId, cursor: effectiveCursor, limit: effectiveLimit
-  });
+  const read = readFailedPrevious
+    ? Object.freeze({ status: 'skipped', reason: 'prior-comment-page-read-failed' })
+    : await readNotificationPostWorkUnit({
+        readClient, postId, cursor: effectiveCursor, limit: effectiveLimit
+      });
   if (read.status === 'deferred') return Object.freeze({
     status: read.status,
     reason: read.reason,
@@ -1069,8 +1081,8 @@ export async function processNotificationCommentWorkUnit({
     processed: null,
     checkpoint: savedState ?? null
   });
-  let readFailed = read.status === 'failed';
-  let page = read.page;
+  let readFailed = readFailedPrevious || read.status === 'failed';
+  let page = read.page ?? null;
   let savedNotificationContext = Array.isArray(pendingNotifications)
     ? pendingNotifications : [];
   if (readFailed && pendingNotifications === null &&
@@ -1178,6 +1190,7 @@ export async function processNotificationCommentWorkUnit({
     comments: page.items,
     postNotifiedCommentIds,
     processedCommentIds: alreadyProcessed,
+    processedCommentIdsThisWake,
     homeReportedCount,
     pendingNotifications: savedNotificationContext,
     agentName,

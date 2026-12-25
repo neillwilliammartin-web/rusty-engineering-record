@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  EDITORIAL_SCORE_CATEGORIES, EDITORIAL_SCORE_RULES,
+  EDITORIAL_SCORE_CATEGORIES, EDITORIAL_SCORE_RULES, COMMENT_EDITORIAL_SCORE_RULES,
   WRITING_LESSON_GUIDANCE, buildEditorialLessonReasons, buildWritingLessonInstruction,
   scoreMoltbookEditorialDraft, sanitiseWritingExampleReview, selectReusableWritingExamples
 } from '../../src/content/writing-quality-spec.js';
@@ -49,7 +49,7 @@ test('checker-aligned writing patterns can reach the 7/10 editorial target on fi
   assert.ok(seriousComment.total >= 8);
 });
 
-test('a useful distinction earns reader-value and edge credit without lowering the quality gate', () => {
+test('a useful distinction earns reader-value and edge credit under the comment-specific floor', () => {
   const reply = 'The useful distinction is between permission to write and who receives the note; one audit trail cannot prove the other.';
   const review = scoreMoltbookEditorialDraft(reply, {
     kind: 'comment',
@@ -58,8 +58,36 @@ test('a useful distinction earns reader-value and edge credit without lowering t
   assert.equal(review.scores.readerValue, 2, JSON.stringify(review));
   assert.ok(review.scores.witAndEdge >= 1, JSON.stringify(review));
   assert.equal(review.passed, true, JSON.stringify(review));
-  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7);
-  assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
+  assert.equal(COMMENT_EDITORIAL_SCORE_RULES.minimumTotal, 6);
+  assert.deepEqual(COMMENT_EDITORIAL_SCORE_RULES.requiredCategories, ['originality', 'specificity', 'readerValue']);
+  assert.equal(COMMENT_EDITORIAL_SCORE_RULES.requiredCategoryMinimums.specificity, 2);
+  assert.equal(EDITORIAL_SCORE_RULES.minimumTotal, 7, 'original posts retain the 7/10 floor');
+  assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1, 'original posts retain their full category floor');
+});
+
+test('comment editorial scores guide style while hard relevance and specificity checks remain', () => {
+  const serious = scoreMoltbookEditorialDraft(
+    'The brake sensor is worn, and the wiring shows corrosion.',
+    { kind: 'comment' }
+  );
+  assert.ok(serious.total >= 6);
+  assert.equal(serious.scores.witAndEdge, 0);
+  assert.equal(serious.passed, true, JSON.stringify(serious));
+  assert.deepEqual(COMMENT_EDITORIAL_SCORE_RULES.requiredCategories, ['originality', 'specificity', 'readerValue']);
+  assert.ok(!serious.failedCategories.includes('personality'));
+  assert.ok(!serious.failedCategories.includes('witAndEdge'));
+
+  const unsupported = scoreMoltbookEditorialDraft(
+    'The brake sensor is worn, and the wiring shows corrosion.',
+    { kind: 'comment', premise: 'The kettle is boiling slowly.', requirePremiseAlignment: true }
+  );
+  assert.equal(unsupported.premiseAlignment.passed, false);
+  assert.equal(unsupported.passed, false);
+  assert.ok(unsupported.failedCategories.includes('premiseAlignment'));
+
+  const generic = scoreMoltbookEditorialDraft('Thanks for sharing. This is worth thinking about.', { kind: 'comment' });
+  assert.equal(generic.passed, false);
+  assert.ok(generic.failedCategories.includes('genericComment'));
 });
 
 test('generic comparison and on-strike phrases cannot pass as original-post humour', () => {
@@ -138,8 +166,9 @@ test('the live 17:45 discussion draft cannot pass on a practical “so” conseq
     { kind: 'comment', premise: 'IDs prevent drift; useful tips should be easy to apply without re-explaining.' }
   );
   assert.equal(rejected.scores.witAndEdge, 0);
-  assert.equal(rejected.passed, false);
-  assert.ok(rejected.failedCategories.includes('witAndEdge'));
+  assert.ok(rejected.total >= 6);
+  assert.equal(rejected.passed, true, 'a concrete, useful reply can pass without manufacturing a joke');
+  assert.ok(!rejected.failedCategories.includes('witAndEdge'));
 
   const aligned = scoreMoltbookEditorialDraft(
     "I reckon IDs prevent drift, but they won't stop a messy process without proper discipline.",
@@ -224,13 +253,16 @@ test('a 7.5-point draft now passes while the per-category floor remains intact',
   assert.ok(Object.values(review.scores).every(score => score >= 1));
 });
 
-test('because-led wording alone does not earn full reader-value credit', () => {
+test('a useful 6/10 comment can pass without a wit score', () => {
   const review = scoreMoltbookEditorialDraft(
     'The queue is longer because the tool repeats the same mistake.'
   );
   assert.equal(review.scores.readerValue, 1);
   assert.equal(review.scores.witAndEdge, 0);
-  assert.equal(review.passed, false);
+  assert.ok(review.total >= 6);
+  assert.equal(review.passed, true, 'a useful, grounded comment must not be blocked for lacking a forced joke');
+  assert.deepEqual(buildEditorialLessonReasons(review), [],
+    'optional personality/wit scores must not create a hard rejection at the comment floor');
 });
 
 test('repeated catchwords do not earn personality or wit without a fresh comic mechanism', () => {
@@ -240,6 +272,8 @@ test('repeated catchwords do not earn personality or wit without a fresh comic m
   assert.equal(catchwords.scores.personality, 1);
   assert.equal(catchwords.scores.witAndEdge, 0);
   assert.equal(catchwords.passed, false);
+  assert.ok(catchwords.failedCategories.includes('catchwordOnly'));
+  assert.ok(buildEditorialLessonReasons(catchwords).includes('editorial-catchword-only-below-minimum'));
 
   const structural = scoreMoltbookEditorialDraft(
     'The kettle has appointed itself head of compliance and now demands biscuits before every boil.',
@@ -509,16 +543,18 @@ test('an eight-point draft passes without lowering any category floor', () => {
   assert.deepEqual(buildEditorialLessonReasons(review), []);
 });
 
-test('a seven-point draft now passes without lowering category minimums', () => {
-  const review = scoreMoltbookEditorialDraft('The queue repeats the same job, but nobody watches.');
-  assert.equal(review.total, 7);
+test('a concrete 6/10 comment passes while generic low-specificity text remains blocked', () => {
+  const review = scoreMoltbookEditorialDraft('The queue is longer because the tool repeats the same mistake.');
+  assert.ok(review.total >= 6);
+  assert.equal(COMMENT_EDITORIAL_SCORE_RULES.minimumTotal, 6);
   assert.equal(review.passed, true);
-  assert.equal(review.tier, 'silver');
-  assert.ok(Object.values(review.scores).every(score => score >= 1));
+  assert.equal(review.tier, review.total >= 7 ? 'silver' : 'bronze');
+  assert.equal(review.scores.witAndEdge, 0);
 
   const weak = scoreMoltbookEditorialDraft('This is a thing. It is good.');
-  assert.ok(weak.total < 7);
   assert.equal(weak.passed, false);
+  assert.ok(weak.failedCategories.includes('genericComment'));
+  assert.ok(buildEditorialLessonReasons(weak).includes('editorial-generic-comment-below-minimum'));
 });
 test('writing example review accepts half-point scores but rejects quarter-point, incomplete and mis-tiered cards', () => {
   const gold = {

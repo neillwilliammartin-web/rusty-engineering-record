@@ -60,7 +60,13 @@ function snapshot({ scopeId = 'heartbeat-scope', workProfile = 'a', used = {} } 
   return { version: 1, scopeId, workProfile, lanes };
 }
 
-function envelope({ phase = 'notification-page', workUnit = null, stepCount = 0, workProfile = 'a' } = {}) {
+function envelope({
+  phase = 'notification-page',
+  workUnit = null,
+  stepCount = 0,
+  workProfile = 'a',
+  completedWorkUnitKeys = []
+} = {}) {
   return createHeartbeatWorkflowEnvelope({
     heartbeatId,
     scopeId: 'heartbeat-scope',
@@ -69,6 +75,7 @@ function envelope({ phase = 'notification-page', workUnit = null, stepCount = 0,
     phase,
     workUnit,
     stepCount,
+    completedWorkUnitKeys,
     subrequestBudgetSnapshot: snapshot({ workProfile })
   });
 }
@@ -860,7 +867,7 @@ test('public-action continuation reuses only the exact active heartbeat lease an
   };
   const result = await runPublicActionPreparationStep({
     step,
-    envelope: envelope(),
+    envelope: envelope({ completedWorkUnitKeys: ['public-action:next-due'] }),
     env: {},
     runtimeFactory: () => runtime,
     leaseContinuation,
@@ -893,6 +900,10 @@ test('public-action continuation reuses only the exact active heartbeat lease an
     'due-jobs',
     ['save-preparation', independentComment.id]
   ]);
+  assert.ok(result.envelope.completedWorkUnitKeys.includes('public-action:next-due'));
+  assert.ok(result.envelope.completedWorkUnitKeys.includes(
+    'public-action:next-due:continuation:' + (result.envelope.stepCount - 1)
+  ));
 });
 
 test('a visible-unverified accepted thread comment is isolated while independent comments and replies proceed', async () => {

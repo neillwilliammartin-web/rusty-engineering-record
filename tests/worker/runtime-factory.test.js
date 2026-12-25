@@ -1036,7 +1036,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages[0].content, /A premise-specific comic turn is welcome but not compulsory/u);
   assert.match(aiCalls[0].input.messages[0].content, /Choose the length and structure that suit the approved premise/u);
   assert.match(aiCalls[0].input.messages[0].content, /(?:Target|aim for) 8\/10/i);
-  assert.match(aiCalls[0].input.messages[0].content, /7\/10 acceptance floor/i);
+  assert.match(aiCalls[0].input.messages[0].content, /comments 6\/10/i);
+  assert.match(aiCalls[0].input.messages[0].content, /posts 7\/10/i);
   assert.match(aiCalls[0].input.messages[0].content, /originality, specificity, personality, reader value, and wit and edge/u);
   assert.match(aiCalls[0].input.messages[1].content, /CockneyVocabulary|cockneyVocabulary/);
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /Fresh scheduled post research signal/);

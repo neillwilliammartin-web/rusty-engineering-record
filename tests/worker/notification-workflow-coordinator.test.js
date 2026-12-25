@@ -1452,6 +1452,118 @@ test('post selection processes one post through every comment page before commit
   assert.equal(outcome.envelope.completedWorkUnitKeys.length, 6);
 });
 
+test('a failed comment read does not reprocess the same saved notification twice in one heartbeat', async () => {
+  const step = durableStep();
+  const initial = createHeartbeatWorkflowEnvelope({
+    heartbeatId: 'rusty-online-20261225051500000',
+    scopeId: 'heartbeat-scope',
+    scheduledAt: '2026-12-25T05:15:00.000Z',
+    workProfile: 'a',
+    phase: 'notification-page',
+    workUnit: null,
+    cursor: { notificationPageCursor: null },
+    subrequestBudgetSnapshot: snapshot({ workProfile: 'a' })
+  });
+  let commentReads = 0;
+  let commentCommits = 0;
+  let scanCursorCommits = 0;
+  const processedThisWakeInputs = [];
+  const readFailedInputs = [];
+  const outcome = await runNotificationPostSelectionWorkflow({
+    step,
+    envelope: initial,
+    env: {},
+    now: '2026-12-25T05:15:01.000Z',
+    homeActivityRows: [],
+    runtimeFactory() {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({
+          workProfile: 'a',
+          notificationUsed: 4 + commentReads,
+          coreUsed: 1
+        }),
+        ports: {
+          notifications: {
+            async selectPostQueueWorkUnit() {
+              return {
+                status: 'available',
+                posts: [{
+                  postId: 'post-saved-retry',
+                  postNotifiedCommentIds: ['saved-comment-1'],
+                  homeReportedCount: 8,
+                  homeLatestAt: '2026-12-25T05:14:00.000Z',
+                  eventType: 'comment_reply',
+                  pageCursor: null,
+                  processedCommentIds: [],
+                  pendingNotifications: null,
+                  pendingNotificationCount: 1,
+                  pendingNotificationsTruncated: false
+                }],
+                hasMore: false,
+                remainingCount: 0,
+                nextScanCursor: 'post-saved-retry'
+              };
+            },
+            async processCommentWorkUnit(input) {
+              commentReads += 1;
+              processedThisWakeInputs.push(input.processedCommentIdsThisWake);
+              readFailedInputs.push(input.readFailedPrevious);
+              assert.equal(input.postId, 'post-saved-retry');
+              if (commentReads === 1) {
+                assert.deepEqual(input.processedCommentIdsThisWake, []);
+                return {
+                  status: 'processed',
+                  processed: {
+                    commentId: 'saved-comment-1',
+                    notificationId: 'moltbook-notification:saved-comment-1'
+                  },
+                  checkpoint: {
+                    cursor: null,
+                    nextCursor: null,
+                    hasMoreSelected: true,
+                    hasMorePages: false,
+                    readFailed: true,
+                    limit: 50
+                  }
+                };
+              }
+              assert.deepEqual(input.processedCommentIdsThisWake, ['saved-comment-1']);
+              return {
+                status: 'no-eligible-comment',
+                reason: 'no-eligible-comment',
+                checkpoint: {
+                  cursor: null,
+                  nextCursor: null,
+                  hasMoreSelected: true,
+                  hasMorePages: false,
+                  readFailed: true,
+                  limit: 50
+                }
+              };
+            },
+            async commitCommentPageWorkUnit() {
+              commentCommits += 1;
+              return { status: 'committed', committed: true, cursor: null, hasMorePages: false };
+            },
+            async commitPostQueueWorkUnit() {
+              scanCursorCommits += 1;
+              return { status: 'committed', committed: true, scanCursor: 'post-saved-retry' };
+            }
+          }
+        }
+      };
+    }
+  });
+  assert.equal(commentReads, 2);
+  assert.deepEqual(processedThisWakeInputs, [[], ['saved-comment-1']]);
+  assert.deepEqual(readFailedInputs, [false, true]);
+  assert.equal(commentCommits, 0, 'the failed full-thread read keeps its comment cursor unadvanced');
+  assert.equal(scanCursorCommits, 0, 'the incomplete comment page keeps the global scan cursor unadvanced');
+  assert.equal(outcome.status, 'held');
+  assert.equal(outcome.envelope.workUnit.kind, 'notification-comment');
+  assert.equal(outcome.envelope.cursor.notificationComment.ordinal, 1);
+});
+
 test('a deferred post comment prevents both comment and global scan cursor advancement', async () => {
   const initial = createHeartbeatWorkflowEnvelope({
     heartbeatId: 'rusty-online-20261221224500000',

@@ -360,10 +360,15 @@ export async function runPublicActionPreparationStep({
     return Object.freeze({ status: 'step-or-public-write-ceiling', envelope: current, heartbeatState: null,
       pendingHeartbeatCompletion: null, job: null, receipt: null });
   }
+  // The continuation pass is a second durable work unit in the same heartbeat.
+  // Give it a deterministic identity distinct from the already-completed first pass.
+  const preparationWorkUnitId = leaseContinuation === null || leaseContinuation === undefined
+    ? 'next-due'
+    : 'next-due:continuation:' + current.stepCount;
   const active = createHeartbeatWorkflowEnvelope({
     ...current,
     phase: 'public-write',
-    workUnit: { kind: 'public-action', recordId: 'next-due' }
+    workUnit: { kind: 'public-action', recordId: preparationWorkUnitId }
   });
   const stepName = getHeartbeatWorkflowStepName(active);
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {

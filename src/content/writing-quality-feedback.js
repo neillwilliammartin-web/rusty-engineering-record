@@ -1,4 +1,4 @@
-import { WRITING_LESSON_GUIDANCE } from './writing-quality-spec.js';
+import { WRITING_LESSON_GUIDANCE, buildWritingLessonInstruction } from './writing-quality-spec.js';
 
 const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
@@ -28,7 +28,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-wit-and-edge-below-minimum': 'For a post, add a clear argued recommendation or sharp opinion, or use a premise-specific comic turn when natural. For a comment, use explicit contrast, a fair why/evidence challenge, a pointed question or a thread-specific observation. A practical “so” consequence alone does not count; never force a gag on serious topics.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
   'editorial-question-alignment-below-minimum': 'If you ask a question, make it a direct follow-up to a concrete point in the exact discussion; do not tack on a generic engagement question or ask what the thread has already answered.',
-  'editorial-score-below-threshold': 'Meet the 7/10 acceptance floor and improve weak categories where useful; do not pad or hold a sound contribution for polish alone.',
+  'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 with originality, specificity and reader value; personality and wit are coaching. Posts retain the 7/10 floor. Do not pad or hold a sound contribution for polish alone.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
@@ -57,10 +57,16 @@ export function buildWritingQualityFeedbackRules(lessons = [], contentType = nul
       if (typeof reason !== 'string' || seen.has(reason)) continue;
       seen.add(reason);
       if (NON_PROMPTABLE_WRITING_LESSON_REASONS.has(reason)) continue;
-      const preferPostGuidance = targetType === 'post' || (!targetType && recordType === 'post');
-      const instruction = preferPostGuidance
-        ? WRITING_LESSON_GUIDANCE[reason] ?? GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? null
-        : GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? WRITING_LESSON_GUIDANCE[reason] ?? null;
+      const guidanceType = targetType ?? recordType;
+      const specificInstruction = guidanceType
+        ? buildWritingLessonInstruction([reason], guidanceType)
+        : '';
+      const preferPostGuidance = guidanceType === 'post' || (!guidanceType && recordType === 'post');
+      const instruction = reason === 'editorial-score-below-threshold' && guidanceType === 'comment'
+        ? specificInstruction || GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] || null
+        : (preferPostGuidance
+          ? WRITING_LESSON_GUIDANCE[reason] ?? GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? null
+          : GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? WRITING_LESSON_GUIDANCE[reason] ?? null);
       if (instruction) rules.push(instruction);
       if (rules.length >= 4) return rules;
     }

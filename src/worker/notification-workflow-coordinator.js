@@ -405,6 +405,8 @@ export async function runNotificationCommentWorkUnitStep({
   const homeLatestAt = postContext.homeLatestAt ?? state.homeLatestAt ?? null;
   const eventType = postContext.eventType ?? state.eventType ?? null;
   const pendingNotifications = postContext.pendingNotifications ?? null;
+  const processedCommentIdsThisWake = postContext.processedCommentIdsThisWake ?? [];
+  const readFailedPrevious = postContext.readFailedPrevious ?? false;
   if (!Number.isInteger(state.ordinal) || state.ordinal < 0 || state.ordinal >= 45 ||
       ((state.pageCursor ?? null) !== null && !validCommentPageCursor(state.pageCursor)) ||
       !Array.isArray(postNotifiedCommentIds) || postNotifiedCommentIds.length > 200 ||
@@ -418,7 +420,11 @@ export async function runNotificationCommentWorkUnitStep({
         pendingNotifications.some(saved => !saved || typeof saved.commentId !== 'string' ||
           !saved.commentId.trim() || saved.commentId.length > 160 ||
           (saved.content !== null && saved.content !== undefined &&
-            (typeof saved.content !== 'string' || saved.content.length > 16_000)))))) {
+            (typeof saved.content !== 'string' || saved.content.length > 16_000))))) ||
+      !Array.isArray(processedCommentIdsThisWake) || processedCommentIdsThisWake.length > 45 ||
+      processedCommentIdsThisWake.some(id => typeof id !== 'string' ||
+        !/^[A-Za-z0-9_-]{1,160}$/u.test(id)) ||
+      typeof readFailedPrevious !== 'boolean') {
     throw new TypeError('notification Workflow comment continuation state is invalid');
   }
   if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
@@ -441,6 +447,8 @@ export async function runNotificationCommentWorkUnitStep({
       cursor: state.pageCursor ?? null,
       limit: 50,
       postNotifiedCommentIds,
+      processedCommentIdsThisWake,
+      readFailedPrevious,
       homeReportedCount,
       pendingNotifications,
       homeLatestAt,
@@ -709,6 +717,8 @@ export async function runNotificationPostSelectionWorkflow({
     );
     let pageCursor = post.pageCursor ?? null;
     let postComplete = false;
+    const processedCommentIdsThisWake = new Set();
+    let readFailedPrevious = false;
     while (!postComplete) {
       if (commentWorkUnitsProcessed >= maxCommentWorkUnits) {
         return Object.freeze({
@@ -751,14 +761,23 @@ export async function runNotificationPostSelectionWorkflow({
           step,
           envelope: current,
           postId: post.postId,
-          postWorkItem: post,
+          postWorkItem: {
+            ...post,
+            processedCommentIdsThisWake: [...processedCommentIdsThisWake],
+            readFailedPrevious
+          },
           env,
           now,
           runtimeFactory
         });
         current = comment.envelope;
         commentWorkUnitsProcessed += 1;
+        if (comment.commentResult?.checkpoint?.readFailed === true) readFailedPrevious = true;
         const newlyNotifiedCommentId = comment.commentResult?.commentId;
+        if (comment.status === 'processed' && typeof newlyNotifiedCommentId === 'string' &&
+            /^[A-Za-z0-9_-]{1,160}$/u.test(newlyNotifiedCommentId)) {
+          processedCommentIdsThisWake.add(newlyNotifiedCommentId);
+        }
         if (comment.status === 'processed' && typeof newlyNotifiedCommentId === 'string' &&
             newlyNotifiedCommentId.trim() && !knownNotifiedCommentIds.has(newlyNotifiedCommentId)) {
           replyWorkPendingCount += 1;
