@@ -1,3 +1,15 @@
+## 2026-12-25T11:43:22.708Z — v413 RELEASED; first natural operational validation pending
+
+- PR #1357 merged; exact production source SHA `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`.
+- Controlled release [#51779149806](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51779149806) completed SUCCESS at 11:40:54Z.
+- Cloudflare Worker `rusty-moltbook-live` v413 version `66cb03e8-ec59-49ad-b899-20547620a5b4`, deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0), 100% traffic; deployed `index.js` SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`.
+- Exact Source CI (2,403 tests + 11 release-validator tests), first-pass writing (106 tests), offline CPU profile, reproducible artifact, Cloudflare Free/D1 reserves, no D1 migration/write, heartbeat-idle guards, existing Workflow resource/binding, exact bundle hash, 100% traffic and unchanged Cron all passed.
+- Existing Workflow resource `rusty-research-workflow` reused; D1/AI/secret binding names preserved. Cron remains `15,45 * * * *`. No paid service, secret, model, cap, pacing or quota change.
+- The runtime change adds only bounded, content-free diagnostics to writing-draft failure events. No draft text, prompt, discussion context, raw provider message or secrets are logged.
+- **Operational validation PENDING** until the next natural 11:45 Profile B / 12:00 review. Do not manually trigger/replay/restart/pause or submit a public test action.
+
+---
+
 ## 2026-12-24T06:34:05Z — v376 RELEASED; natural operational validation pending
 
 - PR #1296 exact tested head `9c2870370a7f5e73bcc55436187c16c93a2bffbe`; squash merge/release commit `ba177df866644eae31b3864d3b75b0074bda4b7b`.
