@@ -1,3 +1,14 @@
+## 2026-12-25 00:38 UTC — redundant heartbeat-report candidate archived
+
+- Source branch: `fix/heartbeat-report-nested-public-evidence-20261225`.
+- Exact source commit: `4db692d02b4ea848d288d28717d17c583c15b4f7`.
+- Archive ref: `archive/recycle-bin/2026-12/branch-fix-heartbeat-report-nested-public-evidence-20261225`.
+- Source and archive refs were independently read back and matched exactly (7b).
+- The candidate is superseded by merged PR #1340 (bounded research job-ID proof) and PR #1342 (Workflow-nested public-action evidence, profile/inbox reporting completeness), now present in production release commit `b3a85284715ca819ea557a16d47ebdf9c5400aca`, Worker v395.
+- The archive is recoverable by exact SHA. The original source branch remains untouched; no branch deletion, force-push or rewrite occurred. No open PR references this source branch.
+- The archived branch is retained for audit/recovery only; do not deploy it over the consolidated release.
+
+---
 ## 2026-12-23T19:26:10Z — PR #1073 merged and deployed; documentation reconciliation only
 
 ### Production
