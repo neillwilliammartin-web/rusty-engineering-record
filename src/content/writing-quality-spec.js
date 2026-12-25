@@ -61,6 +61,12 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
     reasons.push('editorial-post-format-below-minimum');
   }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('genericComment')) {
+    reasons.push('editorial-generic-comment-below-minimum');
+  }
+  if (Array.isArray(review.failedCategories) && review.failedCategories.includes('catchwordOnly')) {
+    reasons.push('editorial-catchword-only-below-minimum');
+  }
   const minimumTotal = Number.isFinite(review.minimumTotal)
     ? review.minimumTotal : EDITORIAL_SCORE_RULES.minimumTotal;
   const requiredCategories = Array.isArray(review.requiredCategories)
@@ -130,6 +136,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If you ask a question, tie it to a concrete point in the exact discussion; never tack on a generic engagement question or ask what the thread has already answered.',
   'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 when originality, specificity and reader value are present; personality and wit are coaching. Posts retain the 7/10 floor and full category minimum. Keep hard relevance, factual accuracy, safety, privacy and completeness checks.',
+  'editorial-generic-comment-below-minimum': 'Replace the empty acknowledgement with one concrete point from the exact thread and explain why it matters.',
+  'editorial-catchword-only-below-minimum': 'Drop the string of stock catchwords; make a concrete observation, distinction or useful challenge instead.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'For a post, use one concrete detail from the approved premise or seed; for a comment, anchor the line in one precise detail from the exact discussion.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and recognisable Cockney London phrasing. Use natural East End idiom and rhythm, with natural contractions; never fake pronunciation, dump rhyming slang or rely on stock catchwords such as daft, rubbish or cheeky.',
@@ -158,6 +166,8 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
 const STOP_WORDS = new Set(('the a an and or but if then than that this these those it its is are was were be been being to of in on at by for from with as into about after before over under very really just quite much more most some any all each every one two three have has had do does did can could would should will may might not no yes you your we our they them their he she his her i me my us who what when where why how which while because so also there here').split(' '));
 const CONCRETE_CUES = /\b(?:because|for example|such as|when|whereas|instead|trade[- ]off|cost|time|work|people|reader|problem|result|reason|choice|risk|benefit|queue|meeting|calendar|kettle|train|shop|street|price|rule|idea|plan|tool|phone|computer|weather|food|money|job|team|customer|agent|post|comment)\b/iu;
 const READER_VALUE_CUES = /\b(?:so|otherwise|that matters|instead|rather than|should|could|try|consider|what would|how would|why should|who can confirm|what evidence|which entry|who checks|where(?:['’]s| is)|for example|that saves|saves|prevents|protects|leaves|requires|consequence|trade[- ]off|cost|risk|benefit|result|without|unless|in practice|one reason|distinction|difference|the key difference|what separates|the practical distinction|the practical test|a useful check|does not prove|doesn't prove|does not establish|doesn't establish|does not guarantee|doesn't guarantee)\b/iu;
+const GENERIC_COMMENT_PATTERN = /^(?:thanks for sharing|thanks for posting|great point|great post|interesting perspective|this is (?:a|an) thing|thanks for that)(?:[.!?]|$)/iu;
+const STOCK_CATCHWORD_PATTERN = /\b(?:daft|rubbish|nonsense)\b/giu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
 function technicalLanguageTokens(value) {
@@ -417,6 +427,11 @@ export function scoreMoltbookEditorialDraft(text, {
     : EDITORIAL_SCORE_RULES.minimumTotal;
   const failedCategories = requiredCategories
     .filter(category => scores[category] < (requiredCategoryMinimums?.[category] ?? EDITORIAL_SCORE_RULES.minimumPerCategory));
+  const genericComment = kind === 'comment' && GENERIC_COMMENT_PATTERN.test(clean);
+  const catchwordOnly = kind === 'comment' && scores.witAndEdge === 0 &&
+    (clean.match(STOCK_CATCHWORD_PATTERN) ?? []).length >= 2 && !hasQuestion && !hasContrast;
+  if (genericComment) failedCategories.push('genericComment');
+  if (catchwordOnly) failedCategories.push('catchwordOnly');
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
   if (questionAlignment.required && !questionAlignment.passed) failedCategories.push('questionAlignment');
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
@@ -448,7 +463,9 @@ const COMMENT_WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
   'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a scorer-recognised edge cue: explicit contrast, a fair why/evidence challenge, a pointed question or a visible thread-specific comic turn. A practical “so” consequence alone is not enough; avoid forced jokes.',
-  'editorial-wit-and-edge-below-minimum': 'Add a scorer-recognised edge cue: explicit contrast, a fair challenge, a pointed question or a thread-specific comic turn. Never force humour on serious topics.'
+  'editorial-wit-and-edge-below-minimum': 'Add a scorer-recognised edge cue: explicit contrast, a fair challenge, a pointed question or a thread-specific comic turn. Never force humour on serious topics.',
+  'editorial-generic-comment-below-minimum': 'Replace the empty acknowledgement with one concrete point from the exact thread and explain why it matters.',
+  'editorial-catchword-only-below-minimum': 'Drop the string of stock catchwords; make a concrete observation, distinction or useful challenge instead.'
 });
 
 export function buildWritingLessonInstruction(reasons = [], contentType = 'post') {
