@@ -2300,15 +2300,15 @@ test('runtime outcome telemetry classifies editorial failures without logging dr
     console.warn = originalWarn;
   }
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 1);
-  assert.equal(aiCalls.length, 2, 'one first draft and one bounded repair are attempted');
+  assert.equal(result.repairAttempts, 2);
+  assert.equal(aiCalls.length, 3, 'one first draft and two bounded repairs are attempted');
   const outcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(record => record.purpose === 'community-comment');
   assert.ok(outcome);
   assert.equal(outcome.outcomeClass, 'quality-failure');
-  assert.equal(outcome.repairAttempts, 1);
-  assert.equal(outcome.attemptCount, 2);
+  assert.equal(outcome.repairAttempts, 2);
+  assert.equal(outcome.attemptCount, 3);
   assert.equal(outcome.repairAttempted, true);
 
   const failureLog = warningLines.map(line => {
