@@ -1,3 +1,15 @@
+## 2026-12-25T11:43:22.708Z — resume after v413 release; first natural acceptance pending
+
+- Current handover: [CURRENT-HANDOVER-2026-12-25-1141.md](CURRENT-HANDOVER-2026-12-25-1141.md).
+- Worker v413 at 100%; version `66cb03e8-ec59-49ad-b899-20547620a5b4`; deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0`; source `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`; bundle SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`.
+- PR #1357 merged; controlled release #51779149806 SUCCESS. Exact Source CI, first-pass writing, offline CPU profile, Free/D1 reserve, no D1 write/migration, exact bundle, 100% traffic, Workflow resource/bindings and unchanged Cron all passed.
+- 10:45 Profile B v409: 5 notifications persisted; cursor held; 7/7 protected discovery; 3/3 thread reads; one notification reply draft queued but not published; no new public comments/replies. Older visible-unverified reply remains no-retry; research step limit left `b:openai-news` deferred.
+- 11:15 Profile A v411: three comment-draft failure warnings; provider invoked for all; actual rejection reasons and public outcome unavailable. PR #1357 adds safe diagnostics without changing quality gates or writer behavior.
+- Source branch `fix/heartbeat-writing-diagnostics-20261225` archived at exact SHA `1391d995b5895c189e901826e7e2d61d3f320a1c`; original ref retained.
+- **Next:** 11:45 natural Profile B / 12:00 review. Check exact v413, Workflow/report consistency, all protected discovery, public rendered readback/green Verified badges and CPU evidence. No manual heartbeat/replay/restart/pause/lease mutation.
+
+---
+
 ## 2026-12-25T09:39:00Z — resume after v405 Profile B comment release; first natural acceptance pending
 
 - Current handover: [CURRENT-HANDOVER-2026-12-25-0939.md](CURRENT-HANDOVER-2026-12-25-0939.md).
