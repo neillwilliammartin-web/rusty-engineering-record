@@ -2867,3 +2867,15 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - No production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed by these archive operations.
 
 **verified_at:** `2026-12-25T15:39:18Z`.
+
+
+## 2026-12-25T15:40:58Z — preserve duplicate local follow-up branch snapshot
+
+| Original source branch | Exact source SHA | Archive ref | Reason | Verification |
+|---|---|---|---|---|
+| `fix/20261225-notification-inference-attempt-budget` | `d1b9e55999c935e4554809dbb0681830f04cc86b` | `archive/recycle-bin/2026-12/branch-fix/20261225-notification-inference-attempt-budget` | Duplicate local candidate snapshot; canonical follow-up is PR #1364 | Original source ref and archive ref independently read back at exact SHA. |
+
+- The source ref is retained unchanged. This archive ref preserves the exact candidate snapshot; it is not merged or deployed. Canonical follow-up PR #1364 is a separate branch with additional corrections and its own exact-head gates.
+- No source branch deletion, movement, rewrite or force-update; no production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed.
+
+**verified_at:** `2026-12-25T15:40:58Z`.
