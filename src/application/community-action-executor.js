@@ -517,8 +517,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         }
   if (intentSaved && sharedCommentBudget) {
     const profileHold = getProfileCommentPacingHold({ now: observedAt, actionProfile: intent.workProfile ?? null,
-      currentWorkProfile: workProfile, profileACommitted: sharedCommentBudget.profileACommitted,
-      profileBCommitted: sharedCommentBudget.profileBCommitted });
+      currentWorkProfile: workProfile, sharedCommitted: sharedCommentBudget.committed });
     if (profileHold) {
       const deferred = defer(job, profileHold.reason, profileHold.nextAttemptAt);
       await saveJob(deferred, storage, jobs);
