@@ -21,7 +21,10 @@ export async function getSharedCommentReplyBudget(storage, now) {
       const sharedCommitted = Number(combined?.sharedCommitted);
       const joinedCommitted = Number(combined?.joinedCommitted);
       const committed = Number(combined?.committed);
-      if (![sharedCommitted, joinedCommitted, committed].every(value => Number.isFinite(value) && value >= 0) ||
+      const profileACommitted = countOrNull(combined?.profileACommitted) ?? committed;
+      const profileBCommitted = countOrNull(combined?.profileBCommitted) ?? committed;
+      const profileUnknownCommitted = countOrNull(combined?.profileUnknownCommitted) ?? committed;
+      if (![sharedCommitted, joinedCommitted, committed, profileACommitted, profileBCommitted, profileUnknownCommitted].every(value => Number.isFinite(value) && value >= 0) ||
           Number(combined?.limit) !== COMMENT_POLICY.PER_DAY) {
         return { ok: false, reason: 'shared-comment-reply-budget-snapshot-incomplete' };
       }
@@ -30,6 +33,9 @@ export async function getSharedCommentReplyBudget(storage, now) {
         committed,
         sharedCommitted,
         joinedCommitted,
+        profileACommitted,
+        profileBCommitted,
+        profileUnknownCommitted,
         sharedUsed: countOrNull(combined.sharedUsed),
         sharedPending: countOrNull(combined.sharedPending),
         sharedUncertain: countOrNull(combined.sharedUncertain),
@@ -64,6 +70,9 @@ export async function getSharedCommentReplyBudget(storage, now) {
       committed,
       sharedCommitted,
       joinedCommitted,
+      profileACommitted: committed,
+      profileBCommitted: committed,
+      profileUnknownCommitted: committed,
       sharedUsed: countOrNull(shared?.used),
       sharedPending: countOrNull(shared?.pending),
       sharedUncertain: countOrNull(shared?.uncertain),

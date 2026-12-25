@@ -702,7 +702,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(existing) {
         const saved=existing.intent;
         if(saved.idempotencyKey!==intent.idempotencyKey || saved.kind!==intent.kind ||
-           saved.sourceId!==intent.sourceId || !same(saved.payload,intent.payload)) {
+           saved.sourceId!==intent.sourceId || (saved.workProfile ?? null)!==(intent.workProfile ?? null) ||
+           !same(saved.payload,intent.payload)) {
           throw new Error('public action intent ID conflict');
         }
         const previousOutcome=await get('action_outcome',id);
@@ -2429,61 +2430,50 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       // Read both durable ledgers in one D1 statement. Separate snapshots can
       // straddle a reservation settlement and produce contradictory 35/55
       // versus 50/50 reports for the same heartbeat.
-      const row = await first(`SELECT
-        COALESCE((
-          SELECT SUM(CASE WHEN status = 'settled' THEN actual
-            WHEN status IN ('pending', 'unknown') THEN estimate ELSE 0 END)
-          FROM rusty_usage_reservations AS r
-          WHERE day_utc = ? AND EXISTS (
-            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
-          )
-        ), 0) AS shared_committed,
-        COALESCE((
-          SELECT SUM(amount) FROM rusty_community_action_reservations
-          WHERE day_utc = ? AND bucket = 'ordinary_comment'
-            AND status IN ('pending', 'uncertain', 'settled')
-        ), 0) AS joined_committed,
-        COALESCE((
-          SELECT SUM(CASE WHEN status = 'settled' THEN actual ELSE 0 END)
-          FROM rusty_usage_reservations AS r
-          WHERE day_utc = ? AND EXISTS (
-            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
-          )
-        ), 0) AS shared_used,
-        COALESCE((
-          SELECT SUM(CASE WHEN status = 'pending' THEN estimate ELSE 0 END)
-          FROM rusty_usage_reservations AS r
-          WHERE day_utc = ? AND EXISTS (
-            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
-          )
-        ), 0) AS shared_pending,
-        COALESCE((
-          SELECT SUM(CASE WHEN status = 'unknown' THEN estimate ELSE 0 END)
-          FROM rusty_usage_reservations AS r
-          WHERE day_utc = ? AND EXISTS (
-            SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value = 'commentReplyAttempts'
-          )
-        ), 0) AS shared_uncertain,
-        COALESCE((
-          SELECT SUM(CASE WHEN status = 'settled' THEN amount ELSE 0 END)
-          FROM rusty_community_action_reservations
-          WHERE day_utc = ? AND bucket = 'ordinary_comment'
-        ), 0) AS joined_used,
-        COALESCE((
-          SELECT SUM(CASE WHEN status = 'pending' THEN amount ELSE 0 END)
-          FROM rusty_community_action_reservations
-          WHERE day_utc = ? AND bucket = 'ordinary_comment'
-        ), 0) AS joined_pending,
-        COALESCE((
-          SELECT SUM(CASE WHEN status = 'uncertain' THEN amount ELSE 0 END)
-          FROM rusty_community_action_reservations
-          WHERE day_utc = ? AND bucket = 'ordinary_comment'
-        ), 0) AS joined_uncertain`,
-        day, day, day, day, day, day, day, day
-      );
+      const row = await first(`WITH comment_rows AS (
+        SELECT 'shared' AS ledger,
+          COALESCE((SELECT CASE WHEN json_extract(intent.payload_json, '$.intent.workProfile') IN ('a','b')
+            THEN json_extract(intent.payload_json, '$.intent.workProfile') ELSE 'unknown' END
+            FROM rusty_runtime_records AS intent WHERE intent.record_type='action_intent' AND intent.parent_id=r.job_id
+            ORDER BY intent.attempt_number DESC,intent.record_id DESC LIMIT 1),'unknown') AS profile,
+          CASE WHEN r.status='settled' THEN r.actual WHEN r.status IN ('pending','unknown') THEN r.estimate ELSE 0 END AS committed,
+          CASE WHEN r.status='settled' THEN r.actual ELSE 0 END AS used,
+          CASE WHEN r.status='pending' THEN r.estimate ELSE 0 END AS pending,
+          CASE WHEN r.status='unknown' THEN r.estimate ELSE 0 END AS uncertain
+        FROM rusty_usage_reservations AS r
+        WHERE r.day_utc=? AND EXISTS (SELECT 1 FROM json_each(r.chain_json) AS parent WHERE parent.value='commentReplyAttempts')
+        UNION ALL
+        SELECT 'joined' AS ledger,
+          COALESCE((SELECT CASE WHEN json_extract(intent.payload_json, '$.intent.workProfile') IN ('a','b')
+            THEN json_extract(intent.payload_json, '$.intent.workProfile') ELSE 'unknown' END
+            FROM rusty_runtime_records AS job
+            JOIN rusty_runtime_records AS intent ON intent.record_type='action_intent' AND intent.parent_id=job.record_id
+            WHERE job.record_type='job'
+              AND job.idempotency_key=substr(c.idempotency_key,1,instr(c.idempotency_key,':community:')-1)
+              AND instr(c.idempotency_key,':community:')>0
+            ORDER BY intent.attempt_number DESC,intent.record_id DESC LIMIT 1),'unknown') AS profile,
+          CASE WHEN c.status IN ('pending','uncertain','settled') THEN c.amount ELSE 0 END AS committed,
+          CASE WHEN c.status='settled' THEN c.amount ELSE 0 END AS used,
+          CASE WHEN c.status='pending' THEN c.amount ELSE 0 END AS pending,
+          CASE WHEN c.status='uncertain' THEN c.amount ELSE 0 END AS uncertain
+        FROM rusty_community_action_reservations AS c WHERE c.day_utc=? AND c.bucket='ordinary_comment'
+      )
+      SELECT
+        COALESCE(SUM(CASE WHEN ledger='shared' THEN committed ELSE 0 END),0) AS shared_committed,
+        COALESCE(SUM(CASE WHEN ledger='joined' THEN committed ELSE 0 END),0) AS joined_committed,
+        COALESCE(SUM(CASE WHEN ledger='shared' THEN used ELSE 0 END),0) AS shared_used,
+        COALESCE(SUM(CASE WHEN ledger='shared' THEN pending ELSE 0 END),0) AS shared_pending,
+        COALESCE(SUM(CASE WHEN ledger='shared' THEN uncertain ELSE 0 END),0) AS shared_uncertain,
+        COALESCE(SUM(CASE WHEN ledger='joined' THEN used ELSE 0 END),0) AS joined_used,
+        COALESCE(SUM(CASE WHEN ledger='joined' THEN pending ELSE 0 END),0) AS joined_pending,
+        COALESCE(SUM(CASE WHEN ledger='joined' THEN uncertain ELSE 0 END),0) AS joined_uncertain,
+        COALESCE(SUM(CASE WHEN profile IN ('a','unknown') THEN committed ELSE 0 END),0) AS profile_a_committed,
+        COALESCE(SUM(CASE WHEN profile IN ('b','unknown') THEN committed ELSE 0 END),0) AS profile_b_committed,
+        COALESCE(SUM(CASE WHEN profile='unknown' THEN committed ELSE 0 END),0) AS profile_unknown_committed
+      FROM comment_rows`,day,day);
       const sharedCommitted = Number(row?.shared_committed ?? 0);
       const joinedCommitted = Number(row?.joined_committed ?? 0);
-      const limit = Number(limits.commentReplyAttempts?.workingLimit ?? 55);
+      const limit = Number(limits.commentReplyAttempts?.workingLimit ?? 50);
       const committed = sharedCommitted + joinedCommitted;
       return {
         dayUtc: day,
@@ -2497,6 +2487,9 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         joinedUsed: Number(row?.joined_used ?? 0),
         joinedPending: Number(row?.joined_pending ?? 0),
         joinedUncertain: Number(row?.joined_uncertain ?? 0),
+        profileACommitted: Number(row?.profile_a_committed ?? 0),
+        profileBCommitted: Number(row?.profile_b_committed ?? 0),
+        profileUnknownCommitted: Number(row?.profile_unknown_committed ?? 0),
         limit,
         remaining: Math.max(0, limit - committed)
       };

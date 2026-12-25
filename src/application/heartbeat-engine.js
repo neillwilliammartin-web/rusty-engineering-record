@@ -18,6 +18,7 @@ import { EDITORIAL_SCORE_RULES, WRITING_LESSON_GUIDANCE, selectReusableWritingEx
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
+import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
 const POST_COOLDOWN_MS = 30 * 60_000;
@@ -1709,42 +1710,6 @@ function nextMidnight(now) {
   return next.toISOString();
 }
 
-export function pacedCommentAllowance(now) {
-  const instant = Date.parse(now);
-  if (!Number.isFinite(instant)) return 0;
-  const date = new Date(instant);
-  const hour = date.getUTCHours();
-  const minute = date.getUTCMinutes();
-  const profileAllowance = COMMENT_POLICY.PER_DAY / 2;
-  const allowanceAtWakeCount = count =>
-    Math.floor((Math.min(24, count) * profileAllowance) / 24 + 0.5);
-
-  // Profile A owns each :15 slot and Profile B each :45 slot. Each receives
-  // 25 paced opportunities across its 24 daily wakes; rounding places its
-  // additional opportunity at its 12th wake rather than giving both extras
-  // to Profile A. The durable shared ledger remains the final 50/day gate.
-  const profileAWakes = hour + (minute >= 15 ? 1 : 0);
-  const profileBWakes = hour + (minute >= 45 ? 1 : 0);
-  return Math.min(COMMENT_POLICY.PER_DAY,
-    Math.max(1, allowanceAtWakeCount(profileAWakes) + allowanceAtWakeCount(profileBWakes)));
-}
-
-function nextPacedCommentWake(now, committed) {
-  const instant = Date.parse(now);
-  if (!Number.isFinite(instant)) throw new TypeError('comment pacing requires a valid UTC timestamp');
-  const utcDate = now.slice(0, 10);
-  const committedCount = Math.max(0, Number(committed) || 0);
-  let candidate = nextOfficialCronWake(instant);
-  // Find the next actual allowance release, not a continuous approximation.
-  // Never carry a pacing hold beyond the current UTC accounting day.
-  for (let index = 0; index < 48; index += 1) {
-    if (candidate.slice(0, 10) !== utcDate) return nextMidnight(now);
-    if (pacedCommentAllowance(candidate) > committedCount) return candidate;
-    candidate = nextOfficialCronWake(Date.parse(candidate));
-  }
-  return nextMidnight(now);
-}
-
 /**
  * Select one eligible public action using the same priority and recovery order
  * as the heartbeat runner. Eligibility remains caller-owned so the scheduled
@@ -2116,12 +2081,9 @@ export async function runHeartbeat(input, ports) {
   };
   const isPublicJobRunnable = (candidate) => {
     if (!isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)) return false;
-    // Existing uncertain submissions retain their GET-only reconciliation
-    // path on Profile B. No new public action kind may enter the legacy
-    // scheduled fallback on that profile.
+    // Existing uncertain submissions remain GET-only. Fresh Profile B work
+    // is restricted to the three comment kinds by the public-action allowlist.
     if (isReadbackRecoveryJob(candidate)) return true;
-    if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
-        input.commentPacingHold) return false;
     if (effectiveWorkProfile === 'b' && !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
@@ -2428,41 +2390,6 @@ export async function runHeartbeat(input, ports) {
     }
   };
 
-  const applyCommentDailyPacing = async () => {
-    // Release 25 paced opportunities through each profile's 24 daily wakes.
-    // The combined durable 50/day ledger remains authoritative; unused capacity
-    // carries forward, while lane selection alternates notification/discussion.
-    input.commentPacingHold = null;
-    const dueFreshCommentWork = input.jobs.some(candidate =>
-      ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
-      ['queued', 'deferred'].includes(candidate.state) &&
-      isDue(candidate, nowMs) && !isReadbackRecoveryJob(candidate)
-    );
-    if (!dueFreshCommentWork) return;
-    const pacingBudget = await getSharedCommentReplyBudget(ports.storage, now);
-    if (!pacingBudget.ok) {
-      input.commentPacingHold = 'shared-comment-reply-budget-unavailable';
-    } else if (pacingBudget.committed < COMMENT_POLICY.PER_DAY &&
-        pacingBudget.committed >= pacedCommentAllowance(now)) {
-      input.commentPacingHold = 'comment-daily-pacing';
-    }
-    if (!input.commentPacingHold) return;
-    const nextAttemptAt = input.commentPacingHold === 'comment-daily-pacing'
-      ? nextPacedCommentWake(now, pacingBudget.committed)
-      : nextOfficialCronWake(nowMs);
-    for (const candidate of [...input.jobs]) {
-      if (!['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) ||
-          !['queued', 'deferred'].includes(candidate.state) ||
-          !isDue(candidate, nowMs) || isReadbackRecoveryJob(candidate)) continue;
-      const base = candidate.state === 'deferred' ? transitionJob(candidate, 'queued') : candidate;
-      const deferred = transitionJob(base, 'deferred', {
-        reason: input.commentPacingHold,
-        nextAttemptAt
-      });
-      await replaceAndSave(input, ports, candidate, deferred);
-    }
-  };
-
   const selectRunnableJob = () => {
     const selected = selectRunnablePublicActionJob({
       jobs: input.jobs,
@@ -2500,7 +2427,6 @@ export async function runHeartbeat(input, ports) {
   await refreshReadbackRecoveryIds();
   await runReservedThreadReadbackLane();
 
-  await applyCommentDailyPacing();
   applyPersistedNotificationReplyBudgetHold();
   let job = selectRunnableJob();
   if (!job) {
@@ -2520,16 +2446,14 @@ export async function runHeartbeat(input, ports) {
     now = refreshClock();
     await refreshReadbackRecoveryIds();
     await runReservedThreadReadbackLane();
-    await applyCommentDailyPacing();
-    applyPersistedNotificationReplyBudgetHold();
+      applyPersistedNotificationReplyBudgetHold();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
     await refreshOpenJobs();
     now = refreshClock();
     await refreshReadbackRecoveryIds();
-    await applyCommentDailyPacing();
-    applyPersistedNotificationReplyBudgetHold();
+      applyPersistedNotificationReplyBudgetHold();
     job = selectRunnableJob();
   }
   if (!job && input.pendingNotificationWork?.length) {
@@ -2654,6 +2578,7 @@ export async function runHeartbeat(input, ports) {
     if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
     const communityResult = await executeCommunityActionJob({
       job, now, storage: ports.storage, communityActions: ports.communityActions, jobs: input.jobs,
+      workProfile: effectiveWorkProfile === 'a' || effectiveWorkProfile === 'b' ? effectiveWorkProfile : null,
       readbackOnly: effectiveWorkProfile === 'b' && isReadbackRecoveryJob(job)
     });
     if (communityResult.conservativeWriteGapStartedAt) input.heartbeatState.lastPublicWriteAt = communityResult.conservativeWriteGapStartedAt;
@@ -3195,7 +3120,8 @@ export async function runHeartbeat(input, ports) {
     kind: job.kind,
     sourceId: job.sourceId,
     payload: job.payload ?? {},
-    createdAt: now
+    createdAt: now,
+    ...(effectiveWorkProfile === 'a' || effectiveWorkProfile === 'b' ? { workProfile: effectiveWorkProfile } : {})
   });
 
   if (job.kind !== 'post') {
@@ -3379,6 +3305,34 @@ export async function runHeartbeat(input, ports) {
         nextAttemptAt: deferred.nextAttemptAt,
         resourceBudgetDiagnostics
       });
+    }
+  }
+
+  if (sharedCommentReplyBudget) {
+    const profileHold = getProfileCommentPacingHold({ now, actionProfile: intent.workProfile ?? null,
+      currentWorkProfile: effectiveWorkProfile, profileACommitted: sharedCommentReplyBudget.profileACommitted,
+      profileBCommitted: sharedCommentReplyBudget.profileBCommitted });
+    if (profileHold) {
+      const deferred = transitionJob(job, 'deferred', { reason: profileHold.reason, nextAttemptAt: profileHold.nextAttemptAt });
+      const resourceBudgetDiagnostics = {
+        scope: 'rusty-internal-daily-action-budget', resourceClass: 'application-policy',
+        actionKind: job.kind, reservationBucket: bucket, parentBucket: 'commentReplyAttempts',
+        reservationReason: profileHold.reason, limitingBuckets: ['profileCommentAllocation'],
+        attributionStatus: intent.workProfile ? 'identified' : 'unattributed', actionBudget: null,
+        sharedBudget: { status: 'temporarily-held', committed: sharedCommentReplyBudget.committed,
+          sharedLedgerCommitted: sharedCommentReplyBudget.sharedCommitted ?? null,
+          joinedDiscussionCommitted: sharedCommentReplyBudget.joinedCommitted ?? null,
+          profileACommitted: sharedCommentReplyBudget.profileACommitted,
+          profileBCommitted: sharedCommentReplyBudget.profileBCommitted,
+          profileUnknownCommitted: sharedCommentReplyBudget.profileUnknownCommitted,
+          dailyLimit: sharedCommentReplyBudget.limit, workingLimit: sharedCommentReplyBudget.limit,
+          remaining: sharedCommentReplyBudget.remaining, dayUtc: now.slice(0,10),
+          snapshotAt: sharedCommentReplyBudget.snapshotAt ?? null },
+        sharedBudgetSnapshotAt: sharedCommentReplyBudget.snapshotAt ?? null, resetAt: deferred.nextAttemptAt
+      };
+      await replaceAndSave(input, ports, job, deferred);
+      return finish(input, ports, now, 'deferred', { job: deferred, reason: deferred.reason,
+        nextAttemptAt: deferred.nextAttemptAt, resourceBudgetDiagnostics });
     }
   }
 

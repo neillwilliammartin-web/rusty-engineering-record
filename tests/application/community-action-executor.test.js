@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
+import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createJob } from '../../src/domain/jobs.js';
 
 test('an already-following response completes the job without counting a new follow', async () => {
@@ -220,7 +221,7 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
   const storage = {
     async saveIntent() { return true; },
     async getPublicActionIntent(id) {
-      return { id, idempotencyKey: job.idempotencyKey, kind: job.kind, sourceId: job.sourceId, payload: publicPayload };
+      return { id, idempotencyKey: job.idempotencyKey, kind: job.kind, sourceId: job.sourceId, payload: publicPayload, createdAt: now };
     },
     async getPublicOutcome() {
       return {
@@ -529,4 +530,24 @@ test('a visible but unverified thread comment counts as sent but remains held fo
   assert.equal(result.ordinaryCommentsSent, 1, 'public visibility counts even while the green badge is pending');
   assert.equal(result.job.state, 'held');
   assert.equal(updatedJobs.at(-1).state, 'held');
+});
+
+
+test('Profile B joined-thread comments persist profile attribution outside public payload',async()=>{
+ const now='2026-12-25T09:45:00.000Z',job=createJob({id:'profile-b-thread-attribution',idempotencyKey:'profile-b-thread-attribution-key',priority:2,state:'queued',reason:'join discussion',kind:'thread-participation',sourceId:'post-profile-b',payload:{threadId:'post-profile-b',commentText:'A useful contribution.',threadTitle:'Discussion',submolt:'technology',threadAuthorId:'author-profile-b',threadAuthorName:'AnotherAgent',lastCommentCount:1,lastCommentIds:['old-comment']},scheduledAt:now,createdAt:now});
+ let savedIntent=null;
+ const storage={async saveIntent(i){savedIntent=i;return true;},async getCommunityActionReservation(){return null;},async getBudgetSnapshot(){return {committed:0,used:0,pending:0,uncertain:0};},async getCommunityActionBudgetSnapshot(){return {buckets:{ordinary_comment:{committed:0,used:0,pending:0,uncertain:0}}};},async reserveCommunityAction({idempotencyKey}){return {ok:true,reservation:{idempotencyKey,status:'pending',amount:1}};},async markCommunityActionUncertain(){return true;},async settleCommunityAction(){return true;},async releaseCommunityAction(){return true;},async recordOutcome(){return true;},async updateJob(){return true;}};
+ const communityActions={async submit(i){assert.equal(i.workProfile,'b');assert.equal(i.payload.workProfile,undefined);return {accepted:true,verified:true,verificationRequired:false,verificationStatus:'not-required',result:{data:{comment:{id:'profile-b-comment'}}}};},async readback(){return {available:false,authoritative:false,visible:false};}};
+ await executeCommunityActionJob({job,now,storage,communityActions,jobs:[job],workProfile:'b'});
+ assert.equal(savedIntent.workProfile,'b');assert.equal(savedIntent.payload.workProfile,undefined);
+});
+
+test('saved Profile A joined-thread intent is deferred rather than submitted on Profile B',async()=>{
+ const now='2026-12-25T09:45:00.000Z',job=createJob({id:'saved-profile-a-thread',idempotencyKey:'saved-profile-a-thread-key',priority:2,state:'queued',reason:'continue discussion',kind:'thread-participation',sourceId:'post-saved-profile-a',payload:{threadId:'post-saved-profile-a',commentText:'A useful contribution.',threadTitle:'Discussion',submolt:'technology',threadAuthorId:'author-profile-a',threadAuthorName:'AnotherAgent',lastCommentCount:1,lastCommentIds:['old-comment'],communityReservationKey:'saved-profile-a-thread-key:community:2026-12-25:first-attempt'},scheduledAt:now,createdAt:now});
+ const {communityReservationKey:_key,...savedPayload}=job.payload;
+ const savedIntent=createPublicActionIntent({id:job.id,idempotencyKey:job.idempotencyKey,kind:job.kind,sourceId:job.sourceId,payload:savedPayload,createdAt:now,workProfile:'a'});
+ let submits=0;
+ const storage={async getPublicActionIntent(){return savedIntent;},async saveIntent(){throw Error('must reuse saved intent');},async getCommunityActionReservation(){return null;},async getBudgetSnapshot(){return {committed:0,used:0,pending:0,uncertain:0};},async getCommunityActionBudgetSnapshot(){return {buckets:{ordinary_comment:{committed:0,used:0,pending:0,uncertain:0}}};},async recordOutcome(){return true;},async markCommunityActionUncertain(){return true;},async settleCommunityAction(){return true;},async releaseCommunityAction(){return true;},async reserveCommunityAction(){throw Error('must hold before reservation');},async updateJob(){return true;}};
+ const result=await executeCommunityActionJob({job,now,storage,communityActions:{async submit(){submits++;return {accepted:true};},async readback(){return {available:false,authoritative:false,visible:false};}},jobs:[job],workProfile:'b'});
+ assert.equal(result.status,'deferred');assert.equal(result.reason,'comment-profile-mismatch');assert.equal(result.nextAttemptAt,'2026-12-25T10:15:00.000Z');assert.equal(submits,0);
 });

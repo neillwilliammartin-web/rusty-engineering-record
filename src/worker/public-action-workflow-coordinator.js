@@ -9,6 +9,7 @@ import {
 import { createPublicActionSubmissionReceipt } from '../domain/public-action-submission.js';
 import { transitionJob } from '../domain/jobs.js';
 import { resolvePublicAction } from '../domain/public-actions.js';
+import { nextProfileCommentWake } from '../domain/profile-comment-pacing.js';
 import { recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import {
@@ -32,6 +33,7 @@ function nextNaturalHeartbeatAt(value) {
 }
 // Keep supported public-action kinds on the durable Workflow path.
 // Profile B is restricted to public comments and replies; posts and follows remain Profile A only.
+const PROFILE_B_COMMENT_KINDS = new Set(['ordinary-comment', 'notification-reply', 'thread-participation']);
 const PUBLIC_ACTION_KINDS = new Set([
   'post',
   'ordinary-comment',
@@ -518,23 +520,17 @@ export async function runPublicActionPreparationStep({
       if (!marker || typeof marker.actionId !== 'string' || !marker.actionId.trim() || !pendingJob) {
         throw new TypeError('pending public-action submission marker is invalid');
       }
-      if (marker.state === 'prepared' && !pending?.outcome && current.workProfile !== 'a') {
-        // A prepared marker has not started its POST. Leave it untouched for
-        // Profile A without acquiring a lease that this read-only wake cannot
-        // legitimately complete.
-        return {
-          status: current.workProfile === 'b'
-            ? 'profile-b-prepared-marker-deferred' : 'non-profile-a-prepared-marker-deferred',
-          job: pendingJob,
-          actionId: marker.actionId,
-          receipt: null,
-          publicWrites: 0,
-          readbackOnlyRecovery: false,
-          lastPublicWriteAt: current.lastPublicWriteAt,
-          pendingHeartbeatCompletion: null,
-          heartbeatState,
-          subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
-        };
+      if (marker.state === 'prepared' && !pending?.outcome && current.workProfile === 'b' && !PROFILE_B_COMMENT_KINDS.has(pendingJob.kind)) {
+        return { status: 'profile-b-prepared-marker-deferred', job: pendingJob, actionId: marker.actionId, receipt: null,
+          publicWrites: 0, readbackOnlyRecovery: false, lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null, heartbeatState, subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
+      }
+      const preparedProfile = pending?.intent?.workProfile;
+      if (marker.state === 'prepared' && !pending?.outcome && (preparedProfile === 'a' || preparedProfile === 'b') && preparedProfile !== current.workProfile) {
+        return { status: 'profile-mismatch-deferred', reason: 'comment-profile-mismatch', job: pendingJob,
+          actionId: marker.actionId, receipt: null, publicWrites: 0, readbackOnlyRecovery: false,
+          nextAttemptAt: nextProfileCommentWake(now, preparedProfile), lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null, heartbeatState, subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot() };
       }
       let lease = heartbeatState.activeRun;
       if (!lease) {
@@ -931,9 +927,11 @@ export async function runPublicActionSubmissionStep({
         job.idempotencyKey !== intent.idempotencyKey || job.sourceId !== intent.sourceId) {
       throw new Error('prepared public-action job and saved intent do not match exactly');
     }
-    if (current.workProfile === 'b' &&
-        !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind)) {
+    if (current.workProfile === 'b' && !PROFILE_B_COMMENT_KINDS.has(job.kind)) {
       throw new Error('Profile B may submit comments and replies only');
+    }
+    if (intent.workProfile && intent.workProfile !== current.workProfile) {
+      throw new Error('public-action profile attribution does not match the active Workflow profile');
     }
     const storage = runtime.ports.storage;
     if (typeof storage?.beginPublicActionSubmission !== 'function' ||
@@ -1080,6 +1078,9 @@ export async function runPublicActionSubmissionStep({
     }
     const transportOutcome = submission.transportOutcome;
     const submittedAt = validNow(submission.submissionStartedAt ?? marker.startedAt ?? now);
+    // The submission marker is created after the callback's initial clock
+    // read. Compare it with a fresh post-submit clock, not that stale value.
+    const submissionObservedAt = validNow(runtime.ports.clock.now());
     const wakeStartedAtMs = Date.parse(current.scheduledAt);
     const submittedAtMs = Date.parse(submittedAt);
     const wakeEndsAtMs = wakeStartedAtMs + 30 * 60_000;
@@ -1089,7 +1090,7 @@ export async function runPublicActionSubmissionStep({
     const attempted = !['not-sent', 'disabled'].includes(transportOutcome) &&
       Number.isFinite(wakeStartedAtMs) &&
       submittedAtMs >= wakeStartedAtMs && submittedAtMs < wakeEndsAtMs &&
-      submittedAtMs <= Date.parse(now);
+      submittedAtMs <= Date.parse(submissionObservedAt);
     if (attempted) {
       recordCommentActionAttempt(heartbeatState, current.heartbeatId, job.kind, submittedAt);
       const previousWriteAt = Date.parse(heartbeatState.lastPublicWriteAt ?? '');

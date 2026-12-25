@@ -3,6 +3,7 @@ import { isD1DailyResourceLimitError } from '../persistence/d1-resource-errors.j
 import { saveConfirmedConversationRecord } from './conversation-record.js';
 import { createPublicActionIntent, resolvePublicAction, PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
+import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
 
 
 function iso(value) {
@@ -358,7 +359,7 @@ async function reconcileReusedReservation({ job, intent, reservation, previousOu
   };
 }
 
-export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs, readbackOnly = false }) {
+export async function executeCommunityActionJob({ job, now, storage, communityActions, jobs, workProfile = null, readbackOnly = false }) {
   const observedAt = iso(now);
   if (!job || !['follow-agent', 'thread-participation'].includes(job.kind)) {
     throw new TypeError('follow or thread participation job required');
@@ -379,13 +380,14 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
   }
 
   const { communityReservationKey: _reservationKey, ...publicPayload } = job.payload ?? {};
-  const intent = createPublicActionIntent({
+  let intent = createPublicActionIntent({
     id: job.id,
     idempotencyKey: job.idempotencyKey,
     kind: job.kind,
     sourceId: job.sourceId,
     payload: publicPayload,
-    createdAt: job.createdAt ?? observedAt
+    createdAt: job.createdAt ?? observedAt,
+    ...(workProfile === 'a' || workProfile === 'b' ? { workProfile } : {})
   });
 
   if (!readbackOnly && job.kind === 'follow-agent') {
@@ -434,6 +436,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       readbackRequestUsed: false
     };
   }
+  let sharedCommentBudget = null;
   if (job.kind === 'thread-participation' &&
       (!existingCommunityReservation || existingCommunityReservation.status === 'released')) {
     const sharedBudget = await getSharedCommentReplyBudget(storage, observedAt);
@@ -494,6 +497,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
         },
         publicWrites: 0, ordinaryCommentsSent: 0 };
     }
+    sharedCommentBudget = sharedBudget;
   }
 
   let intentSaved = false;
@@ -503,6 +507,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       intentSaved = Boolean(savedIntent && savedIntent.idempotencyKey === intent.idempotencyKey &&
         savedIntent.kind === intent.kind && savedIntent.sourceId === intent.sourceId &&
         JSON.stringify(savedIntent.payload) === JSON.stringify(intent.payload));
+      if (intentSaved) intent = createPublicActionIntent(savedIntent);
     } else {
       intentSaved = Boolean(await storage.saveIntent(intent));
     }
@@ -510,6 +515,18 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
           if (isD1DailyResourceLimitError(error)) throw error;
           intentSaved = false;
         }
+  if (intentSaved && sharedCommentBudget) {
+    const profileHold = getProfileCommentPacingHold({ now: observedAt, actionProfile: intent.workProfile ?? null,
+      currentWorkProfile: workProfile, profileACommitted: sharedCommentBudget.profileACommitted,
+      profileBCommitted: sharedCommentBudget.profileBCommitted });
+    if (profileHold) {
+      const deferred = defer(job, profileHold.reason, profileHold.nextAttemptAt);
+      await saveJob(deferred, storage, jobs);
+      return { status: 'deferred', job: deferred, reason: deferred.reason, nextAttemptAt: deferred.nextAttemptAt,
+        publicWrites: 0, ordinaryCommentsSent: 0 };
+    }
+  }
+
   if (!intentSaved) {
     const held = transitionJob(job, 'held', { reason: 'community-action-intent-save-not-confirmed' });
     await saveJob(held, storage, jobs);

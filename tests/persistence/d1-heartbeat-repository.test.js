@@ -1226,6 +1226,23 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
   assert.equal(snapshot.joinedUsed, 0);
 });
 
+test('shared comment snapshot attributes both ledgers and charges legacy work to both profiles', async () => {
+  const f = fixture(), at = '2026-12-20T22:45:00.000Z';
+  const profileAJob = job('profile-a-notification', 'notification-reply');
+  const profileBJob = job('profile-b-thread', 'thread-participation');
+  await f.repository.saveJob(profileAJob); await f.repository.saveJob(profileBJob);
+  await f.repository.saveIntent(createPublicActionIntent({ id: profileAJob.id, idempotencyKey: profileAJob.idempotencyKey, kind: profileAJob.kind, sourceId: profileAJob.sourceId, payload: profileAJob.payload, createdAt: at, workProfile: 'a' }));
+  await f.repository.saveIntent(createPublicActionIntent({ id: profileBJob.id, idempotencyKey: profileBJob.idempotencyKey, kind: profileBJob.kind, sourceId: profileBJob.sourceId, payload: profileBJob.payload, createdAt: at, workProfile: 'b' }));
+  await assert.rejects(() => f.repository.saveIntent(createPublicActionIntent({ id: profileAJob.id, idempotencyKey: profileAJob.idempotencyKey, kind: profileAJob.kind, sourceId: profileAJob.sourceId, payload: profileAJob.payload, createdAt: at, workProfile: 'b' })), /public action intent ID conflict/u);
+  assert.equal((await f.repository.reserveUsage('notificationReplies', 1, profileAJob.id, at)).ok, true);
+  const key = `${profileBJob.idempotencyKey}:community:${at.slice(0,10)}:first-attempt`;
+  assert.equal((await f.repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now: at })).ok, true);
+  assert.equal((await f.repository.reserveUsage('ordinaryComments', 1, 'legacy-comment-without-profile-intent', at)).ok, true);
+  const snapshot = await f.repository.getSharedCommentReplyBudgetSnapshot(at);
+  assert.equal(snapshot.committed, 3); assert.equal(snapshot.profileACommitted, 2);
+  assert.equal(snapshot.profileBCommitted, 2); assert.equal(snapshot.profileUnknownCommitted, 1);
+});
+
 test('community writing pool accounts for same-day reservations created before the pool existed', async () => {
   const f = fixture();
   const legacyLimits = createLimitTable({

@@ -226,16 +226,29 @@ function safeHeartbeatId(result, rawSteps, stepResults) {
  */
 export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}) {
   const rawSteps = Array.isArray(result?.steps) ? result.steps : [];
+  const workflowNotificationSummary = result?.notificationSummary ?? (result?.workflowResult === true ? {
+    replyJobsCreated: result?.notificationReplyJobsPersisted ??
+      (typeof result?.notificationReplyJobId === 'string' && result.notificationReplyJobId.trim() ? 1 : null),
+    draftAttempts: result?.notificationReplyDraftAttempts ?? null,
+    draftAccepted: result?.notificationReplyDraftAccepted ?? null,
+    pendingWorkCount: result?.replyWorkPendingCount ?? null,
+    notificationPageCursorHasMore: typeof result?.notificationPageHasMore === 'boolean'
+      ? result.notificationPageHasMore : null,
+    notificationInboxReadFailed: result?.notificationInboxReadStatus === 'unavailable'
+      ? true : result?.notificationInboxReadStatus === 'available' ? false : null
+  } : null);
   const workflowStep = result?.workflowResult === true ? [{
     step: result?.executedSteps ?? result?.envelope?.stepCount ?? null,
     status: result?.heartbeatStatus ?? result?.status,
     heartbeatReport: result?.heartbeatReport ?? null,
     researchProfileAttempted: result?.workProfile ?? null,
-    publicWrites: result?.publicActionWrites ?? result?.publicWrites ?? null,
+    publicWrites: result?.publicActionEvidence?.attempted === true
+      ? Math.max(1, optionalCount(result?.publicActionWrites ?? result?.publicWrites) ?? 0)
+      : result?.publicActionWrites ?? result?.publicWrites ?? null,
     ordinaryCommentsAttempted: result?.ordinaryCommentsAttempted ?? null,
     ordinaryCommentsSent: result?.ordinaryCommentsSent ?? null,
     research: result?.researchSummary ?? null,
-    notificationSync: result?.notificationSummary ?? null
+    notificationSync: workflowNotificationSummary
   }] : [];
   const effectiveSteps = rawSteps.length ? rawSteps : workflowStep;
   const stepResults = effectiveSteps.map(getStepResult);
@@ -260,8 +273,15 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
     optionalCount(step?.research?.initialCommentsFirstPassAccepted ?? step?.research?.firstPassAccepted))) : null;
   const notificationRepliesCreated = stepResults.length ? sumOptional(stepResults.map(step =>
     optionalCount(step?.notificationSync?.replyJobsCreated ?? step?.notifications?.replyJobsCreated)))
-    : optionalCount(result?.notificationReplyJobsCreated ?? (result?.notificationReplyJobId ? 1 : null));
-  const publicWrites = optionalCount(result?.stepBatch?.publicWrites ?? result?.publicWrites ?? result?.publicActionWrites);
+    : optionalCount(result?.notificationReplyJobsPersisted ?? result?.notificationReplyJobsCreated ??
+      (result?.notificationReplyJobId ? 1 : null));
+  const reportedPublicWrites = result?.stepBatch?.publicWrites ?? result?.publicWrites ?? result?.publicActionWrites;
+  const publicWrites = result?.publicActionEvidence?.attempted === true
+    ? Math.max(1, optionalCount(reportedPublicWrites) ?? 0)
+    : optionalCount(reportedPublicWrites);
+  const publicSubmissionsAccepted = result?.publicActionEvidence?.attempted === true
+    ? result.publicActionEvidence.publicReadbackVisible === true ? 1 : null
+    : result?.publicActionEvidence?.attempted === false ? 0 : null;
   const timestampMs = Number(scheduledTime);
   const timestamp = Number.isFinite(timestampMs) && timestampMs > 0
     ? new Date(timestampMs).toISOString()
@@ -273,13 +293,17 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
   const latestNotification = [...stepResults].reverse().find(step =>
     step?.notificationSync || step?.notifications)?.notificationSync ??
     [...stepResults].reverse().find(step => step?.notifications)?.notifications ?? null;
-  const discoveryBudget = latestResearch?.requestBudgets?.discussionDiscovery;
-  const optionalResearchBudget = latestResearch?.requestBudgets?.optionalResearch;
-  const freshThreadReadsBudget = latestResearch?.requestBudgets?.freshThreadReads;
+  const workflowBudgetLanes = result?.envelope?.subrequestBudgetSnapshot?.lanes ?? null;
+  const discoveryBudget = latestResearch?.requestBudgets?.discussionDiscovery ??
+    workflowBudgetLanes?.['research-discovery'];
+  const optionalResearchBudget = latestResearch?.requestBudgets?.optionalResearch ??
+    workflowBudgetLanes?.['research-optional'];
+  const freshThreadReadsBudget = latestResearch?.requestBudgets?.freshThreadReads ??
+    workflowBudgetLanes?.['research-thread-reads'];
   const latestRawStep = rawSteps.at(-1);
   const latestStepResult = stepResults.at(-1);
   const notification = latestNotification && typeof latestNotification === 'object' ? latestNotification
-    : result?.notificationSummary && typeof result.notificationSummary === 'object' ? result.notificationSummary : {};
+    : workflowNotificationSummary && typeof workflowNotificationSummary === 'object' ? workflowNotificationSummary : {};
   const notificationDraftAttempts = optionalCount(reportCounts?.notificationDraftAttempts) ??
     sumOptional(stepResults.map(step => optionalCount(step?.notificationSync?.draftAttempts ?? step?.notifications?.draftAttempts))) ??
     optionalCount(notification.draftAttempts ?? result?.notificationReplyDraftAttempts);
@@ -330,6 +354,8 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       step_count: optionalCount(result?.stepBatch?.stepCount ?? result?.envelope?.stepCount ?? result?.executedSteps ?? (rawSteps.length ? rawSteps.length : null)),
       public_writes: publicWrites,
       public_writes_attempted: publicWrites,
+      public_submission_attempts: publicWrites,
+      public_submissions_accepted: publicSubmissionsAccepted,
       ordinary_comments_sent: ordinaryCommentsSent,
       ordinary_comments_attempted: ordinaryCommentsAttempted,
       research_comments_queued: researchCommentsQueued,
@@ -349,6 +375,7 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       research_fresh_thread_reads_used: optionalCount(freshThreadReadsBudget?.used),
       research_fresh_thread_reads_limit: optionalCount(freshThreadReadsBudget?.limit),
       research_fresh_thread_reads_remaining: optionalCount(freshThreadReadsBudget?.remaining),
+      research_request_budget_snapshot: safeOperationalSnapshot(result?.envelope?.subrequestBudgetSnapshot),
       research_discovery_sources: latestResearch ? safeDiscoverySources(latestResearch) : null,
       internal_action_budget: safeOperationalSnapshot(
         latestStepResult?.resourceBudgetDiagnostics ?? latestRawStep?.resourceBudgetDiagnostics
@@ -368,17 +395,20 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
         : typeof notification.pageCursorAdvanced === 'boolean' ? notification.pageCursorAdvanced : null,
       notification_cursor_has_more: typeof notification.notificationPageCursorHasMore === 'boolean'
         ? notification.notificationPageCursorHasMore
-        : typeof notification.pageCursorHasMore === 'boolean' ? notification.pageCursorHasMore : null,
+        : typeof notification.pageCursorHasMore === 'boolean' ? notification.pageCursorHasMore
+          : typeof result?.notificationPageHasMore === 'boolean' ? result.notificationPageHasMore : null,
       notification_inbox_read_failed: typeof notification.notificationInboxReadFailed === 'boolean'
         ? notification.notificationInboxReadFailed
         : typeof notification.inboxReadFailed === 'boolean' ? notification.inboxReadFailed : null,
       notification_inbox_deferred_for_budget: typeof notification.notificationInboxReadDeferredForBudget === 'boolean'
         ? notification.notificationInboxReadDeferredForBudget
         : typeof notification.inboxReadDeferredForBudget === 'boolean' ? notification.inboxReadDeferredForBudget : null,
-      public_actions_attempted: optionalCount(reportCounts?.publicActionsAttempted),
-      public_actions_visible: optionalCount(reportCounts?.publicActionsVisible),
+      public_actions_attempted: optionalCount(reportCounts?.publicActionsAttempted) ?? publicWrites,
+      public_actions_visible: optionalCount(reportCounts?.publicActionsVisible) ??
+        (result?.publicActionEvidence?.publicReadbackVisible === true ? 1 : null),
       public_actions_confirmed: optionalCount(reportCounts?.publicActionsConfirmed),
-      public_actions_unverified: optionalCount(reportCounts?.commentActionsNotVerified),
+      public_actions_unverified: optionalCount(reportCounts?.commentActionsNotVerified) ??
+        (result?.publicActionEvidence?.publicVerificationStatus === 'unverified' ? 1 : null),
       verification_challenge_failures: optionalCount(reportCounts?.verificationChallengeFailures),
       profile_checks_verified: optionalCount(reportCounts?.profileChecksVerified),
       report_counts: reportCounts,

@@ -1228,16 +1228,16 @@ test('preparation step resumes a durable prepared marker into the submit phase w
       async getHeartbeatState() { return heartbeatState(); },
       async listPendingPublicActionSubmissions(limit) {
         calls.push(['pending', limit]);
-        return [{ submission: preparedMarker, job, intent, outcome: null }];
+        return [{ submission: preparedMarker, job, intent: { ...intent, workProfile: 'b' }, outcome: null }];
       },
       async listDueJobs() { throw new Error('prepared marker recovery must not reselect or redraft work'); }
     },
     ports: { clock: { now: () => now }, storage: {} },
-    getSubrequestBudgetSnapshot: () => snapshot()
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
   const result = await runPublicActionPreparationStep({
     step,
-    envelope: envelope(),
+    envelope: envelope({ workProfile: 'b' }),
     env: {},
     runtimeFactory: () => runtime
   });
@@ -1254,7 +1254,7 @@ test('preparation step resumes a durable prepared marker into the submit phase w
   assert.deepEqual(calls, [['pending', 50]]);
 });
 
-test('Profile B defers a prepared-but-not-started marker without acquiring a lease', async () => {
+test('Profile B defers a prepared Profile A comment marker without acquiring a lease', async () => {
   const step = durableStep();
   const calls = [];
   const leaseCalls = [];
@@ -1270,7 +1270,7 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
       async getHeartbeatState() { return { ...heartbeatState(), activeRun: null }; },
       async listPendingPublicActionSubmissions(limit) {
         calls.push(['pending', limit]);
-        return [{ submission: preparedMarker, job, intent, outcome: null }];
+        return [{ submission: preparedMarker, job, intent: { ...intent, workProfile: 'a' }, outcome: null }];
       },
       async listDueJobs() { throw new Error('Profile B must not reselect or submit prepared work'); }
     },
@@ -1292,7 +1292,9 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
     runtimeFactory: () => runtime
   });
 
-  assert.equal(result.status, 'profile-b-prepared-marker-deferred');
+  assert.equal(result.status, 'profile-mismatch-deferred');
+  assert.equal(result.reason, 'comment-profile-mismatch');
+  assert.equal(result.nextAttemptAt, '2026-12-22T01:15:00.000Z');
   assert.equal(result.readbackOnlyRecovery, false);
   assert.equal(result.publicWrites, 0);
   assert.equal(result.envelope.phase, 'notification-page');
@@ -1349,6 +1351,7 @@ test('public-submit step reloads the exact prepared intent and reservation, then
     usageReservationId: 'usage-reservation:one'
   };
   const preparedEnvelope = envelope({
+    workProfile: 'b',
     phase: 'public-submit',
     workUnit: {
       kind: 'public-submit',
@@ -1374,7 +1377,7 @@ test('public-submit step reloads the exact prepared intent and reservation, then
       }
     },
     ports: {
-      clock: { now: () => now },
+      clock: { now: (() => { let reads = 0; return () => new Date(Date.parse(now) + reads++ * 1000).toISOString(); })() },
       storage: {
         async savePublicActionPreparation(id, preparedAt, reservationId) {
           calls.push(['prepare-marker', id, reservationId]);
@@ -1406,7 +1409,7 @@ test('public-submit step reloads the exact prepared intent and reservation, then
         }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot()
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
 
   const result = await runPublicActionSubmissionStep({
@@ -1425,8 +1428,8 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.publicWrites, 1);
-  assert.equal(result.envelope.lastPublicWriteAt, now);
-  assert.equal(result.heartbeatState.lastPublicWriteAt, now);
+  assert.equal(result.envelope.lastPublicWriteAt, markerAfter.startedAt);
+  assert.equal(result.heartbeatState.lastPublicWriteAt, markerAfter.startedAt);
   assert.equal(result.heartbeatState.notificationReplyActionsByHeartbeat.count, 1);
   assert.equal(JSON.stringify(result.envelope).includes('A public reply.'), false);
   assert.ok(calls.some(call => call[0] === 'begin-marker' &&
@@ -2975,4 +2978,18 @@ test('an accepted comment with a verified receipt remains readback-only after it
   assert.equal(result.actionId, actionId);
   assert.equal(result.readbackOnlyRecovery, true);
   assert.equal(result.publicWrites, 0);
+});
+
+
+test('Profile B resumes its own prepared comment marker',async()=>{
+ const step=durableStep(),calls=[],preparedMarker={...marker,state:'prepared',preparedAt:now,startedAt:null,usageReservationId:'usage-reservation:one'};
+ const runtime={repository:{async getHeartbeatState(){return heartbeatState();},async listPendingPublicActionSubmissions(limit){calls.push(['pending',limit]);return [{submission:preparedMarker,job,intent:{...intent,workProfile:'b'},outcome:null}];},async listDueJobs(){throw Error('must not redraft');}},ports:{clock:{now:()=>now},storage:{}},getSubrequestBudgetSnapshot:()=>snapshot({workProfile:'b'})};
+ const result=await runPublicActionPreparationStep({step,envelope:envelope({workProfile:'b'}),env:{},runtimeFactory:()=>runtime});
+ assert.equal(result.status,'prepared');assert.equal(result.envelope.workProfile,'b');assert.equal(result.preparedPublicAction.actionId,actionId);assert.deepEqual(calls,[['pending',50]]);
+});
+
+test('public-submit refuses a comment intent attributed to the other profile',async()=>{
+ const step=durableStep(),runtime={repository:{async getHeartbeatState(){return heartbeatState();},async getJob(){return job;},async getPublicActionIntent(){return {...intent,workProfile:'a'};}},ports:{clock:{now:()=>now},storage:{async beginPublicActionSubmission(){throw Error('must block before POST marker');}}},getSubrequestBudgetSnapshot:()=>snapshot({workProfile:'b'})};
+ await assert.rejects(()=>runPublicActionSubmissionStep({step,envelope:envelope({workProfile:'b',phase:'public-submit',workUnit:{kind:'public-submit',recordId:actionId,reservationId:null}}),env:{},runtimeFactory:()=>runtime}),/profile attribution does not match/u);
+ assert.equal(step.calls.length,1);
 });

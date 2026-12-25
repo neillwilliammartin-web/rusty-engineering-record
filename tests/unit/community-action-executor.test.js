@@ -339,7 +339,7 @@ test('joined discussions can borrow unused capacity but cannot exceed 50 combine
   assert.equal(calls.submits.length, 0);
 });
 
-test('joined discussions can continue beyond 30 while paced shared capacity remains available', async () => {
+test('unattributed joined discussions count against both 25-action profile allocations', async () => {
   const later = '2026-12-07T18:00:00.000Z';
   const h = createHarness({ now: later });
   const { ports, repository, calls } = communityPorts(h, { visible: ['community-borrowed-capacity'] });
@@ -353,10 +353,12 @@ test('joined discussions can continue beyond 30 while paced shared capacity rema
     jobs: [makeJob('thread-participation', 'community-borrowed-capacity')],
     heartbeatState: h.heartbeatState
   }, ports);
-  assert.equal(result.job.state, 'completed');
-  assert.equal(calls.submits.length, 1);
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'profile-comment-daily-limit');
+  assert.equal(result.job.nextAttemptAt, '2026-12-08T00:00:00.000Z');
+  assert.equal(calls.submits.length, 0);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(later);
-  assert.equal(snapshot.buckets.ordinary_comment.committed, 31);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 30);
 });
 
 test('heartbeat executes a self-checked discussion job with intent-before-send, readback and saved budget', async () => {
@@ -981,7 +983,7 @@ test('a verified follow-up preserves the original conversation and increments it
   assert.equal(conversationRecords[0].ourCommentText, 'A useful source-grounded reply with a clear next check.');
 });
 
-test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {
+test('a saved conversation follow-up survives the daily comment cap and resumes at the next profile wake without redrafting', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
   for (let index = 0; index < 50; index += 1) {
@@ -995,15 +997,16 @@ test('a saved conversation follow-up survives the daily comment cap and executes
       joinedAt: '2026-12-06T10:00:00.000Z', parentCommentId: 'human-7',
       lastCommentCount: 12, lastCommentIds: ['human-7'], newCommentsSinceJoin: 5 }
   });
-  let result = await runHeartbeat({ runId: 'midnight-followup-before-reset', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  let result = await runHeartbeat({ runId: 'midnight-followup-before-reset', workProfile: 'a', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
   job = result.job;
   assert.equal(job.state, 'deferred');
   assert.equal(job.nextAttemptAt, '2026-12-08T00:00:00.000Z');
   assert.equal(calls.submits.length, 0);
   assert.equal(conversationRecords.length, 0);
 
-  h.clock.advanceBy(12 * 60 * 60_000);
-  result = await runHeartbeat({ runId: 'midnight-followup-after-reset', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
+  // The saved action resumes at Profile A's first natural wake after reset.
+  h.clock.advanceBy(12 * 60 * 60_000 + 15 * 60_000);
+  result = await runHeartbeat({ runId: 'midnight-followup-after-reset', workProfile: 'a', leaseMs: 60_000, jobs: [job], heartbeatState: h.heartbeatState }, ports);
   assert.equal(result.job.state, 'completed');
   assert.equal(calls.submits.length, 1);
   assert.equal(conversationRecords.length, 1);
