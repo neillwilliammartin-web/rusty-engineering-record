@@ -1,6 +1,6 @@
 ## 2026-12-25 00:10 UTC — use the actual public-readback completion for bounded continuation
 
-**Current production baseline:** Worker v387, version `8c375432-8fd6-4ce2-a68e-5a703878c5d0`, deployment `0ab8d283-e608-4866-b796-6f7ed99112c0`, at 100% traffic from release commit `39847f26beab81627f9909f0f88094e0bc4d85ee`.
+**Current production baseline:** Worker v388, version `8c375432-8fd6-4ce2-a68e-5a703878c5d0`, deployment `0ab8d283-e608-4866-b796-6f7ed99112c0`, at 100% traffic from release commit `39847f26beab81627f9909f0f88094e0bc4d85ee`.
 
 **Exact defect:** The preparation step correctly returns `pendingHeartbeatCompletion: null` while advancing to `public-readback`. The readback step then creates the actual completion record. The previous continuation gate incorrectly read the completion from the preparation result, so it could never continue after a real readback-only recovery. Earlier tests had mocked the completion on the preparation result and did not exercise the real step sequence.
 
