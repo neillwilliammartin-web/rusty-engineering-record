@@ -1,3 +1,13 @@
+## 2026-12-25T11:43:22.708Z — PR #1357 writing-diagnostics branch archived (1/1 exact SHA)
+
+| Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | `fix/heartbeat-writing-diagnostics-20261225` | `1391d995b5895c189e901826e7e2d61d3f320a1c` | `archive/recycle-bin/2026-12/branch-fix/heartbeat-writing-diagnostics-20261225` | PR #1357 merged; deployed in Worker v413 | Adds bounded, content-free failure classification to writing-draft warning events; exact source and archive refs independently fetched and matched (1/1). | Original source ref retained |
+
+The original branch was not deleted, moved, rewritten or force-updated. The production release branch is not archived. No production/runtime, D1, Workflow, Cron, secret, model, quota or live Moltbook activity changed by this archive operation.
+
+---
+
 ## 2026-12-24T23:50:27Z — four exact-SHA branch archives
 
 These branches are archived in the recycle bin. Original source refs are deliberately retained; no source branch was deleted or rewritten.
