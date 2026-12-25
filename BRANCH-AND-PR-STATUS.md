@@ -1,3 +1,12 @@
+## 2026-12-25T15:52:00Z — branch and PR inventory
+
+- PR #1363: MERGED, source merge d79666029c637dccac22a75292409deb990910f0; release deployed v417; follow-up inference-cap PR #1364 is merged as f4f6719fb15ebfd9c4d15e1353ac0fafb660d401 but its controlled release run failed safely at preflight and is NOT deployed.
+- PR #1364 tested head 7bcf49516e57d774590e00855f8290305cf293d4; post-merge source branch tip fc48de4eadd8713c8a3dc084aa99f01a12811aa1. Both snapshots archived separately; original source branch retained.
+- PR #1366: OPEN / DRAFT / NOT MERGED. Branch fix/20261225-repair-attempt-reservation-accounting; exact head 8c2dc18a0303f3e632a596e031c9879b8173e744; base f4f6719fb15ebfd9c4d15e1353ac0fafb660d401. Four GitHub Actions gates pass; Cloudflare Workers and Pages check suite pending.
+- PR #1365: CLOSED UNMERGED duplicate of #1364; exact source snapshot archived. PR #1361/#1362: CLOSED UNMERGED superseded by #1363; exact source snapshots archived.
+
+---
+
 ## Current PR inventory — 2026-12-25T15:45:23Z
 
 - **PR #1363:** merged as `d79666029c637dccac22a75292409deb990910f0`; deployed v417 at 100%. Tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`; controlled release #51807358047 SUCCESS.
