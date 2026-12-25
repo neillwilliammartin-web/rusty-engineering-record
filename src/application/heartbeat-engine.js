@@ -1709,20 +1709,40 @@ function nextMidnight(now) {
   return next.toISOString();
 }
 
-function pacedCommentAllowance(now) {
-  const dayStart = Date.parse(now.slice(0, 10) + 'T00:00:00.000Z');
+export function pacedCommentAllowance(now) {
   const instant = Date.parse(now);
-  if (!Number.isFinite(dayStart) || !Number.isFinite(instant)) return 0;
-  const elapsed = Math.max(0, Math.min(24 * 60 * 60_000, instant - dayStart));
+  if (!Number.isFinite(instant)) return 0;
+  const date = new Date(instant);
+  const hour = date.getUTCHours();
+  const minute = date.getUTCMinutes();
+  const profileAllowance = COMMENT_POLICY.PER_DAY / 2;
+  const allowanceAtWakeCount = count =>
+    Math.floor((Math.min(24, count) * profileAllowance) / 24 + 0.5);
+
+  // Profile A owns each :15 slot and Profile B each :45 slot. Each receives
+  // 25 paced opportunities across its 24 daily wakes; rounding places its
+  // additional opportunity at its 12th wake rather than giving both extras
+  // to Profile A. The durable shared ledger remains the final 50/day gate.
+  const profileAWakes = hour + (minute >= 15 ? 1 : 0);
+  const profileBWakes = hour + (minute >= 45 ? 1 : 0);
   return Math.min(COMMENT_POLICY.PER_DAY,
-    Math.max(1, Math.ceil(elapsed / (24 * 60 * 60_000) * COMMENT_POLICY.PER_DAY)));
+    allowanceAtWakeCount(profileAWakes) + allowanceAtWakeCount(profileBWakes));
 }
 
 function nextPacedCommentWake(now, committed) {
-  const dayStart = Date.parse(now.slice(0, 10) + 'T00:00:00.000Z');
-  const threshold = dayStart +
-    ((Math.max(0, Number(committed)) / COMMENT_POLICY.PER_DAY) * 24 * 60 * 60_000) + 1;
-  return nextOfficialCronWake(threshold);
+  const instant = Date.parse(now);
+  if (!Number.isFinite(instant)) return nextOfficialCronWake(Date.now());
+  const utcDate = now.slice(0, 10);
+  const committedCount = Math.max(0, Number(committed) || 0);
+  let candidate = nextOfficialCronWake(instant);
+  // Find the next actual allowance release, not a continuous approximation.
+  // Never carry a pacing hold beyond the current UTC accounting day.
+  for (let index = 0; index < 48; index += 1) {
+    if (candidate.slice(0, 10) !== utcDate) return nextMidnight(now);
+    if (pacedCommentAllowance(candidate) > committedCount) return candidate;
+    candidate = nextOfficialCronWake(Date.parse(candidate));
+  }
+  return nextMidnight(now);
 }
 
 /**
@@ -2409,9 +2429,9 @@ export async function runHeartbeat(input, ports) {
   };
 
   const applyCommentDailyPacing = async () => {
-    // Pace the combined 50/day platform allowance across the UTC day. The ceiling grows
-    // by roughly one action per natural :15/:45 wake; unused capacity carries
-    // forward, while lane selection alternates notification and discussion.
+    // Release 25 paced opportunities through each profile's 24 daily wakes.
+    // The combined durable 50/day ledger remains authoritative; unused capacity
+    // carries forward, while lane selection alternates notification/discussion.
     input.commentPacingHold = null;
     const dueFreshCommentWork = input.jobs.some(candidate =>
       ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
