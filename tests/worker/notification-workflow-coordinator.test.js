@@ -1468,6 +1468,7 @@ test('a failed comment read does not reprocess the same saved notification twice
   let commentCommits = 0;
   let scanCursorCommits = 0;
   const processedThisWakeInputs = [];
+  const readFailedInputs = [];
   const outcome = await runNotificationPostSelectionWorkflow({
     step,
     envelope: initial,
@@ -1505,6 +1506,7 @@ test('a failed comment read does not reprocess the same saved notification twice
             async processCommentWorkUnit(input) {
               commentReads += 1;
               processedThisWakeInputs.push(input.processedCommentIdsThisWake);
+              readFailedInputs.push(input.readFailedPrevious);
               assert.equal(input.postId, 'post-saved-retry');
               if (commentReads === 1) {
                 assert.deepEqual(input.processedCommentIdsThisWake, []);
@@ -1553,6 +1555,7 @@ test('a failed comment read does not reprocess the same saved notification twice
   });
   assert.equal(commentReads, 2);
   assert.deepEqual(processedThisWakeInputs, [[], ['saved-comment-1']]);
+  assert.deepEqual(readFailedInputs, [false, true]);
   assert.equal(commentCommits, 0, 'the failed full-thread read keeps its comment cursor unadvanced');
   assert.equal(scanCursorCommits, 0, 'the incomplete comment page keeps the global scan cursor unadvanced');
   assert.equal(outcome.status, 'held');
