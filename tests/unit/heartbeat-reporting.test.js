@@ -1976,6 +1976,109 @@ test('Workflow-nested public action evidence is included in scheduled wake total
   assert.doesNotMatch(formatted, /Notification replies confirmed: 1/u);
 });
 
+
+test('Workflow heartbeat reports reuse profile-check evidence and preserve unavailable notification values', () => {
+  const heartbeatId = 'hb-profile-and-inbox-diagnostics';
+  const wakeSlot = '2026-12-25T00:15:00.000Z';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: wakeSlot,
+    updatedAt: '2026-12-25T00:17:33.000Z',
+    finishedAt: '2026-12-25T00:17:33.000Z',
+    status: 'completed-with-holds',
+    events: [
+      createHeartbeatEvent({
+        id: heartbeatId + ':profile-check',
+        heartbeatId,
+        at: '2026-12-25T00:16:15.000Z',
+        type: 'profile-check-completed',
+        description: 'The anonymous public profile snapshot was read.',
+        details: {
+          workerRunId: heartbeatId,
+          available: true,
+          profileName: 'rustybollocks',
+          publicRecentPostsCount: 20,
+          publicRecentCommentsCount: 50,
+          publicListedPostsCount: 20,
+          publicListedCommentsCount: 50,
+          publicListedVerifiedPostsCount: 0,
+          publicListedVerifiedCommentsCount: 0,
+          latestPublicPostId: 'latest-post-id',
+          latestPublicPostAt: '2026-12-23T20:16:19.433Z',
+          latestPublicCommentId: 'latest-comment-id',
+          latestPublicCommentAt: '2026-12-24T22:16:14.086Z',
+          publicActivitySnapshot: {
+            source: 'anonymous-public-profile-api-posts-and-comments',
+            checkedAt: '2026-12-25T00:16:15.386Z',
+            publicProfileUrl: 'https://www.moltbook.com/u/rustybollocks',
+            recentPosts: 20,
+            recentComments: 50,
+            postsReturnedByRenderedProfile: null,
+            renderedProfileReadback: {
+              attempted: true,
+              status: 'parse-rejected',
+              reason: 'rendered-profile-posts-tab-missing',
+              htmlChars: 20002,
+              postsParsed: 0
+            },
+            postsWithoutVisibleVerifiedMark: ['post-1', 'post-2'],
+            postsSnapshotLimited: true,
+            commentsSnapshotLimited: true,
+            postsWithVerifiedStatus: 0,
+            commentsWithVerifiedStatus: 0
+          }
+        }
+      }),
+      createHeartbeatEvent({
+        id: heartbeatId + ':workflow-report',
+        heartbeatId,
+        at: '2026-12-25T00:17:33.000Z',
+        type: 'heartbeat-report-updated',
+        description: 'The Workflow report contains the notification and home activity status.',
+        details: {
+          workerRunId: heartbeatId,
+          wakeSlot,
+          workflow: true,
+          workflowSummary: {
+            workProfile: 'a',
+            workflowStatus: 'incomplete',
+            workflowStepCount: 30,
+            notificationInboxReadStatus: 'available',
+            notificationReplyJobsPersisted: 1,
+            replyWorkPendingCount: 3,
+            homeActivityStatus: 'deferred',
+            homeActivityPostsAvailable: 0,
+            notificationPageHasMore: true,
+            notificationPageCursorStatus: 'held',
+            postQueueStatus: 'more-pending'
+          }
+        }
+      })
+    ]
+  });
+  assert.equal(report.profileCheck.available, true);
+  assert.equal(report.profileCheck.publicRecentPostsCount, 20);
+  assert.equal(report.profileCheck.publicRecentCommentsCount, 50);
+  assert.equal(report.profileCheck.publicListedVerifiedPostsCount, 0);
+  assert.equal(report.profileCheck.publicActivitySnapshot.renderedProfileReadback.status, 'parse-rejected');
+  assert.equal(report.profileCheck.publicActivitySnapshot.renderedProfileReadback.postsParsed, 0);
+  assert.deepEqual(report.proof.workerRunIds, [heartbeatId]);
+  const inbox = report.proof.notificationInboxDiagnostics[0];
+  assert.equal(inbox.homeActivityReadStatus, 'deferred');
+  assert.equal(inbox.homeActivityPostsAvailable, 0);
+  assert.equal(inbox.pendingReplyWork, 3);
+  assert.equal(inbox.pendingNotificationReplyJobs, 1);
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /Public profile feed: 20 recent posts; 50 recent comments/u);
+  assert.match(formatted, /Profile-list green Verified marks: 0 post\(s\); 0 comment\(s\)/u);
+  assert.match(formatted, /Rendered public profile readback: parse-rejected \(rendered-profile-posts-tab-missing\); parsed posts: 0/u);
+  assert.match(formatted, /home activity deferred \(0 posts\); saved reply work pending: 3; persisted reply jobs: 1/u);
+  assert.match(formatted, /Notifications acknowledged after a reply: NOT AVAILABLE/u);
+  assert.match(formatted, /Notifications safely retired without a reply: NOT AVAILABLE/u);
+  assert.match(formatted, /Notifications that could not be safely retired: NOT AVAILABLE/u);
+  assert.match(formatted, /not checked separately \(notification processing is reported above\)/u);
+});
+
 test('heartbeat reports scheduled-post QA categories, editorial scores and the resolved writer model', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-scheduled-post-diagnostics',
