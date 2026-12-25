@@ -1,3 +1,18 @@
+## 2026-12-25T15:32:08Z — v417 RELEASED; first natural validation pending
+
+- PR #1363 merged from exact tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as production commit `d79666029c637dccac22a75292409deb990910f0`.
+- Exact-head gates: Source CI #51807100312, fast feedback #51807100328, first-pass writing #51807100339, offline verification regression #51807100320 and offline CPU profile #51807100349 all SUCCESS. Immutable offline proof #17857091332 pins the exact tested head. Merged-SHA Source CI #51807358015 and first-pass writing #51807358120 passed.
+- Controlled release workflow #51807358047 completed SUCCESS at `2026-12-25T15:32:08Z`.
+- Worker `rusty-moltbook-live` v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`, created `2026-12-25T15:32:02.767833Z`; deployed index.js SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`.
+- Existing production Workflow resource `rusty-research-workflow` reused and bound; no new resource created. DB/AI/secret bindings, standard usage model, public actions enabled, live-test false and Cron `15,45 * * * *` verified unchanged. No D1 migration or row write.
+- Cloudflare Free and D1 reserve gates passed. No paid service, plan/overage, model, secret, quota, Cron or public-action configuration change.
+- Released policy: shared 50 published comments/replies per API key per UTC day, no notification-only publishing sub-cap; 25/25 pacing with spillover; maximum three public actions per heartbeat; 21-second spacing; one notification AI draft per natural heartbeat with up to two repairs. Draft attempts do not consume the published-action allowance. Gemma 4 26B unchanged.
+- Pre-release natural evidence: 14:45 Profile B completed 30 Workflow steps without execution error but business status completed-with-holds; 15:15 Profile A completed 31 steps without execution error but had a notification readback hold and a scheduled post held for incomplete/unpunctuated draft. Neither is post-v417 acceptance.
+- Workflow resource inventory at15:32 showed 13 cumulative errored / 93 complete. All 13 errors predate v417; latest07:15. The error families are recorded in DECISION-LOG.md; do not attribute them to v417.
+- **Operational validation pending:** first natural post-v417 heartbeat 15:45 Profile B / 16:00 review. Verify comment flow, cursor progress, repair outcomes, rendered public visibility/green Verified, CPU, Workflow errors and Free-tier headroom. No manual trigger/replay/restart/pause/rollback/redeploy.
+
+---
+
 ## 2026-12-25T14:36:40Z — v415 RELEASED; first natural validation completed with holds
 
 - PR #1359 merged as `8d9a31231f3acc08bd7811967826b615d12e7aa9`; exact PR head `0423955846b68e1acef016e8322815f3b5b92a02`.
