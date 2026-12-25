@@ -1290,3 +1290,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - A clean follow-up candidate branch is being prepared from the deployed release head so that only the retry-budget correction is proposed. No rollback, Worker restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action or D1 write occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:32:08Z.
+
+## 2026-12-25T15:36:41Z — PR #1364 exact-head gates fail on deferred-job recovery scheduling
+
+- Exact candidate SHA: `7a764b506187e693449ff5b3de9aec1b460170e9`; PR #1364 remains draft, open and undeployed.
+- Exact-head first-pass writing #51807966290 passed; offline verification #51807966236 passed. Source CI #51807966308 failed (2,415/2,416 tests), fast feedback #51807966247 failed (2,285/2,286), and offline CPU profile #51807966365 failed (140/141). All three failures identify the same regression at `tests/platform/moltbook-notification-sync.test.js:1983`: an interrupted draft with unknown repair progress should have `nextAttemptAt=2026-12-08T00:00:00.000Z`, but the persisted value is null.
+- Root cause confirmed in `pendingNotificationsNeedingRecovery`: the scheduling/update branch at line 1611 is guarded by `linkedJob.state === 'held'`, while the regression fixture and real recoverable record can already be `deferred`. The inner code already supports preserving deferred state and setting its next-attempt timestamp, but the outer condition prevents it from running. This is a scheduling metadata defect, not an AI quota or provider failure.
+- Candidate-only repair: allow the scheduling branch for both `held` and `deferred` records when `inspectRejectedDraftRetry` returns a known wait reason. Keep held-to-deferred transition semantics, preserve deferred state when already deferred, require the durable update to return true, and retain the UTC reset timestamp. Do not change the three-total-inference cap, 25-minute in-progress lease, crash-safe unknown-progress deferral, Gemma 4 26B, Workers AI reservations, shared 50/day public-action pool, three public actions/heartbeat, 21-second spacing or public verification safeguards.
+- No production action occurred. No Worker deployment/restart/pause, D1 write/migration, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan change or quota change.
+- **event_at:** test failure at `2026-12-25T15:35:25.307705Z`; **recorded_at:** `2026-12-25T15:36:41Z`.
