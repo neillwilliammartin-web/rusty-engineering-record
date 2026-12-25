@@ -34,6 +34,31 @@ const COMMENT_PUBLIC_ACTION_KINDS = new Set([
   'ordinary-comment', 'notification-reply', 'thread-participation'
 ]);
 
+const SAFE_WORKFLOW_JOB_ID = /^[A-Za-z0-9:_-]{1,200}$/u;
+
+function safeWorkflowJobIds(values) {
+  return [...new Set((Array.isArray(values) ? values : [])
+    .map(value => typeof value === 'string' ? value.trim() : '')
+    .filter(value => SAFE_WORKFLOW_JOB_ID.test(value)))].slice(0, 12);
+}
+
+export function collectResearchJobIdsFromOutcomes(...outcomes) {
+  return safeWorkflowJobIds(outcomes.flatMap(outcome =>
+    (Array.isArray(outcome?.outcomes) ? outcome.outcomes : [])
+      .flatMap(item => Array.isArray(item?.diagnostics?.jobIds) ? item.diagnostics.jobIds : [])
+  ));
+}
+
+export function collectHeartbeatReportJobIds(result) {
+  return safeWorkflowJobIds([
+    ...(Array.isArray(result?.researchJobIds) ? result.researchJobIds : []),
+    result?.notificationReplyJobId,
+    result?.publicActionJobId,
+    ...(Array.isArray(result?.publicActionRecoveryEvidence)
+      ? result.publicActionRecoveryEvidence.map(item => item?.jobId ?? item?.actionId) : [])
+  ]);
+}
+
 function renderedBadgeEvidenceFor(saved) {
   const evidence = saved?.renderedBadgeEvidence;
   if (!evidence || typeof evidence !== 'object') return null;
@@ -861,6 +886,7 @@ async function runResearchWorkflowWork({
     researchStepsExecuted: outcome.executedSteps ?? 0,
     protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
     protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
+    researchJobIds: collectResearchJobIdsFromOutcomes(protectedResearchOutcome, outcome),
     protectedResearchDeferredWorkUnit,
     researchDeferredWorkUnit,
     homeActivityStatus: 'deferred',
@@ -1551,12 +1577,7 @@ async function runWorkflowHeartbeatReportStep({
       freshThreadReads: lanes['research-thread-reads']
         ? { used: lanes['research-thread-reads'].used, limit: lanes['research-thread-reads'].limit } : null
     };
-    const jobIds = [...new Set([
-      result?.notificationReplyJobId,
-      result?.publicActionJobId,
-      ...(Array.isArray(result?.publicActionRecoveryEvidence)
-        ? result.publicActionRecoveryEvidence.map(item => item?.jobId ?? item?.actionId) : [])
-    ].filter(value => typeof value === 'string' && value.trim()).map(value => value.trim().slice(0, 200)))].slice(0, 12);
+    const jobIds = collectHeartbeatReportJobIds(result);
     const workflowSummary = {
       workProfile: current.workProfile,
       workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
