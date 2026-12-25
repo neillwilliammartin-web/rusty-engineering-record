@@ -1339,7 +1339,7 @@ test('new inbox notifications without a reply draft remain visible as pending wo
 
 
 
-test('notification reply text without AI-writing proof is deferred and never queued', async () => {
+test('notification reply text without AI-writing proof is held for a controlled retry and never queued', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
@@ -1355,7 +1355,7 @@ test('notification reply text without AI-writing proof is deferred and never que
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 1);
   const held = [...repository.jobs.values()][0];
-  assert.equal(held.state, 'deferred');
+  assert.equal(held.state, 'held');
   assert.equal(held.reason, 'notification-draft-rejected-retryable');
   assert.equal(held.payload.draftAttemptCount, 1);
 });
@@ -1499,7 +1499,7 @@ test('an incomplete notification reply gets one stricter retry on the next wake,
   const jobId = 'notification-reply:comment-day-reset';
   assert.equal(draftCount, 1);
   assert.deepEqual(retryAttempts, [0]);
-  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
   assert.equal(repository.jobs.get(jobId).payload.draftOutcome, 'transient-failure');
   assert.equal(repository.jobs.get(jobId).payload.draftFailureReason, 'reply-format-check-failed');
@@ -1712,7 +1712,7 @@ test('a writing-quality-rejected notification draft retries next wake with struc
   const jobId = 'notification-reply:comment-accepted-retry';
   const held = repository.jobs.get(jobId);
   assert.equal(draftCount, 1);
-  assert.equal(held.state, 'deferred');
+  assert.equal(held.state, 'held');
   assert.equal(held.payload.draftAttemptCount, 1);
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'writing-quality-rejected');
@@ -1792,7 +1792,7 @@ test('separate notifications keep separate retry counts and can fill the heartbe
 
   const firstWake = await sync.sync();
   const first = repository.jobs.get('notification-reply:comment-one');
-  assert.equal(first.state, 'deferred');
+  assert.equal(first.state, 'held');
   assert.equal(first.payload.draftAttemptCount, 1);
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued',
     'the second saved notification uses the remaining heartbeat draft slot');
@@ -2892,7 +2892,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
 });
 
 
-test('daily Neuron exhaustion defers a notification draft until the next UTC day without retrying during the lock', async () => {
+test('daily Neuron exhaustion holds a notification draft outside public submission until the next UTC day', async () => {
   const repository = makeRepository();
   let now = '2026-12-12T16:00:00.000Z';
   let draftCalls = 0;
@@ -2928,7 +2928,7 @@ test('daily Neuron exhaustion defers a notification draft until the next UTC day
   assert.equal(first.replyJobsCreated, 0);
   assert.equal(draftCalls, 1);
   const held = repository.jobs.get(jobId);
-  assert.equal(held.state, 'deferred');
+  assert.equal(held.state, 'held');
   assert.equal(held.reason, 'notification-draft-resource-exhausted');
   assert.equal(held.payload.draftOutcome, 'resource-exhausted');
   assert.equal(held.payload.draftFailureReason, 'ai-daily-neuron-quota-exhausted');
@@ -3730,7 +3730,7 @@ test('provider rejection diagnostics are retained without storing raw provider m
   const result = await sync.sync();
   const job = repository.jobs.get('notification-reply:comment-provider-diagnostics');
   assert.equal(result.replyJobsCreated, 0);
-  assert.equal(job.state, 'deferred');
+  assert.equal(job.state, 'held');
   assert.equal(job.payload.draftFailureReason, 'ai-provider-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerHttpStatus, 503);
@@ -3779,7 +3779,7 @@ test('thrown notification draft errors retain safe stage and code diagnostics wi
   const result = await sync.sync();
   const job = repository.jobs.get('notification-reply:comment-pipeline-diagnostics');
   assert.equal(result.replyJobsCreated, 0);
-  assert.equal(job.state, 'deferred');
+  assert.equal(job.state, 'held');
   assert.equal(job.payload.draftFailureReason, 'WORKER_PIPELINE_FAILURE');
   assert.equal(job.payload.draftFailureDiagnostics.provider.failureClass, 'pipeline-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.failureStage, 'creative-context');
