@@ -2313,3 +2313,14 @@ Eight additional source branches associated with merged/closed PRs #1313, #1314,
 - No production/runtime, Worker, Workflow, D1, secrets, Cron, model, quota or live Moltbook activity changed by this archive pass.
 
 **event_at:** `2026-12-25T00:10:16.108Z`; **prepared_at:** `2026-12-25T00:10:16.108Z`.
+
+
+# PR #1343 merged and exact branch snapshot archived — 2026-12-25T00:48:30Z
+
+- PR #1343 merged at `00:45:21Z` as `38fa5d29a3351f3fb440b135c866fff47996a054`; controlled production release completed SUCCESS at `00:47:35Z`.
+- Production Worker v397 is live at 100% traffic: version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`, deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; exact deployed bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`.
+- Cron remains `15,45 * * * *`; Workflow resource remains registered and bound. Operational acceptance awaits the next natural heartbeat (01:15 UTC; review 01:30 UTC).
+- Source branch `fix/wake-readback-not-attempt-20261225` and archive ref `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225` both resolve to `9b84c5b76978ff7de873b0e8024c30be13fcaf07` (exact match). Source ref retained; no deletion or rewrite.
+- No open candidate PR remains from this follow-up. No production/runtime, D1, Workflow, Cron, secrets, model, quota or live Moltbook activity changed by the archive operation.
+
+**event_at:** `2026-12-25T00:48:30Z`; **prepared_at:** `2026-12-25T00:48:30Z`.
