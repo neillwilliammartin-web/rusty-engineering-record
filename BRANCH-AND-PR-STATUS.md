@@ -1,3 +1,13 @@
+## 2026-12-25T01:22:36Z — consolidated release PR #1345 merged
+
+- PR #1345 `Consolidated heartbeat fixes: safe readback, wake accounting and natural-length writing` squash-merged at 01:22:04Z; release commit `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; source head `983f38b90524cd91cc38ca1e1af02811a2bbf9f6`.
+- Exact-head checks: Source CI 2,375 tests/0 failures, fast feedback PASS, first-pass writing PASS, offline CPU profile PASS.
+- PR #1344 closed as superseded, not merged. Its original branch is retained pending exact-SHA archive.
+- Controlled release run #51701071536 in progress; stale-promotion guard passed; offline CPU profile queued. Merge-SHA Source CI #51701071476 and first-pass writing #51701071518 running. v397 still live at 100%; do not record deployment until exact bundle/promotion is verified.
+- After release verification, archive both source branches by exact SHA, preserving originals.
+
+---
+
 ## 2026-12-25T01:08:33Z — merged reporting branches archived; v397 release remains current
 
 - PRs #1339, #1340 and #1342 are merged and their source branches remain present. Created archive refs at the exact merged PR head SHAs; then fetched both source and archive refs from GitHub and verified 3/3 exact matches:
