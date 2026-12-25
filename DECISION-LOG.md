@@ -1387,3 +1387,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
 
 **event_at / recorded_at:** `2026-12-25T16:00:51Z`.
+
+
+## 2026-12-25T22:59:08Z — owner-approved CPU acceptance ceiling clarified
+
+- Owner confirms the Rusty CPU acceptance criterion is **strictly below 10 ms**, not a separate 5 ms p95 target. Apply the same <10 ms ceiling to scheduled Cron p95, scheduled Cron maximum, and complete unsampled Workflow per-step p95/maximum evidence. Equality at 10 ms fails.
+- This replaces the former internal 5 ms p95 working target in the release acceptance logic; it does not change Cloudflare's Free-plan 10 ms Worker CPU limit, Worker settings, usage model, account plan or quotas.
+- Production evidence at decision time: post-v419 13-sample scheduled Cron maximum 9.281 ms; natural 22:45 UTC sample 3.727 ms (3,727 µs), status success. Both are below 10 ms.
+- PR #1366 is the sole candidate. The CPU policy implementation changes only the release-reserve acceptance script and its regression tests; all exact-head checks must rerun after the commit.
+- No production Worker, D1, Workflow, Cron, model, secret, plan, quota or public-action state was changed by this decision.
+
+**event_at / recorded_at:** 2026-12-25T22:59:08Z.
