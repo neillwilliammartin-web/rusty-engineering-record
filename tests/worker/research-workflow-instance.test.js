@@ -242,7 +242,7 @@ test('a same-wake POST remains an attempt when its following GET-only readback i
 test('a prior-wake public action remains readback-only and consumes no new attempt', () => {
   const actionId = 'notification-reply:prior-wake-post';
   const submission = {
-    status: 'readback-recovery-pending',
+    status: 'submitted',
     actionId,
     publicWrites: 0,
     readbackOnlyRecovery: true,
