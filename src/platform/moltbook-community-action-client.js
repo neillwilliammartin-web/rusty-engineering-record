@@ -186,9 +186,10 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
     : mainEnd >= 0 ? mainEnd : html.length;
   if (commentsEnd <= commentsStart) return null;
   const commentsHtml = html.slice(commentsStart, commentsEnd);
-  if (/(?:data-comment-id|data-commentid|data-id)\s*=|id\s*=\s*["']comment-/iu.test(commentsHtml)) {
-    return null;
-  }
+  // A parent comment may expose its own ID while a nested reply card does not.
+  // Refuse fallback only when the exact target ID is present in this section;
+  // unrelated ancestor/sibling IDs must not hide a unique nested reply card.
+  if (markers.some(marker => commentsHtml.includes(marker))) return null;
 
   const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
   const escaped = firstParagraph.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;')
@@ -211,7 +212,8 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
       continue;
     }
     const container = commentsHtml.slice(tagStart, containerEnd);
-    if (publicPageText(container).includes(expected)) {
+    const hasConflictingCommentId = /(?:data-comment-id|data-commentid|data-id)\s*=|id\s*=\s*["']comment-/iu.test(container);
+    if (!hasConflictingCommentId && publicPageText(container).includes(expected)) {
       let contentIndex = container.indexOf(firstParagraph);
       if (contentIndex < 0) contentIndex = container.indexOf(escaped);
       if (contentIndex >= 0) {

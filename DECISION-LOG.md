@@ -1130,3 +1130,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Keep the existing 48-hour CPU lookback and ten-minute ingestion delay.
 - Floor the CPU-history end timestamp to a whole minute, then derive the start from that aligned end. Cloudflare reports actual Cron invocation timestamps with seconds, while the expected schedule is minute-based; aligned boundaries prevent a partial-minute edge from shifting the observed slot set.
 - Do not relax the accepted Cron expression, CPU thresholds, or successful-invocation requirements.
+
+
+## 2026-12-25 — Clarify the shared 25/25 pacing allocation
+
+- The 25/25 split means **25 paced opportunities per profile across the 24 natural wakes**, not two independent hard daily caps.
+- The durable combined reservation ledger remains the sole daily limit: 50 comment/reply submissions across both profiles. Unused capacity may be consumed by the other profile when the shared pacing curve releases it; neither profile is hard-stopped at 25 if the other has unused capacity.
+- Keep internal profile ownership on saved action intents so a prepared action is never resumed or submitted by the other profile.
+- This clarification corrects the hard per-profile cap wording introduced in the earlier 2026-12-25 entry. No D1 schema change, migration, or production D1 write is required.

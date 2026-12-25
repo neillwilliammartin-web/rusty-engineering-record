@@ -2476,6 +2476,25 @@ test('an incomplete protected Profile B research unit is carried forward without
 });
 
 
+test('final resource snapshots use report time rather than the earlier scheduled slot', async () => {
+  const reportAt = '2026-12-21T20:47:00.000Z';
+  const calls = runtimeFactoryCalls({ now: reportAt });
+  const snapshotTimes = [];
+  calls.repository.getBudgetSnapshots = async at => {
+    snapshotTimes.push(at);
+    return {};
+  };
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
+    step: durableStepStore(),
+    env: {},
+    runtimeFactory: calls.factory
+  });
+  assert.equal(outcome.status, 'complete');
+  assert.deepEqual(snapshotTimes, [reportAt]);
+  assert.notEqual(snapshotTimes[0], scheduledAt);
+});
+
 test('research job IDs flow into the heartbeat report as bounded safe opaque identifiers', () => {
   const researchJobIds = collectResearchJobIdsFromOutcomes(
     {

@@ -424,9 +424,14 @@ test('PostHog summary maps the authentic Workflow envelope and top-level counter
       heartbeatId: 'rusty-online-20261225101500000', workProfile: 'a', executedSteps: 31,
       publicActionWrites: 1,
       publicActionEvidence: { attempted: true, publicReadbackVisible: true, publicVerificationStatus: 'unverified' },
+      heartbeatReport: { counts: {
+        publicActionsAttempted: 0, publicActionsVisible: 1,
+        publicActionsConfirmed: 0, commentActionsNotVerified: 0
+      } },
       notificationReplyJobId: 'notification-reply:test', notificationReplyJobsPersisted: 1,
       notificationReplyDraftAttempts: 1, notificationReplyDraftAccepted: 1,
       replyWorkPendingCount: 4, notificationPageHasMore: true,
+      notificationPageCursorStatus: 'held',
       notificationPageFullyProcessed: true, notificationInboxReadStatus: 'available',
       envelope: {
         stepCount: 32,
@@ -453,6 +458,7 @@ test('PostHog summary maps the authentic Workflow envelope and top-level counter
   assert.equal(event.properties.notification_draft_accepted, 1);
   assert.equal(event.properties.notification_pending_work, 4);
   assert.equal(event.properties.notification_cursor_has_more, true);
+  assert.equal(event.properties.notification_cursor_advanced, false);
   assert.equal(event.properties.research_discovery_requests_used, 0);
   assert.equal(event.properties.research_discovery_requests_limit, 4);
   assert.equal(event.properties.research_optional_requests_used, 1);

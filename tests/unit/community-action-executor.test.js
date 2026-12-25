@@ -339,7 +339,7 @@ test('joined discussions can borrow unused capacity but cannot exceed 50 combine
   assert.equal(calls.submits.length, 0);
 });
 
-test('unattributed joined discussions count against both 25-action profile allocations', async () => {
+test('joined discussions can use unused shared capacity beyond one profile\'s 25-opportunity target', async () => {
   const later = '2026-12-07T18:00:00.000Z';
   const h = createHarness({ now: later });
   const { ports, repository, calls } = communityPorts(h, { visible: ['community-borrowed-capacity'] });
@@ -353,12 +353,10 @@ test('unattributed joined discussions count against both 25-action profile alloc
     jobs: [makeJob('thread-participation', 'community-borrowed-capacity')],
     heartbeatState: h.heartbeatState
   }, ports);
-  assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'profile-comment-daily-limit');
-  assert.equal(result.job.nextAttemptAt, '2026-12-08T00:00:00.000Z');
-  assert.equal(calls.submits.length, 0);
+  assert.equal(result.job.state, 'completed');
+  assert.equal(calls.submits.length, 1);
   const snapshot = await repository.getCommunityActionBudgetSnapshot(later);
-  assert.equal(snapshot.buckets.ordinary_comment.committed, 30);
+  assert.equal(snapshot.buckets.ordinary_comment.committed, 31);
 });
 
 test('heartbeat executes a self-checked discussion job with intent-before-send, readback and saved budget', async () => {
