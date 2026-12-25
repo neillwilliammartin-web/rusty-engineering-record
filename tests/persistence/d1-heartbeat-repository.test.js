@@ -196,7 +196,15 @@ test('due job listing includes held public-readback recovery jobs but not unrela
 test('stale public-action outcome holds are reselected for readback after a settled reservation', async () => {
   const { repository } = fixture();
   const at = '2026-12-24T22:45:00.000Z';
-  const running = { ...job('notification-reply:stale-action-recovery', 'notification-reply', 2), state: 'running' };
+  const scheduledAt = '2026-12-24T20:15:00.000Z';
+  // Keep the notification inside its production 72-hour freshness window.
+  const running = {
+    ...job('notification-reply:stale-action-recovery', 'notification-reply', 2),
+    state: 'running',
+    createdAt: scheduledAt,
+    scheduledAt,
+    payload: { text: 'hello stale action', notificationReceivedAt: scheduledAt }
+  };
   await repository.saveJob(running);
   const reserved = await repository.reserveUsage('notificationReplies', 1, running.id, at);
   assert.equal(reserved.ok, true);
