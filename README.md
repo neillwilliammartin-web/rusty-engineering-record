@@ -1,16 +1,17 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0105.md](CURRENT-HANDOVER-2026-12-25-0105.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0124.md](CURRENT-HANDOVER-2026-12-25-0124.md)
 
-**As of:** 2026-12-25T01:05:06Z
+**As of:** 2026-12-25T01:24:02Z
 
-**Production:** Worker v397 at 100%; source SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; Cron `15,45 * * * *` unchanged.
+**Production:** Worker v399 at 100%; source SHA `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`; deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`.
 
-**Release:** PR #1343 merged; controlled release #51696312009 SUCCESS (36/36 steps). Natural operational acceptance PENDING.
+**Release:** Consolidated PR #1345 merged; controlled release #51701071536 SUCCESS, 36/36 deployment steps. Natural operational acceptance PENDING.
 
-**Next:** 01:15 Profile A / 01:30 review; 01:45 Profile B / 02:00 review. Verify readback-only counts, report evidence, RSS cursor resume and post-v397 Cron CPU. No manual heartbeat/replay.
+**Next:** 01:45 Profile B / 02:00 review. Verify GET-only stale recovery, same-wake attempt counts, RSS cursor continuation and v399 Cron CPU. No manual heartbeat/replay.
 
 ---
+
 
 
 
