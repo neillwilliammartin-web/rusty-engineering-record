@@ -5,10 +5,10 @@ import { WRITING_LESSON_GUIDANCE } from '../../src/content/writing-quality-spec.
 
 test('shared writing feedback carries editorial lessons into later writing prompts', () => {
   const rules = buildWritingQualityFeedbackRules([
-    { diagnosticReasons: ['editorial-wit-and-edge-below-minimum'] },
-    { diagnosticReasons: ['editorial-score-below-threshold'] },
-    { diagnosticReasons: ['editorial-specificity-below-minimum'] },
-    { diagnosticReasons: ['editorial-question-alignment-below-minimum'] }
+    { contentType: 'comment', diagnosticReasons: ['editorial-wit-and-edge-below-minimum'] },
+    { contentType: 'comment', diagnosticReasons: ['editorial-score-below-threshold'] },
+    { contentType: 'comment', diagnosticReasons: ['editorial-specificity-below-minimum'] },
+    { contentType: 'comment', diagnosticReasons: ['editorial-question-alignment-below-minimum'] }
   ]);
   assert.equal(rules.length, 4);
   assert.match(rules[0], /explicit contrast, a fair why\/evidence challenge/u);
@@ -23,7 +23,7 @@ test('shared writing feedback carries editorial lessons into later writing promp
 
 test('shared writing feedback carries specific post lessons into later prompts', () => {
   const rules = buildWritingQualityFeedbackRules([
-    { diagnosticReasons: [
+    { contentType: 'post', diagnosticReasons: [
       'post is too short',
       'post contains an unsupported factual framing',
       'forced-humour',
