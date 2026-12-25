@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  collectHeartbeatReportJobIds,
+  collectResearchJobIdsFromOutcomes,
   createWorkflowNotificationSyncSummary,
   createWorkflowPublicActionEvidence,
   createWorkflowPublicActionEvent,
@@ -2325,4 +2327,34 @@ test('an incomplete protected Profile B research unit is carried forward without
     'discussion-candidate:' + candidateWorkUnit.id
   ), false);
   assert.equal(workflowHeartbeatReportStatus(outcome, outcome.envelope, outcome.heartbeatCompletionStatus), 'completed-with-holds');
+});
+
+
+test('research job IDs flow into the heartbeat report as bounded safe opaque identifiers', () => {
+  const researchJobIds = collectResearchJobIdsFromOutcomes(
+    {
+      outcomes: [
+        { diagnostics: { jobIds: ['thread:one', 'thread:two', 'thread:one', 'Bearer secret-token'] } },
+        { diagnostics: { jobIds: ['notification-reply:one'] } }
+      ]
+    },
+    {
+      outcomes: [
+        { diagnostics: { jobIds: ['thread:three', '', null, 'bad id with spaces'] } }
+      ]
+    }
+  );
+  assert.deepEqual(researchJobIds, [
+    'thread:one', 'thread:two', 'notification-reply:one', 'thread:three'
+  ]);
+
+  assert.deepEqual(collectHeartbeatReportJobIds({
+    researchJobIds,
+    notificationReplyJobId: 'notification-reply:one',
+    publicActionJobId: 'ordinary-comment:one',
+    publicActionRecoveryEvidence: [{ jobId: 'thread:four' }, { actionId: 'Bearer private-token' }]
+  }), [
+    'thread:one', 'thread:two', 'notification-reply:one', 'thread:three',
+    'ordinary-comment:one', 'thread:four'
+  ]);
 });
