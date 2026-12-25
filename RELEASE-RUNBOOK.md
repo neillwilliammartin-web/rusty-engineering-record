@@ -1,3 +1,12 @@
+# Current checkpoint — 2026-12-25T16:06:41Z
+
+## PR #1366 exact-head update and release hold
+
+- Canonical PR #1366 now points to 8391f3d682cb5c6b24480639895125bc239d1341. Four exact-head GitHub Actions checks pass; offline verification is N/A under its path filter and covered by Source CI. The separate Cloudflare Workers and Pages check is queued but not one of the five repository release gates.
+- PR #1367 was closed unmerged after its source/test files were verified identical to PR #1366 and archived at exact SHA. PR #1366 remains the sole active candidate.
+- PR #1366 was briefly marked ready at 16:04:39Z, then converted back to DRAFT at 16:05:41Z because public readback remains pending.
+- Do not merge/deploy until readback recovery at 16:17:57.708Z is observed and a fresh controlled release preflight confirms a clean Workflow idle window. Worker v417 remains at 100%; PR #1364 is not deployed.
+
 # Current checkpoint — 2026-12-25T16:01:34Z
 
 ## 16:00 review and exact release-gate classification
