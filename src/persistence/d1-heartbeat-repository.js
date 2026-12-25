@@ -2483,7 +2483,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       );
       const sharedCommitted = Number(row?.shared_committed ?? 0);
       const joinedCommitted = Number(row?.joined_committed ?? 0);
-      const limit = Number(limits.commentReplyAttempts?.workingLimit ?? 55);
+      const limit = Number(limits.commentReplyAttempts?.workingLimit ?? 50);
       const committed = sharedCommitted + joinedCommitted;
       return {
         dayUtc: day,
