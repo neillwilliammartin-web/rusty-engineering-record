@@ -23,7 +23,8 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
 
 export const COMMENT_EDITORIAL_SCORE_RULES = Object.freeze({
   minimumTotal: 6,
-  requiredCategories: Object.freeze(['originality', 'specificity', 'readerValue'])
+  requiredCategories: Object.freeze(['originality', 'specificity', 'readerValue']),
+  requiredCategoryMinimums: Object.freeze({ originality: 1, specificity: 2, readerValue: 1 })
 });
 
 export const POST_FORMAT_RULES = Object.freeze({
@@ -64,11 +65,15 @@ export function buildEditorialLessonReasons(review) {
     ? review.minimumTotal : EDITORIAL_SCORE_RULES.minimumTotal;
   const requiredCategories = Array.isArray(review.requiredCategories)
     ? review.requiredCategories : EDITORIAL_SCORE_CATEGORIES;
+  const requiredCategoryMinimums = review.requiredCategoryMinimums &&
+    typeof review.requiredCategoryMinimums === 'object' ? review.requiredCategoryMinimums : null;
   for (const category of requiredCategories) {
     const score = review.scores[category];
     if (!Number.isFinite(score)) continue;
     const slug = EDITORIAL_CATEGORY_SLUGS[category];
-    if (score < EDITORIAL_SCORE_RULES.minimumPerCategory) {
+    const categoryMinimum = Number.isFinite(requiredCategoryMinimums?.[category])
+      ? requiredCategoryMinimums[category] : EDITORIAL_SCORE_RULES.minimumPerCategory;
+    if (score < categoryMinimum) {
       reasons.push('editorial-' + slug + '-below-minimum');
     } else if (score < 2 && Number.isFinite(review.total) && review.total < minimumTotal) {
       reasons.push('editorial-' + slug + '-needs-improvement');
@@ -124,7 +129,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If you ask a question, tie it to a concrete point in the exact discussion; never tack on a generic engagement question or ask what the thread has already answered.',
-  'editorial-score-below-threshold': 'Aim for 8/10. Comments have a 6/10 floor; personality and wit scores are coaching, not mandatory blockers. Posts retain a 7/10 floor and the full category minimum. Keep hard relevance, factual accuracy, safety, privacy and completeness checks.',
+  'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 when originality, specificity and reader value are present; personality and wit are coaching. Posts retain the 7/10 floor and full category minimum. Keep hard relevance, factual accuracy, safety, privacy and completeness checks.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'For a post, use one concrete detail from the approved premise or seed; for a comment, anchor the line in one precise detail from the exact discussion.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and recognisable Cockney London phrasing. Use natural East End idiom and rhythm, with natural contractions; never fake pronunciation, dump rhyming slang or rely on stock catchwords such as daft, rubbish or cheeky.',
@@ -405,11 +410,13 @@ export function scoreMoltbookEditorialDraft(text, {
   const requiredCategories = kind === 'comment'
     ? COMMENT_EDITORIAL_SCORE_RULES.requiredCategories
     : EDITORIAL_SCORE_CATEGORIES;
+  const requiredCategoryMinimums = kind === 'comment'
+    ? COMMENT_EDITORIAL_SCORE_RULES.requiredCategoryMinimums : null;
   const minimumTotal = kind === 'comment'
     ? COMMENT_EDITORIAL_SCORE_RULES.minimumTotal
     : EDITORIAL_SCORE_RULES.minimumTotal;
   const failedCategories = requiredCategories
-    .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
+    .filter(category => scores[category] < (requiredCategoryMinimums?.[category] ?? EDITORIAL_SCORE_RULES.minimumPerCategory));
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
   if (questionAlignment.required && !questionAlignment.passed) failedCategories.push('questionAlignment');
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
@@ -422,6 +429,7 @@ export function scoreMoltbookEditorialDraft(text, {
     kind,
     minimumTotal,
     requiredCategories: Object.freeze([...requiredCategories]),
+    ...(requiredCategoryMinimums ? { requiredCategoryMinimums } : {}),
     scores: Object.freeze(scores),
     premiseAlignment,
     questionAlignment,
