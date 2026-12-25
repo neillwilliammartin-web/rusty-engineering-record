@@ -1882,7 +1882,7 @@ async function draftNotificationReplyWorkUnit({
               ? 'A reply is deferred until the daily AI resource allowance refreshes at 00:00 UTC.'
               : rejectedRetry.reason === 'output-limited-until-next-utc-day'
                 ? 'An output-limited reply is deferred until the next UTC day.'
-                : 'A reply is deferred until the next UTC day after three draft attempts.');
+                : 'A reply is deferred until the next UTC day after two draft attempts.');
         return Object.freeze({ status: 'handled' });
       }
       jobId = existingJob.id;
