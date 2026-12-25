@@ -1,3 +1,15 @@
+## 2026-12-25T08:02:00Z — runtime fix and release-gate reconciliation both merged; production v401
+
+- PR #1346 merged as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1; runtime continuation identity, notification dedupe/failed-read carry and comment editorial adjustment are now deployed.
+- PR #1348 merged as 119f09bde1e74ea0020f99e967a463bd5c0166bb; exact six pre-activation Workflow errors were added to the strict allowlist, all 13 exact errors/16 current-day instances are covered, and a 14th error still fails closed.
+- Successful controlled release #51751442058: Worker v401, version 628af50b-9059-4b91-b130-4b70a247a86f, deployment 6a0f074a-bd0f-42f8-89a5-d23097b90fee, 100% traffic; bundle hash verified; Cron unchanged; D1 unchanged.
+- PR #1347 and #1349 were incomplete duplicates and are closed unmerged. Current open-PR search returned no open PRs.
+- Follow-up is operational validation only: next natural Profile A 08:15 / review 08:30; verify the runtime fix without manual heartbeat or replay.
+
+**recorded_at:** 2026-12-25T08:02:00Z.
+
+---
+
 ## 2026-12-25T07:56:00Z — PR #1346 merged; one release-gate follow-up open
 
 - PR #1346 Stabilise heartbeat continuation, notification recovery and comment quality squash-merged at 07:50:50Z as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1. It is the runtime fix candidate but is not yet deployed.
