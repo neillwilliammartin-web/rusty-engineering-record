@@ -1,3 +1,15 @@
+## 2026-12-25T07:56:00Z — runtime fix merged; controlled deployment still pending
+
+PR #1346 merged as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1. The first controlled release attempt #51750442778 stopped safely before Worker upload/staging/traffic promotion because Cloudflare's Workflow inventory showed 13 errored instances while the exact historical allowlist contained seven. The D1 reserve sub-check passed; no quota threshold was exceeded or bypassed. Production remains Worker v399 at 100%.
+
+Six additional pre-activation Profile A v399 instances (02:15, 03:15, 04:15, 05:15, 06:15 and 07:15 UTC) were independently verified with the same completed-work-unit TypeError. Follow-up PR #1348 adds only those exact incidents to the allowlist, tests all 13 exact errors and the 16 current-day natural instances, and proves a 14th unapproved error still blocks. It also updates the controlled release marker. No runtime source or Cloudflare resource changes are included in #1348. Initial Source CI caught a missing comma, which was corrected on the branch; fresh exact-head checks are running. PR #1347 is closed as an incomplete duplicate.
+
+The fix is not complete in production until PR #1348 passes all required checks, is owner-merged and its controlled release independently verifies the exact new Worker version at 100% traffic. No D1 migration/write, public test action, synthetic heartbeat, challenge replay, manual restart or quota change.
+
+**event_at:** 2026-12-25T07:50:50Z. **recorded_at:** 2026-12-25T07:56:00Z.
+
+---
+
 ## 2026-12-25T01:27:56Z — consolidated v399 release complete
 
 PR #1345 merged as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; controlled release #51701071536 succeeded at 01:24:02 UTC. Production Worker v399 is live at 100% (version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`, deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`).
