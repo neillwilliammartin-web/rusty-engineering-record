@@ -1,3 +1,14 @@
+## 2026-12-25T01:08:33Z — merged reporting branches archived; v397 release remains current
+
+- PRs #1339, #1340 and #1342 are merged and their source branches remain present. Created archive refs at the exact merged PR head SHAs; then fetched both source and archive refs from GitHub and verified 3/3 exact matches:
+  - `fix/readback-completion-continuation-20261225` → `archive/recycle-bin/2026-12/branch-fix/readback-completion-continuation-20261225` — `f3c70dce86b18c83d8e336778d3c38de1682e48a`.
+  - `fix/durable-discussion-job-ids-in-heartbeat-reports-20261225` → `archive/recycle-bin/2026-12/branch-fix/durable-discussion-job-ids-in-heartbeat-reports-20261225` — `4589ae28846e4b8c3eeea47123d639cd80430c50`.
+  - `fix/heartbeat-wake-public-action-report-20261225` → `archive/recycle-bin/2026-12/branch-fix/heartbeat-wake-public-action-report-20261225` — `545aef35940e4557516a80b4bcb37b722fccf983`.
+- Original source refs retained unchanged. `RECYCLE-BIN.md` updated with evidence; no cleanup PR, no delete, no force-update.
+- Latest production remains v397 at 100%, source `38fa5d29a3351f3fb440b135c866fff47996a054`. No open runtime PR at last check. First post-v397 natural acceptance 01:15 Profile A / 01:30 review.
+
+---
+
 ## 2026-12-25T01:10:36Z — PR #1344 stale public-action recovery candidate
 
 - Sole open runtime PR: [#1344](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1344), branch `fix/recover-stale-public-action-readback-20261225`.
