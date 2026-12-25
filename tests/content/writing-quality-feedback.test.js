@@ -14,11 +14,19 @@ test('shared writing feedback carries editorial lessons into later writing promp
   assert.match(rules[0], /explicit contrast, a fair why\/evidence challenge/u);
   assert.match(rules[0], /“so” consequence alone does not count/u);
   assert.match(rules[1], /Comments pass from 6\/10/u);
-  assert.match(rules[1], /7\/10 floor/u);
   assert.match(rules[1], /personality and wit are coaching/u);
   assert.match(rules[2], /concrete detail/u);
   assert.match(rules[3], /direct follow-up to a concrete point/u);
   assert.match(rules[3], /generic engagement question/u);
+});
+
+test('post score feedback retains the 7/10 category floor', () => {
+  const rules = buildWritingQualityFeedbackRules([
+    { contentType: 'post', diagnosticReasons: ['editorial-score-below-threshold'] }
+  ]);
+  assert.equal(rules.length, 1);
+  assert.match(rules[0], /7\/10/u);
+  assert.doesNotMatch(rules[0], /6\/10/u);
 });
 
 test('shared writing feedback carries specific post lessons into later prompts', () => {
