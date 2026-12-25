@@ -1484,6 +1484,7 @@ test('initial discussion comments must be grounded in the exact source even when
   const unrelated = "Blimey mate, that kettle's gone daft; who put the teapot in charge of the timetable?";
   const outputs = [
     { response: unrelated, usage: { neurons: 12 } },
+    { response: unrelated, usage: { neurons: 12 } },
     { response: unrelated, usage: { neurons: 12 } }
   ];
   const writer = createAccountedAiWritingService({
@@ -1503,7 +1504,7 @@ test('initial discussion comments must be grounded in the exact source even when
   assert.equal(result.accepted, false);
   assert.equal(result.reason, 'writing-quality-rejected');
   assert.ok(result.draftDiagnostics.reasons.includes('editorial-premise-alignment-below-minimum'));
-  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.repairAttempts, 2);
 });
 
 test('comment writer accepts a multi-sentence technical answer when it is complete', async () => {
@@ -1959,7 +1960,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
 
-test('comment QA permits at most one bounded repair attempt', async () => {
+test('comment QA permits at most two bounded repair attempts', async () => {
   const repo = repository();
   let calls = 0;
   const writer = createAccountedAiWritingService({
@@ -1967,9 +1968,9 @@ test('comment QA permits at most one bounded repair attempt', async () => {
     repository: repo, clock
   });
   const result = await writer.draft({ kind: 'comment', subject: 'A real discussion', context: 'A specific point to answer' });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.equal(result.accepted, false);
-  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.repairAttempts, 2);
 });
 
 
