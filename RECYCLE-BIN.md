@@ -2737,3 +2737,19 @@ The Profile A bounded notification-reply continuation was merged as PR #1335 and
 - No production/runtime, D1, Workflow, secret, Cron, model, quota or live Moltbook activity changed by this archive pass.
 
 **event_at:** `2026-12-25T00:08:32Z`; **prepared_at:** `2026-12-25T00:08:32Z`.
+
+## Bounded notification-reply continuation branch archive — 2026-12-25T00:10:16.108Z
+
+Four archive refs for the merged/closed Profile A continuation PR sequence were independently read back at exact SHAs (**4/4 exact matches**). Original source refs remain present.
+
+| Related PR | Snapshot | Exact SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1335 merged | Merged candidate branch head | `72d82c3104db411cbce448e41a4bbd6b03d15af5` | `archive/recycle-bin/2026-12/branch-candidate-rusty-notification-reply-continuation-20261225` | 1/1 exact |
+| #1336 closed unmerged | Later source branch head | `7cf3437fe1bfd1ef91dcf1375a4f0838f9507132` | `archive/recycle-bin/2026-12/branch-fix-profile-a-notification-recovery-continuation-20261225` | 1/1 exact |
+| #1336 closed unmerged | PR head snapshot | `8a6acf112f401cd2679372d0ccc9a2246ced0e58` | `archive/recycle-bin/2026-12/branch-fix-profile-a-notification-recovery-continuation-20261225-pr-head-8a6acf112f40` | 1/1 exact |
+| #1337 closed unmerged | Candidate branch head | `1654b64cd68a9135bedb96f74460b71e03741e32` | `archive/recycle-bin/2026-12/branch-fix-profile-a-notification-recovery-verified-20261225` | 1/1 exact |
+
+- PR #1335 is the merged implementation and was deployed as Worker v388. PRs #1336 and #1337 were closed as superseded; their candidate code was not merged or deployed. Failed candidate tests were retained in history and not waived.
+- All three original source branch refs remain present; no deletion, movement, rewrite or force-update. No production/runtime, D1, Workflow, Cron, secret, model, quota or live Moltbook activity changed by this archive operation.
+
+**event_at:** `2026-12-25T00:10:16.108Z`; **prepared_at:** `2026-12-25T00:10:16.108Z`.
