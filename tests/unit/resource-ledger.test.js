@@ -8,9 +8,9 @@ function table() {
   return limits.createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179, warningThreshold: 500 },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 45, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 45 }
+    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    commentReplyAttempts: { dailyLimit: 50 }
   });
 }
 
@@ -102,13 +102,11 @@ test('daily counters reset at 00:00 UTC without changing yesterday', () => {
   assert.equal(ledger.getBudgetDecision(state, 'aiNeurons').dayUtc, '2026-12-08');
 });
 
-test('ordinary comments can use the shared daily pool while notification replies keep a 15/day lane cap', () => {
+test('notification replies and ordinary comments share the full 50/day pool without a notification sub-cap', () => {
   const clock = createFakeClock('2026-12-07T12:00:00.000Z');
 
-  // With no notification replies used, ordinary/joined comments can use the
-  // unused notification capacity; only the shared 45/day ceiling applies.
   const ordinaryState = ledger.createResourceLedger(table(), { clock });
-  assert.equal(ledger.reserveUsage(ordinaryState, 'ordinaryComments', 45, 'ordinary-full-pool').ok, true);
+  assert.equal(ledger.reserveUsage(ordinaryState, 'ordinaryComments', 50, 'ordinary-full-pool').ok, true);
   assert.deepEqual(
     ledger.reserveUsage(ordinaryState, 'ordinaryComments', 1, 'ordinary-over'),
     { ok: false, reason: 'exhausted' }
@@ -117,22 +115,19 @@ test('ordinary comments can use the shared daily pool while notification replies
     ledger.reserveUsage(ordinaryState, 'notificationReplies', 1, 'notification-over-shared'),
     { ok: false, reason: 'exhausted' }
   );
-  assert.equal(ledger.getBudgetDecision(ordinaryState, 'commentReplyAttempts').pending, 45);
+  assert.equal(ledger.getBudgetDecision(ordinaryState, 'commentReplyAttempts').pending, 50);
 
-  // Notification replies also retain their own 15/day cap, with ordinary
-  // comments able to use the remaining 30 places in the shared pool.
-  const mixedState = ledger.createResourceLedger(table(), { clock });
-  assert.equal(ledger.reserveUsage(mixedState, 'notificationReplies', 15, 'notifications').ok, true);
+  const notificationState = ledger.createResourceLedger(table(), { clock });
+  assert.equal(ledger.reserveUsage(notificationState, 'notificationReplies', 50, 'notifications').ok, true);
   assert.deepEqual(
-    ledger.reserveUsage(mixedState, 'notificationReplies', 1, 'notification-lane-over'),
+    ledger.reserveUsage(notificationState, 'notificationReplies', 1, 'notification-over-shared'),
     { ok: false, reason: 'exhausted' }
   );
-  assert.equal(ledger.reserveUsage(mixedState, 'ordinaryComments', 30, 'ordinary-borrowed').ok, true);
   assert.deepEqual(
-    ledger.reserveUsage(mixedState, 'ordinaryComments', 1, 'ordinary-over-shared'),
+    ledger.reserveUsage(notificationState, 'ordinaryComments', 1, 'ordinary-over-shared'),
     { ok: false, reason: 'exhausted' }
   );
-  assert.equal(ledger.getBudgetDecision(mixedState, 'commentReplyAttempts').pending, 45);
+  assert.equal(ledger.getBudgetDecision(notificationState, 'commentReplyAttempts').pending, 50);
 });
 
 test('low balance warns, unreadable usage is unknown and temporary holds expire', () => {
