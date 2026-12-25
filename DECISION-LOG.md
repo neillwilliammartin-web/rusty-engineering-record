@@ -1359,3 +1359,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1364 remains draft and undeployed. Re-run all five exact-head gates on the resulting head. No production state changed; no D1 write/migration, Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at / recorded_at:** `2026-12-25T15:39:07Z`.
+
+
+## 2026-12-25T15:40:45Z — correct provider-failure regression expectation in PR #1364
+
+- Exact candidate SHA `7cfdd700861200b88e636da573e38cd87efe12cf` passed offline verification; Source CI and fast feedback were still running. First-pass writing #51808606575 failed one test and offline CPU profile #51808606586 failed on the same test.
+- The new regression deliberately makes the repair provider invocation throw `D1_QUERY_FAILED`. The writer correctly classifies this as a handled provider failure and returns `ai-provider-error`, rather than throwing into the generic repair-pipeline-error path. The test incorrectly expected `draft-repair-pipeline-failed` and `repairDiagnostics`; this is a test expectation error, not evidence that the provider call was uncounted.
+- Correct the regression to assert the actual provider-error result, its provider-failure diagnostics and `repairAttempts === 1`. Keep separate tests for zero attempts on pre-inference reservation failure and one consumed attempt on usage-settlement failure.
+- PR #1364 remains draft and undeployed. Re-run all five exact-head gates after the test correction. No production state changed; no D1 write/migration, Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:40:45Z`.
