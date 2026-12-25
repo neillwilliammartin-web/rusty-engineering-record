@@ -1,3 +1,12 @@
+## 2026-12-25T15:41:01Z — live branch and PR inventory
+
+- PR #1363: merged/deployed as d79666029c637dccac22a75292409deb990910f0; tested head d91049e2e38b4b4852284ad4ae1cdf39abd63cea; source branch retained and archive snapshots recorded.
+- PR #1364: OPEN / DRAFT / NOT MERGED. Branch fix/notification-total-attempt-budget-20261225; exact head 178736add4ac6f8c101a5cd5da0393f3fb03288d; base production merge d79666029c637dccac22a75292409deb990910f0. First-pass writing and offline verification PASS; Source CI, fast feedback and offline CPU profile RUNNING. No release.
+- PR #1365: CLOSED UNMERGED as duplicate of #1364; source branch retained and exact archive ref recorded.
+- PR #1361/#1362: CLOSED UNMERGED as superseded by #1363; original branches retained and exact archive refs verified.
+- The #1363 source branch has separate archive snapshots for tested head d91049e and post-merge tip b36c8fb. No source ref deleted or rewritten.
+
+---
 ## 2026-12-25T15:37:02Z — consolidated comment-flow PR merged; v417 deployed
 
 - PR #1363 merged from exact tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as `d79666029c637dccac22a75292409deb990910f0`.
