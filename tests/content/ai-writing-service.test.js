@@ -2009,7 +2009,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10|8\/10 target/i);
-  assert.match(inputs[1].messages[0].content, /8\/10 target; comments: 6\/10, personality\/wit advisory; posts: 7\/10\./i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10; comments 6\/10, personality\/wit advisory; posts 7\/10/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -2182,7 +2182,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a reason/i);
   assert.match(prompt, /Dry humour only when it fits/i);
   assert.match(prompt, /Dry humour only when it fits/i);
-  assert.match(prompt, /8\/10 target; comments: 6\/10, personality\/wit advisory; posts: 7\/10\./i);
+  assert.match(prompt, /Target 8\/10; comments 6\/10, personality\/wit advisory; posts 7\/10/i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
@@ -2246,7 +2246,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material; answer the exact point and final question/i);
   assert.match(systemPrompt, /anchored in one precise detail/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
-  assert.match(systemPrompt, /8\/10 target; comments: 6\/10, personality\/wit advisory; posts: 7\/10\./i);
+  assert.match(systemPrompt, /Target 8\/10; comments 6\/10, personality\/wit advisory; posts 7\/10/i);
   assert.match(systemPrompt, /Dry humour only when it fits/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
