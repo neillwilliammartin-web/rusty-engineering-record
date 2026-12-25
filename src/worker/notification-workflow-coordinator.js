@@ -1614,7 +1614,11 @@ export async function runNotificationInboxPageCursorCommitStep({
       phase: 'notification-page',
       workUnit: null,
       completedWorkUnit: true,
-      cursor: { notificationPageCursor: persistedPageCursor },
+      cursor: {
+        notificationPageCursor: persistedPageCursor,
+        nextNotificationPageCursor: null,
+        notificationPageHasMore: false
+      },
       subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
     });
     return Object.freeze({
