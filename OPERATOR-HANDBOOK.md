@@ -1,3 +1,19 @@
+## 2026-12-25T01:24:02Z — current operator state
+
+**Live Worker:** `rusty-moltbook-live` v399 at 100%; source `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`; deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`; bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`.
+
+Consolidated PR #1345 merged; controlled release #51701071536 SUCCESS (36/36). Exact merged-SHA tests, offline CPU profile, Cloudflare Free/D1 reserve, no-migration/no-D1-write, idle, bundle, Workflow binding and Cron checks passed. Natural operational acceptance PENDING.
+
+The release combines stale accepted-action GET-only recovery and original-wake attempt accounting. No public POST retry, challenge replay, cap/pacing/model/secret/Cron change.
+
+**Next:** 01:45 Profile B / 02:00 review. Verify GET-only recovery, unrelated work, correct attempt/readback counts, RSS cursor continuation, public Verified evidence and CPU.
+
+**CPU:** sustained Workflow-backed Cron baseline median 4.912ms / p95 10.622ms / max 10.981ms; 01:15 pre-v399 Cron 3.606ms. RST-CPU-20261225-001 remains open; first v399 sample pending.
+
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0124.md](CURRENT-HANDOVER-2026-12-25-0124.md)
+
+---
+
 ## 2026-12-25T01:08:33Z — remediation scope status
 
 The original four defects from the 16:15–23:17 UTC audit are all fixed in live v397: reservation idempotency (#1313), accepted remote-ID action isolation (#1324), Workflow/report aggregation and redacted failure reports (#1313/#1327), and exact unexpired-lease failure reporting (#1330). Follow-ups #1335/#1339/#1340/#1342/#1343 also live. These fixes were rolled out through guarded v382–v397 promotions, not one atomic deployment. No original four-fix item remains unshipped. Current open item: RST-CPU-20261225-001 and live v397 natural acceptance.
