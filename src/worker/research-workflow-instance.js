@@ -606,13 +606,18 @@ async function runResearchWorkflowWork({
   let publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
   const initialPublicActionOutcome = publicActionOutcome;
   const initialPublicReadbackOutcome = publicReadbackOutcome;
-  const readbackRecoveryReceipt = initialPublicActionOutcome?.receipt?.submissionResult;
-  const recoveredActionKind = initialPublicActionOutcome?.job?.kind;
   const safeNotificationReplyRecovery = recoveredActionKind === 'notification-reply' &&
+    initialPublicActionOutcome?.job?.state === 'held' &&
     initialPublicActionOutcome.transportOutcome === 'accepted' &&
+    ['visible-unverified', 'unavailable'].includes(initialPublicActionOutcome.publicReadback) &&
+    initialPublicActionOutcome.resolution?.state === 'uncertain' &&
     initialPublicActionOutcome.resolution?.retryable === false &&
+    ['comment-visible-verification-pending', 'public-readback-unavailable'].includes(initialPublicActionOutcome.resolution?.reason) &&
     readbackRecoveryReceipt?.accepted === true &&
-    typeof readbackRecoveryReceipt.remoteId === 'string';
+    readbackRecoveryReceipt.remoteKind === 'comment' &&
+    typeof readbackRecoveryReceipt.remoteId === 'string' &&
+    readbackRecoveryReceipt.remoteId.trim() !== '' &&
+    readbackRecoveryReceipt.remoteId === readbackRecoveryEvidence?.remoteId;
   const canContinueAfterReadbackRecovery = payload.workProfile === 'a' &&
     publicActionWorkflowAvailable &&
     (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
