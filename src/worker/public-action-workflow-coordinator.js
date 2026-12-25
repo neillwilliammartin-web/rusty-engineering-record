@@ -706,8 +706,15 @@ export async function runPublicActionPreparationStep({
       deferPublicReadback: true,
       deferPublicSubmissionToCoordinator: true
     }, runtime.ports);
+    const profileBPublicWrites = Number(result?.publicWrites ?? result?.publicActionWrites ?? 0);
+    // Joined-thread comments use the reservation-protected community executor,
+    // which completes its own POST and authoritative readback inside this step.
+    // Permit exactly that one comment write; other Profile B writes still fail closed.
+    const profileBJoinedCommentWrite = result?.job?.kind === 'thread-participation' &&
+      Number.isInteger(profileBPublicWrites) && profileBPublicWrites === 1 &&
+      result.readbackOnlyRecovery !== true;
     if (current.workProfile === 'b' &&
-        (Number(result?.publicWrites ?? result?.publicActionWrites ?? 0) > 0 ||
+        ((profileBPublicWrites > 0 && !profileBJoinedCommentWrite) ||
           (result?.preparedPublicAction &&
             !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.preparedPublicAction.kind)) ||
           (result?.job && !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind)))) {
