@@ -463,6 +463,61 @@ test('Profile B receives a GET-only recovery marker for an existing joined-threa
   assert.deepEqual(calls, [['pending-submissions', 50]]);
 });
 
+test('Profile B can prepare a fresh ordinary comment but cannot publish unrelated actions', async () => {
+  const step = durableStep();
+  const calls = [];
+  const commentJob = { ...job, id: 'ordinary-comment:profile-b', kind: 'ordinary-comment' };
+  const reservationId = 'usage-reservation:profile-b-comment';
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [commentJob, { id: 'follow-agent:profile-b', kind: 'follow-agent', state: 'queued' }];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.equal(input.workProfile, 'b');
+      return {
+        status: 'prepared',
+        job: commentJob,
+        preparedPublicAction: {
+          actionId: commentJob.id,
+          kind: 'ordinary-comment',
+          reservationId,
+          utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.job.kind, 'ordinary-comment');
+  assert.equal(result.preparedPublicAction.reservationId, reservationId);
+  assert.deepEqual(calls, [
+    ['due-jobs', now, 500],
+    ['save-preparation', commentJob.id, now, reservationId]
+  ]);
+});
+
 test('Profile B does not run a fresh follow job even if a runner would report a public write', async () => {
   const step = durableStep();
   const calls = [];
