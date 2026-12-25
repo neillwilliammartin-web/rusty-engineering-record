@@ -1090,3 +1090,16 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota change, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
 
 **recorded_at:** `2026-12-25T15:18:57Z`.
+
+
+## 2026-12-25T15:22:14Z — PR #1363 shared 50/day policy and stale-hold test correction
+
+- Candidate PR #1363 remains draft/unmerged/undeployed on branch fix/20261225-consolidated-comment-flow, exact head 7954b51c8c2bbd0526defd5c628bcb939a7f0d5b, base 8d9a31231f3acc08bd7811967826b615d12e7aa9.
+- Owner policy remains one shared maximum of 50 published comments/replies per API key per UTC day across Profile A and Profile B, with no separate notification publishing sub-cap. The 25/25 profile curve is fair pacing with spillover, not hard per-profile caps. Keep max three public actions per heartbeat and 21-second spacing; draft/repair attempts do not consume the public submission allowance.
+- The source candidate sets COMMENT_POLICY.NOTIFICATION_PER_DAY to 50, maps the notification and ordinary child ledgers to the shared commentReplyAttempts parent, clears legacy notification-only daily-limit holds, and keeps the separate Workers AI notification drafting reservation intact. Runtime one-draft-per-natural-heartbeat and AI reservation figures are resource controls, not a Moltbook public publishing sub-cap.
+- Source CI on earlier SHA 8d4da0a76a9d66795a3af334af02d842705151f5 exposed two obsolete test expectations (a former 15/day notification limit and remaining=44). These were corrected in D1 runtime/resource-ledger tests. A subsequent test-only change reintroduced the old hold expectation and 15/day heartbeat test-fixture limit; this was rejected and corrected without force-pushing or rewriting branch history. The current heartbeat-engine regression proves legacy 15/day notification-only holds are cleared and valid notification replies can proceed under the shared pool; the harness bucket is 50.
+- Current exact-head CI at SHA 7954b51c8c2bbd0526defd5c628bcb939a7f0d5b: first-pass writing run #51806323640 PASS; Source CI #51806323682 in progress; fast feedback #51806323641 in progress; offline CPU profile #51806323667 in progress. No result from an earlier SHA transfers.
+- Production remains Worker v415 at 100%. The live Worker still has the superseded 15/day notification action sub-cap until the guarded release completes. No production deployment/configuration change, D1 write/migration, Cron/model/secret/quota change, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
+- Next: inspect all exact-head gate outcomes, repair only evidenced failures, then complete the required immutable offline proof and reproducible build/configuration dry-runs before considering PR readiness. Review the natural 15:15 Profile A heartbeat at 15:30 UTC; do not manually trigger or replay it.
+
+**event_at / recorded_at:** 2026-12-25T15:22:14Z.
