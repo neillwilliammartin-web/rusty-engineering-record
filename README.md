@@ -1,17 +1,17 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0100.md](CURRENT-HANDOVER-2026-12-25-0100.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0105.md](CURRENT-HANDOVER-2026-12-25-0105.md)
 
-**As of:** 2026-12-25T01:00:40Z
+**As of:** 2026-12-25T01:05:06Z
 
-**Production:** Worker v397 at 100% traffic; exact source SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; deployed 2026-12-25T00:47:23.332798Z. Cron `15,45 * * * *` unchanged.
+**Production:** Worker v397 at 100%; source SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; Cron `15,45 * * * *` unchanged.
 
-**Release:** PR #1343 merged; controlled release #51696312009 SUCCESS at 00:47:35Z; 36/36 release steps passed. Operational acceptance remains PENDING.
+**Release:** PR #1343 merged; controlled release #51696312009 SUCCESS (36/36 steps). Natural operational acceptance PENDING.
 
-**Next action:** review natural 01:15 Profile A at 01:30 UTC, then 01:45 Profile B at 02:00 UTC. Verify per-wake readback-only evidence, exact serving version, research cursor resumption, natural Cron CPU and rendered green Verified proof. No manual heartbeat or replay.
-
+**Next:** 01:15 Profile A / 01:30 review; 01:45 Profile B / 02:00 review. Verify readback-only counts, report evidence, RSS cursor resume and post-v397 Cron CPU. No manual heartbeat/replay.
 
 ---
+
 
 
 ## 24 December 2026, 06:33 UTC — v376 RELEASED; operational acceptance pending
