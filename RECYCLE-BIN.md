@@ -2915,3 +2915,15 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - No branch deletion, movement, rewrite or force-update; no production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed.
 
 **verified_at:** `2026-12-25T15:54:41Z`.
+
+
+## 2026-12-25T16:00:51Z — preserve duplicate PR #1367 branch snapshot
+
+| Original source branch | Exact source SHA | Archive ref | Reason | Verification |
+|---|---|---|---|---|
+| `fix/20261225-notification-attempt-accounting-hardening` | `82b6d63c42d18656030e5aecb38da142fc829e2c` | `archive/recycle-bin/2026-12/branch-fix/20261225-notification-attempt-accounting-hardening-82b6d63c` | Duplicate candidate consolidated into canonical PR #1366 | Original source and archive refs independently read back at exact SHA. |
+
+- PR #1367 was closed unmerged. Its full source/test changes are now present in PR #1366 at new candidate head `8391f3d682cb5c6b24480639895125bc239d1341`. The original source branch remains unchanged.
+- No source ref deletion, movement, rewrite or force-update; no production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed.
+
+**verified_at:** `2026-12-25T16:00:51Z`.
