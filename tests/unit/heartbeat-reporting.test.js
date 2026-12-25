@@ -2622,7 +2622,7 @@ test('a full daily comment allowance passes only when every counted action is pu
     heartbeatId: 'capacity-verified-hb',
     startedAt: '2026-12-20T20:45:00.000Z',
     updatedAt: '2026-12-20T20:47:10.000Z',
-    status: 'completed-with-holds',
+    status: 'completed',
     events: [],
     pendingWork: [],
     problems: [],

@@ -49,10 +49,20 @@ function compactResearchStepCountMap(value) {
   return Object.freeze(Object.fromEntries(entries));
 }
 
+function compactResearchWarning(value) {
+  if (typeof value !== 'string') return 'research-warning';
+  const warning = value.trim();
+  const known = warning.match(/^(conversation-check-(?:unavailable|error))[:\-]([a-z0-9_-]{1,120})$/iu);
+  if (known) return known[1] + ':' + known[2];
+  if (/^conversation-check(?::|[-])/iu.test(warning)) return 'conversation-check-error';
+  if (/^[A-Za-z0-9][A-Za-z0-9:_-]{0,179}$/u.test(warning)) return warning;
+  return 'research-warning';
+}
+
 export function compactResearchStepDiagnostics(result) {
   if (!result || typeof result !== 'object') return null;
   const warnings = Array.isArray(result.warnings)
-    ? result.warnings.filter(item => typeof item === 'string').slice(0, 5).map(item => item.slice(0, 180))
+    ? result.warnings.slice(0, 5).map(compactResearchWarning)
     : [];
   const diagnostics = {
     warnings,
