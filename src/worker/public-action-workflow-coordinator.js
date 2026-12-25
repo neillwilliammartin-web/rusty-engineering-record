@@ -30,8 +30,8 @@ function nextNaturalHeartbeatAt(value) {
   else date.setUTCHours(date.getUTCHours() + 1, 15, 0, 0);
   return date.toISOString();
 }
-// Keep Profile A's supported public-action kinds on the durable Workflow path.
-// Joined-thread participation uses the reservation-protected community executor.
+// Keep supported public-action kinds on the durable Workflow path.
+// Profile B is restricted to public comments and replies; posts and follows remain Profile A only.
 const PUBLIC_ACTION_KINDS = new Set([
   'post',
   'ordinary-comment',
@@ -634,9 +634,8 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
-    // Profile B may only leave through the pending-marker recovery path above,
-    // which is GET-only or explicitly deferred. It must never select fresh due
-    // jobs; the ordinary due-job queue is Profile A only.
+    // Profile B may select fresh comment/reply jobs as well as use the pending-marker
+    // recovery path above. Posts and follows remain excluded by its kind allowlist.
     if (!['a', 'b'].includes(current.workProfile)) {
       return {
         status: 'non-profile-a-read-only',
