@@ -16,9 +16,9 @@ import { reserveUsage, settleUsage } from '../../src/domain/resource-ledger.js';
 const limits = createLimitTable({
   aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
   aiCalls: { dailyLimit: null },
-  ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
+  ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
   notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-  commentReplyAttempts: { dailyLimit: 55 }
+  commentReplyAttempts: { dailyLimit: 50 }
 });
 const now = '2026-12-07T12:00:00.000Z';
 
@@ -310,10 +310,10 @@ test('readback-only thread recovery fails closed when its original reservation i
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('joined discussions can borrow unused capacity but cannot exceed 55 combined actions', async () => {
+test('joined discussions can borrow unused capacity but cannot exceed 50 combined actions', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls } = communityPorts(h, { visible: ['community-shared-cap'] });
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 35; i++) {
     const key = 'joined-existing-' + i;
     await repository.reserveCommunityAction({ idempotencyKey: key, actionType: 'thread-participation', now });
     await repository.settleCommunityAction(key, { now, verifiedVisible: true });
@@ -333,7 +333,7 @@ test('joined discussions can borrow unused capacity but cannot exceed 55 combine
   assert.equal(result.resourceBudgetDiagnostics.actionKind, 'thread-participation');
   assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'joinedDiscussionComments');
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 40);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
@@ -623,7 +623,7 @@ test('an accepted uncertain transport is never resent when recovery readback is 
   });
   const budget = await repository.getCommunityActionBudgetSnapshot(now);
   assert.equal(budget.buckets.ordinary_comment.uncertain, 1);
-  assert.equal(budget.buckets.ordinary_comment.remaining, 54);
+  assert.equal(budget.buckets.ordinary_comment.remaining, 49);
 });
 
 test('reused uncertain action stays held when public readback finds it visible but verification-pending', async () => {
@@ -985,7 +985,7 @@ test('a verified follow-up preserves the original conversation and increments it
 test('a saved conversation follow-up survives the daily comment cap and executes after midnight without redrafting', async () => {
   const h = createHarness({ now });
   const { ports, repository, calls, conversationRecords } = communityPorts(h, { visible: ['conversation-reply-midnight-thread-human-7'] });
-  for (let index = 0; index < 55; index += 1) {
+  for (let index = 0; index < 50; index += 1) {
     await repository.reserveCommunityAction({ idempotencyKey: `ordinary-${index}`, actionType: 'thread-participation', now });
   }
   const base = makeJob('thread-participation', 'midnight-followup', 3);
