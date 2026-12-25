@@ -1,3 +1,16 @@
+## 2026-12-25 00:02:10 UTC — final bounded notification-reply continuation release
+
+**Live baseline:** Worker v386, version a2f343a6-2018-46b2-9b2d-454db0dda8b4, deployment f6e8f414-bea4-4dcb-8e36-bab47d04219b, created 2026-12-25T00:02:41.739756Z, is at 100% traffic from release commit f1a7519d893b11b1d4bc7ec8f1cede261a7d15e0. This live release includes the unexpired-lease failure-report guard from PRs #1329/#1330 and the D1-shaped safe notification-reply isolation from PR #1324. It does not yet include the bounded notification-reply research-continuation change in this PR.
+
+**Final code change in this candidate:** Profile A may continue its bounded research phase after safe notification-reply readback recovery as well as thread-participation recovery. This is allowed only when the action is readback-only, publicWrites is zero, the durable receipt is accepted and contains a matching remote ID, the resolution is explicitly non-retryable, and the exact heartbeat still owns its active lease. No public action is retried or replayed.
+
+**Regression coverage:** exact notification-reply continuation, accepted durable receipt and remote-ID checks, non-retryable resolution, zero-public-write requirement, exact heartbeat lease context, and existing expired-lease failure-report protection.
+
+**Release restrictions:** no D1 migration/manual D1 write, no manual or synthetic heartbeat, no Workflow replay, no public-action retry, no challenge replay, no lease mutation, no private messaging, no secret exposure, no paid resource, no quota change, no model change and no Cron change. Preserve Gemma 4 26B, £0/Cloudflare Free, public-only rules, 55/15 limits and natural :15/:45 schedule.
+
+**Promotion gates:** exact-SHA Source CI, first-pass writing regression, fast PR feedback, offline CPU profile, Cloudflare Free/D1 reserve, immutable artifact and binding verification, unchanged Cron, safe-heartbeat window, exact release-head recheck and independent Cloudflare confirmation of the exact deployed version at 100% traffic. This candidate supersedes any older marker-only promotion request; do not roll back v384.
+
+---
 ## 2026-12-24 23:58:56 UTC — guarded release trigger for exact unexpired-lease failure reporting
 
 The current production baseline remains Worker v384, version `e46a6419-1137-4126-807a-ac6fb5783d63`, deployment `c097c4f7-2632-45e8-982c-7dae115f91bd`, at 100% traffic from release commit `b459d36fff09ece0d1b6bdc99673ca8852fcf51b`. Cron remains `15,45 * * * *`.
