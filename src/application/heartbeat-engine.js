@@ -2304,6 +2304,19 @@ export async function runHeartbeat(input, ports) {
           input.notificationSyncSummary?.notificationInboxReadDeferredForBudget === true) &&
          input.notificationSyncSummary?.durableBacklogAvailable !== true)));
   const applyPersistedNotificationReplyBudgetHold = () => {
+    // Clear legacy notification-only holds: notification replies now draw from
+    // the same shared 50/day comment ledger as ordinary and joined comments.
+    if (COMMENT_POLICY.NOTIFICATION_PER_DAY >= COMMENT_POLICY.PER_DAY) {
+      if (input.heartbeatState) delete input.heartbeatState.notificationReplyDailyLimitHold;
+      delete input.notificationReplyBudgetHold;
+      delete input.notificationReplyBudgetHoldUntil;
+      delete input.notificationReplyBudgetSnapshot;
+      delete input.notificationReplyBudgetDiagnostics;
+      if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
+        input.resourceBudgetDiagnostics = null;
+      }
+      return;
+    }
     const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
     if (!hold) return;
     const currentNowMs = Date.parse(now);
@@ -3377,6 +3390,7 @@ export async function runHeartbeat(input, ports) {
       const temporarilyHeld = decision.status === 'temporarily-held' || parentTemporarilyHeld;
       const exhausted = decision.status === 'exhausted' || reserved.reason === 'exhausted' || parentExhausted;
       const notificationBucketExhausted = bucket === 'notificationReplies' &&
+        COMMENT_POLICY.NOTIFICATION_PER_DAY < COMMENT_POLICY.PER_DAY &&
         (decision.status === 'exhausted' ||
           (Number.isFinite(Number(decision.remaining)) && Number(decision.remaining) === 0) ||
           (Number.isFinite(Number(decision.committed)) &&
