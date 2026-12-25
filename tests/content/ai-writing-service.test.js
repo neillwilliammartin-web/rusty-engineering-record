@@ -1645,7 +1645,7 @@ test('scheduled-post output-limit gets one bounded retry on its assigned repair 
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
   assert.equal(inputs[0].reasoning_effort, 'low');
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
