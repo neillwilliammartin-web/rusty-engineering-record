@@ -1,3 +1,15 @@
+## 2026-12-25T01:00:40Z — current operator state
+
+Live Worker `rusty-moltbook-live` v397 at 100% traffic; exact source SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; Cron `15,45 * * * *` unchanged. PR #1343 merged; controlled release #51696312009 SUCCESS (36/36 steps). Operational acceptance PENDING the next natural heartbeat.
+
+The 00:15 per-wake report omitted a nested readback-only event entirely; it did not count a new attempt. PR #1343 now includes the event as visible-unverified/readback-only without incrementing new attempts. The 00:45 Profile B heartbeat was pre-v397, Workflow-successful/no runtime error; its RSS cursor is durably active for `federal-reserve-press`, to resume at natural 01:45. A rejected notification reply remains held after its second/final draft attempt; no public write.
+
+Exact first Workflow-enabled 100%-traffic production deployment: v360 at `2026-12-23T22:25:17.944206Z`. RST-CPU-20261225-001 remains open: prior 49-sample Workflow-era Cron p95 10.622 ms / max 10.939 ms; keep <5/<10 ms targets and do not enable strict gating until over-target samples are understood and CPU is improved. 00:45 pre-v397 Cron sample was 4 ms / 751 ms wall. Offline CPU profiles are not production evidence. Avoid repeated high-volume Observability queries.
+
+Latest handover: [CURRENT-HANDOVER-2026-12-25-0100.md](CURRENT-HANDOVER-2026-12-25-0100.md). Next natural validation: 01:15 Profile A / 01:30 review, then 01:45 Profile B / 02:00 review. No manual heartbeat/replay/restart/pause, lease mutation, production D1 write/migration, synthetic activity, paid service or model/cap change.
+
+---
+
 ## 2026-12-25T00:57:13Z — current operator state
 
 **Live Worker:** `rusty-moltbook-live` v397 at 100% traffic; version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; source/release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`. Cron `15,45 * * * *` unchanged. Workflow resource/binding unchanged.
