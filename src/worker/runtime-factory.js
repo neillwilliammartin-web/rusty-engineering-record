@@ -1010,9 +1010,70 @@ function actionableWritingLessonReasons(reasons, contentType) {
         /^[a-z0-9._-]{1,64}$/iu.test(response.providerCode) ? response.providerCode : null;
       const safeProviderErrorName = typeof response.providerErrorName === 'string' &&
         /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(response.providerErrorName) ? response.providerErrorName : null;
+      // Keep failure telemetry useful without retaining draft text, prompts or provider messages.
+      const safeWritingCode = value => typeof value === 'string' &&
+        /^[a-z0-9][a-z0-9._-]{0,99}$/iu.test(value) ? value : null;
+      const safeWritingReasons = Array.isArray(record.diagnosticReasons)
+        ? [...new Set(record.diagnosticReasons.map(safeWritingCode).filter(Boolean))].slice(0, 8)
+        : [];
+      const safeEditorialScores = scores => scores && typeof scores === 'object'
+        ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
+            .filter(key => Number.isFinite(scores[key]))
+            .map(key => [key, scores[key]]))
+        : null;
+      const safeMetric = value => Number.isFinite(value) && value >= 0
+        ? Math.min(10_000_000, Math.trunc(value)) : null;
+      const critic = record.criticReview ?? {};
+      const safeOutcomeClass = [
+        'passed', 'quality-failure', 'technical-recovery', 'technical-failure',
+        'skipped', 'unscored-accepted'
+      ].includes(record.outcomeClass) ? record.outcomeClass : 'unknown';
       console.warn(JSON.stringify({
         event: 'rusty-writing-draft-failure',
         content_type: kind,
+        outcome_class: safeOutcomeClass,
+        rejection: safeWritingCode(record.rejection),
+        quality_check_completed: record.qualityCheckCompleted === true,
+        quality_check_passed: record.qualityCheckPassed === true,
+        editorial_score_enforced: record.editorialScoreEnforced === true,
+        editorial_review_present: record.editorialReviewPresent === true,
+        editorial_score_passed: record.editorialScorePassed === true,
+        editorial_total: Number.isFinite(record.editorialTotal) ? record.editorialTotal : null,
+        editorial_scores: safeEditorialScores(record.editorialScores),
+        first_attempt_failure: safeWritingCode(record.firstAttemptFailure),
+        first_attempt_editorial_total: Number.isFinite(record.firstAttemptEditorialTotal)
+          ? record.firstAttemptEditorialTotal : null,
+        first_attempt_editorial_scores: safeEditorialScores(record.firstAttemptEditorialScores),
+        diagnostic_reasons: safeWritingReasons,
+        repair_attempted: record.repairAttempted === true,
+        repair_attempts: Number.isInteger(record.repairAttempts) &&
+          record.repairAttempts >= 0 && record.repairAttempts <= EDITORIAL_SCORE_RULES.rewriteLimit
+          ? record.repairAttempts : null,
+        attempt_count: Number.isInteger(record.attemptCount) &&
+          record.attemptCount >= 0 && record.attemptCount <= EDITORIAL_SCORE_RULES.rewriteLimit + 1
+          ? record.attemptCount : null,
+        critic_status: ['completed', 'invalid-response', 'provider-error', 'budget-unavailable', 'unknown'].includes(critic.status)
+          ? critic.status : 'unknown',
+        critic_verdict: ['pass', 'revise'].includes(critic.verdict) ? critic.verdict : null,
+        critic_categories: Array.isArray(critic.categories)
+          ? [...new Set(critic.categories.filter(item =>
+              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment'].includes(item)))].slice(0, 6)
+          : [],
+        response_failure_class: safeWritingCode(response.failureClass),
+        repair_failure_class: safeWritingCode(repair.failureClass),
+        response_completion_state: safeWritingCode(response.completionState),
+        response_finish_reason: safeWritingCode(response.finishReason),
+        response_text_characters: safeMetric(response.textCharacters),
+        response_input_tokens: safeMetric(response.inputTokens),
+        response_output_tokens: safeMetric(response.outputTokens),
+        provider_cause_code: typeof response.providerCauseCode === 'string' &&
+          /^[A-Z0-9_]{2,48}$/u.test(response.providerCauseCode) ? response.providerCauseCode : null,
+        provider_message_fingerprint: typeof response.providerMessageFingerprint === 'string' &&
+          /^[a-f0-9]{16}$/iu.test(response.providerMessageFingerprint)
+          ? response.providerMessageFingerprint.toLowerCase() : null,
+        provider_model: typeof response.providerModel === 'string' &&
+          /^@cf\/[a-z0-9._/-]{1,100}$/iu.test(response.providerModel) ? response.providerModel : null,
+        reservation_reason: safeWritingCode(reservation.reason),
         failure_stage: response.failureStage ?? repair.failureStage ?? null,
         provider_invoked: typeof response.providerInvoked === 'boolean'
           ? response.providerInvoked

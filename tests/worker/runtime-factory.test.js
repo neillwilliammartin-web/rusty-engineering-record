@@ -2273,7 +2273,7 @@ test('notification adapter exposes the shared ten-request lane across heartbeat 
   assert.equal(homeCalls().length, 0, 'the second heartbeat step must not add a supplementary /home request');
 });
 
-test('runtime outcome telemetry records the single corrective comment repair', async () => {
+test('runtime outcome telemetry classifies editorial failures without logging draft content', async () => {
   const aiCalls = [];
   const runtime = createTestRuntime(env({
     AI: { async run(model, input) {
@@ -2285,22 +2285,56 @@ test('runtime outcome telemetry records the single corrective comment repair', a
     clock: { now: () => '2026-12-18T03:00:00.000Z' },
     enforceEditorialScore: true
   });
-  const result = await runtime.writing.draftComment({
-    purpose: 'community-comment',
-    subject: 'A thread about queue arrival times',
-    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
-    sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.'
-  });
+  const originalWarn = console.warn;
+  const warningLines = [];
+  console.warn = (...values) => warningLines.push(values.map(value => String(value)).join(' '));
+  let result;
+  try {
+    result = await runtime.writing.draftComment({
+      purpose: 'community-comment',
+      subject: 'A thread about queue arrival times',
+      context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+      sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.'
+    });
+  } finally {
+    console.warn = originalWarn;
+  }
   assert.equal(result.accepted, false);
   assert.equal(result.repairAttempts, 1);
-  assert.equal(aiCalls.length, 2, 'one first draft and two bounded repairs are attempted');
+  assert.equal(aiCalls.length, 2, 'one first draft and one bounded repair are attempted');
   const outcome = (await runtime.researchRepository.listResearchRecords({
     kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
   })).find(record => record.purpose === 'community-comment');
   assert.ok(outcome);
+  assert.equal(outcome.outcomeClass, 'quality-failure');
   assert.equal(outcome.repairAttempts, 1);
   assert.equal(outcome.attemptCount, 2);
   assert.equal(outcome.repairAttempted, true);
+
+  const failureLog = warningLines.map(line => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).find(entry => entry?.event === 'rusty-writing-draft-failure');
+  assert.ok(failureLog, 'the rejected draft emits a structured failure event');
+  assert.equal(failureLog.outcome_class, outcome.outcomeClass);
+  assert.equal(failureLog.quality_check_completed, outcome.qualityCheckCompleted);
+  assert.equal(failureLog.quality_check_passed, outcome.qualityCheckPassed);
+  assert.equal(failureLog.editorial_score_enforced, outcome.editorialScoreEnforced);
+  assert.equal(failureLog.editorial_review_present, outcome.editorialReviewPresent);
+  assert.equal(failureLog.editorial_score_passed, outcome.editorialScorePassed);
+  assert.equal(failureLog.editorial_total, outcome.editorialTotal);
+  assert.deepEqual(failureLog.editorial_scores, outcome.editorialScores);
+  assert.equal(failureLog.first_attempt_editorial_total, outcome.firstAttemptEditorialTotal);
+  assert.deepEqual(failureLog.first_attempt_editorial_scores, outcome.firstAttemptEditorialScores);
+  assert.deepEqual(failureLog.diagnostic_reasons, outcome.diagnosticReasons);
+  assert.equal(failureLog.repair_attempted, outcome.repairAttempted);
+  assert.equal(failureLog.repair_attempts, outcome.repairAttempts);
+  assert.equal(failureLog.attempt_count, outcome.attemptCount);
+  assert.equal(failureLog.critic_status, outcome.criticReview?.status ?? 'unknown');
+  assert.equal(failureLog.critic_verdict, outcome.criticReview?.verdict ?? null);
+  assert.deepEqual(failureLog.critic_categories, outcome.criticReview?.categories ?? []);
+  assert.equal(JSON.stringify(failureLog).includes('Not quite yet.'), false);
+  assert.equal(JSON.stringify(failureLog).includes('queue arrival times'), false,
+    'the event must not contain the draft, prompt or discussion text');
 });
 
 test('core profile check can complete all five required API reads within its protected lane', async () => {
