@@ -1266,3 +1266,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Clarified both the synchronizer parameter comment and live runtime configuration comment: one notification AI draft per natural heartbeat remains the drafting pace; six/15 queue-depth values are report-only diagnostics; actual public submissions use the shared 50/day ledger and three-action-per-heartbeat ceiling.
 - This is comment-only; no runtime behaviour, AI resource reservation, model, profile pacing, D1 schema, Workflow ceiling, Cron, secret, Cloudflare setting or public-action limit changed.
 - PR #1363 remains draft/unmerged/unreleased. All four exact-head gates must rerun on the resulting SHA before merge.
+
+
+## 2026-12-25T15:34:40Z — candidate-only notification inference attempt accounting follow-up
+
+- This candidate is based directly on deployed production release commit `d79666029c637dccac22a75292409deb990910f0`; its code/test patch is isolated from merged PR #1363 and does not alter Worker v417.
+- The follow-up counts the initial AI inference plus each internal repair against the existing maximum of three total attempts per notification per UTC day. It passes the remaining repair allowance into the shared comment writer and defers an interrupted attempt with unknown repair progress until the next UTC day.
+- Preserve Gemma 4 26B, existing Workers AI Neuron accounting, one notification AI draft per natural heartbeat, maximum three public actions per heartbeat, 21-second public-write spacing, shared 50/day publication ledger across both profiles with no notification sub-cap, public-only/idempotent behaviour, GET-only recovery, editorial safeguards and rendered green Verified readback.
+- Regression coverage includes caller-provided remaining repair budget, cumulative daily attempts across retries, unknown repair-progress recovery after UTC reset, and runtime propagation. All gates must pass on the exact new branch head before PR merge or release.
+- No D1 schema/migration or production D1 write, Worker deployment/restart/pause, Cron/model/secret/quota/plan change, synthetic heartbeat, challenge replay, public Moltbook action, paid service or new service is included.
+
+**event_at:** `2026-12-25T15:34:40Z`.

@@ -1551,10 +1551,11 @@ test('an uncertain held notification reply is never replaced or resent', async (
 });
 
 
-test('a rejected notification draft retries across three attempts per UTC day and resumes after reset', async () => {
+test('a notification reply uses at most three total AI attempts per UTC day and resumes after reset', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   let draftCount = 0;
+  const rewriteBudgets = [];
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
     clock: { now: () => now },
@@ -1565,20 +1566,29 @@ test('a rejected notification draft retries across three attempts per UTC day an
         created_at: '2026-12-07T12:04:00.000Z'
       }] }; }
     },
-    async draftReply() {
+    async draftReply(input) {
       draftCount += 1;
-      return { accepted: false, reason: 'ai-request-failed', text: 'This draft never actually gets finished.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
-        reservationId: 'retry-' + draftCount, usageVerified: true
-      } };
+      rewriteBudgets.push(input.maxRewriteAttempts);
+      return {
+        accepted: false,
+        reason: 'ai-request-failed',
+        repairAttempts: draftCount === 1 ? 1 : 0,
+        text: 'This draft never actually gets finished.',
+        aiWriting: {
+          provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
+          reservationId: 'retry-' + draftCount, usageVerified: true
+        }
+      };
     }
   });
 
   await sync.sync();
   assert.equal(draftCount, 1);
   const jobId = 'notification-reply:comment-retry';
+  assert.equal(rewriteBudgets[0], 2, 'the first cycle may use the initial attempt plus two repairs');
   assert.equal(repository.jobs.get(jobId).state, 'deferred');
-  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T12:05:00.000Z');
+  assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2,
+    'the initial inference plus one repair are counted, not just the Workflow entry');
 
   // Simulate a legacy production job carrying the old future cooldown. The
   // new policy deliberately ignores that obsolete timestamp.
@@ -1588,28 +1598,18 @@ test('a rejected notification draft retries across three attempts per UTC day an
   }));
   now = '2026-12-07T12:45:00.000Z';
   await sync.sync();
-  assert.equal(draftCount, 2, 'the next natural heartbeat retries without the obsolete one-hour delay');
-  assert.equal(repository.jobs.get(jobId).state, 'deferred');
-  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
-  assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
-
-  now = '2026-12-07T13:05:00.000Z';
-  await sync.sync();
-  assert.equal(draftCount, 3, 'a third bounded attempt is allowed on the same UTC day');
+  assert.equal(draftCount, 2, 'the next natural heartbeat may use the one remaining total attempt');
+  assert.equal(rewriteBudgets[1], 0, 'no repair is available after two of three total attempts were consumed');
   assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 3);
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-08T00:00:00.000Z');
 
-  now = '2026-12-07T13:45:00.000Z';
+  now = '2026-12-07T13:05:00.000Z';
   await sync.sync();
-  assert.equal(draftCount, 3, 'the daily cap must stop further calls on the same UTC day');
+  assert.equal(draftCount, 2, 'the daily total-attempt cap must stop further calls on the same UTC day');
 
   now = '2026-12-08T00:05:00.000Z';
-  const thirdDraft = async () => ({ text: 'That idea needs a proper rethink, mate.', aiWriting: {
-    provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
-    reservationId: 'next-day', usageVerified: true
-  } });
   const nextDaySync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => now },
     readClient: {
@@ -1619,10 +1619,18 @@ test('a rejected notification draft retries across three attempts per UTC day an
         created_at: '2026-12-07T12:04:00.000Z'
       }] }; }
     },
-    draftReply: async () => { draftCount += 1; return thirdDraft(); }
+    draftReply: async input => {
+      draftCount += 1;
+      rewriteBudgets.push(input.maxRewriteAttempts);
+      return { text: 'That idea needs a proper rethink, mate.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
+        reservationId: 'next-day', usageVerified: true
+      } };
+    }
   });
   const nextDay = await nextDaySync.sync();
-  assert.equal(draftCount, 4, 'the deferred notification may be reconsidered after the UTC reset');
+  assert.equal(draftCount, 3, 'the deferred notification may be reconsidered after the UTC reset');
+  assert.equal(rewriteBudgets[2], 2, 'the total attempt budget resets at 00:00 UTC');
   assert.equal(nextDay.replyJobsCreated, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That idea needs a proper rethink, mate.');
@@ -1933,6 +1941,71 @@ test('/home read failure does not stop safe public notification processing', asy
   assert.ok(summary.warnings.some((warning) => warning.includes('/home could not be checked')));
 });
 
+
+test('an interrupted notification draft with unknown repair progress waits until the next UTC day', async () => {
+  const repository = makeRepository();
+  const commentId = 'comment-interrupted-draft';
+  const notificationId = 'moltbook-notification:' + commentId;
+  const jobId = 'notification-reply:' + commentId;
+  const startedAt = '2026-12-07T12:00:00.000Z';
+  const now = '2026-12-07T12:30:00.000Z';
+  repository.notifications.set(notificationId, {
+    id: notificationId, receivedAt: startedAt, source: 'moltbook-post-comment',
+    postId: 'post-interrupted-draft', commentId, parentCommentId: commentId,
+    authorName: 'OtherAgent', content: 'A reply whose draft Worker stopped mid-repair.',
+    acknowledgedAt: null, replyJobId: jobId
+  });
+  repository.jobs.set(jobId, createJob({
+    id: jobId, idempotencyKey: jobId, priority: 3, state: 'deferred',
+    reason: 'notification-draft-rejected-retryable', kind: 'notification-reply',
+    sourceId: 'post-interrupted-draft', createdAt: startedAt, scheduledAt: startedAt,
+    payload: {
+      notificationId, postId: 'post-interrupted-draft', parentCommentId: commentId,
+      originalAuthor: 'OtherAgent', originalComment: 'A reply whose draft Worker stopped mid-repair.',
+      notificationReceivedAt: startedAt, draftDayUtc: '2026-12-07', draftAttemptCount: 1,
+      draftAttemptStartedAt: startedAt, draftOutcome: 'attempt-started'
+    }
+  }));
+  let draftCalls = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-interrupted-draft', comment_id: commentId }] }; },
+      async getPostComments() { return { comments: [{
+        id: commentId, content: 'A reply whose draft Worker stopped mid-repair.',
+        author: { name: 'OtherAgent' }, created_at: startedAt
+      }] }; }
+    },
+    async draftReply() { draftCalls += 1; return { text: 'Must not retry an unknown in-progress draft.' }; }
+  });
+  await sync.sync({ now });
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-08T00:00:00.000Z');
+
+  const nextDay = '2026-12-08T00:05:00.000Z';
+  const nextDaySync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => nextDay },
+    readClient: {
+      async getNotifications() { return { notifications: [{ post_id: 'post-interrupted-draft', comment_id: commentId }] }; },
+      async getPostComments() { return { comments: [{
+        id: commentId, content: 'A reply whose draft Worker stopped mid-repair.',
+        author: { name: 'OtherAgent' }, created_at: startedAt
+      }] }; }
+    },
+    async draftReply(input) {
+      draftCalls += 1;
+      assert.equal(input.maxRewriteAttempts, 2);
+      return { text: 'A fresh reply after the UTC reset, mate.', aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+        neurons: 12, reservationId: 'next-day-interrupted', usageVerified: true
+      } };
+    }
+  });
+  const result = await nextDaySync.sync({ now: nextDay });
+  assert.equal(draftCalls, 1);
+  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(repository.jobs.get(jobId).state, 'queued');
+});
 
 test('legacy notification drafts held only for missing AI proof can be safely regenerated', async () => {
   const repository = makeRepository();
