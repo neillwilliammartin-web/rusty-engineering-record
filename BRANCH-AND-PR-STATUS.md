@@ -2491,3 +2491,13 @@ Eight additional source branches associated with merged/closed PRs #1313, #1314,
 - No open candidate PR remains from this follow-up. No production/runtime, D1, Workflow, Cron, secrets, model, quota or live Moltbook activity changed by the archive operation.
 
 **verified_at:** `2026-12-25T00:49:12Z`; **recorded_at:** `2026-12-25T00:49:12Z`.
+
+
+## 2026-12-25T15:36:24Z — PR #1361/#1362 closed branch refs preserved
+
+- PR #1361 closed unmerged at `15:33:54Z`; original branch `fix/20261225-no-comment-backlog` remains at `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b`; exact archive snapshot `archive/recycle-bin/2026-12/branch-fix-20261225-no-comment-backlog` independently verified at the same SHA.
+- PR #1362 closed unmerged at `15:33:59Z`; original branch `fix/20261225-comment-throughput-no-backlog` remains at `41055f8daf715f1b912eb2587d8d6fe437d06355`; exact archive snapshot `archive/recycle-bin/2026-12/branch-fix-20261225-comment-throughput-no-backlog` independently verified at the same SHA.
+- Both PRs remain closed/unmerged; archive refs preserve their exact branch heads without claiming every proposed change was adopted. PR #1362's three-notification-drafts-per-heartbeat proposal was not adopted.
+- Original refs retained; no deletion, movement, rewrite or force-update. No production/runtime change.
+
+**verified_at:** `2026-12-25T15:36:24Z`.
