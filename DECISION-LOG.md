@@ -1552,3 +1552,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Production remains v417; PR #1364 merge commit f4f is not yet deployed because release workflow #51809172783 stopped at the safe-idle gate. No D1 write/migration, Worker operation, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
 
 **event_at / recorded_at:** `2026-12-25T15:54:41Z`.
+
+
+## 2026-12-25T15:54:11Z — authoritative 15:45 Workflow count and release-gate correction
+
+- The full Cloudflare Workflow detail response for `rusty-online-20261225154500000` reports `step_count=33`, `success=true`, `error=null`, start `2026-12-25T15:45:48.327Z`, end `2026-12-25T15:48:01.688Z`. This supersedes the earlier 15:48:01Z note that said 29 steps, which came from a partial step-list read.
+- The 15:45 run's report status is `completed-with-holds`, not an unqualified pass: research phase checkpointing remained incomplete because the fourth candidate was deferred to preserve the independent thread-read reserve; three discussion drafts were accepted only after repair; one notification reply draft was accepted and queued; one public reply was submitted and remains visible-unverified with no green Verified badge.
+- The controlled release run `51809172783` passed the offline CPU profile and Cloudflare Free/D1 reserve checks, then failed in `validate-and-deploy` at the no-active-Workflow safety gate while the 15:45 instance was active. It failed before upload, staging, traffic shift or binding change. This was **not** Cloudflare quota exhaustion. Cloudflare deployment readback still confirms Worker v417/version `d131cf49-bc7f-4933-9cda-db17798b427f` at 100%.
+- PR #1366 remains the sole open draft candidate at exact head `8c2dc18a0303f3e632a596e031c9879b8173e744`. Four GitHub Actions checks pass; the offline Moltbook verification regression is included in the Source CI full offline test collector. The separate Cloudflare Workers and Pages check suite remains pending. Do not merge until that check passes and both public-action recovery windows have been observed; latest readback recovery is scheduled for `2026-12-25T16:17:57.708Z`.
+- No production D1 write/migration, Worker deployment/restart/pause, synthetic heartbeat, challenge replay, public test action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at:** `2026-12-25T15:45:48.327Z–15:48:01.688Z`; **recorded_at:** `2026-12-25T15:54:11Z`.
