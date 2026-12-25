@@ -1901,7 +1901,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -2002,10 +2002,10 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[0].messages[0].content, /one exact detail/i);
   assert.match(inputs[0].messages[0].content, /useful implication|precise distinction/i);
   assert.match(inputs[0].messages[0].content, /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard; obey cooldowns and failed-category lessons/i);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Use one exact detail and add a useful implication, precise distinction, fair counterpoint or pointed question/i);
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10|8\/10 target/i);
   assert.match(inputs[1].messages[0].content, /Target 8\/10; comments 6\/10, personality\/wit advisory; posts 7\/10/i);
