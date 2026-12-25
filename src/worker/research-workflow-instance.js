@@ -607,20 +607,43 @@ async function runResearchWorkflowWork({
   const initialPublicActionOutcome = publicActionOutcome;
   const initialPublicReadbackOutcome = publicReadbackOutcome;
   const readbackRecoveryReceipt = initialPublicActionOutcome?.receipt?.submissionResult;
+  const readbackRecoveryEvidence = initialPublicReadbackOutcome?.publicReadbackEvidence ??
+    initialPublicActionOutcome?.publicReadbackEvidence;
+  const recoveredActionKind = initialPublicActionOutcome?.job?.kind;
+  const safeNotificationReplyRecovery = recoveredActionKind === 'notification-reply' &&
+    ['held', 'deferred'].includes(initialPublicActionOutcome?.job?.state) &&
+    initialPublicActionOutcome.transportOutcome === 'accepted' &&
+    ['visible-unverified', 'unavailable'].includes(initialPublicActionOutcome.publicReadback) &&
+    initialPublicActionOutcome.resolution?.state === 'uncertain' &&
+    initialPublicActionOutcome.resolution?.retryable === false &&
+    ['comment-visible-verification-pending', 'public-readback-unavailable'].includes(initialPublicActionOutcome.resolution?.reason) &&
+    readbackRecoveryReceipt?.accepted === true &&
+    readbackRecoveryReceipt.remoteKind === 'comment' &&
+    typeof readbackRecoveryReceipt.remoteId === 'string' &&
+    readbackRecoveryReceipt.remoteId.trim().length > 0 &&
+    readbackRecoveryReceipt.remoteId === readbackRecoveryEvidence?.remoteId;
+  const readbackRecoveryCompletion = initialPublicReadbackOutcome?.pendingHeartbeatCompletion ??
+    initialPublicActionOutcome?.pendingHeartbeatCompletion ?? null;
+  const continuationHeartbeatState = initialPublicReadbackOutcome?.heartbeatState ??
+    initialPublicActionOutcome?.heartbeatState ?? null;
+  const continuationActiveRun = continuationHeartbeatState?.activeRun;
+  const leaseStartedAtMs = Date.parse(continuationActiveRun?.startedAt ?? '');
+  const leaseExpiresAtMs = Date.parse(continuationActiveRun?.leaseExpiresAt ?? '');
+  const recoveryFinishedAtMs = Date.parse(readbackRecoveryCompletion?.finishedAt ?? '');
+  const leaseOwnedAtRecoveryCompletion = continuationActiveRun?.runId === payload.heartbeatId &&
+    Number.isFinite(leaseStartedAtMs) &&
+    Number.isFinite(leaseExpiresAtMs) &&
+    Number.isFinite(recoveryFinishedAtMs) &&
+    leaseStartedAtMs <= recoveryFinishedAtMs &&
+    recoveryFinishedAtMs < leaseExpiresAtMs &&
+    readbackRecoveryCompletion?.deadlineReached === false;
   const canContinueAfterReadbackRecovery = payload.workProfile === 'a' &&
     publicActionWorkflowAvailable &&
-    ['thread-participation', 'notification-reply'].includes(initialPublicActionOutcome?.job?.kind) &&
+    (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
     initialPublicActionOutcome.readbackOnlyRecovery === true &&
     Number(initialPublicActionOutcome.publicWrites ?? 0) === 0 &&
-    initialPublicActionOutcome.transportOutcome === 'accepted' &&
-    initialPublicActionOutcome.resolution?.retryable === false &&
-    readbackRecoveryReceipt?.accepted === true &&
-    typeof readbackRecoveryReceipt.remoteId === 'string' &&
-    initialPublicActionOutcome.pendingHeartbeatCompletion !== null &&
-    initialPublicActionOutcome.pendingHeartbeatCompletion !== undefined &&
-    initialPublicActionOutcome.heartbeatState?.activeRun?.runId === payload.heartbeatId &&
-    typeof initialPublicActionOutcome.heartbeatState.activeRun.startedAt === 'string' &&
-    typeof initialPublicActionOutcome.heartbeatState.activeRun.leaseExpiresAt === 'string';
+    readbackRecoveryCompletion !== null &&
+    leaseOwnedAtRecoveryCompletion;
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
   const researchStepReserve = canContinueAfterReadbackRecovery && researchStepsAvailable >= 4 ? 4 : 1;
   const researchStepBudget = Math.max(0, researchStepsAvailable - researchStepReserve);
