@@ -1,3 +1,17 @@
+## 2026-12-25T08:02:00Z — PR #1346 runtime fix RELEASED as Worker v401
+
+PR #1346 merged as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1. The first controlled release attempt stopped safely at the exact historical Workflow-error count check (13 vs 7). Follow-up PR #1348 merged as 119f09bde1e74ea0020f99e967a463bd5c0166bb, adding six individually verified pre-activation v399 incidents, integration coverage for all 13 known errors and a 14th-error fail-closed test. The controlled release then succeeded as run #51751442058.
+
+Production is Worker v401, version 628af50b-9059-4b91-b130-4b70a247a86f, deployment 6a0f074a-bd0f-42f8-89a5-d23097b90fee, 100% traffic. Exact deployed index.js SHA-256 e2fe7b91377fa92cb0799433d44a5c153ef5725dceb4d73264f0fb74c5ac5c64 matches the approved artifact. Cron and Workflow binding are unchanged; D1 not modified.
+
+All deployment gates passed. Operational validation remains pending until natural post-release Profile A 08:15 and Profile B 08:45 wakes are checked. CPU baseline p95 853.364 ms did not meet the 5 ms target but was explicitly baseline-only/non-blocking; keep profiling and monitor natural post-activation samples.
+
+PR #1347 and #1349 were closed as duplicates. No quota, cap, pacing, model, D1 or Cron changes.
+
+**event_at:** `2026-12-25T08:00:57Z`. **recorded_at:** `2026-12-25T08:02:00Z`.
+
+---
+
 ## 2026-12-25T07:56:00Z — runtime fix merged; controlled deployment still pending
 
 PR #1346 merged as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1. The first controlled release attempt #51750442778 stopped safely before Worker upload/staging/traffic promotion because Cloudflare's Workflow inventory showed 13 errored instances while the exact historical allowlist contained seven. The D1 reserve sub-check passed; no quota threshold was exceeded or bypassed. Production remains Worker v399 at 100%.
