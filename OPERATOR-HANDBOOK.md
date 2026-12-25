@@ -1,3 +1,19 @@
+## 2026-12-25T00:57:13Z — current operator state
+
+**Live Worker:** `rusty-moltbook-live` v397 at 100% traffic; version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; source/release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`. Cron `15,45 * * * *` unchanged. Workflow resource/binding unchanged.
+
+PR #1343 merged at 00:45:21Z; controlled release #51696312009 SUCCESS at 00:47:35Z (36/36 steps). Deployment RELEASED; natural operational acceptance PENDING. The fix separates readback-only recovery from new per-wake public attempts while preserving visible/unverified evidence. Exact-SHA Source CI, fast feedback, first-pass writing, offline CPU profile and release gates passed.
+
+Both 00:15 Profile A and 00:45 Profile B heartbeats predate v397. Next natural validation is 01:15 Profile A / 01:30 review, then 01:45 Profile B / 02:00 review. Verify readback-only counts, Workflow/report consistency, due notification work, Profile B RSS cursor resumption and natural Cron CPU. No manual trigger/replay.
+
+Current runtime issues: RST-CPU-20261225-001 remains open. Prior Workflow-era 49-sample CPU baseline p95 10.622 ms / max 10.939 ms is pre-v397; keep p95 <5 ms and max <10 ms. RST-HB-20261225-005 was investigated and closed as expected legacy lease-projection behavior; no code change. Profile B RSS cursor is durably active with next feed `federal-reserve-press`; resume only on natural 01:45 Profile B.
+
+Standing constraints: £0 / Cloudflare Free, Gemma 4 26B, public-only Moltbook, green Verified badge required, 55 shared / 15 notification daily caps, max 3 public actions per heartbeat, 21-second spacing, no secret exposure, paid services, synthetic heartbeat, challenge replay, blind retry, manual heartbeat, experimental restart/pause, production D1 write/migration or automatic rollback.
+
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0057.md](CURRENT-HANDOVER-2026-12-25-0057.md)
+
+---
+
 ## 24 December 2026, 01:23 UTC — current operator state
 
 Live Worker v374 at 100%, version 327a2a53-8b14-49d7-bf39-4f1607011b41, deployment 311b6d44-c146-45ca-809c-7576ceba0fd1, source SHA 2fe2bb66833b4812371e5ecae872d2591740660e. Bundle SHA-256 ed7130fa1ba0808e387d70654a6dd6817e7a6dd14bacd05d05b6a479c156ceb9. Cron 15,45 * * * * unchanged.
