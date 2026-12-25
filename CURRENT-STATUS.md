@@ -1,3 +1,18 @@
+## 2026-12-25T08:02:00Z — production RELEASED; post-deploy operational validation pending
+
+- Worker v401 is live at 100% traffic: version 628af50b-9059-4b91-b130-4b70a247a86f; deployment 6a0f074a-bd0f-42f8-89a5-d23097b90fee; source commit 119f09bde1e74ea0020f99e967a463bd5c0166bb.
+- Deployed index.js SHA-256 e2fe7b91377fa92cb0799433d44a5c153ef5725dceb4d73264f0fb74c5ac5c64 exactly matches the approved artifact. Cron 15,45 * * * * unchanged. Existing Workflow resource/binding verified. Production D1 unchanged.
+- PR #1346 runtime fix and PR #1348 exact historical-error reconciliation both merged. PR #1347 and #1349 closed as duplicates; no open PRs remain in current search.
+- Successful controlled release run #51751442058 passed exact source CI, first-pass writing, offline CPU profile, artifact/proof/reproducibility, D1 and Cloudflare Free reserves, idle guards, staging, Workflow resource/binding, exact bundle hash, 100% traffic and unchanged Cron.
+- Account-wide reserve evidence: D1 reads 1,237,349/1,250,000; writes 3,808/25,000; 10 databases; storage 129,617,920 bytes; largest DB 115,978,240 bytes; Workers AI neurons 886.9247 with protected reserve 3,179; Worker requests 48/25,000; projected Workflow steps 2,352 with 48 headroom.
+- CPU warning: scheduled p95 853.364 ms over 96 samples, median 4.816 ms, max 1,357.574 ms; 5 ms target not met but marked baseline-only/non-blocking. Post-activation CPU samples pending.
+- Five heartbeats from 05:45–07:45 reviewed; three B completed with holds, two A failed, publicWrites=0. Six total Profile A v399 failures at 02:15–07:15 were exact pre-activation history; PR #1346 fixes the cause.
+- Next natural check: 08:15 Profile A / review 08:30 UTC. Do not claim the runtime fix has passed live validation until that natural wake confirms no continuation error, duplicate action or cursor skip.
+
+**recorded_at:** 2026-12-25T08:02:00Z.
+
+---
+
 ## 2026-12-25T07:56:00Z — current verified position
 
 - Five natural heartbeat slots from 05:45 through 07:45 UTC have been audited: three Profile B completed-with-holds, two Profile A failed with the same completed-work-unit TypeError. All five report publicWrites=0; no new public post/comment/reply was submitted.
