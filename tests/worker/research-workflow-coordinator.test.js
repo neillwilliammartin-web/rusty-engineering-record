@@ -1238,6 +1238,7 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
       workUnit: { ...activeUnit, completed: false },
       conversationsChecked: 0,
       conversationsDeferred: 1,
+      jobIds: ['thread:one', 'thread:two', 'thread:one', '', null, '  notification-reply:one  ', 'Bearer private-token-must-not-be-copied'],
       warnings: [
         'conversation-check-unavailable:thread-readback-shape-unavailable',
         'conversation-check-error:worker_subrequest_budget_exhausted',
@@ -1262,11 +1263,11 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
     ],
     conversationsChecked: 0,
     conversationsDeferred: 1,
-    jobIds: []
+    jobIds: ['thread:one', 'thread:two', 'notification-reply:one']
   };
   assert.deepEqual(persistedSteps[0].diagnostics, expected);
   assert.deepEqual(outcome.outcomes[0].diagnostics, expected);
-  assert.doesNotMatch(JSON.stringify(persistedSteps[0].diagnostics), /private-thread-id|Bearer private-detail/u);
+  assert.doesNotMatch(JSON.stringify(persistedSteps[0].diagnostics), /private-thread-id|Bearer private-detail|private-token/u);
   assert.equal(outcome.status, 'step-limit');
 });
 
