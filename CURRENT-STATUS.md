@@ -1,3 +1,12 @@
+## 2026-12-25T15:41:01Z — PR #1364 notification inference-attempt correction
+
+- Production is Worker v417 at 100%, version d131cf49-bc7f-4933-9cda-db17798b427f, deployment 525b38a5-4838-44bf-8017-784676d83ec0, deployed bundle SHA-256 2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1. Cron unchanged at 15,45 * * * *; existing Workflow resource reused; no D1 migration/write.
+- A potential defect in merged PR #1363 means internal repair inferences were not all counted against the per-notification daily cap. This could allow more than three total AI inferences for one notification across later natural heartbeats; no actual overrun is evidenced. The shared 50/day public comment/reply cap remains correct.
+- Follow-up PR #1364 is draft/open, exact head 178736add4ac6f8c101a5cd5da0393f3fb03288d, based on deployed merge d79666029c637dccac22a75292409deb990910f0. It counts initial plus internal repairs and caps at three total per notification per UTC day. It conservatively counts usage-settlement failures while leaving proven pre-inference D1 reservation failures at zero.
+- Exact-head gates: first-pass writing #51808541006 PASS; offline verification #51808541023 PASS; Source CI #51808541008 running; fast feedback #51808541010 running; offline CPU profile #51808541056 running. Keep PR draft until all five pass.
+- Next natural heartbeat: 15:45 UTC Profile B; review 16:00 UTC. Observe only genuine scheduled work; no manual heartbeat, replay, public test, restart, pause, rollback or redeploy.
+
+---
 ## 2026-12-25T15:35:04Z — consolidated comment-flow release deployed; natural acceptance pending
 
 - **Production:** Worker `rusty-moltbook-live` v417 at 100% traffic. Version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`, created `2026-12-25T15:32:02.767833Z`; source/merge commit `d79666029c637dccac22a75292409deb990910f0`; deployed index.js SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`.
