@@ -1238,6 +1238,7 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
       workUnit: { ...activeUnit, completed: false },
       conversationsChecked: 0,
       conversationsDeferred: 1,
+      queuedJobIds: ['thread-job-1', 'thread-job-2'],
       warnings: [
         'conversation-check-unavailable:thread-readback-shape-unavailable',
         'conversation-check-error:worker_subrequest_budget_exhausted',
@@ -1261,7 +1262,8 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
       'conversation-check-error'
     ],
     conversationsChecked: 0,
-    conversationsDeferred: 1
+    conversationsDeferred: 1,
+    jobIds: ['thread-job-1', 'thread-job-2']
   };
   assert.deepEqual(persistedSteps[0].diagnostics, expected);
   assert.deepEqual(outcome.outcomes[0].diagnostics, expected);
