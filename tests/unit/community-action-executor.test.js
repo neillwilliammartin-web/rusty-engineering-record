@@ -95,30 +95,48 @@ function communityPorts(h, { visible = [], readback = null, submit = null } = {}
   return { ports: { ...h.ports, storage, communityActions }, repository, calls, conversationRecords };
 }
 
-test('legacy :45 Profile B blocks new follow and joined-thread public actions', async () => {
+test('legacy :45 Profile B blocks new follows but may publish joined-thread comments', async () => {
   const scheduledAt = '2026-12-22T00:45:00.000Z';
-  for (const kind of ['follow-agent', 'thread-participation']) {
-    const h = createHarness({ now: scheduledAt });
-    const { ports, calls } = communityPorts(h);
-    const payload = kind === 'follow-agent'
-      ? { agentId: 'agent-1', agentName: 'Agent One', followingStateObservedAt: scheduledAt }
-      : makeJob('thread-participation', 'profile-b-thread-payload').payload;
-    const candidate = makeJob(kind, 'profile-b-new-' + kind, 2, { scheduledAt, payload });
-    const result = await runHeartbeat({
-      runId: 'profile-b-new-' + kind,
-      logicalHeartbeatId: 'profile-b-new-' + kind,
-      scheduledTime: Date.parse(scheduledAt),
-      leaseMs: 60_000,
-      jobs: [candidate],
-      heartbeatState: h.heartbeatState,
-      isContinuation: true,
-      profileCheckSummary: { available: true },
-      deferResearchToCoordinator: true
-    }, ports);
-    assert.equal(result.publicWrites, 0, kind + ' must not create a new public write on Profile B');
-    assert.equal(candidate.state, 'queued', kind + ' must remain queued for Profile A');
-    assert.equal(calls.submits.length, 0, kind + ' must not reach the community submit adapter');
-  }
+  const followHarness = createHarness({ now: scheduledAt });
+  const followPorts = communityPorts(followHarness);
+  const followJob = makeJob('follow-agent', 'profile-b-new-follow', 2, {
+    scheduledAt,
+    payload: { agentId: 'agent-1', agentName: 'Agent One', followingStateObservedAt: scheduledAt }
+  });
+  const followResult = await runHeartbeat({
+    runId: 'profile-b-new-follow',
+    logicalHeartbeatId: 'profile-b-new-follow',
+    scheduledTime: Date.parse(scheduledAt),
+    leaseMs: 60_000,
+    jobs: [followJob],
+    heartbeatState: followHarness.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, followPorts.ports);
+  assert.equal(followResult.publicWrites, 0);
+  assert.equal(followJob.state, 'queued');
+  assert.equal(followPorts.calls.submits.length, 0);
+
+  const commentHarness = createHarness({ now: scheduledAt });
+  const commentPorts = communityPorts(commentHarness);
+  const commentJob = makeJob('thread-participation', 'profile-b-thread-comment', 2, {
+    scheduledAt,
+    payload: makeJob('thread-participation', 'profile-b-thread-payload').payload
+  });
+  const commentResult = await runHeartbeat({
+    runId: 'profile-b-thread-comment',
+    logicalHeartbeatId: 'profile-b-thread-comment',
+    scheduledTime: Date.parse(scheduledAt),
+    leaseMs: 60_000,
+    jobs: [commentJob],
+    heartbeatState: commentHarness.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, commentPorts.ports);
+  assert.equal(commentResult.publicWrites, 1);
+  assert.equal(commentPorts.calls.submits.length, 1);
 });
 
 test('follow-agent readback-only recovery reuses its saved reservation and never submits', async () => {
@@ -403,7 +421,7 @@ test('publicly visible comments remain held until platform verification is green
   assert.equal(snapshot.buckets.ordinary_comment.used, 1,
     'a public-visible comment consumes the daily allowance even while its challenge is pending');
   assert.equal(snapshot.buckets.ordinary_comment.uncertain, 0);
-  assert.equal(snapshot.buckets.ordinary_comment.remaining, 54);
+  assert.equal(snapshot.buckets.ordinary_comment.remaining, 49);
 });
 
 test('a comment response that says already following records the author as followed', async () => {
