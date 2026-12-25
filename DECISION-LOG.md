@@ -1339,3 +1339,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production changes, D1 writes, live public actions, manual heartbeat, replay, restart, pause, rollback or redeploy were performed by these documentation updates.
 
 **recorded_at:** `2026-12-25T15:38:20Z`.
+
+
+## 2026-12-25T15:39:06Z — PR #1364 second exact-head regression: distinguish D1 reserve from settlement failure
+
+- Exact head `e4240fe164a0dc6941dd45bb4671f6ea2acc2e41`: offline verification #51808396971 PASS; first-pass writing #51808397079 FAIL; offline CPU profile #51808397053 FAIL as a consequence; fast feedback #51808397055 and Source CI #51808396973 were still running at this record.
+- First-pass regression: `tests/content/ai-writing-service.test.js` test "a repair reservation failure preserves the first draft..." expected `repairAttempts=0` because D1 reservation failed before the repair provider call, but actual was 1. The revised catch correctly counts usage-settlement failures, but must also recognise an untagged `D1_QUERY_FAILED` reservation failure as pre-inference. Distinguish by stage: D1_QUERY_FAILED with generic/unknown repair-pipeline stage and no providerInvoked=true is pre-inference; D1_QUERY_FAILED at `usage-settlement` counts as an inference; explicit providerInvoked=false or `pre-inference-reservation` remains zero.
+- The deferred scheduling change is present on e4240: already-deferred jobs receive the next-attempt UTC reset. Further make that update idempotent (do not write again when nextAttemptAt already matches) and apply terminal editorial-rejection closure to deferred as well as legacy held jobs.
+- Keep PR #1364 draft/unmerged. Apply only these exact corrections and rerun all five exact-head gates. v417 remains live; no natural heartbeat, AI inference, public action, production D1 write, Worker operation, restart or rollback occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:39:06Z.
