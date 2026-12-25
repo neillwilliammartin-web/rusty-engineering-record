@@ -29,9 +29,9 @@ test('explicit work profile fails closed when it conflicts with the natural wake
   }, h.ports), /does not match its natural UTC schedule slot/);
 });
 
-test('legacy :45 Profile B blocks new posts, ordinary comments and notification replies', async () => {
+test('legacy :45 Profile B can publish comments and replies but not original posts', async () => {
   const now = '2026-12-22T00:45:00.000Z';
-  for (const kind of ['post', 'ordinary-comment', 'notification-reply']) {
+  for (const kind of ['ordinary-comment', 'notification-reply']) {
     const h = createHarness({ now });
     const candidate = job('profile-b-new-' + kind, kind, 2, now, now);
     const result = await engine.runHeartbeat({
@@ -45,10 +45,26 @@ test('legacy :45 Profile B blocks new posts, ordinary comments and notification 
       profileCheckSummary: { available: true },
       deferResearchToCoordinator: true
     }, h.ports);
-    assert.equal(result.publicWrites, 0, kind + ' must not create a new public write on Profile B');
-    assert.equal(candidate.state, 'queued', kind + ' must remain queued for Profile A');
-    assert.equal(h.platform.writes.length, 0, kind + ' must not reach the platform submit adapter');
+    assert.equal(result.publicWrites, 1, kind + ' should be eligible for Profile B');
+    assert.equal(h.platform.writes.length, 1, kind + ' should reach the public submit adapter');
   }
+
+  const h = createHarness({ now });
+  const post = job('profile-b-new-post', 'post', 2, now, now);
+  const result = await engine.runHeartbeat({
+    runId: 'profile-b-new-post',
+    logicalHeartbeatId: 'profile-b-new-post',
+    scheduledTime: Date.parse(now),
+    leaseMs: 60_000,
+    jobs: [post],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, h.ports);
+  assert.equal(result.publicWrites, 0, 'Profile B must not publish original posts');
+  assert.equal(post.state, 'queued');
+  assert.equal(h.platform.writes.length, 0);
 });
 
 test('Profile B preserves GET-only recovery for an existing uncertain public comment', async () => {
@@ -2408,15 +2424,15 @@ test('notification daily action exhaustion is identified as Rusty internal budge
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 40);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 35);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('shared 55-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
+test('shared 50-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now });
-  for (let index = 0; index < 55; index += 1) {
+  for (let index = 0; index < 50; index += 1) {
     const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'prior-ordinary-' + index, now);
     assert.equal(reservation.ok, true);
     settleUsage(h.ledger, reservation.reservation.id, 1);
@@ -2440,8 +2456,8 @@ test('shared 55-per-day exhaustion is identified as Rusty internal policy with i
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
   assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
   assert.equal(result.resourceBudgetDiagnostics.actionBudget, null);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 50);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
