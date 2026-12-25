@@ -1,3 +1,13 @@
+## 2026-12-25T15:22:14Z — PR #1363 exact-head validation checkpoint
+
+- Production remains Worker v415 at 100%; PR #1363 remains draft, unmerged and undeployed. No production configuration or D1 change occurred.
+- Owner policy: one shared maximum of 50 published comments/replies per API key per UTC day across both profiles, no separate notification publishing sub-cap; 25/25 is fair pacing with spillover. Max three public actions per heartbeat and 21-second spacing remain.
+- Current candidate branch fix/20261225-consolidated-comment-flow, exact head 7954b51c8c2bbd0526defd5c628bcb939a7f0d5b, base 8d9a31231f3acc08bd7811967826b615d12e7aa9. It sets the notification action ledger to the shared 50/day ceiling, clears legacy notification-only holds, and preserves separate Workers AI inference reservations, Gemma 4 26B, public-only/idempotent actions and rendered green Verified requirements.
+- Candidate test corrections: D1 runtime proves 15 previous notification replies do not block the 16th; resource-ledger remaining after one committed shared action is 49; heartbeat-engine proves an old 15/day notification-only hold is cleared and the reply can proceed; heartbeat harness child ledger is 50. The temporary reintroduction of old 15/day expectations was corrected and recorded in DECISION-LOG.md.
+- Exact-head gates: first-pass writing #51806323640 PASS; Source CI #51806323682 running; fast feedback #51806323641 running; offline CPU profile #51806323667 running. Earlier-SHA results do not transfer.
+- Next: wait for all exact-head gates, inspect failures if any, then verify immutable offline proof and reproducible build/configuration dry-runs. Next natural heartbeat review is 15:15 Profile A at 15:30 UTC; no manual heartbeat/replay.
+
+---
 ## 2026-12-25T15:16:54Z — PR #1363 policy correction committed; exact-head gates pending
 
 - Production remains on the last independently confirmed Worker **v415 at 100%** (confirmed by Cloudflare deployment/timetable evidence in the 14:45 acceptance review). No production deployment or configuration change has occurred during this candidate work. The 15:15 natural Profile A wake is not yet reviewed; next planned read-only review is 15:30 UTC.
