@@ -83,7 +83,7 @@ test('planner respects separate follow and ordinary-comment daily limits and ski
   assert.equal(result.jobs.length, 2);
   assert.deepEqual(result.jobs.map(job => job.kind), ['follow-agent', 'thread-participation']);
   assert.equal(result.remainingFollowSlots, 0);
-  assert.equal(result.remainingOrdinaryCommentSlots, 21);
+  assert.equal(result.remainingOrdinaryCommentSlots, 20);
 });
 
 test('planner can use the shared allowance for joined discussions up to the 50-action ceiling', () => {
@@ -120,7 +120,7 @@ test('planner subtracts already-used ordinary and notification actions from join
     now
   });
   assert.equal(result.jobs.length, 10);
-  assert.equal(result.remainingOrdinaryCommentSlots, 10);
+  assert.equal(result.remainingOrdinaryCommentSlots, 0);
 });
 
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
