@@ -1612,6 +1612,9 @@ async function runWorkflowHeartbeatReportStep({
        homeActivityStatus: typeof result?.homeActivityStatus === 'string' ? result.homeActivityStatus.slice(0, 64) : 'not-recorded',
        homeActivityPostsAvailable: Number.isSafeInteger(result?.homeActivityPostsAvailable)
          ? result.homeActivityPostsAvailable : null,
+       homeActivityStatus: typeof result?.homeActivityStatus === 'string' ? result.homeActivityStatus.slice(0, 64) : 'not-recorded',
+       homeActivityPostsAvailable: Number.isSafeInteger(result?.homeActivityPostsAvailable)
+         ? result.homeActivityPostsAvailable : null,
       replyWorkPendingCount: Number.isSafeInteger(result?.replyWorkPendingCount) ? result.replyWorkPendingCount : null,
       researchStepStatus: typeof result?.researchStepStatus === 'string' ? result.researchStepStatus.slice(0, 64) : 'not-recorded',
       researchStepsExecuted: Number.isSafeInteger(result?.researchStepsExecuted) ? result.researchStepsExecuted : null,
