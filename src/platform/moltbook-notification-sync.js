@@ -1018,6 +1018,7 @@ export async function processNotificationCommentWorkUnit({
   limit = null,
   processedCommentIds = null,
   processedCommentIdsThisWake = [],
+  readFailedPrevious = false,
   postNotifiedCommentIds = [],
   homeReportedCount = 0,
   pendingNotifications = null,
@@ -1058,6 +1059,9 @@ export async function processNotificationCommentWorkUnit({
   if (!Array.isArray(processedCommentIdsThisWake) && !(processedCommentIdsThisWake instanceof Set)) {
     throw new TypeError('same-wake processed comment IDs must be an array or Set');
   }
+  if (typeof readFailedPrevious !== 'boolean') {
+    throw new TypeError('previous comment read failure marker must be boolean');
+  }
   const alreadyProcessed = new Set([
     ...savedProcessed,
     ...(processedCommentIds instanceof Set ? [...processedCommentIds] : processedCommentIds ?? [])
@@ -1065,9 +1069,11 @@ export async function processNotificationCommentWorkUnit({
   const effectiveCursor = savedState && Object.hasOwn(savedState, 'cursor')
     ? savedState.cursor : cursor;
   const effectiveLimit = limit ?? savedState?.limit ?? 100;
-  const read = await readNotificationPostWorkUnit({
-    readClient, postId, cursor: effectiveCursor, limit: effectiveLimit
-  });
+  const read = readFailedPrevious
+    ? Object.freeze({ status: 'skipped', reason: 'prior-comment-page-read-failed' })
+    : await readNotificationPostWorkUnit({
+        readClient, postId, cursor: effectiveCursor, limit: effectiveLimit
+      });
   if (read.status === 'deferred') return Object.freeze({
     status: read.status,
     reason: read.reason,
@@ -1075,8 +1081,8 @@ export async function processNotificationCommentWorkUnit({
     processed: null,
     checkpoint: savedState ?? null
   });
-  let readFailed = read.status === 'failed';
-  let page = read.page;
+  let readFailed = readFailedPrevious || read.status === 'failed';
+  let page = read.page ?? null;
   let savedNotificationContext = Array.isArray(pendingNotifications)
     ? pendingNotifications : [];
   if (readFailed && pendingNotifications === null &&
