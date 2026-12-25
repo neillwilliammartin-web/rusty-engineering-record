@@ -2309,7 +2309,8 @@ test('historical 13:16 editorial failure patterns produce explicit two-repair gu
   ], 'comment');
   assert.match(readerValueAndWit, /Make the useful point explicit/u);
   assert.match(readerValueAndWit, /scorer-recognised edge cue: explicit contrast/u);
-  assert.match(readerValueAndWit, /7\/10/u);
+  assert.match(readerValueAndWit, /6\/10/u);
+  assert.match(readerValueAndWit, /8\/10/u);
 
   const personalityReaderValueAndWit = buildWritingLessonInstruction([
     'editorial-personality-needs-improvement',
