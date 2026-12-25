@@ -1,3 +1,14 @@
+## 2026-12-25T23:04:11Z — PR #1366 merged; controlled release is running
+
+- PR #1366 merged at `2026-12-25T23:03:31Z` from exact tested head `4726175e3f9dfd4eff73573f60a160035aedc899` as merge commit `653619df738126b384a022aef9a789383d0c9a3a`. Runtime branch `rusty-production-release-20261211` now points to that merge commit.
+- Merge-SHA first-pass writing regression #51861468960 passed. Merge-SHA Source CI #51861468983 is in progress. Controlled production release workflow #51861468985 has started; its stale-promotion guard passed and its release-owned offline CPU profile is running.
+- Production remains Worker v419 at 100% until Cloudflare independently confirms promotion. No deployment is claimed yet.
+- Last read-only reserve snapshot (23:02Z): AI 2,507.948 neurons; Worker requests 138; D1 reads 3,159,127 / writes 11,818; 10 databases; total D1 storage 133,550,080 bytes; largest DB 119,910,400 bytes. Protected working limits: AI 6,821; requests 75,000; D1 reads 3,750,000; D1 writes 75,000.
+- Workflow preflight evidence: one active Rusty Workflow resource; retired diagnostics resource is deleted; zero active/unknown instances; 46 current-day natural instances; 13 errored historical instances independently matched the exact allowlist. Projected steps 2,352 / 2,400 working limit (48 headroom). Per-instance subrequests 50/50; no spare headroom.
+- CPU: latest natural 22:45 sample 3.727 ms; post-v419 13-sample max 9.281 ms. The 48-hour legacy history contains a prior 11.42 ms maximum, but is explicitly baseline-only before Workflow activation; owner-approved acceptance is strictly <10 ms.
+- Release workflow must complete exact merge-SHA Source CI, Free/D1 reserve checks, safe 90-second Cron gap, zero active/unknown Workflow instances, exact immutable artifact/proof, no D1 write/migration, existing Workflow and bindings, unchanged Cron, exact bundle hash, 100% traffic and independent Cloudflare readback. Do not interrupt or manually deploy.
+- Next review: watch run #51861468985 and its exact merge-SHA gates. If any gate fails, keep v419 live and repair forward only.
+
 ## 2026-12-25T23:01:27Z — exact-head correction after CPU-threshold regression test failure
 
 - Source CI #51860997663 on prior candidate SHA `34a191d5824652a047a58054efd780b711dc97bd` found one stale assertion in `tests/unit/cloudflare-free-reserve.test.js`: it still expected 5 ms per-step p95 to fail. The implementation already used the owner-approved 10 ms threshold; the test expectation was outdated.
