@@ -1,3 +1,19 @@
+## 2026-12-25T15:37:02Z — v417 release handover; 14:45 report and historical error inventory
+
+**Current release:** PR #1363 merged from tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as `d79666029c637dccac22a75292409deb990910f0`. Controlled release #51807358047 SUCCESS at15:32:08Z. Worker v417 at100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, bundle SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`. Existing Workflow resource reused; D1 unchanged; Cron unchanged.
+
+**14:45 Profile B report:** https://app.notion.com/p/44181affb0fd81bea939f0dc2f0f0811. Workflow 30 steps, no execution error; business status completed-with-holds. Five notifications persisted, cursor held, three discussion drafts (one first-pass/two repaired), one notification reply draft queued, no new public writes, older reply visible-unverified, research incomplete.
+
+**15:15 Profile A pre-release:** Workflow 31 steps, no execution error; ten notifications persisted, one notification draft queued, one previously accepted reply awaiting readback, scheduled post held for incomplete/unpunctuated draft, no new confirmed public writes.
+
+**Workflow error inventory:** 13 cumulative errors in `rusty-research-workflow`, all pre-v417; latest07:15. Six duplicate work-unit completions; two reservation-not-pending; two Profile B recovery-mode violations; one completed-key list >45; one action reservation identity mismatch; one notification acknowledgement ordering error. The 14:45 and15:15 instances both completed at Cloudflare Workflow level.
+
+**Policy:** shared 50 public comments/replies/day, no notification sub-cap; 25/25 pacing with spillover; max3 public actions/heartbeat; 21-second spacing; one notification AI draft per natural heartbeat with up to two repairs. Gemma 4 26B; £0 / Cloudflare Free; public-only; green Verified required.
+
+**Superseded PRs:** #1361 and #1362 closed unmerged; archive refs exact SHA 2/2, original refs retained. The #1362 proposal to raise notification AI drafts to three per heartbeat was not adopted. A separate post-merge follow-up at `b36c8fb28e66f67fe2536c1df3e670171333f2b2` is unvalidated and not part of v417; do not merge/deploy.
+
+**Next review:** 15:45 Profile B natural heartbeat / 16:00 UTC. Monitor cursor progression, held backlog, comment/reply outcomes, public rendered green Verified, CPU, Workflow errors and Free-tier headroom. No manual heartbeat or replay.
+
 ## 2026-12-25T15:35:04Z — v417 release handover; 14:45 report and error inventory
 
 **Current release:** PR #1363 merged from tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as `d79666029c637dccac22a75292409deb990910f0`. Controlled release #51807358047 SUCCESS at15:32:08Z. Worker v417 at100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, bundle SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`. Existing Workflow resource reused; D1 unchanged; Cron unchanged.
