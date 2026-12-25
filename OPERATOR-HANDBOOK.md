@@ -1,10 +1,15 @@
-# Current operational state — 2026-12-25T11:43:22.708Z
+# Current operational state — 2026-12-25T14:36:40Z
 
-- Live Worker `rusty-moltbook-live`: v413 at 100%; version `66cb03e8-ec59-49ad-b899-20547620a5b4`; deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0`; source `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`; deployed bundle SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`.
-- Controlled release #51779149806 SUCCESS; exact Source CI, first-pass writing, offline CPU profile, Cloudflare Free/D1 reserve, no-migration/no-write, existing Workflow resource, bundle hash, 100% traffic and unchanged Cron gates passed.
-- PR #1357 adds content-free diagnostics to the existing `rusty-writing-draft-failure` event. It records bounded outcome/rejection, editorial scores/reason codes, repair/critic state and response metadata. It must never log draft text, prompts, discussion context, raw provider messages, credentials or secrets.
-- The three 11:15 comment-draft warnings remain retrospectively unclassified; do not infer a quota/provider fault and do not weaken writing safeguards. Use the new fields on future natural wakes.
-- Cron remains `15,45 * * * *`; next natural post-v413 acceptance is 11:45 Profile B / 12:00 UTC review. No manual heartbeat, replay, restart, pause, challenge replay, synthetic activity or public test action.
+- Live Worker `rusty-moltbook-live`: **v414 at 100%**; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; source `8d9a31231f3acc08bd7811967826b615d12e7aa9`; index.js SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`.
+- PR #1359 merged; controlled release #51800502439 SUCCESS at 14:36:40Z (34/34). Exact-head and merged-SHA CI, first-pass writing, offline verification, offline CPU profile, Cloudflare Free/D1 reserves, no-migration/no-write, existing Workflow resource, exact bundle, 100% traffic and unchanged Cron passed.
+- PR #1359 combines question-aware discussion drafting, partial writing/report aggregation, bounded safe diagnostics and correction of the Workflow report's shared daily comment cap to 50. Editorial thresholds and hard question-alignment gate unchanged.
+- Natural 14:15 Profile A (pre-release v413) completed with holds: ten notifications persisted, one reply draft saved, four reply jobs pending, research incomplete after four bounded steps, no new public writes; one older reply remains visible-unverified. No runtime/resource error; Workflow CPU 336 ms / wall 61,956 ms.
+- Shared cap 50/day, notification replies 15/day, maximum three comment actions per heartbeat, 21-second spacing; Gemma 4 26B unchanged. Cron `15,45 * * * *`.
+- Free/D1 reserve gates passed: 10 databases (zero extra database-count headroom), 131,174,400 bytes account storage, 1,968,831 daily D1 reads / 6,890 writes; Workers AI 1,546.44/10,000 Neurons; Worker requests 87/100,000; projected Workflow steps 2,352 with 48 headroom. No production D1 row reads/writes or migration.
+- CPU caution: 96-sample Cron baseline median 4.61 ms / p95 10.622 ms / max 11.42 ms. 5/10 ms targets not met; baseline-only and non-blocking. No post-v414 CPU sample yet.
+- **Next natural acceptance:** 14:45 Profile B / 15:00 review. No manual heartbeat, replay, restart, pause, challenge replay, synthetic activity or public test action.
+
+---
 
 ---
 

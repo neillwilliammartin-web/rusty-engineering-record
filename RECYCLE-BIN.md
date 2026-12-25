@@ -1,3 +1,13 @@
+## 2026-12-25T14:38:48Z — PR #1359 source branch archived (1/1 exact SHA)
+
+| Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | `fix/20261225-question-aware-writing-reporting` | `0423955846b68e1acef016e8322815f3b5b92a02` | `archive/recycle-bin/2026-12/branch-fix/20261225-question-aware-writing-reporting` | PR #1359 merged; deployed in Worker v414 | Consolidated question-aware drafting and partial heartbeat reporting; source/archive refs independently fetched and matched (1/1). | Original source ref retained |
+
+The original branch was not deleted, moved, rewritten or force-updated. The production release branch is not archived. No production/runtime, D1, Workflow, Cron, secret, model, quota or live Moltbook activity changed by this archive operation.
+
+---
+
 ## 2026-12-25T11:43:22.708Z — PR #1357 writing-diagnostics branch archived (1/1 exact SHA)
 
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |

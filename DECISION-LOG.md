@@ -1,3 +1,21 @@
+## 2026-12-25T14:36:40Z — preserve writing gates; consolidate question alignment and partial reporting
+
+**Decision:** Merge one consolidated candidate for the proven 11:15 question-alignment/reporting defect and safe diagnostic corrections. Do not weaken editorial quality, reduce the 8/10 overall gate or hard question-alignment gate, increase repairs, raise the Workflow step ceiling, switch models or increase public-action limits.
+
+**Evidence:** 11:15 Profile A on v411 generated three initial discussion-comment outcomes rejected by `editorial-question-alignment-below-minimum`; Gemma 4 26B returned content, no provider or Cloudflare resource-exhaustion event, and no public comment was submitted. The durable report lost partial drafting counters/reason maps. 14:15 Profile A on v413 completed with holds: 31 Workflow steps, four research steps, ten notifications persisted, one reply draft saved, four replies pending, cursor held, zero new public writes and one older visible-unverified reply. No runtime/resource error; research stopped at its bounded step limit without checkpointing.
+
+**Implementation:** PR #1359 merged as `8d9a31231f3acc08bd7811967826b615d12e7aa9`, deployed as Worker v414 at 100%. Long discussion compaction preserves its ending; the first sentence answers the final direct question; question-alignment failures receive a specific repair lesson; partial writing counters/reason maps survive bounded Workflow work; missing metrics remain NOT AVAILABLE; diagnostic IDs/warnings are bounded; pending readback/legacy held-work signals remain represented; Workflow daily reporting uses the authoritative 50/day shared cap.
+
+**Safety:** Gemma 4 26B, 8/10 editorial target, hard question-alignment gate, 6/10 comment floor, 15/day notification sub-cap, max three comment actions per heartbeat, 21-second spacing, 25/25 pacing, D1 schema, Cron, bindings, secrets, Cloudflare Free plan and £0 constraints unchanged. No public action, challenge replay, D1 migration/write or step-ceiling increase.
+
+**Release:** Controlled run #51800502439 SUCCESS (34/34); exact artifact, account-wide Free/D1 reserves, no-write/no-migration, existing Workflow resource, 100% traffic and unchanged Cron passed. Natural operational acceptance remains pending.
+
+**CPU:** 96-sample Cron baseline p95 10.622 ms / max 11.42 ms exceeds 5/10 ms targets but is explicitly baseline-only and non-blocking. Continue natural CPU observation; do not confuse Workflow CPU with Cron-handler CPU.
+
+**recorded_at:** `2026-12-25T14:40:42Z`.
+
+---
+
 ## 2026-12-25T11:43:22.708Z — preserve writing quality gates; add content-free failure diagnostics
 
 **Decision:** Do not lower editorial thresholds, change prompts, switch the model, increase repair attempts or bypass writing safeguards in response to the three 11:15 comment-draft warnings. The available production trace proves the provider was invoked but does not expose the rejection reasons. The correct repair is bounded diagnostic visibility, not weaker writing.

@@ -1,3 +1,17 @@
+## 2026-12-25T14:36:40Z — consolidated drafting/reporting fixes RELEASED as Worker v414
+
+- PR #1359 merged as production commit `8d9a31231f3acc08bd7811967826b615d12e7aa9`; tested head `0423955846b68e1acef016e8322815f3b5b92a02`.
+- Controlled release #51800502439 SUCCESS at 14:36:40Z; 34/34 deployment steps passed.
+- Worker v414 at 100%; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; deployed index.js SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`.
+- PR-head gates: Source CI 2,280; fast feedback 2,280; first-pass writing 106; offline verification; offline CPU profile 39 profiles. Merged-SHA Source CI and first-pass writing passed.
+- Fixes: final question retained in long context; first sentence answers it; question-alignment repair lesson; partial writing metrics/reason maps survive incomplete research; missing metrics remain NOT AVAILABLE; diagnostic IDs/warnings bounded; pending readback and legacy held-work signals preserved; Workflow report uses 50/day shared cap.
+- Cloudflare Free/D1 reserves passed: 10 databases (zero extra DB headroom), account storage 131,174,400 bytes, D1 daily reads 1,968,831 / writes 6,890; Workers AI 1,546.44/10,000 Neurons; Worker requests 87/100,000; projected Workflow steps 2,352 with 48 headroom. No production D1 row read/write or migration.
+- Cron `15,45 * * * *`, existing Workflow resource, bindings, standard usage model, Gemma 4 26B and public-action limits unchanged.
+- CPU baseline: 96 samples, median 4.61 ms, p95 10.622 ms, max 11.42 ms. Targets not met, but baseline-only/non-blocking; post-activation samples pending.
+- Operational acceptance pending next natural 14:45 Profile B / 15:00 review.
+
+---
+
 ## 2026-12-25T11:43:22.708Z — PR #1357 diagnostic-only candidate RELEASED as Worker v413
 
 - PR #1357 merged as exact release commit `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`; PR head `1391d995b5895c189e901826e7e2d61d3f320a1c`.
