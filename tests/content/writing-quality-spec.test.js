@@ -85,7 +85,7 @@ test('comment editorial scores guide style while hard relevance and specificity 
 
   const generic = scoreMoltbookEditorialDraft('Thanks for sharing. This is worth thinking about.', { kind: 'comment' });
   assert.equal(generic.passed, false);
-  assert.ok(generic.failedCategories.includes('specificity'));
+  assert.ok(generic.failedCategories.includes('genericComment'));
 });
 
 test('generic comparison and on-strike phrases cannot pass as original-post humour', () => {
