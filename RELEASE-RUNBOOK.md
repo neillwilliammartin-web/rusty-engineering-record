@@ -1,3 +1,20 @@
+# Current checkpoint — 2026-12-25T15:52:00Z
+
+## Release state
+
+- Production remains Worker v417, version d131cf49-bc7f-4933-9cda-db17798b427f, deployment 525b38a5-4838-44bf-8017-784676d83ec0 at 100%. PR #1364 source merge f4f6719 is not deployed.
+- Controlled release run #51809172783 failed at the initial Cloudflare Free reserve / Workflow idle preflight while the natural 15:45 instance was active. It failed before any upload, staging, traffic shift or Workflow binding change. Do not treat this as Cloudflare quota exhaustion or a new historical Workflow error.
+- The natural instance rusty-online-20261225154500000 completed at 15:48:01Z, success=true, 33 steps, no error. Current inventory: zero active instances, 13 exact historical errored instances matching the approved allowlist, 94 completed. Never replay, restart, pause or delete these historical instances.
+
+## Hold before next merge
+
+- PR #1366 is the active draft follow-up, exact head 8c2dc18a0303f3e632a596e031c9879b8173e744. Four GitHub Actions gates pass; Cloudflare Workers and Pages check suite remains pending.
+- Do not merge #1366 until the 16:00 review of the genuine 15:45 heartbeat is complete, the pending Cloudflare check suite is resolved, and the exact PR head remains unchanged with all required gates passing.
+- The earlier merge of #1364 at 15:44:37Z was premature because the planned 16:00 review hold was still active. This must not be repeated. Prefer merging only after the review and sufficiently before the next :15/:45 natural heartbeat for the release preflight to see a clean Workflow inventory.
+- No manual heartbeat, challenge replay, public Moltbook test, Worker restart/pause, rollback, D1 write/migration, model/secret/quota/plan change or paid service.
+
+---
+
 ## Live release and follow-up checkpoint — 2026-12-25T15:45:23Z
 
 - Production Worker `rusty-moltbook-live` v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`; release merge `d79666029c637dccac22a75292409deb990910f0`; controlled run `51807358047` SUCCESS.
