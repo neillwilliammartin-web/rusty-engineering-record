@@ -19,6 +19,29 @@ test('profiles receive 24 natural slots and one extra paced opportunity at wake 
   assert.equal(pacedCommentAllowance('2026-12-25T23:45:00Z'), 50);
 });
 
+test('the shared pacing curve releases exactly 25 opportunities to each profile', () => {
+  let previousAllowance = 0;
+  const profileTotals = { a: 0, b: 0 };
+  const bonusWakes = [];
+  for (let index = 0; index < 48; index += 1) {
+    const at = new Date(Date.UTC(2026, 11, 25, 0, 15 + index * 30)).toISOString();
+    const allowance = pacedCommentAllowance(at);
+    const released = allowance - previousAllowance;
+    const profile = index % 2 === 0 ? 'a' : 'b';
+    profileTotals[profile] += released;
+    if (released > 1) bonusWakes.push({ at, profile, released });
+    assert.ok(released === 1 || released === 2);
+    previousAllowance = allowance;
+  }
+  assert.deepEqual(profileTotals, { a: 25, b: 25 });
+  assert.deepEqual(bonusWakes, [
+    { at: '2026-12-25T11:15:00.000Z', profile: 'a', released: 2 },
+    { at: '2026-12-25T11:45:00.000Z', profile: 'b', released: 2 }
+  ]);
+  assert.equal(previousAllowance, 50);
+  assert.equal(pacedCommentAllowance('2026-12-26T00:15:00.000Z'), 1);
+});
+
 test('next wake stays on the owning profile schedule across midnight', () => {
   assert.equal(nextProfileCommentWake('2026-12-25T11:15:00Z', 'a'), '2026-12-25T12:15:00.000Z');
   assert.equal(nextProfileCommentWake('2026-12-25T11:15:00Z', 'b'), '2026-12-25T11:45:00.000Z');
