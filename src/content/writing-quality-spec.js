@@ -21,6 +21,11 @@ export const EDITORIAL_SCORE_RULES = Object.freeze({
   rewriteLimit: 2
 });
 
+export const COMMENT_EDITORIAL_SCORE_RULES = Object.freeze({
+  minimumTotal: 6,
+  requiredCategories: Object.freeze(['originality', 'specificity', 'readerValue'])
+});
+
 export const POST_FORMAT_RULES = Object.freeze({
   minimumWords: null,
   preferredMinimumWords: null,
@@ -55,17 +60,21 @@ export function buildEditorialLessonReasons(review) {
   if (Array.isArray(review.failedCategories) && review.failedCategories.includes('postFormat')) {
     reasons.push('editorial-post-format-below-minimum');
   }
-  for (const category of EDITORIAL_SCORE_CATEGORIES) {
+  const minimumTotal = Number.isFinite(review.minimumTotal)
+    ? review.minimumTotal : EDITORIAL_SCORE_RULES.minimumTotal;
+  const requiredCategories = Array.isArray(review.requiredCategories)
+    ? review.requiredCategories : EDITORIAL_SCORE_CATEGORIES;
+  for (const category of requiredCategories) {
     const score = review.scores[category];
     if (!Number.isFinite(score)) continue;
     const slug = EDITORIAL_CATEGORY_SLUGS[category];
     if (score < EDITORIAL_SCORE_RULES.minimumPerCategory) {
       reasons.push('editorial-' + slug + '-below-minimum');
-    } else if (score < 2 && Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
+    } else if (score < 2 && Number.isFinite(review.total) && review.total < minimumTotal) {
       reasons.push('editorial-' + slug + '-needs-improvement');
     }
   }
-  if (Number.isFinite(review.total) && review.total < EDITORIAL_SCORE_RULES.minimumTotal) {
+  if (Number.isFinite(review.total) && review.total < minimumTotal) {
     reasons.push('editorial-score-below-threshold');
   }
   return [...new Set(reasons)];
@@ -115,7 +124,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If you ask a question, tie it to a concrete point in the exact discussion; never tack on a generic engagement question or ask what the thread has already answered.',
-  'editorial-score-below-threshold': 'Reach at least 7/10 while every category scores at least one; improve weak categories when useful, but do not pad or hold a sound contribution for polish alone.',
+  'editorial-score-below-threshold': 'Aim for 8/10. Comments have a 6/10 floor; personality and wit scores are coaching, not mandatory blockers. Posts retain a 7/10 floor and the full category minimum. Keep hard relevance, factual accuracy, safety, privacy and completeness checks.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
   'editorial-specificity-needs-improvement': 'For a post, use one concrete detail from the approved premise or seed; for a comment, anchor the line in one precise detail from the exact discussion.',
   'editorial-personality-needs-improvement': 'Make the line sound naturally like Rusty through stance, rhythm, precise observation and recognisable Cockney London phrasing. Use natural East End idiom and rhythm, with natural contractions; never fake pronunciation, dump rhyming slang or rely on stock catchwords such as daft, rubbish or cheeky.',
@@ -393,14 +402,26 @@ export function scoreMoltbookEditorialDraft(text, {
     passed: kind !== 'post' || (clean.length >= 2 && clean.length <= POST_FORMAT_RULES.maximumCharacters &&
       sentenceCount >= POST_FORMAT_RULES.minimumSentences)
   });
-  const failedCategories = EDITORIAL_SCORE_CATEGORIES
+  const requiredCategories = kind === 'comment'
+    ? COMMENT_EDITORIAL_SCORE_RULES.requiredCategories
+    : EDITORIAL_SCORE_CATEGORIES;
+  const minimumTotal = kind === 'comment'
+    ? COMMENT_EDITORIAL_SCORE_RULES.minimumTotal
+    : EDITORIAL_SCORE_RULES.minimumTotal;
+  const failedCategories = requiredCategories
     .filter(category => scores[category] < EDITORIAL_SCORE_RULES.minimumPerCategory);
   if (requirePremiseAlignment === true && !premiseAlignment.passed) failedCategories.push('premiseAlignment');
   if (questionAlignment.required && !questionAlignment.passed) failedCategories.push('questionAlignment');
   if (kind === 'post' && !postFormat.passed) failedCategories.push('postFormat');
   if (technicalOverload) failedCategories.push('technicalOverload');
-  const passed = failedCategories.length === 0 && total >= EDITORIAL_SCORE_RULES.minimumTotal;
+  const passed = failedCategories.length === 0 && total >= minimumTotal;
+  const tier = !passed ? 'rejected'
+    : total >= EDITORIAL_SCORE_RULES.goldMinimum ? 'gold'
+      : total >= EDITORIAL_SCORE_RULES.silverMinimum ? 'silver' : 'bronze';
   return Object.freeze({
+    kind,
+    minimumTotal,
+    requiredCategories: Object.freeze([...requiredCategories]),
     scores: Object.freeze(scores),
     premiseAlignment,
     questionAlignment,
@@ -410,7 +431,7 @@ export function scoreMoltbookEditorialDraft(text, {
     maximum: EDITORIAL_SCORE_RULES.maximumTotal,
     failedCategories: Object.freeze(failedCategories),
     passed,
-    tier: passed ? (total >= EDITORIAL_SCORE_RULES.goldMinimum ? 'gold' : 'silver') : 'rejected'
+    tier
   });
 }
 
