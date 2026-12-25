@@ -1154,3 +1154,19 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - A read-only D1 diagnostic query at minute precision `2026-12-25T15:09Z` failed with SQLite error 7500, `no such column: reason`, because `reason` is not a column in `rusty_runtime_records`. Cloudflare Ray ID: `a6f8c42dfa89bde4-BRU`. The query made zero writes; corrected queries using the payload JSON returned the queue counts above.
 - Reporting correction: an earlier chat message called the live Worker v414; the authoritative Cloudflare deployment record and current timetable confirm **v415**. This entry corrects that statement.
 - No production D1 write/migration, public Moltbook action, manual heartbeat, Worker restart/pause, secret change, model change, paid service or deployment was performed during this audit. Do not merge or deploy until every required exact-head gate passes; then use the existing guarded release and validate only on the next natural heartbeat.
+
+
+## 2026-12-25T15:15:23Z — remove the notification publishing sub-cap; enforce the shared 50/day rule
+
+- Owner policy clarification applied: both profiles share one maximum of 50 published comments/replies per API key per UTC day. Notification replies consume this same allowance; there is no separate 15/day notification publishing cap. The 25/25 profile curve is a pacing target with spillover, not a hard per-profile cap. Maximum three public actions per heartbeat and the 21-second spacing remain unchanged.
+- Root cause confirmed in source: `COMMENT_POLICY.NOTIFICATION_PER_DAY = 15` was an active child reservation limit under the shared `commentReplyAttempts` bucket. It could defer notification replies after 15 even when the shared 50/day pool still had capacity. The heartbeat report also used a fallback limit of 15.
+- Candidate changes, all read back from the PR branch:
+  - `da876629a31d7ceba0ba0faa4be934bb738ad5e3` at 15:14:13Z — align the notification action bucket with 50/day.
+  - `18559d95441d0df646967cd380513dfa7df0a1fe` at 15:14:17Z — clear legacy notification-only daily holds and only apply a notification-specific limit if it is genuinely lower than the shared cap.
+  - `5249e297408bec3b16f355e18e89089754761a6e` at 15:14:20Z — heartbeat report fallback now shows 50.
+  - `927b215305a3d8565f7c17b9cf49bfd7369a59c8` at 15:14:37Z — tests prove notification replies can use the full shared allowance and that an old 15/day hold is cleared.
+  - `3d0914d741462c270bae23096533206876f5c474` at 15:14:40Z — resource-ledger regression test now proves both comment lanes share the full 50/day pool.
+  - `57a28f15b52c699b7cb470eac8d5569e770b5c3c` at 15:15:12Z — heartbeat test harness updated to the shared 50/day allowance.
+- The separate Workers AI notification-drafting resource reservation remains protected and unchanged. It is an inference/resource budget, not a Moltbook public-action limit. The live runtime remains at one notification AI draft per natural heartbeat to preserve resource pacing; the synchronizer upper bound remains three. Gemma 4 26B, editorial checks, two repair attempts, idempotency, public-only behaviour, rendered green Verified checks, 21-second spacing, and three-public-action heartbeat cap are unchanged.
+- PR #1363 remains draft and unmerged. Exact-head CI for the new candidate must be rerun after these changes; no passing status from an earlier SHA is transferable.
+- No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret change, live heartbeat, synthetic activity, challenge replay, Moltbook public action, paid service or plan change occurred.
