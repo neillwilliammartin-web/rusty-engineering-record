@@ -1283,7 +1283,7 @@ test('Profile B rejects an original-post submission before the public transport'
   assert.equal(step.calls.length, 1);
 });
 
-test('public-submit step reloads the exact prepared intent and reservation, then submits once', async () => {
+test('Profile B submits an exact prepared comment through the durable Workflow path', async () => {
   const step = durableStep();
   const calls = [];
   let markerAfter = {
@@ -1291,6 +1291,7 @@ test('public-submit step reloads the exact prepared intent and reservation, then
     usageReservationId: 'usage-reservation:one'
   };
   const preparedEnvelope = envelope({
+    workProfile: 'b',
     phase: 'public-submit',
     workUnit: {
       kind: 'public-submit',
@@ -1348,7 +1349,7 @@ test('public-submit step reloads the exact prepared intent and reservation, then
         }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot()
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
 
   const result = await runPublicActionSubmissionStep({
