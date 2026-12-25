@@ -1629,6 +1629,47 @@ test('a rejected notification draft gets one same-day retry and resumes after th
 });
 
 
+test('terminal notification draft rejection closes the retry job instead of leaving a held backlog item', async () => {
+  const repository = makeRepository();
+  let draftCalls = 0;
+  const now = '2026-12-07T12:05:00.000Z';
+  const notificationId = 'moltbook-notification:comment-terminal-draft';
+  const jobId = 'notification-reply:comment-terminal-draft';
+  const sync = createMoltbookNotificationSynchronizer({
+    repository, agentName: 'Rusty', clock: { now: () => now },
+    readClient: {
+      async getNotifications() {
+        return { notifications: [{ post_id: 'post-terminal-draft', comment_id: 'comment-terminal-draft' }] };
+      },
+      async getPostComments() {
+        return { comments: [{
+          id: 'comment-terminal-draft', content: 'Can you share the exact source for that?',
+          author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z'
+        }] };
+      }
+    },
+    async draftReply() {
+      draftCalls += 1;
+      return { accepted: false, reason: 'content-policy-refusal' };
+    }
+  });
+
+  const first = await sync.sync({ now });
+  const job = repository.jobs.get(jobId);
+  assert.equal(first.replyJobsCreated, 0);
+  assert.equal(draftCalls, 1);
+  assert.equal(job.state, 'failed');
+  assert.equal(job.reason, 'notification-draft-content-rejected');
+  assert.equal(job.nextAttemptAt, null);
+  assert.equal(job.payload.draftAttemptCount, 1);
+
+  now = '2026-12-07T12:35:00.000Z';
+  await sync.sync({ now });
+  assert.equal(draftCalls, 1, 'a terminal refusal is not left in a held/deferred queue');
+  assert.equal(repository.jobs.get(jobId).state, 'failed');
+  assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
+});
+
 test('a writing-quality-rejected notification draft retries next wake with structured feedback', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T10:00:00.000Z';
