@@ -2720,3 +2720,20 @@ Fourteen archive refs for nine completed/closed PR branches were independently r
 - No runtime, Worker, Workflow, D1, Cron, secret, model, quota or live Moltbook activity changed by this archive operation.
 
 **event_at:** `2026-12-25T00:05:25.701Z`; **prepared_at:** `2026-12-25T00:05:25.701Z`.
+
+## 2026-12-25 00:08:32 UTC — Profile A continuation follow-up archive pass
+
+The Profile A bounded notification-reply continuation was merged as PR #1335 and deployed in Worker v388. Two superseded branches were closed without merging; all original source refs remain present. Exact source/archive SHA readback was verified for all three snapshots:
+
+| PR outcome | Source branch | Exact SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1335 merged | `candidate/rusty-notification-reply-continuation-20261225` | `72d82c3104db411cbce448e41a4bbd6b03d15af5` | `archive/recycle-bin/2026-12/branch-candidate-rusty-notification-reply-continuation-20261225` | 1/1 exact |
+| #1336 closed unmerged | `fix/profile-a-notification-recovery-continuation-20261225` | `7cf3437fe1bfd1ef91dcf1375a4f0838f9507132` | `archive/recycle-bin/2026-12/branch-fix-profile-a-notification-recovery-continuation-20261225` | 1/1 exact |
+| #1338 closed unmerged duplicate | `fix/profile-a-notification-recovery-continuation-rebased-20261225` | `2fdf6fd70eba3b928e2086b8473ba7ca7ada9489` | `archive/recycle-bin/2026-12/branch-fix-profile-a-notification-recovery-continuation-rebased-20261225` | 1/1 exact |
+
+- All three original source refs are retained; no deletion, movement, rewrite or force-update.
+- The release branch remains live and is not archived.
+- Worker v388 is live at 100% from `39847f26beab81627f9909f0f88094e0bc4d85ee`; release run #51691184940 succeeded. Next natural heartbeat is 00:15 UTC; review 00:30 UTC.
+- No production/runtime, D1, Workflow, secret, Cron, model, quota or live Moltbook activity changed by this archive pass.
+
+**event_at:** `2026-12-25T00:08:32Z`; **prepared_at:** `2026-12-25T00:08:32Z`.
