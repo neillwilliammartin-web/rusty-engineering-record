@@ -1,3 +1,27 @@
+## 2026-12-25 07:53 UTC — exact v399 continuation-failure reconciliation and PR #1346 release retry
+
+The first controlled release attempt for PR #1346, run [#51750442778](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51750442778), passed the supersession guard, offline CPU profile, exact-SHA Source CI, first-pass writing regression, immutable artifact/proof checks, production/staging dry-runs and D1 no-migration/no-write checks. It stopped at the account-wide Cloudflare Free reserve verifier before any Worker upload, staging or traffic promotion.
+
+**Exact stop reason:** the Workflow inventory reported 13 errored instances while the reserve verifier's exact historical register contained seven. This was not a Cloudflare quota breach. The D1 reserve check passed; account-wide usage was 1,237,349 rows read and 3,808 rows written in the current UTC day, with account storage 129,617,920 bytes and largest database 115,978,240 bytes. The next verifier stopped specifically because six further pre-activation Profile A continuation failures were not yet individually registered.
+
+**Six independently verified v399 failures:**
+- `rusty-online-20261225021500000` — scheduled 02:15 UTC; 31 steps.
+- `rusty-online-20261225031500000` — scheduled 03:15 UTC; 31 steps.
+- `rusty-online-20261225041500000` — scheduled 04:15 UTC; 30 steps.
+- `rusty-online-20261225051500000` — scheduled 05:15 UTC; 22 steps.
+- `rusty-online-20261225061500000` — scheduled 06:15 UTC; 30 steps.
+- `rusty-online-20261225071500000` — scheduled 07:15 UTC; 30 steps.
+
+All six have the exact same error `TypeError: active Workflow work unit is already marked complete`, Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`, Profile A and binding trigger. Their exact scheduled/start/end timestamps and step counts were independently read from Cloudflare instance details. They are pre-activation failures from v399; PR #1346 fixes the duplicate continuation identity. The strict duplicate-completion validator is unchanged.
+
+**Gate correction in PR #1347:** add only these six exact instances to `KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES`; the verifier continues to require the exact total count of 13 and independently GET-verifies every entry's heartbeat ID, scheduled time, profile, binding trigger, version, status, error name/message, start/end and step count. The regression test models all 13 historical errors, all 16 natural instances for the current UTC day, and verifies that a 14th unapproved error still fails closed. No generic error allowance, quota bypass or CPU threshold change.
+
+PR #1347 changes the release verifier, its regression test and this release marker only. It does not change Worker runtime source, production D1/KV, secrets, bindings, Workflow configuration, model, Cron, public-action caps, pacing or quotas. The marker intentionally triggers a fresh guarded release run against the new exact owner-merged PR commit; the workflow must rerun all exact-SHA gates and all Cloudflare reserve/idle/artifact/binding/100%-traffic checks. If any gate fails, production remains unchanged and the release is repaired forward.
+
+**Current production at marker creation:** Worker v399, version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`, deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, 100% traffic. The failed run did not upload or promote a Worker version. No manual heartbeat, replay, restart, pause, D1 write/migration, public action, challenge replay, paid service or quota increase is authorised.
+
+---
+
 ## 2026-12-25 00:29 UTC — profile and notification route report completeness
 
 **Additional reporting defects found in the same 00:15 Profile A report:**
