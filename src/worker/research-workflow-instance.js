@@ -15,7 +15,7 @@ import {
   HEARTBEAT_WORKFLOW_LIMITS,
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
-import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
+import { aggregateResearchStepDiagnostics, runResearchWorkflowLoop } from './research-workflow-coordinator.js';
 import { ensureDailyPostJobs } from '../application/post-scheduling.js';
 import {
   runNotificationInboxPageWorkflow,
@@ -45,6 +45,13 @@ function safeWorkflowJobIds(values) {
   return [...new Set((Array.isArray(values) ? values : [])
     .map(value => typeof value === 'string' ? value.trim() : '')
     .filter(value => SAFE_WORKFLOW_JOB_ID.test(value)))].slice(0, 12);
+}
+function safeWorkflowCountMap(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const entries = Object.entries(value)
+    .filter(([key, count]) => /^[a-z0-9][a-z0-9-]{0,79}$/iu.test(key) && Number.isSafeInteger(count) && count >= 0)
+    .slice(0, 24);
+  return Object.freeze(Object.fromEntries(entries));
 }
 
 export function collectResearchJobIdsFromOutcomes(...outcomes) {
@@ -939,6 +946,10 @@ async function runResearchWorkflowWork({
     researchPhaseCheckpointed: outcome.status !== 'incomplete',
     researchStepStatus: outcome.status,
     researchStepsExecuted: outcome.executedSteps ?? 0,
+    ...aggregateResearchStepDiagnostics([
+      ...(Array.isArray(protectedResearchOutcome?.outcomes) ? protectedResearchOutcome.outcomes : []),
+      ...(Array.isArray(outcome?.outcomes) ? outcome.outcomes : [])
+    ]),
     protectedResearchStatus: protectedResearchOutcome?.status ?? 'not-applicable',
     protectedResearchSteps: protectedResearchOutcome?.executedSteps ?? 0,
     researchJobIds: collectResearchJobIdsFromOutcomes(protectedResearchOutcome, outcome),
@@ -1691,6 +1702,12 @@ async function runWorkflowHeartbeatReportStep({
       publicWrites: Number.isSafeInteger(result?.publicActionWrites) ? result.publicActionWrites : null,
       publicActionJobId: typeof result?.publicActionJobId === 'string' ? result.publicActionJobId : null,
       researchItemsSaved: Number.isSafeInteger(result?.researchItemsSaved) ? result.researchItemsSaved : null,
+      initialCommentsDraftFailures: Number.isSafeInteger(result?.initialCommentsDraftFailures) ? result.initialCommentsDraftFailures : null,
+      initialCommentsFirstPassAccepted: Number.isSafeInteger(result?.initialCommentsFirstPassAccepted) ? result.initialCommentsFirstPassAccepted : null,
+      initialCommentsFirstPassFailures: Number.isSafeInteger(result?.initialCommentsFirstPassFailures) ? result.initialCommentsFirstPassFailures : null,
+      initialCommentsRepairedAccepted: Number.isSafeInteger(result?.initialCommentsRepairedAccepted) ? result.initialCommentsRepairedAccepted : null,
+      initialCommentDraftFailureReasons: safeWorkflowCountMap(result?.initialCommentDraftFailureReasons),
+      initialCommentDraftQaFailures: safeWorkflowCountMap(result?.initialCommentDraftQaFailures),
       requestBudgets,
       jobIds
     };

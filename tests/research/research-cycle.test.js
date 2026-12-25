@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createJsonResearchRepository } from '../../src/research/research-repository.js';
-import { COMMENT_DRAFT_QA_GUIDANCE, runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
+import { COMMENT_DRAFT_QA_GUIDANCE, compactDiscussionBody, runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
 import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-policy.js';
 // Regression coverage: the Workflow lane must close capped conversations without another thread read.
 
@@ -16,6 +16,16 @@ test('research-cycle comment QA leaves response length and paragraph structure t
   assert.match(guidance, /number of complete sentences and paragraphs the subject needs/u);
   assert.match(guidance, /proportionate to the subject/u);
   assert.doesNotMatch(guidance, /25 words|at least four complete words|single clean paragraph|exactly one complete sentence/u);
+});
+
+test('compact discussion body preserves the final question when long context is bounded', () => {
+  const question = 'Is there any way to improve this objective?';
+  const body = `${'Opening detail about the objective. '.repeat(60)}\\n${question}`;
+  const compact = compactDiscussionBody(body, 1250);
+  assert.ok(compact.length <= 1250);
+  assert.match(compact, /Opening detail about the objective/);
+  assert.match(compact, /middle omitted/);
+  assert.ok(compact.endsWith(question));
 });
 
 async function temporaryRepository(t, name = 'research.json') {
