@@ -1,4 +1,5 @@
 import { createRustyWorkerRuntime } from './runtime-factory.js';
+import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { completeHeartbeatAfterResearch } from '../application/heartbeat-engine.js';
 import {
   createHeartbeatEvent,
@@ -30,6 +31,8 @@ import {
   runPublicActionSubmissionStep,
   runPublicActionReadbackStep
 } from './public-action-workflow-coordinator.js';
+
+const MAX_NOTIFICATION_REPLY_DRAFTS_PER_HEARTBEAT = COMMENT_POLICY.PER_HEARTBEAT;
 
 const COMMENT_PUBLIC_ACTION_KINDS = new Set([
   'ordinary-comment', 'notification-reply', 'thread-participation'
@@ -65,6 +68,7 @@ export function collectHeartbeatReportJobIds(result) {
   return safeWorkflowJobIds([
     ...(Array.isArray(result?.researchJobIds) ? result.researchJobIds : []),
     result?.notificationReplyJobId,
+    ...(Array.isArray(result?.notificationReplyJobIds) ? result.notificationReplyJobIds : []),
     result?.publicActionJobId,
     ...(Array.isArray(result?.publicActionRecoveryEvidence)
       ? result.publicActionRecoveryEvidence.map(item => item?.jobId ?? item?.actionId) : [])
@@ -108,6 +112,7 @@ export function createWorkflowNotificationSyncSummary({
   const available = notificationOutcome?.status === 'pending-cursor-commit';
   const durableBacklogAvailable =
     (typeof replyOutcome?.jobId === 'string' && replyOutcome.jobId.trim().length > 0) ||
+    (Array.isArray(replyOutcome?.jobIds) && replyOutcome.jobIds.some(id => typeof id === 'string' && id.trim().length > 0)) ||
     (Number.isInteger(postQueueOutcome?.replyWorkPendingCount) &&
       postQueueOutcome.replyWorkPendingCount > 0);
   return Object.freeze({ available, durableBacklogAvailable });
@@ -455,6 +460,12 @@ async function runResearchWorkflowWork({
   let replySelectionOutcome = { status: 'deferred', selectedCount: 0, envelope: workflowEnvelope };
   let replyOutcome = replySelectionOutcome;
   let pageCursorOutcome = null;
+  const attemptedNotificationIds = new Set();
+  const notificationReplyJobIds = [];
+  let notificationReplyDraftAttempts = 0;
+  let notificationReplyDraftAccepted = 0;
+  const notificationReplyDraftFailureReasons = {};
+  const notificationReplyDraftWarnings = [];
 
   const deferNotificationLane = (nextEnvelope, reason) => {
     const released = releaseNotificationWorkUnitForResearch(nextEnvelope, reason);
@@ -530,34 +541,110 @@ async function runResearchWorkflowWork({
   }
 
   if (!notificationLaneDeferredReason) {
-    replySelectionOutcome = await runNotificationReplySelectionStep({
-      step,
-      envelope: workflowEnvelope,
-      env,
-      now: payload.scheduledAt,
-      runtimeFactory
-    });
-    workflowEnvelope = replySelectionOutcome.envelope;
-    const selectedReplyWorkUnitActive = workflowEnvelope.workUnit?.kind === 'notification-reply';
-    if ((workflowEnvelope.workUnit !== null && !selectedReplyWorkUnitActive) ||
-        ['step-ceiling', 'held', 'deferred', 'failed'].includes(replySelectionOutcome.status)) {
-      deferNotificationLane(workflowEnvelope, replySelectionOutcome.reason ?? `notification-reply-selection-${replySelectionOutcome.status}`);
-    } else if (replySelectionOutcome.status === 'available') {
-      replyOutcome = await runNotificationReplyDraftStep({
+    for (let draftIndex = 0; draftIndex < MAX_NOTIFICATION_REPLY_DRAFTS_PER_HEARTBEAT; draftIndex += 1) {
+      if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
+        replySelectionOutcome = Object.freeze({
+          status: 'step-ceiling',
+          selectedCount: null,
+          envelope: workflowEnvelope
+        });
+        deferNotificationLane(workflowEnvelope, 'notification-reply-step-ceiling');
+        break;
+      }
+      replySelectionOutcome = await runNotificationReplySelectionStep({
+        step,
+        envelope: workflowEnvelope,
+        env,
+        now: payload.scheduledAt,
+        excludedNotificationIds: [...attemptedNotificationIds],
+        runtimeFactory
+      });
+      workflowEnvelope = replySelectionOutcome.envelope;
+      if (replySelectionOutcome.status !== 'available') {
+        if (notificationReplyDraftAttempts === 0) {
+          replyOutcome = replySelectionOutcome;
+        }
+        if (workflowEnvelope.workUnit !== null ||
+            ['step-ceiling', 'unavailable', 'held', 'deferred', 'failed'].includes(replySelectionOutcome.status)) {
+          deferNotificationLane(workflowEnvelope,
+            replySelectionOutcome.reason ?? `notification-reply-selection-${replySelectionOutcome.status}`);
+        }
+        break;
+      }
+
+      const selectedNotificationId = replySelectionOutcome.notificationId;
+      const draftOutcome = await runNotificationReplyDraftStep({
         step,
         envelope: workflowEnvelope,
         env,
         now: payload.scheduledAt,
         runtimeFactory
       });
-      workflowEnvelope = replyOutcome.envelope;
-      if (workflowEnvelope.workUnit !== null ||
-          ['step-ceiling', 'held', 'deferred', 'failed'].includes(replyOutcome.status)) {
-        deferNotificationLane(workflowEnvelope, replyOutcome.reason ?? `notification-reply-draft-${replyOutcome.status}`);
+      workflowEnvelope = draftOutcome.envelope;
+      attemptedNotificationIds.add(selectedNotificationId);
+      notificationReplyDraftAttempts += draftOutcome.draftAttempts ?? 0;
+      notificationReplyDraftAccepted += draftOutcome.draftAccepted ?? 0;
+      if (typeof draftOutcome.jobId === 'string' && draftOutcome.jobId.trim() &&
+          !notificationReplyJobIds.includes(draftOutcome.jobId)) {
+        notificationReplyJobIds.push(draftOutcome.jobId);
       }
-    } else {
-      replyOutcome = replySelectionOutcome;
+      for (const [reason, count] of Object.entries(draftOutcome.draftFailureReasons ?? {})) {
+        if (Number.isSafeInteger(count) && count > 0) {
+          notificationReplyDraftFailureReasons[reason] =
+            (notificationReplyDraftFailureReasons[reason] ?? 0) + count;
+        }
+      }
+      if (Array.isArray(draftOutcome.warnings)) {
+        notificationReplyDraftWarnings.push(...draftOutcome.warnings.filter(value => typeof value === 'string').slice(0, 5));
+      }
+      replyOutcome = {
+        ...draftOutcome,
+        status: notificationReplyJobIds.length > 0 ? 'queued' : draftOutcome.status,
+        jobId: notificationReplyJobIds.at(-1) ?? draftOutcome.jobId ?? null,
+        jobIds: [...notificationReplyJobIds],
+        draftAttempts: notificationReplyDraftAttempts,
+        draftAccepted: notificationReplyDraftAccepted,
+        draftFailureReasons: { ...notificationReplyDraftFailureReasons },
+        warnings: notificationReplyDraftWarnings.slice(0, 10),
+        envelope: workflowEnvelope
+      };
+
+      const resourceFailureReasons = new Set([
+        'ai-daily-neuron-quota-exhausted',
+        'neuron-budget-reservation-denied',
+        'exhausted'
+      ]);
+      const resourceExhausted = Object.keys(draftOutcome.draftFailureReasons ?? {})
+        .some(reason => resourceFailureReasons.has(reason));
+      if (workflowEnvelope.workUnit !== null ||
+          ['step-ceiling', 'unavailable', 'deferred', 'failed'].includes(draftOutcome.status) ||
+          resourceExhausted) {
+        deferNotificationLane(workflowEnvelope,
+          draftOutcome.reason ?? (resourceExhausted
+            ? 'notification-reply-ai-resource-exhausted'
+            : `notification-reply-draft-${draftOutcome.status}`));
+        break;
+      }
+      // Do not regenerate the same failed notification twice in one wake.
+      // Its bounded repair attempts happen inside the writer; a later natural
+      // heartbeat may make one controlled fresh attempt if still eligible.
+      if (Number.isInteger(replySelectionOutcome.selectedCount) &&
+          replySelectionOutcome.selectedCount <= 1) break;
     }
+  }
+
+  if (notificationReplyDraftAttempts > 0 || notificationReplyJobIds.length > 0) {
+    replyOutcome = {
+      ...replyOutcome,
+      status: notificationReplyJobIds.length > 0 ? 'queued' : replyOutcome.status,
+      jobId: notificationReplyJobIds.at(-1) ?? replyOutcome.jobId ?? null,
+      jobIds: [...notificationReplyJobIds],
+      draftAttempts: notificationReplyDraftAttempts,
+      draftAccepted: notificationReplyDraftAccepted,
+      draftFailureReasons: { ...notificationReplyDraftFailureReasons },
+      warnings: notificationReplyDraftWarnings.slice(0, 10),
+      envelope: workflowEnvelope
+    };
   }
 
   if (notificationLaneDeferredReason) {
