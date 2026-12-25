@@ -8,7 +8,7 @@ const transitions = {
   queued: new Set(['running', 'deferred', 'held', 'failed']),
   running: new Set(['completed', 'deferred', 'held', 'failed']),
   deferred: new Set(['queued', 'running', 'held', 'failed']),
-  held: new Set(['queued', 'failed']),
+  held: new Set(['queued', 'deferred', 'failed']),
   completed: new Set(),
   failed: new Set()
 };
