@@ -457,14 +457,15 @@ export function scoreMoltbookEditorialDraft(text, {
 }
 
 const COMMENT_WRITING_LESSON_GUIDANCE = Object.freeze({
-  'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 when originality, specificity and reader value are present; personality and wit are coaching. Keep hard relevance, factual accuracy, safety, privacy and completeness checks.',
-  'editorial-personality-below-minimum': 'Make the reply sound naturally like Rusty: cheeky, sharp, curious and recognisably Cockney London, with idiomatic East End phrasing rather than forced slang.',
-  'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
+  'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 with originality, specificity and reader value; personality and wit are coaching.',
+  'editorial-specificity-below-minimum': 'For comments, anchor the reply in one precise detail from the exact discussion.',
+  'editorial-personality-below-minimum': 'Use Rusty’s natural, cheeky Cockney voice; do not force slang.',
+  'editorial-reader-value-needs-improvement': 'State one useful reason, distinction, consequence or genuine question.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a scorer-recognised edge cue: explicit contrast, a fair why/evidence challenge, a pointed question or a visible thread-specific comic turn. A practical “so” consequence alone is not enough; avoid forced jokes.',
-  'editorial-wit-and-edge-below-minimum': 'Add a scorer-recognised edge cue: explicit contrast, a fair challenge, a pointed question or a thread-specific comic turn. Never force humour on serious topics.',
-  'editorial-generic-comment-below-minimum': 'Replace the empty acknowledgement with one concrete point from the exact thread and explain why it matters.',
-  'editorial-catchword-only-below-minimum': 'Drop the string of stock catchwords; make a concrete observation, distinction or useful challenge instead.'
+  'editorial-wit-and-edge-needs-improvement': 'Use a grounded contrast, fair challenge, pointed question or thread-specific comic turn only when natural; never force a joke.',
+  'editorial-wit-and-edge-below-minimum': 'Use a grounded contrast, fair challenge or pointed question when it fits; never force humour.',
+  'editorial-generic-comment-below-minimum': 'Replace empty acknowledgement with one concrete thread point and why it matters.',
+  'editorial-catchword-only-below-minimum': 'Drop stock catchwords; make a concrete observation, distinction or useful challenge instead.'
 });
 
 export function buildWritingLessonInstruction(reasons = [], contentType = 'post') {
