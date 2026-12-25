@@ -1632,7 +1632,7 @@ test('a rejected notification draft gets one same-day retry and resumes after th
 test('terminal notification draft rejection closes the retry job instead of leaving a held backlog item', async () => {
   const repository = makeRepository();
   let draftCalls = 0;
-  const now = '2026-12-07T12:05:00.000Z';
+  let now = '2026-12-07T12:05:00.000Z';
   const notificationId = 'moltbook-notification:comment-terminal-draft';
   const jobId = 'notification-reply:comment-terminal-draft';
   const sync = createMoltbookNotificationSynchronizer({
