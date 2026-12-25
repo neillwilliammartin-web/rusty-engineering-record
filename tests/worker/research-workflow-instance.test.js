@@ -1928,6 +1928,12 @@ test('Profile A continues public actions after readback-only thread recovery and
           job: { id: oldActionId, kind: 'thread-participation', state: 'held' },
           actionId: oldActionId,
           readbackOnlyRecovery: true,
+          transportOutcome: 'accepted',
+          resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+          receipt: {
+            transportOutcome: 'accepted',
+            submissionResult: { accepted: true, remoteId: 'remote-old-thread-comment', remoteKind: 'comment' }
+          },
           readbackRecoveries: [{
             jobId: oldActionId,
             kind: 'thread-participation',
