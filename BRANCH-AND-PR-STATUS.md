@@ -1,3 +1,16 @@
+## 2026-12-25T15:35:04Z — PR #1363 merged and v417 deployed; superseded PRs archived
+
+- PR #1363, `fix/20261225-consolidated-comment-flow`, merged from exact tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as `d79666029c637dccac22a75292409deb990910f0`.
+- Five exact-head checks passed; immutable offline proof pinned the tested head; merged-SHA Source CI and first-pass writing passed. Controlled release #51807358047 SUCCESS at 15:32:08Z.
+- Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, bundle SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`. Existing Workflow resource/binding reused; D1 unchanged; Cron unchanged.
+- #1361 closed unmerged as superseded; archive ref `archive/recycle-bin/2026-12/branch-fix/20261225-no-comment-backlog` exactly matches source SHA `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b`.
+- #1362 closed unmerged as superseded; archive ref `archive/recycle-bin/2026-12/branch-fix/20261225-comment-throughput-no-backlog` exactly matches source SHA `41055f8daf715f1b912eb2587d8d6fe437d06355`. The proposed three AI drafts per heartbeat was not adopted.
+- Original source refs retained; no deletion, move, rewrite or force-update. Both archive/source pairs compare identical (2/2).
+- A post-merge follow-up commit `b36c8fb28e66f67fe2536c1df3e670171333f2b2` exists on the consolidated source branch but is not in the merged/deployed SHA and has no exact-head CI. It is unvalidated; do not merge/deploy.
+- **Open runtime PRs: 0.** Next natural acceptance is 15:45 Profile B / 16:00 review. No manual heartbeat/replay.
+
+---
+
 ## 2026-12-25T15:16:54Z — PR #1363 policy correction committed; exact-head gates pending
 
 - Production remains on the last independently confirmed Worker **v415 at 100%** (confirmed by Cloudflare deployment/timetable evidence in the 14:45 acceptance review). No production deployment or configuration change has occurred during this candidate work. The 15:15 natural Profile A wake is not yet reviewed; next planned read-only review is 15:30 UTC.
