@@ -555,6 +555,48 @@ function completedKeyLimitErroredWorkflowDetails(overrides = {}) {
   };
 }
 
+
+const publicActionContinuationErroredFixtures = Object.freeze([
+  Object.freeze({ id: 'rusty-online-20261225021500000', createdOn: '2026-12-25T02:15:48.869Z', scheduledAt: '2026-12-25T02:15:00.000Z', startedAt: '2026-12-25T02:15:48.967Z', endedAt: '2026-12-25T02:17:17.019Z', stepCount: 31 }),
+  Object.freeze({ id: 'rusty-online-20261225031500000', createdOn: '2026-12-25T03:15:48.970Z', scheduledAt: '2026-12-25T03:15:00.000Z', startedAt: '2026-12-25T03:15:49.073Z', endedAt: '2026-12-25T03:17:05.997Z', stepCount: 31 }),
+  Object.freeze({ id: 'rusty-online-20261225041500000', createdOn: '2026-12-25T04:15:48.439Z', scheduledAt: '2026-12-25T04:15:00.000Z', startedAt: '2026-12-25T04:15:48.511Z', endedAt: '2026-12-25T04:17:15.686Z', stepCount: 30 }),
+  Object.freeze({ id: 'rusty-online-20261225051500000', createdOn: '2026-12-25T05:15:49.095Z', scheduledAt: '2026-12-25T05:15:00.000Z', startedAt: '2026-12-25T05:15:49.226Z', endedAt: '2026-12-25T05:16:21.160Z', stepCount: 22 }),
+  Object.freeze({ id: 'rusty-online-20261225061500000', createdOn: '2026-12-25T06:15:48.355Z', scheduledAt: '2026-12-25T06:15:00.000Z', startedAt: '2026-12-25T06:15:48.431Z', endedAt: '2026-12-25T06:17:22.043Z', stepCount: 30 }),
+  Object.freeze({ id: 'rusty-online-20261225071500000', createdOn: '2026-12-25T07:15:48.459Z', scheduledAt: '2026-12-25T07:15:00.000Z', startedAt: '2026-12-25T07:15:48.497Z', endedAt: '2026-12-25T07:16:38.751Z', stepCount: 30 })
+]);
+
+function publicActionContinuationErroredInstance(expected) {
+  return {
+    id: expected.id,
+    created_on: expected.createdOn,
+    status: 'errored',
+    trigger_source: 'binding'
+  };
+}
+
+function publicActionContinuationErroredWorkflowDetails(expected) {
+  return {
+    result: {
+      params: {
+        heartbeatId: expected.id,
+        scheduledAt: expected.scheduledAt,
+        workProfile: 'a'
+      },
+      trigger: { source: 'binding' },
+      versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+      start: expected.startedAt,
+      end: expected.endedAt,
+      success: false,
+      status: 'errored',
+      step_count: expected.stepCount,
+      error: {
+        name: 'TypeError',
+        message: 'active Workflow work unit is already marked complete'
+      }
+    }
+  };
+}
+
 function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
     id: 'rusty-workflow-resource-id',
@@ -1438,32 +1480,46 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
   }), /started after candidate activation/);
 });
 
-test('runCloudflareFreeReserveCheck verifies all seven exact historical failures through read-only instance detail requests', async () => {
+
+test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failures through read-only instance detail requests', async () => {
   const calls = [];
-  const now = new Date('2026-12-24T23:35:00.000Z');
-  const cpuUntil = '2026-12-24T23:30:00.000Z';
-  const cpuStart = '2026-12-22T23:30:00.000Z';
-  const workflowCpuStart = '2026-12-24T17:30:00.000Z';
-  const workflowWithSevenErrors = activeRustyWorkflow({
+  const now = new Date('2026-12-25T07:53:00.000Z');
+  const cpuUntil = '2026-12-25T07:43:00.000Z';
+  const cpuStart = '2026-12-23T07:43:00.000Z';
+  const workflowCpuStart = '2026-12-25T01:43:00.000Z';
+  const workflowWithThirteenErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 7,
-      complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 13,
+      complete: 78, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
+  const currentDayCompletedInstances = [
+    ['rusty-online-20261225001500000', '2026-12-25T00:15:49.150Z'],
+    ['rusty-online-20261225004500000', '2026-12-25T00:45:48.102Z'],
+    ['rusty-online-20261225011500000', '2026-12-25T01:15:47.845Z'],
+    ['rusty-online-20261225014500000', '2026-12-25T01:45:49.373Z'],
+    ['rusty-online-20261225024500000', '2026-12-25T02:45:48.154Z'],
+    ['rusty-online-20261225034500000', '2026-12-25T03:45:48.085Z'],
+    ['rusty-online-20261225044500000', '2026-12-25T04:45:49.311Z'],
+    ['rusty-online-20261225054500000', '2026-12-25T05:45:48.685Z'],
+    ['rusty-online-20261225064500000', '2026-12-25T06:45:48.452Z'],
+    ['rusty-online-20261225074500000', '2026-12-25T07:45:48.364Z']
+  ].map(([id, createdOn], index) => completeInstance(index, createdOn, { id }));
+  const currentDayInstances = [
+    ...currentDayCompletedInstances,
+    ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
+  ];
   const fetchImpl = async (url, options) => {
     calls.push({ url: String(url), method: options?.method });
+    const continuationFailure = publicActionContinuationErroredFixtures.find(expected =>
+      String(url).endsWith('/instances/' + expected.id)
+    );
     const body = String(url).endsWith('/graphql')
       ? graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart })
       : String(url).endsWith('/settings')
         ? workerSettingsResponse()
         : String(url).includes('/instances?')
-          ? workflowInstancesResponse([
-              completedKeyLimitErroredInstance(),
-              profileB0645ErroredInstance(),
-              profileB0845ErroredInstance(),
-              reservationRecoveryErroredInstance(),
-              reservationRecovery1345ErroredInstance()
-            ])
+          ? workflowInstancesResponse(currentDayInstances)
           : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
             ? historicalErroredWorkflowDetails()
             : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
@@ -1478,7 +1534,9 @@ test('runCloudflareFreeReserveCheck verifies all seven exact historical failures
                       ? reservationRecovery1345ErroredWorkflowDetails()
                       : String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
                         ? reservationRecoveryErroredWorkflowDetails()
-                        : workflowWithSevenErrors;
+                        : continuationFailure
+                          ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
+                          : workflowWithThirteenErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1497,7 +1555,8 @@ test('runCloudflareFreeReserveCheck verifies all seven exact historical failures
     knownProfileB0645ErroredInstanceId,
     knownProfileB0845ErroredInstanceId,
     knownReservationRecovery1345ErroredInstanceId,
-    knownReservationRecoveryErroredInstanceId
+    knownReservationRecoveryErroredInstanceId,
+    ...publicActionContinuationErroredFixtures.map(expected => expected.id)
   ];
   for (const id of expectedIds) {
     assert.ok(calls.some(call =>
@@ -1505,8 +1564,9 @@ test('runCloudflareFreeReserveCheck verifies all seven exact historical failures
     ));
   }
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 245);
-  assert.equal(result.projectedWorkflowStepsToday, 294);
+  assert.equal(result.accountWideWorkflowInstancesToday, 16);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 784);
+  assert.equal(result.projectedWorkflowStepsToday, 2_352);
 
   const mismatchedDetailsFetch = async (url, options) => {
     if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
@@ -1526,7 +1586,27 @@ test('runCloudflareFreeReserveCheck verifies all seven exact historical failures
     fetchImpl: mismatchedDetailsFetch,
     now
   }), /does not match an exact approved historical incident/u);
+
+  const additionalErrorFetch = async (url, options) => {
+    const response = await fetchImpl(url, options);
+    if (String(url).includes('/workflows?per_page=100')) {
+      const body = await response.json();
+      body.result[0].instances.errored = 14;
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    return response;
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: additionalErrorFetch,
+    now
+  }), /unexplained errored Workflow instance/u);
 });
+
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
   assert.throws(() => evaluate({
     workflowActivatedOn: null,
