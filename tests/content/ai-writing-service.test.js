@@ -1299,7 +1299,7 @@ for (const scenario of [
       assert.doesNotMatch(firstPrompt, /mandatory first-person phrasing|at least one exact concrete word from sourceText/i);
     }
     const repairPrompt = inputs[1].messages[0].content;
-    assert.match(repairPrompt, /Repair attempt 1 of 1/i);
+    assert.match(repairPrompt, /Repair attempt 1 of 2/i);
     assert.match(repairPrompt, /recentStyleGuard|recentHistory/i);
     assert.match(repairPrompt, /7\/10/iu);
     assert.ok(repairPrompt.length + inputs[1].messages[1].content.length <= (scenario.purpose === 'initial-discussion-comment' ? 2_500 : 1_800));
@@ -1645,7 +1645,7 @@ test('scheduled-post output-limit gets one bounded retry on its assigned repair 
     '@cf/google/gemma-4-26b-a4b-it'
   ]);
   assert.equal(inputs[0].reasoning_effort, 'low');
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
 });
@@ -1902,7 +1902,7 @@ test('comment QA gets exactly one accounted repair attempt before it is rejected
   assert.equal(result.repairAttempts, 1);
   assert.equal(result.firstAttemptFailure, 'comment-incomplete-or-unpunctuated');
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.match(result.text, /proper go/u);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
   assert.equal(repo.calls.filter(call => call[0] === 'settle').length, 2);
@@ -1940,7 +1940,7 @@ test('community-comment output-limit repair uses a compact prompt that fits its 
   assert.equal(inputs.length, 2);
   assert.equal(inputs[0].max_completion_tokens, 256);
   assert.equal(inputs[1].max_completion_tokens, 256);
-  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1/u);
+  assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 2/u);
   assert.ok(inputs[1].messages[0].content.includes('keep the original point; do not reconsider whether to skip or return [SKIP]'));
   assert.ok(inputs[1].messages.map(message => message.content).join('\\n').includes('Complete the selected response;'));
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);

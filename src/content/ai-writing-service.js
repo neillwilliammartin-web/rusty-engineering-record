@@ -9,7 +9,7 @@ export const DEFAULT_WRITING_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_VERIFICATION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_WRITING_MAX_OUTPUT_TOKENS = 400;
 export const COMMENT_OUTPUT_TOKEN_LIMIT = 256;
-const COMMENT_REWRITE_LIMIT = 1;
+const COMMENT_REWRITE_LIMIT = 2;
 export const DEFAULT_WRITING_MAX_INPUT_CHARS = 12_000;
 export const DEFAULT_AI_RUN_TIMEOUT_MS = 45_000;
 

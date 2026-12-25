@@ -2689,7 +2689,7 @@ export function createMoltbookNotificationSynchronizer({
         draftFailureDetails: [],
         draftAccepted: 0,
         draftLimitReached: false,
-        notificationReplyDraftBudget: Math.min(1, maxDraftsPerSync),
+        notificationReplyDraftBudget: Math.min(3, maxDraftsPerSync),
         draftingPausedByBacklog: false,
         draftingPausedByCooldown: false,
         alreadyHandled: 0,
@@ -3432,13 +3432,13 @@ export function createMoltbookNotificationSynchronizer({
         // Queue depth is diagnostic, not a veto on sociability. Draft throughput
         // stays bounded per wake; the shared free-resource ledger is the only
         // condition allowed to deny an AI draft.
-        summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
+        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
       } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
-        summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
+        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
-        summary.warnings.push('The open notification reply queue could not be checked; continuing with the one-draft per-wake limit.');
+        summary.warnings.push('The open notification reply queue could not be checked; continuing with the three-draft per-wake limit.');
       }
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
@@ -3447,7 +3447,7 @@ export function createMoltbookNotificationSynchronizer({
       // A bounded per-wake draft budget controls throughput. Durable pacing
       // markers are advisory only and must never make Rusty go quiet: only the
       // actual shared free-resource ledger may deny an AI draft.
-      summary.notificationReplyDraftBudget = Math.min(1, summary.notificationReplyDraftBudget);
+      summary.notificationReplyDraftBudget = Math.min(3, summary.notificationReplyDraftBudget);
       summary.notificationDraftPacingAvailable = summary.notificationReplyDraftBudget > 0;
 
       if (homeReadStatus === 'failed') {

@@ -2312,7 +2312,7 @@ test('post batches stay on the current API page until every post has been scanne
 });
 
 
-test('notification drafting is capped to one attempt per wake and resumes saved notifications without duplicates', async () => {
+test('notification drafting uses the configured bounded per-wake allowance and resumes saved notifications without duplicates', async () => {
   const repository = makeRepository();
   let draftCalls = 0;
   const sync = createMoltbookNotificationSynchronizer({
@@ -2326,36 +2326,35 @@ test('notification drafting is capped to one attempt per wake and resumes saved 
     async draftReply() {
       draftCalls += 1;
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'cap-test-' + draftCalls, usageVerified: true
       } };
     }
   });
   let now = '2026-12-07T12:05:00.000Z';
   const first = await sync.sync();
-  assert.equal(first.draftAttempts, 1);
+  assert.equal(first.draftAttempts, 2);
+  assert.equal(first.notificationReplyDraftBudget, 2);
   assert.equal(first.notificationDraftPacingAvailable, true);
   assert.equal(first.draftLimitReached, true);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.replyJobsCreated, 2);
   assert.equal(repository.notifications.size, 4);
-  assert.equal(repository.jobs.size, 1);
+  assert.equal(repository.jobs.size, 2);
   for (const job of repository.jobs.values()) job.state = 'completed';
   for (const notification of repository.notifications.values()) {
     if (notification.replyJobId) notification.acknowledgedAt = now;
   }
 
-  const wakeTimes = ['2026-12-07T12:35:00.000Z', '2026-12-07T13:05:00.000Z', '2026-12-07T13:35:00.000Z'];
-  for (const wake of wakeTimes) {
-    now = wake;
-    const result = await sync.sync();
-    assert.equal(result.draftAttempts, 1);
-    assert.equal(result.replyJobsCreated, 1);
-    for (const job of repository.jobs.values()) {
-      if (job.state === 'queued') job.state = 'completed';
-    }
-    for (const notification of repository.notifications.values()) {
-      if (notification.replyJobId) notification.acknowledgedAt = wake;
-    }
+  now = '2026-12-07T12:35:00.000Z';
+  const second = await sync.sync();
+  assert.equal(second.pendingNotificationRecordsLoaded, 4);
+  assert.equal(second.draftAttempts, 2);
+  assert.equal(second.replyJobsCreated, 2);
+  for (const job of repository.jobs.values()) {
+    if (job.state === 'queued') job.state = 'completed';
+  }
+  for (const notification of repository.notifications.values()) {
+    if (notification.replyJobId) notification.acknowledgedAt = now;
   }
   assert.equal(draftCalls, 4);
   assert.equal(repository.jobs.size, 4);
@@ -2722,7 +2721,7 @@ test('terminal held notification replies remain visible but do not block active 
   assert.equal(result.heldNotificationReplyJobs, 15);
   assert.equal(result.outstandingNotificationReplyJobs, 0, 'the queue snapshot is taken before the newly drafted reply is queued');
   assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
-  assert.equal(result.notificationReplyDraftBudget, 1);
+  assert.equal(result.notificationReplyDraftBudget, 3);
   assert.equal(result.draftingPausedByBacklog, false);
   assert.equal(result.postsChecked, 1, 'held reply backlog must not stop inbox scanning');
   assert.equal(result.notificationsSeen, 1);
@@ -2818,7 +2817,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   const first = await sync.sync();
   assert.equal(first.notificationReplyQueueChecked, true);
   assert.equal(first.pendingNotificationReplyJobs, 2);
-  assert.equal(first.notificationReplyDraftBudget, 1);
+  assert.equal(first.notificationReplyDraftBudget, 3);
   assert.equal(first.draftingPausedByBacklog, false);
   assert.equal(first.postsChecked, 2, 'queue pressure must not stop inbox scanning');
   assert.equal(first.draftAttempts, 1);
