@@ -205,7 +205,7 @@ function countUniqueActions(events, predicate) {
   return count;
 }
 
-function countHeldItems(events, status, isPendingVerification = () => false) {
+function countHeldItems(events, status) {
   const heldKeys = new Set();
   for (const event of events) {
     const details = event.details ?? {};
@@ -213,15 +213,14 @@ function countHeldItems(events, status, isPendingVerification = () => false) {
       details.visible === true ||
       ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
       ['visible', 'visible-unverified'].includes(details.readbackStatus);
-    const pendingVerification = isPendingVerification(event) === true;
-    const isHeld = pendingVerification || (!publiclyVisible && (
+    const isHeld = !publiclyVisible && (
       event.type === 'public-action-held' ||
       details.held === true ||
       details.status === 'held' ||
       details.status === 'paused' ||
       status === 'held' ||
       status === 'paused'
-    ));
+    );
     if (!isHeld) continue;
     const key = details.jobId ?? details.actionId ?? details.reservationId ?? event.id;
     heldKeys.add(String(key));
@@ -1114,8 +1113,7 @@ export function buildHeartbeatReport({
       workflowSummaryEvents.filter(item => item.summary.workflowStatus === 'errored' ||
         item.summary.researchStepStatus === 'failed').length,
     researchWarnings: countEvents(normalizedEvents, (event) => event.type === 'research-warning' && !isNotificationWarningEvent(event)),
-    heldItems: countHeldItems(actionEvents, status, event => publicVisible(event) &&
-      !verificationConfirmed(event) && (isCommentAction(event) || actionKind('notification-reply')(event) || actionKind('post')(event))),
+    heldItems: countHeldItems(actionEvents, status),
     errors: countEvents(normalizedEvents, (event) => isGenuineErrorEvent(event.type, event.details ?? {})),
     resourceWarnings: countEvents(normalizedEvents, (event) => isResourceWarningEvent(event.type, event.details ?? {})),
     workflowErrors: workflowSummaryEvents.filter(item => item.summary.workflowStatus === 'errored').length

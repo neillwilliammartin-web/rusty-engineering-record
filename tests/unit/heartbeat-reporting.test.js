@@ -3094,34 +3094,3 @@ test('Workflow reports leave absent partial research metrics NOT AVAILABLE inste
   assert.equal(report.counts.initialCommentDraftFailureReasons, null);
 });
 
-test('visible-but-unverified readback-only comments count as held until rendered verification is confirmed', () => {
-  const event = createHeartbeatEvent({
-    id: 'old-reply-visible-unverified',
-    heartbeatId: 'hb-visible-unverified',
-    at: '2026-12-25T11:17:13.769Z',
-    type: 'public-action-readback-updated',
-    description: 'An older reply is visible but its green Verified badge is not confirmed.',
-    details: {
-      actionId: 'old-reply-action',
-      jobId: 'notification-reply:old-reply-action',
-      actionKind: 'notification-reply',
-      publicReadbackVisible: true,
-      publicReadbackStatus: 'visible-unverified',
-      publicVerificationStatus: 'unverified',
-      renderedVerificationStatus: 'not-found',
-      verifiedBadgeFound: false
-    }
-  });
-  const report = buildHeartbeatReport({
-    heartbeatId: 'hb-visible-unverified',
-    startedAt: '2026-12-25T11:15:00.000Z',
-    updatedAt: '2026-12-25T11:17:13.769Z',
-    status: 'completed-with-holds',
-    events: [event],
-    pendingWork: [],
-    problems: []
-  });
-  assert.equal(report.counts.publicActionsVisible, 1);
-  assert.equal(report.counts.publicActionsConfirmed, 0);
-  assert.equal(report.counts.heldItems, 1);
-});
