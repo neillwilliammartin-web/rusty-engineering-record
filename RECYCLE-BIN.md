@@ -1,3 +1,14 @@
+## 2026-12-25T15:46:04Z — notification repair follow-up branch snapshots archived (2/2 exact SHA)
+
+| Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | `fix/notification-total-attempt-budget-20261225` | `7bcf49516e57d774590e00855f8290305cf293d4` | `archive/recycle-bin/2026-12/branch-fix-notification-total-attempt-budget-20261225` | PR #1364 merged at `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`; tested pre-follow-up head | Preserves the exact tested PR #1364 head before the additional repair-attempt/D1-deferral correction. Exact commit/archive comparison: identical (0 ahead / 0 behind). | Original source ref retained and later advanced to the follow-up SHA below |
+| 2026-12-25 | `fix/notification-total-attempt-budget-20261225` | `fc48de4eadd8713c8a3dc084aa99f01a12811aa1` | `archive/recycle-bin/2026-12/branch-fix-notification-total-attempt-budget-20261225-head-fc48de4e` | Post-merge follow-up to PR #1364; superseded as active candidate by PR #1366 | Preserves the post-merge source/test correction: count only provider-invoked repairs and avoid repeated writes for already-deferred jobs. The four changed source/test file blob SHAs match PR #1366 exactly; its DECISION-LOG contains the corresponding 15:46:04Z decision. Exact source/archive comparison: identical (0 ahead / 0 behind). | Original source ref retained at this exact SHA |
+
+**Audit checks:** the old archive ref was compared against its exact historical SHA; the latest archive ref was compared against the current source ref. No tag points to the latest SHA, and repository search found no explicit workflow-file reference to the source branch. Branch-protection status could not be confirmed because the GitHub integration returned HTTP 403. PR #1366 is the single active draft candidate and is based on the production merge; its four source/test blobs match the archived follow-up. The original source branch was not deleted, moved, rewritten or force-updated. No production/runtime change was made by archiving these refs.
+
+---
+
 ## 2026-12-25T15:35:04Z — PR #1361 and #1362 superseded branches archived (2/2 exact SHA)
 
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
