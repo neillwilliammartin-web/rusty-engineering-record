@@ -2464,6 +2464,33 @@ test('shared 50-per-day exhaustion is identified as Rusty internal policy with i
   assert.equal(h.platform.writes.length, 0);
 });
 
+test('shared comment pacing releases 25 opportunities to each alternating profile', () => {
+  let previousAllowance = 0;
+  const profileTotals = { a: 0, b: 0 };
+  const bonusWakes = [];
+
+  for (let index = 0; index < 48; index += 1) {
+    const at = new Date(Date.UTC(2026, 11, 25, 0, 15 + index * 30)).toISOString();
+    const allowance = engine.pacedCommentAllowance(at);
+    const released = allowance - previousAllowance;
+    const profile = index % 2 === 0 ? 'a' : 'b';
+    profileTotals[profile] += released;
+    if (released > 1) bonusWakes.push({ at, profile, released });
+    assert.ok(released === 1 || released === 2,
+      'each natural wake should release one opportunity, with only the profile bonus wake releasing two');
+    previousAllowance = allowance;
+  }
+
+  assert.deepEqual(profileTotals, { a: 25, b: 25 });
+  assert.deepEqual(bonusWakes, [
+    { at: '2026-12-25T11:15:00.000Z', profile: 'a', released: 2 },
+    { at: '2026-12-25T11:45:00.000Z', profile: 'b', released: 2 }
+  ]);
+  assert.equal(previousAllowance, 50);
+  assert.equal(engine.pacedCommentAllowance('2026-12-26T00:15:00.000Z'), 1,
+    'the next UTC day starts a fresh pacing window');
+});
+
 test('combined comment pacing defers early excess and releases it as the UTC-day allowance grows', async () => {
   const now = '2026-12-19T12:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['paced-comment'] });
@@ -2482,7 +2509,7 @@ test('combined comment pacing defers early excess and releases it as the UTC-day
   }, h.ports);
   assert.equal(first.status, 'idle');
   assert.equal((await h.storage.getJob(waiting.id)).reason, 'comment-daily-pacing');
-  assert.equal((await h.storage.getJob(waiting.id)).nextAttemptAt, '2026-12-19T14:45:00.000Z');
+  assert.equal((await h.storage.getJob(waiting.id)).nextAttemptAt, '2026-12-19T14:15:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 
   h.clock.set('2026-12-19T18:00:00.000Z');
