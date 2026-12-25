@@ -9,8 +9,8 @@ const RETRYABLE_COMMENT_DRAFT_REASONS = new Set([
 
 /**
  * Up to two bounded repairs for transient or editorial comment-draft failures.
- * Each call goes through the supplied accounted writer, so both attempts
- * reserve and settle usage independently. Skips, refusals, budget denials and
+ * Each call goes through the supplied accounted writer, so every generation
+ * reserves and settles usage independently. Skips, refusals, budget denials and
  * uncertain provider errors are never blindly repeated.
  */
 export async function draftCommentWithOneRepair(draft, input, { feedbackRules = () => [], maxRepairs = 2 } = {}) {

@@ -1269,7 +1269,10 @@ test('Profile B rejects an original-post submission before the public transport'
       async getJob() { return postJob; },
       async getPublicActionIntent() { return postIntent; }
     },
-    ports: { clock: { now: () => now }, storage: {} },
+    ports: { clock: { now: () => now }, storage: {
+      async beginPublicActionSubmission() { throw new Error('must not begin an original-post submission'); },
+      async savePublicActionSubmissionReceipt() { throw new Error('must not save an original-post receipt'); }
+    } },
     getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
   await assert.rejects(() => runPublicActionSubmissionStep({
@@ -1293,6 +1296,7 @@ test('public-submit step reloads the exact prepared intent and reservation, then
     usageReservationId: 'usage-reservation:one'
   };
   const preparedEnvelope = envelope({
+    workProfile: 'b',
     phase: 'public-submit',
     workUnit: {
       kind: 'public-submit',
