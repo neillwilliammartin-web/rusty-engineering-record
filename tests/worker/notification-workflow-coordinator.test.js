@@ -1462,7 +1462,7 @@ test('a failed comment read does not reprocess the same saved notification twice
     phase: 'notification-page',
     workUnit: null,
     cursor: { notificationPageCursor: null },
-    subrequestBudgetSnapshot: snapshot()
+    subrequestBudgetSnapshot: snapshot({ workProfile: 'a' })
   });
   let commentReads = 0;
   let commentCommits = 0;
