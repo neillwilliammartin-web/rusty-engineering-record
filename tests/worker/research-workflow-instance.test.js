@@ -2490,7 +2490,7 @@ test('final resource snapshots use report time rather than the earlier scheduled
     env: {},
     runtimeFactory: calls.factory
   });
-  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.status, 'complete');
   assert.deepEqual(snapshotTimes, [reportAt]);
   assert.notEqual(snapshotTimes[0], scheduledAt);
 });
