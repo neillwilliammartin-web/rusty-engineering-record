@@ -234,6 +234,10 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
     pendingWorkCount: result?.replyWorkPendingCount ?? null,
     notificationPageCursorHasMore: typeof result?.notificationPageHasMore === 'boolean'
       ? result.notificationPageHasMore : null,
+    notificationPageCursorAdvanced: typeof result?.notificationPageCursorAdvanced === 'boolean'
+      ? result.notificationPageCursorAdvanced
+      : result?.notificationPageCursorStatus === 'committed' ? true
+        : result?.notificationPageCursorStatus === 'held' ? false : null,
     notificationInboxReadFailed: result?.notificationInboxReadStatus === 'unavailable'
       ? true : result?.notificationInboxReadStatus === 'available' ? false : null
   } : null);
@@ -288,6 +292,28 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
     : new Date().toISOString();
   const report = getLatestReport(result, rawSteps, stepResults);
   const reportCounts = safeNumericMap(report?.counts, REPORT_COUNT_KEYS);
+  const maxKnownCount = (...values) => {
+    const known = values.map(optionalCount).filter(value => value !== null);
+    return known.length ? Math.max(...known) : null;
+  };
+  const publicActionEvidence = result?.publicActionEvidence;
+  const publicActionsAttempted = maxKnownCount(
+    reportCounts?.publicActionsAttempted,
+    publicWrites
+  );
+  const publicActionsVisible = maxKnownCount(
+    reportCounts?.publicActionsVisible,
+    publicActionEvidence?.publicReadbackVisible === true ? 1 : null
+  );
+  const publicActionsConfirmed = maxKnownCount(
+    reportCounts?.publicActionsConfirmed,
+    publicActionEvidence?.publicVerificationStatus === 'verified' ||
+      publicActionEvidence?.renderedBadgeEvidence?.verified === true ? 1 : null
+  );
+  const publicActionsUnverified = maxKnownCount(
+    reportCounts?.commentActionsNotVerified,
+    publicActionEvidence?.publicVerificationStatus === 'unverified' ? 1 : null
+  );
   const latestResearch = [...stepResults].reverse().find(step => step?.research)?.research ??
     (result?.researchSummary && typeof result.researchSummary === 'object' ? result.researchSummary : null);
   const latestNotification = [...stepResults].reverse().find(step =>
@@ -403,12 +429,10 @@ export function buildPostHogHeartbeatEvent({ result, error, scheduledTime } = {}
       notification_inbox_deferred_for_budget: typeof notification.notificationInboxReadDeferredForBudget === 'boolean'
         ? notification.notificationInboxReadDeferredForBudget
         : typeof notification.inboxReadDeferredForBudget === 'boolean' ? notification.inboxReadDeferredForBudget : null,
-      public_actions_attempted: optionalCount(reportCounts?.publicActionsAttempted) ?? publicWrites,
-      public_actions_visible: optionalCount(reportCounts?.publicActionsVisible) ??
-        (result?.publicActionEvidence?.publicReadbackVisible === true ? 1 : null),
-      public_actions_confirmed: optionalCount(reportCounts?.publicActionsConfirmed),
-      public_actions_unverified: optionalCount(reportCounts?.commentActionsNotVerified) ??
-        (result?.publicActionEvidence?.publicVerificationStatus === 'unverified' ? 1 : null),
+      public_actions_attempted: publicActionsAttempted,
+      public_actions_visible: publicActionsVisible,
+      public_actions_confirmed: publicActionsConfirmed,
+      public_actions_unverified: publicActionsUnverified,
       verification_challenge_failures: optionalCount(reportCounts?.verificationChallengeFailures),
       profile_checks_verified: optionalCount(reportCounts?.profileChecksVerified),
       report_counts: reportCounts,
