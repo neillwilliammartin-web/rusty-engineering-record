@@ -2102,7 +2102,7 @@ export async function runHeartbeat(input, ports) {
     if (isReadbackRecoveryJob(candidate)) return true;
     if (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind) &&
         input.commentPacingHold) return false;
-    if (effectiveWorkProfile === 'b' && PUBLIC_ACTION_KINDS.has(candidate.kind)) return false;
+    if (effectiveWorkProfile === 'b' && !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(candidate.kind)) return false;
     return !postDailyLimitReached(candidate) &&
       !commentLimitReached(candidate) &&
       canAttemptCommentAction(input.heartbeatState, logicalHeartbeatId, candidate.kind) &&
