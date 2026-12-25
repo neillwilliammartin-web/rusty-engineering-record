@@ -1540,3 +1540,15 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Both notification replies remain visible-unverified; no green badge evidence, no PASS claim and no resubmission.
 
 **event_at / recorded_at:** `2026-12-25T15:51:56Z`.
+
+
+## 2026-12-25T15:54:41Z — open draft PR #1367 for post-merge inference accounting hardening
+
+- New candidate branch `fix/20261225-notification-attempt-accounting-hardening`, exact head `82b6d63c42d18656030e5aecb38da142fc829e2c`, is based directly on merged release commit `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`. Draft PR #1367 targets `rusty-production-release-20261211`.
+- The candidate carries forward the post-merge improvements from source snapshot `fc48de4eadd8713c8a3dc084aa99f01a12811aa1` and adds explicit pre-inference stage/provider flags, removes the ambiguous untagged D1 error heuristic, tags post-provider quota-lock persistence errors, and settles the reservation before propagating a lock-persistence failure.
+- Regression coverage includes pre-inference quota-lock read failure, returned/thrown reservation denial, provider-invoked D1 failure, quota-lock persistence failure after provider invocation, usage-settlement failure and idempotent deferred recovery. The shared 50/day public publishing pool and all public-action safeguards remain unchanged.
+- PR #1367 is draft/open and has no CI runs yet at this checkpoint. No merge or deployment; do not treat source snapshot fc48 or this new candidate as validated. Run all five exact-head gates and hold until they pass.
+- Source branch `fix/notification-total-attempt-budget-20261225` remains preserved at fc48; exact archive ref `archive/recycle-bin/2026-12/branch-fix/20261225-notification-total-attempt-budget-postmerge-fc48de4eadd8` verified exact. The duplicate local candidate branch at d1b9 is also preserved in its own archive ref. Original source refs were not deleted or rewritten.
+- Production remains v417; PR #1364 merge commit f4f is not yet deployed because release workflow #51809172783 stopped at the safe-idle gate. No D1 write/migration, Worker operation, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:54:41Z`.
