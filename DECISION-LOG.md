@@ -1283,3 +1283,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed.
 
 **verified_at:** `2026-12-25T15:36:24Z`.
+
+## 2026-12-25T15:35:52.294Z — Notion Control Board and Timetable reconciled to v417
+
+- Updated the Rusty Heartbeat Control Board and Rusty Heartbeat Timetable to replace stale pre-release production/candidate state with the confirmed PR #1363 release: Worker v417 at 100%, exact version/deployment IDs and bundle SHA, shared 50/day policy with no notification publishing sub-cap, unchanged Cron and Free/D1/no-write gates.
+- Added the next natural acceptance point: 15:45 UTC Profile B, review at 16:00 UTC. No manual heartbeat, replay or public test action was scheduled.
+- Independent Notion fetch at `2026-12-25T15:35:52.294Z` confirms both pages now show the v417 release and 16:00 review. The Control Board also contains the 15:15 Profile A ten-section report: it ran on v415 before deployment and finished `completed-with-holds`; this is not post-release acceptance.
+- Historical 15/day and earlier Worker-version entries remain as dated evidence, not current policy or production state.
+
+**verified_at:** `2026-12-25T15:35:52.294Z`; **recorded_at:** `2026-12-25T15:37:00Z`.
