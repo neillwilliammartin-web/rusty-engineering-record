@@ -111,10 +111,15 @@ test('correlates an exact API comment ID to one unique rendered card when Moltbo
   assert.equal(duplicate, null, 'duplicate author+content matches remain ambiguous');
 
   const pageWithOtherCommentIds = commentsPage(
-    '<div data-comment-id="different-id">' + card('rustybollocks', text) + '</div>'
+    '<div data-comment-id="parent-comment-id">' + card('rustybollocks', text) + '</div>'
   );
-  assert.equal(findPublicPostComment(pageWithOtherCommentIds, text, 'rustybollocks', 'api-comment-123'), null,
-    'when the page exposes comment IDs but not the exact API ID, text fallback is forbidden');
+  const nestedReply = findPublicPostComment(pageWithOtherCommentIds, text, 'rustybollocks', 'api-comment-123');
+  assert.deepEqual(nestedReply, {
+    commentId: 'api-comment-123',
+    verified: true,
+    evidence: 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
+  }, 'an unrelated parent comment ID must not hide a uniquely rendered nested reply');
+
 });
 
 test('follow uses only the documented POST route on the pinned www host with bearer auth', async () => {
