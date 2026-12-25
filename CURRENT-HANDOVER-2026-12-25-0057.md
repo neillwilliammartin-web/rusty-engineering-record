@@ -21,7 +21,7 @@
 - Workflow instance `rusty-online-20261225001500000`: infrastructure completed successfully, no Workflow error, 31 final steps. Logical result `completed-with-holds / FAIL`; do not mark PASS.
 - Ten notifications were seen and persisted (9 replies, 1 follower); three notification replies remain pending; page cursor held; post queue has more pending.
 - One older notification reply (`notification-reply:72c6e30f-ba00-4803-8d08-b82e4f752c6e`) was inspected readback-only. Anonymous thread API showed it visible, but the rendered page did not show the comment/green Verified badge; profile listing and parent relation were not confirmed. State remains visible-unverified / uncertain / non-retryable. Do not resubmit it.
-- The nested evidence had `readbackOnlyRecovery=true`; the prior wake summary misclassified it as a new attempt. PR #1343 corrects this. This 00:15 heartbeat predates v397 and cannot validate the fix.
+- The nested evidence had `readbackOnlyRecovery=true`; the prior saved wake summary omitted its visibility/readback evidence entirely (0 attempts / 0 visible), while global historical totals showed the earlier submission and the separate readback list showed visible-unverified. PR #1343 now includes it as visible-unverified/readback-only without incrementing new attempts. This 00:15 heartbeat predates v397 and cannot validate the fix.
 - Research phase incomplete; the durable envelope retained a discussion candidate. Home activity was deferred. No rendered green Verified confirmation for the old item.
 
 ### 00:45 UTC — Profile B
