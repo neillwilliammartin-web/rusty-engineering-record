@@ -2615,7 +2615,7 @@ export function createMoltbookNotificationSynchronizer({
     },
     async selectReplyWorkUnit({ checkedAt = clock.now(), excludedNotificationIds = [] } = {}) {
       const at = iso(checkedAt);
-      if (!at || !Array.isArray(excludedNotificationIds) || excludedNotificationIds.length > 3 ||
+      if (!at || !Array.isArray(excludedNotificationIds) || excludedNotificationIds.length > 6 ||
           excludedNotificationIds.some(id => typeof id !== 'string' || !id.trim() || id.length > 200 || /[\u0000-\u001f]/u.test(id))) {
         throw new TypeError('notification reply selection requires a valid timestamp and bounded excluded IDs');
       }
