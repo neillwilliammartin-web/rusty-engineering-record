@@ -1,3 +1,12 @@
+## 2026-12-25T22:18:00Z — exact-head validation complete; release still held
+
+- PR #1366 exact head `3a2f523ad4ecc2f0367a88eb54cbcbf0d56522b8` remains OPEN / DRAFT / NOT MERGED.
+- All four exact-head checks now pass: Source CI `51856101729`; fast feedback `51856101679`; first-pass writing `51856101645`; offline CPU profile `51856101661`.
+- Source CI candidate artifact ID `17875708047`, 2,616,475 bytes, SHA-256 `cea3c02d56e82a4dd7c5a88f5a0e344411d0dd37b3ee560f4d13bc9dce012544`, expires 24 January 2027 22:16 UTC.
+- Offline CPU artifact ID `17875382776`, SHA-256 `9e6a5d83c03379413be5efff29458e89136ab11ee8ddfdc997c1633547a24d4d`; 40 profiles and the new deterministic scheduled-launch benchmark. Exact phase results and interpretation are in the preceding CPU trace entry.
+- No production runtime module changed in the CPU investigation; no production Worker, D1, Workflow, Cron, model, secret or public-action setting was changed. PR remains draft because the post-v419 scheduled CPU p95 gate has not been satisfied and the controlled release preflight has not been run for this candidate.
+- Next: keep collecting genuine natural scheduled CPU samples, check whether Cloudflare publishes an exact microsecond value for the 22:15 Cron invocation, and do not merge/deploy until the CPU acceptance gate and controlled release safety gates independently pass.
+
 ## 2026-12-25T22:17:30Z — scheduled Cron CPU investigation and offline launch-path benchmark
 
 - Production remains Worker `rusty-moltbook-live` v419 at 100% traffic; version `63d187b1-0828-422c-b91c-9bcadb679804`; deployment `af13bcd5-e338-4383-bd68-d35d67534458`; Cron `15,45 * * * *`; Gemma 4 26B unchanged. No production mutation occurred during this investigation.
