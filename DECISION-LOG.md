@@ -1369,3 +1369,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1364 remains draft and undeployed. Re-run all five exact-head gates after the test correction. No production state changed; no D1 write/migration, Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at / recorded_at:** `2026-12-25T15:40:45Z`.
+
+## 2026-12-25T15:40:54Z — PR #1364 exact-head first-pass test exposes test-contract and returned-denial gaps
+
+- Exact candidate head: `7cfdd700861200b88e636da573e38cd87efe12cf`. First-pass writing #51808606575 and offline CPU profile #51808606586 failed; offline verification #51808606545 passed; Source CI #51808606602 and fast feedback #51808606585 were still running at review time.
+- The new test `a provider-invoked repair failure with D1_QUERY_FAILED still consumes its attempt` failed because the provider wrapper correctly classifies the thrown error as `ai-provider-error`, while the test expected `draft-repair-pipeline-failed`. This is a test expectation mismatch; the test must assert the provider-error classification and one consumed repair attempt, or simulate a post-provider settlement failure if it intends to test the pipeline-error path.
+- Additional source review found a separate untested case: when the recursive repair returns a structured pre-inference reservation denial (`reservationDiagnostics.stage='pre-inference-reservation'`, `providerInvoked=false`) instead of throwing, the wrapper at `src/content/ai-writing-service.js` still uses `Math.max(repairAttempt + 1, repaired.repairAttempts)` and can count an inference that never happened. Add a regression and preserve zero in that returned-denial case, while continuing to count provider-invoked errors and settlement failures.
+- The deferred recovery path also needs two final safeguards before acceptance: do not rewrite `nextAttemptAt` when the existing value already matches (avoid repeat D1 writes on every heartbeat), and transition terminal editorial rejection from both `held` and `deferred` to `failed` so rejected drafts cannot accumulate indefinitely. `transitionJob` permits `deferred -> failed`.
+- PR #1364 remains draft/open/undeployed. No result transfers between SHAs; all five gates must pass on the final exact head. Production remains Worker v417 at 100%; no production D1 write/migration, Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan/quota change occurred.
+
+**event_at:** first-pass failure at `2026-12-25T15:40:21.7259058Z`; **recorded_at:** `2026-12-25T15:40:54Z`.
