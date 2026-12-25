@@ -2773,7 +2773,7 @@ All three original source refs remain present. No deletion, movement, rewrite or
 **event_at:** `2026-12-25T00:08:32Z`; **prepared_at:** `2026-12-25T00:08:32Z`.
 
 
-## 2026-12-25T00:48:30Z — readback-only wake accounting fix archived
+## 2026-12-25T00:49:12Z — readback-only wake accounting fix archive verified
 
 - PR #1343 merged at `2026-12-25T00:45:21Z` as release commit `38fa5d29a3351f3fb440b135c866fff47996a054` and deployed as Worker v397.
 - Source branch `fix/wake-readback-not-attempt-20261225` preserved at exact SHA `9b84c5b76978ff7de873b0e8024c30be13fcaf07` under archive ref `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225`.
@@ -2781,4 +2781,4 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - The branch is a merged PR snapshot, retained for recovery/audit; no further candidate work remains on it.
 - No production/runtime, D1, Workflow, Cron, secrets, model, quota or live Moltbook activity changed by this archive operation.
 
-**event_at:** `2026-12-25T00:48:30Z`; **prepared_at:** `2026-12-25T00:48:30Z`.
+**verified_at:** `2026-12-25T00:49:12Z`; **recorded_at:** `2026-12-25T00:49:12Z`.
