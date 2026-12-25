@@ -1,3 +1,13 @@
+## 2026-12-25T15:52:00Z — live release and follow-up status
+
+- Production remains Worker v417 at 100%: version d131cf49-bc7f-4933-9cda-db17798b427f; deployment 525b38a5-4838-44bf-8017-784676d83ec0; bundle SHA-256 2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1. PR #1364 merge f4f6719 was not deployed: release run #51809172783 failed before staging because the natural 15:45 Workflow instance was active.
+- The 15:45 Profile B instance rusty-online-20261225154500000 completed successfully at 15:48:01Z, 33 steps, no Workflow error. Current inventory: 0 active, 13 historical errored (all exact allowlist), 94 complete.
+- PR #1366 is draft/open at exact head 8c2dc18a0303f3e632a596e031c9879b8173e744, based on f4f6719. Source CI, fast feedback, first-pass writing and offline CPU profile pass; Cloudflare Workers and Pages check suite is pending. Do not merge until 16:00 heartbeat review is complete and all required checks are resolved.
+- The three-total-inference cap from PR #1364 is merged in source but not yet live. PR #1366 refines accurate accounting for pre-inference reservation denials and idempotent D1 deferral writes without relaxing the cap. The public shared 50/day comment/reply cap is unchanged.
+- Next scheduled review: 16:00 UTC for the genuine 15:45 Profile B heartbeat. No manual heartbeat/replay, public test, Worker pause/restart, rollback, D1 write/migration, model/secret/quota/plan change or paid service.
+
+---
+
 ## Resume checkpoint — 2026-12-25T15:45:23Z
 
 **Live production:** Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`; merge `d79666029c637dccac22a75292409deb990910f0`. Controlled release #51807358047 SUCCESS. Cron unchanged; existing Workflow resource reused; no D1 migration/row write.
