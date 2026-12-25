@@ -1436,3 +1436,20 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Tooling issues during this checkpoint: an archive-ref update was attempted against nonexistent refs and rejected; no refs were created by that attempt, then five archive refs were created with the create-branch action and verified. A percent-encoded branch URL was rejected by GitHub Fetch; exact ref reads succeeded via GitHub Git-ref endpoints. A guessed commit SHA and a local orchestration variable-name error caused read-only inspection failures; both were retried with exact branch heads. No production or source mutation resulted from these failures.
 
 **recorded_at:** `2026-12-25T15:43:24Z`.
+
+
+## 2026-12-25T15:44:05Z — PR #1364 exact-head gates and artifact pass; hold promotion until after 15:45 wake
+
+- Current PR #1364 head `7bcf49516e57d774590e00855f8290305cf293d4`, base is the deployed release commit `d79666029c637dccac22a75292409deb990910f0`; PR remains draft/open/unmerged.
+- All five required exact-head gates passed:
+  - Source CI #51808892913, 15:42:21Z–15:43:16Z, SUCCESS.
+  - Offline CPU profile #51808892998, 15:42:21Z–15:42:54Z, SUCCESS.
+  - First-pass writing #51808892896, 15:42:21Z–15:42:31Z, SUCCESS.
+  - Offline verification #51808892909, 15:42:21Z–15:42:36Z, SUCCESS.
+  - Fast PR feedback #51808892888, 15:42:21Z–15:43:36Z, SUCCESS.
+- Immutable exact-head candidate artifact #17856564182, `rusty-production-candidate-7bcf49516e57d774590e00855f8290305cf293d4`, source metadata pins 7bcf, created 15:43:06Z. Offline proof: full suite PASS; arithmetic 10/10; comment drafts 100/100; post drafts 10/10; notification-reply drafts 100/100; zero Workers AI calls, Cloudflare API calls, remote Worker deployments, remote D1/KV operations, public writes or external fetches. Independently recomputed SHA-256: bundle tar `2369adfe1db0b9ae373363d325d5ec69393d808e5c4eae0e543799ae9c0936d0`; index.js `08cecb087a72a4bb9265754c910dbb873157750208b9c31cb81495fcbd2821e4`; source map `b274d051902f009e86554a061f0887491efcf20ca3551fa061536d25bf256fe6`. Bundle contains only index.js and index.js.map.
+- The candidate now enforces one initial notification inference plus at most two repairs across the shared three-total-attempt daily counter; a provider-invoked repair remains counted even if usage settlement fails, while a confirmed pre-inference D1 reservation failure remains zero. Interrupted unknown-progress drafts are scheduled for UTC reset rather than retried in the same day.
+- PR #1364 remains draft until after the 15:45 natural Profile B heartbeat and its 16:00 review. Do not merge now: preserve the safe window around the scheduled wake. After review, mark ready/merge only if the branch remains exactly 7bcf (or rerun every gate on any newer SHA). The controlled release workflow must independently pass its current Free/D1 reserves, safe-gap/idle and deployment readbacks.
+- Worker v417 remains live at 100%, source d796, Cron unchanged. No production action has occurred from PR #1364.
+
+**event_at / recorded_at:** 2026-12-25T15:44:05Z.
