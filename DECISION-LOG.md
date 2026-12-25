@@ -1652,3 +1652,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Production remains v417 at 100% until Cloudflare deployment readback confirms otherwise. Do not merge PR #1366 while this promotion is pending. No D1 write/migration, manual Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at / recorded_at:** `2026-12-25T16:06:56Z`.
+
+
+## 2026-12-25T16:06:41Z — current handover and operating documents refreshed
+
+- Created `CURRENT-HANDOVER-2026-12-25-1606.md` and updated README.md to point to it.
+- Refreshed CURRENT-STATUS.md, WORK-RESUME-STATE.md, BRANCH-AND-PR-STATUS.md, RELEASE-RUNBOOK.md and OPERATOR-HANDBOOK.md with the exact PR #1366 head `8391f3d682cb5c6b24480639895125bc239d1341`, the PR #1367 closure/archive, and the pending public-readback release hold.
+- Updated the Notion Control Board and Timetable with the 16:06 candidate update. The 16:00 heartbeat report remains a point-in-time record and is not rewritten.
+- PR #1366 remains OPEN / DRAFT; four exact-head GitHub Actions checks pass. No merge/deploy or production change occurred.
+
+**recorded_at:** `2026-12-25T16:06:41Z`.
