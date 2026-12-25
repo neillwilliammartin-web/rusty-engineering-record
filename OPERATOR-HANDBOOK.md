@@ -1,3 +1,15 @@
+## Current operator state — 2026-12-25T16:01:34Z
+
+- Production remains Worker v417 at 100%; version d131cf49-bc7f-4933-9cda-db17798b427f; deployment 525b38a5-4838-44bf-8017-784676d83ec0. PR #1364 merged at 15:44:37Z but is not deployed; controlled release run #51809172783 failed safely at the active-Workflow gate before upload/staging/traffic shift. Do not treat this as Cloudflare quota exhaustion.
+- The natural 15:45 Profile B Workflow completed at 15:48:01.688Z with 33 steps, success=true and no Workflow error. Logical report is completed-with-holds; research checkpoint incomplete. One public reply is visible-unverified and has no green Verified badge. Older uncertain reply also remains visible-unverified. Do not resubmit either.
+- Pending public readback recovery alarm is 16:17:57.708Z; active-run lease expires 16:17:32.148Z. Next natural slot is 16:15 Profile A, review 16:30; the 16:15 slot may be deferred by the lease. No manual trigger/replay/restart/pause.
+- Owner publishing policy remains 50 shared published comments/replies per API key per UTC day across both profiles, no notification-only publishing sub-cap; 25/25 paced opportunities with spillover, not hard profile caps; max three public actions per heartbeat; 21-second spacing. One notification AI draft per natural heartbeat, initial draft plus up to two repairs. Gemma 4 26B remains default.
+- PR #1366 is the single active draft candidate at exact head 8c2dc18a0303f3e632a596e031c9879b8173e744. Four GitHub Actions checks pass; offline verification regression is N/A under its path filter and Source CI's full offline test collector covers the affected tests. The separate Cloudflare Workers and Pages check suite is queued but is not one of the five repository release gates. Do not merge while public verification is pending.
+- Duplicate source branch fix/notification-total-attempt-budget-20261225 is preserved at exact SHA fc48de4eadd8713c8a3dc084aa99f01a12811aa1; archive snapshots are recorded in RECYCLE-BIN.md. Original branch refs are retained; no deletion or force-update.
+- The authoritative 15:45 heartbeat report is in Notion and linked from README.md. Current handover: CURRENT-HANDOVER-2026-12-25-1600.md.
+
+---
+
 ## Current operator state — 2026-12-25T15:37:02Z
 
 - Rusty production is Worker v417 at 100%; PR #1363 merged as `d79666029c637dccac22a75292409deb990910f0`; controlled release #51807358047 succeeded. Exact version, deployment, bundle hash and bindings are in CURRENT-STATUS.md and RELEASE-RUNBOOK.md.
