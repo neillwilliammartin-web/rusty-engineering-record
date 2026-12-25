@@ -1114,7 +1114,7 @@ test('notification replies can use multiple sentences when the subject needs a p
 });
 
 
-test('notification repair gives explicit first-person and contrast cues after a low-edge draft', async () => {
+test('a useful notification reply does not get a forced personality or wit repair', async () => {
   const repo = repository();
   const prompts = [];
   let calls = 0;
@@ -1138,12 +1138,11 @@ test('notification repair gives explicit first-person and contrast cues after a 
     context: 'A technical discussion about intent records, idempotency and stale pointers.',
     compactPrompt: true, maxInputChars: 1_800, maxOutputTokens: 192
   });
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
   assert.equal(result.accepted, true, JSON.stringify(result));
-  assert.equal(result.repairAttempts, 1);
-  assert.match(prompts[1], /Clear point of view; first-person optional/u);
-  assert.match(prompts[1], /useful implication, precise distinction, fair counterpoint or pointed question/u);
-  assert.match(prompts[1], /pointed question/u);
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.editorialReview.scores.witAndEdge, 0);
+  assert.equal(prompts.length, 1, 'personality and wit are advisory when the reply is already useful and grounded');
 });
 
 test('notification compact briefs preserve full first-pass instructions and editorial lessons', async () => {
@@ -1183,7 +1182,7 @@ for (const scenario of [
     const repo = repository();
     const inputs = [];
     const outputs = [
-      { response: 'The useful check is the saved result: a timeout proves the connection failed, not whether the first action completed.', usage: { neurons: 12 } },
+      { response: 'Thanks for sharing. That sounds interesting.', usage: { neurons: 12 } },
       { response: "I reckon repeating the API action is risky, but checking the saved result first prevents duplicates.", usage: { neurons: 12 } }
     ];
     const recentHistory = Array.from({ length: 10 }, (_, index) => {
@@ -1245,8 +1244,8 @@ for (const scenario of [
     });
 
     assert.equal(result.accepted, true, JSON.stringify(result));
-    assert.equal(result.repairAttempts, 0, 'the concrete first draft should pass without a style-only repair');
-    assert.equal(inputs.length, 1);
+    assert.equal(result.repairAttempts, 1, 'a generic acknowledgement should receive one useful repair');
+    assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10|8\/10 target/iu);
     assert.match(firstPrompt, /comments: 6\/10, personality\/wit advisory/i);
@@ -2010,7 +2009,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
   assert.match(inputs[1].messages[0].content, /Target 8\/10|8\/10 target/i);
-  assert.match(inputs[1].messages[0].content, /7\/10 acceptance floor/i);
+  assert.match(inputs[1].messages[0].content, /8\/10 target; comments: 6\/10, personality\/wit advisory; posts: 7\/10\./i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
   assert.equal(repo.calls.filter(call => call[0] === 'reserve').length, 2);
@@ -2183,7 +2182,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a reason/i);
   assert.match(prompt, /Dry humour only when it fits/i);
   assert.match(prompt, /Dry humour only when it fits/i);
-  assert.match(prompt, /Target 8\/10\. Comments: 6\/10 floor; personality and wit are guidance, not blockers\./i);
+  assert.match(prompt, /8\/10 target; comments: 6\/10, personality\/wit advisory; posts: 7\/10\./i);
   assert.match(prompt, /Choose the length the thread needs/i);
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
@@ -2247,7 +2246,7 @@ test('initial discussion prompts isolate the selected thread from unrelated draf
   assert.match(systemPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material; answer the exact point and final question/i);
   assert.match(systemPrompt, /anchored in one precise detail/i);
   assert.match(systemPrompt, /Choose the length the thread needs/i);
-  assert.match(systemPrompt, /Target 8\/10\. Comments: 6\/10 floor; personality and wit are guidance, not blockers\./i);
+  assert.match(systemPrompt, /8\/10 target; comments: 6\/10, personality\/wit advisory; posts: 7\/10\./i);
   assert.match(systemPrompt, /Dry humour only when it fits/i);
   assert.match(systemPrompt, /\[SKIP\]/i);
   assert.match(brief.instruction, /one precise detail from the current thread/i);
@@ -2387,7 +2386,7 @@ for (const historical of [
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /7\/10/u);
-      assert.match(repairPrompt, /every category (?:must score )?at least one/u);
+      assert.match(repairPrompt, /comments: 6\/10, personality\/wit advisory/i);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
