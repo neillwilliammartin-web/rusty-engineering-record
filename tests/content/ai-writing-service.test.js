@@ -2385,7 +2385,8 @@ for (const historical of [
     } else {
       assert.deepEqual(result.firstAttemptDiagnostics.reasons, historical.reasons);
       const repairPrompt = prompts[1].messages[0].content;
-      assert.match(repairPrompt, /7\/10/u);
+      assert.match(repairPrompt, /6\/10/u);
+  assert.match(repairPrompt, /8\/10/u);
       assert.match(repairPrompt, /comments: 6\/10, personality\/wit advisory/i);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /recognisable Cockney London voice/u);
