@@ -1341,6 +1341,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       sourceText: input.untrustedCommentText ?? '',
       maxOutputTokens: input.maxOutputTokens ?? 400,
       maxInputChars: input.maxInputChars ?? 1_800,
+      maxRewriteAttempts: input.maxRewriteAttempts,
       compactPrompt: true,
       writingBrief: {
         ...input.writingBrief,
@@ -1444,6 +1445,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       currentPostId: 'isolated-test-post',
       untrustedCommentText: input.context ?? input.sourceText ?? input.subject ?? 'A test discussion point.',
       writingBrief: input.writingBrief,
+      maxRewriteAttempts: input.maxRewriteAttempts,
       previousDraftFeedback: null
     })
   }) : null;
