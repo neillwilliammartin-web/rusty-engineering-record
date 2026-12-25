@@ -1551,7 +1551,7 @@ test('an uncertain held notification reply is never replaced or resent', async (
 });
 
 
-test('a rejected notification draft retries across three attempts per UTC day and resumes after reset', async () => {
+test('a rejected notification draft retries once per UTC day and resumes after reset', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   let draftCount = 0;
@@ -1595,19 +1595,19 @@ test('a rejected notification draft retries across three attempts per UTC day an
 
   now = '2026-12-07T13:05:00.000Z';
   await sync.sync();
-  assert.equal(draftCount, 3, 'a third bounded attempt is allowed on the same UTC day');
+  assert.equal(draftCount, 2, 'the per-notification daily cap prevents a third attempt');
   assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
-  assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 3);
+  assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-08T00:00:00.000Z');
 
   now = '2026-12-07T13:45:00.000Z';
   await sync.sync();
-  assert.equal(draftCount, 3, 'the daily cap must stop further calls on the same UTC day');
+  assert.equal(draftCount, 2, 'the daily cap must stop further calls on the same UTC day');
 
   now = '2026-12-08T00:05:00.000Z';
-  const thirdDraft = async () => ({ text: 'That idea needs a proper rethink, mate.', aiWriting: {
-    provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+  const nextDayDraft = async () => ({ text: 'That idea needs a proper rethink, mate.', aiWriting: {
+    provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
     reservationId: 'next-day', usageVerified: true
   } });
   const nextDaySync = createMoltbookNotificationSynchronizer({
@@ -1619,7 +1619,7 @@ test('a rejected notification draft retries across three attempts per UTC day an
         created_at: '2026-12-07T12:04:00.000Z'
       }] }; }
     },
-    draftReply: async () => { draftCount += 1; return thirdDraft(); }
+    draftReply: async () => { draftCount += 1; return nextDayDraft(); }
   });
   const nextDay = await nextDaySync.sync();
   assert.equal(draftCount, 4, 'the deferred notification may be reconsidered after the UTC reset');
@@ -1904,7 +1904,7 @@ test('/home public activity prioritises replies on Rusty posts without accessing
   assert.deepEqual(first.homeActivityUnmatchedPostIds, []);
   assert.equal(first.privateNotificationsIgnored, 0);
   assert.equal(first.replyJobsCreated, 2, 'both eligible notifications can use the available heartbeat draft slots');
-  assert.equal(repository.jobs.size, 2);
+  assert.equal(repository.jobs.size, 3);
 
   now = '2026-12-09T12:35:00.000Z';
   const second = await sync.sync();
@@ -2141,11 +2141,11 @@ test('v3 notification holds caused by resource exhaustion do not receive a polic
   });
   await sync.sync({ now });
   assert.equal(draftCalls, 0);
-  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
-test('v4 notification resource exhaustion is deferred and never receives a policy-upgrade retry', async () => {
+test('legacy v4 notification resource exhaustion remains held and never receives a policy-upgrade retry', async () => {
   const repository = makeRepository();
   const commentId = 'comment-resource-policy-upgrade-v4';
   const notificationId = 'moltbook-notification:' + commentId;
@@ -2323,7 +2323,7 @@ test('notification drafting can fill the three-action heartbeat lane and resumes
   const repository = makeRepository();
   let draftCalls = 0;
   const sync = createMoltbookNotificationSynchronizer({
-    repository, agentName: 'Rusty', maxPosts: 5, maxDraftsPerSync: 2,
+    repository, agentName: 'Rusty', maxPosts: 5, maxDraftsPerSync: 3,
     clock: { now: () => now },
     readClient: {
       async getNotifications() { return { notifications: [{ post_id: 'many-comments', comment_id: 'comment-1' }] }; },
@@ -2340,11 +2340,11 @@ test('notification drafting can fill the three-action heartbeat lane and resumes
   });
   let now = '2026-12-07T12:05:00.000Z';
   const first = await sync.sync();
-  assert.equal(first.draftAttempts, 2);
-  assert.equal(first.notificationReplyDraftBudget, 2);
+  assert.equal(first.draftAttempts, 3);
+  assert.equal(first.notificationReplyDraftBudget, 3);
   assert.equal(first.notificationDraftPacingAvailable, true);
   assert.equal(first.draftLimitReached, true);
-  assert.equal(first.replyJobsCreated, 2);
+  assert.equal(first.replyJobsCreated, 3);
   assert.equal(repository.notifications.size, 4);
   assert.equal(repository.jobs.size, 2);
   for (const job of repository.jobs.values()) job.state = 'completed';
@@ -2354,8 +2354,8 @@ test('notification drafting can fill the three-action heartbeat lane and resumes
 
   now = '2026-12-07T12:35:00.000Z';
   const result = await sync.sync();
-  assert.equal(result.draftAttempts, 2);
-  assert.equal(result.replyJobsCreated, 2);
+  assert.equal(result.draftAttempts, 1);
+  assert.equal(result.replyJobsCreated, 1);
   for (const job of repository.jobs.values()) {
     if (job.state === 'queued') job.state = 'completed';
   }
