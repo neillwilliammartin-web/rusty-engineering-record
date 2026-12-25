@@ -16,6 +16,14 @@ import { buildRecommendationRecord, parseStructuredRecommendation, selectRecomme
 import { runImprovementCouncil } from './improvement-council.js';
 import { planDiscussionDiscoverySources } from '../platform/moltbook-research-sources.js';
 
+function recordQueuedJobId(summary, job) {
+  const id = typeof job?.id === 'string' ? job.id.trim() : '';
+  if (id && id.length <= 200 && Array.isArray(summary?.queuedJobIds) &&
+      summary.queuedJobIds.length < 12 && !summary.queuedJobIds.includes(id)) {
+    summary.queuedJobIds.push(id);
+  }
+}
+
 async function loadCreativeHistory(repository) {
   let creativeHistory = [];
   let publicComments = [];
@@ -444,7 +452,7 @@ async function planDiscoveredFollowJobs({
   });
   for (const job of planned.jobs) {
     await repository.saveJob(job);
-    recordQueuedJobId(job);
+    recordQueuedJobId(summary, job);
   }
   stats.jobsQueued = planned.jobs.length;
   stats.candidatesHeld = planned.held.length;
@@ -666,11 +674,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       categoryScoreSums: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
       failedCategories: { originality: 0, specificity: 0, personality: 0, readerValue: 0, witAndEdge: 0 },
     }, conversationsChecked: 0, conversationsDeferred: 0, conversationsWithNewActivity: 0, conversationRepliesAttempted: 0, conversationRepliesQueued: 0, conversationRepliesSkipped: 0, conversationsClosedNaturally: 0, conversationsClosedAtLimit: 0, discussionCandidatesSaved: 0, discussionCandidatesExpired: 0, discussionDiscoveryCompleted: false, ownerResearchQueued: 0, feedItemsFound: 0, feedScans: [], followJobsQueued: 0, followCandidatesEligible: 0, followCandidatesHeld: 0, followPlanning: { status: 'not-due' }, recommendationsCreated: 0, selfRecommendationsCreated: 0, ownerRecommendationsCreated: 0, recommendations: [], votesAttempted: 0, votesAccepted: 0, votesAlreadyDone: 0, warnings: [] };
-  const recordQueuedJobId = job => {
-    const id = typeof job?.id === 'string' ? job.id.trim() : '';
-    if (id && id.length <= 200 && summary.queuedJobIds.length < 12 &&
-        !summary.queuedJobIds.includes(id)) summary.queuedJobIds.push(id);
-  };
   let discussionPlanWorkProfile = workProfile;
   if (workUnit?.kind === 'discussion-discovery') {
     const heartbeatId = workUnit.recordId.startsWith('discussion-discovery:')
@@ -1367,7 +1370,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                   }
                 });
                 await repository.saveJob(job);
-                recordQueuedJobId(job);
+                recordQueuedJobId(summary, job);
                 savedConversation.status = 'reply-queued';
                 savedConversation.draftQaAttemptCount = 0;
                 savedConversation.draftQaFeedback = null;
@@ -1915,7 +1918,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             commentDraftEditorialReview: sanitiseWritingExampleReview(drafted)
           } });
           await repository.saveJob(job);
-          recordQueuedJobId(job);
+          recordQueuedJobId(summary, job);
           await repository.saveResearchRecord({
             ...candidateRecord, status: 'join-queued', joinJobId: job.id,
             draftAttemptCount: priorDraftAttemptCount + 1, terminalSkip: false,
