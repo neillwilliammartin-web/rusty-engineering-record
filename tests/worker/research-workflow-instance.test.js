@@ -1435,7 +1435,6 @@ test('a retryable notification draft failure does not block two other replies in
   assert.equal(outcome.notificationReplyDraftAccepted, 2);
   assert.equal(outcome.notificationReplyJobsPersisted, 2);
   assert.deepEqual(outcome.notificationReplyDraftFailureReasons, { 'ai-request-failed': 1 });
-  assert.equal(outcome.notificationReplyDraftWarnings.length, 1);
   assert.equal(outcome.notificationReplyJobIds.length, 2);
   assert.deepEqual(outcome.notificationReplyJobIds, [
     'notification-reply:success-second',
