@@ -1,6 +1,6 @@
 ## 2026-12-25 00:02:10 UTC — final bounded notification-reply continuation release
 
-**Live baseline:** Worker v384, version e46a6419-1137-4126-807a-ac6fb5783d63, deployment c097c4f7-2632-45e8-982c-7dae115f91bd, remains at 100% traffic from release commit b459d36fff09ece0d1b6bdc99673ca8852fcf51b. The current release branch includes the unexpired-lease failure-report guard from PRs #1329/#1330 and the D1-shaped safe notification-reply isolation from PR #1324. The lease-hardening release marker has merged, but Cloudflare has not yet confirmed a newer live version.
+**Live baseline:** Worker v386, version a2f343a6-2018-46b2-9b2d-454db0dda8b4, deployment f6e8f414-bea4-4dcb-8e36-bab47d04219b, created 2026-12-25T00:02:41.739756Z, is at 100% traffic from release commit f1a7519d893b11b1d4bc7ec8f1cede261a7d15e0. This live release includes the unexpired-lease failure-report guard from PRs #1329/#1330 and the D1-shaped safe notification-reply isolation from PR #1324. It does not yet include the bounded notification-reply research-continuation change in this PR.
 
 **Final code change in this candidate:** Profile A may continue its bounded research phase after safe notification-reply readback recovery as well as thread-participation recovery. This is allowed only when the action is readback-only, publicWrites is zero, the durable receipt is accepted and contains a matching remote ID, the resolution is explicitly non-retryable, and the exact heartbeat still owns its active lease. No public action is retried or replayed.
 
