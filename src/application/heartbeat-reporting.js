@@ -1402,6 +1402,14 @@ export function buildHeartbeatReport({
         ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null,
       inboxReadDeferredForBudget: workflowSummary.notificationInboxReadStatus === 'deferred'
         ? true : ['available', 'failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus) ? false : null,
+      homeActivityReadStatus: typeof workflowSummary.homeActivityStatus === 'string'
+        ? workflowSummary.homeActivityStatus : 'not-recorded',
+      homeActivityPostsAvailable: Number.isSafeInteger(workflowSummary.homeActivityPostsAvailable)
+        ? workflowSummary.homeActivityPostsAvailable : null,
+      pendingNotificationReplyJobs: Number.isSafeInteger(workflowSummary.notificationReplyJobsPersisted)
+        ? workflowSummary.notificationReplyJobsPersisted : null,
+      pendingReplyWork: Number.isSafeInteger(workflowSummary.replyWorkPendingCount)
+        ? workflowSummary.replyWorkPendingCount : null,
       durableBacklogAvailable: workflowSummary.notificationPageHasMore === true ||
         workflowSummary.postQueueStatus === 'more-pending' ? true
         : workflowSummary.notificationPageHasMore === false || workflowSummary.postQueueStatus === 'complete' ? false : null,
@@ -1425,14 +1433,6 @@ export function buildHeartbeatReport({
         ? true : ['held', 'skipped', 'deferred'].includes(workflowSummary.notificationPageCursorStatus) ? false : null,
       pageCursorHasMore: typeof workflowSummary.notificationPageHasMore === 'boolean'
         ? workflowSummary.notificationPageHasMore : null,
-      homeActivityReadStatus: typeof workflowSummary.homeActivityStatus === 'string'
-        ? workflowSummary.homeActivityStatus : 'not-recorded',
-      homeActivityPostsAvailable: Number.isSafeInteger(workflowSummary.homeActivityPostsAvailable)
-        ? workflowSummary.homeActivityPostsAvailable : null,
-      pendingNotificationReplyJobs: Number.isSafeInteger(workflowSummary.notificationReplyJobsPersisted)
-        ? workflowSummary.notificationReplyJobsPersisted : null,
-      pendingReplyWork: Number.isSafeInteger(workflowSummary.replyWorkPendingCount)
-        ? workflowSummary.replyWorkPendingCount : null,
       durableBacklogAvailable: workflowSummary.notificationPageHasMore === true ||
         workflowSummary.postQueueStatus === 'more-pending' ? true
         : workflowSummary.notificationPageHasMore === false || workflowSummary.postQueueStatus === 'complete' ? false : null,
