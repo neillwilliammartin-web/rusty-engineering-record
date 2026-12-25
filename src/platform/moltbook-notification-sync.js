@@ -1515,7 +1515,7 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected'].includes(job.payload?.draftFailureReason);
   // A single migration retry is allowed for v3 saved drafts after the Gemma
   // provider contract and editorial policy changed. This is not a general
-  // retry: resource exhaustion, deliberate skips and newer jobs stay held.
+  // retry: resource exhaustion and deliberate skips remain deferred until safe.
   const policyUpgradeFailure =
     (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
       job.payload?.draftOutcome === 'content-rejected' &&
@@ -1706,7 +1706,7 @@ async function saveRejectedDraftMarker({
     id: jobId,
     idempotencyKey: jobId,
     priority: 3,
-    state: attemptInProgress ? 'held' : 'deferred',
+    state: 'deferred',
     reason: resourceExhausted ? NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON :
       contentRejected ? NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON :
         finalForDay ? NOTIFICATION_DRAFT_DAILY_CAP_REASON : NOTIFICATION_DRAFT_RETRYABLE_REASON,
@@ -1848,12 +1848,14 @@ async function draftNotificationReplyWorkUnit({
         }
         summary.alreadyHandled += 1;
         summary.pendingWork.push(rejectedRetry.reason === 'draft-content-rejected-terminal'
-          ? 'A rejected reply is held and will not be regenerated automatically.'
-          : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
-            ? 'A reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
-            : rejectedRetry.reason === 'output-limited-until-next-utc-day'
-              ? 'An output-limited reply is held until the next UTC day.'
-              : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
+          ? 'A rejected reply was closed as a terminal editorial outcome; it is not left in the held queue.'
+          : rejectedRetry.reason === 'draft-attempt-in-progress'
+            ? 'A reply has a live draft attempt in progress; duplicate drafting is prevented.'
+            : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+              ? 'A reply is deferred until the daily AI resource allowance refreshes at 00:00 UTC.'
+              : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                ? 'An output-limited reply is deferred until the next UTC day.'
+                : 'A reply is deferred until the next UTC day after three draft attempts.');
         return Object.freeze({ status: 'handled' });
       }
       jobId = existingJob.id;
@@ -1932,7 +1934,7 @@ async function draftNotificationReplyWorkUnit({
     if (!summary.draftLimitReached) {
       summary.pendingWork.push(summary.draftingPausedByBacklog
         ? 'Inbox items were saved, but reply drafting remains paused until queue capacity is available.'
-        : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
+        : 'The three-draft per-wake capacity was reached; saved replies will resume on a later wake.');
     }
     summary.draftLimitReached = true;
     // Continue scanning the page; durable pending records resume on a later wake.
@@ -2061,12 +2063,10 @@ async function draftNotificationReplyWorkUnit({
     });
     summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
     summary.pendingWork.push(held.resourceExhausted
-      ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
-      : held.contentRejected
-        ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
-        : held.finalForDay
-          ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
-          : 'The reply is held for one controlled retry on the next natural heartbeat.');
+      ? 'The reply is deferred until the daily AI resource allowance refreshes at 00:00 UTC.'
+      : held.finalForDay
+        ? 'The reply is deferred until the next UTC day after three draft attempts; it is not left in the held queue.'
+        : 'The reply is scheduled for another controlled draft attempt on the next natural heartbeat.');
     return Object.freeze({ status: 'handled' });
   }
   const job = createJob({
