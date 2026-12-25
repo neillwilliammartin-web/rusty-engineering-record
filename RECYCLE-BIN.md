@@ -1,4 +1,4 @@
-## 2026-12-25T14:38:48Z — PR #1359 source branch archived (1/1 exact SHA)
+## 2026-12-25T14:38:48Z — PR #1359 source branch archive verified (1/1 exact SHA)
 
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
 |---|---|---|---|---|---|---|
