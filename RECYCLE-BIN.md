@@ -2767,3 +2767,14 @@ PR #1335 merged and deployed Worker v388. The superseded continuation branches a
 All three original source refs remain present. No deletion, movement, rewrite or force-update. Worker v388 remains live at 100% from `39847f26beab81627f9909f0f88094e0bc4d85ee`; release run #51691184940 succeeded. No production/runtime/D1/Workflow/Cron/model/quota/secret/live Moltbook activity changed by this archive pass.
 
 **event_at:** `2026-12-25T00:08:32Z`; **prepared_at:** `2026-12-25T00:08:32Z`.
+
+
+## 2026-12-25T00:48:30Z — readback-only wake accounting fix archived
+
+- PR #1343 merged at `2026-12-25T00:45:21Z` as release commit `38fa5d29a3351f3fb440b135c866fff47996a054` and deployed as Worker v397.
+- Source branch `fix/wake-readback-not-attempt-20261225` preserved at exact SHA `9b84c5b76978ff7de873b0e8024c30be13fcaf07` under archive ref `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225`.
+- GitHub source and archive refs independently read back at the same exact SHA (1/1). Original source branch retained; no deletion, movement, rewrite or force-update.
+- The branch is a merged PR snapshot, retained for recovery/audit; no further candidate work remains on it.
+- No production/runtime, D1, Workflow, Cron, secrets, model, quota or live Moltbook activity changed by this archive operation.
+
+**event_at:** `2026-12-25T00:48:30Z`; **prepared_at:** `2026-12-25T00:48:30Z`.
