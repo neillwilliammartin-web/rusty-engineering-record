@@ -1113,6 +1113,28 @@ test('notification replies can use multiple sentences when the subject needs a p
 });
 
 
+test('notification reply writer respects a caller-provided remaining repair budget', async () => {
+  const repo = repository();
+  const prompts = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompts.push(input.messages[0].content);
+      return { response: 'Thanks for sharing. That sounds interesting.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'notification-reply',
+    subject: 'A practical question about checking an API response',
+    sourceText: 'The author asks how to check the response before trusting a saved action.',
+    compactPrompt: true, maxInputChars: 1_800, maxRewriteAttempts: 1
+  });
+  assert.equal(prompts.length, 2, 'one initial inference and one remaining repair are allowed');
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 1);
+  assert.match(prompts[1], /Repair attempt 1 of 1/u);
+});
+
 test('a useful notification reply does not get a forced personality or wit repair', async () => {
   const repo = repository();
   const prompts = [];

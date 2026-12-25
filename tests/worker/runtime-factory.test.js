@@ -1371,6 +1371,31 @@ test('notification reply writing uses the shared current research and Rusty crea
 });
 
 
+test('notification runtime forwards the remaining repair budget into the AI writer', async () => {
+  const now = '2026-12-08T12:05:00.000Z';
+  const aiCalls = [];
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      return { response: 'Thanks for sharing. That sounds interesting.', usage: { neurons: 12 } };
+    } }
+  }), {
+    clock: { now: () => now },
+    fetchImpl: async () => { throw new Error('direct writer test must not call Moltbook'); },
+    enforceEditorialScore: true
+  });
+  const result = await runtime.writing.draftNotificationReply({
+    context: 'The author asks how to check the response before trusting a saved action.',
+    receivedAt: now,
+    maxRewriteAttempts: 1
+  });
+  assert.equal(aiCalls.length, 2);
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 1);
+  const repairPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
+  assert.match(repairPrompt, /Repair attempt 1 of 1/u);
+});
+
 test('notification drafting falls back to the exact source when optional creative context fails before inference', async () => {
   const now = '2026-12-08T12:05:00.000Z';
   const aiCalls = [];
