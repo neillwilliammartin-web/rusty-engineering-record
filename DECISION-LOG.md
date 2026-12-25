@@ -1248,3 +1248,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - PR #1363 remains draft/unmerged/unreleased. All required exact-head gates must run on the new SHA. No production D1 write/migration, Worker operation/deployment, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:23:34Z.
+
+
+## 2026-12-25T15:25:16Z — align legacy heartbeat-report fallbacks with the shared 50/day policy
+
+- The exact candidate SHA 62a3aff57757d08abd9e11fe7beb952398900719 passed all four release checks: Source CI, fast PR feedback, first-pass writing regression and offline CPU profiling.
+- A follow-on review found five legacy fallback values in the D1 heartbeat report builder: ordinary comments 55, joined-discussion comments 55, notification replies 15, combined shared comments 55, and combined joined comments 55. These were report-only fallback defaults; the configured runtime limits and D1 harness already use the shared 50/day policy. The 15-value AI inference reservations and maxOutstandingReplyJobs queue bound are separate controls and remain unchanged.
+- Align all five report fallbacks to 50, and extend the D1 heartbeat-report regression to assert ordinary-comment and notification-reply report limits are 50. Existing public-write safeguards, the 3-per-heartbeat cap, 21-second gap, 25/25 transferable pacing curve, Workers AI inference budget, idempotency and rendered green Verified proof remain unchanged.
+- This is candidate-only. The four release checks must rerun on the resulting exact SHA. Keep PR #1363 draft/unmerged/unreleased until all checks pass and release integration is proven. No production D1 operation, Worker operation/deployment, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:25:16Z.

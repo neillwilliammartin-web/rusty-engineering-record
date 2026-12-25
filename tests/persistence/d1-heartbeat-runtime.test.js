@@ -3770,6 +3770,8 @@ test('heartbeat report reads joined-discussion usage from its separate D1 budget
   assert.equal(report.dailyActivity.joinedDiscussionComments.used, 0,
     'a reservation is not successful use until public readback confirms visibility');
   assert.equal(report.dailyActivity.joinedDiscussionComments.limit, 50);
+  assert.equal(report.dailyActivity.communityComments.limit, 50);
+  assert.equal(report.dailyActivity.notificationReplies.limit, 50);
   assert.equal(report.dailyActivity.joinedDiscussionComments.remaining, 49);
   assert.equal(report.dailyActivity.joinedDiscussionComments.heldOrInvisible, 1);
   assert.equal(report.dailyActivity.combinedCommentReplies.used, 0);
