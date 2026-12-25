@@ -1,3 +1,16 @@
+## 2026-12-25T09:39:00Z — Profile B comments and shared 50/day cap merged and deployed
+
+- PR #1351 merged at 09:32:40Z as `0311f4ca32f176435c92635581d22422b1d25a4c`: shared 50/day comment/reply allowance, Profile B comment/reply permission, bounded draft repairs and regression coverage.
+- PR #1352 merged at 09:37:06Z as `91efdeb8486b37d40aae8c0804a1dd17a4d9e123`: narrowly permits one reservation-protected `thread-participation` comment write within Profile B's dedicated executor, which performs its own authoritative readback.
+- Controlled release #51764174161 SUCCESS; Worker v405 at 100%, version `b324d1fc-b989-431f-b030-524cfca02782`, deployment `7041018c-9ffb-45ff-8b06-b68aa2f01743`; bundle SHA-256 `15b537929e4329fc0863006181bbafcbf9d0ecb11b841deee0059423f881bcf0`. Cron unchanged; D1 unchanged.
+- PR #1350 closed unmerged as a duplicate. No open PRs at 09:39 UTC.
+- Branch archive refs created and verified 3/3 exact SHA; original source refs remain present. See `RECYCLE-BIN.md`.
+- Operational acceptance pending the first natural post-v405 Profile B heartbeat at 09:45 UTC / 10:00 review. No manual heartbeat/replay.
+
+**recorded_at:** `2026-12-25T09:39:00Z`.
+
+---
+
 ## 2026-12-25T08:02:00Z — runtime fix and release-gate reconciliation both merged; production v401
 
 - PR #1346 merged as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1; runtime continuation identity, notification dedupe/failed-read carry and comment editorial adjustment are now deployed.
