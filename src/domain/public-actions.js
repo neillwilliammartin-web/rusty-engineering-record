@@ -23,11 +23,14 @@ export function createPublicActionIntent(input) {
   if (!input.payload || typeof input.payload !== 'object' || Array.isArray(input.payload)) {
     throw new TypeError('payload must be an object');
   }
+  const workProfile = input.workProfile ?? null;
+  if (workProfile !== null && !['a', 'b'].includes(workProfile)) throw new TypeError('workProfile must be a or b');
   return Object.freeze({
     id: required(input.id, 'id'),
     idempotencyKey: required(input.idempotencyKey, 'idempotencyKey'),
     kind: required(input.kind, 'kind'),
     sourceId: required(input.sourceId, 'sourceId'),
+    ...(workProfile ? { workProfile } : {}),
     payload: freezeDeep(structuredClone(input.payload)),
     createdAt: new Date(createdAtMs).toISOString(),
     state: 'intent-saved'

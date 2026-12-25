@@ -403,7 +403,20 @@ function percentile(values, percentileValue) {
   return sorted[Math.max(0, Math.ceil(percentileValue * sorted.length) - 1)];
 }
 
-function expectedNaturalCronSlots(from, until) {
+export function minuteAlignedCpuWindow(now, {
+  ingestionDelayMinutes = FREE_PLAN_LIMITS.workerCronCpuIngestionDelayMinutes,
+  lookbackHours = FREE_PLAN_LIMITS.workerCronCpuLookbackHours
+} = {}) {
+  const timestamp = now instanceof Date ? now.getTime() : Date.parse(now);
+  if (!Number.isFinite(timestamp)) throw new TypeError('valid CPU history window timestamp required');
+  if (!Number.isSafeInteger(ingestionDelayMinutes) || ingestionDelayMinutes < 0 || !Number.isSafeInteger(lookbackHours) || lookbackHours <= 0)
+    throw new TypeError('valid CPU history window limits required');
+  const cpuUntilMs = Math.floor((timestamp - ingestionDelayMinutes * 60_000) / 60_000) * 60_000;
+  const cpuStartMs = cpuUntilMs - lookbackHours * 60 * 60_000;
+  return { cpuStart: new Date(cpuStartMs).toISOString(), cpuUntil: new Date(cpuUntilMs).toISOString() };
+}
+
+export function expectedNaturalCronSlots(from, until) {
   const fromMs = Date.parse(from);
   const untilMs = Date.parse(until);
   requireCondition(Number.isFinite(fromMs) && Number.isFinite(untilMs) && fromMs < untilMs,
@@ -1189,10 +1202,7 @@ export async function runCloudflareFreeReserveCheck({
   // End the 48-hour CPU window ten minutes behind wall-clock time so the
   // newest scheduled slot has time to appear; daily account totals still use
   // the current 'until' timestamp above.
-  const cpuUntil = new Date(date.getTime() -
-    FREE_PLAN_LIMITS.workerCronCpuIngestionDelayMinutes * 60 * 1000).toISOString();
-  const cpuStart = new Date(Date.parse(cpuUntil) -
-    FREE_PLAN_LIMITS.workerCronCpuLookbackHours * 60 * 60 * 1000).toISOString();
+  const { cpuStart, cpuUntil } = minuteAlignedCpuWindow(date);
   const workflowCpuStart = new Date(Date.parse(cpuUntil) -
     FREE_PLAN_LIMITS.workflowCpuLookbackHours * 60 * 60 * 1000).toISOString();
   const headers = {

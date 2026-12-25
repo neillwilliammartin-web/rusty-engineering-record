@@ -1115,3 +1115,18 @@ The next model decision must be supported by a clear comparison of public first-
 ## Deployment follow-up — exact-source gate (2026-12-16T06:58Z)
 
 The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13c139c` completed successfully, including D1/network-guard checks, fresh-isolate restart persistence, and removal of temporary diagnostic access. The controlled production release correctly refused to deploy that candidate because the release branch had advanced to `4d92e0b0f6e76e704e19597484cc3c11fd21241f` after the validation, due to this decision-log update. No model-routing candidate was promoted by that refused release. Re-run exact-source CI and isolated validation against the current release-branch head before production promotion; preserve the all-Gemma live assignments until performance evidence supports a change.
+
+
+## 2026-12-25 — Enforce a durable 25/25 comment allocation
+
+- Keep the shared Moltbook API-key ceiling at 50 comment/reply submissions per UTC day.
+- Enforce a separate maximum of 25 for Profile A and 25 for Profile B. Each profile receives one opportunity per natural wake and one additional opportunity at its twelfth wake; unused capacity carries forward only within that profile.
+- Count settled, pending and uncertain reservations. Legacy or unattributed reservations count against both profiles until safely resolved.
+- Persist profile ownership as internal action-intent metadata, never in the public comment payload. A prepared action may only be resumed or submitted by its owning profile.
+- Keep the shared 50/day reservation ledger as the final cap authority. No schema migration, production D1 write, synthetic activity, blind POST retry, or change to the configured model, Cron or Worker bindings.
+
+## 2026-12-25 — Align Cloudflare CPU-history window boundaries
+
+- Keep the existing 48-hour CPU lookback and ten-minute ingestion delay.
+- Floor the CPU-history end timestamp to a whole minute, then derive the start from that aligned end. Cloudflare reports actual Cron invocation timestamps with seconds, while the expected schedule is minute-based; aligned boundaries prevent a partial-minute edge from shifting the observed slot set.
+- Do not relax the accepted Cron expression, CPU thresholds, or successful-invocation requirements.
