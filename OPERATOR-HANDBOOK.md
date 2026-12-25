@@ -1,3 +1,16 @@
+## 2026-12-25T23:06:05Z — PR #1366 RELEASED; independent production readback complete
+
+- PR #1366 merged from exact tested candidate head `4726175e3f9dfd4eff73573f60a160035aedc899` as merge commit `653619df738126b384a022aef9a789383d0c9a3a`.
+- Controlled production release workflow [#51861468985](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51861468985) completed SUCCESS at 2026-12-25T23:05:48Z. All 34 release steps passed.
+- Production Worker `rusty-moltbook-live` is version `323b61e1-5162-49e5-ae5f-0e38553e2e1b`, deployment `d935a9d5-dd5c-4e43-b648-bbb053d0c569`, at 100% traffic. Exact deployed `index.js` SHA-256: `41eb3e05ba4f47494d46303540da5d84b534e39cecfda66306453377cf56aae6`; release workflow verified equality with the approved artifact, then Cloudflare was independently read back.
+- Existing Workflow resource `rusty-research-workflow`, ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, was reused unchanged. Production bindings, D1 binding, AI binding, secret bindings, usage model `standard`, Workflow-required flag and live public-actions flag were verified. No secret values were read or exposed.
+- Cron independently verified unchanged at `15,45 * * * *`. No D1 migration, D1 row write, paid service, plan/quota change, model change, synthetic heartbeat, public test, manual trigger, restart or pause.
+- Controlled release passed merge-SHA Source CI, first-pass writing regression, release-owned offline CPU profile, exact immutable artifact/proof, production dry-runs, account-wide Cloudflare Free reserve, D1 reserve, zero-active/unknown Workflow checks, both 90-second Cron-gap checks, no-migration guard, exact bundle identity, bindings and 100% traffic.
+- CPU acceptance is strictly below 10 ms for scheduled p95/max and complete unsampled Workflow per-step p95/max. Latest pre-release natural 22:45 sample was 3.727 ms; post-v419 13-sample maximum was 9.281 ms. The older 48-hour 11.42 ms maximum is pre-activation legacy baseline-only and not post-activation acceptance evidence.
+- Release state is **RELEASED**; operational acceptance remains **PENDING** until the next natural 23:15 heartbeat is reviewed at 23:30 UTC. Preserve the two older visible-unverified comments as quarantined; no resubmission. Keep public green Verified readback as the success standard.
+
+**event_at:** 2026-12-25T23:05:48Z. **recorded_at:** 2026-12-25T23:06:05Z.
+
 ## 2026-12-25T23:06:05Z — RELEASED: controlled PR #1366 promotion independently read back
 
 - Controlled production release workflow #51861468985 completed SUCCESS at 23:05:48Z. All 34 release steps passed; no failed steps.
