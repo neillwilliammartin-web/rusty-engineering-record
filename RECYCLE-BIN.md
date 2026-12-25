@@ -2879,3 +2879,16 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - No source branch deletion, movement, rewrite or force-update; no production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed.
 
 **verified_at:** `2026-12-25T15:40:58Z`.
+
+
+## 2026-12-25 — notification inference budget follow-up snapshots
+
+| Date | Original source branch | Exact source SHA | Archive ref | PR / reason | Verification |
+|---|---|---|---|---|---|
+| 2026-12-25 | `fix/notification-total-attempt-budget-20261225` | `7bcf49516e57d774590e00855f8290305cf293d4` | `archive/recycle-bin/2026-12/branch-fix-notification-total-attempt-budget-20261225` | Merged PR #1364 exact tested head | Original source and archive refs independently read back at exact SHA. |
+| 2026-12-25 | `fix/notification-total-attempt-budget-20261225` | `fc48de4eadd8713c8a3dc084aa99f01a12811aa1` | `archive/recycle-bin/2026-12/branch-fix-notification-total-attempt-budget-20261225-head-fc48de4e` | Post-merge follow-up snapshot, not included in PR #1364 merge | Original source and archive refs independently read back at exact SHA; canonical refinements now carried in PR #1366. |
+
+- Archive-only preservation: original source branch remains at its post-merge tip; the exact tested PR head and the later branch tip are preserved separately. No branch was deleted, moved or rewritten.
+- No production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid-service or public Moltbook action changed by these archive operations.
+
+**verified_at:** `2026-12-25T15:51:22Z`.
