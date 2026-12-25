@@ -2690,3 +2690,14 @@ Check PR mergeability and CI. Merge only if GitHub reports it clean; then perfor
 - Incremental archive catch-up now contains **20** archive refs and **17** additional source branch identities since the earlier 1,733/1,494 baseline. All 17 new source branches are exact-pinned; `main` remains intentionally unarchived.
 - No source branch deletion, movement, rewrite or force-update. No production/runtime change was made by this archive operation.
 - Final recycle-bin mapping and counts are recorded in `RECYCLE-BIN.md`.
+
+
+## 2026-12-25T00:49:12Z — consolidated heartbeat-reporting follow-up deployed
+
+- Reviewed the natural 00:45 Profile B heartbeat (`rusty-online-20261225004500000`): Workflow complete/success, 29 final steps; report captured 28 work steps before final PostHog summary; logical outcome completed-with-holds/FAIL; zero genuine errors, zero resource warnings and zero public writes. Five reply notifications persisted; one reply draft rejected without regeneration; one reply job remains pending; page cursor held; post queue more-pending; Profile B used 4/7 discovery and 3/3 protected fresh-thread reads, with research incomplete/step-limit and saved RSS retained. AI 132.2876 measured Neurons, projected 4,233.20/day, on-track. Full evidence and limitations are in the Rusty Heartbeat Control Board and Timetable.
+- PR #1343 merged at `00:45:21Z` as `38fa5d29a3351f3fb440b135c866fff47996a054`. It separates readback-only recovery from new per-wake public attempts without changing safety logic.
+- Controlled release run #51696312009 completed SUCCESS at `00:47:35Z`. Production Worker v397 / version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`, deployment `d3f4302b-e445-47e3-903a-eb5655c76326`, 100% traffic. Exact bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`; Cron unchanged `15,45 * * * *`; Workflow resource remains bound. No D1 migration or row writes; Cloudflare Free/D1 reserve gates passed.
+- Source branch `fix/wake-readback-not-attempt-20261225` archived at exact SHA `9b84c5b76978ff7de873b0e8024c30be13fcaf07`; archive ref `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225` independently verified at the same SHA. Original branch retained. RECYCLE-BIN.md and BRANCH-AND-PR-STATUS.md updated on main.
+- **Operational validation pending:** next natural heartbeat 01:15 UTC Profile A; review 01:30 UTC. Do not manually trigger/replay or change leases. Check v397 serving version, readback-only wake classification, report consistency, public rendered verification and CPU/resource evidence.
+
+**event_at:** `2026-12-25T00:49:12Z`; **prepared_at:** `2026-12-25T00:49:12Z`.
