@@ -1604,7 +1604,7 @@ async function runWorkflowHeartbeatReportStep({
       createWorkflowPublicActionEvent({ heartbeatId: current.heartbeatId, at, evidence })
     ).filter(Boolean);
     // Keep per-action evidence inside the existing report event; do not add a second D1 write.
-    const resources = await workflowHeartbeatResourceUsage(repository, at);
+    const resources = await workflowHeartbeatResourceUsage(repository, reportAt);
     let currentHeartbeatState = null;
     if (typeof repository.getHeartbeatState === 'function') {
       try {
@@ -1617,7 +1617,7 @@ async function runWorkflowHeartbeatReportStep({
       currentHeartbeatState = heartbeatState;
     }
     const dailyActivity = await workflowHeartbeatDailyActivity(
-      repository, currentHeartbeatState, resources, at
+      repository, currentHeartbeatState, resources, reportAt
     );
     const reportStatus = workflowHeartbeatReportStatus(result, current, completionStatus);
     const pendingWork = workflowPendingWork(result, current, reportStatus);
