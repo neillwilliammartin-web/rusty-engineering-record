@@ -710,8 +710,11 @@ export async function runPublicActionPreparationStep({
       deferPublicReadback: true,
       deferPublicSubmissionToCoordinator: true
     }, runtime.ports);
+    const profileBPublicWrites = Number(result?.publicWrites ?? result?.publicActionWrites ?? 0);
+    const profileBJoinedCommentWrite = result?.job?.kind === 'thread-participation' &&
+      Number.isInteger(profileBPublicWrites) && profileBPublicWrites > 0 && profileBPublicWrites <= 1;
     if (current.workProfile === 'b' &&
-        (Number(result?.publicWrites ?? result?.publicActionWrites ?? 0) > 0 ||
+        ((profileBPublicWrites > 0 && !profileBJoinedCommentWrite) ||
           (result?.preparedPublicAction && !PROFILE_B_COMMENT_KINDS.has(result.job?.kind)) ||
           (result?.job && !PROFILE_B_COMMENT_KINDS.has(result.job.kind) &&
             result.readbackOnlyRecovery !== true))) {
