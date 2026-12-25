@@ -1,3 +1,14 @@
+## 2026-12-25T11:43:22.708Z — PR #1357 merged and v413 deployed; runtime branch archived
+
+- PR #1357, `Expose content-free reasons for failed writing drafts`, merged as exact production commit `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`.
+- Exact-head gates: Source CI, fast feedback, first-pass writing, offline verification and offline CPU profile passed. Merged-SHA Source CI (2,403 + 11 tests), first-pass writing (106 tests) and offline CPU profile passed.
+- Controlled release #51779149806 SUCCESS; Worker v413 at 100%, version `66cb03e8-ec59-49ad-b899-20547620a5b4`, deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0`, bundle SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`. Cron unchanged; Workflow resource reused; D1 unchanged.
+- Original source branch `fix/heartbeat-writing-diagnostics-20261225` preserved at PR head `1391d995b5895c189e901826e7e2d61d3f320a1c`; archive ref `archive/recycle-bin/2026-12/branch-fix/heartbeat-writing-diagnostics-20261225` independently verified exact (1/1). No deletion, movement, rewrite or force-update.
+- No open runtime PRs. A documentation-only handover branch records this release; it does not alter the production branch.
+- First natural post-v413 acceptance: 11:45 Profile B / 12:00 UTC review. No manual trigger/replay.
+
+---
+
 ## 2026-12-25T09:39:00Z — Profile B comments and shared 50/day cap merged and deployed
 
 - PR #1351 merged at 09:32:40Z as `0311f4ca32f176435c92635581d22422b1d25a4c`: shared 50/day comment/reply allowance, Profile B comment/reply permission, bounded draft repairs and regression coverage.
