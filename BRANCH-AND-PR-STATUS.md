@@ -1,3 +1,16 @@
+## 2026-12-25T07:56:00Z — PR #1346 merged; one release-gate follow-up open
+
+- PR #1346 Stabilise heartbeat continuation, notification recovery and comment quality squash-merged at 07:50:50Z as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1. It is the runtime fix candidate but is not yet deployed.
+- First controlled release #51750442778 passed supersession, offline CPU profile, exact-SHA Source CI, first-pass writing, artifact/proof, dry-run and D1 no-write/migration checks; it stopped before Worker upload/staging/traffic promotion because Workflow inventory reported 13 errors while seven exact historical errors were registered.
+- Six exact additional pre-activation v399 Profile A errors (02:15, 03:15, 04:15, 05:15, 06:15, 07:15 UTC) were independently read from Cloudflare. All have the completed-work-unit TypeError; no generic error allowance is added.
+- Sole open PR: #1348 — Reconcile exact pre-activation Workflow failures for controlled release. Branch fix/allowlist-known-v399-heartbeat-errors-20261225; exact head ab3f17e02bb1c1dbfc12554d5b7aebcda5a404ff; base rusty-production-release-20261211 at 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1; three files: exact reserve allowlist, regression test, release marker. Initial Source CI caught a missing comma; fixed; fresh Source CI/fast feedback/first-pass writing runs are pending on the corrected exact head.
+- PR #1347 was an incomplete duplicate (allowlist only, no tests/marker and syntax defect) and is closed unmerged. Do not reopen or merge.
+- Production remains Worker v399 at 100%, Cron 15,45 * * * *; no runtime, D1, KV, secret, binding, model, quota, cap or pacing changes from PR #1348.
+
+**recorded_at:** 2026-12-25T07:56:00Z.
+
+---
+
 ## 2026-12-25T06:18:42.346Z — one consolidated runtime candidate; exact-head gates passed
 
 - Sole open runtime PR: [#1346 — Stabilise heartbeat continuation, notification recovery and comment quality](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1346).
