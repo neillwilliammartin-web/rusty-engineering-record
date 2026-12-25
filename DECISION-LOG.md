@@ -1453,3 +1453,16 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Worker v417 remains live at 100%, source d796, Cron unchanged. No production action has occurred from PR #1364.
 
 **event_at / recorded_at:** 2026-12-25T15:44:05Z.
+
+
+## 2026-12-25T15:44:37Z — owner-merged PR #1364; controlled v418 promotion in progress
+
+- GitHub confirms PR #1364 was merged by authorised owner `neillwilliammartin-web` at `2026-12-25T15:44:37Z` from exact tested head `7bcf49516e57d774590e00855f8290305cf293d4`, targeting production release branch `rusty-production-release-20261211`. Exact merge commit: `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`.
+- All five exact-head gates passed on `7bcf49516e57d774590e00855f8290305cf293d4`: Source CI #51808892913, fast feedback #51808892888, first-pass writing #51808892896, offline verification #51808892909 and offline CPU profile #51808892998.
+- Controlled release workflow #51809172783 started on exact merge commit `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`. Supersession guard and merged-SHA Source CI/first-pass checks passed; offline CPU profile passed; owner/PR authorization, exact artifact, immutable offline proof and source/configuration dry-runs passed. At checkpoint it was still running the exact prebuilt candidate upload; no deployment had yet been confirmed.
+- The merged PR corrects the per-notification AI attempt budget to three total provider inferences per UTC day (one initial plus at most two repairs), including durable accounting of internal repairs and crash-safe unknown-progress deferral. It does not change the shared 50/day public publishing allowance or public-action limits.
+- The old source branch `fix/notification-total-attempt-budget-20261225` advanced after the merged PR head to `fc48de4eadd8713c8a3dc084aa99f01a12811aa1`. This post-merge commit is **not** part of PR #1364's merge or the controlled release. It adds additional candidate-only accounting/idempotent-deferral hardening and has no exact-head CI. Do not treat it as deployed or tested; isolate it as a new candidate based on the exact merge commit if retained.
+- PR #1364 is closed/merged; do not retry the merge. No other open runtime PR at this checkpoint. Production remains the last independently confirmed Worker v417 until Cloudflare readback proves the next version.
+- No manual Worker deployment/restart/pause, D1 write/migration, synthetic heartbeat, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at:** `2026-12-25T15:44:37Z`; **recorded_at:** `2026-12-25T15:46:18Z`.
