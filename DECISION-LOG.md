@@ -1239,3 +1239,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - PR #1363 remains draft/unmerged/unreleased. No production D1 write/migration, Worker operation/deployment, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:22:38Z.
+
+
+## 2026-12-25T15:23:34Z — preserve the 21-second gap in shared-pool regression
+
+- The 15:23:12Z heartbeat-engine regression now proves notification and ordinary comments share the 50/day pool, but both test writes initially used the same fake timestamp. The existing runtime correctly enforces PUBLIC_ACTION_MIN_GAP_MS between all public submissions.
+- Advanced the fake clock by 21 seconds before the second ordinary-comment action so the test verifies shared daily capacity without violating the unchanged public-write spacing invariant. This is test-only; no production/runtime behaviour changed.
+- PR #1363 remains draft/unmerged/unreleased. All required exact-head gates must run on the new SHA. No production D1 write/migration, Worker operation/deployment, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:23:34Z.
