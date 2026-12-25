@@ -236,12 +236,13 @@ test('stale public-action outcome holds are reselected for readback after a sett
   assert.equal(await repository.updateJob(held), true);
 
   assert.ok(RECOVERABLE_HELD_JOB_REASONS.includes(held.reason));
-  assert.ok(READBACK_RECOVERY_HELD_JOB_REASONS.includes(held.reason));
-  assert.deepEqual(
-    await repository.listPendingPublicActionSubmissions(10, at),
-    [],
-    'an uncertain held outcome is not a pending submission marker for Profile B'
-  );
+  assert.equal(READBACK_RECOVERY_HELD_JOB_REASONS.includes(held.reason), false,
+    'this reason is admitted only through the stricter saved-intent/outcome predicate');
+  const pending = await repository.listPendingPublicActionSubmissions(10, at);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].job.id, held.id);
+  assert.equal(pending[0].submission.state, 'receipt-saved');
+  assert.equal(pending[0].outcome.resolution.state, 'uncertain');
   assert.deepEqual(
     (await repository.listDueJobs(at, 10)).map(item => item.id),
     [held.id],
