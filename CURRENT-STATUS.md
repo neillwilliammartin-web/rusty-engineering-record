@@ -1,3 +1,15 @@
+## 2026-12-25T01:00:40Z — v397 live; post-release acceptance pending
+
+- PR #1343 merged; exact release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; Worker v397/version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`, deployment `d3f4302b-e445-47e3-903a-eb5655c76326`, 100% traffic. Release #51696312009 SUCCESS, 36/36 steps.
+- 00:15 and 00:45 heartbeats are pre-v397. The 00:15 per-wake report omitted a nested readback-only event (0 attempts/0 visible); PR #1343 now surfaces visible-unverified/readback-only evidence without counting a new attempt.
+- 00:45 Profile B: Workflow success/no runtime error; 7/7 discovery sources and 3/3 protected reads; RSS cursor durably retained with next feed `federal-reserve-press`; one reply draft held after its second/final quality rejection; 0 public writes. Resume RSS only on natural 01:45 Profile B.
+- RST-HB-20261225-005 closed: legacy `heartbeat_state.lastRun` is a lease-managed public-action projection, not the global Workflow ledger. No active lease/alarm or running Workflow.
+- RST-CPU-20261225-001 remains open. Exact first Workflow-enabled 100% deployment is v360 at `2026-12-23T22:25:17.944206Z`. Prior 49-sample Workflow-era Cron baseline p95 10.622 ms / max 10.939 ms; targets remain p95 <5 ms / max <10 ms. Do not enable strict CPU gate until outliers are investigated and performance is improved. 00:45 pre-v397 Cron CPU was 4 ms / 751 ms wall / outcome ok.
+- Offline CPU profile (33 tests) is diagnostic only, not production CPU evidence. Avoid repeating broad Observability queries due high scanned-row/byte counts.
+- Next natural acceptance: 01:15 Profile A / 01:30 review; 01:45 Profile B / 02:00 review. Full handover: [CURRENT-HANDOVER-2026-12-25-0100.md](CURRENT-HANDOVER-2026-12-25-0100.md).
+
+---
+
 ## 2026-12-25T00:57:13Z — v397 released; natural operational acceptance pending
 
 - PR #1343 merged at 00:45:21Z; exact tested head `9b84c5b76978ff7de873b0e8024c30be13fcaf07`; exact release commit `38fa5d29a3351f3fb440b135c866fff47996a054`.
