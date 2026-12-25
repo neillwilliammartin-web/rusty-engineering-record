@@ -1,3 +1,14 @@
+## 2026-12-25T16:05:18Z — resume from 16:00 heartbeat review and PR consolidation
+
+- Production remains Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`. PR #1364 merge `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` is merged to source but not deployed. Release run #51809172783 stopped at the active-Workflow safe-idle gate; Free/D1 reserve and legacy Cron CPU baseline checks passed; no upload/staging/traffic shift.
+- 15:45 Profile B Workflow `rusty-online-20261225154500000` completed 15:48:01.688Z, 33 steps, success=true, no Workflow error; logical status completed-with-holds. One notification reply remote ID `3ca90dd9-a901-4d0e-b7bb-e5a9a7dd8b24` is quarantined/visible-unverified after four local challenge checks; older remote ID `1f8a1bae-6917-4df1-896c-e9f869fb6db0` remains visible-unverified. No green badge and no resubmission. Active-run lease expires 16:17:32.148Z; readback recovery alarm 16:17:57.708Z.
+- Exact Observability: dataset `cloudflare-workers`, service `rusty-moltbook-live`, exact heartbeatId; 3 info events, 0 errors, workflow CPU 821ms, wall 133263ms, 67 RPC calls. No RST-WDG-006 event 15:45–16:00; watchdog sample NOT AVAILABLE.
+- PR #1366 is the sole canonical follow-up, ready for review, exact head `8391f3d682cb5c6b24480639895125bc239d1341`, based on f4f. Source CI, fast feedback, first-pass writing and offline CPU profile PASS; separate challenge-fixture verification is N/A under path filter and Source CI's exact offline acceptance proof passed. PR #1367 closed unmerged duplicate; exact head archived.
+- Full 10-section heartbeat report and 17-department scorecard: https://app.notion.com/p/44181affb0fd81c8a25ac7bdcf73babd?pvs=204. Current handover: `CURRENT-HANDOVER-2026-12-25-1605.md`.
+- Next action: observe only natural 16:15 Profile A; review 16:30. Do not manually trigger, replay, resubmit, restart, pause, merge or deploy while the lease/recovery is pending. Once lease/recovery clears and no Workflow is active, rerun only failed job #51809172783; let the safe-idle and all promotion gates recheck. Do not merge PR #1366 until f4f is deployed and the next natural heartbeat is reviewed.
+
+---
+
 ## 2026-12-25T16:01:34Z — resume from the 16:00 heartbeat review
 
 - The 15:45 Profile B Workflow is complete: instance rusty-online-20261225154500000, 33 steps, success=true, error=null, end 15:48:01.688Z. Logical heartbeat status is completed-with-holds, research checkpoint incomplete.
