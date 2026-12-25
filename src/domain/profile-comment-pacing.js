@@ -8,19 +8,24 @@ export function nextProfileCommentWake(now, profile) { const d = parseNow(now), 
 function midnight(now) { const d = parseNow(now); d.setUTCHours(24, 0, 0, 0); return d.toISOString(); }
 function earliestWake(now, ps) { return ps.map(p => nextProfileCommentWake(now, p)).sort((a,b)=>Date.parse(a)-Date.parse(b))[0]; }
 export function getProfileCommentPacingHold({ now, actionProfile = null, currentWorkProfile = null, profileACommitted, profileBCommitted } = {}) {
-  if (!Number.isSafeInteger(profileACommitted) || profileACommitted < 0 || !Number.isSafeInteger(profileBCommitted) || profileBCommitted < 0)
+  const validCommitted = value => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
+  if (!validCommitted(profileACommitted) || !validCommitted(profileBCommitted))
     return { reason: 'profile-comment-budget-unavailable', nextAttemptAt: earliestWake(now, ['a','b']) };
+  // A fractional reservation must consume the next whole action slot. Rounding
+  // up prevents a partial legacy reservation from creating an extra comment.
+  const profileA = Math.ceil(profileACommitted);
+  const profileB = Math.ceil(profileBCommitted);
   if (actionProfile === 'a' || actionProfile === 'b') {
-    const n = actionProfile === 'a' ? profileACommitted : profileBCommitted;
+    const n = actionProfile === 'a' ? profileA : profileB;
     if (n >= COMMENT_POLICY.PER_PROFILE_PER_DAY) return { reason: 'profile-comment-daily-limit', nextAttemptAt: midnight(now) };
     if (currentWorkProfile !== actionProfile) return { reason: 'comment-profile-mismatch', nextAttemptAt: nextProfileCommentWake(now, actionProfile) };
     if (n >= profileCommentAllowance(now, actionProfile)) return { reason: 'profile-comment-pacing', nextAttemptAt: nextProfileCommentWake(now, actionProfile) };
     return null;
   }
-  if (profileACommitted >= COMMENT_POLICY.PER_PROFILE_PER_DAY || profileBCommitted >= COMMENT_POLICY.PER_PROFILE_PER_DAY)
+  if (profileA >= COMMENT_POLICY.PER_PROFILE_PER_DAY || profileB >= COMMENT_POLICY.PER_PROFILE_PER_DAY)
     return { reason: 'profile-comment-daily-limit', nextAttemptAt: midnight(now) };
   const blocked = [];
-  if (profileACommitted >= profileCommentAllowance(now,'a')) blocked.push('a');
-  if (profileBCommitted >= profileCommentAllowance(now,'b')) blocked.push('b');
+  if (profileA >= profileCommentAllowance(now,'a')) blocked.push('a');
+  if (profileB >= profileCommentAllowance(now,'b')) blocked.push('b');
   return blocked.length ? { reason: 'profile-comment-pacing', nextAttemptAt: earliestWake(now, blocked) } : null;
 }

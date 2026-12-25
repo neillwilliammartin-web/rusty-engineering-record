@@ -414,3 +414,50 @@ test('notification draft counters aggregate across steps while pending work uses
   assert.doesNotMatch(serialized, /PRIVATE|prompt|commentText|notificationSync/u);
   assert.ok(serialized.length < 16_384);
 });
+
+
+test('PostHog summary maps the authentic Workflow envelope and top-level counters', () => {
+  const event = buildPostHogHeartbeatEvent({
+    scheduledTime: Date.parse('2026-12-25T10:15:00.000Z'),
+    result: {
+      workflowResult: true, heartbeatStatus: 'completed-with-holds', operationMode: 'online',
+      heartbeatId: 'rusty-online-20261225101500000', workProfile: 'a', executedSteps: 31,
+      publicActionWrites: 1,
+      publicActionEvidence: { attempted: true, publicReadbackVisible: true, publicVerificationStatus: 'unverified' },
+      notificationReplyJobId: 'notification-reply:test', notificationReplyJobsPersisted: 1,
+      notificationReplyDraftAttempts: 1, notificationReplyDraftAccepted: 1,
+      replyWorkPendingCount: 4, notificationPageHasMore: true,
+      notificationPageFullyProcessed: true, notificationInboxReadStatus: 'available',
+      envelope: {
+        stepCount: 32,
+        subrequestBudgetSnapshot: {
+          version: 1, workProfile: 'a',
+          lanes: {
+            'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
+            'research-optional': { name: 'research-optional', limit: 4, used: 1, remaining: 3 },
+            'research-thread-reads': { name: 'research-thread-reads', limit: 3, used: 3, remaining: 0 }
+          }
+        }
+      }
+    }
+  });
+  assert.equal(event.properties.public_writes, 1);
+  assert.equal(event.properties.public_writes_attempted, 1);
+  assert.equal(event.properties.public_submission_attempts, 1);
+  assert.equal(event.properties.public_submissions_accepted, 1);
+  assert.equal(event.properties.public_actions_attempted, 1);
+  assert.equal(event.properties.public_actions_visible, 1);
+  assert.equal(event.properties.public_actions_unverified, 1);
+  assert.equal(event.properties.notification_reply_jobs_created, 1);
+  assert.equal(event.properties.notification_draft_attempts, 1);
+  assert.equal(event.properties.notification_draft_accepted, 1);
+  assert.equal(event.properties.notification_pending_work, 4);
+  assert.equal(event.properties.notification_cursor_has_more, true);
+  assert.equal(event.properties.research_discovery_requests_used, 0);
+  assert.equal(event.properties.research_discovery_requests_limit, 4);
+  assert.equal(event.properties.research_optional_requests_used, 1);
+  assert.equal(event.properties.research_fresh_thread_reads_used, 3);
+  assert.equal(event.properties.research_fresh_thread_reads_remaining, 0);
+  assert.equal(event.properties.profile_a_attempted, true);
+  assert.equal(event.properties.profile_b_attempted, false);
+});

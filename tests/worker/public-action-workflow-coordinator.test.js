@@ -1377,7 +1377,7 @@ test('public-submit step reloads the exact prepared intent and reservation, then
       }
     },
     ports: {
-      clock: { now: () => now },
+      clock: { now: (() => { let reads = 0; return () => new Date(Date.parse(now) + reads++ * 1000).toISOString(); })() },
       storage: {
         async savePublicActionPreparation(id, preparedAt, reservationId) {
           calls.push(['prepare-marker', id, reservationId]);
@@ -1428,8 +1428,8 @@ test('public-submit step reloads the exact prepared intent and reservation, then
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(result.envelope.workUnit.recordId, actionId);
   assert.equal(result.envelope.publicWrites, 1);
-  assert.equal(result.envelope.lastPublicWriteAt, now);
-  assert.equal(result.heartbeatState.lastPublicWriteAt, now);
+  assert.equal(result.envelope.lastPublicWriteAt, markerAfter.startedAt);
+  assert.equal(result.heartbeatState.lastPublicWriteAt, markerAfter.startedAt);
   assert.equal(result.heartbeatState.notificationReplyActionsByHeartbeat.count, 1);
   assert.equal(JSON.stringify(result.envelope).includes('A public reply.'), false);
   assert.ok(calls.some(call => call[0] === 'begin-marker' &&

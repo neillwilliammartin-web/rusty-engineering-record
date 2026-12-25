@@ -702,7 +702,8 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if(existing) {
         const saved=existing.intent;
         if(saved.idempotencyKey!==intent.idempotencyKey || saved.kind!==intent.kind ||
-           saved.sourceId!==intent.sourceId || !same(saved.payload,intent.payload)) {
+           saved.sourceId!==intent.sourceId || (saved.workProfile ?? null)!==(intent.workProfile ?? null) ||
+           !same(saved.payload,intent.payload)) {
           throw new Error('public action intent ID conflict');
         }
         const previousOutcome=await get('action_outcome',id);

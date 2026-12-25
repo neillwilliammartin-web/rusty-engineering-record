@@ -1078,6 +1078,9 @@ export async function runPublicActionSubmissionStep({
     }
     const transportOutcome = submission.transportOutcome;
     const submittedAt = validNow(submission.submissionStartedAt ?? marker.startedAt ?? now);
+    // The submission marker is created after the callback's initial clock
+    // read. Compare it with a fresh post-submit clock, not that stale value.
+    const submissionObservedAt = validNow(runtime.ports.clock.now());
     const wakeStartedAtMs = Date.parse(current.scheduledAt);
     const submittedAtMs = Date.parse(submittedAt);
     const wakeEndsAtMs = wakeStartedAtMs + 30 * 60_000;
@@ -1087,7 +1090,7 @@ export async function runPublicActionSubmissionStep({
     const attempted = !['not-sent', 'disabled'].includes(transportOutcome) &&
       Number.isFinite(wakeStartedAtMs) &&
       submittedAtMs >= wakeStartedAtMs && submittedAtMs < wakeEndsAtMs &&
-      submittedAtMs <= Date.parse(now);
+      submittedAtMs <= Date.parse(submissionObservedAt);
     if (attempted) {
       recordCommentActionAttempt(heartbeatState, current.heartbeatId, job.kind, submittedAt);
       const previousWriteAt = Date.parse(heartbeatState.lastPublicWriteAt ?? '');
