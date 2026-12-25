@@ -1642,3 +1642,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No merge/deploy, production D1 write/migration, Worker/Cron/Workflow change, model/secret/quota/plan change, synthetic heartbeat, challenge replay, public Moltbook action, paid service or new service occurred.
 
 **event_at:** `2026-12-25T16:02:35Z–16:05:51Z`; **recorded_at:** `2026-12-25T16:05:51Z`.
+
+
+## 2026-12-25T16:06:56Z — retry only the failed controlled-release job after Workflow became idle
+
+- Cloudflare read-only inventory showed `rusty-research-workflow` had zero running instances; the 15:45 instance was complete at `15:48:01.688Z`. The 16:00 review is complete.
+- Re-ran only failed job `validate-and-deploy` in existing controlled release workflow #51809172783 for exact merge SHA `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`. Successful `supersede-stale-promotion` job was not rerun. New job ID `160178613279` is queued; no deployment result yet.
+- This is a controlled workflow retry, not a manual Worker deployment. The job must independently re-check Free/D1 reserves, Cron gap, heartbeat-idle, exact artifact, source/CPU proof, no D1 migration/write, existing Workflow reuse and 100% version readback. If any gate fails, no promotion.
+- Production remains v417 at 100% until Cloudflare deployment readback confirms otherwise. Do not merge PR #1366 while this promotion is pending. No D1 write/migration, manual Worker operation, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at / recorded_at:** `2026-12-25T16:06:56Z`.
