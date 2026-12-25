@@ -1304,23 +1304,41 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
     'Profile B leaves the prepared marker untouched for the next Profile A heartbeat');
 });
 
-test('Profile B cannot execute a prepared public-submit envelope', async () => {
+test('Profile B cannot submit a prepared post even though comment submissions are permitted', async () => {
   const step = durableStep();
+  const postId = 'post:profile-b-forbidden';
+  const post = {
+    ...job,
+    id: postId,
+    kind: 'post',
+    idempotencyKey: 'moltbook:post:profile-b-forbidden'
+  };
+  const postIntent = {
+    ...intent,
+    id: postId,
+    kind: 'post',
+    idempotencyKey: post.idempotencyKey
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob(id) { assert.equal(id, postId); return post; },
+      async getPublicActionIntent(id) { assert.equal(id, postId); return postIntent; }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
   await assert.rejects(() => runPublicActionSubmissionStep({
     step,
     envelope: envelope({
       phase: 'public-submit',
       workProfile: 'b',
-      workUnit: {
-        kind: 'public-submit',
-        recordId: actionId,
-        reservationId: 'usage-reservation:one'
-      }
+      workUnit: { kind: 'public-submit', recordId: postId, reservationId: null }
     }),
     env: {},
-    runtimeFactory: () => { throw new Error('Profile B must be rejected before runtime creation'); }
-  }), /Profile B cannot execute public-action submission/u);
-  assert.equal(step.calls.length, 0);
+    runtimeFactory: () => runtime
+  }), /Profile B may submit comments and replies only/u);
+  assert.equal(step.calls.length, 1);
 });
 
 test('public-submit step reloads the exact prepared intent and reservation, then submits once', async () => {
