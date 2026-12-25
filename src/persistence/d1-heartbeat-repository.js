@@ -2427,7 +2427,7 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const timestamp = iso(at ?? now(), 'now');
       const day = timestamp.slice(0, 10);
       // Read both durable ledgers in one D1 statement. Separate snapshots can
-      // straddle a reservation settlement and produce contradictory 35/55
+      // straddle a reservation settlement and produce contradictory 35/50
       // versus 50/50 reports for the same heartbeat.
       const row = await first(`SELECT
         COALESCE((
