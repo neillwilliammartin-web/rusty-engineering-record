@@ -2903,3 +2903,15 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - No production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid-service or public Moltbook action changed by these archive operations.
 
 **verified_at:** `2026-12-25T15:51:22Z`.
+
+
+## 2026-12-25T15:54:41Z — preserve the post-merge notification attempt candidate source
+
+| Original source branch | Exact source SHA | Archive ref | Reason | Verification |
+|---|---|---|---|---|
+| `fix/notification-total-attempt-budget-20261225` | `fc48de4eadd8713c8a3dc084aa99f01a12811aa1` | `archive/recycle-bin/2026-12/branch-fix/20261225-notification-total-attempt-budget-postmerge-fc48de4eadd8` | Preserve the unmerged post-PR #1364 follow-up source snapshot; canonical hardened candidate is draft PR #1367 | Original source and archive refs independently read back at exact SHA. |
+
+- This source snapshot is not part of PR #1364's merge or any deployed Worker version. The original source ref remains unchanged. The new PR #1367 is based on merged release commit `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`.
+- No branch deletion, movement, rewrite or force-update; no production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed.
+
+**verified_at:** `2026-12-25T15:54:41Z`.
