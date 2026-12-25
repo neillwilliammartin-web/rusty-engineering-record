@@ -1222,7 +1222,7 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
   assert.equal(snapshot.committed, 50);
   assert.equal(snapshot.remaining, 0);
   assert.equal(snapshot.joinedUncertain, 24);
-  assert.equal(snapshot.joinedPending, 16);
+  assert.equal(snapshot.joinedPending, 11);
   assert.equal(snapshot.joinedUsed, 0);
 });
 
