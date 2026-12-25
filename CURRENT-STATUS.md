@@ -1,3 +1,17 @@
+## 2026-12-25T07:56:00Z — current verified position
+
+- Five natural heartbeat slots from 05:45 through 07:45 UTC have been audited: three Profile B completed-with-holds, two Profile A failed with the same completed-work-unit TypeError. All five report publicWrites=0; no new public post/comment/reply was submitted.
+- Each Profile B run processed five notification items, queued one first-pass accepted reply draft, used 7/7 discovery, 3/3 protected reads and 1/1 optional RSS; RSS remained incomplete and inbox cursor was held while more pages remained.
+- Six exact current-day Profile A errors (02:15–07:15 UTC) now explain the Cloudflare Workflow inventory count. All are v399 Profile A binding instances with the same active Workflow work unit is already marked complete TypeError; the exact IDs, timestamps and step counts are in PR #1348.
+- PR #1346 merged as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1, but is not deployed. Controlled release #51750442778 stopped safely at the exact historical Workflow-error count check (13 vs 7), before Worker upload/staging/promotion. D1 reserve sub-check passed; this was not a reported quota breach.
+- Production remains Worker v399 at 100%: version 59c25ee6-370c-4c29-8c97-2ff80b6a6e01, deployment 06ffcb8a-082d-4283-ada5-c977c2ff4a5e. No production D1 write/migration, Worker upload, traffic change, public action or manual heartbeat.
+- Single follow-up candidate PR #1348, exact head ab3f17e02bb1c1dbfc12554d5b7aebcda5a404ff; release verifier + regression tests + marker only. Corrected exact-head CI is running. PR #1347 is closed as an incomplete duplicate.
+- Full report and 17-department scorecard: https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b
+
+**recorded_at:** 2026-12-25T07:56:00Z.
+
+---
+
 ## 2026-12-25T06:18:42.346Z — current verified position
 
 - Six natural heartbeat slots from 02:45 through 05:15 UTC have been audited. Three Profile A Workflows (03:15, 04:15, 05:15) failed with the same completed-work-unit TypeError; three Profile B Workflows completed (02:45, 03:45, 04:45).
