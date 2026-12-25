@@ -32,6 +32,10 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 
 ## Verified archive entries
 
+
+| 2026-12-25 | `fix/wake-readback-not-attempt-20261225` | `9b84c5b76978ff7de873b0e8024c30be13fcaf07` | `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225` | PR #1343 merged | Readback-only recovery is no longer counted as a new public attempt in the same wake; explicit readback-only count and regression coverage. Exact SHA verified after archive creation. | Original ref retained |
+
+
 | Archived UTC date | Original branch ref(s) | Original commit SHA | Archive ref | Related PR(s) | Evidence / reason | Original ref status |
 |---|---|---|---|---|---|---|
 | 2026-12-24 | `fix-rusty-historical-workflow-errors-20261223` (source name encoded in archive ref) | `40979f993e18402449106cbfa909086f5d964331` | `archive/recycle-bin/2026-12/branch-fix-rusty-historical-workflow-errors-20261223` | Not independently associated | Exact archive ref and target SHA read directly from GitHub; source mapping provisional where slash characters were normalised. | Original ref not altered; archive retained |
