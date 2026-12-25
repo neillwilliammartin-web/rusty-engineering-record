@@ -2425,15 +2425,15 @@ test('notification daily action exhaustion is identified as Rusty internal budge
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 15);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 15);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 40);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 35);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
 
-test('shared 55-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
+test('shared 50-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now });
-  for (let index = 0; index < 55; index += 1) {
+  for (let index = 0; index < 50; index += 1) {
     const reservation = reserveUsage(h.ledger, 'ordinaryComments', 1, 'prior-ordinary-' + index, now);
     assert.equal(reservation.ok, true);
     settleUsage(h.ledger, reservation.reservation.id, 1);
@@ -2457,8 +2457,8 @@ test('shared 55-per-day exhaustion is identified as Rusty internal policy with i
   assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
   assert.equal(result.resourceBudgetDiagnostics.attributionStatus, 'identified');
   assert.equal(result.resourceBudgetDiagnostics.actionBudget, null);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 55);
-  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 55);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
+  assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 50);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.remaining, 0);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, '2026-12-20T00:00:00.000Z');
@@ -2483,7 +2483,7 @@ test('combined comment pacing defers early excess and releases it as the UTC-day
   }, h.ports);
   assert.equal(first.status, 'idle');
   assert.equal((await h.storage.getJob(waiting.id)).reason, 'comment-daily-pacing');
-  assert.equal((await h.storage.getJob(waiting.id)).nextAttemptAt, '2026-12-19T13:15:00.000Z');
+  assert.equal((await h.storage.getJob(waiting.id)).nextAttemptAt, '2026-12-19T14:45:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 
   h.clock.set('2026-12-19T18:00:00.000Z');
