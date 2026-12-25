@@ -393,20 +393,24 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                 ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
               WHERE intent.record_type='action_intent'
                 AND intent.parent_id=job.record_id
+                AND intent.record_id=job.record_id
+                AND json_extract(intent.payload_json,'$.intent.id')=intent.record_id
+                AND json_extract(intent.payload_json,'$.intent.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
                 AND json_extract(intent.payload_json,'$.intent.kind')=json_extract(job.payload_json,'$.kind')
+                AND json_extract(submission.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
+                AND json_extract(outcome.payload_json,'$.actionId')=intent.record_id
+                AND json_extract(outcome.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
                 AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
                 AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
             )
-            AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'notification-reply' OR
-              datetime(COALESCE(json_extract(job.payload_json,'$.payload.notificationReceivedAt'),job.scheduled_at,job.created_at),'+72 hours')>=datetime(?))
-            AND (COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
-              datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?))
+            -- Exact saved accepted/uncertain actions are verification-only here.
+            -- Their original reply/discussion freshness windows do not block GET readback.
           )
         )
         -- This is a listing for recovery diagnostics. Actual execution is
         -- gated by listOpenJobs and the heartbeat's saved-intent/outcome check.
         ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
-      ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, timestamp, timestamp, timestamp, timestamp, bounded);
+      ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, timestamp, timestamp, bounded);
       return result.map(parse);
     },
     async getHeartbeatState() {
@@ -791,8 +795,14 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
                   ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
                 WHERE intent.record_type='action_intent'
                   AND intent.parent_id=job.record_id
+                  AND intent.record_id=job.record_id
+                  AND json_extract(intent.payload_json,'$.intent.id')=intent.record_id
+                  AND json_extract(intent.payload_json,'$.intent.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
                   AND submission.parent_id=job.record_id
                   AND json_extract(intent.payload_json,'$.intent.kind')=json_extract(job.payload_json,'$.kind')
+                  AND json_extract(submission.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
+                  AND json_extract(outcome.payload_json,'$.actionId')=intent.record_id
+                  AND json_extract(outcome.payload_json,'$.idempotencyKey')=json_extract(job.payload_json,'$.idempotencyKey')
                   AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
                   AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
               )
@@ -836,15 +846,21 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         AND (job.scheduled_at IS NULL OR job.scheduled_at<=?) AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
         -- Scheduled-post expiry and one-day carry-over use Europe/London dates in
         -- the heartbeat engine; a UTC date filter here would hide valid carry-over.
-        -- Notification replies expire 72 hours after the original notification;
-        -- a held readback-recovery job must not bypass that expiry.
-        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'notification-reply' OR
-          datetime(COALESCE(json_extract(job.payload_json,'$.payload.notificationReceivedAt'),job.scheduled_at,job.created_at),'+72 hours')>=datetime(?))
+        -- Fresh notification replies still expire after 72 hours. The exact stale-action
+        -- predicate above admits only a saved accepted/uncertain submission for GET readback.
+        AND (
+          COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'notification-reply'
+          OR datetime(COALESCE(json_extract(job.payload_json,'$.payload.notificationReceivedAt'),job.scheduled_at,job.created_at),'+72 hours')>=datetime(?)
+          OR (job.state='held' AND json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed')
+        )
         -- Initial discussion comments have a 24-hour freshness window; following
         -- actions use the same six-hour evidence freshness enforced by the executor.
-        AND (COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
-          (job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation') OR
-          datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?))
+        AND (
+          COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment')
+          OR (job.state='completed' AND json_extract(job.payload_json,'$.kind')='thread-participation')
+          OR datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?)
+          OR (job.state='held' AND json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed')
+        )
         AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'follow-agent' OR
           datetime(COALESCE(json_extract(job.payload_json,'$.payload.followingStateObservedAt'),job.scheduled_at,job.created_at),'+6 hours')>=datetime(?))
         -- Keep SQL ordering aligned with the composite due index. The bounded result

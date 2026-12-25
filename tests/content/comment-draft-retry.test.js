@@ -11,11 +11,14 @@ test('comment drafting gets exactly one accounted repair after empty or rejected
       : { accepted: true, text: 'That is a tidy theory, mate.', aiWriting: { usageVerified: true } };
   }, {
     kind: 'comment', purpose: 'community-comment', maxOutputTokens: 120,
-    writingBrief: { instruction: 'Write one concise sentence.', rules: ['Keep it relevant.'] }
+    writingBrief: { instruction: 'Answer the actual question with the length it deserves.', rules: ['Keep it relevant.'] }
   });
   assert.equal(calls.length, 2);
   assert.equal(calls[1].maxOutputTokens, 144);
-  assert.match(calls[1].writingBrief.instruction, /previous generation returned no usable text/u);
+  assert.match(calls[1].writingBrief.instruction, /complete original response with all necessary sentences/u);
+  assert.match(calls[1].writingBrief.instruction, /Choose the length and structure from the actual subject and question/u);
+  assert.match(calls[1].writingBrief.instruction, /No fixed word count or one-sentence rule/u);
+  assert.doesNotMatch(calls[1].writingBrief.instruction, /4–25 words|exactly one complete sentence/u);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempted, true);
 });
@@ -65,4 +68,27 @@ test('skips, budget denials and uncertain provider failures are not retried', as
     assert.equal(calls, 1, reason);
     assert.equal(result.reason, reason);
   }
+});
+
+
+test('one controlled repair preserves subject-led multi-sentence replies without a fixed word ceiling', async () => {
+  const inputs = [];
+  const completeReply = 'The first point is that the local model keeps sensitive audio on the device. The trade-off is slower batch processing, so measure the full workload before choosing where the transcription runs.';
+  const result = await draftCommentWithOneRepair(async input => {
+    inputs.push(input);
+    return inputs.length === 1
+      ? { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-reader-value-needs-improvement'] } }
+      : { accepted: true, text: completeReply };
+  }, {
+    kind: 'comment', purpose: 'notification-reply', maxOutputTokens: 192,
+    writingBrief: { instruction: 'Answer the question with enough detail to be useful.' }
+  });
+  assert.equal(inputs.length, 2);
+  assert.equal(inputs[1].maxOutputTokens, 192);
+  assert.match(inputs[1].writingBrief.instruction, /multiple complete sentences or paragraphs when useful/u);
+  assert.match(inputs[1].writingBrief.instruction, /No fixed word count or one-sentence rule/u);
+  assert.doesNotMatch(inputs[1].writingBrief.instruction, /4–25 words|exactly one complete sentence/u);
+  assert.equal(result.accepted, true);
+  assert.equal(result.text, completeReply);
+  assert.equal(result.repairAttempted, true);
 });

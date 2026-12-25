@@ -193,17 +193,18 @@ test('due job listing includes held public-readback recovery jobs but not unrela
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [legacyVisibleUnverifiedHeld, dueHeld, visibleUnverifiedHeld]);
 });
 
-test('eligible stale public-action holds are reselected for readback but expired notification holds remain held', async () => {
+test('eligible stale public-action holds remain GET-only after notification expiry while expired new replies stay excluded', async () => {
   const { repository } = fixture();
   const at = '2026-12-24T22:45:00.000Z';
   const scheduledAt = '2026-12-24T20:15:00.000Z';
-  // Keep the notification inside its production 72-hour freshness window.
+  const notificationReceivedAt = '2026-12-21T22:24:44.227Z';
+  assert.ok(Date.parse(notificationReceivedAt) + 72 * 60 * 60 * 1000 < Date.parse(at));
   const running = {
     ...job('notification-reply:stale-action-recovery', 'notification-reply', 2),
     state: 'running',
     createdAt: scheduledAt,
     scheduledAt,
-    payload: { text: 'hello stale action', notificationReceivedAt: '2026-12-22T22:24:44.227Z' }
+    payload: { text: 'hello stale action', notificationReceivedAt }
   };
   await repository.saveJob(running);
   const reserved = await repository.reserveUsage('notificationReplies', 1, running.id, at);
@@ -262,15 +263,24 @@ test('eligible stale public-action holds are reselected for readback but expired
     'held-job diagnostics must classify the stale public-action outcome as recoverable'
   );
 
-  const expired = {
-    ...held,
-    payload: { ...held.payload, notificationReceivedAt: '2026-12-21T22:24:44.227Z' }
+  const expiredNewReply = {
+    ...job('notification-reply:expired-new-reply', 'notification-reply', 2),
+    state: 'queued',
+    createdAt: scheduledAt,
+    scheduledAt,
+    payload: { text: 'a new reply must not be sent after expiry', notificationReceivedAt }
   };
-  assert.equal(await repository.updateJob(expired), true);
-  assert.deepEqual(await repository.listDueJobs(at, 10), [],
-    'the original 72-hour notification expiry is never bypassed');
-  assert.deepEqual(await repository.listRecoverableHeldJobs(10, at), [],
-    'expired stale-action holds are not presented as recoverable');
+  await repository.saveJob(expiredNewReply);
+  assert.deepEqual(
+    (await repository.listDueJobs(at, 10)).map(item => item.id),
+    [held.id],
+    'the saved accepted action remains eligible only for GET readback; a fresh expired reply stays excluded'
+  );
+  assert.deepEqual(
+    (await repository.listRecoverableHeldJobs(10, at)).map(item => item.id),
+    [held.id],
+    'the exact uncertain saved action remains visible in recovery diagnostics after expiry'
+  );
 });
 
 test('completed uncertain joined-discussion jobs load for readback-only recovery after the thread freshness window', async () => {

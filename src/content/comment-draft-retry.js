@@ -25,10 +25,10 @@ export async function draftCommentWithOneRepair(draft, input, { feedbackRules = 
   if (reasons.includes('possible-secret-or-credential')) return first;
   const feedback = feedbackRules(reasons);
   const fallback = first.reason === 'ai-response-output-limited'
-    ? 'Make the reply shorter while preserving its useful point.'
+    ? 'Remove padding or unnecessary detail while preserving the complete useful response and the length the subject requires.'
     : first.reason === 'ai-response-empty'
-      ? 'The previous generation returned no usable text; return one complete original sentence.'
-      : 'Correct the identified format or quality issue without adding a preamble.';
+      ? 'The previous generation returned no usable text; return a complete original response with all necessary sentences and a clean ending.'
+      : 'Correct the identified format or quality issue without adding a preamble; preserve the response length and structure the subject requires.';
   const rejectedDraft = typeof first?.text === 'string' ? first.text.trim() : '';
   const retryBrief = {
     ...(input.writingBrief ?? {}),
@@ -39,7 +39,7 @@ export async function draftCommentWithOneRepair(draft, input, { feedbackRules = 
       'This is one controlled repair attempt. Return only the finished reply.'
     ],
     instruction: [input.writingBrief?.instruction, ...feedback, fallback,
-      'For a public comment, use exactly one complete sentence of 4–25 words with terminal punctuation.']
+      'Choose the length and structure from the actual subject and question; use multiple complete sentences or paragraphs when useful. No fixed word count or one-sentence rule. Finish every thought with a clean ending.']
       .filter(value => typeof value === 'string' && value.trim()).join(' ')
   };
   const retryLimit = input.purpose === 'notification-reply' ? 80 : 144;
