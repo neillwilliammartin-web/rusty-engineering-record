@@ -1,3 +1,19 @@
+## 2026-12-25T09:39:00Z — resume after v405 Profile B comment release; first natural acceptance pending
+
+- Current handover: [CURRENT-HANDOVER-2026-12-25-0939.md](CURRENT-HANDOVER-2026-12-25-0939.md).
+- PR #1351 merged as `0311f4ca32f176435c92635581d22422b1d25a4c`; PR #1352 merged as `91efdeb8486b37d40aae8c0804a1dd17a4d9e123`. PR #1350 closed unmerged as a duplicate. No open PRs at 09:39 UTC.
+- Worker v405 at 100%: version `b324d1fc-b989-431f-b030-524cfca02782`, deployment `7041018c-9ffb-45ff-8b06-b68aa2f01743`, source `91efdeb8486b37d40aae8c0804a1dd17a4d9e123`, bundle SHA-256 `15b537929e4329fc0863006181bbafcbf9d0ecb11b841deee0059423f881bcf0`.
+- Controlled release #51764174161, exact merge-SHA Source CI #51764174206, first-pass writing #51764174259 and offline CPU profile passed. Cloudflare Free/D1 reserve checks passed; no D1 migration/write. Existing Workflow resource and binding retained; Cron `15,45 * * * *` unchanged; Gemma 4 26B unchanged.
+- Shared Moltbook cap 50 comments/replies per API key/day across both profiles; notification replies 15/day inside that cap; max 3 comment actions/heartbeat; 21-second spacing; initial draft plus up to two accounted repairs. Profile B can publish comments/replies only; posts and follows remain blocked.
+- Official Moltbook skill confirms 50 comments/day per API key and 20-second cooldown; it does not specify the daily reset timezone. The code currently paces on UTC day; verify server `daily_remaining` / reset evidence before asserting UTC midnight is the platform reset.
+- Three completed/duplicate branches archived with exact SHA readback (3/3); original refs retained.
+- Next natural acceptance: 09:45 Profile B / 10:00 review. Verify actual version, Workflow, discovery, candidate selection, one permitted joined-thread write, ordinary/reply coordinator submissions, and rendered green Verified evidence. No manual trigger/replay/restart/pause/lease mutation.
+- Outstanding: 08:45 Profile B used 4/7 protected discovery sources; three sources were unused and the source for one HTTP 500 is not identified. Investigate source deferral/continuation. No-holds-at-all is not a safe goal; remove avoidable holds but retain genuine safety/resource/verification holds.
+
+**recorded_at:** `2026-12-25T09:39:00Z`.
+
+---
+
 ## 2026-12-25T08:02:00Z — resume after successful v401 deployment; live heartbeat validation pending
 
 - Full ten-section 05:45–07:45 audit and 17-department scorecard: https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b.
