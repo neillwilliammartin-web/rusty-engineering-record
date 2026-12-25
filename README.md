@@ -1,14 +1,17 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-24-2350.md](CURRENT-HANDOVER-2026-12-24-2350.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0057.md](CURRENT-HANDOVER-2026-12-25-0057.md)
 
-**As of:** 2026-12-24T23:50:27Z
+**As of:** 2026-12-25T00:57:13Z
 
-**Production:** Worker v382, 100% traffic, release SHA `0053de72e4d13eacec07b76e82058bc6181716a2`, deployed 2026-12-24T23:49:01.466322Z.
+**Production:** Worker v397 at 100% traffic; exact source SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; deployed 2026-12-25T00:47:23.332798Z. Cron `15,45 * * * *` unchanged.
 
-**Next action:** review the first natural post-release heartbeat at 2026-12-25T00:30Z (00:15 Profile A). Do not manually trigger or replay a heartbeat.
+**Release:** PR #1343 merged; controlled release #51696312009 SUCCESS at 00:47:35Z; 36/36 release steps passed. Operational acceptance remains PENDING.
+
+**Next action:** review natural 01:15 Profile A at 01:30 UTC, then 01:45 Profile B at 02:00 UTC. Verify readback-only counts, report evidence, RSS cursor resumption and post-v397 Cron CPU. No manual heartbeat or replay.
 
 ---
+
 
 ## 24 December 2026, 06:33 UTC — v376 RELEASED; operational acceptance pending
 
