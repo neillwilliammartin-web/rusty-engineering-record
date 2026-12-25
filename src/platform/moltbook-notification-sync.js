@@ -1625,11 +1625,14 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
         const nextAttemptAt = retry.reason === 'draft-attempt-in-progress' && Number.isFinite(startedAt)
           ? new Date(startedAt + 25 * 60 * 1000).toISOString()
           : new Date(Date.parse(checkedAt.slice(0, 10) + 'T00:00:00.000Z') + 24 * 60 * 60 * 1000).toISOString();
-        const deferred = linkedJob.state === 'held'
-          ? transitionJob(linkedJob, 'deferred', { nextAttemptAt })
-          : Object.freeze({ ...linkedJob, nextAttemptAt });
-        if (await repository.updateJob(deferred) !== true) {
-          throw new Error('notification-draft-retry-deferral-not-confirmed');
+        const needsDeferralUpdate = linkedJob.state === 'held' || linkedJob.nextAttemptAt !== nextAttemptAt;
+        if (needsDeferralUpdate) {
+          const deferred = linkedJob.state === 'held'
+            ? transitionJob(linkedJob, 'deferred', { nextAttemptAt })
+            : Object.freeze({ ...linkedJob, nextAttemptAt });
+          if (await repository.updateJob(deferred) !== true) {
+            throw new Error('notification-draft-retry-deferral-not-confirmed');
+          }
         }
       }
     }

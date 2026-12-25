@@ -1364,3 +1364,15 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - This change does not alter the three-total-attempt cap or AI reservation; it only prevents undercounting after ambiguous provider/settlement failures. Re-run all five exact-head gates on the resulting SHA.
 
 **event_at / recorded_at:** 2026-12-25T15:42:02Z.
+
+
+
+## 2026-12-25T15:52:08Z — isolate post-merge notification attempt-accounting hardening
+
+- This follow-up is based directly on merged PR #1364 commit `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`. It carries forward the post-merge source-branch improvements from `fc48de4eadd8713c8a3dc084aa99f01a12811aa1` (preserve earlier provider repair counts when a later reservation is denied; avoid repeat D1 writes for an already-scheduled deferred job).
+- Additional hardening makes all pre-inference failures explicit (`stage=pre-inference-reservation`, `providerInvoked=false`), removes the broad untagged D1-query heuristic, and tags daily quota-lock persistence failures after a provider call as provider-invoked. The AI usage reservation is settled before a tagged quota-lock persistence failure is propagated.
+- Regression coverage verifies quota-lock reads fail before inference without consuming a repair attempt, and a quota-lock persistence failure after a provider invocation still counts the inference and settles the reservation. Existing returned/thrown reservation-denial, provider-invoked D1 and usage-settlement regressions remain.
+- The post-merge source branch commit was not included in PR #1364's merge or release; it is retained as a source reference only. This branch is a new draft candidate and has no exact-head CI yet. No merge or deployment is authorized until all five gates pass on the exact final SHA.
+- No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:52:08Z`.
