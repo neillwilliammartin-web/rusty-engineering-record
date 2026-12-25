@@ -65,7 +65,6 @@ export function collectHeartbeatReportJobIds(result) {
   return safeWorkflowJobIds([
     ...(Array.isArray(result?.researchJobIds) ? result.researchJobIds : []),
     result?.notificationReplyJobId,
-    ...(Array.isArray(result?.notificationReplyJobIds) ? result.notificationReplyJobIds : []),
     result?.publicActionJobId,
     ...(Array.isArray(result?.publicActionRecoveryEvidence)
       ? result.publicActionRecoveryEvidence.map(item => item?.jobId ?? item?.actionId) : [])
@@ -525,83 +524,42 @@ async function runResearchWorkflowWork({
       runtimeFactory
     });
     workflowEnvelope = replyAcknowledgementOutcome.envelope;
-    if (workflowEnvelope.workUnit !== null ||
-        ['step-ceiling', 'held', 'deferred', 'failed'].includes(replyAcknowledgementOutcome.status)) {
+    if (workflowEnvelope.workUnit !== null || replyAcknowledgementOutcome.status === 'step-ceiling') {
       deferNotificationLane(workflowEnvelope, replyAcknowledgementOutcome.reason ?? `notification-ack-${replyAcknowledgementOutcome.status}`);
     }
   }
 
   if (!notificationLaneDeferredReason) {
-    const replyDraftJobIds = [];
-    let replyDraftAttempts = 0;
-    let replyDraftAccepted = 0;
-    let replyDraftOperations = 0;
-    // Match the three-public-action heartbeat ceiling. A failed, safely
-    // retryable draft can be selected again immediately; terminal held work
-    // is skipped by the selector and cannot block the next saved reply.
-    const replyDraftLimit = 3;
-    while (replyDraftOperations < replyDraftLimit) {
-      // Reserve one cursor-commit step and retain the existing public-action
-      // start ceiling so reply drafting cannot crowd out public comments.
-      if (workflowEnvelope.stepCount + 3 > 38) break;
-
-      replySelectionOutcome = await runNotificationReplySelectionStep({
+    replySelectionOutcome = await runNotificationReplySelectionStep({
+      step,
+      envelope: workflowEnvelope,
+      env,
+      now: payload.scheduledAt,
+      runtimeFactory
+    });
+    workflowEnvelope = replySelectionOutcome.envelope;
+    if (workflowEnvelope.workUnit !== null ||
+        ['step-ceiling', 'unavailable', 'failed'].includes(replySelectionOutcome.status)) {
+      deferNotificationLane(workflowEnvelope, replySelectionOutcome.reason ??
+        `notification-reply-selection-${replySelectionOutcome.status}`);
+    } else if (replySelectionOutcome.status === 'available') {
+      replyOutcome = await runNotificationReplyDraftStep({
         step,
         envelope: workflowEnvelope,
         env,
         now: payload.scheduledAt,
         runtimeFactory
       });
-      workflowEnvelope = replySelectionOutcome.envelope;
-
-      if (replySelectionOutcome.status === 'empty') {
-        if (replyDraftOperations === 0) replyOutcome = replySelectionOutcome;
-        break;
+      workflowEnvelope = replyOutcome.envelope;
+      // Only an unfinished Workflow work unit blocks this lane. A held draft
+      // with no active work unit is a recorded terminal/retryable outcome;
+      // the durable notification selector can revisit it on a later wake.
+      if (workflowEnvelope.workUnit !== null || replyOutcome.status === 'step-ceiling') {
+        deferNotificationLane(workflowEnvelope, replyOutcome.reason ??
+          `notification-reply-draft-${replyOutcome.status}`);
       }
-
-      const selectedReplyWorkUnitActive = workflowEnvelope.workUnit?.kind === 'notification-reply';
-      if (!selectedReplyWorkUnitActive ||
-          ['step-ceiling', 'held', 'deferred', 'failed', 'unavailable'].includes(replySelectionOutcome.status)) {
-        deferNotificationLane(workflowEnvelope, replySelectionOutcome.reason ??
-          `notification-reply-selection-${replySelectionOutcome.status}`);
-        break;
-      }
-
-      const draftedReply = await runNotificationReplyDraftStep({
-        step,
-        envelope: workflowEnvelope,
-        env,
-        now: payload.scheduledAt,
-        runtimeFactory
-      });
-      workflowEnvelope = draftedReply.envelope;
-      replyOutcome = draftedReply;
-      replyDraftOperations += 1;
-      replyDraftAttempts += draftedReply.draftAttempts ?? 0;
-      replyDraftAccepted += draftedReply.draftAccepted ?? 0;
-      if (typeof draftedReply.jobId === 'string' && draftedReply.jobId.trim()) {
-        replyDraftJobIds.push(draftedReply.jobId);
-      }
-
-      // A held draft with no active Workflow work unit is a recorded content
-      // outcome, not a lane-wide veto. Select the next due item (including a
-      // permitted retry) instead of parking every later reply behind it.
-      if (workflowEnvelope.workUnit !== null ||
-          ['step-ceiling', 'unavailable', 'failed'].includes(draftedReply.status)) {
-        deferNotificationLane(workflowEnvelope, draftedReply.reason ??
-          `notification-reply-draft-${draftedReply.status}`);
-        break;
-      }
-    }
-
-    if (replyDraftOperations > 0) {
-      replyOutcome = Object.freeze({
-        ...replyOutcome,
-        jobId: replyDraftJobIds.at(-1) ?? replyOutcome.jobId ?? null,
-        jobIds: safeWorkflowJobIds(replyDraftJobIds),
-        draftAttempts: replyDraftAttempts,
-        draftAccepted: replyDraftAccepted
-      });
+    } else {
+      replyOutcome = replySelectionOutcome;
     }
   }
 
@@ -616,11 +574,12 @@ async function runResearchWorkflowWork({
     const postWorkRemains = postQueueOutcome.status === 'more-pending' ||
       postQueueOutcome.hasMore === true ||
       (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
-    const replyWorkRemains = replySelectionOutcome.status === 'available' &&
-      (!Number.isInteger(replySelectionOutcome.selectedCount) ||
-        replySelectionOutcome.selectedCount > 1);
+    // Every inbox item is durably persisted before this cursor commit. Saved
+    // reply work is independently selected from the notification repository on
+    // each natural heartbeat, so a backlog of replies must never pin the inbox
+    // cursor or block fresh notification pages.
     pageCursorOutcome = notificationOutcome.pageCommit &&
-        !postWorkRemains && !replyWorkRemains
+        !postWorkRemains
       ? await runNotificationInboxPageCursorCommitStep({
           step,
           envelope: workflowEnvelope,
@@ -630,9 +589,7 @@ async function runResearchWorkflowWork({
         })
       : Object.freeze({
           status: notificationOutcome.pageCommit ? 'held' : 'skipped',
-          reason: postWorkRemains
-            ? 'notification-post-work-remains'
-            : replyWorkRemains ? 'notification-reply-work-remains' : null,
+          reason: postWorkRemains ? 'notification-post-work-remains' : null,
           envelope: workflowEnvelope,
           persistedPageCursor: null
         });
@@ -957,7 +914,6 @@ async function runResearchWorkflowWork({
     notificationDeferredWorkUnits,
     notificationLaneDeferredReason,
     notificationReplyJobId: replyOutcome.jobId ?? null,
-    notificationReplyJobIds: replyOutcome.jobIds ?? (replyOutcome.jobId ? [replyOutcome.jobId] : []),
     notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
     notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
     notificationInboxReadStatus: notificationOutcome.pageReadStatus ?? notificationOutcome.status ?? 'not-recorded',
@@ -978,9 +934,7 @@ async function runResearchWorkflowWork({
     notificationPagePostCount: notificationOutcome.pagePostCount ?? 0,
     notificationPostsChecked: postQueueOutcome.postsProcessed ?? 0,
     notificationCommentWorkUnitsProcessed: postQueueOutcome.commentWorkUnitsProcessed ?? 0,
-    notificationReplyJobsPersisted: Array.isArray(replyOutcome.jobIds)
-      ? replyOutcome.jobIds.length
-      : typeof replyOutcome.jobId === 'string' && replyOutcome.jobId.trim() ? 1 : 0,
+    notificationReplyJobsPersisted: typeof replyOutcome.jobId === 'string' && replyOutcome.jobId.trim() ? 1 : 0,
     notificationPageCursorStatus: pageCursorOutcome.status,
     publicActionStatus: publicActionStatuses.publicActionStatus,
     publicActionJobId: publicActionOutcome?.job?.id ?? null,
