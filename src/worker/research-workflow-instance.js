@@ -606,6 +606,9 @@ async function runResearchWorkflowWork({
   let publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
   const initialPublicActionOutcome = publicActionOutcome;
   const initialPublicReadbackOutcome = publicReadbackOutcome;
+  const readbackRecoveryReceipt = initialPublicActionOutcome?.receipt?.submissionResult;
+  const readbackRecoveryEvidence = initialPublicActionOutcome?.publicReadbackEvidence;
+  const recoveredActionKind = initialPublicActionOutcome?.job?.kind;
   const safeNotificationReplyRecovery = recoveredActionKind === 'notification-reply' &&
     initialPublicActionOutcome?.job?.state === 'held' &&
     initialPublicActionOutcome.transportOutcome === 'accepted' &&
