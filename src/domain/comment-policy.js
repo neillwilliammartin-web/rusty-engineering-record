@@ -3,8 +3,8 @@ export const COMMENT_POLICY = Object.freeze({
   PER_DAY: 50,
   PER_PROFILE_PER_DAY: 25,
   ORDINARY_AND_JOINED_PER_DAY: 50,
-  // Notification replies use the same shared 50/day ceiling; no separate action sub-cap.
-  NOTIFICATION_PER_DAY: 50,
+  // Notification replies retain a 15/day lane cap inside the shared 50/day ceiling.
+  NOTIFICATION_PER_DAY: 15,
   MAX_CONVERSATION_FOLLOW_UPS: 3,
   MAX_FOLLOW_UPS_PER_THREAD: 2,
   MAX_FOLLOW_UPS_PER_AUTHOR_PER_THREAD: 1,
