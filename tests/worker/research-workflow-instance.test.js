@@ -581,6 +581,15 @@ test('public-action selection trusts a completed inbox page or an explicitly sav
     available: false,
     durableBacklogAvailable: false
   });
+
+  assert.deepEqual(createWorkflowNotificationSyncSummary({
+    notificationOutcome: { status: 'unavailable' },
+    postQueueOutcome: { replyWorkPendingCount: 0 },
+    replyOutcome: { jobId: null, jobIds: ['notification-reply:first', 'notification-reply:second'] }
+  }), {
+    available: false,
+    durableBacklogAvailable: true
+  });
 });
 
 test('initializes one heartbeat-scoped budget snapshot and completes through durable steps', async () => {
@@ -2616,11 +2625,12 @@ test('research job IDs flow into the heartbeat report as bounded safe opaque ide
   assert.deepEqual(collectHeartbeatReportJobIds({
     researchJobIds,
     notificationReplyJobId: 'notification-reply:one',
+    notificationReplyJobIds: ['notification-reply:two', 'notification-reply:three'],
     publicActionJobId: 'ordinary-comment:one',
     publicActionRecoveryEvidence: [{ jobId: 'thread:four' }, { actionId: 'Bearer private-token' }]
   }), [
-    'thread:one', 'thread:two', 'notification-reply:one', 'thread:three',
-    'ordinary-comment:one', 'thread:four'
+    'thread:one', 'thread:two', 'notification-reply:one', 'notification-reply:two',
+    'notification-reply:three', 'thread:three', 'ordinary-comment:one', 'thread:four'
   ]);
 });
 
