@@ -2479,7 +2479,7 @@ test('the shared 50-action pool is paced across both profiles without a hard 25-
   const scenarios=[
     {profile:'a',now:'2026-12-25T11:15:00.000Z',a:13,b:11,total:24,reason:'profile-comment-pacing',next:'2026-12-25T11:45:00.000Z'},
     {profile:'b',now:'2026-12-25T11:45:00.000Z',a:13,b:13,total:26,reason:'profile-comment-pacing',next:'2026-12-25T12:15:00.000Z'},
-    {profile:'a',now:'2026-12-25T23:15:00.000Z',a:35,b:15,total:50,reason:'profile-comment-daily-limit',next:'2026-12-26T00:00:00.000Z'},
+    {profile:'a',now:'2026-12-25T23:15:00.000Z',a:35,b:15,total:50,reason:'shared-comment-reply-daily-limit',next:'2026-12-26T00:00:00.000Z'},
     {profile:'b',now:'2026-12-25T23:45:00.000Z',a:30,b:19,total:49,reason:null}
   ];
   for(const s of scenarios){
