@@ -1,3 +1,9 @@
+## 2026-12-25T01:08:33Z — original four-part audit remediation confirmed deployed
+
+The four original defects are all fixed in current v397: reservation settlement idempotency (#1313), accepted remote-ID action isolation (#1324), Workflow/report aggregation and redacted failure reports (#1313/#1327), and strict unexpired-lease failure reporting (#1330). The subsequent safe continuation and report corrections are also in production: #1335/#1339/#1340/#1342/#1343. These were rolled out through guarded v382–v397 promotions, not one atomic deployment; no original four-fix item remains unshipped. See [RUSTY-COMPLETION-REGISTER.md](RUSTY-COMPLETION-REGISTER.md) and [CURRENT-HANDOVER-2026-12-25-0105.md](CURRENT-HANDOVER-2026-12-25-0105.md).
+
+---
+
 ## 2026-12-25T01:05:06Z — v397 live; corrected CPU activation baseline; acceptance pending
 
 - Worker v397 at 100% traffic; exact source `38fa5d29a3351f3fb440b135c866fff47996a054`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`; Cron unchanged.
