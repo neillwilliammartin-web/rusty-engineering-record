@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
+import { createD1HeartbeatRepository, assertD1HeartbeatRepository, RECOVERABLE_HELD_JOB_REASONS, READBACK_RECOVERY_HELD_JOB_REASONS } from '../../src/persistence/d1-heartbeat-repository.js';
 import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
@@ -191,6 +191,67 @@ test('due job listing includes held public-readback recovery jobs but not unrela
     await repository.saveJob(item);
   }
   assert.deepEqual(await repository.listDueJobs('2026-12-07T12:00:00.000Z', 10), [legacyVisibleUnverifiedHeld, dueHeld, visibleUnverifiedHeld]);
+});
+
+test('stale public-action outcome holds are reselected for readback after a settled reservation', async () => {
+  const { repository } = fixture();
+  const at = '2026-12-24T22:45:00.000Z';
+  const running = job('notification-reply:stale-action-recovery', 'notification-reply', 2);
+  await repository.saveJob(running);
+  const reserved = await repository.reserveUsage('notificationReplies', 1, running.id, at);
+  assert.equal(reserved.ok, true);
+
+  const intent = createPublicActionIntent({
+    id: running.id,
+    idempotencyKey: running.idempotencyKey,
+    kind: running.kind,
+    sourceId: running.sourceId,
+    payload: running.payload,
+    createdAt: running.createdAt
+  });
+  await repository.savePublicActionIntent(intent, running.id, 1);
+  const started = await repository.beginPublicActionSubmission(intent.id, at, reserved.reservation.id);
+  assert.equal(started.status, 'started');
+  await repository.savePublicActionSubmissionReceipt(intent.id, {
+    transportOutcome: 'accepted',
+    submissionResult: { accepted: true, status: 201, remoteId: 'remote-stale-action' }
+  }, at);
+  await repository.settleUsage(reserved.reservation.id, 1, { usageSource: 'measured' });
+  await repository.recordOutcome({
+    actionId: intent.id,
+    idempotencyKey: intent.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'unavailable',
+    submissionEvidence: {
+      remoteId: 'remote-stale-action',
+      usageReservationId: reserved.reservation.id
+    },
+    resolution: {
+      state: 'uncertain',
+      retryable: false,
+      reason: 'public-readback-unavailable'
+    }
+  });
+  const held = { ...running, state: 'held', reason: 'stale-action-public-outcome-could-not-be-confirmed' };
+  assert.equal(await repository.updateJob(held), true);
+
+  assert.ok(RECOVERABLE_HELD_JOB_REASONS.includes(held.reason));
+  assert.ok(READBACK_RECOVERY_HELD_JOB_REASONS.includes(held.reason));
+  assert.deepEqual(
+    await repository.listPendingPublicActionSubmissions(10, at),
+    [],
+    'an uncertain held outcome is not a pending submission marker for Profile B'
+  );
+  assert.deepEqual(
+    (await repository.listDueJobs(at, 10)).map(item => item.id),
+    [held.id],
+    'Profile A must reselect this exact held action for GET-only readback recovery'
+  );
+  assert.deepEqual(
+    (await repository.listRecoverableHeldJobs(10, at)).map(item => item.id),
+    [held.id],
+    'held-job diagnostics must classify the stale public-action outcome as recoverable'
+  );
 });
 
 test('completed uncertain joined-discussion jobs load for readback-only recovery after the thread freshness window', async () => {
