@@ -2910,7 +2910,9 @@ test('a repair usage-settlement failure still counts the provider inference agai
   let settleCalls = 0;
   repo.settleUsage = async (...args) => {
     settleCalls += 1;
-    if (settleCalls === 3) throw new TypeError('temporary settlement failure');
+    if (settleCalls === 3) {
+      throw Object.assign(new Error('temporary settlement failure'), { code: 'D1_QUERY_FAILED' });
+    }
     return originalSettle(...args);
   };
   const outputs = [

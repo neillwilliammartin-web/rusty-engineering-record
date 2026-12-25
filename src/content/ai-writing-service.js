@@ -1559,7 +1559,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         // of the notification's daily attempts even if the pipeline then threw.
         // Only a proven pre-inference failure may leave the attempt uncounted.
         const repairInferenceNotInvoked = error?.providerInvoked === false ||
-          error?.stage === 'pre-inference-reservation' || error?.code === 'D1_QUERY_FAILED';
+          error?.stage === 'pre-inference-reservation';
         return {
           accepted: false,
           reason: 'draft-repair-pipeline-failed',

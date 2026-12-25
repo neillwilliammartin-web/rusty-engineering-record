@@ -1318,3 +1318,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Added a regression where the initial draft and first repair run, the second repair's usage settlement fails, and the result still reports two repair inferences. PR #1364 remains draft; rerun all five exact-head gates.
 
 **event_at / recorded_at:** 2026-12-25T15:38:12Z.
+
+
+## 2026-12-25T15:38:45Z — fail closed when repair settlement errors reuse a D1 error code
+
+- Refined the repair-attempt accounting guard: a D1_QUERY_FAILED code alone does not prove that a provider call was not made. Only providerInvoked=false or the explicit pre-inference-reservation stage leaves a repair uncounted. A usage-settlement error with the same D1 code must still consume the repair attempt.
+- Updated the settlement-failure regression to throw D1_QUERY_FAILED after the third provider invocation, while retaining the separate reservation-failure test that proves no repair provider call occurred and consumes zero repairs.
+- PR #1364 remains draft/unmerged/undeployed. Rerun all five exact-head gates on the new SHA; no previous result transfers. No production state changed.
+
+**event_at / recorded_at:** 2026-12-25T15:38:45Z.
