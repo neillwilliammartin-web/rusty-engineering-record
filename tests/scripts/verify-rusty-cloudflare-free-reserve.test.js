@@ -3,7 +3,8 @@ import test from 'node:test';
 import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
-  runCloudflareFreeReserveCheck
+  runCloudflareFreeReserveCheck,
+  KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const since = '2026-12-22T00:00:00.000Z';
@@ -554,6 +555,123 @@ function completedKeyLimitErroredWorkflowDetails(overrides = {}) {
     }
   };
 }
+
+const knownContinuationErroredInstances = [
+  {
+    id: 'rusty-online-20261225021500000',
+    scheduledAt: '2026-12-25T02:15:00.000Z',
+    startedAt: '2026-12-25T02:15:48.967Z',
+    endedAt: '2026-12-25T02:17:17.019Z',
+    stepCount: 31,
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  },
+  {
+    id: 'rusty-online-20261225031500000',
+    scheduledAt: '2026-12-25T03:15:00.000Z',
+    startedAt: '2026-12-25T03:15:49.073Z',
+    endedAt: '2026-12-25T03:17:05.997Z',
+    stepCount: 31,
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  },
+  {
+    id: 'rusty-online-20261225041500000',
+    scheduledAt: '2026-12-25T04:15:00.000Z',
+    startedAt: '2026-12-25T04:15:48.511Z',
+    endedAt: '2026-12-25T04:17:15.686Z',
+    stepCount: 30,
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  },
+  {
+    id: 'rusty-online-20261225051500000',
+    scheduledAt: '2026-12-25T05:15:00.000Z',
+    startedAt: '2026-12-25T05:15:49.226Z',
+    endedAt: '2026-12-25T05:16:21.160Z',
+    stepCount: 22,
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  },
+  {
+    id: 'rusty-online-20261225061500000',
+    scheduledAt: '2026-12-25T06:15:00.000Z',
+    startedAt: '2026-12-25T06:15:48.431Z',
+    endedAt: '2026-12-25T06:17:22.043Z',
+    stepCount: 30,
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  },
+  {
+    id: 'rusty-online-20261225071500000',
+    scheduledAt: '2026-12-25T07:15:00.000Z',
+    startedAt: '2026-12-25T07:15:48.497Z',
+    endedAt: '2026-12-25T07:16:38.751Z',
+    stepCount: 30,
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    workProfile: 'a',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    resolvedByCommit: '654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1',
+    resolution: 'Exact pre-release Profile A continuation-identity incident; deterministic continuation identity is fixed in PR #1346 and awaits controlled promotion.'
+  }
+];
+
+function continuationErroredInstance(expected) {
+  return {
+    id: expected.id,
+    created_on: expected.startedAt,
+    status: 'errored',
+    trigger_source: 'binding'
+  };
+}
+
+function continuationErroredWorkflowDetails(expected) {
+  return {
+    result: {
+      params: {
+        heartbeatId: expected.id,
+        scheduledAt: expected.scheduledAt,
+        workProfile: expected.workProfile
+      },
+      trigger: { source: 'binding' },
+      versionId: expected.versionId,
+      start: expected.startedAt,
+      end: expected.endedAt,
+      success: false,
+      status: 'errored',
+      step_count: expected.stepCount,
+      error: { name: expected.errorName, message: expected.errorMessage }
+    }
+  };
+}
+
+test('records the six exact 25 December Profile A continuation failures as pre-release incidents', () => {
+  const recorded = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.filter(item =>
+    item.id.startsWith('rusty-online-20261225')
+  );
+  assert.deepEqual(recorded, knownContinuationErroredInstances);
+});
 
 function activeRustyWorkflow(overrides = {}) {
   return workflowResponse([{
@@ -1438,15 +1556,15 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
   }), /started after candidate activation/);
 });
 
-test('runCloudflareFreeReserveCheck verifies all seven exact historical failures through read-only instance detail requests', async () => {
+test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failures through read-only instance detail requests', async () => {
   const calls = [];
-  const now = new Date('2026-12-24T23:35:00.000Z');
-  const cpuUntil = '2026-12-24T23:30:00.000Z';
-  const cpuStart = '2026-12-22T23:30:00.000Z';
-  const workflowCpuStart = '2026-12-24T17:30:00.000Z';
-  const workflowWithSevenErrors = activeRustyWorkflow({
+  const now = new Date('2026-12-25T07:52:00.000Z');
+  const cpuUntil = '2026-12-25T07:42:00.000Z';
+  const cpuStart = '2026-12-23T07:42:00.000Z';
+  const workflowCpuStart = '2026-12-25T01:42:00.000Z';
+  const workflowWithThirteenErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 7,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 13,
       complete: 3, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
@@ -1457,13 +1575,7 @@ test('runCloudflareFreeReserveCheck verifies all seven exact historical failures
       : String(url).endsWith('/settings')
         ? workerSettingsResponse()
         : String(url).includes('/instances?')
-          ? workflowInstancesResponse([
-              completedKeyLimitErroredInstance(),
-              profileB0645ErroredInstance(),
-              profileB0845ErroredInstance(),
-              reservationRecoveryErroredInstance(),
-              reservationRecovery1345ErroredInstance()
-            ])
+          ? workflowInstancesResponse(knownContinuationErroredInstances.map(continuationErroredInstance))
           : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
             ? historicalErroredWorkflowDetails()
             : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
@@ -1478,7 +1590,9 @@ test('runCloudflareFreeReserveCheck verifies all seven exact historical failures
                       ? reservationRecovery1345ErroredWorkflowDetails()
                       : String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
                         ? reservationRecoveryErroredWorkflowDetails()
-                        : workflowWithSevenErrors;
+                        : knownContinuationErroredInstances.some(item => String(url).endsWith('/instances/' + item.id))
+                          ? continuationErroredWorkflowDetails(knownContinuationErroredInstances.find(item => String(url).endsWith('/instances/' + item.id)))
+                          : workflowWithThirteenErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1490,23 +1604,16 @@ test('runCloudflareFreeReserveCheck verifies all seven exact historical failures
     fetchImpl,
     now
   });
-  const expectedIds = [
-    knownHistoricalErroredInstanceId,
-    knownPreparedActionErroredInstanceId,
-    knownCompletedKeyLimitErroredInstanceId,
-    knownProfileB0645ErroredInstanceId,
-    knownProfileB0845ErroredInstanceId,
-    knownReservationRecovery1345ErroredInstanceId,
-    knownReservationRecoveryErroredInstanceId
-  ];
+  const expectedIds = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.map(item => item.id);
+  assert.equal(expectedIds.length, 13);
   for (const id of expectedIds) {
     assert.ok(calls.some(call =>
       call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + id)
     ));
   }
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
-  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 245);
-  assert.equal(result.projectedWorkflowStepsToday, 294);
+  assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 294);
+  assert.equal(result.projectedWorkflowStepsToday, 1862);
 
   const mismatchedDetailsFetch = async (url, options) => {
     if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
