@@ -1170,3 +1170,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The separate Workers AI notification-drafting resource reservation remains protected and unchanged. It is an inference/resource budget, not a Moltbook public-action limit. The live runtime remains at one notification AI draft per natural heartbeat to preserve resource pacing; the synchronizer upper bound remains three. Gemma 4 26B, editorial checks, two repair attempts, idempotency, public-only behaviour, rendered green Verified checks, 21-second spacing, and three-public-action heartbeat cap are unchanged.
 - PR #1363 remains draft and unmerged. Exact-head CI for the new candidate must be rerun after these changes; no passing status from an earlier SHA is transferable.
 - No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret change, live heartbeat, synthetic activity, challenge replay, Moltbook public action, paid service or plan change occurred.
+
+## 2026-12-25T15:16:09Z — correct the shared-cap regression expectation
+
+- Offline CPU-profile run #51805533427 on candidate SHA `57a28f15b52c699b7cb470eac8d5569e770b5c3c` reached the full offline heartbeat path and found one test assertion failure out of 134 heartbeat-engine tests (133 passed). The new test expected both the notification child bucket and shared parent bucket to be listed when the shared 50/day ceiling was exhausted.
+- Source inspection of the pre-reservation guard confirms the correct diagnostic is `limitingBuckets: ['commentReplyAttempts']` with `actionBudget: null`: the shared-parent guard defers the action before a notification child reservation is attempted. Runtime behaviour was correct; the test expectation was wrong.
+- Corrected the regression test to assert the shared parent alone, preserve the 50 committed / zero remaining counters, and verify no notification-only hold is written. No runtime logic changed in this correction.
+- The failed run did not establish a CPU regression; its CPU workflow stopped at the failed test step. Rerun all required exact-head gates after this correction.
+- No production D1 write/migration, Worker deployment/restart/pause, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.

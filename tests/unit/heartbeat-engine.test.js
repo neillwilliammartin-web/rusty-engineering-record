@@ -2419,9 +2419,9 @@ test('notification replies can use the full shared 50/day allowance and stop onl
   assert.equal(result.resourceBudgetDiagnostics.scope, 'rusty-internal-daily-action-budget');
   assert.equal(result.resourceBudgetDiagnostics.resourceClass, 'application-policy');
   assert.equal(result.resourceBudgetDiagnostics.reservationBucket, 'notificationReplies');
-  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['notificationReplies', 'commentReplyAttempts']);
-  assert.equal(result.resourceBudgetDiagnostics.actionBudget.used, 50);
-  assert.equal(result.resourceBudgetDiagnostics.actionBudget.remaining, 0);
+  assert.deepEqual(result.resourceBudgetDiagnostics.limitingBuckets, ['commentReplyAttempts']);
+  assert.equal(result.resourceBudgetDiagnostics.actionBudget, null,
+    'the shared parent check stops the action before a child reservation is attempted');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.committed, 50);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.sharedLedgerCommitted, 50);
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.joinedDiscussionCommitted, 0);
