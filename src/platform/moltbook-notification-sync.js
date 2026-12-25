@@ -2034,7 +2034,7 @@ async function draftNotificationReplyWorkUnit({
       : held.terminalContentFailure
         ? `A rejected reply to ${author} was closed as a terminal editorial outcome; it is not left in the retry queue.`
         : held.finalForDay
-          ? `A reply to ${author} is deferred until the next UTC day after two draft attempts; it is not left in the held queue.`
+          ? `A reply to ${author} is held until the next UTC day after two draft attempts; other eligible replies continue.`
           : `A reply to ${author} is scheduled for another controlled draft attempt on the next natural heartbeat.`);
     return Object.freeze({ status: 'handled' });
   }
