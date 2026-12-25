@@ -1,3 +1,12 @@
+## Current operator state — 2026-12-25T16:06:41Z
+
+- Production remains Worker v417 at 100%; PR #1364 is source-merged but not deployed. Its release workflow failed safely at the active-Workflow gate before upload/staging/traffic shift.
+- 15:45 Profile B Workflow completed with 33 steps, success=true, no execution error; logical report completed-with-holds. One public reply remains visible-unverified; no green Verified badge; no resubmission. Readback recovery 16:17:57.708Z.
+- PR #1366 is the single active candidate at exact head 8391f3d682cb5c6b24480639895125bc239d1341, OPEN / DRAFT. Four GitHub Actions checks pass; offline verification regression is N/A by path filter and covered by Source CI's full offline suite. The separate Cloudflare Workers and Pages check is queued but not one of the five repository release gates.
+- PR #1367 closed unmerged after exact source/test blob comparison; its original branch is preserved in RECYCLE-BIN.md. PR #1366 was briefly marked ready, then restored to DRAFT at 16:05:41Z due the public readback hold.
+- Owner policy remains 50 shared public comments/replies per UTC day across both profiles, no notification-only publishing sub-cap; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B default. £0 / Cloudflare Free only.
+- Next natural slot 16:15 Profile A, review 16:30; pending lease may defer. No manual heartbeat/replay, public test, restart, pause, rollback or redeploy.
+
 ## Current operator state — 2026-12-25T16:01:34Z
 
 - Production remains Worker v417 at 100%; version d131cf49-bc7f-4933-9cda-db17798b427f; deployment 525b38a5-4838-44bf-8017-784676d83ec0. PR #1364 merged at 15:44:37Z but is not deployed; controlled release run #51809172783 failed safely at the active-Workflow gate before upload/staging/traffic shift. Do not treat this as Cloudflare quota exhaustion.
