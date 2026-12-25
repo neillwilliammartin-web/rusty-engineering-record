@@ -1339,7 +1339,7 @@ test('new inbox notifications without a reply draft remain visible as pending wo
 
 
 
-test('notification reply text without AI-writing proof is held and never queued', async () => {
+test('notification reply text without AI-writing proof is deferred and never queued', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
@@ -1622,7 +1622,7 @@ test('a rejected notification draft retries across three attempts per UTC day an
     draftReply: async () => { draftCount += 1; return thirdDraft(); }
   });
   const nextDay = await nextDaySync.sync();
-  assert.equal(draftCount, 3, 'the held notification may be reconsidered after the UTC reset');
+  assert.equal(draftCount, 4, 'the deferred notification may be reconsidered after the UTC reset');
   assert.equal(nextDay.replyJobsCreated, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That idea needs a proper rethink, mate.');
@@ -2146,7 +2146,7 @@ test('v3 notification holds caused by resource exhaustion do not receive a polic
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
-test('v4 notification resource exhaustion stays held and never receives a policy-upgrade retry', async () => {
+test('v4 notification resource exhaustion is deferred and never receives a policy-upgrade retry', async () => {
   const repository = makeRepository();
   const commentId = 'comment-resource-policy-upgrade-v4';
   const notificationId = 'moltbook-notification:' + commentId;
@@ -2189,7 +2189,7 @@ test('v4 notification resource exhaustion stays held and never receives a policy
   });
   await sync.sync({ now });
   assert.equal(draftCalls, 0);
-  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
