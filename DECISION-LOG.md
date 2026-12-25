@@ -1620,3 +1620,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1364 merge commit `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` remains source-merged but undeployed; release run #51809172783 failed safely at the active-Workflow gate. Worker v417 remains at 100%. No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
 
 **event_at / recorded_at:** `2026-12-25T16:00:51Z`.
+
+
+## 2026-12-25T16:04:42Z — canonical PR #1366 exact head passed all applicable gates
+
+- PR #1366 canonical branch exact head `8391f3d682cb5c6b24480639895125bc239d1341` passed Source CI, fast PR feedback, first-pass writing and offline CPU profile. The separate challenge-fixture offline verification is N/A under its documented path filter; Source CI's exact offline acceptance-proof generation passed.
+- PR #1366 was marked ready for review and remains open/unmerged. The separate Cloudflare Workers and Pages check suite is not one of the five repository release gates. No preview deployment is claimed.
+- PR #1367 remains closed unmerged; its exact source head is archived. PR #1366 is the single canonical follow-up candidate.
+- Merge is still blocked operationally until the previous PR #1364 release SHA f4f is independently promoted through the controlled workflow after the 15:45 heartbeat's activeRun/recovery lease clears, and the next natural heartbeat is reviewed. Do not merge #1366 while release #1364 remains pending.
+- No production changes, D1 writes/migrations, Worker operations, Cron/model/secret/quota/plan changes, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
+
+**event_at / recorded_at:** `2026-12-25T16:04:42Z`.
