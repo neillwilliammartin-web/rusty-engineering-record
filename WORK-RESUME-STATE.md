@@ -1,3 +1,19 @@
+## 2026-12-25T08:02:00Z — resume after successful v401 deployment; live heartbeat validation pending
+
+- Full ten-section 05:45–07:45 audit and 17-department scorecard: https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b.
+- PR #1346 runtime fix merged as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1; PR #1348 exact historical-error gate correction merged as 119f09bde1e74ea0020f99e967a463bd5c0166bb. PR #1347 and #1349 were closed as incomplete duplicates; no open PRs remain in the current search.
+- Successful controlled release #51751442058. Production Worker v401, version 628af50b-9059-4b91-b130-4b70a247a86f, deployment 6a0f074a-bd0f-42f8-89a5-d23097b90fee, 100% traffic. Deployed index.js SHA-256 e2fe7b91377fa92cb0799433d44a5c153ef5725dceb4d73264f0fb74c5ac5c64 matches the approved artifact.
+- Cron 15,45 * * * * unchanged; existing Workflow resource ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8 and RustyResearchWorkflow binding verified. Production D1 unchanged; no migration/write. Gemma 4 26B and all caps/pacing unchanged.
+- Free reserve values: D1 rows read 1,237,349/1,250,000 (12,651 headroom), writes 3,808/25,000 (21,192 headroom); 10 D1 databases (zero count headroom); account storage 129,617,920 bytes; largest DB 115,978,240 bytes; Workers AI neurons 886.9247, protected reserve 3,179; Worker requests 48/25,000; projected Workflow steps 2,352, headroom 48.
+- CPU baseline: 96 scheduled samples, median 4.816 ms, p95 853.364 ms, max 1,357.574 ms. 5 ms p95 target not met but explicitly baseline-only/non-blocking. Worker invocation CPU: 24 requests, zero errors, p95 782.201 ms. Offline CPU profile passed; matched comparisons without exact baseline were skipped. Post-activation CPU samples pending.
+- The 05:45–07:45 window had three Profile B completed-with-holds and two Profile A failures; all five had publicWrites=0. B used 7/7 discovery, 3/3 protected reads, 1/1 RSS; three reply drafts were queued, not published. Six Profile A v399 errors at 02:15–07:15 were exact pre-activation history and are reconciled; the runtime cause is fixed in v401.
+- Next natural validation: 08:15 Profile A / 08:30 review; 08:45 Profile B / 09:00 review. Verify no continuation error, duplicate notification comment, cursor skip or duplicate public submission. Only rendered green Verified public evidence is a PASS.
+- No manual heartbeat, replay, restart, pause, lease mutation, quota increase, D1 migration/write or paid service.
+
+**recorded_at:** 2026-12-25T08:02:00Z.
+
+---
+
 ## 2026-12-25T07:56:00Z — resume after 05:45–07:45 heartbeat audit; release gate reconciliation pending
 
 - Full ten-section report and 17-department scorecard for 05:45–07:45 UTC: https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b
