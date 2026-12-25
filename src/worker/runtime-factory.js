@@ -1422,10 +1422,11 @@ function actionableWritingLessonReasons(reasons, contentType) {
     // Process one selected comment per post work unit. The synchronizer
     // checkpoints its processed ID before a later natural continuation.
     maxNotificationItemsPerPost: 1,
-    maxDraftsPerSync: 1,
-    // Keep a small six-item work queue so older due replies do not block
-    // every new draft; the per-wake AI budget remains one and total active
-    // replies remain capped at fifteen.
+    // Let the notification lane use the full three-action heartbeat capacity.
+    // The shared 50/day comment ledger, 15/day notification sub-cap, profile
+    // allocation and AI Neuron reservations remain authoritative; queue depth
+    // is diagnostic and must not pause unrelated or eligible reply drafting.
+    maxDraftsPerSync: 3,
     maxPendingReplyJobs: 6,
     maxOutstandingReplyJobs: 15
   });
