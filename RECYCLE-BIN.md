@@ -1,3 +1,13 @@
+## 2026-12-25T16:03:13Z — duplicate PR #1367 branch archived after exact source preservation
+
+| Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | `fix/20261225-notification-attempt-accounting-hardening` | `82b6d63c42d18656030e5aecb38da142fc829e2c` | `archive/recycle-bin/2026-12/branch-fix/20261225-notification-attempt-accounting-hardening-82b6d63c` | PR #1367 closed unmerged at 16:03:13Z; changes consolidated into canonical PR #1366 | Exact source/archive comparison: identical (0 ahead / 0 behind). All four source/test file blob SHAs (`src/content/ai-writing-service.js`, `src/platform/moltbook-notification-sync.js`, and their two test files) match PR #1366 head `8391f3d682cb5c6b24480639895125bc239d1341` exactly. No tag or explicit workflow-file reference found. Branch-protection status unavailable through the GitHub integration (HTTP 403). | Original source ref retained; no deletion, force-update or rewrite |
+
+**Disposition:** PR #1366 is the sole active candidate. The duplicate PR #1367's complete source/test work is preserved in the canonical PR and the exact archive ref above. No production/runtime change was made by closing or archiving this duplicate.
+
+---
+
 ## 2026-12-25T15:46:04Z — notification repair follow-up branch snapshots archived (2/2 exact SHA)
 
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
