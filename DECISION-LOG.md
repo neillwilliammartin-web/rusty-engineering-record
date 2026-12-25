@@ -1218,3 +1218,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Production remains Worker v417/version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, 100% traffic, source `d79666029c637dccac22a75292409deb990910f0`; Cron unchanged. Operational acceptance remains pending the 15:45 natural Profile B heartbeat / 16:00 review. No live public action or synthetic heartbeat was used.
 
 **event_at / recorded_at:** 2026-12-25T15:33:37Z.
+
+
+## 2026-12-25T15:34:40Z — isolate post-merge notification inference-attempt accounting follow-up
+
+- After PR #1363 was merged and v417 deployed, the original source branch `fix/20261225-consolidated-comment-flow` advanced at `15:30:59Z` to commit `b36c8fb28e66f67fe2536c1df3e670171333f2b2`, parented to the tested PR head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`. This commit is **not** part of merged commit `d79666029c637dccac22a75292409deb990910f0` or deployed Worker v417.
+- The follow-up changes only the notification drafting inference budget: count initial AI inference plus each internal repair against the existing maximum three total attempts per notification per UTC day; pass the remaining repair allowance to the shared writer; after an interrupted attempt with unknown repair progress, defer until the next UTC day. It preserves Gemma 4 26B, AI resource accounting, public-action caps, the shared 50/day publishing pool, profile pacing, public-only/idempotent behaviour, and green Verified safeguards.
+- The code and regression tests are present in the follow-up branch commit, but no CI has yet been run on this exact follow-up SHA. Treat it as an **unvalidated candidate only**. Do not infer that v417 contains it, do not merge or deploy it, and do not count the PR #1363 gates as proof for this different SHA.
+- The branch's appended 15:29:27Z historical note says PR #1363 remained draft/unmerged; that statement was true before the 15:30:03Z merge but became stale immediately afterwards. This entry corrects the current position without rewriting historical records.
+- Decision: isolate this follow-up on a new branch based directly on deployed release commit `d79666029c637dccac22a75292409deb990910f0`, run exact-head Source CI, fast feedback, first-pass writing, offline verification and offline CPU profiling, then consider a separate PR. No production D1 write/migration, Worker deployment/restart/pause, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan/model/secret/quota/Cron change occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:34:40Z`.
