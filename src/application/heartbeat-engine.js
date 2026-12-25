@@ -1731,7 +1731,7 @@ export function pacedCommentAllowance(now) {
 
 function nextPacedCommentWake(now, committed) {
   const instant = Date.parse(now);
-  if (!Number.isFinite(instant)) return nextOfficialCronWake(Date.now());
+  if (!Number.isFinite(instant)) throw new TypeError('comment pacing requires a valid UTC timestamp');
   const utcDate = now.slice(0, 10);
   const committedCount = Math.max(0, Number(committed) || 0);
   let candidate = nextOfficialCronWake(instant);
