@@ -954,8 +954,10 @@ export function derivePublicActionWorkflowStatuses(submissionOutcome, readbackOu
 export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOutcome, statuses = {}) {
   const job = readbackOutcome?.job ?? submissionOutcome?.job ?? null;
   const actionId = readbackOutcome?.actionId ?? submissionOutcome?.actionId ?? job?.id ?? null;
-  const attempted = Number(submissionOutcome?.publicWrites ?? 0) > 0 ||
-    ['submitted', 'sent'].includes(submissionOutcome?.status);
+  const hasPublicWriteCount = Number.isFinite(submissionOutcome?.publicWrites);
+  const attempted = hasPublicWriteCount
+    ? submissionOutcome.publicWrites > 0
+    : ['submitted', 'sent'].includes(submissionOutcome?.status);
   const hasReadbackState = Boolean(readbackOutcome) ||
     submissionOutcome?.readbackOnlyRecovery === true ||
     ['readback-recovery-pending', 'readback-pending', 'readback-unresolved'].includes(submissionOutcome?.status);
