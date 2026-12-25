@@ -1,3 +1,15 @@
+## 2026-12-25T01:22:36Z — consolidated fix merged; v397 still live
+
+- Current handover: [CURRENT-HANDOVER-2026-12-25-0122.md](CURRENT-HANDOVER-2026-12-25-0122.md).
+- PR #1345 squash-merged as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; exact-head Source CI 2,375/2,375, fast feedback, first-pass writing and offline CPU profile all passed.
+- Controlled release run #51701071536 is in progress. Supersede-stale-promotion passed; offline CPU profile queued. Merge-SHA Source CI and first-pass writing reruns running. v397 remains live; no deployment claim.
+- Consolidated fixes: bounded GET-only stale action recovery, same-wake/prior-wake attempt accounting, readbackOnlyRecovery mutual exclusion, subject-led comment repair length.
+- 01:15 Profile A succeeded on v397. Cron CPU 3.606ms (1 request, 1 subrequest, 0 errors). One reply was submitted and remains visible-unverified; rendered green badge absent.
+- 22:45 Profile B error was `reservation is not pending`; old action remains held pending post-release readback. No public retry or challenge replay.
+- Next: 01:30 review, 01:45 Profile B. After deployment, verify natural Profile A recovery with zero new POST and no unrelated-work starvation.
+
+---
+
 ## 2026-12-25T01:10:36Z — v397 live; stale public-action readback correction in PR #1344
 
 - Current handover: [CURRENT-HANDOVER-2026-12-25-0110.md](CURRENT-HANDOVER-2026-12-25-0110.md).
