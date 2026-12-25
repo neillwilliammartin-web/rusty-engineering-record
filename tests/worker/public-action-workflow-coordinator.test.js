@@ -1291,7 +1291,6 @@ test('public-submit step reloads the exact prepared intent and reservation, then
     usageReservationId: 'usage-reservation:one'
   };
   const preparedEnvelope = envelope({
-    workProfile: 'b',
     phase: 'public-submit',
     workUnit: {
       kind: 'public-submit',
@@ -1349,7 +1348,7 @@ test('public-submit step reloads the exact prepared intent and reservation, then
         }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+    getSubrequestBudgetSnapshot: () => snapshot()
   };
 
   const result = await runPublicActionSubmissionStep({
