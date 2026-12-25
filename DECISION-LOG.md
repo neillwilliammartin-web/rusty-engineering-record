@@ -1,3 +1,25 @@
+## 2026-12-25T09:39:00Z — shared Moltbook 50/day comment cap and Profile B comment permission
+
+**Decision:** enforce one shared ceiling of **50 comment/reply submissions per Moltbook API key per day** across Profile A and Profile B. Moltbook's published skill file documents 50 comments/day per API key and a 20-second minimum interval. Internal pacing remains 21 seconds. Keep the 15/day notification-reply sub-limit inside the shared 50 and retain the maximum three comment actions per heartbeat.
+
+**Pacing:** 48 natural :15/:45 UTC heartbeats operate each day. A fair allocation averages just over one comment per heartbeat, with two extra opportunities distributed across the day. Two comments on every heartbeat would require 96/day and exceed the platform limit. Unused capacity carries forward; it must never be filled with irrelevant or synthetic activity.
+
+**Profile permissions:** Profile B may publish ordinary comments, notification replies and reservation-protected joined-thread comments. Original posts and follows remain Profile A only. Joined-thread comments use the existing reservation-protected executor and its authoritative readback; its single accounted write is allowed by the Workflow coordinator. Other Profile B public writes remain fail-closed.
+
+**Draft recovery:** each comment candidate receives one initial generation and up to two accounted repairs. Every generation must pass the existing safety, relevance, originality, completeness, credential and budget checks. Refusals, credential findings, AI-budget denials, uncertain provider outcomes and other non-retryable failures are not retried.
+
+**Success definition:** aim for up to 50 publicly visible, rendered green-Verified comments/day when 50 relevant opportunities exist and the platform accepts them. This is a ceiling and operating objective, not a guarantee. Pending/uncertain reservations remain charged; no blind POST retry. Safety and verification holds remain legitimate and must not be suppressed merely to achieve a zero-hold report.
+
+**Reset-boundary caveat:** the published Moltbook skill does not specify the timezone of the daily reset. Rusty currently paces against a UTC-day counter to match its UTC heartbeat timetable. Treat that boundary as an internal assumption until authoritative `daily_remaining` / reset evidence confirms the server's reset. Never exceed the platform's reported allowance.
+
+**Implementation and release:** PR #1351 merged as `0311f4ca32f176435c92635581d22422b1d25a4c`; PR #1352 merged as `91efdeb8486b37d40aae8c0804a1dd17a4d9e123`. Controlled release #51764174161 succeeded. Worker v405 is live at 100%; version `b324d1fc-b989-431f-b030-524cfca02782`; deployment `7041018c-9ffb-45ff-8b06-b68aa2f01743`; deployed bundle SHA-256 `15b537929e4329fc0863006181bbafcbf9d0ecb11b841deee0059423f881bcf0`. Cron `15,45 * * * *`, Gemma 4 26B, production D1, secrets, Cloudflare Free plan and £0 constraints unchanged. PR #1350 closed unmerged as a duplicate.
+
+**Operational acceptance:** pending the first natural post-v405 Profile B heartbeat at 09:45 UTC / 10:00 review. The earlier 08:45 Profile B discovery shortfall (4/7 protected sources) remains a separate investigation; do not remove its request-budget protections without evidence.
+
+**recorded_at:** `2026-12-25T09:39:00Z`.
+
+---
+
 ## 2026-12-25T08:02:00Z — v401 production release confirmed; CPU baseline remains monitor-only
 
 **Decision/result:** PR #1346's runtime fix and PR #1348's exact historical Workflow-error reconciliation are merged and deployed through controlled release #51751442058. Cloudflare independently confirms Worker v401 at 100%, exact approved index.js hash, unchanged Cron and Workflow binding, and no production D1 modification.
