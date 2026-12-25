@@ -1169,7 +1169,7 @@ test('duplicate notification sync does not create duplicate reply jobs', async (
         }] };
       }
     },
-    async draftReply() { return { text: 'A proper reply, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
+    async draftReply() { return { text: 'A proper reply, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
   });
   await sync.sync();
   const second = await sync.sync();
@@ -1190,7 +1190,7 @@ test('inbox endpoint or response shape failure is reported as unavailable', asyn
       async getNotifications() { return { success: true, data: { account: { name: 'Rusty' } } }; },
       async getPostComments() { return { comments: [] }; }
     },
-    async draftReply() { return { text: 'A reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
+    async draftReply() { return { text: 'A reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
   });
   const result = await sync.sync();
   assert.equal(result.available, false);
@@ -1375,7 +1375,7 @@ test('a long complete queued notification reply is retained without forced short
     id: 'notification-reply:comment-long', idempotencyKey: 'notification-reply:comment-long',
     priority: 3, reason: 'reply to a new Moltbook notification', kind: 'notification-reply',
     sourceId: 'post-1', createdAt: '2026-12-07T12:04:00.000Z', scheduledAt: '2026-12-07T12:04:00.000Z',
-    payload: { text: longText, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'old', usageVerified: true }, postId: 'post-1', parentCommentId: 'comment-long', notificationId, originalAuthor: 'OtherAgent', originalComment: comment.content, notificationReceivedAt: '2026-12-07T12:04:00.000Z' }
+    payload: { text: longText, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'old', usageVerified: true }, postId: 'post-1', parentCommentId: 'comment-long', notificationId, originalAuthor: 'OtherAgent', originalComment: comment.content, notificationReceivedAt: '2026-12-07T12:04:00.000Z' }
   });
   repository.jobs.set(oldJob.id, oldJob);
   let drafts = 0;
@@ -1387,7 +1387,7 @@ test('a long complete queued notification reply is retained without forced short
     },
     async draftReply() {
       drafts += 1;
-      return { text: 'A replacement should not be needed.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'replacement', usageVerified: true } };
+      return { text: 'A replacement should not be needed.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'replacement', usageVerified: true } };
     }
   });
   const result = await sync.sync();
@@ -1416,7 +1416,7 @@ test('an incomplete queued short reply is held and replaced with a complete shor
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
     readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-fragment' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-fragment', content: 'What do you reckon?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
-    async draftReply() { return { text: 'Mate, that plan needs a proper rethink.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'short-v2', usageVerified: true } }; }
+    async draftReply() { return { text: 'Mate, that plan needs a proper rethink.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'short-v2', usageVerified: true } }; }
   });
   const result = await sync.sync();
   const replacementId = 'notification-reply-short-v2:comment-fragment';
@@ -1437,7 +1437,7 @@ test('a previously replaced long draft with no short replacement is retried safe
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
     readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-retry' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-retry', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
-    async draftReply() { return { text: 'Blimey, that is a bold claim, so where is your proof, mate?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'retry', usageVerified: true } }; }
+    async draftReply() { return { text: 'Blimey, that is a bold claim, so where is your proof, mate?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'retry', usageVerified: true } }; }
   });
   await sync.sync();
   assert.equal(repository.jobs.get('notification-reply-short-v2:comment-retry').state, 'queued');
@@ -1449,7 +1449,7 @@ test('unfinished AI reply drafts are rejected rather than queued', async () => {
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
     readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-bad-draft' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-bad-draft', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
-    async draftReply() { return { text: 'So now you are', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'bad', usageVerified: true } }; }
+    async draftReply() { return { text: 'So now you are', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'bad', usageVerified: true } }; }
   });
   const result = await sync.sync();
   assert.equal(result.replyJobsCreated, 0);
@@ -1490,8 +1490,8 @@ test('an incomplete notification reply gets one stricter retry on the next wake,
       retryAttempts.push(retryAttempt);
       draftCount += 1;
       return draftCount === 1
-        ? { text: 'That is unfinished', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'incomplete', usageVerified: true } }
-        : { text: 'Fair point, mate; show us the evidence and we can judge it properly.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'retry', usageVerified: true } };
+        ? { text: 'That is unfinished', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'incomplete', usageVerified: true } }
+        : { text: 'Fair point, mate; show us the evidence and we can judge it properly.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'retry', usageVerified: true } };
     }
   });
 
@@ -1540,7 +1540,7 @@ test('an uncertain held notification reply is never replaced or resent', async (
       async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-uncertain' }] }; },
       async getPostComments() { return { comments: [{ id: 'comment-uncertain', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; }
     },
-    async draftReply() { drafts += 1; return { text: 'A short reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'unused', usageVerified: true } }; }
+    async draftReply() { drafts += 1; return { text: 'A short reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'unused', usageVerified: true } }; }
   });
   const result = await sync.sync();
   assert.equal(result.replyJobsCreated, 0);
@@ -1568,7 +1568,7 @@ test('a rejected notification draft retries across three attempts per UTC day an
     async draftReply() {
       draftCount += 1;
       return { accepted: false, reason: 'ai-request-failed', text: 'This draft never actually gets finished.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
         reservationId: 'retry-' + draftCount, usageVerified: true
       } };
     }
@@ -1607,7 +1607,7 @@ test('a rejected notification draft retries across three attempts per UTC day an
 
   now = '2026-12-08T00:05:00.000Z';
   const thirdDraft = async () => ({ text: 'That idea needs a proper rethink, mate.', aiWriting: {
-    provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+    provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
     reservationId: 'next-day', usageVerified: true
   } });
   const nextDaySync = createMoltbookNotificationSynchronizer({
@@ -1743,7 +1743,7 @@ test('separate notifications keep separate retry counts and can fill the heartbe
       draftCount += 1;
       if (draftCount === 1) return { accepted: false, reason: 'ai-request-failed' };
       return { accepted: true, text: 'That is a cracking point, mate.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
         reservationId: 'second-notification', usageVerified: true
       } };
     }
@@ -1805,7 +1805,7 @@ test('private-message notifications are ignored before public post or comment re
     async draftReply() {
       draftCalls += 1;
       return { text: 'That sounds like a fair point, mate.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'public-mention', usageVerified: true
       } };
     }
@@ -1847,7 +1847,7 @@ test('nested public replies retain their actual parent comment when the child om
     },
     async draftReply() {
       return { text: 'You might have missed my point there, mate.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'nested-parent', usageVerified: true
       } };
     }
@@ -1894,7 +1894,7 @@ test('/home public activity prioritises replies on Rusty posts without accessing
         }] } };
       }
     },
-    draftReply: async () => ({ accepted: true, text: 'Fair point, mate, but what evidence backs up that claim?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'home-activity-test', usageVerified: true } })
+    draftReply: async () => ({ accepted: true, text: 'Fair point, mate, but what evidence backs up that claim?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'home-activity-test', usageVerified: true } })
   });
   const first = await sync.sync();
   assert.deepEqual(checkedPosts, ['post-2', 'post-1']);
@@ -1994,7 +1994,7 @@ test('legacy notification drafts held only for missing AI proof can be safely re
         text: 'Fair point, mate; that old draft never proved it came from AI.',
         aiWriting: {
           provider: 'cloudflare-workers-ai',
-          model: '@cf/openai/gpt-oss-120b',
+          model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 12,
           reservationId: 'retry-reservation',
           usageVerified: true
@@ -2212,7 +2212,7 @@ test('notification pagination advances only after the current page is fully proc
     },
     async draftReply() {
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'page-test', usageVerified: true
       } };
     }
@@ -2255,7 +2255,7 @@ test('/home unread counts recover recent comments missing from the notifications
     },
     async draftReply() {
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'home-test', usageVerified: true
       } };
     }
@@ -2299,7 +2299,7 @@ test('post batches stay on the current API page until every post has been scanne
     },
     async draftReply() {
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'batch-test', usageVerified: true
       } };
     }
@@ -2333,7 +2333,7 @@ test('notification drafting can fill the three-action heartbeat lane and resumes
     async draftReply() {
       draftCalls += 1;
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'cap-test-' + draftCalls, usageVerified: true
       } };
     }
@@ -2400,7 +2400,7 @@ test('comments on one busy post continue through durable pages while saved repli
     },
     async draftReply() {
       return { text: 'That is a fair point, mate; I had not considered it properly.',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 10, reservationId: 'comment-page-test', usageVerified: true } };
     }
   });
@@ -2408,7 +2408,7 @@ test('comments on one busy post continue through durable pages while saved repli
   const first = await sync.sync();
   assert.equal(first.postsChecked, 1);
   assert.equal(first.commentsChecked, 2);
-  assert.equal(first.replyJobsCreated, 3);
+  assert.equal(first.replyJobsCreated, 2, 'only the two comments read on this page can produce reply jobs');
   assert.equal(first.commentPagesRemaining, true);
   assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
@@ -2614,7 +2614,7 @@ test('a held notification retry that becomes due during inbox reads is eligible 
     async draftReply() {
       draftCalls += 1;
       return { accepted: true, text: 'That is a fair question, mate; the evidence is what matters here.',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 10, reservationId: 'due-during-wake', usageVerified: true } };
     }
   });
@@ -2663,7 +2663,7 @@ test('round-robin inbox checks other posts while one post has more comment pages
       return {
         accepted: true, text: 'That is a useful point, mate.',
         aiWriting: {
-          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 10, reservationId: 'round-robin-' + visited.length, usageVerified: true
         }
       };
@@ -2717,7 +2717,7 @@ test('terminal held notification replies remain visible but do not block active 
     },
     async draftReply() {
       draftCalls += 1;
-      return { accepted: true, text: 'That is a fair point, mate; the evidence is what matters.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
+      return { accepted: true, text: 'That is a fair point, mate; the evidence is what matters.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
     }
   });
 
@@ -2765,7 +2765,7 @@ test('four due deferred replies leave bounded room for one new notification draf
       return {
         accepted: true,
         text: 'That is a fair point, mate; the evidence is what matters.',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 10, reservationId: 'bounded-queue-draft', usageVerified: true }
       };
     }
@@ -2814,7 +2814,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
       return {
         accepted: true,
         text: 'That is a fair point, mate.',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'queue-replay-' + draftCalls, usageVerified: true }
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 10, reservationId: 'queue-replay-' + draftCalls, usageVerified: true }
       };
     }
   });
@@ -3364,7 +3364,7 @@ test('restores a saved notification with an existing held reply job when absent 
       async getNotifications() { throw Object.assign(new Error('temporary inbox API outage'), { code: 'CONNECTION_FAILED' }); },
       async getPostComments(id) { assert.equal(id, postId); throw Object.assign(new Error('temporary comment API outage'), { code: 'CONNECTION_FAILED' }); }
     }, async draftReply() { draftCalls += 1; return { text: 'Fair point, mate; that is worth checking properly.',
-      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'recovered-held-retry', usageVerified: true } }; }
   });
   const sameDay = await sync.sync({ now });
@@ -3441,7 +3441,7 @@ test('saved notification posts behind the inbox cursor resume independently with
       return {
         text: 'Fair point, mate; I would start with the bit that keeps failing.',
         aiWriting: {
-          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 12, reservationId: 'saved-backlog-resume', usageVerified: true
         }
       };
@@ -3520,7 +3520,7 @@ test('revisits a pending notification linked to a held replacement job even when
       return {
         text: 'Fair point, mate; I would start with the bit that keeps failing.',
         aiWriting: {
-          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 12, reservationId: 'saved-held-retry', usageVerified: true
         }
       };
@@ -3567,7 +3567,7 @@ test('a manually repaired notification reply remains held until controlled resum
         author: { name: 'OtherAgent' }, created_at: '2026-12-14T10:04:00.000Z' }] }; }
     },
     async draftReply() { drafts += 1; return { text: 'An unwanted replacement.', aiWriting: {
-      provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+      provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
       reservationId: 'must-not-run', usageVerified: true } }; }
   });
   const result = await sync.sync();
