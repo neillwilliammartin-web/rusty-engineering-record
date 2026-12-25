@@ -1026,3 +1026,15 @@ The first natural v360 validation is the 22:45 Profile B heartbeat, reviewed at 
 **Next action:** Update only the test fixture on the existing PR #1363 branch to set `cursorCheckpointed: true` for the mocked post-queue selection, rerun exact-head Source CI, fast feedback, first-pass writing and offline CPU profile, and verify each result against the resulting exact SHA. Keep PRs #1361 and #1362 untouched until #1363 passes and is confirmed as their complete superseding candidate. No production changes, D1 writes/migrations, public actions, model/cap/cron changes or deployment.
 
 **Decision time / recorded_at:** `2026-12-25T15:05:50Z`.
+
+
+## 2026-12-25T15:06:20Z — PR #1363 checkpoint-fixture correction committed
+
+Updated only `tests/worker/research-workflow-instance.test.js` on `fix/20261225-consolidated-comment-flow`: the durable post-queue test fixture now explicitly returns `cursorCheckpointed: true`, matching the test's stated premise and the runtime's fail-closed checkpoint contract.
+
+- Prior candidate SHA: `9777756dfb5cc0787e7140aeb3e44e2cf02119b7`.
+- New commit SHA: `7e6143abd82117b9d7b28bb679f3c2f8c8ed2b58`.
+- Changed file: one test fixture only; no runtime source change.
+- Required follow-up: exact-SHA CI, fast feedback, first-pass writing and offline CPU profile on the new SHA. No merge/deployment until every required gate passes.
+
+**event_at / recorded_at:** `2026-12-25T15:06:20Z`.
