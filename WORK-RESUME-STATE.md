@@ -1,3 +1,13 @@
+## 2026-12-25T01:10:36Z — resume after full heartbeat sweep and PR #1344 candidate
+
+- Current handover: [CURRENT-HANDOVER-2026-12-25-0110.md](CURRENT-HANDOVER-2026-12-25-0110.md).
+- Production remains v397 at 100%; exact source `38fa5d29a3351f3fb440b135c866fff47996a054`. No production change for the current candidate.
+- Sweep 16:15–00:45 UTC: 17 successful Workflow instances/reports; 22:45 Profile B errored after 20 steps with `reservation is not pending` and no final report. Settled-reservation idempotency is already in v397; the held reason was missing from readback selection.
+- PR #1344 is the sole runtime candidate, exact head `62a9ba4571966456ab202ffbfb6969198c35577d`, base v397 SHA. It adds a narrowly constrained GET-only selector for the exact saved uncertain action. Exact-SHA Source CI, first-pass writing, offline CPU and fast feedback runs are pending/in progress; do not merge or claim pass until all required gates complete.
+- Next natural heartbeat: 01:15 Profile A / 01:30 review. The 01:45 Profile B slot is the next planned feed-cursor resume and, after #1344 deployment, the first Profile B GET-only recovery validation. Never trigger or replay manually.
+
+---
+
 ## 2026-12-25T01:08:33Z — original audit remediation chain closed in v397
 
 The original four-part remediation scope from the 16:15–23:17 UTC audit is complete in production: #1313 settled-reservation idempotency; #1324 accepted remote-ID action isolation; #1313/#1327 Workflow/report aggregation and redacted failure reports; #1330 exact unexpired-lease guard. Follow-up production fixes #1335/#1339 bounded safe continuation, #1340 discussion job IDs, #1342 nested per-wake evidence and #1343 readback-only accounting are also in v397. Staged guarded deployments v382–v397, all 100% traffic. No original four-fix patch remains pending. The only current open engineering item is RST-CPU-20261225-001; first post-v397 natural validation 01:15 / review 01:30, then Profile B cursor 01:45 / review 02:00.
