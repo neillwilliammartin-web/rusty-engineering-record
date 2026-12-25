@@ -1327,3 +1327,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - PR #1364 remains draft/unmerged/undeployed. Rerun all five exact-head gates on the new SHA; no previous result transfers. No production state changed.
 
 **event_at / recorded_at:** 2026-12-25T15:38:45Z.
+
+
+## 2026-12-25T15:39:18Z — distinguish pre-inference D1 reservation failure from D1 settlement failure
+
+- Exact PR #1364 head e4240fe164a0dc6941dd45bb4671f6ea2acc2e41 failed first-pass writing (107/108) and offline CPU profile on the existing repair-reservation regression: a raw D1_QUERY_FAILED thrown by reserveUsage was conservatively counted as a repair even though no provider call occurred. Source CI and fast feedback were still running; offline verification passed.
+- Corrected classification: D1_QUERY_FAILED is zero-attempt only when it is not tagged as usage-settlement. A D1_QUERY_FAILED with stage=usage-settlement still counts the repair, because provider inference has already happened. providerInvoked=false and pre-inference-reservation remain zero-attempt proofs.
+- Existing regressions cover both cases: a repair reservation failure must count zero; a second repair whose usage settlement fails with D1_QUERY_FAILED must count two repair inferences. Re-run all five exact-head gates after this patch; no earlier SHA result transfers.
+- Production remains Worker v417 at 100%; no D1 write/migration, Worker operation, Cron/model/secret/quota/plan change, synthetic heartbeat, challenge replay, public Moltbook action or paid service occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:39:18Z.
