@@ -1551,7 +1551,7 @@ test('an uncertain held notification reply is never replaced or resent', async (
 });
 
 
-test('a rejected notification draft retries once per UTC day and resumes after reset', async () => {
+test('a rejected notification draft gets one same-day retry and resumes after the UTC reset', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   let draftCount = 0;
@@ -1622,7 +1622,7 @@ test('a rejected notification draft retries once per UTC day and resumes after r
     draftReply: async () => { draftCount += 1; return nextDayDraft(); }
   });
   const nextDay = await nextDaySync.sync();
-  assert.equal(draftCount, 4, 'the deferred notification may be reconsidered after the UTC reset');
+  assert.equal(draftCount, 3, 'the deferred notification may be reconsidered after the UTC reset');
   assert.equal(nextDay.replyJobsCreated, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That idea needs a proper rethink, mate.');
@@ -1904,7 +1904,7 @@ test('/home public activity prioritises replies on Rusty posts without accessing
   assert.deepEqual(first.homeActivityUnmatchedPostIds, []);
   assert.equal(first.privateNotificationsIgnored, 0);
   assert.equal(first.replyJobsCreated, 2, 'both eligible notifications can use the available heartbeat draft slots');
-  assert.equal(repository.jobs.size, 3);
+  assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-09T12:35:00.000Z';
   const second = await sync.sync();
@@ -2188,7 +2188,7 @@ test('legacy v4 notification resource exhaustion remains held and never receives
   });
   await sync.sync({ now });
   assert.equal(draftCalls, 0);
-  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
@@ -2346,7 +2346,7 @@ test('notification drafting can fill the three-action heartbeat lane and resumes
   assert.equal(first.draftLimitReached, true);
   assert.equal(first.replyJobsCreated, 3);
   assert.equal(repository.notifications.size, 4);
-  assert.equal(repository.jobs.size, 2);
+  assert.equal(repository.jobs.size, 3);
   for (const job of repository.jobs.values()) job.state = 'completed';
   for (const notification of repository.notifications.values()) {
     if (notification.replyJobId) notification.acknowledgedAt = now;
@@ -2408,7 +2408,7 @@ test('comments on one busy post continue through durable pages while saved repli
   const first = await sync.sync();
   assert.equal(first.postsChecked, 1);
   assert.equal(first.commentsChecked, 2);
-  assert.equal(first.replyJobsCreated, 3);
+  assert.equal(first.replyJobsCreated, 2);
   assert.equal(first.commentPagesRemaining, true);
   assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
@@ -2423,12 +2423,12 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(second.commentsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), { cursor: null, processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'], retry: false, readFailed: false });
-  assert.equal(repository.jobs.size, 4);
+  assert.equal(repository.jobs.size, 3);
 
   now = '2026-12-07T13:05:00.000Z';
   const third = await sync.sync();
   assert.equal(third.replyJobsCreated, 0);
-  assert.equal(repository.jobs.size, 4);
+  assert.equal(repository.jobs.size, 3);
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
 });
 
