@@ -1,3 +1,17 @@
+## 2026-12-25T01:05:06Z — v397 live; corrected CPU activation baseline; acceptance pending
+
+- Worker v397 at 100% traffic; exact source `38fa5d29a3351f3fb440b135c866fff47996a054`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`; Cron unchanged.
+- PR #1343 merged at 00:45:21Z; controlled release #51696312009 SUCCESS at 00:47:35Z, 36/36 steps. Readback-only recovery is separately counted, not a new per-wake public attempt. Exact-SHA Source CI, first-pass writing, fast feedback, offline CPU profile and release gates passed.
+- Both 00:15 Profile A and 00:45 Profile B heartbeats predate v397. First post-v397 natural validation 01:15 Profile A / 01:30 review; next 01:45 Profile B / 02:00.
+- Profile B RSS cursor is durably active: last scanned `bank-of-england-news`, next `federal-reserve-press`, protected subrequest lane exhausted. Resume at natural 01:45; no request was sent.
+- Corrected stable Workflow-backed CPU boundary: Worker v340 deployment `3eda45da-f639-4e2d-9c10-801c3589af3c`, 100% at `2026-12-23T12:25:16.984113Z`. In the 48h window, 73/73 Cron slots after this boundary had Workflow instances and success; CPU median 4.912ms, p95 10.622ms, max 10.981ms. Pre-stable slots included 19 without Workflow instances and CPU up to 1,357.574ms.
+- RST-CPU-20261225-001 remains OPEN. Five post-stable samples were >=10ms, but all Cron statuses succeeded and no CPU-limit error was recorded. Strict 5ms p95 / 10ms max gate remains disabled pending a safe repair-forward strategy; do not set `RUSTY_WORKFLOW_ACTIVATED_AT` yet because current baseline would fail it.
+- RST-HB-20261225-005 CLOSED: legacy `heartbeat_state.lastRun` tracks lease-managed public-action completions, not every Workflow. No stuck lease.
+- No new runtime fix justified by current CPU evidence; offline CPU profiles are not production CPU evidence. Do not infer CPU from Workflow duration.
+- Full handover: [CURRENT-HANDOVER-2026-12-25-0105.md](CURRENT-HANDOVER-2026-12-25-0105.md).
+
+---
+
 ## 2026-12-25T01:00:40Z — v397 live; post-release acceptance pending
 
 - PR #1343 merged; exact release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; Worker v397/version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`, deployment `d3f4302b-e445-47e3-903a-eb5655c76326`, 100% traffic. Release #51696312009 SUCCESS, 36/36 steps.
