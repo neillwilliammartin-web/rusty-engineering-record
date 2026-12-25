@@ -1466,3 +1466,20 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No manual Worker deployment/restart/pause, D1 write/migration, synthetic heartbeat, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at:** `2026-12-25T15:44:37Z`; **recorded_at:** `2026-12-25T15:46:18Z`.
+
+
+## 2026-12-25T15:46:18Z — 15:15 report supplemental evidence; Canva visual draft left unsaved
+
+- The 15:15 Profile A report page `44181aff-b0fd-81a3-bca4-ef63044c54a6` was supplemented with an independent PostHog read: one `rusty_heartbeat_summary` event matched `heartbeat_id=rusty-online-20261225151500000` at 15:15:00Z. It confirms `completed-with-holds`, 31 steps, one accepted notification draft, one reply job created, zero public writes, inbox cursor held with more items, and no inbox read failure. This does not change the heartbeat FAIL status.
+- Exact Cloudflare Workers Observability query for dataset `cloudflare-workers`, service `rusty-moltbook-live`, and the same heartbeat ID returned one `rusty-workflow-instance-started` event at 15:15:47.986Z and zero matching error events. No per-invocation CPU metric was available from this query. Observability Free status was normal with a 500 MB/day event limit; this is not the account-wide Worker/D1 reserve.
+- The Notion report page and permanent report template were updated at 15:46:18Z: PostHog now records the independently verified event; the template now states the shared 50/day publishing allowance across both profiles with no separate notification-reply publishing sub-cap, and labels the Canva item as the nine-page visual report rather than a masthead.
+- A separate nine-page Canva working copy was created from the approved source design `DAHehZ6S1pM`, copy ID `DAHev51l8MY`. The original source remains untouched. Transaction `701962030474580762` has unsaved page 1–2 edits only; no save or user approval occurred. The paired Canva report remains PENDING and must not be represented as complete.
+- Tooling errors and recovery (no production/source mutation):
+  - Cloudflare telemetry-key discovery initially rejected RFC3339 string bounds; retry with Unix-millisecond bounds succeeded and confirmed the `heartbeatId` key. Observed in the 15:30 UTC review window; the connector did not expose the exact failed-call second.
+  - An initial Canva `edit_design` call included unsupported `design_id`; rejected before mutation. The retry with the transaction ID only succeeded for pages 1–2. The rejection was observed at 15:40:41Z.
+  - A local JavaScript thumbnail-summary helper had a syntax error; no tool action or design state changed.
+  - Browserless thumbnail screenshot was rate-limited by the connected account. The signed-thumbnail download was rejected by the container URL guard; a subsequent container `curl` attempt could not reach the external host. No image file was created and no paid service was used. These preview failures occurred between 15:40:41Z and 15:43:21Z; exact seconds were not exposed.
+- PR #1364 state changed during this checkpoint: GitHub showed it ready/open/mergeable at 15:44:31Z, then merged by the authorised owner at 15:44:37Z as merge commit `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`. Controlled release run #51809172783 was in progress at the last recorded checkpoint; v417 remains the last independently confirmed Worker until Cloudflare confirms v418. The next natural 15:45 heartbeat must be reviewed at 16:00 before any further release decision.
+- No manual heartbeat, public Moltbook action, D1 write/migration, Worker restart/pause, challenge replay, paid service, model/secret/quota/plan/Cron change occurred in this checkpoint.
+
+**recorded_at:** `2026-12-25T15:46:18Z`.
