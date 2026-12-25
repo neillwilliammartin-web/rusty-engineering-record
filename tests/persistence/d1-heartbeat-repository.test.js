@@ -57,9 +57,9 @@ function fixture() {
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiVerificationChecks: { dailyLimit: 540, parent: 'aiNeurons' },
     aiCalls: { dailyLimit: null },
-    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 50 }
+    commentReplyAttempts: { dailyLimit: 55 }
   });
   const repository = createD1HeartbeatRepository(db, { limits, clock: () => current });
   return { db, ...db, repository: assertD1HeartbeatRepository(repository), limits, setNow(value) { current = value; } };
@@ -1177,9 +1177,9 @@ test('resource reservations enforce parent buckets and settle once', async () =>
 test('combined comment budget snapshot reads uncertain joined actions and notification use consistently', async () => {
   const db = sqliteD1();
   const limits = createLimitTable({
-    ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
+    ordinaryComments: { dailyLimit: 55, parent: 'commentReplyAttempts' },
     notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
-    commentReplyAttempts: { dailyLimit: 50 }
+    commentReplyAttempts: { dailyLimit: 55 }
   });
   const repository = createD1HeartbeatRepository(db, {
     limits, clock: () => '2026-12-20T22:45:00.000Z'
@@ -1209,9 +1209,9 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
   assert.equal(snapshot.joinedUsed, 0,
     'uncertain joined comments consume capacity but are not successful public comments');
   assert.equal(snapshot.joinedUncertain, 24);
-  assert.equal(snapshot.remaining, 11);
+  assert.equal(snapshot.remaining, 16);
 
-  for (let index = 24; index < 35; index += 1) {
+  for (let index = 24; index < 40; index += 1) {
     const reserved = await repository.reserveCommunityAction({
       idempotencyKey: 'pending-joined-comment-' + index,
       actionType: 'thread-participation', now: at
@@ -1219,10 +1219,10 @@ test('combined comment budget snapshot reads uncertain joined actions and notifi
     assert.equal(reserved.ok, true);
   }
   snapshot = await repository.getSharedCommentReplyBudgetSnapshot(at);
-  assert.equal(snapshot.committed, 50);
+  assert.equal(snapshot.committed, 55);
   assert.equal(snapshot.remaining, 0);
   assert.equal(snapshot.joinedUncertain, 24);
-  assert.equal(snapshot.joinedPending, 11);
+  assert.equal(snapshot.joinedPending, 16);
   assert.equal(snapshot.joinedUsed, 0);
 });
 
