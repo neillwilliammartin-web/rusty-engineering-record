@@ -1,15 +1,14 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0124.md](CURRENT-HANDOVER-2026-12-25-0124.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0756.md](CURRENT-HANDOVER-2026-12-25-0756.md)
 
-**As of:** 2026-12-25T01:24:02Z
+**As of:** 2026-12-25T07:56:00Z
 
-**Production:** Worker v399 at 100%; source SHA `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`; deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`.
+**Production:** Worker v399 at 100%; version 59c25ee6-370c-4c29-8c97-2ff80b6a6e01; deployment 06ffcb8a-082d-4283-ada5-c977c2ff4a5e; source 9847a8593fc58a39bab1b0b5ca43e314b42c2222.
 
-**Release:** Consolidated PR #1345 merged; controlled release #51701071536 SUCCESS, 36/36 deployment steps. Natural operational acceptance PENDING.
+**Release:** PR #1346 merged (654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1), but controlled release #51750442778 stopped at exact Workflow-error reconciliation (13 vs 7). No Worker upload or traffic promotion. PR #1348 is the sole follow-up candidate; corrected exact-head checks are running. PR #1347 is closed as duplicate.
 
-**Next:** 01:45 Profile B / 02:00 review. Verify GET-only stale recovery, same-wake attempt counts, RSS cursor continuation and v399 Cron CPU. No manual heartbeat/replay.
-
+**Next:** complete PR #1348 exact-head checks, then use its guarded release marker. Next natural heartbeat 08:15 Profile A / 08:30 review. No manual heartbeat/replay.
 ---
 
 
