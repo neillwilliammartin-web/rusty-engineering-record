@@ -32,6 +32,10 @@ Canonical reversible archive register for `neillwilliammartin-web/rusty-engineer
 
 ## Verified archive entries
 
+| 2026-12-25 | `fix/readback-completion-continuation-20261225` | `f3c70dce86b18c83d8e336778d3c38de1682e48a` | `archive/recycle-bin/2026-12/branch-fix/readback-completion-continuation-20261225` | PR #1339 merged | Corrects continuation to use actual readback completion result. Source and archive refs independently read back at exact SHA (1/1). | Original ref retained |
+| 2026-12-25 | `fix/durable-discussion-job-ids-in-heartbeat-reports-20261225` | `4589ae28846e4b8c3eeea47123d639cd80430c50` | `archive/recycle-bin/2026-12/branch-fix/durable-discussion-job-ids-in-heartbeat-reports-20261225` | PR #1340 merged | Carries persisted discussion job IDs into durable heartbeat reports. Source and archive refs independently read back at exact SHA (1/1). | Original ref retained |
+| 2026-12-25 | `fix/heartbeat-wake-public-action-report-20261225` | `545aef35940e4557516a80b4bcb37b722fccf983` | `archive/recycle-bin/2026-12/branch-fix/heartbeat-wake-public-action-report-20261225` | PR #1342 merged | Corrects nested per-wake public-action verification/profile reporting. Source and archive refs independently read back at exact SHA (1/1). | Original ref retained |
+
 
 | 2026-12-25 | `fix/wake-readback-not-attempt-20261225` | `9b84c5b76978ff7de873b0e8024c30be13fcaf07` | `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225` | PR #1343 merged | Readback-only recovery is no longer counted as a new public attempt in the same wake; explicit readback-only count and regression coverage. Exact SHA verified after archive creation. | Original ref retained |
 
