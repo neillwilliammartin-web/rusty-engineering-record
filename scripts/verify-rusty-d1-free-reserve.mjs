@@ -184,6 +184,82 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     failedStepName: 'rusty-online-20261224224500000:18:public-readback:public-readback:fd8d4615-1',
     resolution: 'Settled usage reservations are now terminal and idempotent; a later uncertain readback preserves the earlier measured charge instead of aborting recovery.'
   })
+
+  // Exact Profile A continuation failures on v399, independently read back from
+  // Cloudflare. PR #1346 fixes the duplicate completed-work-unit identity; these
+  // six pre-activation records remain allowlisted only by exact metadata match.
+  Object.freeze({
+    id: 'rusty-online-20261225021500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T02:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-25T02:15:48.967Z',
+    endedAt: '2026-12-25T02:17:17.019Z',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 31,
+    resolution: 'Exact pre-activation v399 failure; duplicate continuation identity is fixed in PR #1346.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225031500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T03:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-25T03:15:49.073Z',
+    endedAt: '2026-12-25T03:17:05.997Z',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 31,
+    resolution: 'Exact pre-activation v399 failure; duplicate continuation identity is fixed in PR #1346.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225041500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T04:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-25T04:15:48.511Z',
+    endedAt: '2026-12-25T04:17:15.686Z',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 30,
+    resolution: 'Exact pre-activation v399 failure; duplicate continuation identity is fixed in PR #1346.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225051500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T05:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-25T05:15:49.226Z',
+    endedAt: '2026-12-25T05:16:21.160Z',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 22,
+    resolution: 'Exact pre-activation v399 failure; duplicate continuation identity is fixed in PR #1346.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225061500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T06:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-25T06:15:48.431Z',
+    endedAt: '2026-12-25T06:17:22.043Z',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 30,
+    resolution: 'Exact pre-activation v399 failure; duplicate continuation identity is fixed in PR #1346.'
+  }),
+  Object.freeze({
+    id: 'rusty-online-20261225071500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-25T07:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-25T07:15:48.497Z',
+    endedAt: '2026-12-25T07:16:38.751Z',
+    errorName: 'TypeError',
+    errorMessage: 'active Workflow work unit is already marked complete',
+    stepCount: 30,
+    resolution: 'Exact pre-activation v399 failure; duplicate continuation identity is fixed in PR #1346.'
+  })
 ]);
 
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
