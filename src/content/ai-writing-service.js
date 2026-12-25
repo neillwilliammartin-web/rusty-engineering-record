@@ -1578,14 +1578,23 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
-          repairAttempts: repairInferenceNotInvoked ? 0 : repairAttempt + 1,
+          repairAttempts: repairInferenceNotInvoked ? repairAttempt : repairAttempt + 1,
           firstAttemptFailure: failureReason,
           firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
           ...(diagnostics?.criticReview ? { criticReview: diagnostics.criticReview } : {})
         };
       }
+      const currentRepairNotInvoked = repaired?.reservationDiagnostics?.providerInvoked === false ||
+        repaired?.reservationDiagnostics?.stage === 'pre-inference-reservation' ||
+        repaired?.reason === 'ai-daily-neuron-quota-exhausted' ||
+        repaired?.repairDiagnostics?.providerInvoked === false ||
+        repaired?.repairDiagnostics?.failureStage === 'pre-inference-reservation';
+      const repairAttemptsUsed = Math.max(
+        repairAttempt + (currentRepairNotInvoked ? 0 : 1),
+        Number(repaired?.repairAttempts ?? 0)
+      );
       return { ...repaired,
-        repairAttempts: Math.max(repairAttempt + 1, Number(repaired?.repairAttempts ?? 0)),
+        repairAttempts: repairAttemptsUsed,
         repairAttempted: true,
         firstAttemptFailure: failureReason,
         firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
@@ -2269,7 +2278,20 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       'research-synthesizer': 'aiResearchRecommendations'
     };
     const neuronBucket = neuronBuckets[purpose] ?? 'aiCommunityComments';
-    const reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
+    let reservation;
+    try {
+      reservation = await repository.reserveUsage(neuronBucket, callReservationEstimate, jobId, now);
+    } catch (cause) {
+      // A reservation exception occurs before the provider call. Preserve its
+      // error chain for D1 quota classification and mark it as no inference.
+      const error = new Error(String(cause?.message ?? cause ?? 'AI reservation failed'));
+      error.name = cause?.name ?? 'Error';
+      if (cause?.code !== undefined) error.code = cause.code;
+      error.stage = 'pre-inference-reservation';
+      error.providerInvoked = false;
+      error.cause = cause;
+      throw error;
+    }
     if (reservation?.ok !== true || reservation.reservation?.status !== 'pending') {
       const reason = reservation?.reason ?? 'neuron-budget-reservation-denied';
       return {
