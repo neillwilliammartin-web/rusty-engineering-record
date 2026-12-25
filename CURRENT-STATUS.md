@@ -1,3 +1,10 @@
+## 2026-12-25T16:06:41Z — PR #1366 hardened; release remains held
+
+- Canonical PR #1366 is OPEN / DRAFT at exact head 8391f3d682cb5c6b24480639895125bc239d1341. The latest commit adds fail-closed quota-lock read/persistence accounting and two regression tests. Exact-head Source CI, fast feedback, first-pass writing and offline CPU profile all pass. Offline verification is N/A under the documented path filter; Source CI full offline suite covers the affected tests.
+- PR #1367 is closed unmerged; its four source/test file blob SHAs match PR #1366 exactly. Its original branch is preserved at exact SHA 82b6d63c42d18656030e5aecb38da142fc829e2c in RECYCLE-BIN.md. PR #1366 is the sole active candidate.
+- PR #1366 was briefly marked ready at 16:04:39Z and returned to DRAFT at 16:05:41Z because the 15:45 public reply remains visible-unverified. Do not mark ready, merge or release before the scheduled 16:17:57.708Z recovery and a clean idle preflight.
+- Worker v417 remains at 100%; PR #1364 is source-merged but not deployed. No production change.
+
 ## 2026-12-25T16:05:18Z — canonical PR #1366 updated; v418 promotion still safely held
 
 - Production remains Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, bundle SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`. PR #1364 merge `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` is source-merged but not deployed; release run #51809172783 stopped safely at the active-Workflow idle gate before upload/staging/traffic shift.
