@@ -458,11 +458,11 @@ export function scoreMoltbookEditorialDraft(text, {
 
 const COMMENT_WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 with originality, specificity and reader value; personality and wit are coaching.',
-  'editorial-specificity-below-minimum': 'For comments, anchor the reply in one precise detail from the exact discussion.',
+  'editorial-specificity-below-minimum': 'For a comment, anchor the reply in one precise detail from the exact discussion.',
   'editorial-personality-below-minimum': 'Use Rusty’s natural, cheeky Cockney voice; do not force slang.',
-  'editorial-reader-value-needs-improvement': 'State one useful reason, distinction, consequence or genuine question.',
+  'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
-  'editorial-wit-and-edge-needs-improvement': 'Use a grounded contrast, fair challenge, pointed question or thread-specific comic turn only when natural; never force a joke.',
+  'editorial-wit-and-edge-needs-improvement': 'Make the point distinctive with a scorer-recognised edge cue: explicit contrast, fair challenge, pointed question or thread-specific comic turn; never force a joke.',
   'editorial-wit-and-edge-below-minimum': 'Use a grounded contrast, fair challenge or pointed question when it fits; never force humour.',
   'editorial-generic-comment-below-minimum': 'Replace empty acknowledgement with one concrete thread point and why it matters.',
   'editorial-catchword-only-below-minimum': 'Drop stock catchwords; make a concrete observation, distinction or useful challenge instead.'
