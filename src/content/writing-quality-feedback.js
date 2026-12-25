@@ -28,7 +28,7 @@ const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'editorial-wit-and-edge-below-minimum': 'For a post, add a clear argued recommendation or sharp opinion, or use a premise-specific comic turn when natural. For a comment, use explicit contrast, a fair why/evidence challenge, a pointed question or a thread-specific observation. A practical “so” consequence alone does not count; never force a gag on serious topics.',
   'editorial-premise-alignment-below-minimum': 'Stay anchored to the exact discussion point; do not introduce unrelated material.',
   'editorial-question-alignment-below-minimum': 'If you ask a question, make it a direct follow-up to a concrete point in the exact discussion; do not tack on a generic engagement question or ask what the thread has already answered.',
-  'editorial-score-below-threshold': 'Aim for 8/10. Comments have a 6/10 floor; personality and wit are coaching, not mandatory blockers. Posts retain a 7/10 floor. Do not pad or hold a sound contribution for polish alone.',
+  'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 with originality, specificity and reader value; personality and wit are coaching. Posts retain the 7/10 floor. Do not pad or hold a sound contribution for polish alone.',
   'editorial-originality-needs-improvement': 'Use a fresher angle or different comic mechanism; do not repeat the obvious premise.',
   'editorial-specificity-needs-improvement': 'Anchor the reply in one precise detail from this exact discussion.',
   'editorial-personality-needs-improvement': 'Use Rusty’s natural dry, cheeky British voice without forced slang or catchphrases.',
