@@ -1595,3 +1595,17 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production D1 write/migration, Worker/Cron/Workflow change, manual heartbeat/replay, public test action, model/secret/quota/plan change, paid service or rollback/restart/pause occurred. v417 remains live.
 
 **event_at:** PR merge 15:44:37Z; controlled release failure 15:46:23Z; **recorded_at:** 2026-12-25T15:57:27Z.
+
+
+## 2026-12-25T16:01:34Z — 15:45 Profile B heartbeat reviewed; Notion report and handover updated
+
+- The required 16:00 review followed the reporting order: current UTC time, Rusty Heartbeat Control Board, Rusty Heartbeat Timetable, then exact Cloudflare Workflow/Workers Observability and public verification evidence.
+- Published the full ten-section report and 17-department scorecard: https://app.notion.com/p/44181affb0fd81c8a25ac7bdcf73babd?pvs=204. Updated the Control Board and Timetable with the 16:00 checkpoint, pending public readback recovery, and next natural slot.
+- Authoritative 15:45 instance `rusty-online-20261225154500000`: 33 steps, `success=true`, `error=null`, 15:45:48.327–15:48:01.688 UTC; logical heartbeat `completed-with-holds`. Seven discovery requests and three thread reads completed. Three discussion drafts repaired and accepted; one candidate deferred. Five notifications processed/persisted; cursor checkpoint committed. One new notification reply draft accepted and queued.
+- One public reply submission was accepted and is visible via anonymous thread readback, but remains **visible-unverified**; no green Verified badge, profile Comments tab listing or parent-relation confirmation. New remote ID `3ca90dd9-a901-4d0e-b7bb-e5a9a7dd8b24`; older uncertain ID `1f8a1bae-6917-4df1-896c-e9f869fb6db0`. Both remain readback-only; no resubmission. No new original post or discussion-comment submission.
+- Recovery lease expires `2026-12-25T16:17:32.148Z`; public readback recovery alarm `2026-12-25T16:17:57.708Z`. Next natural slot is Profile A at 16:15; review 16:30. It may be deferred by the lease.
+- PR #1364 merge at 15:44:37 was premature relative to the required 16:00 hold. Release run #51809172783 failed safely before upload/staging/traffic shift because the natural 15:45 Workflow was active. Worker v417 remains at 100%; no deployment or rollback.
+- PR #1366 remains the single active draft candidate at exact head `8c2dc18a0303f3e632a596e031c9879b8173e744`. Four GitHub Actions checks pass; offline verification regression is N/A by path filter and covered by Source CI. The separate Cloudflare Workers and Pages check is queued but is not one of the five repository release gates. Do not merge while public verification is pending.
+- Duplicate source branch snapshots were preserved at exact SHA in `RECYCLE-BIN.md`; original source branch remains untouched. Created `CURRENT-HANDOVER-2026-12-25-1600.md` and updated README to point to it. No production D1 migration/manual write, Worker deployment/restart/pause, synthetic heartbeat, challenge replay, public test action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at:** `2026-12-25T15:45:48.327Z–15:48:01.688Z`; **reviewed_at:** `2026-12-25T16:00:01Z`; **recorded_at:** `2026-12-25T16:01:34Z`.
