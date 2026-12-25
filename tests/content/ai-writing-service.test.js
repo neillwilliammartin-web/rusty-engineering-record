@@ -709,7 +709,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
   assert.match(inputs[1].messages[0].content, /Target 8\/10|8\/10 target/i);
-  assert.match(inputs[1].messages[0].content, /comments: 6\/10, personality\/wit advisory/i);
+  assert.match(inputs[1].messages[0].content, /posts 7\/10/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
@@ -896,7 +896,7 @@ test('scheduled-post first pass targets 8/10 while preserving the 7/10 acceptanc
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
-  assert.match(firstPrompt, /posts: 7\/10/i);
+  assert.match(firstPrompt, /posts 7\/10/i);
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Task: ' + task), 'repair must retain the original scheduled-post task: ' + repairPrompt);
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
@@ -1248,7 +1248,7 @@ for (const scenario of [
     assert.equal(inputs.length, 2);
     const firstPrompt = inputs[0].messages[0].content;
     assert.match(firstPrompt, /Target 8\/10|8\/10 target/iu);
-    assert.match(firstPrompt, /comments: 6\/10, personality\/wit advisory/i);
+    assert.match(firstPrompt, /comments 6\/10, personality\/wit advisory/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Vary (?:the )?opening, angle and sentence shape using recentHistory and recentStyleGuard/i
       : /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i);
@@ -2389,7 +2389,7 @@ for (const historical of [
       const repairPrompt = prompts[1].messages[0].content;
       assert.match(repairPrompt, /6\/10/u);
   assert.match(repairPrompt, /8\/10/u);
-      assert.match(repairPrompt, /comments: 6\/10, personality\/wit advisory/i);
+      assert.match(repairPrompt, /comments 6\/10, personality\/wit advisory/i);
       if (historical.reasons.includes('editorial-personality-needs-improvement')) {
         assert.match(repairPrompt, /recognisable Cockney London voice/u);
       }
