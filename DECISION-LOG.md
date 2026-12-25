@@ -1375,3 +1375,15 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - No production Worker/D1/Workflow/Cron operation, synthetic heartbeat, challenge replay, public Moltbook action, paid service, model/secret/quota/plan change occurred in this branch preparation. Open PR as draft and require all five exact-head gates before any further release.
 
 **event_at / recorded_at:** 2026-12-25T15:46:04Z.
+
+
+
+## 2026-12-25T16:00:51Z — consolidate additional fail-closed quota-lock handling into canonical PR #1366
+
+- PR #1367's additional hardening is absorbed into this canonical PR #1366 branch. The two branches were compared: `src/platform/moltbook-notification-sync.js` and its tests were identical; PR #1367's `src/content/ai-writing-service.js` and its tests contained all PR #1366 changes plus the explicit quota-lock hardening and two additional regressions. Those complete source/test files are now copied into this branch.
+- Added explicit pre-inference quota-lock-read tagging, removed the ambiguous untagged D1-query zero-attempt heuristic, tagged quota-lock persistence failures after provider invocation, and settled the reserved AI usage before propagating such a persistence failure.
+- PR #1366 remains the sole canonical follow-up; its head changes in this commit, so all exact-head release gates must rerun. Keep it draft until those gates pass. Do not merge while the prior controlled release and natural heartbeat acceptance are pending.
+- PR #1367 is a duplicate and will be closed unmerged after exact source preservation. Its original source ref remains unchanged and will be archived at exact SHA.
+- No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
+
+**event_at / recorded_at:** `2026-12-25T16:00:51Z`.

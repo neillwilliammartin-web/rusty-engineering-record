@@ -2950,6 +2950,83 @@ test('structured repair reservation denials do not consume inference attempts', 
   }
 });
 
+test('a repair quota-lock read failure is a pre-inference failure and does not consume a repair attempt', async () => {
+  const repo = repository();
+  let lockReads = 0;
+  repo.getAiQuotaLock = async () => {
+    lockReads += 1;
+    if (lockReads === 2) {
+      throw Object.assign(new Error('temporary quota-lock read failure'), { code: 'D1_QUERY_FAILED' });
+    }
+    return null;
+  };
+  let modelCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      modelCalls += 1;
+      return { response: 'Not quite yet', usage: { neurons: 8 } };
+    } },
+    repository: repo,
+    clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A reply about a queue that keeps backing up',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The author says arrival times are not recorded and asks how to stop the queue backing up.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    maxRewriteAttempts: 2
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'draft-repair-pipeline-failed');
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.repairDiagnostics.providerInvoked, false);
+  assert.equal(result.repairDiagnostics.failureStage, 'pre-inference-reservation');
+  assert.equal(modelCalls, 1);
+});
+
+test('a quota-lock persistence failure after provider invocation still counts the repair and settles usage', async () => {
+  const repo = repository();
+  let settleCalls = 0;
+  const originalSettle = repo.settleUsage.bind(repo);
+  repo.settleUsage = async (...args) => {
+    settleCalls += 1;
+    return originalSettle(...args);
+  };
+  repo.saveAiQuotaLock = async () => {
+    throw Object.assign(new Error('quota lock store unavailable'), { code: 'D1_QUERY_FAILED' });
+  };
+  let modelCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      modelCalls += 1;
+      if (modelCalls === 1) return { response: 'Not quite yet', usage: { neurons: 8 } };
+      throw Object.assign(new Error('daily neuron quota exhausted'), { code: 4006 });
+    } },
+    repository: repo,
+    clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A reply about a queue that keeps backing up',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The author says arrival times are not recorded and asks how to stop the queue backing up.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    maxRewriteAttempts: 2
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'draft-repair-pipeline-failed');
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.repairDiagnostics.providerInvoked, true);
+  assert.equal(result.repairDiagnostics.failureStage, 'workers-ai-response');
+  assert.equal(settleCalls, 2);
+  assert.equal(modelCalls, 2);
+});
+
 test('a repair usage-settlement failure still counts the provider inference against the notification attempt cap', async () => {
   const repo = repository();
   const originalSettle = repo.settleUsage.bind(repo);
