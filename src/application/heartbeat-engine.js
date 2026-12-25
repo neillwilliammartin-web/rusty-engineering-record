@@ -2409,7 +2409,7 @@ export async function runHeartbeat(input, ports) {
   };
 
   const applyCommentDailyPacing = async () => {
-    // Pace the combined 55/day allowance across UTC day. The ceiling grows
+    // Pace the combined 50/day platform allowance across the UTC day. The ceiling grows
     // by roughly one action per natural :15/:45 wake; unused capacity carries
     // forward, while lane selection alternates notification and discussion.
     input.commentPacingHold = null;
