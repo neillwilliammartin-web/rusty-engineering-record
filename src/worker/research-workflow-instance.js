@@ -108,6 +108,7 @@ export function createWorkflowNotificationSyncSummary({
   const available = notificationOutcome?.status === 'pending-cursor-commit';
   const durableBacklogAvailable =
     (typeof replyOutcome?.jobId === 'string' && replyOutcome.jobId.trim().length > 0) ||
+    (Array.isArray(replyOutcome?.jobIds) && replyOutcome.jobIds.length > 0) ||
     (Number.isInteger(postQueueOutcome?.replyWorkPendingCount) &&
       postQueueOutcome.replyWorkPendingCount > 0);
   return Object.freeze({ available, durableBacklogAvailable });
@@ -365,8 +366,10 @@ async function runResearchWorkflowWork({
   // primary inbox is being drained. This Workflow uses only the saved inbox,
   // current page IDs and durable comment retry markers for post selection.
   // Profile B must spend its protected discovery and fresh-thread-read
-  // allowance before the notification lane gets a turn. The 11-unit slice
-  // covers seven discovery sources, their finalization, and three fresh reads.
+  // allowance before the notification lane gets a turn. Production evidence
+  // showed the former 11-unit slice stopping after only four of seven discovery
+  // requests despite completing all three fresh reads; allow a bounded 16-unit
+  // slice while retaining the global 48-step heartbeat ceiling.
   // A selected-but-not-started next unit is reselected from durable completion
   // keys after notifications; an incomplete unit is never retried in this run.
   let protectedResearchOutcome = null;
@@ -380,7 +383,7 @@ async function runResearchWorkflowWork({
       env,
       now: payload.scheduledAt,
       runtimeFactory,
-      maxSteps: 11
+      maxSteps: 16
     });
     workflowEnvelope = protectedResearchOutcome.envelope;
     if (protectedResearchOutcome.status === 'step-ceiling') {
@@ -523,8 +526,7 @@ async function runResearchWorkflowWork({
       runtimeFactory
     });
     workflowEnvelope = replyAcknowledgementOutcome.envelope;
-    if (workflowEnvelope.workUnit !== null ||
-        ['step-ceiling', 'held', 'deferred', 'failed'].includes(replyAcknowledgementOutcome.status)) {
+    if (workflowEnvelope.workUnit !== null || replyAcknowledgementOutcome.status === 'step-ceiling') {
       deferNotificationLane(workflowEnvelope, replyAcknowledgementOutcome.reason ?? `notification-ack-${replyAcknowledgementOutcome.status}`);
     }
   }
@@ -540,8 +542,9 @@ async function runResearchWorkflowWork({
     workflowEnvelope = replySelectionOutcome.envelope;
     const selectedReplyWorkUnitActive = workflowEnvelope.workUnit?.kind === 'notification-reply';
     if ((workflowEnvelope.workUnit !== null && !selectedReplyWorkUnitActive) ||
-        ['step-ceiling', 'held', 'deferred', 'failed'].includes(replySelectionOutcome.status)) {
-      deferNotificationLane(workflowEnvelope, replySelectionOutcome.reason ?? `notification-reply-selection-${replySelectionOutcome.status}`);
+        ['step-ceiling', 'held', 'deferred', 'failed', 'unavailable'].includes(replySelectionOutcome.status)) {
+      deferNotificationLane(workflowEnvelope, replySelectionOutcome.reason ??
+        `notification-reply-selection-${replySelectionOutcome.status}`);
     } else if (replySelectionOutcome.status === 'available') {
       replyOutcome = await runNotificationReplyDraftStep({
         step,
@@ -551,9 +554,12 @@ async function runResearchWorkflowWork({
         runtimeFactory
       });
       workflowEnvelope = replyOutcome.envelope;
-      if (workflowEnvelope.workUnit !== null ||
-          ['step-ceiling', 'held', 'deferred', 'failed'].includes(replyOutcome.status)) {
-        deferNotificationLane(workflowEnvelope, replyOutcome.reason ?? `notification-reply-draft-${replyOutcome.status}`);
+      // Only an unfinished Workflow work unit blocks this lane. A held draft
+      // with no active work unit is a recorded terminal/retryable outcome;
+      // the durable notification selector can revisit it on a later wake.
+      if (workflowEnvelope.workUnit !== null || replyOutcome.status === 'step-ceiling') {
+        deferNotificationLane(workflowEnvelope, replyOutcome.reason ??
+          `notification-reply-draft-${replyOutcome.status}`);
       }
     } else {
       replyOutcome = replySelectionOutcome;
@@ -571,11 +577,15 @@ async function runResearchWorkflowWork({
     const postWorkRemains = postQueueOutcome.status === 'more-pending' ||
       postQueueOutcome.hasMore === true ||
       (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
-    const replyWorkRemains = replySelectionOutcome.status === 'available' &&
-      (!Number.isInteger(replySelectionOutcome.selectedCount) ||
-        replySelectionOutcome.selectedCount > 1);
+    const postWorkBlocksInboxCursor =
+      ['deferred', 'held', 'step-ceiling', 'failed', 'unavailable'].includes(postQueueOutcome.status) ||
+      (postWorkRemains && postQueueOutcome.cursorCheckpointed !== true);
+    // The post queue has its own durable scan cursor. Once the selected post
+    // batch has been checkpointed, later queued posts can resume independently;
+    // only uncheckpointed comment-page work may keep this inbox page open.
+    // Saved notification replies are also independently selected on later wakes.
     pageCursorOutcome = notificationOutcome.pageCommit &&
-        !postWorkRemains && !replyWorkRemains
+        !postWorkBlocksInboxCursor
       ? await runNotificationInboxPageCursorCommitStep({
           step,
           envelope: workflowEnvelope,
@@ -585,9 +595,7 @@ async function runResearchWorkflowWork({
         })
       : Object.freeze({
           status: notificationOutcome.pageCommit ? 'held' : 'skipped',
-          reason: postWorkRemains
-            ? 'notification-post-work-remains'
-            : replyWorkRemains ? 'notification-reply-work-remains' : null,
+          reason: postWorkBlocksInboxCursor ? 'notification-post-work-remains' : null,
           envelope: workflowEnvelope,
           persistedPageCursor: null
         });
@@ -722,8 +730,7 @@ async function runResearchWorkflowWork({
     leaseStartedAtMs <= recoveryFinishedAtMs &&
     recoveryFinishedAtMs < leaseExpiresAtMs &&
     readbackRecoveryCompletion?.deadlineReached === false;
-  const canContinueAfterReadbackRecovery = payload.workProfile === 'a' &&
-    publicActionWorkflowAvailable &&
+  const canContinueAfterReadbackRecovery = publicActionWorkflowAvailable &&
     (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
     initialPublicActionOutcome.readbackOnlyRecovery === true &&
     Number(initialPublicActionOutcome.publicWrites ?? 0) === 0 &&
@@ -783,10 +790,10 @@ async function runResearchWorkflowWork({
 
   workflowEnvelope = outcome.envelope;
 
-  // A GET-only thread recovery can consume the first public-action pass before
-  // the research lane creates fresh discussion jobs. Continue the same exact
-  // heartbeat lease after research so those newly queued comments can use the
-  // normal selector and all existing public-action safeguards in this wake.
+  // A GET-only recovery can consume the first public-action pass before fresh
+  // discussion jobs are submitted. Continue the same exact heartbeat lease for
+  // either profile when the recovered item is a safely isolated comment/reply;
+  // Profile B remains restricted to comment/reply kinds by the public selector.
   if (canContinueAfterReadbackRecovery && workflowEnvelope.stepCount <= 44) {
     if (workflowEnvelope.workUnit !== null) {
       const released = releaseResearchWorkUnitForNotifications(
