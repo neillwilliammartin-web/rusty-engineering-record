@@ -700,6 +700,7 @@ export async function runNotificationPostSelectionWorkflow({
       reason: selected.reason ?? null,
       envelope: current,
       postsProcessed: 0,
+      cursorCheckpointed: selected.status === 'empty',
       hasMore: selected.hasMore,
       remainingCount: selected.remainingCount,
       nextScanCursor: selected.nextScanCursor
@@ -728,6 +729,7 @@ export async function runNotificationPostSelectionWorkflow({
           postsProcessed,
           replyWorkPendingCount,
           hasMore: true,
+          cursorCheckpointed: false,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor,
           commentWorkUnitsProcessed
@@ -740,6 +742,7 @@ export async function runNotificationPostSelectionWorkflow({
           postsProcessed,
           replyWorkPendingCount,
           hasMore: true,
+          cursorCheckpointed: false,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
         });
@@ -791,6 +794,7 @@ export async function runNotificationPostSelectionWorkflow({
             postsProcessed,
             replyWorkPendingCount,
             hasMore: true,
+          cursorCheckpointed: false,
             remainingCount: Math.max(1, selected.remainingCount),
             nextScanCursor: selected.nextScanCursor
           });
@@ -806,6 +810,7 @@ export async function runNotificationPostSelectionWorkflow({
           postsProcessed,
           replyWorkPendingCount,
           hasMore: true,
+          cursorCheckpointed: false,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
         });
@@ -822,6 +827,7 @@ export async function runNotificationPostSelectionWorkflow({
           postsProcessed,
           replyWorkPendingCount,
           hasMore: true,
+          cursorCheckpointed: false,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
         });
@@ -836,6 +842,7 @@ export async function runNotificationPostSelectionWorkflow({
             postsProcessed,
             replyWorkPendingCount,
             hasMore: true,
+          cursorCheckpointed: false,
             remainingCount: Math.max(1, selected.remainingCount),
             nextScanCursor: selected.nextScanCursor
           });
@@ -860,6 +867,7 @@ export async function runNotificationPostSelectionWorkflow({
           postsProcessed,
           replyWorkPendingCount,
           hasMore: true,
+          cursorCheckpointed: false,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
         });
@@ -911,6 +919,7 @@ export async function runNotificationPostSelectionWorkflow({
           postsProcessed,
           replyWorkPendingCount,
           hasMore: true,
+          cursorCheckpointed: false,
           remainingCount: Math.max(1, selected.remainingCount),
           nextScanCursor: selected.nextScanCursor
         });
@@ -939,6 +948,7 @@ export async function runNotificationPostSelectionWorkflow({
     postsProcessed,
     replyWorkPendingCount,
     commentWorkUnitsProcessed,
+    cursorCheckpointed: true,
     hasMore: selected.hasMore,
     remainingCount: selected.remainingCount,
     nextScanCursor: selected.nextScanCursor
@@ -1604,7 +1614,11 @@ export async function runNotificationInboxPageCursorCommitStep({
       phase: 'notification-page',
       workUnit: null,
       completedWorkUnit: true,
-      cursor: { notificationPageCursor: persistedPageCursor },
+      cursor: {
+        notificationPageCursor: persistedPageCursor,
+        nextNotificationPageCursor: null,
+        notificationPageHasMore: false
+      },
       subrequestBudgetSnapshot: persisted.subrequestBudgetSnapshot
     });
     return Object.freeze({

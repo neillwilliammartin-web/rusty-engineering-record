@@ -1169,7 +1169,7 @@ test('duplicate notification sync does not create duplicate reply jobs', async (
         }] };
       }
     },
-    async draftReply() { return { text: 'A proper reply, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
+    async draftReply() { return { text: 'A proper reply, mate.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
   });
   await sync.sync();
   const second = await sync.sync();
@@ -1190,7 +1190,7 @@ test('inbox endpoint or response shape failure is reported as unavailable', asyn
       async getNotifications() { return { success: true, data: { account: { name: 'Rusty' } } }; },
       async getPostComments() { return { comments: [] }; }
     },
-    async draftReply() { return { text: 'A reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
+    async draftReply() { return { text: 'A reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } }; }
   });
   const result = await sync.sync();
   assert.equal(result.available, false);
@@ -1339,7 +1339,7 @@ test('new inbox notifications without a reply draft remain visible as pending wo
 
 
 
-test('notification reply text without AI-writing proof is held and never queued', async () => {
+test('notification reply text without AI-writing proof is deferred and never queued', async () => {
   const repository = makeRepository();
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty',
@@ -1355,7 +1355,7 @@ test('notification reply text without AI-writing proof is held and never queued'
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 1);
   const held = [...repository.jobs.values()][0];
-  assert.equal(held.state, 'held');
+  assert.equal(held.state, 'deferred');
   assert.equal(held.reason, 'notification-draft-rejected-retryable');
   assert.equal(held.payload.draftAttemptCount, 1);
 });
@@ -1375,7 +1375,7 @@ test('a long complete queued notification reply is retained without forced short
     id: 'notification-reply:comment-long', idempotencyKey: 'notification-reply:comment-long',
     priority: 3, reason: 'reply to a new Moltbook notification', kind: 'notification-reply',
     sourceId: 'post-1', createdAt: '2026-12-07T12:04:00.000Z', scheduledAt: '2026-12-07T12:04:00.000Z',
-    payload: { text: longText, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'old', usageVerified: true }, postId: 'post-1', parentCommentId: 'comment-long', notificationId, originalAuthor: 'OtherAgent', originalComment: comment.content, notificationReceivedAt: '2026-12-07T12:04:00.000Z' }
+    payload: { text: longText, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'old', usageVerified: true }, postId: 'post-1', parentCommentId: 'comment-long', notificationId, originalAuthor: 'OtherAgent', originalComment: comment.content, notificationReceivedAt: '2026-12-07T12:04:00.000Z' }
   });
   repository.jobs.set(oldJob.id, oldJob);
   let drafts = 0;
@@ -1387,7 +1387,7 @@ test('a long complete queued notification reply is retained without forced short
     },
     async draftReply() {
       drafts += 1;
-      return { text: 'A replacement should not be needed.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'replacement', usageVerified: true } };
+      return { text: 'A replacement should not be needed.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'replacement', usageVerified: true } };
     }
   });
   const result = await sync.sync();
@@ -1416,7 +1416,7 @@ test('an incomplete queued short reply is held and replaced with a complete shor
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
     readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-fragment' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-fragment', content: 'What do you reckon?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
-    async draftReply() { return { text: 'Mate, that plan needs a proper rethink.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'short-v2', usageVerified: true } }; }
+    async draftReply() { return { text: 'Mate, that plan needs a proper rethink.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'short-v2', usageVerified: true } }; }
   });
   const result = await sync.sync();
   const replacementId = 'notification-reply-short-v2:comment-fragment';
@@ -1437,7 +1437,7 @@ test('a previously replaced long draft with no short replacement is retried safe
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
     readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-retry' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-retry', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
-    async draftReply() { return { text: 'Blimey, that is a bold claim, so where is your proof, mate?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'retry', usageVerified: true } }; }
+    async draftReply() { return { text: 'Blimey, that is a bold claim, so where is your proof, mate?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'retry', usageVerified: true } }; }
   });
   await sync.sync();
   assert.equal(repository.jobs.get('notification-reply-short-v2:comment-retry').state, 'queued');
@@ -1449,13 +1449,13 @@ test('unfinished AI reply drafts are rejected rather than queued', async () => {
   const sync = createMoltbookNotificationSynchronizer({
     repository, agentName: 'Rusty', clock: { now: () => '2026-12-07T12:05:00.000Z' },
     readClient: { async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-bad-draft' }] }; }, async getPostComments() { return { comments: [{ id: 'comment-bad-draft', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; } },
-    async draftReply() { return { text: 'So now you are', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'bad', usageVerified: true } }; }
+    async draftReply() { return { text: 'So now you are', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'bad', usageVerified: true } }; }
   });
   const result = await sync.sync();
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 1);
   const held = [...repository.jobs.values()][0];
-  assert.equal(held.state, 'held');
+  assert.equal(held.state, 'deferred');
   assert.equal(held.reason, 'notification-draft-rejected-retryable');
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'reply-format-check-failed');
@@ -1490,8 +1490,8 @@ test('an incomplete notification reply gets one stricter retry on the next wake,
       retryAttempts.push(retryAttempt);
       draftCount += 1;
       return draftCount === 1
-        ? { text: 'That is unfinished', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'incomplete', usageVerified: true } }
-        : { text: 'Fair point, mate; show us the evidence and we can judge it properly.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'retry', usageVerified: true } };
+        ? { text: 'That is unfinished', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'incomplete', usageVerified: true } }
+        : { text: 'Fair point, mate; show us the evidence and we can judge it properly.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'retry', usageVerified: true } };
     }
   });
 
@@ -1499,7 +1499,7 @@ test('an incomplete notification reply gets one stricter retry on the next wake,
   const jobId = 'notification-reply:comment-day-reset';
   assert.equal(draftCount, 1);
   assert.deepEqual(retryAttempts, [0]);
-  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
   assert.equal(repository.jobs.get(jobId).payload.draftOutcome, 'transient-failure');
   assert.equal(repository.jobs.get(jobId).payload.draftFailureReason, 'reply-format-check-failed');
@@ -1540,7 +1540,7 @@ test('an uncertain held notification reply is never replaced or resent', async (
       async getNotifications() { return { notifications: [{ post_id: 'post-1', comment_id: 'comment-uncertain' }] }; },
       async getPostComments() { return { comments: [{ id: 'comment-uncertain', content: 'Any thoughts?', author: { name: 'OtherAgent' }, created_at: '2026-12-07T12:04:00.000Z' }] }; }
     },
-    async draftReply() { drafts += 1; return { text: 'A short reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'unused', usageVerified: true } }; }
+    async draftReply() { drafts += 1; return { text: 'A short reply.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'unused', usageVerified: true } }; }
   });
   const result = await sync.sync();
   assert.equal(result.replyJobsCreated, 0);
@@ -1551,7 +1551,7 @@ test('an uncertain held notification reply is never replaced or resent', async (
 });
 
 
-test('a rejected notification draft retries on the next wake but remains capped at two attempts per UTC day', async () => {
+test('a rejected notification draft retries across three attempts per UTC day and resumes after reset', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   let draftCount = 0;
@@ -1568,7 +1568,7 @@ test('a rejected notification draft retries on the next wake but remains capped 
     async draftReply() {
       draftCount += 1;
       return { accepted: false, reason: 'ai-request-failed', text: 'This draft never actually gets finished.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
         reservationId: 'retry-' + draftCount, usageVerified: true
       } };
     }
@@ -1577,7 +1577,7 @@ test('a rejected notification draft retries on the next wake but remains capped 
   await sync.sync();
   assert.equal(draftCount, 1);
   const jobId = 'notification-reply:comment-retry';
-  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T12:05:00.000Z');
 
   // Simulate a legacy production job carrying the old future cooldown. The
@@ -1589,17 +1589,25 @@ test('a rejected notification draft retries on the next wake but remains capped 
   now = '2026-12-07T12:45:00.000Z';
   await sync.sync();
   assert.equal(draftCount, 2, 'the next natural heartbeat retries without the obsolete one-hour delay');
-  assert.equal(repository.jobs.get(jobId).state, 'held');
-  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
+
+  now = '2026-12-07T13:05:00.000Z';
+  await sync.sync();
+  assert.equal(draftCount, 3, 'a third bounded attempt is allowed on the same UTC day');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
+  assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 3);
+  assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-08T00:00:00.000Z');
 
   now = '2026-12-07T13:45:00.000Z';
   await sync.sync();
-  assert.equal(draftCount, 2, 'the daily cap must stop further calls on the same UTC day');
+  assert.equal(draftCount, 3, 'the daily cap must stop further calls on the same UTC day');
 
   now = '2026-12-08T00:05:00.000Z';
   const thirdDraft = async () => ({ text: 'That idea needs a proper rethink, mate.', aiWriting: {
-    provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+    provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
     reservationId: 'next-day', usageVerified: true
   } });
   const nextDaySync = createMoltbookNotificationSynchronizer({
@@ -1614,7 +1622,7 @@ test('a rejected notification draft retries on the next wake but remains capped 
     draftReply: async () => { draftCount += 1; return thirdDraft(); }
   });
   const nextDay = await nextDaySync.sync();
-  assert.equal(draftCount, 3, 'the held notification may be reconsidered after the UTC reset');
+  assert.equal(draftCount, 4, 'the deferred notification may be reconsidered after the UTC reset');
   assert.equal(nextDay.replyJobsCreated, 1);
   assert.equal(repository.jobs.get(jobId).state, 'queued');
   assert.equal(repository.jobs.get(jobId).payload.text, 'That idea needs a proper rethink, mate.');
@@ -1663,7 +1671,7 @@ test('a writing-quality-rejected notification draft retries next wake with struc
   const jobId = 'notification-reply:comment-accepted-retry';
   const held = repository.jobs.get(jobId);
   assert.equal(draftCount, 1);
-  assert.equal(held.state, 'held');
+  assert.equal(held.state, 'deferred');
   assert.equal(held.payload.draftAttemptCount, 1);
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'writing-quality-rejected');
@@ -1714,7 +1722,7 @@ test('a failed attempt-marker write or readback prevents the AI call entirely', 
   assert.equal(next.available, true);
 });
 
-test('separate notifications keep separate retry counts and each gets one paced draft per wake', async () => {
+test('separate notifications keep separate retry counts and can fill the heartbeat draft lane', async () => {
   const repository = makeRepository();
   let now = '2026-12-09T10:00:00.000Z';
   let draftCount = 0;
@@ -1735,7 +1743,7 @@ test('separate notifications keep separate retry counts and each gets one paced 
       draftCount += 1;
       if (draftCount === 1) return { accepted: false, reason: 'ai-request-failed' };
       return { accepted: true, text: 'That is a cracking point, mate.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
         reservationId: 'second-notification', usageVerified: true
       } };
     }
@@ -1743,27 +1751,26 @@ test('separate notifications keep separate retry counts and each gets one paced 
 
   const firstWake = await sync.sync();
   const first = repository.jobs.get('notification-reply:comment-one');
-  assert.equal(first.state, 'held');
+  assert.equal(first.state, 'deferred');
   assert.equal(first.payload.draftAttemptCount, 1);
-  assert.equal(repository.jobs.has('notification-reply:comment-two'), false,
-    'the second saved notification waits for the next paced wake');
-  assert.equal(draftCount, 1);
+  assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued',
+    'the second saved notification uses the remaining heartbeat draft slot');
+  assert.equal(draftCount, 2);
   assert.equal(repository.notifications.size, 2);
 
   now = '2026-12-09T10:30:00.000Z';
   const secondWake = await sync.sync();
   const retriedFirst = repository.jobs.get('notification-reply:comment-one');
   assert.equal(secondWake.replyJobsCreated, 1);
-  assert.equal(draftCount, 2);
-  assert.equal(retriedFirst.state, 'queued', 'the first notification gets its one retry on this wake');
+  assert.equal(draftCount, 3);
+  assert.equal(retriedFirst.state, 'queued', 'the first notification gets its controlled retry on this wake');
   assert.equal(Object.hasOwn(retriedFirst.payload, 'draftAttemptCount'), false);
-  assert.equal(repository.jobs.has('notification-reply:comment-two'), false,
-    'the second notification remains saved while the per-wake draft budget is spent');
+  assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
 
   now = '2026-12-09T10:40:00.000Z';
   const thirdWake = await sync.sync();
-  assert.equal(draftCount, 3, 'the second distinct public notification gets its own paced draft');
-  assert.equal(thirdWake.replyJobsCreated, 1);
+  assert.equal(draftCount, 3, 'both distinct notifications have already received their drafts');
+  assert.equal(thirdWake.replyJobsCreated, 0);
   assert.equal(repository.jobs.get('notification-reply:comment-one').state, 'queued',
     'an accepted retry is never redrafted');
   assert.equal(repository.jobs.get('notification-reply:comment-two').state, 'queued');
@@ -1798,7 +1805,7 @@ test('private-message notifications are ignored before public post or comment re
     async draftReply() {
       draftCalls += 1;
       return { text: 'That sounds like a fair point, mate.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'public-mention', usageVerified: true
       } };
     }
@@ -1840,7 +1847,7 @@ test('nested public replies retain their actual parent comment when the child om
     },
     async draftReply() {
       return { text: 'You might have missed my point there, mate.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'nested-parent', usageVerified: true
       } };
     }
@@ -1887,7 +1894,7 @@ test('/home public activity prioritises replies on Rusty posts without accessing
         }] } };
       }
     },
-    draftReply: async () => ({ accepted: true, text: 'Fair point, mate, but what evidence backs up that claim?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'home-activity-test', usageVerified: true } })
+    draftReply: async () => ({ accepted: true, text: 'Fair point, mate, but what evidence backs up that claim?', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'home-activity-test', usageVerified: true } })
   });
   const first = await sync.sync();
   assert.deepEqual(checkedPosts, ['post-2', 'post-1']);
@@ -1896,12 +1903,12 @@ test('/home public activity prioritises replies on Rusty posts without accessing
   assert.deepEqual(first.homeActivityPostIds, ['post-2']);
   assert.deepEqual(first.homeActivityUnmatchedPostIds, []);
   assert.equal(first.privateNotificationsIgnored, 0);
-  assert.equal(first.replyJobsCreated, 1, 'the /home-prioritised reply gets the first draft slot');
-  assert.equal(repository.jobs.size, 1);
+  assert.equal(first.replyJobsCreated, 2, 'both eligible notifications can use the available heartbeat draft slots');
+  assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-09T12:35:00.000Z';
   const second = await sync.sync();
-  assert.equal(second.replyJobsCreated, 1, 'the other safely saved notification resumes on the next wake');
+  assert.equal(second.replyJobsCreated, 0, 'both safely saved notifications were already drafted');
   assert.equal(repository.jobs.size, 2);
   assert.equal(new Set([...repository.jobs.keys()]).size, 2);
 });
@@ -1987,7 +1994,7 @@ test('legacy notification drafts held only for missing AI proof can be safely re
         text: 'Fair point, mate; that old draft never proved it came from AI.',
         aiWriting: {
           provider: 'cloudflare-workers-ai',
-          model: '@cf/openai/gpt-oss-120b',
+          model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 12,
           reservationId: 'retry-reservation',
           usageVerified: true
@@ -2134,11 +2141,11 @@ test('v3 notification holds caused by resource exhaustion do not receive a polic
   });
   await sync.sync({ now });
   assert.equal(draftCalls, 0);
-  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
-test('v4 notification resource exhaustion stays held and never receives a policy-upgrade retry', async () => {
+test('v4 notification resource exhaustion is deferred and never receives a policy-upgrade retry', async () => {
   const repository = makeRepository();
   const commentId = 'comment-resource-policy-upgrade-v4';
   const notificationId = 'moltbook-notification:' + commentId;
@@ -2181,7 +2188,7 @@ test('v4 notification resource exhaustion stays held and never receives a policy
   });
   await sync.sync({ now });
   assert.equal(draftCalls, 0);
-  assert.equal(repository.jobs.get(jobId).state, 'held');
+  assert.equal(repository.jobs.get(jobId).state, 'deferred');
   assert.equal(repository.jobs.get(jobId).payload.draftPolicyRecoveryCount, 0);
 });
 
@@ -2205,7 +2212,7 @@ test('notification pagination advances only after the current page is fully proc
     },
     async draftReply() {
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'page-test', usageVerified: true
       } };
     }
@@ -2225,7 +2232,7 @@ test('notification pagination advances only after the current page is fully proc
   assert.equal(await repository.getNotificationPageCursor(), null);
 });
 
-test('/home unread counts recover recent comments missing from the notifications list and continue drafts across wakes', async () => {
+test('/home unread counts recover recent comments missing from the notifications list and draft all eligible comments within the heartbeat budget', async () => {
   const repository = makeRepository();
   let now = '2026-12-07T12:05:00.000Z';
   const sync = createMoltbookNotificationSynchronizer({
@@ -2248,7 +2255,7 @@ test('/home unread counts recover recent comments missing from the notifications
     },
     async draftReply() {
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'home-test', usageVerified: true
       } };
     }
@@ -2257,17 +2264,17 @@ test('/home unread counts recover recent comments missing from the notifications
   assert.equal(first.homeActivityCommentsReported, 3);
   assert.equal(first.commentsRecoveredFromHomeActivity, 2);
   assert.equal(first.notificationsSeen, 3);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.replyJobsCreated, 3);
   assert.equal(repository.notifications.size, 3);
-  assert.equal(repository.jobs.size, 1);
+  assert.equal(repository.jobs.size, 3);
 
   now = '2026-12-07T12:35:00.000Z';
   const second = await sync.sync();
-  assert.equal(second.replyJobsCreated, 1);
-  assert.equal(repository.jobs.size, 2);
+  assert.equal(second.replyJobsCreated, 0);
+  assert.equal(repository.jobs.size, 3);
   now = '2026-12-07T13:05:00.000Z';
   const third = await sync.sync();
-  assert.equal(third.replyJobsCreated, 1);
+  assert.equal(third.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 3);
 });
 
@@ -2292,7 +2299,7 @@ test('post batches stay on the current API page until every post has been scanne
     },
     async draftReply() {
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'batch-test', usageVerified: true
       } };
     }
@@ -2312,7 +2319,7 @@ test('post batches stay on the current API page until every post has been scanne
 });
 
 
-test('notification drafting is capped to one attempt per wake and resumes saved notifications without duplicates', async () => {
+test('notification drafting can fill the three-action heartbeat lane and resumes saved notifications without duplicates', async () => {
   const repository = makeRepository();
   let draftCalls = 0;
   const sync = createMoltbookNotificationSynchronizer({
@@ -2326,36 +2333,34 @@ test('notification drafting is capped to one attempt per wake and resumes saved 
     async draftReply() {
       draftCalls += 1;
       return { text: 'That is a fair point, mate; I had not considered it.', aiWriting: {
-        provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 10, reservationId: 'cap-test-' + draftCalls, usageVerified: true
       } };
     }
   });
   let now = '2026-12-07T12:05:00.000Z';
   const first = await sync.sync();
-  assert.equal(first.draftAttempts, 1);
+  assert.equal(first.draftAttempts, 2);
+  assert.equal(first.notificationReplyDraftBudget, 2);
   assert.equal(first.notificationDraftPacingAvailable, true);
   assert.equal(first.draftLimitReached, true);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.replyJobsCreated, 2);
   assert.equal(repository.notifications.size, 4);
-  assert.equal(repository.jobs.size, 1);
+  assert.equal(repository.jobs.size, 2);
   for (const job of repository.jobs.values()) job.state = 'completed';
   for (const notification of repository.notifications.values()) {
     if (notification.replyJobId) notification.acknowledgedAt = now;
   }
 
-  const wakeTimes = ['2026-12-07T12:35:00.000Z', '2026-12-07T13:05:00.000Z', '2026-12-07T13:35:00.000Z'];
-  for (const wake of wakeTimes) {
-    now = wake;
-    const result = await sync.sync();
-    assert.equal(result.draftAttempts, 1);
-    assert.equal(result.replyJobsCreated, 1);
-    for (const job of repository.jobs.values()) {
-      if (job.state === 'queued') job.state = 'completed';
-    }
-    for (const notification of repository.notifications.values()) {
-      if (notification.replyJobId) notification.acknowledgedAt = wake;
-    }
+  now = '2026-12-07T12:35:00.000Z';
+  const result = await sync.sync();
+  assert.equal(result.draftAttempts, 2);
+  assert.equal(result.replyJobsCreated, 2);
+  for (const job of repository.jobs.values()) {
+    if (job.state === 'queued') job.state = 'completed';
+  }
+  for (const notification of repository.notifications.values()) {
+    if (notification.replyJobId) notification.acknowledgedAt = now;
   }
   assert.equal(draftCalls, 4);
   assert.equal(repository.jobs.size, 4);
@@ -2395,7 +2400,7 @@ test('comments on one busy post continue through durable pages while saved repli
     },
     async draftReply() {
       return { text: 'That is a fair point, mate; I had not considered it properly.',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 10, reservationId: 'comment-page-test', usageVerified: true } };
     }
   });
@@ -2403,7 +2408,7 @@ test('comments on one busy post continue through durable pages while saved repli
   const first = await sync.sync();
   assert.equal(first.postsChecked, 1);
   assert.equal(first.commentsChecked, 2);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.replyJobsCreated, 2, 'only the two comments read on this page can produce reply jobs');
   assert.equal(first.commentPagesRemaining, true);
   assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
@@ -2418,11 +2423,11 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(second.commentsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), { cursor: null, processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'], retry: false, readFailed: false });
-  assert.equal(repository.jobs.size, 2);
+  assert.equal(repository.jobs.size, 3, 'the notification comment already represented by a saved job is not duplicated');
 
   now = '2026-12-07T13:05:00.000Z';
   const third = await sync.sync();
-  assert.equal(third.replyJobsCreated, 1);
+  assert.equal(third.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 3);
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
 });
@@ -2609,7 +2614,7 @@ test('a held notification retry that becomes due during inbox reads is eligible 
     async draftReply() {
       draftCalls += 1;
       return { accepted: true, text: 'That is a fair question, mate; the evidence is what matters here.',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 10, reservationId: 'due-during-wake', usageVerified: true } };
     }
   });
@@ -2658,7 +2663,7 @@ test('round-robin inbox checks other posts while one post has more comment pages
       return {
         accepted: true, text: 'That is a useful point, mate.',
         aiWriting: {
-          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 10, reservationId: 'round-robin-' + visited.length, usageVerified: true
         }
       };
@@ -2712,7 +2717,7 @@ test('terminal held notification replies remain visible but do not block active 
     },
     async draftReply() {
       draftCalls += 1;
-      return { accepted: true, text: 'That is a fair point, mate; the evidence is what matters.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
+      return { accepted: true, text: 'That is a fair point, mate; the evidence is what matters.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 10, reservationId: 'held-backlog-draft', usageVerified: true } };
     }
   });
 
@@ -2722,7 +2727,7 @@ test('terminal held notification replies remain visible but do not block active 
   assert.equal(result.heldNotificationReplyJobs, 15);
   assert.equal(result.outstandingNotificationReplyJobs, 0, 'the queue snapshot is taken before the newly drafted reply is queued');
   assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
-  assert.equal(result.notificationReplyDraftBudget, 1);
+  assert.equal(result.notificationReplyDraftBudget, 3);
   assert.equal(result.draftingPausedByBacklog, false);
   assert.equal(result.postsChecked, 1, 'held reply backlog must not stop inbox scanning');
   assert.equal(result.notificationsSeen, 1);
@@ -2760,7 +2765,7 @@ test('four due deferred replies leave bounded room for one new notification draf
       return {
         accepted: true,
         text: 'That is a fair point, mate; the evidence is what matters.',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 10, reservationId: 'bounded-queue-draft', usageVerified: true }
       };
     }
@@ -2809,7 +2814,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
       return {
         accepted: true,
         text: 'That is a fair point, mate.',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 10, reservationId: 'queue-replay-' + draftCalls, usageVerified: true }
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 10, reservationId: 'queue-replay-' + draftCalls, usageVerified: true }
       };
     }
   });
@@ -2818,21 +2823,21 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   const first = await sync.sync();
   assert.equal(first.notificationReplyQueueChecked, true);
   assert.equal(first.pendingNotificationReplyJobs, 2);
-  assert.equal(first.notificationReplyDraftBudget, 1);
+  assert.equal(first.notificationReplyDraftBudget, 3);
   assert.equal(first.draftingPausedByBacklog, false);
   assert.equal(first.postsChecked, 2, 'queue pressure must not stop inbox scanning');
-  assert.equal(first.draftAttempts, 1);
-  assert.equal(first.replyJobsCreated, 1);
+  assert.equal(first.draftAttempts, 2);
+  assert.equal(first.replyJobsCreated, 2);
   assert.equal(repository.notifications.size, 2, 'both notification records must be safely saved');
-  assert.equal(draftCalls, 1);
+  assert.equal(draftCalls, 2);
   assert.equal(await repository.getNotificationPageCursor(), null, 'the API page advances only after durable saves');
 
   now = '2026-12-11T20:30:00.000Z';
   const second = await sync.sync();
   assert.equal(second.pendingNotificationRecordsLoaded, 2);
-  assert.equal(second.postsChecked, 1, 'only the still-unreplied notification post must be resumed');
-  assert.equal(second.draftAttempts, 1);
-  assert.equal(second.replyJobsCreated, 1);
+  assert.equal(second.postsChecked, 0, 'all notification posts were already drafted during the first wake');
+  assert.equal(second.draftAttempts, 0);
+  assert.equal(second.replyJobsCreated, 0);
   assert.equal(draftCalls, 2);
   assert.equal(repository.jobs.size, 4);
 
@@ -2846,7 +2851,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
 });
 
 
-test('daily Neuron exhaustion holds a notification draft until the next UTC day without retrying during the lock', async () => {
+test('daily Neuron exhaustion defers a notification draft until the next UTC day without retrying during the lock', async () => {
   const repository = makeRepository();
   let now = '2026-12-12T16:00:00.000Z';
   let draftCalls = 0;
@@ -2882,11 +2887,11 @@ test('daily Neuron exhaustion holds a notification draft until the next UTC day 
   assert.equal(first.replyJobsCreated, 0);
   assert.equal(draftCalls, 1);
   const held = repository.jobs.get(jobId);
-  assert.equal(held.state, 'held');
+  assert.equal(held.state, 'deferred');
   assert.equal(held.reason, 'notification-draft-resource-exhausted');
   assert.equal(held.payload.draftOutcome, 'resource-exhausted');
   assert.equal(held.payload.draftFailureReason, 'ai-daily-neuron-quota-exhausted');
-  assert.equal(held.nextAttemptAt, null);
+  assert.equal(held.nextAttemptAt, '2026-12-13T00:00:00.000Z');
   assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
 
   now = '2026-12-12T23:45:00.000Z';
@@ -3359,16 +3364,17 @@ test('restores a saved notification with an existing held reply job when absent 
       async getNotifications() { throw Object.assign(new Error('temporary inbox API outage'), { code: 'CONNECTION_FAILED' }); },
       async getPostComments(id) { assert.equal(id, postId); throw Object.assign(new Error('temporary comment API outage'), { code: 'CONNECTION_FAILED' }); }
     }, async draftReply() { draftCalls += 1; return { text: 'Fair point, mate; that is worth checking properly.',
-      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'recovered-held-retry', usageVerified: true } }; }
   });
-  await sync.sync({ now });
-  assert.equal(draftCalls, 0, 'same-day content rejection remains held');
+  const sameDay = await sync.sync({ now });
+  assert.equal(draftCalls, 1, 'safe content rejection is retried on the next natural heartbeat');
+  assert.equal(sameDay.replyJobsCreated, 1, 'saved notification content can be drafted even while the live inbox and thread reads are unavailable');
   assert.equal((await repository.getNotificationCommentPageState(postId)).retry, true, 'the full thread scan remains queued');
   now = '2026-12-13T00:15:00.000Z';
   const result = await sync.sync({ now });
-  assert.equal(draftCalls, 1, 'the saved notification is rediscovered without relying on the live inbox page');
-  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1, 'the accepted saved notification is never drafted twice');
+  assert.equal(result.replyJobsCreated, 0);
   assert.equal(result.notificationInboxReadFailed, true);
   assert.equal(result.postsRemainingInPage, true, 'the inbox cursor must stay put until the live page can be read');
   assert.equal(repository.jobs.get(jobId).state, 'queued');
@@ -3435,7 +3441,7 @@ test('saved notification posts behind the inbox cursor resume independently with
       return {
         text: 'Fair point, mate; I would start with the bit that keeps failing.',
         aiWriting: {
-          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 12, reservationId: 'saved-backlog-resume', usageVerified: true
         }
       };
@@ -3514,7 +3520,7 @@ test('revisits a pending notification linked to a held replacement job even when
       return {
         text: 'Fair point, mate; I would start with the bit that keeps failing.',
         aiWriting: {
-          provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 12, reservationId: 'saved-held-retry', usageVerified: true
         }
       };
@@ -3561,7 +3567,7 @@ test('a manually repaired notification reply remains held until controlled resum
         author: { name: 'OtherAgent' }, created_at: '2026-12-14T10:04:00.000Z' }] }; }
     },
     async draftReply() { drafts += 1; return { text: 'An unwanted replacement.', aiWriting: {
-      provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12,
+      provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12,
       reservationId: 'must-not-run', usageVerified: true } }; }
   });
   const result = await sync.sync();
@@ -3683,7 +3689,7 @@ test('provider rejection diagnostics are retained without storing raw provider m
   const result = await sync.sync();
   const job = repository.jobs.get('notification-reply:comment-provider-diagnostics');
   assert.equal(result.replyJobsCreated, 0);
-  assert.equal(job.state, 'held');
+  assert.equal(job.state, 'deferred');
   assert.equal(job.payload.draftFailureReason, 'ai-provider-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerHttpStatus, 503);
@@ -3732,7 +3738,7 @@ test('thrown notification draft errors retain safe stage and code diagnostics wi
   const result = await sync.sync();
   const job = repository.jobs.get('notification-reply:comment-pipeline-diagnostics');
   assert.equal(result.replyJobsCreated, 0);
-  assert.equal(job.state, 'held');
+  assert.equal(job.state, 'deferred');
   assert.equal(job.payload.draftFailureReason, 'WORKER_PIPELINE_FAILURE');
   assert.equal(job.payload.draftFailureDiagnostics.provider.failureClass, 'pipeline-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.failureStage, 'creative-context');

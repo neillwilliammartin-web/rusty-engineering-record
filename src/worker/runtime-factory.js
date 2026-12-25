@@ -1423,9 +1423,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
     // checkpoints its processed ID before a later natural continuation.
     maxNotificationItemsPerPost: 1,
     maxDraftsPerSync: 1,
-    // Keep a small six-item work queue so older due replies do not block
-    // every new draft; the per-wake AI budget remains one and total active
-    // replies remain capped at fifteen.
+    // One notification AI draft per natural heartbeat is the existing drafting pace.
+    // The six/15 queue-depth fields below are report-only diagnostics, not active-job
+    // or daily publishing caps. Public submissions use the shared 50/day ledger and
+    // the existing three-action-per-heartbeat ceiling.
     maxPendingReplyJobs: 6,
     maxOutstandingReplyJobs: 15
   });

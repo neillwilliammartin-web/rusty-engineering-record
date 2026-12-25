@@ -1358,7 +1358,7 @@ function deterministicId(prefix, value) {
 }
 
 
-const MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY = 2;
+const MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY = 3;
 const NOTIFICATION_DRAFT_RETRYABLE_REASON = 'notification-draft-rejected-retryable';
 const NOTIFICATION_DRAFT_DAILY_CAP_REASON = 'notification-draft-rejected-daily-cap';
 const NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON = 'notification-draft-content-rejected';
@@ -1489,7 +1489,15 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
       attemptsToday: Number(job?.payload?.draftAttemptCount ?? 0)
     };
   }
-  if (job?.state !== 'held') return null;
+  if (!['held', 'deferred'].includes(job?.state)) return null;
+  const attemptsRecorded = Number(job?.payload?.draftAttemptCount ?? 0);
+  if (job?.payload?.draftOutcome === 'attempt-started') {
+    const startedAt = Date.parse(job.payload?.draftAttemptStartedAt ?? '');
+    const checkedMs = Date.parse(checkedAt);
+    if (!Number.isFinite(startedAt) || !Number.isFinite(checkedMs) || checkedMs - startedAt < 25 * 60 * 1000) {
+      return { allowed: false, reason: 'draft-attempt-in-progress', attemptsToday: attemptsRecorded };
+    }
+  }
   // Older releases mislabelled resource exhaustion and output truncation as
   // content rejection. These failures were pre-publication and can be retried
   // after the UTC day changes, but never repeatedly during the exhausted day.
@@ -1507,7 +1515,7 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     ['comment-incomplete-or-unpunctuated', 'comment-too-long', 'reply-format-check-failed', 'notification-reply-incomplete-or-too-long', 'writing-quality-rejected'].includes(job.payload?.draftFailureReason);
   // A single migration retry is allowed for v3 saved drafts after the Gemma
   // provider contract and editorial policy changed. This is not a general
-  // retry: resource exhaustion, deliberate skips and newer jobs stay held.
+  // retry: resource exhaustion and deliberate skips remain deferred until safe.
   const policyUpgradeFailure =
     (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
       job.payload?.draftOutcome === 'content-rejected' &&
@@ -1546,10 +1554,6 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
         attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
     }
   }
-  if (safelyRejectedDraft && recordedDay === currentDay) {
-    return { allowed: false, reason: 'content-rejected-until-next-utc-day',
-      attemptsToday: Number(job.payload?.draftAttemptCount ?? 0) };
-  }
   const attemptsToday = recordedDay === currentDay
     ? Number(job.payload?.draftAttemptCount ?? 0) : 0;
   if (!Number.isInteger(attemptsToday) || attemptsToday < 0 ||
@@ -1581,14 +1585,35 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
         continue;
       }
     }
-    if (linkedJob?.state !== 'held') continue;
+    if (!['held', 'deferred'].includes(linkedJob?.state)) continue;
     if (recoverableReplacementReasons.has(linkedJob.reason)) {
       result.push(notification);
       continue;
     }
     const retry = inspectRejectedDraftRetry(linkedJob, checkedAt, notification.receivedAt);
-    if (retry && !['draft-content-rejected-terminal', 'notification-reply-expired'].includes(retry.reason)) {
+    if (retry?.allowed === true && !['draft-content-rejected-terminal', 'notification-reply-expired'].includes(retry.reason)) {
       result.push(notification);
+      continue;
+    }
+    // Migrate old retryable draft holds into scheduled deferred work. Only
+    // uncertain public submissions/readbacks remain held for duplicate safety.
+    if (linkedJob.state === 'held' && retry && typeof repository.updateJob === 'function') {
+      if (retry.reason === 'draft-content-rejected-terminal') {
+        await repository.updateJob(transitionJob(linkedJob, 'failed', {
+          reason: 'notification-draft-content-rejected-terminal',
+          nextAttemptAt: null
+        }));
+      } else if ([
+        'draft-attempt-in-progress',
+        'resource-exhausted-until-next-utc-day',
+        'output-limited-until-next-utc-day',
+        'daily-draft-attempt-limit-reached'
+      ].includes(retry.reason)) {
+        const nextAttemptAt = retry.reason === 'draft-attempt-in-progress'
+          ? checkedAt
+          : new Date(Date.parse(checkedAt.slice(0, 10) + 'T00:00:00.000Z') + 24 * 60 * 60 * 1000).toISOString();
+        await repository.updateJob(transitionJob(linkedJob, 'deferred', { nextAttemptAt }));
+      }
     }
   }
   return result;
@@ -1690,17 +1715,19 @@ async function saveRejectedDraftMarker({
   const attemptCount = attemptsBefore + (attemptAlreadyReserved ? 0 : 1);
   const contentRejected = failureKind === 'content';
   const resourceExhausted = failureKind === 'resource';
-  const finalForDay = contentRejected || resourceExhausted ||
-    attemptCount >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY;
+  const attemptInProgress = failureReason === 'draft-generation-in-progress';
+  const finalForDay = !attemptInProgress && (resourceExhausted ||
+    attemptCount >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY);
   // A transient draft failure may retry on the next natural heartbeat.
   // The per-notification daily attempt cap and per-wake draft budget remain
   // the pacing controls; no extra wall-clock cooldown is applied.
-  const nextAttemptAt = finalForDay ? null : checkedAt;
+  const nextUtcMidnight = new Date(Date.parse(`${currentDay}T00:00:00.000Z`) + 24 * 60 * 60 * 1000).toISOString();
+  const nextAttemptAt = finalForDay ? nextUtcMidnight : checkedAt;
   const marker = createJob({
     id: jobId,
     idempotencyKey: jobId,
     priority: 3,
-    state: 'held',
+    state: 'deferred',
     reason: resourceExhausted ? NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON :
       contentRejected ? NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON :
         finalForDay ? NOTIFICATION_DRAFT_DAILY_CAP_REASON : NOTIFICATION_DRAFT_RETRYABLE_REASON,
@@ -1748,7 +1775,7 @@ async function saveRejectedDraftMarker({
   }
   if (typeof repository.getJob === 'function') {
     const persisted = await repository.getJob(jobId);
-    if (!persisted || persisted.state !== 'held' ||
+    if (!persisted || persisted.state !== marker.state ||
         persisted.payload?.draftDayUtc !== currentDay ||
         persisted.payload?.draftAttemptCount !== attemptCount) {
       throw new Error('notification-draft-attempt-readback-not-confirmed');
@@ -1842,12 +1869,14 @@ async function draftNotificationReplyWorkUnit({
         }
         summary.alreadyHandled += 1;
         summary.pendingWork.push(rejectedRetry.reason === 'draft-content-rejected-terminal'
-          ? 'A rejected reply is held and will not be regenerated automatically.'
-          : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
-            ? 'A reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
-            : rejectedRetry.reason === 'output-limited-until-next-utc-day'
-              ? 'An output-limited reply is held until the next UTC day.'
-              : 'A reply has reached today’s two-attempt safety limit and can retry after the UTC reset.');
+          ? 'A rejected reply was closed as a terminal editorial outcome; it is not left in the held queue.'
+          : rejectedRetry.reason === 'draft-attempt-in-progress'
+            ? 'A reply has a live draft attempt in progress; duplicate drafting is prevented.'
+            : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+              ? 'A reply is deferred until the daily AI resource allowance refreshes at 00:00 UTC.'
+              : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                ? 'An output-limited reply is deferred until the next UTC day.'
+                : 'A reply is deferred until the next UTC day after three draft attempts.');
         return Object.freeze({ status: 'handled' });
       }
       jobId = existingJob.id;
@@ -1897,11 +1926,13 @@ async function draftNotificationReplyWorkUnit({
             await repository.linkNotificationReplyJob(notificationId, replacement.id);
           }
           summary.alreadyHandled += 1;
-          summary.pendingWork.push(rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
-            ? `A reply to ${author} is held until the daily AI resource allowance refreshes at 00:00 UTC.`
-            : rejectedRetry.reason === 'output-limited-until-next-utc-day'
-              ? `An output-limited reply to ${author} is held until the next UTC day.`
-              : `A reply to ${author} has reached today's two-draft safety limit and can retry after the UTC reset.`);
+          summary.pendingWork.push(rejectedRetry.reason === 'draft-attempt-in-progress'
+            ? `A reply to ${author} has a live draft attempt in progress; duplicate drafting is prevented.`
+            : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+              ? `A reply to ${author} is deferred until the daily AI resource allowance refreshes at 00:00 UTC.`
+              : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                ? `An output-limited reply to ${author} is deferred until the next UTC day.`
+                : `A reply to ${author} is deferred until the next UTC day after three draft attempts.`);
           return Object.freeze({ status: 'handled' });
         }
         jobId = replacement.id;
@@ -1924,7 +1955,7 @@ async function draftNotificationReplyWorkUnit({
     if (!summary.draftLimitReached) {
       summary.pendingWork.push(summary.draftingPausedByBacklog
         ? 'Inbox items were saved, but reply drafting remains paused until queue capacity is available.'
-        : 'The safe notification reply queue capacity was reached; saved replies will resume on a later wake.');
+        : 'The three-draft per-wake capacity was reached; saved replies will resume on a later wake.');
     }
     summary.draftLimitReached = true;
     // Continue scanning the page; durable pending records resume on a later wake.
@@ -2002,9 +2033,11 @@ async function draftNotificationReplyWorkUnit({
       attemptAlreadyReserved: true
     });
     summary.warnings.push(`Reply draft failed for notification ${notificationId}: ${error?.code ?? error?.message ?? error?.name ?? 'unknown'}`);
-    summary.pendingWork.push(held.finalForDay
-      ? `A reply to ${author} is held until the next UTC day after two failed drafts.`
-      : `A reply to ${author} is held for one controlled retry on the next natural heartbeat.`);
+    summary.pendingWork.push(held.resourceExhausted
+      ? `A reply to ${author} is deferred until the daily AI resource allowance refreshes at 00:00 UTC.`
+      : held.finalForDay
+        ? `A reply to ${author} is deferred until the next UTC day after three draft attempts; it is not left in the held queue.`
+        : `A reply to ${author} is scheduled for another controlled draft attempt on the next natural heartbeat.`);
     return Object.freeze({ status: 'handled' });
   }
   const replyText = typeof draft === 'string' ? draft : draft?.text;
@@ -2051,12 +2084,10 @@ async function draftNotificationReplyWorkUnit({
     });
     summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
     summary.pendingWork.push(held.resourceExhausted
-      ? 'The reply is held until the daily AI resource allowance refreshes at 00:00 UTC.'
-      : held.contentRejected
-        ? 'The rejected reply will not be regenerated automatically, so it cannot consume more AI calls.'
-        : held.finalForDay
-          ? 'The reply is held until the next UTC day after the two-attempt safety limit.'
-          : 'The reply is held for one controlled retry on the next natural heartbeat.');
+      ? 'The reply is deferred until the daily AI resource allowance refreshes at 00:00 UTC.'
+      : held.finalForDay
+        ? 'The reply is deferred until the next UTC day after three draft attempts; it is not left in the held queue.'
+        : 'The reply is scheduled for another controlled draft attempt on the next natural heartbeat.');
     return Object.freeze({ status: 'handled' });
   }
   const job = createJob({
@@ -2262,6 +2293,7 @@ export function createMoltbookNotificationSynchronizer({
   maxCommentsPerPost = 100,
   maxNotificationItemsPerPost = maxCommentsPerPost,
   maxDraftsPerSync = 5,
+  // Queue-depth fields are report-only diagnostics, never drafting or publishing gates.
   maxPendingReplyJobs = maxDraftsPerSync,
   maxOutstandingReplyJobs = 15
 } = {}) {
@@ -2689,7 +2721,7 @@ export function createMoltbookNotificationSynchronizer({
         draftFailureDetails: [],
         draftAccepted: 0,
         draftLimitReached: false,
-        notificationReplyDraftBudget: Math.min(1, maxDraftsPerSync),
+        notificationReplyDraftBudget: Math.min(3, maxDraftsPerSync),
         draftingPausedByBacklog: false,
         draftingPausedByCooldown: false,
         alreadyHandled: 0,
@@ -3432,13 +3464,13 @@ export function createMoltbookNotificationSynchronizer({
         // Queue depth is diagnostic, not a veto on sociability. Draft throughput
         // stays bounded per wake; the shared free-resource ledger is the only
         // condition allowed to deny an AI draft.
-        summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
+        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
       } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
-        summary.notificationReplyDraftBudget = Math.min(1, maxDraftsPerSync);
+        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
-        summary.warnings.push('The open notification reply queue could not be checked; continuing with the one-draft per-wake limit.');
+        summary.warnings.push('The open notification reply queue could not be checked; continuing with the three-draft per-wake limit.');
       }
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
@@ -3447,7 +3479,7 @@ export function createMoltbookNotificationSynchronizer({
       // A bounded per-wake draft budget controls throughput. Durable pacing
       // markers are advisory only and must never make Rusty go quiet: only the
       // actual shared free-resource ledger may deny an AI draft.
-      summary.notificationReplyDraftBudget = Math.min(1, summary.notificationReplyDraftBudget);
+      summary.notificationReplyDraftBudget = Math.min(3, summary.notificationReplyDraftBudget);
       summary.notificationDraftPacingAvailable = summary.notificationReplyDraftBudget > 0;
 
       if (homeReadStatus === 'failed') {
