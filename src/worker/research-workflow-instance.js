@@ -33,6 +33,7 @@ import {
 } from './public-action-workflow-coordinator.js';
 
 const MAX_NOTIFICATION_REPLY_DRAFTS_PER_HEARTBEAT = COMMENT_POLICY.PER_HEARTBEAT;
+const MAX_NOTIFICATION_REPLY_SELECTIONS_PER_HEARTBEAT = MAX_NOTIFICATION_REPLY_DRAFTS_PER_HEARTBEAT * 2;
 
 const COMMENT_PUBLIC_ACTION_KINDS = new Set([
   'ordinary-comment', 'notification-reply', 'thread-participation'
@@ -540,7 +541,10 @@ async function runResearchWorkflowWork({
   }
 
   if (!notificationLaneDeferredReason) {
-    for (let draftIndex = 0; draftIndex < MAX_NOTIFICATION_REPLY_DRAFTS_PER_HEARTBEAT; draftIndex += 1) {
+    for (let workUnitIndex = 0;
+         workUnitIndex < MAX_NOTIFICATION_REPLY_SELECTIONS_PER_HEARTBEAT &&
+         notificationReplyDraftAttempts < MAX_NOTIFICATION_REPLY_DRAFTS_PER_HEARTBEAT;
+         workUnitIndex += 1) {
       if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
         replySelectionOutcome = Object.freeze({
           status: 'step-ceiling',
