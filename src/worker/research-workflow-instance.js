@@ -1005,7 +1005,6 @@ async function runResearchWorkflowWork({
     notificationReplyDraftAccepted,
     notificationReplyJobsPersisted: notificationReplyJobIds.length,
     notificationReplyDraftFailureReasons: { ...notificationReplyDraftFailureReasons },
-    notificationReplyDraftWarnings: notificationReplyDraftWarnings.slice(0, 10),
     notificationInboxReadStatus: notificationOutcome.pageReadStatus ?? notificationOutcome.status ?? 'not-recorded',
     notificationReadAttempts: notificationOutcome.pageReadStatus === 'not-attempted' ? 0 : 1,
     notificationPagesRead: notificationOutcome.pageReadStatus === 'available' ? 1 : 0,
