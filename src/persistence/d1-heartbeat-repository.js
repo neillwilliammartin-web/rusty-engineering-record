@@ -1205,11 +1205,6 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
             OR
             (job.state IN ('completed','held','failed') AND
               json_extract(outcome.payload_json,'$.resolution.state') IN ('visible','not-visible'))
-            OR
-            (job.state='held' AND
-              json_extract(job.payload_json,'$.reason')='stale-action-public-outcome-could-not-be-confirmed' AND
-              json_extract(outcome.payload_json,'$.resolution.state')='uncertain' AND
-              json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery'))
           )
           AND json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
         ORDER BY submission.created_at ASC,submission.record_id ASC
