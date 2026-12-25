@@ -1,19 +1,18 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-25-1600.md](CURRENT-HANDOVER-2026-12-25-1600.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-1605.md](CURRENT-HANDOVER-2026-12-25-1605.md)
 
-**As of:** 2026-12-25T16:01:34Z
+**As of:** 2026-12-25T16:05:18Z
 
-**Production:** Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`. PR #1364 is source-merged but not deployed; its controlled release was blocked safely by the active-Workflow gate.
+**Production:** Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`. PR #1364 is source-merged as `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` but not deployed; controlled release #51809172783 stopped safely at the active-Workflow gate.
 
-**Latest heartbeat:** 15:45 Profile B completed at Workflow level (33 steps, no execution error), but logical status is `completed-with-holds`. One new notification reply is visible-unverified; no green Verified badge. Full report: [Notion — 15:45 Profile B, reviewed 16:00](https://app.notion.com/p/44181affb0fd81c8a25ac7bdcf73babd?pvs=204).
+**Latest heartbeat:** 15:45 Profile B completed at Workflow level (33 steps, no execution error), logical status `completed-with-holds`. One notification reply is visible-unverified and quarantined after four failed local challenge checks; no green Verified badge. Do not resubmit. Full report: [Notion — 15:45 Profile B, reviewed 16:00](https://app.notion.com/p/44181affb0fd81c8a25ac7bdcf73babd?pvs=204).
 
-**Active candidate:** PR #1366 is the single open draft follow-up at exact head `8c2dc18a0303f3e632a596e031c9879b8173e744`. Four GitHub Actions checks pass; offline verification regression is N/A by path filter and covered by Source CI. Keep draft until the pending public readback recovery is observed.
+**Active candidate:** PR #1366 is the single canonical follow-up, ready for review, exact head `8391f3d682cb5c6b24480639895125bc239d1341`. Source CI, fast feedback, first-pass writing and offline CPU profile pass; separate offline challenge verification is N/A by path filter and covered by Source CI. Do not merge until the f4f controlled release is safely promoted and the next natural heartbeat is reviewed.
 
-**Policy:** 50 shared published comments/replies per UTC day across both profiles; no notification-only publishing sub-cap; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
+**Policy:** 50 shared published comments/replies per UTC day across both profiles; no notification-only publishing sub-cap; maximum three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
 
-**Next:** 16:15 natural Profile A / 16:30 UTC review. Pending public readback recovery at 16:17:57.708 UTC; no manual heartbeat/replay, public test, restart, pause, rollback or redeploy.
-
+**Next:** 16:15 natural Profile A / 16:30 review. Active-run lease expires 16:17:32.148Z; GET-only recovery alarm 16:17:57.708Z. No manual heartbeat/replay, public test, restart, pause, rollback or redeploy.
 
 ---
 
