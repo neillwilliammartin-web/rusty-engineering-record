@@ -1,4 +1,4 @@
-import { WRITING_LESSON_GUIDANCE } from './writing-quality-spec.js';
+import { WRITING_LESSON_GUIDANCE, buildWritingLessonInstruction } from './writing-quality-spec.js';
 
 const GENERAL_WRITING_QUALITY_FEEDBACK_RULES = Object.freeze({
   'generic-ai-or-cliche-language': 'Remove generic AI or cliché wording and use a specific original observation.',
@@ -57,10 +57,15 @@ export function buildWritingQualityFeedbackRules(lessons = [], contentType = nul
       if (typeof reason !== 'string' || seen.has(reason)) continue;
       seen.add(reason);
       if (NON_PROMPTABLE_WRITING_LESSON_REASONS.has(reason)) continue;
-      const preferPostGuidance = targetType === 'post' || (!targetType && recordType === 'post');
-      const instruction = preferPostGuidance
-        ? WRITING_LESSON_GUIDANCE[reason] ?? GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? null
-        : GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? WRITING_LESSON_GUIDANCE[reason] ?? null;
+      const guidanceType = targetType ?? recordType;
+      const specificInstruction = guidanceType
+        ? buildWritingLessonInstruction([reason], guidanceType)
+        : '';
+      const preferPostGuidance = guidanceType === 'post' || (!guidanceType && recordType === 'post');
+      const instruction = specificInstruction ||
+        (preferPostGuidance
+          ? WRITING_LESSON_GUIDANCE[reason] ?? GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? null
+          : GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? WRITING_LESSON_GUIDANCE[reason] ?? null);
       if (instruction) rules.push(instruction);
       if (rules.length >= 4) return rules;
     }
