@@ -1,3 +1,17 @@
+## 2026-12-25T01:05:06Z — resume after v397 release and CPU investigation
+
+- Production branch `rusty-production-release-20261211`; exact release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; Worker v397 / version `f072fa4c-f3d8-4409-8152-4e6d7c483c77` / deployment `d3f4302b-e445-47e3-903a-eb5655c76326`, 100% traffic.
+- PR #1343 merged; controlled release #51696312009 SUCCESS at 00:47:35Z (36/36). Exact-SHA tests passed. No open runtime PR at 00:49:53Z. Merged branch archived at exact SHA; original ref retained.
+- PR #1343 separates readback-only recovery from new per-wake public attempts; green Verified and non-retryable uncertain state preserved.
+- 00:15 Profile A and 00:45 Profile B were pre-v397. 01:15 Profile A / 01:30 is first natural v397 validation; 01:45 Profile B / 02:00 next.
+- Profile B cursor persisted active, next feed `federal-reserve-press`; resume at 01:45 only.
+- CPU: stable Workflow-backed period anchored to v340 deployment at `2026-12-23T12:25:16.984113Z`. 73/73 post-boundary Cron slots have Workflow instances; median 4.912ms, p95 10.622ms, max 10.981ms; five >=10ms, all successful. 19 earlier no-Workflow slots had huge CPU (median 633.312ms, max 1,357.574ms). RST-CPU-20261225-001 remains OPEN; strict release gate not enabled because current baseline would fail it. No code root cause established by offline profiles.
+- RST-HB-20261225-005 closed as expected legacy lease-projection behavior; activeRun/recoveryAlarm null.
+- Keep £0 / Cloudflare Free, Gemma 4 26B, public-only, 55 shared / 15 notification caps, max 3 public actions/heartbeat, 21-second spacing, green Verified requirement. No secrets, paid services, synthetic activity, manual heartbeat/replay, restart/pause, lease mutation, production D1 write/migration or automatic rollback.
+- Full handover: [CURRENT-HANDOVER-2026-12-25-0105.md](CURRENT-HANDOVER-2026-12-25-0105.md).
+
+---
+
 ## 2026-12-25T01:00:40Z — resume checkpoint after CPU and report-shape investigation
 
 - Latest handover: [CURRENT-HANDOVER-2026-12-25-0100.md](CURRENT-HANDOVER-2026-12-25-0100.md). PR #1343 is merged; exact release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; Worker v397 is live at 100% traffic. Operational acceptance remains pending.
