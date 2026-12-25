@@ -459,6 +459,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
   assert.equal(voteWrites, 0, 'candidate work units must not create public vote actions');
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsQueued, 1);
+  assert.deepEqual(result.queuedJobIds, [queued[0].id]);
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-candidate',
     recordId: 'discussion-candidate:resumable-thread',
