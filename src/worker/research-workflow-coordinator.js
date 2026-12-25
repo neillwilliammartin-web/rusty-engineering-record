@@ -27,7 +27,7 @@ function validNow(value) {
   return new Date(timestamp).toISOString();
 }
 
-function compactResearchStepDiagnostics(result) {
+export function compactResearchStepDiagnostics(result) {
   if (!result || typeof result !== 'object') return null;
   const warnings = (Array.isArray(result.warnings) ? result.warnings : [])
     .slice(0, 8)
