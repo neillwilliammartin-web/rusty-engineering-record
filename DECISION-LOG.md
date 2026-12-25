@@ -1145,3 +1145,21 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production D1 write/migration, Worker restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan/quota change, secret change, model change or Cron change occurred during this validation.
 
 **event_at / recorded_at:** 2026-12-25T15:29:24Z.
+
+
+## 2026-12-25T15:30:14Z — superseding exact-head decision after queue-metric clarification
+
+- Before merge, the candidate advanced from `18daa9834c5acf252154b0cdc0b146485b0575d4` to `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` in one additional commit, `Clarify notification queue metrics are report-only` (15:27:47Z). The exact diff adds comments only in `src/platform/moltbook-notification-sync.js` and `src/worker/runtime-factory.js`, plus its audit entry. It clarifies that six/15 queue-depth fields are report-only diagnostics, not active-job or daily publishing caps. No executable logic or runtime behaviour changed.
+- PR #1363 is now READY (not draft), OPEN, mergeable/clean, base `rusty-production-release-20261211` at `8d9a31231f3acc08bd7811967826b615d12e7aa9`, exact head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`. The release branch still equals the live production source SHA; no base drift.
+- All five exact-head gates passed on `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`:
+  - Offline verification regression #51807100320, 15:27:54Z–15:28:07Z, SUCCESS.
+  - Offline CPU profile #51807100349, 15:27:54Z–15:28:44Z, SUCCESS.
+  - Source CI #51807100312, 15:27:54Z–15:28:47Z, SUCCESS.
+  - Fast PR feedback #51807100328, 15:27:54Z–15:28:49Z, SUCCESS.
+  - First-pass writing #51807100339, 15:27:54Z–15:28:07Z, SUCCESS.
+- Exact immutable artifact #17857091332, `rusty-production-candidate-d91049e2e38b4b4852284ad4ae1cdf39abd63cea`, created 15:28:41Z; metadata pins source SHA `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`. Offline proof confirms full suite passed, arithmetic 10/10, comment drafts 100/100, post drafts 10/10, notification-reply drafts 100/100, and zero Workers AI, Cloudflare API, remote Worker, remote D1/KV, public-write or external-fetch activity. Independently recomputed hashes: candidate tar `71386b927ee2fbe94c817e45345a96f5ae5bab37252e946a2cf5ea430e164f61`; index.js `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`; index.js.map `76bf43a3dcdc6f97ee5aa52fd0b99aacf97b6d35fcf8d568a7b2ef25827c7981`. Candidate tar contains only index.js and index.js.map.
+- This exact head supersedes the prior 15:29:24Z merge decision's 18daa head and artifact. The owner-authorized merge/controlled-promotion decision remains valid only for this exact new head and its five passing gates. The release workflow alone may deploy; it must still pass current account-wide Free/D1 reserves, no-migration/no-write, safe-gap/idle, exact bundle, bindings/Workflow, 100% traffic and unchanged Cron checks.
+- Cloudflare production remains v415/version `70ee1a8b-679c-46ad-941f-fcc5c8626492`, deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`, 100% traffic, Cron `15,45 * * * *`; no candidate deployment has occurred. Existing Workflow has zero active/unknown instances. Natural-heartbeat acceptance remains separate and is not inferred from CI.
+- No D1 write/migration, Worker deployment/restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:30:14Z.
