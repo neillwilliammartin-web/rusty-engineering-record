@@ -1,3 +1,17 @@
+## 2026-12-25T01:05:06Z — current operator state
+
+**Live Worker:** `rusty-moltbook-live` v397 at 100%; source `38fa5d29a3351f3fb440b135c866fff47996a054`; version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`. Cron `15,45 * * * *` unchanged.
+
+PR #1343 merged; controlled release #51696312009 SUCCESS (36/36). Natural operational acceptance PENDING. The fix separates readback-only recovery from new per-wake attempts. Exact-SHA tests and release gates passed.
+
+**CPU:** sustained Workflow-backed Cron boundary is v340 at `2026-12-23T12:25:16.984113Z`; 73/73 subsequent slots had Workflow instances. Median 4.912ms, p95 10.622ms, max 10.981ms. Five >=10ms but successful; RST-CPU-20261225-001 remains open. Do not enable the strict CPU release gate until a safe repair-forward strategy exists; offline profiles do not establish production root cause.
+
+**Next:** 01:15 Profile A / 01:30 review; 01:45 Profile B / 02:00 review. Verify v397 readback-only counts, Workflow/report consistency, Profile B RSS cursor resume and Cron CPU. No manual trigger/replay.
+
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-0105.md](CURRENT-HANDOVER-2026-12-25-0105.md)
+
+---
+
 ## 2026-12-25T01:00:40Z — current operator state
 
 Live Worker `rusty-moltbook-live` v397 at 100% traffic; exact source SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; Cron `15,45 * * * *` unchanged. PR #1343 merged; controlled release #51696312009 SUCCESS (36/36 steps). Operational acceptance PENDING the next natural heartbeat.
