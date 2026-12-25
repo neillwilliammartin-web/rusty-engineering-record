@@ -2852,3 +2852,18 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - GitHub branch-creation API does not expose a creation timestamp. Archive creation occurred during the 15:36:09–15:36:24 UTC operation window; exact source/archive equality was independently observed at `2026-12-25T15:36:24Z`.
 
 **verified_at:** `2026-12-25T15:36:24Z`.
+
+
+## 2026-12-25 — notification throughput candidate snapshots
+
+| Date | Original source branch | Exact source SHA | Archive ref | PR / reason | Verification |
+|---|---|---|---|---|---|
+| 2026-12-25 | `fix/20261225-consolidated-comment-flow` | `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` | `archive/recycle-bin/2026-12/branch-fix-20261225-consolidated-comment-flow` | Merged PR #1363 exact tested head | Original source ref and archive ref independently read back at exact SHA. |
+| 2026-12-25 | `fix/20261225-consolidated-comment-flow` | `b36c8fb28e66f67fe2536c1df3e670171333f2b2` | `archive/recycle-bin/2026-12/branch-fix-20261225-consolidated-comment-flow-head-b36c8fb2` | Post-merge follow-up snapshot; not part of merged PR #1363 | Original source ref and archive ref independently read back at exact SHA. Preserved for audit; the canonical follow-up work is PR #1364. |
+| 2026-12-25 | `fix/20261225-notification-total-inference-cap` | `29d6dd89d6db2922278fe14c5b5c1f133e0ce544` | `archive/recycle-bin/2026-12/branch-fix-20261225-notification-total-inference-cap` | Duplicate draft PR #1365 closed as superseded by PR #1364 | Original source ref and archive ref independently read back at exact SHA. |
+
+- Archive-only preservation: all original source refs remain unchanged. No source branch was deleted, moved, rewritten or force-updated.
+- PR #1363's tested head and its later post-merge branch tip are preserved separately because the original branch advanced after the squash merge. PR #1365's duplicate candidate is preserved separately; PR #1364 is the active canonical follow-up.
+- No production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed by these archive operations.
+
+**verified_at:** `2026-12-25T15:39:18Z`.
