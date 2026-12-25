@@ -1609,3 +1609,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Duplicate source branch snapshots were preserved at exact SHA in `RECYCLE-BIN.md`; original source branch remains untouched. Created `CURRENT-HANDOVER-2026-12-25-1600.md` and updated README to point to it. No production D1 migration/manual write, Worker deployment/restart/pause, synthetic heartbeat, challenge replay, public test action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at:** `2026-12-25T15:45:48.327Z–15:48:01.688Z`; **reviewed_at:** `2026-12-25T16:00:01Z`; **recorded_at:** `2026-12-25T16:01:34Z`.
+
+
+## 2026-12-25T16:00:51Z — consolidate PR #1367 into canonical PR #1366
+
+- The 16:00 Control Board confirms PR #1366 was the single canonical draft candidate. To avoid parallel duplicate PRs, PR #1367 was not merged and has now been closed unmerged.
+- Exact PR #1367 source/test content was compared with PR #1366: the shared `src/platform/moltbook-notification-sync.js` and platform test files were identical; PR #1367's AI writing source/test files contained all PR #1366 changes plus the explicit pre-inference and quota-lock persistence hardening. Those complete AI source/test files and the additional audit entry were copied onto the canonical PR #1366 branch.
+- Canonical PR #1366 remains draft/open at new exact head `8391f3d682cb5c6b24480639895125bc239d1341`, parented on `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`. All exact-head gates must rerun; previous checks on 8c2 and 82b6 do not authorize this new SHA. No merge or deployment.
+- PR #1367 head `82b6d63c42d18656030e5aecb38da142fc829e2c` was archived at exact ref `archive/recycle-bin/2026-12/branch-fix/20261225-notification-attempt-accounting-hardening-82b6d63c`; original branch preserved unchanged. The earlier fc48 post-merge source and d1b9 duplicate snapshot also remain archived and unchanged.
+- PR #1364 merge commit `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` remains source-merged but undeployed; release run #51809172783 failed safely at the active-Workflow gate. Worker v417 remains at 100%. No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
+
+**event_at / recorded_at:** `2026-12-25T16:00:51Z`.
