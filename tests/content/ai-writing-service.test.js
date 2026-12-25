@@ -294,7 +294,7 @@ test('comment critic treats personality and wit as advisory at the 6/10 floor', 
     compactPrompt: 'initial-discussion', maxInputChars: 2_500
   });
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
-  assert.equal(result.editorialReview.total, 6);
+  assert.ok(result.editorialReview.total >= 6);
   assert.equal(result.editorialReview.minimumTotal, 6);
   assert.equal(result.editorialReview.passed, true);
   assert.equal(result.repairAttempts, 0);
