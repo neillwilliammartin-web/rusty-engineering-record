@@ -1903,12 +1903,12 @@ test('/home public activity prioritises replies on Rusty posts without accessing
   assert.deepEqual(first.homeActivityPostIds, ['post-2']);
   assert.deepEqual(first.homeActivityUnmatchedPostIds, []);
   assert.equal(first.privateNotificationsIgnored, 0);
-  assert.equal(first.replyJobsCreated, 1, 'the /home-prioritised reply gets the first draft slot');
-  assert.equal(repository.jobs.size, 1);
+  assert.equal(first.replyJobsCreated, 2, 'both eligible notifications can use the available heartbeat draft slots');
+  assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-09T12:35:00.000Z';
   const second = await sync.sync();
-  assert.equal(second.replyJobsCreated, 1, 'the other safely saved notification resumes on the next wake');
+  assert.equal(second.replyJobsCreated, 0, 'both safely saved notifications were already drafted');
   assert.equal(repository.jobs.size, 2);
   assert.equal(new Set([...repository.jobs.keys()]).size, 2);
 });
@@ -2408,7 +2408,7 @@ test('comments on one busy post continue through durable pages while saved repli
   const first = await sync.sync();
   assert.equal(first.postsChecked, 1);
   assert.equal(first.commentsChecked, 2);
-  assert.equal(first.replyJobsCreated, 2);
+  assert.equal(first.replyJobsCreated, 3);
   assert.equal(first.commentPagesRemaining, true);
   assert.equal(await repository.getNotificationScanCursor(), 'post-home-paged');
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), {
@@ -2423,12 +2423,12 @@ test('comments on one busy post continue through durable pages while saved repli
   assert.equal(second.commentsChecked, 1);
   assert.equal(second.replyJobsCreated, 1);
   assert.deepEqual(await repository.getNotificationCommentPageState('post-home-paged'), { cursor: null, processedCommentIds: ['comment-home-3', 'comment-home-2', 'comment-home-1'], retry: false, readFailed: false });
-  assert.equal(repository.jobs.size, 2);
+  assert.equal(repository.jobs.size, 4);
 
   now = '2026-12-07T13:05:00.000Z';
   const third = await sync.sync();
   assert.equal(third.replyJobsCreated, 0);
-  assert.equal(repository.jobs.size, 3);
+  assert.equal(repository.jobs.size, 4);
   assert.deepEqual(requests, [null, 'comments-page-2', null]);
 });
 
@@ -2835,7 +2835,7 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   now = '2026-12-11T20:30:00.000Z';
   const second = await sync.sync();
   assert.equal(second.pendingNotificationRecordsLoaded, 2);
-  assert.equal(second.postsChecked, 1, 'only the still-unreplied notification post must be resumed');
+  assert.equal(second.postsChecked, 0, 'all notification posts were already drafted during the first wake');
   assert.equal(second.draftAttempts, 0);
   assert.equal(second.replyJobsCreated, 0);
   assert.equal(draftCalls, 2);
