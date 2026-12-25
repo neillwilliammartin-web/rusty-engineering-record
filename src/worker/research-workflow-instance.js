@@ -109,6 +109,7 @@ export function createWorkflowNotificationSyncSummary({
   const available = notificationOutcome?.status === 'pending-cursor-commit';
   const durableBacklogAvailable =
     (typeof replyOutcome?.jobId === 'string' && replyOutcome.jobId.trim().length > 0) ||
+    (Array.isArray(replyOutcome?.jobIds) && replyOutcome.jobIds.length > 0) ||
     (Number.isInteger(postQueueOutcome?.replyWorkPendingCount) &&
       postQueueOutcome.replyWorkPendingCount > 0);
   return Object.freeze({ available, durableBacklogAvailable });
@@ -596,6 +597,7 @@ async function runResearchWorkflowWork({
     if (replyDraftOperations > 0) {
       replyOutcome = Object.freeze({
         ...replyOutcome,
+        jobId: replyDraftJobIds.at(-1) ?? replyOutcome.jobId ?? null,
         jobIds: safeWorkflowJobIds(replyDraftJobIds),
         draftAttempts: replyDraftAttempts,
         draftAccepted: replyDraftAccepted
