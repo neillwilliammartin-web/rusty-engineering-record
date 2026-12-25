@@ -1,3 +1,19 @@
+## 2026-12-25T15:35:04Z — authoritative resume checkpoint: v417 live, first natural acceptance pending
+
+**Live:** Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, merge `d79666029c637dccac22a75292409deb990910f0`, bundle SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`. Controlled release #51807358047 SUCCESS. Cron unchanged; existing Workflow resource reused; no D1 migration/write.
+
+**Policy:** shared 50 published comments/replies per UTC day, no notification sub-cap; 25/25 paced opportunities with spillover; max3 public actions/heartbeat; 21-second spacing; one notification AI draft/natural heartbeat with up to two repairs. Gemma 4 26B; £0 / Cloudflare Free; public-only; no synthetic activity; green Verified required.
+
+**14:45 report:** https://app.notion.com/p/44181affb0fd81bea939f0dc2f0f0811. Profile B Workflow 30 steps, no execution error, business status completed-with-holds; five notifications persisted, cursor held, three discussion drafts (1 first-pass/2 repaired), one notification draft queued, zero new public writes, old reply visible-unverified, research incomplete.
+
+**15:15 pre-release Profile A:** Workflow 31 steps, no execution error, but held work: ten notifications persisted; one notification reply draft queued; one accepted public reply awaiting readback; one scheduled post held for incomplete/unpunctuated content; no new confirmed public writes.
+
+**Historical Workflow error inventory:** 13 cumulative errors, all before v417; latest 07:15. Six duplicate work-unit completions; two reservation-state errors; two Profile B recovery-mode violations; one >45 completed-work keys; one action reservation identity mismatch; one notification acknowledgement ordering error. 14:45 and15:15 Workflow instances completed.
+
+**PRs/branches:** #1363 merged and released. #1361/#1362 closed unmerged; archive refs exact 2/2, source refs retained. Separate post-merge follow-up branch head `b36c8fb28e66f67fe2536c1df3e670171333f2b2` is unvalidated and not in v417; do not merge/deploy.
+
+**Next action:** observe only the natural 15:45 Profile B heartbeat; review at 16:00. Verify v417, zero new Workflow errors, cursor progression, comment/reply outcomes, backlog progress, public rendered green Verified, CPU and Free-tier reserves. No manual trigger/replay/restart/pause/rollback/redeploy.
+
 ## 2026-12-25T15:24:25Z — PR #1363 exact-head validation checkpoint
 
 - Production remains Worker v415 at 100%; PR #1363 remains draft, unmerged and undeployed. No production configuration or D1 change occurred.
