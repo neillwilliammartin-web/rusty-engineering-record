@@ -1,3 +1,9 @@
+## 2026-12-25T01:08:33Z — original audit remediation chain closed in v397
+
+The original four-part remediation scope from the 16:15–23:17 UTC audit is complete in production: #1313 settled-reservation idempotency; #1324 accepted remote-ID action isolation; #1313/#1327 Workflow/report aggregation and redacted failure reports; #1330 exact unexpired-lease guard. Follow-up production fixes #1335/#1339 bounded safe continuation, #1340 discussion job IDs, #1342 nested per-wake evidence and #1343 readback-only accounting are also in v397. Staged guarded deployments v382–v397, all 100% traffic. No original four-fix patch remains pending. The only current open engineering item is RST-CPU-20261225-001; first post-v397 natural validation 01:15 / review 01:30, then Profile B cursor 01:45 / review 02:00.
+
+---
+
 ## 2026-12-25T01:05:06Z — resume after v397 release and CPU investigation
 
 - Production branch `rusty-production-release-20261211`; exact release SHA `38fa5d29a3351f3fb440b135c866fff47996a054`; Worker v397 / version `f072fa4c-f3d8-4409-8152-4e6d7c483c77` / deployment `d3f4302b-e445-47e3-903a-eb5655c76326`, 100% traffic.
