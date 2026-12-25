@@ -1364,3 +1364,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - This change does not alter the three-total-attempt cap or AI reservation; it only prevents undercounting after ambiguous provider/settlement failures. Re-run all five exact-head gates on the resulting SHA.
 
 **event_at / recorded_at:** 2026-12-25T15:42:02Z.
+
+
+## 2026-12-25T15:44:05Z — correct repair-inference accounting and make reset deferral idempotent
+
+- PR #1364's passing exact-head checks validated the staged provider-error classification, but code review found two remaining edge cases before accepting the candidate. First, a structured Neuron reservation denial or daily AI quota lock returned from a nested repair was still counted as a repair inference even though the provider was not called. Second, an already-deferred unknown-progress item rewrote the same nextAttemptAt on each heartbeat/sync.
+- The repair result now counts only provider-invoked repairs, preserves earlier successful repair counts when a later reservation is denied, and excludes structured pre-inference reservation failures/daily AI quota locks. Thrown reservation failures are explicitly tagged pre-inference while preserving their original cause for D1 daily-limit classification. Regressions cover first and second repair denials in both thrown and structured forms.
+- The recovery scheduler now transitions held records once and skips repository writes for deferred records whose nextAttemptAt already equals the safe reset timestamp. A repeated-sync regression proves the job is not redrafted and no second job write occurs.
+- The three-total-inference-per-notification/UTC-day ceiling remains unchanged (one initial plus at most two repairs). Gemma 4 26B, separate Workers AI reservations, shared 50/day published action pool, three public actions/heartbeat, 21-second spacing, public-only behaviour, idempotency and rendered green Verified safeguards remain unchanged.
+- Candidate-only on PR #1364. All five exact-head gates must rerun on the new SHA; keep draft/unmerged/undeployed. No production D1 operation, Worker deployment/restart/pause, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan or quota change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:44:05Z.

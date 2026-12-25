@@ -2862,46 +2862,92 @@ test('independent critic provider failure does not discard a locally accepted dr
 });
 
 
-test('a repair reservation failure preserves the first draft and records a safe pipeline diagnosis', async () => {
-  const repo = repository();
-  const originalReserve = repo.reserveUsage.bind(repo);
-  let reservationCalls = 0;
-  repo.reserveUsage = async (...args) => {
-    reservationCalls += 1;
-    if (reservationCalls === 2) {
-      throw Object.assign(new Error('temporary ledger failure'), { code: 'D1_QUERY_FAILED' });
-    }
-    return originalReserve(...args);
-  };
-  let modelCalls = 0;
-  const writer = createAccountedAiWritingService({
-    ai: { async run() {
-      modelCalls += 1;
-      return { response: 'Not quite yet', usage: { neurons: 8 } };
-    } },
-    repository: repo,
-    clock,
-    modelsByPurpose: {
-      'community-comment': '@cf/zai-org/glm-4.7-flash',
-      'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
-    }
-  });
-  const result = await writer.draft({
-    kind: 'comment',
-    purpose: 'community-comment',
-    subject: 'A thread about queue arrival times',
-    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
-    sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.'
-  });
-  assert.equal(result.accepted, false);
-  assert.equal(result.reason, 'draft-repair-pipeline-failed');
-  assert.equal(result.repairAttempted, true);
-  assert.equal(result.repairAttempts, 0, 'a failed reservation is not counted as a model repair call');
-  assert.equal(result.repairDiagnostics.failureClass, 'pipeline-error');
-  assert.equal(result.repairDiagnostics.pipelineErrorCode, 'D1_QUERY_FAILED');
-  assert.equal(result.repairDiagnostics.providerInvoked, null);
-  assert.ok(result.firstAttemptDiagnostics);
-  assert.equal(modelCalls, 1, 'the repair model is not called without a successful reservation');
+test('thrown repair reservation failures count only earlier provider inferences', async () => {
+  for (const failedReservationCall of [2, 3]) {
+    const repo = repository();
+    const originalReserve = repo.reserveUsage.bind(repo);
+    let reservationCalls = 0;
+    repo.reserveUsage = async (...args) => {
+      reservationCalls += 1;
+      if (reservationCalls === failedReservationCall) {
+        throw Object.assign(new Error('temporary ledger failure'), { code: 'D1_QUERY_FAILED' });
+      }
+      return originalReserve(...args);
+    };
+    let modelCalls = 0;
+    const writer = createAccountedAiWritingService({
+      ai: { async run() {
+        modelCalls += 1;
+        return { response: 'Not quite yet', usage: { neurons: 8 } };
+      } },
+      repository: repo,
+      clock,
+      modelsByPurpose: {
+        'community-comment': '@cf/zai-org/glm-4.7-flash',
+        'community-comment-repair': '@cf/google/gemma-4-26b-a4b-it'
+      }
+    });
+    const result = await writer.draft({
+      kind: 'comment',
+      purpose: 'community-comment',
+      subject: 'A thread about queue arrival times',
+      context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+      sourceText: 'The thread says arrival times are not recorded, so the queue keeps backing up.'
+    });
+    assert.equal(result.accepted, false);
+    assert.equal(result.reason, 'draft-repair-pipeline-failed');
+    assert.equal(result.repairAttempted, true);
+    assert.equal(result.repairAttempts, failedReservationCall - 2,
+      'a denied repair does not count, while any earlier successful repair remains counted');
+    assert.equal(result.repairDiagnostics.failureClass, 'pipeline-error');
+    assert.equal(result.repairDiagnostics.failureStage, 'pre-inference-reservation');
+    assert.equal(result.repairDiagnostics.pipelineErrorCode, 'D1_QUERY_FAILED');
+    assert.equal(result.repairDiagnostics.providerInvoked, false);
+    assert.ok(result.firstAttemptDiagnostics);
+    assert.equal(modelCalls, failedReservationCall - 1);
+    assert.equal(reservationCalls, failedReservationCall);
+  }
+});
+
+
+test('structured repair reservation denials do not consume inference attempts', async () => {
+  for (const failedReservationCall of [2, 3]) {
+    const repo = repository();
+    const originalReserve = repo.reserveUsage.bind(repo);
+    let reservationCalls = 0;
+    repo.reserveUsage = async (...args) => {
+      reservationCalls += 1;
+      if (reservationCalls === failedReservationCall) {
+        return { ok: false, reason: 'neuron-budget-reservation-denied' };
+      }
+      return originalReserve(...args);
+    };
+    let modelCalls = 0;
+    const writer = createAccountedAiWritingService({
+      ai: { async run() {
+        modelCalls += 1;
+        return { response: 'Not quite yet', usage: { neurons: 8 } };
+      } },
+      repository: repo,
+      clock
+    });
+    const result = await writer.draft({
+      kind: 'comment',
+      purpose: 'notification-reply',
+      subject: 'A reply about a queue that keeps backing up',
+      context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+      sourceText: 'The author says arrival times are not recorded and asks how to stop the queue backing up.',
+      compactPrompt: true,
+      maxInputChars: 1_800,
+      maxRewriteAttempts: 2
+    });
+    assert.equal(result.accepted, false);
+    assert.equal(result.repairAttempts, failedReservationCall - 2,
+      'only provider-invoked repairs count; earlier repairs remain counted when a later reservation is denied');
+    assert.equal(result.reservationDiagnostics.providerInvoked, false);
+    assert.equal(modelCalls, failedReservationCall - 1);
+    assert.equal(reservationCalls, failedReservationCall);
+  }
 });
 
 test('a repair usage-settlement failure still counts the provider inference against the notification attempt cap', async () => {
