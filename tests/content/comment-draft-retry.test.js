@@ -13,7 +13,7 @@ test('comment drafting gets up to two accounted repairs after empty or rejected 
     kind: 'comment', purpose: 'community-comment', maxOutputTokens: 120,
     writingBrief: { instruction: 'Answer the actual question with the length it deserves.', rules: ['Keep it relevant.'] }
   });
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 2);
   assert.equal(calls[1].maxOutputTokens, 144);
   assert.match(calls[1].writingBrief.instruction, /complete original response with all necessary sentences/u);
   assert.match(calls[1].writingBrief.instruction, /Choose the length and structure from the actual subject and question/u);
@@ -21,7 +21,7 @@ test('comment drafting gets up to two accounted repairs after empty or rejected 
   assert.doesNotMatch(calls[1].writingBrief.instruction, /4–25 words|exactly one complete sentence/u);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempted, true);
-  assert.equal(result.repairAttempts, 2);
+  assert.equal(result.repairAttempts, 1);
 });
 
 test('format failures receive targeted QA feedback across bounded repairs', async () => {
@@ -38,7 +38,7 @@ test('format failures receive targeted QA feedback across bounded repairs', asyn
     feedbackRules: reasons => reasons.includes('generic-ai-or-cliche-language')
       ? ['Replace generic phrasing with a specific observation.'] : []
   });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.equal(calls[1].maxOutputTokens, 80);
   assert.match(calls[1].writingBrief.instruction, /Replace generic phrasing/u);
   assert.equal(result.repairAttempted, true);
@@ -93,4 +93,5 @@ test('one controlled repair preserves subject-led multi-sentence replies without
   assert.equal(result.accepted, true);
   assert.equal(result.text, completeReply);
   assert.equal(result.repairAttempted, true);
+  assert.equal(result.repairAttempts, 1);
 });
