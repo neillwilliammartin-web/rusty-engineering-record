@@ -545,7 +545,7 @@ test('preparation step routes an unfinished marker to readback without selecting
 });
 
 
-test('eligible stale uncertain public-action holds route through Profile A GET-only readback', async () => {
+test('eligible stale uncertain public-action holds route through bounded readback without starving unrelated due jobs or posting', async () => {
   const step = durableStep();
   const staleActionId = 'notification-reply:stale-action-recovery';
   const staleJob = {
@@ -555,6 +555,14 @@ test('eligible stale uncertain public-action holds route through Profile A GET-o
     state: 'held',
     reason: 'stale-action-public-outcome-could-not-be-confirmed',
     payload: { ...job.payload, notificationReceivedAt: '2026-12-21T22:24:44.227Z' }
+  };
+  const unrelatedJob = {
+    ...job,
+    id: 'ordinary-comment:independent-work',
+    idempotencyKey: 'moltbook:ordinary-comment:independent-work',
+    kind: 'ordinary-comment',
+    state: 'queued',
+    reason: 'queued'
   };
   const staleIntent = {
     ...intent,
@@ -570,7 +578,7 @@ test('eligible stale uncertain public-action holds route through Profile A GET-o
       accepted: true,
       status: 201,
       remoteId: 'remote-stale-action',
-      submittedAt: '2026-12-21T00:16:00.000Z',
+      submittedAt: '2026-12-22T00:30:59.000Z',
       usageReservationId: 'usage-reservation:already-settled'
     },
     resolution: {
@@ -589,9 +597,10 @@ test('eligible stale uncertain public-action holds route through Profile A GET-o
       },
       async listDueJobs(at, limit) {
         calls.push(['due-jobs', at, limit]);
-        return [staleJob];
+        return [staleJob, unrelatedJob];
       },
       async listPublicActionStatesForJobs(ids) {
+        assert.deepEqual(ids, [staleActionId]);
         calls.push(['action-states', ids]);
         return [{ jobId: staleActionId, intent: staleIntent, outcome: staleOutcome }];
       }
@@ -602,7 +611,7 @@ test('eligible stale uncertain public-action holds route through Profile A GET-o
       platform: {
         async submit() {
           calls.push(['POST']);
-          throw new Error('stale uncertain public actions must never be resubmitted');
+          throw new Error('uncertain saved public actions must never be resubmitted');
         }
       }
     },
@@ -615,8 +624,10 @@ test('eligible stale uncertain public-action holds route through Profile A GET-o
     env: {},
     runtimeFactory: () => runtime,
     heartbeatRunner: async input => {
-      calls.push(['heartbeat-runner', input.jobs.map(item => item.id)]);
-      assert.equal(input.jobs[0].id, staleActionId);
+      const ids = input.jobs.map(item => item.id);
+      calls.push(['readback-only-runner', ids]);
+      assert.deepEqual(new Set(ids), new Set([staleActionId, unrelatedJob.id]),
+        'the held recovery and independent due work must both reach the normal heartbeat runner');
       assert.equal(input.deferPublicReadback, true);
       assert.equal(input.deferPublicSubmissionToCoordinator, true);
       return {
@@ -650,11 +661,12 @@ test('eligible stale uncertain public-action holds route through Profile A GET-o
   assert.deepEqual(calls, [
     ['pending-submissions', 50],
     ['due-jobs', now, 500],
-    ['heartbeat-runner', [staleActionId]],
+    ['readback-only-runner', [staleActionId, unrelatedJob.id]],
     ['action-states', [staleActionId]]
   ]);
   assert.equal(calls.some(call => call[0] === 'POST'), false);
 });
+
 
 test('a quarantined post with matching visible readback is isolated while only independent comments and replies proceed', async () => {
   const step = durableStep();
