@@ -135,7 +135,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'editorial-plain-language-below-minimum': 'Use everyday British English. Remove consultant-speak and technical jargon unless this exact thread is technical and those terms are needed to be accurate.',
   'editorial-premise-alignment-below-minimum': 'Keep the post anchored to its approved idea and use one distinctive premise or seed detail naturally; do not cram details into a checklist.',
   'editorial-question-alignment-below-minimum': 'Answer the thread’s final direct question, not just its topic. If you ask a question, tie it to a concrete point in the exact discussion; never tack on a generic engagement question or ask what the thread has already answered.',
-  'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 when originality, specificity and reader value are present; personality and wit are coaching. Posts retain the 7/10 floor and full category minimum. Keep hard relevance, factual accuracy, safety, privacy and completeness checks.',
+  'editorial-score-below-threshold': 'Reach at least 7/10 while every category scores at least one; improve weak categories when useful, but do not pad or hold a sound contribution for polish alone.',
   'editorial-generic-comment-below-minimum': 'Replace the empty acknowledgement with one concrete point from the exact thread and explain why it matters.',
   'editorial-catchword-only-below-minimum': 'Drop the string of stock catchwords; make a concrete observation, distinction or useful challenge instead.',
   'editorial-originality-needs-improvement': 'Push the angle beyond the obvious premise; use a fresh observation or different comic mechanism without changing the facts.',
@@ -459,6 +459,7 @@ export function scoreMoltbookEditorialDraft(text, {
 }
 
 const COMMENT_WRITING_LESSON_GUIDANCE = Object.freeze({
+  'editorial-score-below-threshold': 'Aim for 8/10. Comments pass from 6/10 when originality, specificity and reader value are present; personality and wit are coaching. Keep hard relevance, factual accuracy, safety, privacy and completeness checks.',
   'editorial-personality-below-minimum': 'Make the reply sound naturally like Rusty: cheeky, sharp, curious and recognisably Cockney London, with idiomatic East End phrasing rather than forced slang.',
   'editorial-reader-value-needs-improvement': 'Make the useful point explicit with one reason, distinction, consequence or genuine question; do not merely react to the thread.',
   'editorial-reader-value-below-minimum': 'Add one useful observation, distinction or genuine follow-up question.',
