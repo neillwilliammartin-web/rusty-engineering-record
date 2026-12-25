@@ -1563,3 +1563,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production D1 write/migration, Worker deployment/restart/pause, synthetic heartbeat, challenge replay, public test action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at:** `2026-12-25T15:45:48.327Z–15:48:01.688Z`; **recorded_at:** `2026-12-25T15:54:11Z`.
+
+
+## 2026-12-25T15:55:32Z — PR #1366 gate applicability clarification
+
+- PR #1366 exact head remains 8c2dc18a0303f3e632a596e031c9879b8173e744. Its four applicable GitHub Actions gates pass: Source CI #51809401381, fast feedback #51809401453, first-pass writing #51809401339 and offline CPU profile #51809401422.
+- The separate offline verification regression workflow is not triggered for this PR because its documented path filter in .github/workflows/challenge-replay-diagnostic.yml covers verification/challenge and comment-opening files not changed here. This gate is N/A, not a pass; Source CI covers the affected notification/content tests. No challenge replay was run.
+- Cloudflare Workers and Pages check suite remains queued. The same external suite was queued on merged PR #1364 and was not part of the five repository release gates; no preview deployment is claimed or relied on.
+- PR #1366 remains draft. Do not merge before the 16:00 review of the genuine 15:45 heartbeat. No code/production change in this clarification.
+
+**event_at / recorded_at:** 2026-12-25T15:55:32Z.
