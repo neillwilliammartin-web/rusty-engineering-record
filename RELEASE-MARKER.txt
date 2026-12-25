@@ -9,6 +9,8 @@
 
 **Candidate correction:** Expand nested `publicActionEvent` and `publicActionEvents` while building scheduled-wake summaries, inheriting the outer report event's exact wake slot and worker run ID only when the nested event does not provide them. Preserve action-ID deduplication and the separate confirmed/pending-verification counts. Rename the plain-English line to “Notification replies publicly visible (including unverified)” and display the independently calculated Verified count.
 
+**Additional report completeness defect:** The 00:15 report's `jobIds` omitted two newly persisted `thread-participation` jobs. The research-cycle summary did not carry IDs returned from its durable job saves through the compact Workflow diagnostics. The candidate now records bounded, deduplicated queued job IDs for follow, conversation-reply and initial-discussion jobs, passes them through durable research checkpoints, and includes them in the final heartbeat report's `jobIds` list. IDs are capped at 12 and are metadata only; this adds no write or public action.
+
 **Regression:** A Workflow-shaped report event with one nested visible-unverified notification reply must produce global and per-wake attempted=1, visible=1, confirmed=0, pending verification=1; formatted report must say visible=1 / Verified=0 and must not call it confirmed.
 
 **Unchanged release restrictions:** No D1 migration or manual production row write; no heartbeat trigger/replay, no public action, no challenge replay, no lease mutation, no pause/restart, no model/Cron/limit changes, no paid resources, no secret exposure. Preserve Gemma 4 26B, £0/Cloudflare Free, 15/45 UTC schedule, all daily/per-heartbeat limits and the green Verified badge requirement.
