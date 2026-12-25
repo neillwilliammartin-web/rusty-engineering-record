@@ -2423,7 +2423,8 @@ test('notification replies and ordinary comments share the full 50/day pool', as
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
   assert.equal(h.platform.writes.length, 1);
 
-  const ordinary = job('ordinary-after-notification', 'ordinary-comment', 2, now);
+  h.clock.advanceBy(21_000);
+  const ordinary = job('ordinary-after-notification', 'ordinary-comment', 2, h.clock.now());
   const spillover = await engine.runHeartbeat({
     runId: 'ordinary-shared-pool-spillover',
     logicalHeartbeatId: 'ordinary-shared-pool-spillover',
