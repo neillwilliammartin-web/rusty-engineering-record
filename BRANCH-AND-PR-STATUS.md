@@ -1,3 +1,12 @@
+## 2026-12-25T01:24:02Z — v399 consolidated release confirmed live
+
+- PR #1345 merged at 01:22:04Z as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; PR #1344 closed as superseded. One controlled release workflow #51701071536 SUCCESS at 01:24:02Z, 36/36 deployment steps.
+- Production Worker v399 / version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01` / deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, 100% traffic; source SHA `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`.
+- Existing Workflow resource reused; Cron unchanged; Cloudflare Free/D1 reserve, no-migration/no-D1-write and natural idle checks passed. Operational acceptance pending next natural 01:45 Profile B / 02:00 review.
+- Exact-SHA archives for PR #1344, PR #1345 and abandoned partial consolidation are recorded in `RECYCLE-BIN.md`; 3/3 source/archive matches verified. No source refs deleted or rewritten.
+
+---
+
 ## 2026-12-25T01:23:30Z — consolidated recovery PR merged; exact-SHA archive verified
 
 - PR #1345 merged at 01:22:04Z as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; this is the single consolidated candidate for stale accepted-action GET-only recovery plus original-wake attempt accounting. PR #1344 closed as superseded; no separate production push.
