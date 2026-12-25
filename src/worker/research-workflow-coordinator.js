@@ -50,10 +50,14 @@ function compactResearchStepDiagnostics(result) {
       return prefix || 'unclassified';
     })
     .filter(Boolean);
+  const jobIds = [...new Set((Array.isArray(result.jobIds) ? result.jobIds : [])
+    .map(value => typeof value === 'string' ? value.trim() : '')
+    .filter(value => /^[A-Za-z0-9:_-]{1,200}$/u.test(value)))].slice(0, 12);
   return Object.freeze({
     warnings: Object.freeze(warnings),
     conversationsChecked: Number.isInteger(result.conversationsChecked) ? result.conversationsChecked : 0,
-    conversationsDeferred: Number.isInteger(result.conversationsDeferred) ? result.conversationsDeferred : 0
+    conversationsDeferred: Number.isInteger(result.conversationsDeferred) ? result.conversationsDeferred : 0,
+    jobIds: Object.freeze(jobIds)
   });
 }
 
