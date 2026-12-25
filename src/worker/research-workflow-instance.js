@@ -1417,7 +1417,7 @@ async function workflowHeartbeatDailyActivity(repository, heartbeatState, resour
       },
     communityComments: workflowActivityCounter(resources.ordinaryComments, 50),
     joinedDiscussionComments: workflowActivityCounter(joinedDiscussionSnapshot, 50, { settledIsVisible: true }),
-    notificationReplies: workflowActivityCounter(resources.notificationReplies, 15),
+    notificationReplies: workflowActivityCounter(resources.notificationReplies, 50),
     combinedCommentReplies
   };
 }
