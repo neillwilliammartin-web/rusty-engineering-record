@@ -183,7 +183,7 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     resolvedByCommit: 'c4a04e1efbeac6a8b06f814409edfc3a491c324e',
     failedStepName: 'rusty-online-20261224224500000:18:public-readback:public-readback:fd8d4615-1',
     resolution: 'Settled usage reservations are now terminal and idempotent; a later uncertain readback preserves the earlier measured charge instead of aborting recovery.'
-  })
+  }),
 
   // Exact Profile A continuation failures on v399, independently read back from
   // Cloudflare. PR #1346 fixes the duplicate completed-work-unit identity; these
