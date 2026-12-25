@@ -577,12 +577,15 @@ async function runResearchWorkflowWork({
     const postWorkRemains = postQueueOutcome.status === 'more-pending' ||
       postQueueOutcome.hasMore === true ||
       (Number.isInteger(postQueueOutcome.remainingCount) && postQueueOutcome.remainingCount > 0);
-    // Every inbox item is durably persisted before this cursor commit. Saved
-    // reply work is independently selected from the notification repository on
-    // each natural heartbeat, so a backlog of replies must never pin the inbox
-    // cursor or block fresh notification pages.
+    const postWorkBlocksInboxCursor =
+      ['deferred', 'held', 'step-ceiling', 'failed', 'unavailable'].includes(postQueueOutcome.status) ||
+      (postWorkRemains && postQueueOutcome.cursorCheckpointed !== true);
+    // The post queue has its own durable scan cursor. Once the selected post
+    // batch has been checkpointed, later queued posts can resume independently;
+    // only uncheckpointed comment-page work may keep this inbox page open.
+    // Saved notification replies are also independently selected on later wakes.
     pageCursorOutcome = notificationOutcome.pageCommit &&
-        !postWorkRemains
+        !postWorkBlocksInboxCursor
       ? await runNotificationInboxPageCursorCommitStep({
           step,
           envelope: workflowEnvelope,
@@ -592,7 +595,7 @@ async function runResearchWorkflowWork({
         })
       : Object.freeze({
           status: notificationOutcome.pageCommit ? 'held' : 'skipped',
-          reason: postWorkRemains ? 'notification-post-work-remains' : null,
+          reason: postWorkBlocksInboxCursor ? 'notification-post-work-remains' : null,
           envelope: workflowEnvelope,
           persistedPageCursor: null
         });
