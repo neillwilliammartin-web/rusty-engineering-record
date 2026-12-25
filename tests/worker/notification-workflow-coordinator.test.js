@@ -1478,6 +1478,7 @@ test('a failed comment read does not reprocess the same saved notification twice
     runtimeFactory() {
       return {
         getSubrequestBudgetSnapshot: () => snapshot({
+          workProfile: 'a',
           notificationUsed: 4 + commentReads,
           coreUsed: 1
         }),
