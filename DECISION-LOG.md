@@ -1114,3 +1114,16 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1363 remains draft/unmerged/undeployed. Production remains Worker v415 at 100%, with the historical 15/day action cap until a safe release passes. No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota change, live heartbeat, public action, synthetic activity, challenge replay, paid service or plan change occurred.
 
 **recorded_at:** `2026-12-25T15:22:38Z`.
+
+
+## 2026-12-25T15:24:25Z — PR #1363 exact-head test corrections and rerun
+
+- Current candidate PR #1363 is draft/unmerged/undeployed on fix/20261225-consolidated-comment-flow, exact head 62a3aff57757d08abd9e11fe7beb952398900719, base 8d9a31231f3acc08bd7811967826b615d12e7aa9.
+- The owner-approved public publishing policy is one shared maximum of 50 comments/replies per API key per UTC day across both profiles, no separate 15/day notification publishing sub-cap. The 25/25 profile curve is fair pacing with spillover. Keep max three public actions per heartbeat, 21-second spacing, bounded initial draft plus two repairs, public-only/idempotent behaviour and individual rendered green Verified checks.
+- Candidate source has NOTIFICATION_PER_DAY=50 and clears legacy notification-only holds. Notification and ordinary child reservations share the 50/day parent. Separate Workers AI notification inference reservations and one live notification draft per natural heartbeat remain resource safeguards, not public publishing caps.
+- Stale tests have been corrected: D1 runtime proves 15 prior notification replies do not block the 16th; resource-ledger proves either child lane can use the full 50 and the parent rejects 51; heartbeat-engine proves the full shared pool, legacy-hold clearing and the 21-second gap between sequential public actions. The previous offline CPU profile failure on SHA 7954 was one obsolete 15/day assertion (133/134 tests passed), not a measured CPU regression.
+- New exact-head workflows: Source CI #51806604305 pending; fast feedback #51806604124 queued; first-pass writing #51806604126 queued; offline CPU profile #51806604311 queued. No earlier-SHA result transfers.
+- Production remains Worker v415 at 100%; its live 15/day notification sub-cap is still present until a guarded release. No production D1 write/migration, Worker operation, Cron/model/secret/quota change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
+- Next: inspect all exact-head gate outcomes, then complete immutable offline proof and reproducible build/configuration dry-runs before considering PR readiness. Review the natural 15:15 Profile A heartbeat at 15:30 UTC; never manually trigger or replay.
+
+**event_at / recorded_at:** 2026-12-25T15:24:25Z.
