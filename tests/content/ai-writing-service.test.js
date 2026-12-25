@@ -708,7 +708,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(first.accepted, true, JSON.stringify(first));
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
-  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10|8\/10 target/i);
   assert.match(inputs[1].messages[0].content, /comments: 6\/10, personality\/wit advisory/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
@@ -904,8 +904,8 @@ test('scheduled-post first pass targets 8/10 while preserving the 7/10 acceptanc
   assert.match(repairPrompt, /Choose the length the premise deserves/i);
   assert.match(repairPrompt, /A sharp stance or original observation is valid when a comic payoff does not fit/i);
   assert.match(repairPrompt, /A sharp stance or original observation is valid when a comic payoff does not fit/i);
-  assert.match(repairPrompt, /Target 8\/10/i);
-  assert.match(repairPrompt, /Target 8\/10/i);
+  assert.match(repairPrompt, /Target 8\/10|8\/10 target/i);
+  assert.match(repairPrompt, /Target 8\/10|8\/10 target/i);
   const failedCategories = result.firstAttemptDiagnostics.reasons
     .filter(reason => reason.startsWith('editorial-') && reason !== 'editorial-score-below-threshold')
     .map(reason => reason.replace(/^editorial-/u, '')
@@ -2009,7 +2009,7 @@ test('notification replies repair one output-limited response within the same bo
   assert.equal(inputs[1].messages[0].content.includes('fresh Write one useful'), false);
   assert.match(inputs[1].messages[0].content, /Repair attempt 1 of 1; keep the original point; do not reconsider whether to skip or return \[SKIP\]/u);
   assert.match(inputs[1].messages[0].content, /Choose length from the subject: one line or several sentences\/paragraphs;.*finish with terminal punctuation/u);
-  assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
+  assert.match(inputs[1].messages[0].content, /Target 8\/10|8\/10 target/i);
   assert.match(inputs[1].messages[0].content, /7\/10 acceptance floor/i);
   assert.ok(inputs[0].messages[0].content.length + inputs[0].messages[1].content.length <= 1_800);
   assert.ok(inputs[1].messages[0].content.length + inputs[1].messages[1].content.length <= 1_280);
@@ -2573,7 +2573,7 @@ test('notification first-pass prompt explicitly satisfies the editorial checker 
   assert.match(prompt, /Reply to the exact notification/i);
   assert.match(prompt, /precise distinction|useful implication|fair counterpoint/i);
   assert.match(prompt, /first-person wording is optional/i);
-  assert.match(prompt, /Target 8\/10/i);
+  assert.match(prompt, /Target 8\/10|8\/10 target/i);
   assert.match(prompt, /Choose length from the subject: one line or several sentences\/paragraphs/i);
   assert.ok(requests[0].messages[0].content.length + requests[0].messages[1].content.length <= 1_800,
     'the stronger first-pass prompt must remain inside the protected notification reservation');
