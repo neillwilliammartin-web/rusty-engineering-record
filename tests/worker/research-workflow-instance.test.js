@@ -86,7 +86,7 @@ function durableStepStore() {
   };
 }
 
-function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false } = {}) {
+function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, includePostScheduling = false, now = scheduledAt } = {}) {
   const calls = [];
   calls.inboxLimits = [];
   calls.postQueueLimits = [];
@@ -102,6 +102,28 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
       return '2026-12-22T00:00:00.000Z';
     }
   };
+  const postSlots = [];
+  const postJobs = new Map();
+  if (includePostScheduling) {
+    Object.assign(repository, {
+      async listPostSlots(localDate) {
+        return postSlots.filter(slot => slot.localDate === localDate).map(slot => structuredClone(slot));
+      },
+      async upsertPostSlot(slot) {
+        const existing = postSlots.find(item => item.key === slot.key);
+        if (existing) return structuredClone(existing);
+        postSlots.push(structuredClone(slot));
+        return structuredClone(slot);
+      },
+      async listJobsByIds(ids) {
+        return ids.map(id => postJobs.get(id)).filter(Boolean).map(job => structuredClone(job));
+      },
+      async getJob(id) { return postJobs.has(id) ? structuredClone(postJobs.get(id)) : null; },
+      async saveJob(job) { postJobs.set(job.id, structuredClone(job)); return structuredClone(job); },
+      async getPublicActionIntent() { return null; },
+      async listRecoverableHeldJobs() { return []; }
+    });
+  }
   const factory = (_env, options) => {
     calls.push(options);
     let currentSnapshot = options.subrequestBudgetSnapshot ??
@@ -113,7 +135,7 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
         return currentSnapshot;
       },
       ports: {
-        clock: { now: () => scheduledAt },
+        clock: { now: () => now },
         storage: {},
         notifications: {
           async getInboxPageCursorWorkUnit() { return null; },
@@ -169,7 +191,7 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
       }
     };
   };
-  return { calls, factory, repository };
+  return { calls, factory, repository, postSlots, postJobs };
 }
 
 
@@ -589,6 +611,57 @@ test('initializes one heartbeat-scoped budget snapshot and completes through dur
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
+
+test('Profile A initialization schedules all five daily original post slots', async () => {
+  const now = '2026-12-25T09:15:00.000Z';
+  const runtime = runtimeFactoryCalls({ includePostScheduling: true, now });
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: {
+      heartbeatId: 'rusty-online-20261225091500000',
+      scheduledAt: now,
+      workProfile: 'a'
+    } },
+    step: durableStepStore(),
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.postScheduling.status, 'complete');
+  assert.equal(outcome.postScheduling.localDate, '2026-12-25');
+  assert.equal(outcome.postScheduling.slotsChecked, 5);
+  assert.equal(outcome.postScheduling.jobsCreated, 5);
+  assert.equal(runtime.postSlots.length, 5);
+  assert.equal(runtime.postJobs.size, 5);
+  assert.ok([...runtime.postJobs.values()].some(job => job.scheduledAt === '2026-12-25T09:00:00.000Z'));
+  assert.ok([...runtime.postJobs.values()].every(job => job.state === 'queued'));
+});
+
+test('a post-slot scheduling failure is reported as a heartbeat hold', () => {
+  const status = workflowHeartbeatReportStatus({
+    status: 'complete',
+    postScheduling: { status: 'failed', reason: 'd1-daily-write-limit-reached' }
+  }, { workUnit: null }, 'completed');
+  assert.equal(status, 'completed-with-holds');
+});
+
+test('Profile B never schedules original post slots', async () => {
+  const now = '2026-12-25T09:45:00.000Z';
+  const runtime = runtimeFactoryCalls({ includePostScheduling: true, now });
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: {
+      heartbeatId: 'rusty-online-20261225094500000',
+      scheduledAt: now,
+      workProfile: 'b'
+    } },
+    step: durableStepStore(),
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+
+  assert.equal(outcome.postScheduling.status, 'not-applicable');
+  assert.equal(runtime.postSlots.length, 0);
+  assert.equal(runtime.postJobs.size, 0);
+});
 
 test('Profile B completes protected discovery before it reads the notification inbox', async () => {
   const step = durableStepStore();

@@ -16,6 +16,7 @@ import {
   validateHeartbeatWorkflowEnvelope
 } from './workflow-envelope.js';
 import { runResearchWorkflowLoop } from './research-workflow-coordinator.js';
+import { ensureDailyPostJobs } from '../application/post-scheduling.js';
 import {
   runNotificationInboxPageWorkflow,
   runNotificationInboxPageCursorCommitStep,
@@ -33,6 +34,10 @@ import {
 const COMMENT_PUBLIC_ACTION_KINDS = new Set([
   'ordinary-comment', 'notification-reply', 'thread-participation'
 ]);
+
+// Cloudflare Worker version 4 records the first V1 controlled launch at this UTC instant.
+// Daily slots before this timestamp are pre-launch history, not catch-up work.
+const RUSTY_V1_LIVE_STARTED_AT = '2026-12-08T21:13:05.771Z';
 
 const SAFE_WORKFLOW_JOB_ID = /^[A-Za-z0-9:_-]{1,200}$/u;
 
@@ -259,7 +264,49 @@ async function runResearchWorkflowWork({
       if (!runtime || typeof runtime.getSubrequestBudgetSnapshot !== 'function') {
         throw new TypeError('research Workflow runtime cannot provide its initial budget snapshot');
       }
+      let postScheduling = {
+        status: 'not-applicable',
+        localDate: null,
+        slotsChecked: 0,
+        jobsCreated: 0
+      };
+      if (payload.workProfile === 'a') {
+        const repository = runtime.repository;
+        const postSchedulingAvailable = typeof repository?.upsertPostSlot === 'function' &&
+          typeof repository?.listPostSlots === 'function' &&
+          typeof repository?.getJob === 'function' &&
+          typeof repository?.saveJob === 'function';
+        if (!postSchedulingAvailable) {
+          postScheduling = {
+            status: 'unavailable',
+            reason: 'post-slot-scheduling-repository-unavailable',
+            localDate: null,
+            slotsChecked: 0,
+            jobsCreated: 0
+          };
+        } else {
+          try {
+            postScheduling = {
+              status: 'complete',
+              ...await ensureDailyPostJobs({
+                repository,
+                at: payload.scheduledAt,
+                liveStartedAt: RUSTY_V1_LIVE_STARTED_AT
+              })
+            };
+          } catch (error) {
+            postScheduling = {
+              status: 'failed',
+              reason: safeErrorSourceCodeFromError(error) ?? 'post-slot-scheduling-failed',
+              localDate: null,
+              slotsChecked: 0,
+              jobsCreated: 0
+            };
+          }
+        }
+      }
       return {
+        postScheduling,
         envelope: createHeartbeatWorkflowEnvelope({
           heartbeatId: payload.heartbeatId,
           scopeId: payload.scopeId,
@@ -298,6 +345,10 @@ async function runResearchWorkflowWork({
       })
     : persistedInitialEnvelope;
   const publicActionWorkflowAvailable = initial?.publicActionWorkflowAvailable === true;
+  const postScheduling = initial?.postScheduling ?? {
+    status: 'unavailable', reason: 'post-slot-scheduling-initialization-result-missing',
+    localDate: null, slotsChecked: 0, jobsCreated: 0
+  };
   const envelope = validateHeartbeatWorkflowEnvelope(initialEnvelope, {
     heartbeatId: payload.heartbeatId,
     scopeId: payload.scopeId,
@@ -328,6 +379,7 @@ async function runResearchWorkflowWork({
     if (protectedResearchOutcome.status === 'step-ceiling') {
       return Object.freeze({
         status: 'deferred-protected-research',
+        postScheduling,
         notificationStatus: 'deferred',
         postQueueStatus: 'deferred',
         postQueuePostsProcessed: 0,
@@ -559,6 +611,7 @@ async function runResearchWorkflowWork({
   if (workflowEnvelope.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
       status: 'step-ceiling',
+      postScheduling,
       notificationStatus: pageCursorOutcome.status,
       postQueueStatus: postQueueOutcome.status,
       postQueuePostsProcessed: postQueueOutcome.postsProcessed,
@@ -675,6 +728,7 @@ async function runResearchWorkflowWork({
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
       status: 'step-ceiling',
+      postScheduling,
       notificationStatus: pageCursorOutcome.status,
       postQueueStatus: postQueueOutcome.status,
       postQueuePostsProcessed: postQueueOutcome.postsProcessed,
@@ -840,6 +894,7 @@ async function runResearchWorkflowWork({
 
   return Object.freeze({
     status: outcome.status,
+    postScheduling,
     notificationStatus: pageCursorOutcome.status === 'skipped'
       ? notificationOutcome.status : pageCursorOutcome.status,
     postQueueStatus: postQueueOutcome.status,
@@ -1188,10 +1243,13 @@ export function workflowHeartbeatReportStatus(result, envelope, completionStatus
   ];
   const recoveryEvidenceHeld = Array.isArray(result?.publicActionRecoveryEvidence) &&
     result.publicActionRecoveryEvidence.some(item => workflowStatusNeedsHold(item?.publicActionStatus));
+  const postSchedulingNeedsHold = result?.postScheduling &&
+    !['complete', 'not-applicable'].includes(result.postScheduling.status);
   const held = envelope.workUnit !== null ||
     result?.status !== 'complete' ||
     statuses.some(workflowStatusNeedsHold) ||
     recoveryEvidenceHeld ||
+    postSchedulingNeedsHold ||
     Number(result?.replyWorkPendingCount ?? 0) > 0 ||
     completionStatus === 'pending-research' ||
     completionStatus === 'failed';
@@ -1200,6 +1258,10 @@ export function workflowHeartbeatReportStatus(result, envelope, completionStatus
 
 function workflowPendingWork(result, envelope, reportStatus) {
   const pending = [];
+  if (result?.postScheduling && !['complete', 'not-applicable'].includes(result.postScheduling.status)) {
+    pending.push('Original post-slot scheduling remains ' + result.postScheduling.status +
+      ' (' + (result.postScheduling.reason ?? 'no-reason-recorded') + '); scheduled slots were not confirmed.');
+  }
   if (envelope.workUnit) {
     pending.push('The saved ' + envelope.workUnit.kind +
       ' work unit remains unfinished and is retained for a later natural heartbeat.');
@@ -1603,6 +1665,7 @@ async function runWorkflowHeartbeatReportStep({
       notificationPagePostCount: Number.isSafeInteger(result?.notificationPagePostCount)
         ? result.notificationPagePostCount : null,
       postQueueStatus: typeof result?.postQueueStatus === 'string' ? result.postQueueStatus.slice(0, 64) : 'not-recorded',
+      postScheduling: result?.postScheduling ?? null,
       notificationPageCursorStatus: typeof result?.notificationPageCursorStatus === 'string'
         ? result.notificationPageCursorStatus.slice(0, 64) : 'not-recorded',
       notificationPostsChecked: Number.isSafeInteger(result?.notificationPostsChecked) ? result.notificationPostsChecked : null,
