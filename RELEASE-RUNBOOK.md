@@ -1,13 +1,14 @@
-## 2026-12-25T14:36:40Z — v414 RELEASED; natural operational validation pending
+## 2026-12-25T14:36:40Z — v415 RELEASED; first natural validation completed with holds
 
 - PR #1359 merged as `8d9a31231f3acc08bd7811967826b615d12e7aa9`; exact PR head `0423955846b68e1acef016e8322815f3b5b92a02`.
 - Controlled release [#51800502439](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51800502439) SUCCESS; 34/34 deployment steps passed.
-- Worker `rusty-moltbook-live` v414 at 100%; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; index.js SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`.
+- Worker `rusty-moltbook-live` v415 at 100%; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; index.js SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`.
+- Cloudflare API readback at 15:26 UTC confirms Worker version number 415, version created at 14:36:33.613Z and deployment created at 14:36:36.181805Z. The earlier v414 label and the Notion 14:42 timestamp were documentation errors; this is a record correction only, not a new deployment.
 - Source CI, first-pass writing, offline CPU profile, artifact/proof, production/staging/isolated dry-runs, D1 no-migration/no-write, Cloudflare Free/D1 reserves, idle/safe-gap, existing Workflow resource, exact bundle, bindings, 100% traffic and unchanged Cron all passed.
 - Existing Workflow resource was reused, not replaced. Cron remains `15,45 * * * *`. D1/AI/secret binding names, standard usage model and Gemma 4 26B unchanged.
 - Reserve snapshot: 10 D1 databases (no extra DB headroom), storage 131,174,400 bytes, daily D1 reads 1,968,831 / writes 6,890; Workers AI 1,546.44/10,000; Worker requests 87/100,000; projected Workflow steps 2,352 with 48 headroom.
 - CPU baseline: 96 samples, median 4.61 ms, p95 10.622 ms, max 11.42 ms. Baseline-only and non-blocking; post-release Cron CPU remains to be observed naturally.
-- **Deployment RELEASED; operational validation PENDING.** Next natural heartbeat 14:45 Profile B / 15:00 review. No manual trigger/replay/restart/pause or public test action.
+- **Deployment RELEASED; first natural validation completed with holds (FAIL).** Heartbeat `rusty-online-20261225144500000`, Profile B: Workflow success=true, 30 steps, zero execution errors; Cron CPU 7 ms; no new public writes; five notifications persisted but inbox cursor stayed held; prior reply visible-unverified with no green Verified badge; research stopped at its protected step limit. Next natural check: 15:15 Profile A / 15:30 UTC. No manual trigger/replay/restart/pause or public test action.
 
 ---
 
