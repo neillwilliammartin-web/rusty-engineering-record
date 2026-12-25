@@ -1045,3 +1045,14 @@ Updated only `tests/worker/research-workflow-instance.test.js` on `fix/20261225-
 Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts, correction to the earlier zero-public-write chat statement, exact PR #1363 candidate/base/head, failed prior-SHA gate evidence, test-fixture correction, pending new-SHA gates, and next actions. Resulting documentation commit: `7a6da0b7fdf6c4760536a7458e093d270bd50b7a`. The source PR remains draft/unmerged and production remains v414 at 100%; no deployment or live data mutation occurred.
 
 **event_at / recorded_at:** `2026-12-25T15:06:24Z`.
+
+
+## 2026-12-25T15:06:37Z — PR #1363 test-fixture correction committed
+
+**Change:** On branch `fix/20261225-consolidated-comment-flow`, updated only `tests/worker/research-workflow-instance.test.js` in the existing cursor-checkpoint regression fixture to include `cursorCheckpointed: true`. This makes the fixture accurately represent the already-durable post-queue checkpoint described by the test. Runtime fail-closed behaviour was not weakened.
+
+**Commit:** `7e6143abd82117b9d7b28bb679f3c2f8c8ed2b58`.
+
+**Validation at record time:** First-pass writing regression passed (#51804363143). Source CI (#51804363132), fast PR feedback (#51804363152) and offline CPU profile (#51804363095) were still running against this exact SHA; no release decision is made until all exact-head results finish and are inspected. No merge, deployment, production D1 change, live heartbeat, public Moltbook action, restart, paid service or model/cap/cron change.
+
+**Event time / recorded_at:** `2026-12-25T15:06:37Z`.
