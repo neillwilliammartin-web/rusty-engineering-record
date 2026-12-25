@@ -2701,3 +2701,12 @@ Check PR mergeability and CI. Merge only if GitHub reports it clean; then perfor
 - **Operational validation pending:** next natural heartbeat 01:15 UTC Profile A; review 01:30 UTC. Do not manually trigger/replay or change leases. Check v397 serving version, readback-only wake classification, report consistency, public rendered verification and CPU/resource evidence.
 
 **event_at:** `2026-12-25T00:49:12Z`; **prepared_at:** `2026-12-25T00:49:12Z`.
+
+
+## 2026-12-25T00:52:01Z — residual D1 heartbeat-state projection diagnostic
+
+- Read-only D1 singleton at `00:52:01Z`: `activeRun=null`, `recoveryAlarm=null`, but record `updated_at=00:17:33.453Z` and `lastRun=rusty-online-20261225001500000`. The 00:45 Profile B Workflow instance and durable report independently completed at `00:46:27.892Z`; no active Workflow instances remain.
+- Open diagnostic `RST-HB-20261225-005` (MEDIUM): verify whether the legacy singleton is expected to lag Workflow-managed runs when no pending public-action completion exists, or whether its lastRun projection should update. This is not evidence of a stuck lease because activeRun and recoveryAlarm are null.
+- No D1 write or lease mutation. Recheck after the next natural 01:15 Profile A heartbeat; never manually trigger or clear the lease.
+
+**observed_at:** `2026-12-25T00:52:01Z`; **recorded_at:** `2026-12-25T00:52:01Z`.
