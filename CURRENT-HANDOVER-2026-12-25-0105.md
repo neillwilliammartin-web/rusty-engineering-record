@@ -1,3 +1,27 @@
+## 2026-12-25T01:08:33Z — original four-part remediation scope confirmed in production
+
+The original four defects from the 16:15–23:17 UTC audit are all fixed in current production v397. The work was delivered in guarded stages (not one atomic deployment), with later natural-heartbeat evidence producing additional reporting/continuation follow-ups:
+
+- Settled reservation recovery idempotency: PR #1313; historical error fingerprints #1317.
+- Accepted/non-retryable remote-ID action isolation so unrelated eligible work can continue safely: PR #1324.
+- Workflow/report aggregation and redacted failure reports: PR #1313/#1327; strict unexpired-lease failure-report guard: PR #1330.
+- Safe bounded continuation after accepted readback without retry/public write: PR #1335 and actual readback-result correction #1339.
+- Later reporting completeness: discussion job IDs #1340; nested per-wake action/profile evidence #1342; readback-only recovery counted separately from new attempts #1343.
+
+Exact 100%-traffic production sequence:
+- v382 — 23:49:01.466322Z — source `0053de72e4d13eacec07b76e82058bc6181716a2`.
+- v384 — 23:56:21.636993Z — source `b459d36fff09ece0d1b6bdc99673ca8852fcf51b`.
+- v386 — 00:02:41.739756Z — source `f1a7519d893b11b1d4bc7ec8f1cede261a7d15e0`.
+- v388 — 00:08:24.176345Z — source `39847f26beab81627f9909f0f88094e0bc4d85ee`.
+- v390 — 00:18:47.770459Z — source `33ed666602014b45ac7b6487427b088b599cc480`.
+- v392 — 00:28:30.655908Z — source `f6209637b2088cd9c5523940f01797babed12b2f`.
+- v395 — 00:36:55.019644Z — source `b3a85284715ca819ea557a16d47ebdf9c5400aca`.
+- v397 — 00:47:23.332798Z — source `38fa5d29a3351f3fb440b135c866fff47996a054`.
+
+PR #1334 was superseded by #1335 and was not merged. All above fixes are in current v397; no part of the original four-fix scope remains pending. The latest remaining items are live v397 natural acceptance and RST-CPU-20261225-001, not an unshipped fix for those four defects.
+
+---
+
 # Rusty current handover — 2026-12-25 01:05:06 UTC
 
 **State:** Production v397 is live at 100%; PR #1343 is merged and archived. First post-v397 natural acceptance is due at 01:15 UTC. No new runtime candidate is open.
