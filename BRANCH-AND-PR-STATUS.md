@@ -1,3 +1,17 @@
+## 2026-12-25T00:49:53Z — v397 follow-up release and post-release checkpoint
+
+- PR #1343 merged at 00:45:21Z; tested PR head `9b84c5b76978ff7de873b0e8024c30be13fcaf07`; exact release commit `38fa5d29a3351f3fb440b135c866fff47996a054`.
+- Exact merged-SHA gates: `validate-and-deploy`, offline CPU profile, full offline Source CI/test-and-dry-run, first-pass writing regression, and stale-promotion guard all SUCCESS. Controlled release run #51696312009 completed SUCCESS at 00:47:35Z.
+- Production Worker `rusty-moltbook-live` v397; version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`; deployment `d3f4302b-e445-47e3-903a-eb5655c76326`; 100% traffic; deployed bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`.
+- Existing Cron remains `15,45 * * * *`; Workflow resource/binding unchanged. Release reported exact bundle, Cloudflare Free reserve, D1 reserve, no migration and no production D1 row writes. Gemma 4 26B and all public-action safety limits unchanged.
+- PR #1343 corrects one per-wake reporting edge: readback-only recovery of an older action no longer counts as a new attempt; visibility and unverified status remain separate, with explicit readback-only count. No selector, retry, challenge, or global historical counter changes.
+- 00:45 UTC Profile B heartbeat `rusty-online-20261225004500000` ran before v397 promotion (instance complete/success, 29 final Workflow steps; 28 work steps before final summary). Its D1 report matches the 28-step work envelope and contains two durable job IDs. It had 5 notifications persisted, 1 thread job, 4/7 discovery requests, 3/3 protected reads, research incomplete/uncheckpointed at step-limit, RSS work retained, 1 rejected reply held without regeneration, and 0 public writes. No genuine errors/resource warnings.
+- This 00:45 run is not v397 validation. Next natural validation: 01:15 UTC Profile A; review 01:30 UTC. Confirm the readback-only per-wake classification and action counts, exact v397 serving version, report aggregation, research/feed checkpointing, notification cursor continuity, CPU evidence and rendered green Verified badge for any new public item. No manual heartbeat/replay/restart/lease mutation.
+- Exact-SHA archive for merged source branch `fix/wake-readback-not-attempt-20261225` is recorded in `RECYCLE-BIN.md`; source and archive refs both resolve to `9b84c5b76978ff7de873b0e8024c30be13fcaf07`. Original source ref retained.
+- Open PRs at checkpoint: 0. None.
+
+---
+
 ## 2026-12-24T23:50:27Z — consolidated release and branch archive checkpoint
 
 - Production release branch head: `0053de72e4d13eacec07b76e82058bc6181716a2`; Worker v382 deployed at 100%.
