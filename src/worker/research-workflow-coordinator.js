@@ -27,6 +27,20 @@ function validNow(value) {
   return new Date(timestamp).toISOString();
 }
 
+function compactJobIds(values) {
+  if (!Array.isArray(values)) return [];
+  const seen = new Set();
+  const ids = [];
+  for (const value of values) {
+    const id = typeof value === 'string' ? value.trim() : '';
+    if (!/^[A-Za-z0-9:_-]{1,200}$/u.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+    if (ids.length >= 12) break;
+  }
+  return Object.freeze(ids);
+}
+
 function compactResearchStepCountMap(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const entries = Object.entries(value)

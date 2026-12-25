@@ -214,7 +214,7 @@ function countHeldItems(events, status) {
       ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
       ['visible', 'visible-unverified'].includes(details.readbackStatus);
     const isHeld = !publiclyVisible && (
-      event.type === 'public-action-held' ||
+      ['public-action-held', 'work-item-held'].includes(event.type) ||
       details.held === true ||
       details.status === 'held' ||
       details.status === 'paused' ||
@@ -224,6 +224,9 @@ function countHeldItems(events, status) {
     if (!isHeld) continue;
     const key = details.jobId ?? details.actionId ?? details.reservationId ?? event.id;
     heldKeys.add(String(key));
+  }
+  if (heldKeys.size === 0 && ['held', 'paused'].includes(status)) {
+    heldKeys.add('heartbeat-final-status');
   }
   return heldKeys.size;
 }

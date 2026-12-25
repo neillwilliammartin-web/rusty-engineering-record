@@ -2527,6 +2527,8 @@ test('research job IDs flow into the heartbeat report as bounded safe opaque ide
 
 
 test('partial Profile A comment-draft failures reach the durable report before research checkpoint', async () => {
+  const profileAScheduledAt = '2026-12-21T20:15:00.000Z';
+  const profileAHeartbeatId = 'rusty-online-20261221201500000';
   const candidateWorkUnit = {
     id: 'discussion-candidate:eligible',
     kind: 'discussion-candidate',
@@ -2534,8 +2536,8 @@ test('partial Profile A comment-draft failures reach the durable report before r
     title: 'A useful question',
     url: 'https://www.moltbook.com/post/eligible',
     sourceId: 'moltbook:discussion:eligible',
-    createdAt: '2026-12-21T20:30:00.000Z',
-    lastSeenAt: '2026-12-21T20:30:00.000Z',
+    createdAt: '2026-12-21T19:30:00.000Z',
+    lastSeenAt: '2026-12-21T19:30:00.000Z',
     priority: 0.8,
     discoveryReason: 'high-signal discussion'
   };
@@ -2547,9 +2549,9 @@ test('partial Profile A comment-draft failures reach the durable report before r
     initialCommentDraftFailureReasons: { 'editorial-question-alignment-below-minimum': 3 },
     initialCommentDraftQaFailures: {}
   };
-  const runtime = runtimeFactoryCalls({ candidateWorkUnit, incompleteResearch: true, researchMetrics });
+  const runtime = runtimeFactoryCalls({ candidateWorkUnit, incompleteResearch: true, researchMetrics, now: profileAScheduledAt });
   const outcome = await runResearchWorkflowInstance({
-    event: { payload: { heartbeatId: 'hb-partial-writing-metrics', scheduledAt, workProfile: 'a' } },
+    event: { payload: { heartbeatId: profileAHeartbeatId, scheduledAt: profileAScheduledAt, workProfile: 'a' } },
     step: durableStepStore(),
     env: {},
     runtimeFactory: runtime.factory
