@@ -1,3 +1,13 @@
+## 2026-12-25T01:33:46Z — Profile B discovery error reconciliation
+
+The 22:45 Profile B run received Moltbook HTTP 403 `geo_blocked` from all seven protected discovery endpoints; zero discovery candidates were saved. A separate existing-candidate source read also returned 403 and created no public-action job. At 00:45, `posts:rising` returned HTTP 500 and its fallback was safely deferred because RSS had already consumed the independent `research-optional` lane (1/1); the other six sources ran and five candidates persisted. This is not Cloudflare quota exhaustion. No geo-block bypass, lane borrowing or blind retry was attempted.
+
+The 01:45 Profile B heartbeat is the next natural check for source recovery and RSS/discovery cursor continuity.
+
+**recorded_at:** `2026-12-25T01:33:46Z`.
+
+---
+
 ## 2026-12-25T01:27:56Z — audit totals and v399 operational state
 
 The complete window 2026-12-24 16:15 through 2026-12-25 01:15 contains 19 natural slots: 18 successful Workflow instances and one 22:45 Profile B failure (`reservation is not pending`). Eighteen D1 heartbeat reports were saved; all 18 have zero report-level errors and zero resource warnings. The failed 22:45 instance did not save a final heartbeat report.

@@ -1,3 +1,15 @@
+## 2026-12-25T01:33:46Z — additional Profile B source denials identified
+
+A deeper read of durable discovery records found two further outcomes that were not fully represented in the earlier heartbeat summaries:
+
+- **22:45 Profile B:** all seven protected discovery endpoints returned Moltbook HTTP 403 `geo_blocked`; zero discovery candidates were saved. A separate read of existing candidate `2bc2ff1f-4e5e-41e4-b7d4-8fbef8120e22` also returned 403 and created no durable public-action job. No retry or geo-block bypass was attempted.
+- **00:45 Profile B:** `posts:rising` primary returned HTTP 500. Its fallback was deferred because the separate `research-optional` lane had already been consumed by RSS (1/1). The other six discovery sources were processed and five candidates persisted. This is internal lane exhaustion, not Cloudflare quota exhaustion; no lane borrowing or blind retry was attempted.
+- These outcomes are external/platform or bounded-budget deferrals, not code defects to bypass. The 01:45 Profile B natural scan is the next evidence point for source recovery and cursor continuity.
+
+**recorded_at:** `2026-12-25T01:33:46Z`.
+
+---
+
 ## 2026-12-25T01:27:56Z — final audit reconciliation and deployed policy
 
 - **Audit scope:** 19 natural heartbeat slots from 2026-12-24 16:15 through 2026-12-25 01:15 UTC. Eighteen Workflow instances completed successfully; the 22:45 Profile B instance failed. Eighteen D1 heartbeat reports were saved, and all 18 show zero report-level errors and zero resource warnings. The failed 22:45 Workflow did not write a final heartbeat report.

@@ -1,3 +1,14 @@
+## 2026-12-25T01:33:46Z — next Profile B source-access check
+
+- 22:45 Profile B: seven protected discovery endpoints returned Moltbook 403 `geo_blocked`; zero candidates saved. One existing-candidate source read also returned 403; no durable public-action job and no retry.
+- 00:45 Profile B: `posts:rising` returned HTTP 500; fallback was deferred because the separate `research-optional` lane was already consumed by RSS (1/1). Other six sources processed; five candidates persisted. Internal lane exhaustion, not Cloudflare quota.
+- Do not bypass geo restrictions, borrow protected lanes or blindly retry. Check the 01:45 Profile B natural heartbeat for source recovery and cursor continuity, review at 02:00.
+- Continue with 02:15 Profile A / 02:30 review for the expired stale-action GET-only recovery and same-wake accounting.
+
+**recorded_at:** `2026-12-25T01:33:46Z`.
+
+---
+
 ## 2026-12-25T01:27:56Z — resume from deployed v399
 
 - Production is v399 at 100%: version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01`, deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, exact source `9847a8593fc58a39bab1b0b5ca43e314b42c2222`, bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`. Controlled release #51701071536 succeeded 01:24:02 UTC. No D1 migration or production row write; Cron, Workflow resource, model, quotas, secrets and traffic policy unchanged.
