@@ -30,8 +30,8 @@ function nextNaturalHeartbeatAt(value) {
   else date.setUTCHours(date.getUTCHours() + 1, 15, 0, 0);
   return date.toISOString();
 }
-// Keep Profile A's supported public-action kinds on the durable Workflow path.
-// Joined-thread participation uses the reservation-protected community executor.
+// Keep supported public-action kinds on the durable Workflow path.
+// Profile B is restricted to public comments and replies; posts and follows remain Profile A only.
 const PUBLIC_ACTION_KINDS = new Set([
   'post',
   'ordinary-comment',
@@ -634,9 +634,8 @@ export async function runPublicActionPreparationStep({
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
     }
-    // Profile B may only leave through the pending-marker recovery path above,
-    // which is GET-only or explicitly deferred. It must never select fresh due
-    // jobs; the ordinary due-job queue is Profile A only.
+    // Profile B may select fresh comment/reply jobs as well as use the pending-marker
+    // recovery path above. Posts and follows remain excluded by its kind allowlist.
     if (!['a', 'b'].includes(current.workProfile)) {
       return {
         status: 'non-profile-a-read-only',
@@ -665,10 +664,12 @@ export async function runPublicActionPreparationStep({
     const permittedKinds = canIsolatePendingPublicActions
       ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
       : null;
-    const jobs = dueJobs.filter(job => PUBLIC_ACTION_KINDS.has(job?.kind) &&
+    const profilePermittedKinds = current.workProfile === 'b'
+      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+      : PUBLIC_ACTION_KINDS;
+    const jobs = dueJobs.filter(job => profilePermittedKinds.has(job?.kind) &&
       !pendingActionIds.has(job?.id) &&
-      (!permittedKinds || permittedKinds.has(job?.kind)) &&
-      current.workProfile === 'a');
+      (!permittedKinds || permittedKinds.has(job?.kind)));
     if (jobs.length === 0) {
       return {
         status: 'no-due-public-action',
@@ -707,10 +708,10 @@ export async function runPublicActionPreparationStep({
     }, runtime.ports);
     if (current.workProfile === 'b' &&
         (Number(result?.publicWrites ?? result?.publicActionWrites ?? 0) > 0 ||
-          result?.preparedPublicAction ||
-          (result?.job && (!['follow-agent', 'thread-participation'].includes(result.job.kind) ||
-            result.readbackOnlyRecovery !== true)))) {
-      throw new Error('Profile B attempted work outside GET-only community-action recovery');
+          (result?.preparedPublicAction &&
+            !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.preparedPublicAction.kind)) ||
+          (result?.job && !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(result.job.kind)))) {
+      throw new Error('Profile B attempted a public action outside its comment-and-reply permission');
     }
     const job = safeJob(result.job);
     const updatedHeartbeatState = await runtime.repository.getHeartbeatState();
@@ -865,8 +866,8 @@ export async function runPublicActionSubmissionStep({
   if (current.phase !== 'public-submit' || current.workUnit?.kind !== 'public-submit') {
     throw new TypeError('public-action submission requires its prepared public-submit work unit');
   }
-  if (current.workProfile !== 'a') {
-    throw new TypeError('Profile B cannot execute public-action submission');
+  if (!['a', 'b'].includes(current.workProfile)) {
+    throw new TypeError('public-action submission requires a supported work profile');
   }
   if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) {
     return Object.freeze({
@@ -910,11 +911,6 @@ export async function runPublicActionSubmissionStep({
     if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
       throw new Error('public-action heartbeat lease was lost before its submission step');
     }
-    const storage = runtime.ports.storage;
-    if (typeof storage?.beginPublicActionSubmission !== 'function' ||
-        typeof storage?.savePublicActionSubmissionReceipt !== 'function') {
-      throw new TypeError('public-action submission requires durable marker and receipt storage');
-    }
     if (typeof runtime.repository.getJob !== 'function' ||
         typeof runtime.repository.getPublicActionIntent !== 'function') {
       throw new TypeError('prepared public-action job and intent readers are unavailable');
@@ -927,6 +923,15 @@ export async function runPublicActionSubmissionStep({
         !['running', 'deferred'].includes(job.state) || job.kind !== intent.kind ||
         job.idempotencyKey !== intent.idempotencyKey || job.sourceId !== intent.sourceId) {
       throw new Error('prepared public-action job and saved intent do not match exactly');
+    }
+    if (current.workProfile === 'b' &&
+        !['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job.kind)) {
+      throw new Error('Profile B may submit comments and replies only');
+    }
+    const storage = runtime.ports.storage;
+    if (typeof storage?.beginPublicActionSubmission !== 'function' ||
+        typeof storage?.savePublicActionSubmissionReceipt !== 'function') {
+      throw new TypeError('public-action submission requires durable marker and receipt storage');
     }
     if (job.state === 'deferred') {
       const previousOutcome = await storage.getPublicOutcome(actionId);

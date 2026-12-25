@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { draftCommentWithOneRepair } from '../../src/content/comment-draft-retry.js';
 
-test('comment drafting gets exactly one accounted repair after empty or rejected output', async () => {
+test('comment drafting gets up to two accounted repairs after empty or rejected output', async () => {
   const calls = [];
   const result = await draftCommentWithOneRepair(async input => {
     calls.push(input);
@@ -21,9 +21,10 @@ test('comment drafting gets exactly one accounted repair after empty or rejected
   assert.doesNotMatch(calls[1].writingBrief.instruction, /4–25 words|exactly one complete sentence/u);
   assert.equal(result.accepted, true);
   assert.equal(result.repairAttempted, true);
+  assert.equal(result.repairAttempts, 1);
 });
 
-test('format failures receive targeted QA feedback in the one permitted repair', async () => {
+test('format failures receive targeted QA feedback across bounded repairs', async () => {
   const calls = [];
   const result = await draftCommentWithOneRepair(async input => {
     calls.push(input);
@@ -37,11 +38,12 @@ test('format failures receive targeted QA feedback in the one permitted repair',
     feedbackRules: reasons => reasons.includes('generic-ai-or-cliche-language')
       ? ['Replace generic phrasing with a specific observation.'] : []
   });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.equal(calls[1].maxOutputTokens, 80);
   assert.match(calls[1].writingBrief.instruction, /Replace generic phrasing/u);
   assert.equal(result.repairAttempted, true);
   assert.equal(result.initialFailureReason, 'writing-quality-rejected');
+  assert.equal(result.repairAttempts, 2);
 });
 
 test('credential-detection failures are never retried', async () => {
@@ -91,4 +93,5 @@ test('one controlled repair preserves subject-led multi-sentence replies without
   assert.equal(result.accepted, true);
   assert.equal(result.text, completeReply);
   assert.equal(result.repairAttempted, true);
+  assert.equal(result.repairAttempts, 1);
 });

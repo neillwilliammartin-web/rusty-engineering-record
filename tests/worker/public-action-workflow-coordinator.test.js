@@ -463,6 +463,61 @@ test('Profile B receives a GET-only recovery marker for an existing joined-threa
   assert.deepEqual(calls, [['pending-submissions', 50]]);
 });
 
+test('Profile B can prepare a fresh ordinary comment but cannot publish unrelated actions', async () => {
+  const step = durableStep();
+  const calls = [];
+  const commentJob = { ...job, id: 'ordinary-comment:profile-b', kind: 'ordinary-comment' };
+  const reservationId = 'usage-reservation:profile-b-comment';
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [commentJob, { id: 'follow-agent:profile-b', kind: 'follow-agent', state: 'queued' }];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.equal(input.workProfile, 'b');
+      return {
+        status: 'prepared',
+        job: commentJob,
+        preparedPublicAction: {
+          actionId: commentJob.id,
+          kind: 'ordinary-comment',
+          reservationId,
+          utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.job.kind, 'ordinary-comment');
+  assert.equal(result.preparedPublicAction.reservationId, reservationId);
+  assert.deepEqual(calls, [
+    ['due-jobs', now, 500],
+    ['save-preparation', commentJob.id, now, reservationId]
+  ]);
+});
+
 test('Profile B does not run a fresh follow job even if a runner would report a public write', async () => {
   const step = durableStep();
   const calls = [];
@@ -1249,23 +1304,41 @@ test('Profile B defers a prepared-but-not-started marker without acquiring a lea
     'Profile B leaves the prepared marker untouched for the next Profile A heartbeat');
 });
 
-test('Profile B cannot execute a prepared public-submit envelope', async () => {
+test('Profile B cannot submit a prepared post even though comment submissions are permitted', async () => {
   const step = durableStep();
+  const postId = 'post:profile-b-forbidden';
+  const post = {
+    ...job,
+    id: postId,
+    kind: 'post',
+    idempotencyKey: 'moltbook:post:profile-b-forbidden'
+  };
+  const postIntent = {
+    ...intent,
+    id: postId,
+    kind: 'post',
+    idempotencyKey: post.idempotencyKey
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob(id) { assert.equal(id, postId); return post; },
+      async getPublicActionIntent(id) { assert.equal(id, postId); return postIntent; }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
   await assert.rejects(() => runPublicActionSubmissionStep({
     step,
     envelope: envelope({
       phase: 'public-submit',
       workProfile: 'b',
-      workUnit: {
-        kind: 'public-submit',
-        recordId: actionId,
-        reservationId: 'usage-reservation:one'
-      }
+      workUnit: { kind: 'public-submit', recordId: postId, reservationId: null }
     }),
     env: {},
-    runtimeFactory: () => { throw new Error('Profile B must be rejected before runtime creation'); }
-  }), /Profile B cannot execute public-action submission/u);
-  assert.equal(step.calls.length, 0);
+    runtimeFactory: () => runtime
+  }), /Profile B may submit comments and replies only/u);
+  assert.equal(step.calls.length, 1);
 });
 
 test('public-submit step reloads the exact prepared intent and reservation, then submits once', async () => {
@@ -2590,7 +2663,7 @@ test('prepared original post is deferred without submission when durable daily c
 });
 
 
-test('Profile B never selects fresh due thread-participation work when no readback recovery is due', async () => {
+test('Profile B can select fresh due thread-participation work while preserving pending post isolation', async () => {
   const step = durableStep();
   const calls = [];
   const remoteId = 'remote-quarantined-post';
@@ -2645,7 +2718,15 @@ test('Profile B never selects fresh due thread-participation work when no readba
         return [threadJob];
       }
     },
-    ports: { clock: { now: () => now }, storage: {} },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, reservationId) {
+          calls.push(['save-preparation', id, preparedAt, reservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId: reservationId } };
+        }
+      }
+    },
     getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
   let heartbeatRunnerCalls = 0;
@@ -2654,17 +2735,29 @@ test('Profile B never selects fresh due thread-participation work when no readba
     envelope: envelope({ workProfile: 'b' }),
     env: {},
     runtimeFactory: () => runtime,
-    heartbeatRunner: async () => {
+    heartbeatRunner: async input => {
       heartbeatRunnerCalls += 1;
-      throw new Error('Profile B must not run the fresh due-job queue');
+      assert.equal(input.workProfile, 'b');
+      return {
+        status: 'prepared', job: threadJob,
+        preparedPublicAction: {
+          actionId: threadJob.id, kind: 'thread-participation',
+          reservationId: 'joined-reservation:profile-b', utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
     }
   });
 
-  assert.equal(result.status, 'no-due-public-action');
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.job.kind, 'thread-participation');
   assert.equal(result.publicWrites, 0);
-  assert.equal(result.readbackOnlyRecovery, false);
-  assert.equal(heartbeatRunnerCalls, 0);
-  assert.deepEqual(calls, [['pending', 50], ['due-jobs', now, 500]]);
+  assert.equal(result.preparedPublicAction.reservationId, 'joined-reservation:profile-b');
+  assert.equal(heartbeatRunnerCalls, 1);
+  assert.deepEqual(calls, [
+    ['pending', 50], ['due-jobs', now, 500],
+    ['save-preparation', threadJob.id, now, 'joined-reservation:profile-b']
+  ]);
 });
 
 
