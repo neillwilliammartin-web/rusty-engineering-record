@@ -2790,3 +2790,19 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - No production/runtime, D1, Workflow, Cron, secrets, model, quota or live Moltbook activity changed by this archive operation.
 
 **verified_at:** `2026-12-25T00:49:12Z`; **recorded_at:** `2026-12-25T00:49:12Z`.
+
+
+## 2026-12-25T09:39:00Z — Profile B comment release branches archived (3/3 exact SHA)
+
+| Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Verification |
+|---|---|---|---|---|---|
+| 2026-12-25 | `fix/shared-50-comment-cap-profile-b-commenting-retries-20261225` | `b89542812e45861d9acd17ab6f7b8be15de3b9e3` | `archive/recycle-bin/2026-12/branch-fix/shared-50-comment-cap-profile-b-commenting-retries-20261225` | PR #1350 closed unmerged as duplicate of #1351 | Source and archive refs read back at exact SHA (1/1) |
+| 2026-12-25 | `fix/profile-b-comments-50-daily-allowance` | `d5b817efe5529f21735bdf24c8954a1af66d094c` | `archive/recycle-bin/2026-12/branch-fix/profile-b-comments-50-daily-allowance` | PR #1351 merged | Source and archive refs read back at exact SHA (1/1) |
+| 2026-12-25 | `fix/profile-b-joined-thread-workflow-accounting-20261225` | `ebdf649ebc87154456b8e6d393bbd24ae1fa30c5` | `archive/recycle-bin/2026-12/branch-fix/profile-b-joined-thread-workflow-accounting-20261225` | PR #1352 merged | Source and archive refs read back at exact SHA (1/1) |
+
+- All three archive refs were created from the exact source branch heads and independently fetched afterward: **3/3 exact SHA matches**.
+- Original source branches remain present and unchanged. No branch deletion, movement, rewrite or force-update. The production release branch is not archived.
+- PR #1351 and #1352 are merged and deployed as Worker v405; PR #1350 is closed unmerged. No open PRs at 09:39 UTC.
+- No production D1 migration/write, secret, model, Cron, quota or paid-service change occurred in the archive operation.
+
+**verified_at:** `2026-12-25T09:39:00Z`.
