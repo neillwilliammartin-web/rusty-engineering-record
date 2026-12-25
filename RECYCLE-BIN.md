@@ -2693,3 +2693,30 @@ The following closed PR source heads and three subsequently advanced source-bran
 
 - PR #1331 was closed unmerged because the merged and deployed PR #1327 already contains the Workflow reporting and failure-evidence implementation and its regression tests.
 - The duplicate branch is retained as an exact-SHA recovery point; the original source branch remains present. No deletion or rewrite.
+
+## Heartbeat release follow-up branch archive pass — 2026-12-25T00:05:25.701Z
+
+Fourteen archive refs for nine completed/closed PR branches were independently read back at their exact intended SHAs (**14/14 exact matches**). Where a source branch advanced after its PR head, both the PR-head snapshot and the later branch-head snapshot are retained.
+
+| Related PR | Snapshot | Exact SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1324 merged | Current source branch head | `36af46048d12bf7a70d23fe2e0ad9c5fdc21ce41` | `archive/recycle-bin/2026-12/branch-fix-isolate-legacy-accepted-readbacks-20261224` | 1/1 exact |
+| #1324 merged | Merged PR head | `ecb08ef4f6ae7197da34e77e6cf5b2eac9cdc163` | `archive/recycle-bin/2026-12/branch-fix-isolate-legacy-accepted-readbacks-20261224-pr-head-ecb08ef4f6ae` | 1/1 exact |
+| #1325 closed unmerged | PR head | `4d7a685007e6bec376995c30dcfc4e3eaad13752` | `archive/recycle-bin/2026-12/branch-fix-unavailable-readback-isolation-and-workflow-failure-report-20261224` | 1/1 exact |
+| #1325 closed unmerged | Later source branch head | `de7e5d91637cdb2ea2528630fad8f29567b1ff27` | `archive/recycle-bin/2026-12/branch-fix-unavailable-readback-isolation-and-workflow-failure-report-20261224-head-de7e5d91637c` | 1/1 exact |
+| #1327 merged | Current source branch head | `c8f62f575221d1b1ad22b787b9ab84cff794174c` | `archive/recycle-bin/2026-12/branch-candidate-rusty-consolidated-final-rebased-20261224` | 1/1 exact |
+| #1327 merged | Merged PR head | `6d25e4fcf860185edbb31c8bebbc1d4944e4fa86` | `archive/recycle-bin/2026-12/branch-candidate-rusty-consolidated-final-rebased-20261224-pr-head-6d25e4fcf860` | 1/1 exact |
+| #1329 merged | PR head | `01984d267e00eefaf88cd4da2598a198635c3bf3` | `archive/recycle-bin/2026-12/branch-fix-failure-report-requires-unexpired-lease-20261224` | 1/1 exact |
+| #1329 merged | Later source branch head | `5efa898124893e661aa438ea9203c52faa22a5b0` | `archive/recycle-bin/2026-12/branch-fix-failure-report-requires-unexpired-lease-20261224-head-5efa89812489` | 1/1 exact |
+| #1330 merged | Candidate branch head | `372ecb28aeff924313db285b2b72f795ac68dc55` | `archive/recycle-bin/2026-12/branch-candidate-rusty-consolidated-full-20261224` | 1/1 exact |
+| #1332 closed unmerged | Marker branch head | `5889638247330ab8b4305d072ec1b07f34cc72bf` | `archive/recycle-bin/2026-12/branch-release-trigger-final-heartbeat-remediation-20261224` | 1/1 exact |
+| #1333 merged | Marker branch head | `b71a5a1d1e2114022b9d5a853c54fa157806497a` | `archive/recycle-bin/2026-12/branch-release-trigger-lease-expiry-hardening-20261224` | 1/1 exact |
+| #1334 closed unmerged | PR head | `10e39b8268b2a76ab2fec612307c14d3e7d7db1c` | `archive/recycle-bin/2026-12/branch-release-trigger-final-heartbeat-remediation-v2-20261224` | 1/1 exact |
+| #1334 closed unmerged | Later source branch head | `410b2fbaccd05fd7a277f2879c06228901d798d7` | `archive/recycle-bin/2026-12/branch-release-trigger-final-heartbeat-remediation-v2-20261224-head-410b2fbaccd0` | 1/1 exact |
+| #1328 merged documentation | Documentation branch head | `456004aa3557b8cfc983e5ef126e699988b4f67a` | `archive/recycle-bin/2026-12/branch-docs-consolidated-heartbeat-release-handover-20261224` | 1/1 exact |
+
+- All nine original source branch refs were read back and remain present. No source branch was deleted, moved, rewritten or force-updated.
+- PR #1325/#1332/#1334 were closed unmerged or superseded; PR #1324/#1327/#1328/#1329/#1330/#1333 were merged. The production release branch is not archived or changed by this pass.
+- No runtime, Worker, Workflow, D1, Cron, secret, model, quota or live Moltbook activity changed by this archive operation.
+
+**event_at:** `2026-12-25T00:05:25.701Z`; **prepared_at:** `2026-12-25T00:05:25.701Z`.
