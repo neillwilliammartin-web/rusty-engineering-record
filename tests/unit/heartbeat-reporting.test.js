@@ -2479,7 +2479,7 @@ test('notification route diagnostics show platform hints, saved backlog and curs
   assert.ok(formatted.includes('(endpoint_permission)'));
   assert.ok(formatted.includes('platform response: Inbox endpoint permission denied'));
   assert.ok(formatted.includes('platform hint: Check the agent API key permissions.'));
-  assert.ok(formatted.includes('saved replies pending: 3; durable backlog: verified; reply processing: runnable; cursor advanced: no'));
+  assert.ok(formatted.includes('/home activity available (2 posts); saved reply work pending: 3; persisted reply jobs: 3; durable backlog: verified; reply processing: runnable; cursor advanced: no'));
 });
 
 function fullCommentCapacityActivity(overrides = {}) {
