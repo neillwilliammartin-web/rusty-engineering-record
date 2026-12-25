@@ -1038,3 +1038,10 @@ Updated only `tests/worker/research-workflow-instance.test.js` on `fix/20261225-
 - Required follow-up: exact-SHA CI, fast feedback, first-pass writing and offline CPU profile on the new SHA. No merge/deployment until every required gate passes.
 
 **event_at / recorded_at:** `2026-12-25T15:06:20Z`.
+
+
+## 2026-12-25T15:06:24Z — resume checkpoint updated after 14:45 review
+
+Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts, correction to the earlier zero-public-write chat statement, exact PR #1363 candidate/base/head, failed prior-SHA gate evidence, test-fixture correction, pending new-SHA gates, and next actions. Resulting documentation commit: `7a6da0b7fdf6c4760536a7458e093d270bd50b7a`. The source PR remains draft/unmerged and production remains v414 at 100%; no deployment or live data mutation occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:06:24Z`.
