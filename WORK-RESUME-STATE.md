@@ -1,3 +1,11 @@
+## 2026-12-25T16:06:41Z — resume with PR #1366 draft and public readback pending
+
+- PR #1366 exact head is now 8391f3d682cb5c6b24480639895125bc239d1341. Four exact-head GitHub Actions checks pass; offline verification regression is N/A by path filter and covered by Source CI's full offline suite.
+- PR #1367 closed unmerged after exact source/test blob comparison; branch snapshot preserved at exact SHA in RECYCLE-BIN.md. PR #1366 is the only active candidate.
+- PR #1366 was briefly marked ready, then converted back to DRAFT at 16:05:41Z because public verification remains pending. Body updated at 16:05:51Z.
+- New comment 3ca90dd9-a901-4d0e-b7bb-e5a9a7dd8b24 and older comment 1f8a1bae-6917-4df1-896c-e9f869fb6db0 remain visible-unverified. No resubmission. Readback recovery 16:17:57.708Z; lease expiry 16:17:32.148Z.
+- Next natural slot 16:15 Profile A; review 16:30. Observe only; no manual heartbeat, replay, public test, restart, pause, merge or deploy while verification is pending.
+
 ## 2026-12-25T16:05:18Z — resume from 16:00 heartbeat review and PR consolidation
 
 - Production remains Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`. PR #1364 merge `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` is merged to source but not deployed. Release run #51809172783 stopped at the active-Workflow safe-idle gate; Free/D1 reserve and legacy Cron CPU baseline checks passed; no upload/staging/traffic shift.
