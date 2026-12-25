@@ -1355,7 +1355,7 @@ test('notification reply text without AI-writing proof is held and never queued'
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 1);
   const held = [...repository.jobs.values()][0];
-  assert.equal(held.state, 'held');
+  assert.equal(held.state, 'deferred');
   assert.equal(held.reason, 'notification-draft-rejected-retryable');
   assert.equal(held.payload.draftAttemptCount, 1);
 });
@@ -1751,7 +1751,7 @@ test('separate notifications keep separate retry counts and each gets one paced 
 
   const firstWake = await sync.sync();
   const first = repository.jobs.get('notification-reply:comment-one');
-  assert.equal(first.state, 'held');
+  assert.equal(first.state, 'deferred');
   assert.equal(first.payload.draftAttemptCount, 1);
   assert.equal(repository.jobs.has('notification-reply:comment-two'), false,
     'the second saved notification waits for the next paced wake');
@@ -2888,11 +2888,11 @@ test('daily Neuron exhaustion holds a notification draft until the next UTC day 
   assert.equal(first.replyJobsCreated, 0);
   assert.equal(draftCalls, 1);
   const held = repository.jobs.get(jobId);
-  assert.equal(held.state, 'held');
+  assert.equal(held.state, 'deferred');
   assert.equal(held.reason, 'notification-draft-resource-exhausted');
   assert.equal(held.payload.draftOutcome, 'resource-exhausted');
   assert.equal(held.payload.draftFailureReason, 'ai-daily-neuron-quota-exhausted');
-  assert.equal(held.nextAttemptAt, null);
+  assert.equal(held.nextAttemptAt, '2026-12-13T00:00:00.000Z');
   assert.equal(repository.notifications.get(notificationId).replyJobId, jobId);
 
   now = '2026-12-12T23:45:00.000Z';
@@ -3368,13 +3368,14 @@ test('restores a saved notification with an existing held reply job when absent 
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
         neurons: 12, reservationId: 'recovered-held-retry', usageVerified: true } }; }
   });
-  await sync.sync({ now });
+  const sameDay = await sync.sync({ now });
   assert.equal(draftCalls, 1, 'safe content rejection is retried on the next natural heartbeat');
+  assert.equal(sameDay.replyJobsCreated, 1, 'saved notification content can be drafted even while the live inbox and thread reads are unavailable');
   assert.equal((await repository.getNotificationCommentPageState(postId)).retry, true, 'the full thread scan remains queued');
   now = '2026-12-13T00:15:00.000Z';
   const result = await sync.sync({ now });
-  assert.equal(draftCalls, 1, 'the saved notification is rediscovered without relying on the live inbox page');
-  assert.equal(result.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1, 'the accepted saved notification is never drafted twice');
+  assert.equal(result.replyJobsCreated, 0);
   assert.equal(result.notificationInboxReadFailed, true);
   assert.equal(result.postsRemainingInPage, true, 'the inbox cursor must stay put until the live page can be read');
   assert.equal(repository.jobs.get(jobId).state, 'queued');
@@ -3689,7 +3690,7 @@ test('provider rejection diagnostics are retained without storing raw provider m
   const result = await sync.sync();
   const job = repository.jobs.get('notification-reply:comment-provider-diagnostics');
   assert.equal(result.replyJobsCreated, 0);
-  assert.equal(job.state, 'held');
+  assert.equal(job.state, 'deferred');
   assert.equal(job.payload.draftFailureReason, 'ai-provider-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerModel, '@cf/google/gemma-4-26b-a4b-it');
   assert.equal(job.payload.draftFailureDiagnostics.provider.providerHttpStatus, 503);
@@ -3738,7 +3739,7 @@ test('thrown notification draft errors retain safe stage and code diagnostics wi
   const result = await sync.sync();
   const job = repository.jobs.get('notification-reply:comment-pipeline-diagnostics');
   assert.equal(result.replyJobsCreated, 0);
-  assert.equal(job.state, 'held');
+  assert.equal(job.state, 'deferred');
   assert.equal(job.payload.draftFailureReason, 'WORKER_PIPELINE_FAILURE');
   assert.equal(job.payload.draftFailureDiagnostics.provider.failureClass, 'pipeline-error');
   assert.equal(job.payload.draftFailureDiagnostics.provider.failureStage, 'creative-context');
