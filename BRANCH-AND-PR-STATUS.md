@@ -1,3 +1,15 @@
+## 2026-12-25T01:23:30Z — consolidated recovery PR merged; exact-SHA archive verified
+
+- PR #1345 merged at 01:22:04Z as `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; this is the single consolidated candidate for stale accepted-action GET-only recovery plus original-wake attempt accounting. PR #1344 closed as superseded; no separate production push.
+- One controlled release run `51701071536` is running against the exact merge SHA. Source CI, first-pass writing, offline CPU profile and stale-promotion guard have passed; `validate-and-deploy` is in progress. Production v397 remains current until exact deployment evidence says otherwise.
+- Exact-SHA recycle-bin refs created and independently verified 3/3; original source refs retained:
+  - PR #1344 source `b605a30a51b3a0840d34a628bb217345c8698a99` → `archive/recycle-bin/2026-12/branch-fix/recover-stale-public-action-readback-20261225`.
+  - PR #1345 source `983f38b90524cd91cc38ca1e1af02811a2bbf9f6` → `archive/recycle-bin/2026-12/branch-fix/public-action-attempt-wake-accounting-20261225`.
+  - Abandoned intermediate branch `4f6761ecf409728179316e2384a5a394b408001c` → `archive/recycle-bin/2026-12/branch-fix/consolidated-public-action-recovery-accounting-20261225`.
+- `RECYCLE-BIN.md` records all three exact SHA matches. No branch deletion, rewrite or force update.
+
+---
+
 ## 2026-12-25T01:22:36Z — consolidated release PR #1345 merged
 
 - PR #1345 `Consolidated heartbeat fixes: safe readback, wake accounting and natural-length writing` squash-merged at 01:22:04Z; release commit `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; source head `983f38b90524cd91cc38ca1e1af02811a2bbf9f6`.
