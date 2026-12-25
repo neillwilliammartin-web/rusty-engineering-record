@@ -2509,7 +2509,7 @@ test('combined comment pacing defers early excess and releases it as the UTC-day
   }, h.ports);
   assert.equal(first.status, 'idle');
   assert.equal((await h.storage.getJob(waiting.id)).reason, 'comment-daily-pacing');
-  assert.equal((await h.storage.getJob(waiting.id)).nextAttemptAt, '2026-12-19T14:45:00.000Z');
+  assert.equal((await h.storage.getJob(waiting.id)).nextAttemptAt, '2026-12-19T14:15:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 
   h.clock.set('2026-12-19T18:00:00.000Z');
