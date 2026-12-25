@@ -4757,6 +4757,7 @@ test('failed comment reads reload only selected recoverable public notifications
     eventType: 'comment_reply'
   });
   let pendingReads = 0;
+  let threadReads = 0;
   const listPendingNotificationsWithJobs = repository.listPendingNotificationsWithJobs.bind(repository);
   repository.listPendingNotificationsWithJobs = async limit => {
     pendingReads += 1;
@@ -4805,6 +4806,7 @@ test('failed comment reads reload only selected recoverable public notifications
   const result = await processNotificationCommentWorkUnit({
     readClient: {
       async getPostComments() {
+        threadReads += 1;
         throw Object.assign(new Error('temporary read failure'), { code: 'TEMPORARY_READ' });
       }
     },
@@ -4824,12 +4826,45 @@ test('failed comment reads reload only selected recoverable public notifications
     agentName: 'rustybollocks'
   });
   assert.equal(pendingReads, 1);
+  assert.equal(threadReads, 1);
   assert.equal(result.status, 'processed');
   assert.equal(result.processed.commentId, 'saved-public-comment');
   assert.notEqual(result.processed.commentId, 'completed-public-comment');
   assert.equal(result.checkpoint.readFailed, true);
   assert.equal(result.checkpoint.retry, true);
   assert.deepEqual(result.checkpoint.processedCommentIds, ['saved-public-comment']);
+
+  const resumed = await processNotificationCommentWorkUnit({
+    readClient: {
+      async getPostComments() {
+        threadReads += 1;
+        throw new Error('same-wake recovery must not retry the failed thread GET');
+      }
+    },
+    repository,
+    postId: 'post-saved-fallback',
+    limit: 50,
+    processedCommentIdsThisWake: ['saved-public-comment'],
+    readFailedPrevious: true,
+    pendingNotifications: null,
+    checkedAt: '2026-12-21T22:45:02.000Z',
+    postNotifiedCommentIds: [
+      'completed-public-comment',
+      'saved-public-comment',
+      'private-message-comment',
+      'expired-public-comment',
+      'wrong-post-comment'
+    ],
+    homeReportedCount: 1,
+    agentName: 'rustybollocks'
+  });
+  assert.equal(resumed.status, 'no-eligible-comment');
+  assert.equal(resumed.read.status, 'skipped');
+  assert.equal(resumed.checkpoint.readFailed, true);
+  assert.equal(resumed.checkpoint.retry, true);
+  assert.deepEqual(resumed.checkpoint.processedCommentIds, ['saved-public-comment']);
+  assert.equal(threadReads, 1, 'same-wake recovery reuses saved notification data without another thread GET');
+  assert.equal(pendingReads, 2, 'saved pending notification state is rechecked before reuse');
 
   const committed = await commitNotificationPostCommentPageWorkUnit({
     repository,
