@@ -2007,7 +2007,7 @@ test('readback-only recovery is visible evidence, not a new public action attemp
           details: {
             actionId: 'notification-reply:prior-reply',
             actionKind: 'notification-reply',
-            attempted: true,
+            attempted: false,
             readbackOnlyRecovery: true,
             publicReadbackStatus: 'visible-unverified',
             publicReadbackVisible: true,
@@ -2029,6 +2029,58 @@ test('readback-only recovery is visible evidence, not a new public action attemp
   assert.match(formatted, /0 attempted, 1 publicly visible, 0 Verified, 0 held, 1 awaiting verification, 1 readback-only recovery/u);
 });
 
+
+test('a public POST followed by a GET in the same wake counts once and remains visible-unverified', () => {
+  const heartbeatId = 'hb-same-wake-post-readback';
+  const wakeSlot = '2026-12-25T00:15:00.000Z';
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: wakeSlot,
+    updatedAt: '2026-12-25T00:17:33.000Z',
+    finishedAt: '2026-12-25T00:17:33.000Z',
+    status: 'completed-with-holds',
+    events: [createHeartbeatEvent({
+      id: heartbeatId + ':workflow-report-updated',
+      heartbeatId,
+      at: '2026-12-25T00:17:33.000Z',
+      type: 'heartbeat-report-updated',
+      description: 'A reply was submitted and then checked by GET-only readback in this wake.',
+      details: {
+        workerRunId: heartbeatId,
+        wakeSlot,
+        workflow: true,
+        workflowSummary: { workProfile: 'a', workflowStatus: 'completed-with-holds', workflowStepCount: 30 },
+        publicActionEvent: {
+          id: heartbeatId + ':public-action:same-wake-reply',
+          heartbeatId,
+          at: '2026-12-25T00:16:29.000Z',
+          type: 'public-action-held',
+          description: 'The reply is visible but its green Verified badge is not confirmed.',
+          details: {
+            actionId: 'notification-reply:same-wake-reply',
+            actionKind: 'notification-reply',
+            attempted: true,
+            readbackOnlyRecovery: false,
+            publicReadbackStatus: 'visible-unverified',
+            publicReadbackVisible: true,
+            publicVerificationStatus: 'unverified',
+            renderedVerificationStatus: 'unknown',
+            verificationRequired: true
+          }
+        }
+      }
+    })]
+  });
+  const wake = report.scheduledWakes[0];
+  assert.equal(wake.publicActionsAttempted, 1);
+  assert.equal(wake.publicActionsVisible, 1);
+  assert.equal(wake.publicActionsConfirmed, 0);
+  assert.equal(wake.publicActionsPendingVerification, 1);
+  assert.equal(wake.publicActionsReadbackOnly, 0);
+  assert.equal(report.counts.publicActionsAttempted, 1);
+  assert.equal(report.counts.commentActionsAttempted, 1);
+  assert.equal(report.outcome, 'FAIL', 'visible-but-unverified must remain a heartbeat failure');
+});
 
 test('Workflow heartbeat reports reuse profile-check evidence and preserve unavailable notification values', () => {
   const heartbeatId = 'hb-profile-and-inbox-diagnostics';
