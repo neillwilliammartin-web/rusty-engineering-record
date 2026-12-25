@@ -1,3 +1,16 @@
+## 2026-12-25T23:06:05Z — RELEASED: controlled PR #1366 promotion independently read back
+
+- Controlled production release workflow #51861468985 completed SUCCESS at 23:05:48Z. All 34 release steps passed; no failed steps.
+- Exact source merge commit: `653619df738126b384a022aef9a789383d0c9a3a`; merged candidate head: `4726175e3f9dfd4eff73573f60a160035aedc899`.
+- Production Worker version: `323b61e1-5162-49e5-ae5f-0e38553e2e1b`; deployment ID: `d935a9d5-dd5c-4e43-b648-bbb053d0c569`; Cloudflare independent readback confirms **100% traffic**.
+- Deployed Worker `index.js` SHA-256 independently verified by the release workflow: `41eb3e05ba4f47494d46303540da5d84b534e39cecfda66306453377cf56aae6`. Source artifact ZIP SHA-256 `28f9dde53453a855f286fec22d296f7d43f1b663f897f61825e4fda33ac58`; deployable bundle tar SHA-256 `539aaf520408ffd30ebd1dfcfe1e728f34e8d29bce486a11692d180733bc227e`.
+- Production bindings read back: existing D1 `rusty-balls-v1-live`, AI, existing Workflow binding `RUSTY_RESEARCH_WORKFLOW`, `RUSTY_WORKFLOW_REQUIRED=true`, `RUSTY_LIVE_TEST_MODE=false`, `RUSTY_PUBLIC_ACTIONS_ENABLED=true`. Moltbook and PostHog keys remain secret bindings; no secret values read or exposed.
+- Existing Workflow resource reused unchanged: `rusty-research-workflow`, ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, class `RustyResearchWorkflow`.
+- Production Cron independently read back unchanged: `15,45 * * * *`. No D1 migration or D1 write occurred. Cloudflare Free plan/usage model and £0 constraints unchanged.
+- CPU acceptance implementation is strictly <10 ms for p95 and maximum; latest pre-release natural 22:45 CPU 3.727 ms; post-v419 13-sample max 9.281 ms. The older 48-hour 11.42 ms observation is legacy baseline-only, not post-activation acceptance evidence.
+- **Release state: RELEASED. Operational acceptance remains PENDING** until the next natural scheduled heartbeat and its exact CPU, Workflow, notification, public rendered and green Verified evidence are independently reviewed. Do not manually trigger, replay, restart or pause anything.
+- Next natural heartbeat: 23:15Z. Review at 23:30Z per the established timetable. Keep unresolved visible-unverified notification replies quarantined; do not resubmit.
+
 ## 2026-12-25T23:04:11Z — PR #1366 merged; controlled release is running
 
 - PR #1366 merged at `2026-12-25T23:03:31Z` from exact tested head `4726175e3f9dfd4eff73573f60a160035aedc899` as merge commit `653619df738126b384a022aef9a789383d0c9a3a`. Runtime branch `rusty-production-release-20261211` now points to that merge commit.
