@@ -1283,7 +1283,7 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 - PR #1363 merged at 2026-12-25T15:30:03Z as release commit d79666029c637dccac22a75292409deb990910f0. Its merged head was d91049e2e38b4b4852284ad4ae1cdf39abd63cea.
 - Controlled release workflow 51807358047 completed successfully at 2026-12-25T15:32:08Z. Cloudflare Worker rust-moltbook-live is version **v417**, version ID d131cf49-bc7f-4933-9cda-db17798b427f, deployment ID 525b38a5-4838-44bf-8017-784676d83ec0, at 100% traffic.
-- The existing Workflow resource 1d58ffe8-7e3e-4b3f-85b8-04c1f4a1e59a was verified and reused. Cron schedule remains 15,45 * * * *. Release evidence confirms no production D1 write or migration, no new paid resource and no plan change.
+- The existing Workflow resource 1d58ffe8-1579-4833-a57d-19ac3c3337d8 was verified and reused. Cron schedule remains 15,45 * * * *. Release evidence confirms no production D1 write or migration, no new paid resource and no plan change.
 - Account-wide reserve evidence at release: Workers AI estimated remaining 8,331.10 neurons against 10,000/day with 3,179 protected; Workers requests 99,907 remaining against 100,000/day with 25,000 protected; D1 rows read 2,384,601 and written 7,423 in the UTC day with 1,250,000 read and 25,000 write protected reserves. Projected Workflow steps 2,352/3,000 with 648 headroom; planned 50 subrequests per instance (49 plus one telemetry), leaving zero spare per-instance subrequest headroom.
 - CPU result is **baseline-only, not a post-release PASS**: 96 pre-activation Cron samples, median 4.608 ms, p95 10.622 ms and max 11.42 ms; protected target p95 5 ms and hard limit 10 ms were not met by that old baseline. Post-activation CPU samples were zero at release completion. Do not describe CPU as verified; collect only natural post-release heartbeat/CPU evidence.
 - The total-inference retry correction recorded at 15:29:27Z was not included in the merged SHA. Its source commit b36c8fb28e66f67fe2536c1df3e670171333f2b2 was created on the already-merged PR #1363 branch at 15:30:59Z and remains unvalidated/undeployed. It limits each notification to three total AI inferences (one initial plus up to two repairs), with crash-safe daily deferral.
@@ -1309,3 +1309,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - No production Worker operation, D1 write/migration, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan or quota change occurred.
 
 **event_at:** `2026-12-25T15:37:10Z`; **recorded_at:** pending readback confirmation.
+
+
+## 2026-12-25T15:38:12Z — correct release Workflow resource ID and count repair settlement failures
+
+- Corrected the copied 15:30 release record to the independently verified existing Workflow resource ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8. The previous ID was a transcription error; no Workflow resource was created or changed.
+- Added conservative repair-inference accounting: a repair pipeline exception counts the repair as consumed unless the failure proves no provider inference occurred (providerInvoked=false, pre-inference-reservation stage or D1_QUERY_FAILED). This preserves zero charge for the existing D1 reservation-failure case while counting a provider call whose usage settlement then fails.
+- Added a regression where the initial draft and first repair run, the second repair's usage settlement fails, and the result still reports two repair inferences. PR #1364 remains draft; rerun all five exact-head gates.
+
+**event_at / recorded_at:** 2026-12-25T15:38:12Z.
