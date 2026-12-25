@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  compactResearchStepDiagnostics,
   runResearchWorkflowLoop,
   runResearchWorkflowUnitStep
 } from '../../src/worker/research-workflow-coordinator.js';
@@ -1272,35 +1273,22 @@ test('durable Workflow checkpoints expose bounded conversation diagnostics witho
 });
 
 
-test('durable Workflow checkpoints preserve bounded opaque job IDs for heartbeat reporting', async () => {
-  const activeUnit = { kind: 'discussion-candidate', recordId: 'discussion-candidate:job-id-evidence' };
-  const initial = envelope({ phase: 'discussion-candidate', workUnit: activeUnit });
-  const step = {
-    async do(_name, _options, callback) { return callback(); }
-  };
-  const runtime = fakeRuntime({
-    result: async () => ({
-      workUnit: { ...activeUnit, completed: true },
-      jobIds: [
-        'thread:discussion-one',
-        'thread:discussion-two',
-        'thread:discussion-one',
-        '',
-        null,
-        '  notification-reply:one  ',
-        'Bearer private-token-must-not-be-copied'
-      ],
-      subrequestBudgetSnapshot: initial.subrequestBudgetSnapshot
-    })
+test('durable Workflow diagnostics preserve bounded opaque job IDs for heartbeat reporting', () => {
+  const diagnostics = compactResearchStepDiagnostics({
+    jobIds: [
+      'thread:discussion-one',
+      'thread:discussion-two',
+      'thread:discussion-one',
+      '',
+      null,
+      '  notification-reply:one  ',
+      'Bearer private-token-must-not-be-copied'
+    ]
   });
-  const outcome = await runResearchWorkflowLoop({
-    step, envelope: initial, env: {}, now, runtimeFactory: runtime.factory, maxSteps: 1
-  });
-  assert.deepEqual(outcome.outcomes[0].diagnostics.jobIds, [
+  assert.deepEqual(diagnostics.jobIds, [
     'thread:discussion-one',
     'thread:discussion-two',
-    'notification-reply:one',
-    'Bearer private-token-must-not-be-copied'
+    'notification-reply:one'
   ]);
-  assert.equal(outcome.status, 'complete');
+  assert.doesNotMatch(JSON.stringify(diagnostics), /private-token|Bearer/u);
 });
