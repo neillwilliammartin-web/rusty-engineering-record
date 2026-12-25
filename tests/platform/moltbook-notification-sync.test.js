@@ -1455,7 +1455,7 @@ test('unfinished AI reply drafts are rejected rather than queued', async () => {
   assert.equal(result.replyJobsCreated, 0);
   assert.equal(repository.jobs.size, 1);
   const held = [...repository.jobs.values()][0];
-  assert.equal(held.state, 'deferred');
+  assert.equal(held.state, 'held');
   assert.equal(held.reason, 'notification-draft-rejected-retryable');
   assert.equal(held.payload.draftOutcome, 'transient-failure');
   assert.equal(held.payload.draftFailureReason, 'reply-format-check-failed');
@@ -1577,7 +1577,7 @@ test('a rejected notification draft gets one same-day retry and resumes after th
   await sync.sync();
   assert.equal(draftCount, 1);
   const jobId = 'notification-reply:comment-retry';
-  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-07T12:05:00.000Z');
 
   // Simulate a legacy production job carrying the old future cooldown. The
@@ -1589,14 +1589,14 @@ test('a rejected notification draft gets one same-day retry and resumes after th
   now = '2026-12-07T12:45:00.000Z';
   await sync.sync();
   assert.equal(draftCount, 2, 'the next natural heartbeat retries without the obsolete one-hour delay');
-  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-retryable');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
 
   now = '2026-12-07T13:05:00.000Z';
   await sync.sync();
   assert.equal(draftCount, 2, 'the per-notification daily cap prevents a third attempt');
-  assert.equal(repository.jobs.get(jobId).state, 'deferred');
+  assert.equal(repository.jobs.get(jobId).state, 'held');
   assert.equal(repository.jobs.get(jobId).reason, 'notification-draft-rejected-daily-cap');
   assert.equal(repository.jobs.get(jobId).payload.draftAttemptCount, 2);
   assert.equal(repository.jobs.get(jobId).nextAttemptAt, '2026-12-08T00:00:00.000Z');
