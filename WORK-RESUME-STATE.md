@@ -2954,3 +2954,16 @@ Check PR mergeability and CI. Merge only if GitHub reports it clean; then perfor
 - No D1 write or lease mutation. Recheck after the next natural 01:15 Profile A heartbeat; never manually trigger or clear the lease.
 
 **observed_at:** `2026-12-25T00:52:01Z`; **recorded_at:** `2026-12-25T00:52:01Z`.
+
+
+## 2026-12-25T15:32:02.767833Z — PR #1363 controlled production release completed
+
+- PR #1363 was merged by the authorised owner at 15:30:03Z. Tested PR head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`; exact production merge/release commit `d79666029c637dccac22a75292409deb990910f0`.
+- Controlled production release workflow [#51807358047](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51807358047) completed SUCCESS at 15:32:08Z. Its merged-SHA source CI #51807358015, first-pass writing #51807358120, offline CPU profile and all release gates passed. The five exact PR-head gates had also passed before merge.
+- Production Worker `rusty-moltbook-live` is now **v417**, version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, created `2026-12-25T15:32:02.767833Z`, with **100% traffic**. Exact deployed `index.js` SHA-256: `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`; release workflow independently read back the same hash from Cloudflare.
+- The production `RUSTY_RESEARCH_WORKFLOW` binding/resource, DB and AI bindings, intended agent identity, public-actions setting and live-test=false setting were verified. Cron remains exactly `15,45 * * * *`. Existing Workflow resource was already present; no new resource was created. Cloudflare Worker usage model remained `standard`; account-wide Cloudflare Free/D1 reserve gates passed.
+- Release process used the controlled workflow's legacy-safe staging and idle guards. No D1 write or migration, manual Worker restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
+- **Operational acceptance remains pending.** The release is not proof that the next natural heartbeat succeeds, comments publish, or Moltbook's rendered green Verified badges appear. Monitor only genuine scheduled heartbeats and read-only public readbacks. The next natural heartbeat is 15:45 UTC (Profile B); review at 16:00 UTC. No rollback or redeploy is indicated by this successful release.
+- Policy in the merged source: one shared maximum of 50 published comments/replies per API key per UTC day across both profiles, no separate notification-reply publishing sub-cap, 25/25 pacing curve with spillover (not hard caps), maximum three public actions per heartbeat, 21-second spacing, bounded first draft plus up to two repairs. Draft attempts do not consume the public allowance.
+
+**event_at:** `2026-12-25T15:32:02.767833Z`; controlled workflow completed `2026-12-25T15:32:08Z`; independent architecture/readback fetched `2026-12-25T15:32:24.374Z`.
