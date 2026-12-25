@@ -43,7 +43,7 @@ function limits() {
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null },
     ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
-    notificationReplies: { dailyLimit: 15, parent: 'commentReplyAttempts' },
+    notificationReplies: { dailyLimit: 50, parent: 'commentReplyAttempts' },
     commentReplyAttempts: { dailyLimit: 50 }
   });
 }
@@ -1092,7 +1092,7 @@ test('persistent thread replies use the shared ordinary-comment budget', async (
   assert.equal((await runtime.repository.getBudgetSnapshot('notificationReplies', clock.now())).used, 0);
 });
 
-test('15 prior notification replies exhaust the separate daily sublimit', async () => {
+test('15 prior notification replies do not exhaust the shared 50/day publishing pool', async () => {
   const db = createD1();
   const clock = createFakeClock('2026-12-19T20:15:00.000Z');
   const platform = createFakePlatform();
@@ -1117,14 +1117,14 @@ test('15 prior notification replies exhaust the separate daily sublimit', async 
   platform.readbacks.push(notification.id);
 
   const result = await runtime.run({ runId: 'notification-after-former-subcap-run', leaseMs: 60000 });
+  assert.equal(result.status, 'processed');
   assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'notification-reply-daily-limit');
-  assert.equal((await runtime.repository.getHeartbeatState()).notificationReplyDailyLimitHold.reason, 'notification-reply-daily-limit');
+  assert.equal(result.job.state, 'completed');
+  assert.equal((await runtime.repository.getHeartbeatState()).notificationReplyDailyLimitHold, undefined);
   const snapshot = await runtime.repository.getBudgetSnapshot('notificationReplies', clock.now());
-  assert.equal(snapshot.used, 15);
-  assert.equal(snapshot.dailyLimit, 15);
-  assert.equal(platform.writes.length, 0);
+  assert.equal(snapshot.used, 16);
+  assert.equal(snapshot.dailyLimit, 50);
+  assert.equal(platform.writes.length, 1);
 });
 
 test('runtime composes the autonomous research cycle with persistent D1 research history', async () => {

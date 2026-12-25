@@ -157,5 +157,5 @@ test('legacy settled usage remains separate from public-readback-confirmed usage
   assert.equal(decision.used, 1);
   assert.equal(decision.publiclyVisible, 0);
   assert.equal(decision.unverified, 1);
-  assert.equal(decision.remaining, 44);
+  assert.equal(decision.remaining, 49);
 });

@@ -1197,3 +1197,15 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The separate Workers AI notification-drafting reservation remains unchanged; it limits inference resources, not Moltbook public submissions. Gemma 4 26B, one live notification AI draft per natural heartbeat, two repairs, three public actions per heartbeat, 21-second spacing, 25/25 pacing, public-only and rendered green Verified safeguards remain unchanged.
 - Profile B's protected research slice is 16 steps inside the existing global 48-step heartbeat ceiling; no global Workflow step limit increase is introduced by this policy correction.
 - PR #1363 remains draft/unmerged. Rerun every required exact-head gate on the resulting SHA. No production D1 write/migration, Worker operation/deployment, Cron/model/secret change, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
+
+
+## 2026-12-25T15:19:43Z — repair two stale sub-cap test expectations on PR #1363
+
+- Exact-head Source CI run #51805916573 on SHA 8d4da0a76a9d66795a3af334af02d842705151f5 completed with 2,411/2,413 tests passing. The two failures are stale expectations, not runtime regressions:
+  1. tests/persistence/d1-heartbeat-runtime.test.js expected 15 prior notification replies to trigger the retired notification-only limit. Update it to prove 15 prior replies do not block the 16th and that the shared 50/day ledger records 16/50.
+  2. tests/unit/resource-ledger.test.js expected 44 remaining from the historical 45/day shared ceiling; the current 50/day ceiling correctly leaves 49 after one committed action.
+- Exact-head first-pass writing run #51805916460 PASS; offline CPU profile #51805916678 PASS. Fast feedback #51805916504 was still running at observation time. No earlier-SHA result is transferable.
+- Only test fixtures/assertions are changed; the 50/day shared runtime policy and duplicate/readback safeguards remain unchanged. Re-run every required exact-head gate after this test-only correction.
+- No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:19:43Z.
