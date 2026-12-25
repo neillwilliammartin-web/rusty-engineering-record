@@ -2663,7 +2663,7 @@ test('prepared original post is deferred without submission when durable daily c
 });
 
 
-test('Profile B never selects fresh due thread-participation work when no readback recovery is due', async () => {
+test('Profile B can select fresh due thread-participation work while preserving pending post isolation', async () => {
   const step = durableStep();
   const calls = [];
   const remoteId = 'remote-quarantined-post';
@@ -2718,7 +2718,15 @@ test('Profile B never selects fresh due thread-participation work when no readba
         return [threadJob];
       }
     },
-    ports: { clock: { now: () => now }, storage: {} },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, reservationId) {
+          calls.push(['save-preparation', id, preparedAt, reservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId: reservationId } };
+        }
+      }
+    },
     getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
   };
   let heartbeatRunnerCalls = 0;
@@ -2727,17 +2735,29 @@ test('Profile B never selects fresh due thread-participation work when no readba
     envelope: envelope({ workProfile: 'b' }),
     env: {},
     runtimeFactory: () => runtime,
-    heartbeatRunner: async () => {
+    heartbeatRunner: async input => {
       heartbeatRunnerCalls += 1;
-      throw new Error('Profile B must not run the fresh due-job queue');
+      assert.equal(input.workProfile, 'b');
+      return {
+        status: 'prepared', job: threadJob,
+        preparedPublicAction: {
+          actionId: threadJob.id, kind: 'thread-participation',
+          reservationId: 'joined-reservation:profile-b', utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
     }
   });
 
-  assert.equal(result.status, 'no-due-public-action');
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.job.kind, 'thread-participation');
   assert.equal(result.publicWrites, 0);
-  assert.equal(result.readbackOnlyRecovery, false);
-  assert.equal(heartbeatRunnerCalls, 0);
-  assert.deepEqual(calls, [['pending', 50], ['due-jobs', now, 500]]);
+  assert.equal(result.preparedPublicAction.reservationId, 'joined-reservation:profile-b');
+  assert.equal(heartbeatRunnerCalls, 1);
+  assert.deepEqual(calls, [
+    ['pending', 50], ['due-jobs', now, 500],
+    ['save-preparation', threadJob.id, now, 'joined-reservation:profile-b']
+  ]);
 });
 
 
