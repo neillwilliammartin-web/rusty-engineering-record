@@ -1258,3 +1258,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - This is candidate-only. The four release checks must rerun on the resulting exact SHA. Keep PR #1363 draft/unmerged/unreleased until all checks pass and release integration is proven. No production D1 operation, Worker operation/deployment, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:25:16Z.
+
+
+## 2026-12-25T15:27:32Z — clarify report-only notification queue metrics
+
+- Source review confirmed `maxPendingReplyJobs: 6` and `maxOutstandingReplyJobs: 15` are only copied into heartbeat summary fields; neither is used to gate drafting or public submissions. The old runtime-factory comment incorrectly said active replies were capped at fifteen.
+- Clarified both the synchronizer parameter comment and live runtime configuration comment: one notification AI draft per natural heartbeat remains the drafting pace; six/15 queue-depth values are report-only diagnostics; actual public submissions use the shared 50/day ledger and three-action-per-heartbeat ceiling.
+- This is comment-only; no runtime behaviour, AI resource reservation, model, profile pacing, D1 schema, Workflow ceiling, Cron, secret, Cloudflare setting or public-action limit changed.
+- PR #1363 remains draft/unmerged/unreleased. All four exact-head gates must rerun on the resulting SHA before merge.

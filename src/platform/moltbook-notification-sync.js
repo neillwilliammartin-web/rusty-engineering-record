@@ -2293,6 +2293,7 @@ export function createMoltbookNotificationSynchronizer({
   maxCommentsPerPost = 100,
   maxNotificationItemsPerPost = maxCommentsPerPost,
   maxDraftsPerSync = 5,
+  // Queue-depth fields are report-only diagnostics, never drafting or publishing gates.
   maxPendingReplyJobs = maxDraftsPerSync,
   maxOutstandingReplyJobs = 15
 } = {}) {
