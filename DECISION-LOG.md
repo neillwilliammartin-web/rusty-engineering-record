@@ -1163,3 +1163,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No D1 write/migration, Worker deployment/restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan/Cron change occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:30:14Z.
+
+
+## 2026-12-25T15:30:03Z — owner-merged consolidated PR #1363; controlled release started
+
+- GitHub confirms PR #1363 was merged by the authorised owner account `neillwilliammartin-web` at `2026-12-25T15:30:03Z`, targeting `rusty-production-release-20261211`. Exact tested PR head: `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`; exact merge/release commit: `d79666029c637dccac22a75292409deb990910f0`; first parent/base: `8d9a31231f3acc08bd7811967826b615d12e7aa9`.
+- All five exact-head checks passed on the PR head: Source CI #51807100312 (15:27:54–15:28:47Z), fast PR feedback #51807100328 (15:27:54–15:28:49Z), first-pass writing #51807100339 (15:27:54–15:28:07Z), offline verification #51807100320 (15:27:54–15:28:07Z), and offline CPU profile #51807100349 (15:27:54–15:28:44Z). Immutable offline proof artifact #17857091332 pins the same tested SHA.
+- The merge triggered controlled production release workflow #51807358047 against exact merge SHA `d79666029c637dccac22a75292409deb990910f0`. At observation, only `supersede-stale-promotion` was running; merged-SHA Source CI #51807358015 was running; first-pass writing #51807358120 passed. No deployment had been confirmed.
+- The PR is closed/merged; do not retry the merge. Do not deploy manually. The existing controlled release workflow alone may promote after merged-SHA validation, account-wide Cloudflare Free/D1 reserve checks, no-migration/no-write checks, safe Cron gap/idle, exact artifact/bundle, binding/Workflow, 100% traffic and unchanged Cron checks.
+- Production was last independently confirmed as Worker v415 at 100% with Cron `15,45 * * * *`; no production D1 write/migration, Worker restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, model/secret/quota/plan or Cron change occurred at this checkpoint. Natural-heartbeat and rendered green Verified acceptance remain separate after deployment.
+
+**event_at:** `2026-12-25T15:30:03Z`; **recorded_at:** `2026-12-25T15:30:24Z`.
