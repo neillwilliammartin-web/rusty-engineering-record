@@ -1,3 +1,11 @@
+## Current PR inventory — 2026-12-25T15:45:23Z
+
+- **PR #1363:** merged as `d79666029c637dccac22a75292409deb990910f0`; deployed v417 at 100%. Tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`; controlled release #51807358047 SUCCESS.
+- **PR #1364:** sole active follow-up; OPEN / DRAFT / NOT MERGED; branch `fix/notification-total-attempt-budget-20261225`; exact head `7bcf49516e57d774590e00855f8290305cf293d4`; base production merge `d79666029c637dccac22a75292409deb990910f0`. All five exact-head gates PASS. Wait for 16:00 review of first natural v417 Profile B heartbeat before merge.
+- **PR #1365:** closed unmerged as duplicate of #1364; archive ref preserved.
+- **PR #1361/#1362:** closed unmerged as superseded by #1363; archive refs preserved.
+- Archive refs for PR #1361/#1362/#1363/#1365 are recorded in `RECYCLE-BIN.md`; original branch refs were not deleted or rewritten.
+
 ## 2026-12-25T15:41:01Z — live branch and PR inventory
 
 - PR #1363: merged/deployed as d79666029c637dccac22a75292409deb990910f0; tested head d91049e2e38b4b4852284ad4ae1cdf39abd63cea; source branch retained and archive snapshots recorded.

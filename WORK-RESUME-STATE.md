@@ -1,3 +1,13 @@
+## Resume checkpoint — 2026-12-25T15:45:23Z
+
+**Live production:** Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`; merge `d79666029c637dccac22a75292409deb990910f0`. Controlled release #51807358047 SUCCESS. Cron unchanged; existing Workflow resource reused; no D1 migration/row write.
+
+**Only active code candidate:** PR #1364, draft, exact head `7bcf49516e57d774590e00855f8290305cf293d4`. All five exact-head gates pass. It corrects notification AI attempt accounting to three total inferences per notification per UTC day (initial + up to two repairs), including conservative handling of unknown progress and usage settlement. Do not merge before the first natural v417 heartbeat review.
+
+**Next action at 16:00 UTC:** review the 15:45 Profile B heartbeat in this order: current UTC time; Notion Rusty Heartbeat Control Board; Notion Rusty Heartbeat Timetable; exact Cloudflare Workflow instance and Workers Observability service `rusty-moltbook-live` with exact heartbeatId; public rendered readback if any new public write occurred. Verify shared 50/day ledger, no stale 15/day hold, cursor durability, pending queue outcomes, actual AI inference attempts, public verified badges and resource limits. No synthetic heartbeat/replay/public test.
+
+If the heartbeat is clean, mark #1364 ready and merge by squash using expected head `7bcf49516e57d774590e00855f8290305cf293d4`; let `deploy-live-release.yml` independently enforce Free reserves, safe Cron gap, no-active-Workflow, exact merge-SHA gates, existing Workflow reuse, no D1 write/migration, exact bundle and 100% readback. If any gate fails, keep v417 active and fix forward; no manual deploy/rollback/restart.
+
 ## 2026-12-25T15:41:01Z — PR #1364 notification inference-attempt correction
 
 - Production is Worker v417 at 100%, version d131cf49-bc7f-4933-9cda-db17798b427f, deployment 525b38a5-4838-44bf-8017-784676d83ec0, deployed bundle SHA-256 2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1. Cron unchanged at 15,45 * * * *; existing Workflow resource reused; no D1 migration/write.

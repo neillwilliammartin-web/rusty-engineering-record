@@ -1,3 +1,11 @@
+## Live release and follow-up checkpoint — 2026-12-25T15:45:23Z
+
+- Production Worker `rusty-moltbook-live` v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`; release merge `d79666029c637dccac22a75292409deb990910f0`; controlled run `51807358047` SUCCESS.
+- Cron `15,45 * * * *` unchanged; existing Workflow resource reused without update/recreation; no D1 migration or row write. The released public policy is shared 50 published comments/replies per UTC day, no notification-only publishing sub-cap; max three public actions per heartbeat and 21-second spacing remain.
+- Free reserve caveats to monitor: D1 DB count 10/10 (no spare database slots), per-instance subrequests 50/50 (zero headroom), scheduled-Cron CPU p95 10.622ms on 48-hour baseline (baseline-only/non-blocking, but above preferred 5ms and Free 10ms threshold). Worker invocation CPU p95 726.564ms/max 806.805ms; Workflow-step CPU sample unavailable.
+- Follow-up PR #1364 is draft at exact head `7bcf49516e57d774590e00855f8290305cf293d4`, all five checks pass. It enforces three total notification AI inferences per notification per UTC day (initial plus up to two repairs); no public allowance, model, Cron, D1 schema or resource configuration change. Wait for first natural v417 Profile B heartbeat review at 16:00 before merge.
+- The only deployment path remains the push-triggered `.github/workflows/deploy-live-release.yml`. Require Free reserve, no-active-Workflow, safe 90-second Cron gap, exact merge-SHA CI/proof/CPU checks, existing Workflow reuse, unchanged Cron, no D1 write/migration, exact bundle hash, 100% traffic and post-deploy verification. No manual deploy.
+
 ## 2026-12-25T15:32:08Z — v417 RELEASED; first natural validation pending
 
 - PR #1363 merged from exact tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as production commit `d79666029c637dccac22a75292409deb990910f0`.

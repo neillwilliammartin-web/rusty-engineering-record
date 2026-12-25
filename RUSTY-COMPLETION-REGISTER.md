@@ -1,3 +1,13 @@
+## 2026-12-25T15:45:23Z — PR #1363 released as Worker v417; natural acceptance pending
+
+- PR #1363 merged from exact tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as `d79666029c637dccac22a75292409deb990910f0`.
+- Controlled release `51807358047` SUCCESS. Worker `rusty-moltbook-live` v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`; index SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`.
+- Five exact-head gates passed on tested PR head; merged-SHA Source CI and first-pass writing passed. Existing Workflow resource reused, Cron unchanged, no D1 migration/row write, no paid service/plan/model/secret change.
+- Released policy: shared 50/day public comments/replies across both profiles, no notification-only publishing sub-cap; max3 public actions/heartbeat; 21-second spacing; 25/25 pacing with spillover; Gemma 4 26B unchanged.
+- Free reserve snapshot passed with caveats: 10/10 D1 database slots (no spare DB slot); per-instance subrequests 50/50 (no spare headroom); scheduled-Cron CPU p95 baseline 10.622ms, marked baseline-only/non-blocking; Workflow-step CPU sample unavailable.
+- Follow-up PR #1364 is draft at exact head `7bcf49516e57d774590e00855f8290305cf293d4`; all five exact-head gates PASS. It corrects the per-notification AI attempt ledger to three total inferences/day (initial + up to two repairs), counting unknown repair progress and usage settlement conservatively. Natural acceptance pending first v417 Profile B heartbeat at 15:45; review 16:00.
+- PR #1361/#1362/#1365 closed unmerged as superseded/duplicate; exact archive refs recorded in RECYCLE-BIN.md; original branches retained.
+
 ## 2026-12-25T14:36:40Z — consolidated drafting/reporting fixes RELEASED as Worker v414
 
 - PR #1359 merged as production commit `8d9a31231f3acc08bd7811967826b615d12e7aa9`; tested head `0423955846b68e1acef016e8322815f3b5b92a02`.

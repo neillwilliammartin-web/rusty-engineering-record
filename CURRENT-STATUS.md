@@ -1,3 +1,12 @@
+## Current checkpoint — 2026-12-25T15:45:23Z
+
+- Production Worker `rusty-moltbook-live` v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, merge `d79666029c637dccac22a75292409deb990910f0`. Controlled release run `51807358047` SUCCESS. Cron remains `15,45 * * * *`; existing Workflow resource reused; no D1 migration or row write.
+- PR #1363 released the shared 50/day published comment/reply allowance across both profiles with no notification-only publishing sub-cap. Max three public actions per heartbeat, 21-second spacing, 25/25 profile pacing with spillover, and Gemma 4 26B remain.
+- Follow-up PR #1364 is the sole open candidate, draft, exact head `7bcf49516e57d774590e00855f8290305cf293d4`. All five exact-head gates PASS (Source CI, fast feedback, first-pass writing, offline CPU profile, offline verification). It corrects per-notification AI accounting to three total inferences/day (initial + up to two repairs), conservatively counting unknown repair progress and usage settlement. Do not merge until the first natural v417 heartbeat is reviewed at 16:00 UTC.
+- PR #1361/#1362 and duplicate #1365 are closed; exact archive refs exist and original branches remain untouched. PR #1363 is merged; its tested head and post-merge follow-up tip are archived separately.
+- Release reserve caveats: 10/10 D1 database slots used (no spare DB slot); per-instance subrequests 50/50 (no spare headroom); 48-hour scheduled-Cron CPU p95 baseline 10.622ms vs preferred 5ms and Free 10ms threshold, baseline-only/non-blocking. Worker invocation CPU p95 726.564ms/max 806.805ms; Workflow-step CPU sample unavailable. Monitor natural heartbeats only.
+- Next natural heartbeat is 15:45 UTC Profile B; review at 16:00 using current UTC, Notion Control Board, Notion Timetable, then exact Workflow and Workers Observability evidence and rendered public readback. No manual heartbeat, replay, public test, restart, pause or rollback.
+
 ## 2026-12-25T15:41:01Z — PR #1364 notification inference-attempt correction
 
 - Production is Worker v417 at 100%, version d131cf49-bc7f-4933-9cda-db17798b427f, deployment 525b38a5-4838-44bf-8017-784676d83ec0, deployed bundle SHA-256 2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1. Cron unchanged at 15,45 * * * *; existing Workflow resource reused; no D1 migration/write.
