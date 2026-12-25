@@ -2531,7 +2531,9 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       questionAlignment: 'editorial-question-alignment-below-minimum'
     };
     const criticRepairReasons = criticReview?.verdict === 'revise'
-      ? [...new Set(criticReview.categories.map(category => criticReasonByCategory[category]).filter(Boolean))]
+      ? [...new Set(criticReview.categories
+        .filter(category => kind !== 'comment' || !['personality', 'witAndEdge'].includes(category))
+        .map(category => criticReasonByCategory[category]).filter(Boolean))]
       : [];
 
     const criticalQualityReasons = qualityDiagnostics.reasons.filter(reason =>
