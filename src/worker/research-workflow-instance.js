@@ -991,8 +991,12 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     actionKind: job.kind,
     jobState: typeof job.state === 'string' ? job.state : 'unknown',
     attempted,
-    readbackOnlyRecovery: readbackOutcome?.readbackOnlyRecovery === true ||
-      submissionOutcome?.readbackOnlyRecovery === true,
+    // A GET-only readback after a POST in this same wake is not a recovery-only
+    // action. The submission marker's publicWrites count is authoritative here.
+    readbackOnlyRecovery: !attempted && (
+      readbackOutcome?.readbackOnlyRecovery === true ||
+      submissionOutcome?.readbackOnlyRecovery === true
+    ),
     publicWrites: Number.isFinite(Number(submissionOutcome?.publicWrites))
       ? Math.max(0, Number(submissionOutcome.publicWrites)) : 0,
     publicActionStatus: statuses.publicActionStatus ?? submissionOutcome?.status ?? 'unknown',
