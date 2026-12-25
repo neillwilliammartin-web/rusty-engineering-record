@@ -485,6 +485,7 @@ function buildScheduledWakeSummaries(events) {
         publicActionsConfirmed: 0,
         publicActionsHeld: 0,
         publicActionsPendingVerification: 0,
+        publicActionsReadbackOnly: 0,
         publicActionEvidence: new Map(),
         errors: 0
       };
@@ -561,8 +562,11 @@ function buildScheduledWakeSummaries(events) {
       const evidence = wake.publicActionEvidence.get(actionKey) ?? {
         attempted: false, visible: false, confirmed: false, held: false
       };
-      evidence.attempted ||= details.attempted === true ||
-        ['public-action-attempted', 'public-action-confirmed'].includes(event.type);
+      evidence.attempted ||= details.readbackOnlyRecovery !== true &&
+        (details.attempted === true ||
+          ['public-action-attempted', 'public-action-confirmed'].includes(event.type));
+      evidence.readbackOnlyRecovery ||= details.readbackOnlyRecovery === true ||
+        event.type === 'public-action-readback-updated';
       evidence.visible ||= publicVisible(event);
       evidence.confirmed ||= confirmed(event);
       evidence.held ||= ['public-action-held', 'public-action-readback-updated'].includes(event.type) &&
@@ -583,6 +587,7 @@ function buildScheduledWakeSummaries(events) {
         publicActionsConfirmed: actionEvidence.filter(item => item.confirmed).length,
         publicActionsHeld: actionEvidence.filter(item => item.held && !item.visible).length,
         publicActionsPendingVerification: actionEvidence.filter(item => item.visible && !item.confirmed).length,
+        publicActionsReadbackOnly: actionEvidence.filter(item => item.readbackOnlyRecovery).length,
         workerRunIds: [...wake.workerRunIds],
         researchProfiles: [...wake.researchProfiles],
         internalActionBudgets: [...wake.internalActionBudgets],
@@ -1616,7 +1621,7 @@ export function formatHeartbeatReport(report) {
       );
       const workflowActivity = wake.workflowRuns > 0
         ? `; ${wake.workflowSteps ?? 'not recorded'} Workflow step(s)` : '';
-      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 'not recorded'} inbox check(s), ${wake.notificationsSeen ?? 'not recorded'} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 'not recorded'} comment work unit(s), ${wake.notificationPostContinuations ?? 'not recorded'} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification.`);
+      lines.push(`- ${wake.wakeSlot}: ${wake.workerSteps ?? 0} worker step(s)${workflowActivity}; ${profiles.length ? profiles.join(', ') : 'no research profile recorded'}; ${wake.notificationChecks ?? 'not recorded'} inbox check(s), ${wake.notificationsSeen ?? 'not recorded'} notifications seen, ${wake.notificationCommentWorkUnitsProcessed ?? 'not recorded'} comment work unit(s), ${wake.notificationPostContinuations ?? 'not recorded'} post queue continuation(s); ${wake.publicActionsAttempted ?? 0} attempted, ${wake.publicActionsVisible ?? 0} publicly visible, ${wake.publicActionsConfirmed ?? 0} Verified, ${wake.publicActionsHeld ?? 0} held, ${wake.publicActionsPendingVerification ?? 0} awaiting verification, ${wake.publicActionsReadbackOnly ?? 0} readback-only recovery.`);
       for (const budget of wake.internalActionBudgets ?? []) {
         const shared = budget.sharedBudget;
         if (shared) {
