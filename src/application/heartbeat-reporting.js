@@ -437,7 +437,28 @@ function buildScheduledWakeSummaries(events) {
   );
   const confirmed = (event) => publicVisible(event) &&
     (requiresPublicVerification(event) ? verificationConfirmed(event) : isFollowAction(event));
+  const expandedEvents = [];
   for (const event of events) {
+    expandedEvents.push(event);
+    const nestedActionEvents = [
+      ...(event.details?.publicActionEvent && typeof event.details.publicActionEvent === 'object' &&
+          !Array.isArray(event.details.publicActionEvent) ? [event.details.publicActionEvent] : []),
+      ...(Array.isArray(event.details?.publicActionEvents)
+        ? event.details.publicActionEvents.filter(item => item && typeof item === 'object' && !Array.isArray(item))
+        : [])
+    ];
+    for (const nested of nestedActionEvents) {
+      expandedEvents.push({
+        ...nested,
+        details: {
+          ...(nested.details ?? {}),
+          wakeSlot: nested.details?.wakeSlot ?? event.details?.wakeSlot,
+          workerRunId: nested.details?.workerRunId ?? event.details?.workerRunId
+        }
+      });
+    }
+  }
+  for (const event of expandedEvents) {
     const slot = event.details?.wakeSlot;
     if (typeof slot !== 'string' || !Number.isFinite(Date.parse(slot))) continue;
     let wake = bySlot.get(slot);
@@ -1748,7 +1769,7 @@ export function formatHeartbeatReport(report) {
     lines.push('- Notification categories: ' + Object.entries(notificationCategories).map(([category, count]) => `${category} ${count}`).join(', '));
   }
   lines.push(`- Notification reply drafts accepted: ${report.counts?.notificationReplyDraftsAccepted ?? 'NOT AVAILABLE'}; reply jobs persisted: ${report.counts?.notificationReplyJobsPersisted ?? 'NOT AVAILABLE'}`);
-  lines.push(`- Notification replies confirmed: ${report.counts?.notificationsReplied ?? 0}`);
+  lines.push(`- Notification replies publicly visible (including unverified): ${report.counts?.notificationsReplied ?? 0}; Verified: ${report.counts?.notificationRepliesConfirmed ?? 0}`);
   lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 0}`);
   lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 0}`);
   const retiredCategories = report.counts?.notificationsRetiredByCategory ?? {};
