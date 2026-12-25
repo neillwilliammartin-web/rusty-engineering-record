@@ -1,3 +1,13 @@
+## 2026-12-25T15:24:25Z — PR #1363 exact-head validation checkpoint
+
+- Production remains Worker v415 at 100%; PR #1363 remains draft, unmerged and undeployed. No production configuration or D1 change occurred.
+- Owner policy: one shared maximum of 50 published comments/replies per API key per UTC day across both profiles, no separate notification publishing sub-cap; 25/25 is fair pacing with spillover. Maximum three public actions per heartbeat and 21-second spacing remain.
+- Current candidate branch fix/20261225-consolidated-comment-flow, exact head 62a3aff57757d08abd9e11fe7beb952398900719, base 8d9a31231f3acc08bd7811967826b615d12e7aa9. It sets the notification action ledger to shared 50/day, clears legacy notification-only holds and preserves the separate Workers AI inference reservation, Gemma 4 26B, public-only/idempotent actions and rendered green Verified requirements.
+- Test corrections now prove: 15 previous notification replies do not block the 16th; notification and ordinary comments share all 50 parent slots; the 51st submission is rejected; legacy 15/day notification-only holds are cleared; and sequential public writes respect the 21-second gap.
+- Exact-head gates #51806604305 Source CI, #51806604124 fast feedback, #51806604126 first-pass writing and #51806604311 offline CPU profile have been triggered and are queued/pending. Earlier-SHA results do not transfer.
+- Next: wait for all exact-head gates, inspect failures, then verify immutable offline proof and reproducible build/configuration dry-runs. Next natural heartbeat review is 15:15 Profile A at 15:30 UTC; no manual heartbeat/replay.
+
+---
 ## 2026-12-25T15:22:14Z — PR #1363 exact-head validation checkpoint
 
 - Production remains Worker v415 at 100%; PR #1363 remains draft, unmerged and undeployed. No production configuration or D1 change occurred.
