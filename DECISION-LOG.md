@@ -1209,3 +1209,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:19:43Z.
+
+
+## 2026-12-25T15:21:14Z — reject reintroduced notification-only 15/day hold in PR #1363
+
+- The 15:20:41Z candidate commit changed a heartbeat-engine regression to expect a legacy 15/day notification hold to remain active, and the 15:21:03Z commit changed the heartbeat test harness notification bucket back to 15. Both changes contradicted the owner's latest explicit policy and the 15:17:57Z correction already recorded in this log: notification replies draw from the shared 50/day public-action pool with no separate notification publishing sub-cap.
+- The current runtime source still sets COMMENT_POLICY.NOTIFICATION_PER_DAY = 50 and clears legacy notification-only holds when the shared-pool policy is active. The separate Workers AI notification drafting reservation is not affected.
+- Corrective commits restore the heartbeat-engine regression proving a legacy 15/day hold is cleared and a valid notification reply can proceed under the shared pool, and restore the test harness notification ledger to 50. Earlier commits remain in history; no force-push or ref rewrite.
+- D1 runtime and resource-ledger tests already prove 15 prior notification replies do not block the 16th, and that the combined parent bucket stops a 51st submission. Keep max three public actions/heartbeat, 21-second spacing, two repairs, public-only behaviour, idempotency and rendered green Verified safeguards.
+- Re-run all required exact-head gates on the resulting branch SHA. PR #1363 remains draft/unmerged/unreleased. No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:21:14Z.
