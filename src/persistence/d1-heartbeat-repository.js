@@ -19,6 +19,7 @@ export const RECOVERABLE_HELD_JOB_REASONS = Object.freeze([
   'public-readback-not-confirmed',
   'comment-visible-verification-pending',
   'public-readback-confirmed-verification-pending',
+  'stale-action-public-outcome-could-not-be-confirmed',
   'ai-post-ai-provider-error',
   'ai-post-ai-response-output-limited',
   'ai-post-writing-quality-rejected',
@@ -29,7 +30,8 @@ export const READBACK_RECOVERY_HELD_JOB_REASONS = Object.freeze([
   'public-readback-unavailable',
   'reused-reservation-readback-unavailable-or-not-authoritative',
   'comment-visible-verification-pending',
-  'public-readback-confirmed-verification-pending'
+  'public-readback-confirmed-verification-pending',
+  'stale-action-public-outcome-could-not-be-confirmed'
 ]);
 
 function assertDatabase(db) {
