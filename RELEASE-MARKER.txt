@@ -1,3 +1,34 @@
+## 2026-12-25 00:29 UTC — profile and notification route report completeness
+
+**Additional reporting defects found in the same 00:15 Profile A report:**
+- `profileCheck` was null despite a successful `profile-check-completed` event. The event recorded 20 recent posts and 50 recent comments; the rendered profile posts-tab parser returned `parse-rejected / rendered-profile-posts-tab-missing`, with zero parsed posts. The report therefore hid useful public-profile evidence.
+- Notification route diagnostics printed `/home activity undefined (undefined posts)` and `saved replies pending: unknown`, despite the Workflow result saying home activity was deferred with zero posts and three pending reply items (one persisted reply job).
+- Nullable acknowledgement/retirement counts were formatted as zero rather than `NOT AVAILABLE`.
+- The proof listed the same Worker run ID twice.
+
+**Candidate correction:** Derive a bounded, safe profile-check snapshot from the existing profile-check event (counts, latest public item IDs/times and rendered-profile parse status only; do not copy full post/comment content). Carry home-activity status/count into the Workflow summary. Report pending reply work separately from persisted reply jobs, deduplicate Worker run IDs, label Social Pulse as not checked separately, and display null acknowledgement/retirement counts as `NOT AVAILABLE`.
+
+**Regression:** A profile-check event plus Workflow summary must produce 20/50 public activity counts, preserve the rendered parser failure, show home activity deferred (0 posts), show 3 pending reply items and 1 persisted job, deduplicate Worker run IDs, and never convert null acknowledgement/retirement counts to zero.
+
+---
+
+## 2026-12-25 00:27 UTC — fix Workflow-nested public evidence in scheduled wake reports
+
+**Production baseline:** Worker version `39a9045d-d77a-4943-99ed-6e88e5eef091`, deployment `ed474cd8-beb4-4c3b-9cde-7176c8a1137d`, 100% traffic; release commit `33ed666602014b45ac7b6487427b088b599cc480`; deployed bundle SHA-256 `6dceac53f61678e9b728140d408b16108a994d478bc3745b992a43bee6c78f49`.
+
+**Observed in the 00:15 UTC Profile A report (before the v389 release):**
+- Global action totals correctly showed one attempted and visible notification reply, but the scheduled-wake summary showed zero attempted, zero visible and zero awaiting verification. The action event is nested under the existing `heartbeat-report-updated` event; the per-wake aggregator did not expand it.
+- Plain-English proof labelled `notificationsReplied` as “Notification replies confirmed”, despite the separate `notificationRepliesConfirmed` count being zero. The reply was visible but its rendered green Verified badge was not found.
+- The two missing discussion-job IDs are handled by merged PR #1340; this candidate does not duplicate that change.
+
+**Correction:** Expand nested `publicActionEvent` and `publicActionEvents` during scheduled-wake aggregation, inheriting the enclosing report's exact wake slot and worker-run ID only when the nested event lacks them. Preserve action-ID deduplication and distinct visible / Verified / pending-verification counts. Label notification replies as publicly visible (including unverified) and show the independent Verified count.
+
+**Regression:** A Workflow-shaped report with one nested visible-unverified notification reply must yield attempted=1, visible=1, confirmed=0, pending verification=1 both globally and for the scheduled wake. The formatted report must say publicly visible=1 / Verified=0 and must not call it confirmed.
+
+**Release restrictions:** No D1 schema or row writes, no historical backfill, no manual heartbeat/replay, no public action, no challenge replay, no lease mutation, no pause/restart, no model/Cron/limit changes, no paid resources, no secret exposure. Preserve Gemma 4 26B, £0/Cloudflare Free, natural 15/45 UTC schedule, daily/per-heartbeat limits and the green Verified badge requirement.
+
+**Promotion gates:** Exact-SHA Source CI, first-pass writing, offline verification cases, isolated CPU profile, exact artifact/bundle SHA, production and legacy-safe staging dry-runs, Cloudflare Free/D1 reserves, existing Workflow resource/bindings, unchanged Cron, safe heartbeat-idle window, exact release-head recheck and independent Cloudflare confirmation of 100% traffic. Promote only via the controlled release workflow.
+---
 ## 2026-12-25 00:10 UTC — use the actual public-readback completion for bounded continuation
 
 **Current production baseline:** Worker v388, version `8c375432-8fd6-4ce2-a68e-5a703878c5d0`, deployment `0ab8d283-e608-4866-b796-6f7ed99112c0`, at 100% traffic from release commit `39847f26beab81627f9909f0f88094e0bc4d85ee`.

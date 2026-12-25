@@ -437,7 +437,28 @@ function buildScheduledWakeSummaries(events) {
   );
   const confirmed = (event) => publicVisible(event) &&
     (requiresPublicVerification(event) ? verificationConfirmed(event) : isFollowAction(event));
+  const expandedEvents = [];
   for (const event of events) {
+    expandedEvents.push(event);
+    const nestedActionEvents = [
+      ...(event.details?.publicActionEvent && typeof event.details.publicActionEvent === 'object' &&
+          !Array.isArray(event.details.publicActionEvent) ? [event.details.publicActionEvent] : []),
+      ...(Array.isArray(event.details?.publicActionEvents)
+        ? event.details.publicActionEvents.filter(item => item && typeof item === 'object' && !Array.isArray(item))
+        : [])
+    ];
+    for (const nested of nestedActionEvents) {
+      expandedEvents.push({
+        ...nested,
+        details: {
+          ...(nested.details ?? {}),
+          wakeSlot: nested.details?.wakeSlot ?? event.details?.wakeSlot,
+          workerRunId: nested.details?.workerRunId ?? event.details?.workerRunId
+        }
+      });
+    }
+  }
+  for (const event of expandedEvents) {
     const slot = event.details?.wakeSlot;
     if (typeof slot !== 'string' || !Number.isFinite(Date.parse(slot))) continue;
     let wake = bySlot.get(slot);
@@ -730,6 +751,57 @@ export function buildHeartbeatReport({
   const normalizedEvents = events.map(event =>
     normalizePublicActionVerification(createHeartbeatEvent(event))
   );
+  const profileCheckEvent = normalizedEvents
+    .filter(event => ['profile-check-completed', 'profile-check-unavailable'].includes(event.type))
+    .at(-1);
+  const profileCheckDetails = profileCheckEvent?.details;
+  const publicActivity = profileCheckDetails?.publicActivitySnapshot &&
+    typeof profileCheckDetails.publicActivitySnapshot === 'object' &&
+    !Array.isArray(profileCheckDetails.publicActivitySnapshot)
+    ? profileCheckDetails.publicActivitySnapshot : {};
+  const renderedProfileReadback = publicActivity.renderedProfileReadback &&
+    typeof publicActivity.renderedProfileReadback === 'object' &&
+    !Array.isArray(publicActivity.renderedProfileReadback)
+    ? publicActivity.renderedProfileReadback : {};
+  const inferredProfileCheck = profileCheckDetails ? {
+    profileName: typeof profileCheckDetails.profileName === 'string' ? profileCheckDetails.profileName.slice(0, 80) : null,
+    available: profileCheckDetails.available === true,
+    reason: cleanLine(profileCheckDetails.reason),
+    publicRecentPostsCount: Number.isSafeInteger(profileCheckDetails.publicRecentPostsCount) ? profileCheckDetails.publicRecentPostsCount : null,
+    publicRecentCommentsCount: Number.isSafeInteger(profileCheckDetails.publicRecentCommentsCount) ? profileCheckDetails.publicRecentCommentsCount : null,
+    publicListedPostsCount: Number.isSafeInteger(profileCheckDetails.publicListedPostsCount) ? profileCheckDetails.publicListedPostsCount : null,
+    publicListedCommentsCount: Number.isSafeInteger(profileCheckDetails.publicListedCommentsCount) ? profileCheckDetails.publicListedCommentsCount : null,
+    publicListedVerifiedPostsCount: Number.isSafeInteger(profileCheckDetails.publicListedVerifiedPostsCount) ? profileCheckDetails.publicListedVerifiedPostsCount : null,
+    publicListedVerifiedCommentsCount: Number.isSafeInteger(profileCheckDetails.publicListedVerifiedCommentsCount) ? profileCheckDetails.publicListedVerifiedCommentsCount : null,
+    latestPublicPostId: typeof profileCheckDetails.latestPublicPostId === 'string' ? profileCheckDetails.latestPublicPostId.slice(0, 128) : null,
+    latestPublicPostAt: typeof profileCheckDetails.latestPublicPostAt === 'string' ? profileCheckDetails.latestPublicPostAt : null,
+    latestPublicCommentId: typeof profileCheckDetails.latestPublicCommentId === 'string' ? profileCheckDetails.latestPublicCommentId.slice(0, 128) : null,
+    latestPublicCommentAt: typeof profileCheckDetails.latestPublicCommentAt === 'string' ? profileCheckDetails.latestPublicCommentAt : null,
+    publicActivitySnapshot: Object.keys(publicActivity).length ? {
+      source: typeof publicActivity.source === 'string' ? publicActivity.source.slice(0, 100) : null,
+      checkedAt: typeof publicActivity.checkedAt === 'string' ? publicActivity.checkedAt : null,
+      publicProfileUrl: typeof publicActivity.publicProfileUrl === 'string' ? publicActivity.publicProfileUrl.slice(0, 300) : null,
+      recentPosts: Number.isSafeInteger(publicActivity.recentPosts) ? publicActivity.recentPosts : null,
+      recentComments: Number.isSafeInteger(publicActivity.recentComments) ? publicActivity.recentComments : null,
+      postsReturnedByRenderedProfile: Number.isSafeInteger(publicActivity.postsReturnedByRenderedProfile) ? publicActivity.postsReturnedByRenderedProfile : null,
+      renderedProfileReadback: {
+        attempted: renderedProfileReadback.attempted === true,
+        status: typeof renderedProfileReadback.status === 'string' ? renderedProfileReadback.status.slice(0, 64) : null,
+        reason: cleanLine(renderedProfileReadback.reason),
+        htmlChars: Number.isSafeInteger(renderedProfileReadback.htmlChars) ? renderedProfileReadback.htmlChars : null,
+        postsParsed: Number.isSafeInteger(renderedProfileReadback.postsParsed) ? renderedProfileReadback.postsParsed : null,
+        errorCode: safeErrorSourceCode(renderedProfileReadback.errorCode),
+        errorStatus: Number.isSafeInteger(renderedProfileReadback.errorStatus) ? renderedProfileReadback.errorStatus : null
+      },
+      postsWithoutVisibleVerifiedMarkCount: Array.isArray(publicActivity.postsWithoutVisibleVerifiedMark) ? publicActivity.postsWithoutVisibleVerifiedMark.length : null,
+      postsSnapshotLimited: publicActivity.postsSnapshotLimited === true,
+      commentsSnapshotLimited: publicActivity.commentsSnapshotLimited === true,
+      postsWithVerifiedStatus: Number.isSafeInteger(publicActivity.postsWithVerifiedStatus) ? publicActivity.postsWithVerifiedStatus : null,
+      commentsWithVerifiedStatus: Number.isSafeInteger(publicActivity.commentsWithVerifiedStatus) ? publicActivity.commentsWithVerifiedStatus : null
+    } : null
+  } : null;
+  const profileCheckSnapshot = profileCheck && typeof profileCheck === 'object'
+    ? structuredClone(profileCheck) : inferredProfileCheck;
   const workflowSummaryEvents = normalizedEvents
     .filter(event => event.details?.workflow === true &&
       event.details?.workflowSummary && typeof event.details.workflowSummary === 'object' &&
@@ -1271,7 +1343,7 @@ export function buildHeartbeatReport({
       }),
     scheduledWakes: structuredClone(scheduledWakes),
     dailyActivity: activitySnapshot ? structuredClone(activitySnapshot) : null,
-    workerRunIds: normalizedEvents.map((event) => event.details?.workerRunId).filter(Boolean),
+    workerRunIds: [...new Set(normalizedEvents.map((event) => event.details?.workerRunId).filter(value => typeof value === 'string' && value.trim()))],
     actionIds: actionEvents.map((event) => event.details?.actionId).filter(Boolean),
     jobIds: [...new Set([
       ...normalizedEvents.map((event) => event.details?.jobId).filter(Boolean),
@@ -1330,6 +1402,14 @@ export function buildHeartbeatReport({
         ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null,
       inboxReadDeferredForBudget: workflowSummary.notificationInboxReadStatus === 'deferred'
         ? true : ['available', 'failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus) ? false : null,
+      homeActivityReadStatus: typeof workflowSummary.homeActivityStatus === 'string'
+        ? workflowSummary.homeActivityStatus : 'not-recorded',
+      homeActivityPostsAvailable: Number.isSafeInteger(workflowSummary.homeActivityPostsAvailable)
+        ? workflowSummary.homeActivityPostsAvailable : null,
+      pendingNotificationReplyJobs: Number.isSafeInteger(workflowSummary.notificationReplyJobsPersisted)
+        ? workflowSummary.notificationReplyJobsPersisted : null,
+      pendingReplyWork: Number.isSafeInteger(workflowSummary.replyWorkPendingCount)
+        ? workflowSummary.replyWorkPendingCount : null,
       durableBacklogAvailable: workflowSummary.notificationPageHasMore === true ||
         workflowSummary.postQueueStatus === 'more-pending' ? true
         : workflowSummary.notificationPageHasMore === false || workflowSummary.postQueueStatus === 'complete' ? false : null,
@@ -1489,7 +1569,7 @@ export function buildHeartbeatReport({
     resourceUsage: resourceSnapshot,
     dailyActivity: activitySnapshot,
     dailyCommentCapacity,
-    profileCheck: profileCheck && typeof profileCheck === 'object' ? structuredClone(profileCheck) : null,
+    profileCheck: profileCheckSnapshot,
     proof
   };
   report.plainEnglish = formatHeartbeatReport(report);
@@ -1603,7 +1683,7 @@ export function formatHeartbeatReport(report) {
   const socialStatus = socialPulse.status === 'checked' ? 'inbox checked'
     : socialPulse.status === 'partial' ? 'inbox partly checked'
       : socialPulse.status === 'unavailable' ? 'inbox unavailable'
-        : 'no inbox check recorded';
+        : 'not checked separately (notification processing is reported above)';
   lines.push(`- Status: ${socialStatus}.`);
   const socialEvents = Array.isArray(socialPulse.events) ? socialPulse.events : [];
   if (socialEvents.length) {
@@ -1661,8 +1741,15 @@ export function formatHeartbeatReport(report) {
         : item.durableBacklogAvailable === false ? 'not verified' : 'not recorded';
       const replyState = item.notificationReplyProcessingHeld === true ? 'held'
         : item.notificationReplyProcessingHeld === false ? 'runnable' : 'not recorded';
-      const pendingReplies = Number.isSafeInteger(item.pendingNotificationReplyJobs)
-        ? item.pendingNotificationReplyJobs : 'unknown';
+      const pendingReplies = Number.isSafeInteger(item.pendingReplyWork)
+        ? item.pendingReplyWork
+        : Number.isSafeInteger(item.pendingNotificationReplyJobs) ? item.pendingNotificationReplyJobs : 'NOT AVAILABLE';
+      const persistedReplyJobs = Number.isSafeInteger(item.pendingNotificationReplyJobs)
+        ? item.pendingNotificationReplyJobs : 'NOT AVAILABLE';
+      const homeActivityStatus = typeof item.homeActivityReadStatus === 'string'
+        ? item.homeActivityReadStatus : 'NOT AVAILABLE';
+      const homeActivityPosts = Number.isSafeInteger(item.homeActivityPostsAvailable)
+        ? ` (${item.homeActivityPostsAvailable} posts)` : '';
       const inboxPlatformError = item.platformError ? `; platform response: ${item.platformError}` : '';
       const inboxPlatformHint = item.platformHint ? `; platform hint: ${item.platformHint}` : '';
       const inboxFailureCategory = item.failureCategory ? ` (${item.failureCategory})` : '';
@@ -1674,7 +1761,7 @@ export function formatHeartbeatReport(report) {
       const homeError = item.homeActivityReadErrorCode
         ? `; /home error: ${item.homeActivityReadErrorCode}${item.homeActivityReadErrorStatus ? ' / HTTP ' + item.homeActivityReadErrorStatus : ''}${item.homeActivityReadFailureCategory ? ' (' + item.homeActivityReadFailureCategory + ')' : ''}${item.homeActivityReadErrorEndpoint ? ' at ' + item.homeActivityReadErrorEndpoint : ''}${item.homeActivityReadPlatformError ? ': ' + item.homeActivityReadPlatformError : ''}${item.homeActivityReadPlatformHint ? ' (hint: ' + item.homeActivityReadPlatformHint + ')' : ''}`
         : '';
-      lines.push(`- ${item.at}: detailed inbox ${item.inboxReadFailed ? 'failed' : 'available'}${item.inboxReadDeferredForBudget ? ' (deferred by budget)' : ''}${inboxErrorCode}${inboxFailureCategory}${item.errorEndpoint ? ` at ${item.errorEndpoint}` : ''}${inboxPlatformError}${inboxPlatformHint}; /home activity ${item.homeActivityReadStatus}${item.homeActivityPostsAvailable !== null ? ` (${item.homeActivityPostsAvailable} posts)` : ''}${homeError}; saved replies pending: ${pendingReplies}; durable backlog: ${backlog}; reply processing: ${replyState}; cursor advanced: ${item.pageCursorAdvanced ? 'yes' : 'no'}.`);
+      lines.push(`- ${item.at}: detailed inbox ${item.inboxReadFailed ? 'failed' : 'available'}${item.inboxReadDeferredForBudget ? ' (deferred by budget)' : ''}${inboxErrorCode}${inboxFailureCategory}${item.errorEndpoint ? ` at ${item.errorEndpoint}` : ''}${inboxPlatformError}${inboxPlatformHint}; /home activity ${homeActivityStatus}${homeActivityPosts}; saved reply work pending: ${pendingReplies}; persisted reply jobs: ${persistedReplyJobs}; durable backlog: ${backlog}; reply processing: ${replyState}; cursor advanced: ${item.pageCursorAdvanced ? 'yes' : 'no'}.`);
     }
   }
   lines.push('', 'STILL WAITING');
@@ -1740,6 +1827,11 @@ export function formatHeartbeatReport(report) {
   lines.push(`- Public profile feed: ${Number.isInteger(profileFeed.publicRecentPostsCount) ? profileFeed.publicRecentPostsCount : 'not confirmed'} recent posts; ${Number.isInteger(profileFeed.publicRecentCommentsCount) ? profileFeed.publicRecentCommentsCount : 'not confirmed'} recent comments`);
   lines.push(`- Latest public post: ${profileFeed.latestPublicPostAt ?? 'not confirmed'}${profileFeed.latestPublicPostId ? ` (ID ${profileFeed.latestPublicPostId})` : ''}`);
   lines.push(`- Latest public comment: ${profileFeed.latestPublicCommentAt ?? 'not confirmed'}${profileFeed.latestPublicCommentId ? ` (ID ${profileFeed.latestPublicCommentId})` : ''}`);
+  if (profileFeed.publicActivitySnapshot) {
+    const rendered = profileFeed.publicActivitySnapshot.renderedProfileReadback ?? {};
+    lines.push(`- Profile-list green Verified marks: ${profileFeed.publicListedVerifiedPostsCount ?? 'NOT AVAILABLE'} post(s); ${profileFeed.publicListedVerifiedCommentsCount ?? 'NOT AVAILABLE'} comment(s).`);
+    lines.push(`- Rendered public profile readback: ${rendered.status ?? 'NOT AVAILABLE'}${rendered.reason ? ' (' + rendered.reason + ')' : ''}; parsed posts: ${rendered.postsParsed ?? 'NOT AVAILABLE'}.`);
+  }
   lines.push(`- Workflow runs: ${report.counts?.workflowRuns ?? 0}; Workflow steps: ${report.counts?.workflowSteps ?? 'NOT AVAILABLE'}`);
   lines.push(`- Notifications seen: ${report.counts?.notificationsSeen ?? 'NOT AVAILABLE'}`);
   lines.push(`- Notifications processed: ${report.counts?.notificationItemsProcessed ?? 'NOT AVAILABLE'}; persisted: ${report.counts?.notificationItemsPersisted ?? 'NOT AVAILABLE'}; unclassified: ${report.counts?.notificationUnclassifiedItems ?? 'NOT AVAILABLE'}`);
@@ -1748,9 +1840,9 @@ export function formatHeartbeatReport(report) {
     lines.push('- Notification categories: ' + Object.entries(notificationCategories).map(([category, count]) => `${category} ${count}`).join(', '));
   }
   lines.push(`- Notification reply drafts accepted: ${report.counts?.notificationReplyDraftsAccepted ?? 'NOT AVAILABLE'}; reply jobs persisted: ${report.counts?.notificationReplyJobsPersisted ?? 'NOT AVAILABLE'}`);
-  lines.push(`- Notification replies confirmed: ${report.counts?.notificationsReplied ?? 0}`);
-  lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 0}`);
-  lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 0}`);
+  lines.push(`- Notification replies publicly visible (including unverified): ${report.counts?.notificationsReplied ?? 0}; Verified: ${report.counts?.notificationRepliesConfirmed ?? 0}`);
+  lines.push(`- Notifications acknowledged after a reply: ${report.counts?.notificationsAcknowledged ?? 'NOT AVAILABLE'}`);
+  lines.push(`- Notifications safely retired without a reply: ${report.counts?.notificationsRetired ?? 'NOT AVAILABLE'}`);
   const retiredCategories = report.counts?.notificationsRetiredByCategory ?? {};
   const retirementLabels = {
     reaction: 'Reactions — no reply needed',
@@ -1759,8 +1851,8 @@ export function formatHeartbeatReport(report) {
   for (const [category, count] of Object.entries(retiredCategories)) {
     lines.push(`  - ${retirementLabels[category] ?? 'Other no-reply notifications'}: ${count}`);
   }
-  lines.push(`- Notifications held because their type was not recognised: ${report.counts?.unclassifiedNotificationsHeld ?? 0}`);
-  lines.push(`- Notifications that could not be safely retired: ${report.counts?.notificationRetirementFailures ?? 0}`);
+  lines.push(`- Notifications held because their type was not recognised: ${report.counts?.unclassifiedNotificationsHeld ?? 'NOT AVAILABLE'}`);
+  lines.push(`- Notifications that could not be safely retired: ${report.counts?.notificationRetirementFailures ?? 'NOT AVAILABLE'}`);
   lines.push(`- Research items saved: ${report.counts?.researchItemsSaved ?? 'NOT AVAILABLE'}`);
   if (report.workflowSummary) {
     lines.push(`- Research Workflow: ${report.workflowSummary.researchStepStatus ?? 'not recorded'}; ${report.workflowSummary.researchStepsExecuted ?? 'NOT AVAILABLE'} research step(s); checkpointed: ${report.workflowSummary.researchPhaseCheckpointed === true ? 'yes' : report.workflowSummary.researchPhaseCheckpointed === false ? 'no' : 'not recorded'}; protected lane: ${report.workflowSummary.protectedResearchStatus ?? 'not recorded'} (${report.workflowSummary.protectedResearchSteps ?? 'NOT AVAILABLE'} step(s)).`);
