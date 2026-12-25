@@ -1,3 +1,14 @@
+## 2026-12-25T15:35:04Z — PR #1361 and #1362 superseded branches archived (2/2 exact SHA)
+
+| Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | `fix/20261225-no-comment-backlog` | `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b` | `archive/recycle-bin/2026-12/branch-fix/20261225-no-comment-backlog` | PR #1361 closed unmerged; superseded by #1363 / Worker v417 | Cursor checkpointing, held-queue isolation, two repairs, Profile B discovery and public-safety behaviour are included in the consolidated release. Archive/source refs compared as identical. | Original source ref retained |
+| 2026-12-25 | `fix/20261225-comment-throughput-no-backlog` | `41055f8daf715f1b912eb2587d8d6fe437d06355` | `archive/recycle-bin/2026-12/branch-fix/20261225-comment-throughput-no-backlog` | PR #1362 closed unmerged; superseded by #1363 / Worker v417 | Deferred retry/recovery, bounded three attempts per notification/day, 25-minute lease and resource-reset handling are represented in the consolidated release. The proposed increase to three separate AI drafts per heartbeat was deliberately not adopted. Archive/source refs compared as identical. | Original source ref retained |
+
+**Verification:** GitHub compare returned `status=identical`, `ahead_by=0`, `behind_by=0` for both source/archive pairs (2/2 exact SHA). Neither original source ref was deleted, moved, rewritten or force-updated. The merged production release branch and the post-merge unvalidated follow-up branch were not archived.
+
+---
+
 ## 2026-12-25T14:38:48Z — PR #1359 source branch archive verified (1/1 exact SHA)
 
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
