@@ -301,12 +301,15 @@ test('complete unsampled STEP_SUCCESS evidence is used only when Cloudflare actu
   assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
-test('complete per-step CPU evidence must remain below the protected 5 ms p95 target', () => {
-  assert.throws(() => evaluate({
+test('complete per-step CPU evidence at 9 ms passes the owner-approved 10 ms ceiling', () => {
+  const result = evaluate({
     workflowPresent: true,
     includePerStepCpu: true,
-    workflowStepCpuMs: 5
-  }), /per-step CPU p95/);
+    workflowStepCpuMs: 9
+  });
+  assert.equal(result.workflowStepCpuP95Ms, 9);
+  assert.equal(result.workflowStepCpuMaxMs, 9);
+  assert.equal(result.workflowStepCpuTargetMet, true);
 });
 
 test('no individual Workflow step may reach the Cloudflare 10 ms CPU ceiling when direct evidence exists', () => {
