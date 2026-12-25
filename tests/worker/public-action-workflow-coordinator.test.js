@@ -1310,7 +1310,7 @@ test('public-submit step treats an existing started marker as GET-only recovery'
         async beginPublicActionSubmission(id, startedAt, reservationId) {
           calls.push(['begin-marker', id, reservationId]);
           return { status: 'already-started', submission: {
-            ...marker, startedAt: scheduledAt, usageReservationId: reservationId
+            ...marker, startedAt: marker.startedAt, usageReservationId: reservationId
           } };
         },
         async savePublicActionSubmissionReceipt() {
