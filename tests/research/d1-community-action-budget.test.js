@@ -108,7 +108,7 @@ test('D1 adapter enforces 50 across 15 notification replies and 35 joined commen
   }
   const blocked = await repository.reserveCommunityAction({ idempotencyKey: 'mixed-overflow', actionType: 'thread-participation', now });
   assert.equal(blocked.ok, false);
-  assert.equal(blocked.limit, 55);
+  assert.equal(blocked.limit, 50);
   assert.equal(blocked.committed, 50);
   assert.equal(blocked.remaining, 0);
 });
