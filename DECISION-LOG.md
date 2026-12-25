@@ -1272,3 +1272,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - This is repair-forward. Preserve all original source refs, retain exact release/artifact evidence, and do not initiate a synthetic heartbeat, AI challenge replay, public test, production D1 write/migration, paid service or quota/plan change.
 
 **event_at / recorded_at:** 2026-12-25T15:36:11Z.
+
+
+## 2026-12-25T15:36:24Z — archive closed PR #1361/#1362 source heads without deleting originals
+
+- Both PRs were closed unmerged (#1361 at `15:33:54Z`, #1362 at `15:33:59Z`). Before archiving, their source refs were read at exact heads `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b` and `41055f8daf715f1b912eb2587d8d6fe437d06355`.
+- Created archive refs `archive/recycle-bin/2026-12/branch-fix-20261225-no-comment-backlog` and `archive/recycle-bin/2026-12/branch-fix-20261225-comment-throughput-no-backlog` from those exact SHAs. Independent readback confirmed **2/2 exact matches**; both original source refs still exist unchanged.
+- Archive-only: no source branch deletion, movement, rewrite or force-update. These are closed unmerged candidate snapshots, not proof all proposals were adopted. PR #1362's proposal to raise notification AI drafting to three per heartbeat was not adopted; the deployed runtime keeps one notification AI draft per natural heartbeat under the separate Workers AI reservation.
+- Updated `RECYCLE-BIN.md` in commit `f4f6de10c8aa104c4295379e269cac258cbd0327` (committed `2026-12-25T15:36:39Z`) and `BRANCH-AND-PR-STATUS.md` in commit `c2783231eb7f3fd9d1bb28a66d89578487d59c0f` (committed `2026-12-25T15:36:42Z`). Archive creation timestamp is not exposed by the GitHub branch API; exact source/archive equality was verified at `2026-12-25T15:36:24Z`.
+- No production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed.
+
+**verified_at:** `2026-12-25T15:36:24Z`.
