@@ -1,3 +1,16 @@
+## 2026-12-25 00:29 UTC — profile and notification route report completeness
+
+**Additional reporting defects found in the same 00:15 Profile A report:**
+- `profileCheck` was null despite a successful `profile-check-completed` event. The event recorded 20 recent posts and 50 recent comments; the rendered profile posts-tab parser returned `parse-rejected / rendered-profile-posts-tab-missing`, with zero parsed posts. The report therefore hid useful public-profile evidence.
+- Notification route diagnostics printed `/home activity undefined (undefined posts)` and `saved replies pending: unknown`, despite the Workflow result saying home activity was deferred with zero posts and three pending reply items (one persisted reply job).
+- Nullable acknowledgement/retirement counts were formatted as zero rather than `NOT AVAILABLE`.
+- The proof listed the same Worker run ID twice.
+
+**Candidate correction:** Derive a bounded, safe profile-check snapshot from the existing profile-check event (counts, latest public item IDs/times and rendered-profile parse status only; do not copy full post/comment content). Carry home-activity status/count into the Workflow summary. Report pending reply work separately from persisted reply jobs, deduplicate Worker run IDs, label Social Pulse as not checked separately, and display null acknowledgement/retirement counts as `NOT AVAILABLE`.
+
+**Regression:** A profile-check event plus Workflow summary must produce 20/50 public activity counts, preserve the rendered parser failure, show home activity deferred (0 posts), show 3 pending reply items and 1 persisted job, deduplicate Worker run IDs, and never convert null acknowledgement/retirement counts to zero.
+
+---
 
 ## 2026-12-25 00:27 UTC — fix Workflow-nested public evidence in scheduled wake reports
 
