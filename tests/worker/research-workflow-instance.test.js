@@ -2485,7 +2485,7 @@ test('final resource snapshots use report time rather than the earlier scheduled
     return {};
   };
   const outcome = await runResearchWorkflowInstance({
-    event: { payload: { heartbeatId, scheduledAt, workProfile: 'a' } },
+    event: { payload: { heartbeatId, scheduledAt, workProfile: 'b' } },
     step: durableStepStore(),
     env: {},
     runtimeFactory: calls.factory
