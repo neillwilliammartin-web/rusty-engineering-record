@@ -1,3 +1,10 @@
+## 2026-12-25T23:01:27Z — exact-head correction after CPU-threshold regression test failure
+
+- Source CI #51860997663 on prior candidate SHA `34a191d5824652a047a58054efd780b711dc97bd` found one stale assertion in `tests/unit/cloudflare-free-reserve.test.js`: it still expected 5 ms per-step p95 to fail. The implementation already used the owner-approved 10 ms threshold; the test expectation was outdated.
+- Corrected that test to prove 9 ms per-step p95/max passes. The existing individual-step test continues to reject 10 ms.
+- PR #1366 current exact head is now `4726175e3f9dfd4eff73573f60a160035aedc899`, base `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401`, OPEN / DRAFT / NOT MERGED. Fresh exact-head Source CI #51861184043, first-pass writing #51861183946 and offline CPU profile #51861183978 were queued at 23:01:08Z; fast PR feedback has not yet appeared. No result from the prior SHA transfers.
+- Production remains v419 at 100%; 22:45 exact CPU 3.727 ms; no production change. Keep the candidate draft until all exact-head gates pass.
+
 ## 2026-12-25T23:00:23Z — 22:45 Profile B reviewed; single candidate updated; CPU policy aligned
 
 - Natural heartbeat `rusty-online-20261225224500000`, Profile B, completed 24 Workflow steps from 22:45:48.184Z to 22:46:14.767Z. Cloudflare instance status complete, success=true, no step execution errors. Logical heartbeat is `completed-with-holds`, not PASS.
