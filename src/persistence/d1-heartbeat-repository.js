@@ -378,10 +378,35 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
         AND json_extract(job.payload_json,'$.reason') IN (${reasonPlaceholders})
         AND (job.scheduled_at IS NULL OR job.scheduled_at<=?)
         AND (job.next_attempt_at IS NULL OR job.next_attempt_at<=?)
+        AND (
+          json_extract(job.payload_json,'$.reason')<>'stale-action-public-outcome-could-not-be-confirmed'
+          OR (
+            json_extract(job.payload_json,'$.kind') IN ('post','ordinary-comment','notification-reply','thread-participation')
+            AND EXISTS (
+              SELECT 1 FROM rusty_runtime_records AS intent
+              JOIN rusty_runtime_records AS submission
+                ON submission.record_type='action_submission'
+                AND submission.record_id=intent.record_id
+                AND submission.parent_id=job.record_id
+                AND submission.state IN ('prepared','started','receipt-saved')
+              JOIN rusty_runtime_records AS outcome
+                ON outcome.record_type='action_outcome' AND outcome.record_id=intent.record_id
+              WHERE intent.record_type='action_intent'
+                AND intent.parent_id=job.record_id
+                AND json_extract(intent.payload_json,'$.intent.kind')=json_extract(job.payload_json,'$.kind')
+                AND json_extract(outcome.payload_json,'$.resolution.state')='uncertain'
+                AND json_extract(outcome.payload_json,'$.transportOutcome') IN ('accepted','timeout','unknown-before-recovery')
+            )
+            AND (COALESCE(json_extract(job.payload_json,'$.kind'),'')<>'notification-reply' OR
+              datetime(COALESCE(json_extract(job.payload_json,'$.payload.notificationReceivedAt'),job.scheduled_at,job.created_at),'+72 hours')>=datetime(?))
+            AND (COALESCE(json_extract(job.payload_json,'$.kind'),'') NOT IN ('thread-participation','ordinary-comment') OR
+              datetime(COALESCE(job.scheduled_at,job.created_at),'+24 hours')>=datetime(?))
+          )
+        )
         -- This is a listing for recovery diagnostics. Actual execution is
         -- gated by listOpenJobs and the heartbeat's saved-intent/outcome check.
         ORDER BY job.priority ASC,COALESCE(job.scheduled_at,job.created_at) ASC,job.record_id ASC LIMIT ?`,
-      ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, timestamp, timestamp, bounded);
+      ...RECOVERABLE_HELD_JOB_KINDS, ...RECOVERABLE_HELD_JOB_REASONS, timestamp, timestamp, timestamp, timestamp, bounded);
       return result.map(parse);
     },
     async getHeartbeatState() {
