@@ -1,3 +1,24 @@
+## 2026-12-25T23:05:48Z — PR #1366 RELEASED; operational validation pending
+
+- Controlled release workflow #51861468985 completed SUCCESS at 23:05:48Z; all 34 release steps passed and no step failed.
+- PR #1366 owner-merged at 23:03:31Z from exact tested head `4726175e3f9dfd4eff73573f60a160035aedc899` as merge commit `653619df738126b384a022aef9a789383d0c9a3a`.
+- Production Worker `rusty-moltbook-live` version `323b61e1-5162-49e5-ae5f-0e38553e2e1b`, deployment `d935a9d5-dd5c-4e43-b648-bbb053d0c569`, 100% traffic. Cloudflare independently read back the exact version, its bundle hash and unchanged Cron.
+- Deployed `index.js` SHA-256 `41eb3e05ba4f47494d46303540da5d84b534e39cecfda66306453377cf56aae6`; source artifact ZIP SHA-256 `28f9dde53453a855f286fec22d296f7d43f1b663f897f61825e4fda33ac58`; deployable bundle archive SHA-256 `539aaf520408ffd30ebd1dfcfe1e728f34e8d29bce486a11692d180733bc227e`.
+- Existing Workflow resource `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` reused unchanged. Worker bindings, `RUSTY_WORKFLOW_REQUIRED=true`, public actions enabled, live-test false and `standard` Worker usage model verified. Secret values were not read or exposed.
+- Cron remains `15,45 * * * *`; no D1 migration or production D1 row write. No plan, quota, secret, model, paid-service or public-action-policy change. Gemma 4 26B remains default.
+- The controlled path promoted a legacy-safe staging version first, then the exact Workflow-enabled candidate. Both heartbeat-idle checks passed with at least 90 seconds from Cron boundaries and zero active/unknown Workflow instances.
+- Release checks passed: merge-SHA Source CI and first-pass writing, release-owned offline CPU profile, exact immutable artifact/proof, dry-runs, no D1 migration/write, account-wide D1 and Cloudflare Free reserves, existing Workflow identity, Cron and 100% traffic readback.
+- Read-only 23:03Z reserve snapshot: AI 2,507.948 neurons / 6,821 protected working limit; Worker requests 138 / 75,000; D1 3,159,127 reads / 3,750,000 and 11,818 writes / 75,000; 10/10 databases; 133,550,080 bytes total D1 storage; largest database 119,910,400 bytes. Workflow projected 2,352 / 2,400 daily working steps (48 headroom); 50/50 per-instance subrequests (no spare).
+- CPU policy is strictly <10 ms for scheduled Cron p95/max and complete unsampled Workflow per-step p95/max. Latest pre-release natural 22:45 CPU 3.727 ms; post-v419 14-sample maximum and nearest-rank p95 9.281 ms. Older 48-hour max 11.42 ms is legacy baseline-only before current Workflow activation, not post-v419 evidence.
+- **RELEASED is not OPERATIONAL ACCEPTANCE.** The 22:45 Profile B heartbeat was completed-with-holds; two old notification replies remain visible-unverified without rendered green Verified badges. Do not resubmit. The 22:45 scorecard is 7 PASS / 12 assessable (58.3%), with four PARTIAL, one FAIL, two NOT DUE and three NOT AVAILABLE.
+- Next natural heartbeat is 23:15 UTC Profile A; review at 23:30 UTC. Verify exact new Worker version, Workflow outcome, CPU in microseconds, reserves, notification cursor and public rendered/green Verified evidence. No manual heartbeat, replay, synthetic public action, restart or pause.
+
+Release run: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51861468985
+
+**event_at:** `2026-12-25T23:05:48Z`; **recorded_at:** `2026-12-25T23:06:xxZ`.
+
+---
+
 ## 2026-12-25T23:06:05Z — PR #1366 RELEASED; independent production readback complete
 
 - PR #1366 merged from exact tested candidate head `4726175e3f9dfd4eff73573f60a160035aedc899` as merge commit `653619df738126b384a022aef9a789383d0c9a3a`.
