@@ -1292,3 +1292,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Historical 15/day and earlier Worker-version entries remain as dated evidence, not current policy or production state.
 
 **verified_at:** `2026-12-25T15:35:52.294Z`; **recorded_at:** `2026-12-25T15:37:00Z`.
+
+
+## 2026-12-25T15:37:02Z — concurrent documentation update conflict; refresh before retry
+
+- A sequential documentation update batch encountered a GitHub SHA conflict on `CURRENT-STATUS.md` (the expected file SHA had changed on main). The batch stopped at the first conflict; no update from that batch was committed.
+- Re-fetched the current documents and confirmed another authorised update had already refreshed `CURRENT-STATUS.md` and `WORK-RESUME-STATE.md` at 15:35:14Z with the v417 release state and historical Workflow error inventory. Those files will not be overwritten.
+- Remaining stale handover documents identified for one-at-a-time reconciliation with fresh SHA: `BRANCH-AND-PR-STATUS.md`, `OPERATOR-HANDBOOK.md`, `CURRENT-HANDOVER-2026-12-25-0124.md` and `RELEASE-RUNBOOK.md`.
+- No source code, Worker, Workflow, D1 data, public Moltbook activity or production configuration was changed by this failed documentation batch.
+
+**event_at / recorded_at:** `2026-12-25T15:37:02Z`.
