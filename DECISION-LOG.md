@@ -1207,3 +1207,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - The deployment event timestamp `2026-12-25T15:32:02.767833Z`, release workflow completion `2026-12-25T15:32:08Z`, deployment/version IDs and bundle SHA remain unchanged and correct. The correction does not alter any production state or release decision.
 
 **correction recorded_at:** `2026-12-25T15:33:11Z`.
+
+
+## 2026-12-25T15:33:37Z — reconcile superseded comment-flow PRs after v417 release
+
+- PR #1363 is merged and its exact production candidate is live as Worker v417 at 100%; controlled release #51807358047 completed SUCCESS. The source, tests, retry/cursor behaviour and release evidence are recorded above.
+- PR #1361 (`fix/20261225-no-comment-backlog`, head `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b`) is fully superseded by #1363: one notification AI draft per natural heartbeat, initial plus up to two repairs, cursor checkpointing, Profile B protected discovery, independent reply selection, shared 50/day publishing pool and safety/readback rules are all present in the released candidate. Close #1361 unmerged; preserve its branch and all source refs.
+- PR #1362 (`fix/20261225-comment-throughput-no-backlog`, head `41055f8daf715f1b912eb2587d8d6fe437d06355`) overlaps #1363's deferred retry, bounded three-attempt-per-notification/day, 25-minute in-progress lease, resource-reset scheduling and held-queue recovery. Its distinct proposal to raise notification AI drafting from one to three separate drafts per natural heartbeat, plus the matching multi-selection loop, is deliberately not included: the released pace remains one notification AI draft per natural heartbeat, with the existing separate Workers AI inference reserve protected. The owner authorised a maximum of three **public actions** per heartbeat, not an increase in AI drafting calls. Do not silently raise the inference pace. Close #1362 unmerged as superseded; preserve its branch. Any later proposal to raise notification drafting throughput requires separate evidence, free-Neuron headroom analysis and explicit owner direction.
+- Both PRs target the same base `8d9a31231f3acc08bd7811967826b615d12e7aa9`. No unique required fix is being discarded; only the unapproved higher AI drafting pace is intentionally excluded. Add a short explanatory conversation comment to each PR, close them unmerged, and retain their original branch refs. Create exact-SHA recycle-bin refs after verifying the merged candidate contains their superseded code; do not delete or rewrite source refs.
+- Production remains Worker v417/version `d131cf49-bc7f-4933-9cda-db17798b427f`, deployment `525b38a5-4838-44bf-8017-784676d83ec0`, 100% traffic, source `d79666029c637dccac22a75292409deb990910f0`; Cron unchanged. Operational acceptance remains pending the 15:45 natural Profile B heartbeat / 16:00 review. No live public action or synthetic heartbeat was used.
+
+**event_at / recorded_at:** 2026-12-25T15:33:37Z.
