@@ -1178,3 +1178,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Corrected the regression test to assert the shared parent alone, preserve the 50 committed / zero remaining counters, and verify no notification-only hold is written. No runtime logic changed in this correction.
 - The failed run did not establish a CPU regression; its CPU workflow stopped at the failed test step. Rerun all required exact-head gates after this correction.
 - No production D1 write/migration, Worker deployment/restart/pause, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
+
+
+## 2026-12-25T15:16:29Z — Restore the documented notification-reply sub-cap in PR #1363
+
+- Re-read the current Rusty Heartbeat Timetable and existing decision record before changing policy. The approved policy remains: 50 combined comment/reply submissions per API key per UTC day; 25/25 paced opportunities across Profile A/B (not hard per-profile caps); notification replies capped at 15/day inside the shared 50; maximum three public actions per heartbeat; 21-second minimum gap.
+- Candidate head `3d0914d741462c270bae23096533206876f5c474` had drifted to `NOTIFICATION_PER_DAY: 50` and a test claiming no notification sub-cap. The production release base `8d9a31231f3acc08bd7811967826b615d12e7aa9` and current Notion timetable both specify 15/day. This was candidate-only; no production policy changed.
+- Decision: restore `NOTIFICATION_PER_DAY: 15`, retain the parent `commentReplyAttempts: 50` ceiling, and restore a regression test proving that notification replies can use 15 while ordinary/joined comments can use the remaining 35. Preserve the 25/25 paced-opportunity logic and the retry/no-backlog fixes.
+- Keep stale-hold expiry behaviour: an old notification-only hold is cleared when its `resetAt` has passed; the approved 15/day lane cap remains in force for the current UTC day.
+- No production D1 writes/migrations, public Moltbook actions, Worker changes, manual heartbeat, restart/pause, or deployment were performed for this policy correction.
