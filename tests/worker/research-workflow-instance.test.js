@@ -636,6 +636,14 @@ test('Profile A initialization schedules all five daily original post slots', as
   assert.ok([...runtime.postJobs.values()].every(job => job.state === 'queued'));
 });
 
+test('a post-slot scheduling failure is reported as a heartbeat hold', () => {
+  const status = workflowHeartbeatReportStatus({
+    status: 'complete',
+    postScheduling: { status: 'failed', reason: 'd1-daily-write-limit-reached' }
+  }, { workUnit: null }, 'completed');
+  assert.equal(status, 'completed-with-holds');
+});
+
 test('Profile B never schedules original post slots', async () => {
   const now = '2026-12-25T09:45:00.000Z';
   const runtime = runtimeFactoryCalls({ includePostScheduling: true, now });
