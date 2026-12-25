@@ -1672,3 +1672,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1366 remains OPEN / DRAFT at exact head `8391f3d...`; no merge/deploy or production change.
 
 **recorded_at:** `2026-12-25T16:09:38Z`.
+
+
+## 2026-12-25T16:11:05Z — correct the public-readback recovery alarm versus job retry times
+
+- Full Workflow step readback confirms `heartbeatState.recoveryAlarm=2026-12-25T16:17:32.148Z`, exactly matching `activeRun.leaseExpiresAt`. This is the actual recovery alarm / lease expiry.
+- The older uncertain comment job `notification-reply:108d57d3-798d-4f14-a29d-7bfc1ff88b37` has its own `nextAttemptAt=2026-12-25T16:17:33.449Z`.
+- The new uncertain comment job `notification-reply:0572ff75-b153-429d-a4cf-8615bf3bc240` has its own `nextAttemptAt=2026-12-25T16:17:57.708Z`.
+- Earlier status notes incorrectly labelled 16:17:57.708Z as the recovery alarm. Correct terminology: alarm/lease at 16:17:32.148Z; older-job retry at 16:17:33.449Z; new-job retry at 16:17:57.708Z. Both jobs remain deferred/readback-only; no resubmission.
+- No runtime or production state changed. Corrected Notion and repository records follow.
+
+**recorded_at:** `2026-12-25T16:11:05Z`.
