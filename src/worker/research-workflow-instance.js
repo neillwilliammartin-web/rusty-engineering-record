@@ -538,8 +538,9 @@ async function runResearchWorkflowWork({
       runtimeFactory
     });
     workflowEnvelope = replySelectionOutcome.envelope;
-    if (workflowEnvelope.workUnit !== null ||
-        ['step-ceiling', 'unavailable', 'failed'].includes(replySelectionOutcome.status)) {
+    const selectedReplyWorkUnitActive = workflowEnvelope.workUnit?.kind === 'notification-reply';
+    if ((workflowEnvelope.workUnit !== null && !selectedReplyWorkUnitActive) ||
+        ['step-ceiling', 'held', 'deferred', 'failed', 'unavailable'].includes(replySelectionOutcome.status)) {
       deferNotificationLane(workflowEnvelope, replySelectionOutcome.reason ??
         `notification-reply-selection-${replySelectionOutcome.status}`);
     } else if (replySelectionOutcome.status === 'available') {
