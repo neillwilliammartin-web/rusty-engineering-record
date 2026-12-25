@@ -1103,3 +1103,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Next: inspect all exact-head gate outcomes, repair only evidenced failures, then complete the required immutable offline proof and reproducible build/configuration dry-runs before considering PR readiness. Review the natural 15:15 Profile A heartbeat at 15:30 UTC; do not manually trigger or replay it.
 
 **event_at / recorded_at:** 2026-12-25T15:22:14Z.
+
+
+## 2026-12-25T15:22:38Z — complete 50/day test-fixture reconciliation on PR #1363
+
+- The candidate had further test-only drift after the owner policy was reaffirmed: one commit reintroduced a 15/day legacy hold expectation, the heartbeat harness was briefly reset to 15, and the resource-ledger regression still encoded a 15/day child bucket. The owner policy and runtime source remain unambiguous: one shared 50/day publishing pool, no notification-only sub-cap.
+- Corrective candidate commits restored the legacy-hold test to prove an old 15/day marker is cleared, restored the heartbeat test harness to 50, changed the resource-ledger regression to shared 50/50 behaviour, and changed the two remaining D1 test fixtures to 50. D1 integration proves 15 prior notification replies do not block the 16th; the shared parent ledger stops submission 51.
+- Candidate exact SHA: `9f092ea0655090a2f24e314d8fb285c6f70e6654`. The candidate source still has `COMMENT_POLICY.NOTIFICATION_PER_DAY = 50`; PR description states no notification publishing sub-cap. Current exact-head workflows: first-pass writing in progress; offline CPU, Source CI and fast feedback queued/pending. Earlier SHA results do not transfer.
+- The 15/day Workers AI notification-drafting resource reservation remains separate and unchanged; it is not a public-action allowance. 25/25 profile pacing remains a target with spillover. Profile B's 16-step protected discovery allocation remains inside the unchanged global 48-step Workflow ceiling.
+- PR #1363 remains draft/unmerged/undeployed. Production remains Worker v415 at 100%, with the historical 15/day action cap until a safe release passes. No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota change, live heartbeat, public action, synthetic activity, challenge replay, paid service or plan change occurred.
+
+**recorded_at:** `2026-12-25T15:22:38Z`.
