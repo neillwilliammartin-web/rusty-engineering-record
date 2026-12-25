@@ -5177,7 +5177,7 @@ test('parent comment-reply temporary hold remains separate from the shared daily
     ? {
       status: 'temporarily-held', reason: 'parent-storage-contention', retryAt,
       used: 0, pending: 0, uncertain: 0, committed: 0,
-      dailyLimit: 50, workingLimit: 50, remaining: 55
+      dailyLimit: 50, workingLimit: 50, remaining: 50
     }
     : {
       status: 'available', used: 0, pending: 0, uncertain: 0, committed: 0,
