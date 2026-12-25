@@ -1,3 +1,19 @@
+## 2026-12-25T07:56:00Z — resume after 05:45–07:45 heartbeat audit; release gate reconciliation pending
+
+- Full ten-section report and 17-department scorecard for 05:45–07:45 UTC: https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b
+- Five natural slots reviewed: 05:45 B completed with holds; 06:15 A failed; 06:45 B completed with holds; 07:15 A failed; 07:45 B completed with holds. All five had publicWrites=0. Three B reply drafts were accepted first-pass and queued, not published. B research used 7/7 discovery, 3/3 protected reads, 1/1 optional RSS and remained incomplete; inbox cursor held while more pages remained.
+- Six current-day Profile A failures now reconciled for release inventory: 02:15, 03:15, 04:15, 05:15, 06:15, 07:15 UTC. All exact v399 Workflow version 55bae53e-bcea-48b6-859a-790b6ac79181, same completed-work-unit TypeError. PR #1346 contains the runtime continuation-identity fix.
+- PR #1346 merged at 07:50:50Z as 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1. First controlled release #51750442778 stopped safely at Cloudflare Workflow error reconciliation (13 errors vs 7 exact known incidents), before Worker upload/staging/promotion. D1 reserve sub-check passed. Not a reported quota breach; no full Cloudflare CPU/usage evaluation completed.
+- Production remains Worker v399 at 100%: version 59c25ee6-370c-4c29-8c97-2ff80b6a6e01; deployment 06ffcb8a-082d-4283-ada5-c977c2ff4a5e; source 9847a8593fc58a39bab1b0b5ca43e314b42c2222; bundle SHA-256 7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345. Cron 15,45 * * * *; Gemma 4 26B; £0/Cloudflare Free unchanged.
+- Single follow-up candidate: PR #1348, exact head ab3f17e02bb1c1dbfc12554d5b7aebcda5a404ff, base 654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1. It adds only six exact pre-activation errors, an all-13/16-instance regression and a 14th-error fail-closed regression, plus release marker. Initial Source CI caught a missing comma; corrected. Fresh Source CI, fast PR feedback and first-pass writing checks are running on corrected head. Do not merge until all pass.
+- PR #1347 was incomplete and closed as duplicate; PR #1348 is the sole active follow-up. No quota threshold, runtime source, D1/KV, secret, binding, model, Cron, cap or pacing change in #1348.
+- If #1348 exact-head checks pass, merge as authorised owner; let the marker trigger the guarded release. If any release gate fails, leave v399 at 100% and repair forward. Do not manually dispatch, trigger heartbeat, replay, restart, pause or change leases.
+- Next natural checks: 08:15 Profile A / 08:30 review; 08:45 Profile B / 09:00 review. Verify continuation identity fix and no notification duplicate/cursor skip; only rendered green Verified evidence counts as public success.
+
+**recorded_at:** 2026-12-25T07:56:00Z.
+
+---
+
 ## 2026-12-25T06:18:42.346Z — resume after six-heartbeat audit; candidate ready, not deployed
 
 - Full 02:45–05:15 UTC evidence and 17-department scorecard: [Notion audit](https://app.notion.com/p/44181affb0fd81f092eeffe1e674493b?pvs=204).
