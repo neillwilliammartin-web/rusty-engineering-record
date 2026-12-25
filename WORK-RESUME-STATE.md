@@ -1,3 +1,16 @@
+## 2026-12-25T01:24:02Z — resume after v399 consolidated release
+
+- Production branch `rusty-production-release-20261211`; source SHA `9847a8593fc58a39bab1b0b5ca43e314b42c2222`; Worker v399 / version `59c25ee6-370c-4c29-8c97-2ff80b6a6e01` / deployment `06ffcb8a-082d-4283-ada5-c977c2ff4a5e`, 100% traffic; bundle SHA-256 `7ab65097a36c392124537832ae35c1704c8bcfe3e62bf9e7b9a9668e833bd345`.
+- Consolidated PR #1345 merged; #1344 closed as superseded. Controlled release #51701071536 SUCCESS at 01:24:02Z, 36/36 deployment steps. Existing Workflow resource and Cron reused unchanged; Cloudflare Free/D1 reserve and idle checks passed; no D1 migration/write.
+- PR #1345 combines stale accepted-action GET-only recovery (exact intent/submission/outcome identity and 72h/24h freshness) with correct original-wake attempt accounting. No POST retry/challenge replay; daily caps and 21s gap unchanged.
+- First post-v397 01:15 Profile A reproduced same-wake POST+GET misclassification; public reply visible-unverified/non-retryable. D1 lease cleared naturally by 01:16:36. First v399 natural acceptance 01:45 Profile B / review 02:00.
+- Resume Profile B RSS cursor `federal-reserve-press`; no duplicate feed work.
+- Original four-part audit defects are all fixed in production. Remaining open: RST-CPU-20261225-001 and v399 natural acceptance. Keep CPU gate baseline-only; strict 5/10ms target would fail current historical baseline.
+- Keep £0/Cloudflare Free, Gemma 4 26B, public-only, caps 55 shared/15 notification, max 3 actions/heartbeat, 21s gap, green Verified requirement. No manual trigger/replay, restart, lease mutation, D1 write/migration, paid service or automatic rollback.
+- Full handover: [CURRENT-HANDOVER-2026-12-25-0124.md](CURRENT-HANDOVER-2026-12-25-0124.md).
+
+---
+
 ## 2026-12-25T01:22:36Z — PR #1345 merged; controlled release in progress
 
 - Current handover: [CURRENT-HANDOVER-2026-12-25-0122.md](CURRENT-HANDOVER-2026-12-25-0122.md).
