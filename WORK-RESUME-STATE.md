@@ -1,3 +1,14 @@
+## 2026-12-25T16:01:34Z — resume from the 16:00 heartbeat review
+
+- The 15:45 Profile B Workflow is complete: instance rusty-online-20261225154500000, 33 steps, success=true, error=null, end 15:48:01.688Z. Logical heartbeat status is completed-with-holds, research checkpoint incomplete.
+- New public reply remote ID 3ca90dd9-a901-4d0e-b7bb-e5a9a7dd8b24 is visible-unverified; older remote ID 1f8a1bae-6917-4df1-896c-e9f869fb6db0 remains visible-unverified. No green Verified badge; no resubmission. Readback recovery alarm 16:17:57.708Z; active-run lease expires 16:17:32.148Z.
+- PR #1364 was merged prematurely before the 16:00 review hold; release run #51809172783 stopped safely at the active-Workflow gate. Worker v417 remains at 100%; no deployment occurred.
+- PR #1366 is the only active candidate: OPEN/DRAFT, exact head 8c2dc18a0303f3e632a596e031c9879b8173e744. Four GitHub Actions workflows pass. Offline verification regression is N/A under the path filter and is covered by Source CI's full offline suite. The separate Cloudflare Workers and Pages check suite is queued but is not one of the five repository release gates.
+- Full report: https://app.notion.com/p/44181affb0fd81c8a25ac7bdcf73babd?pvs=204. Current handover: CURRENT-HANDOVER-2026-12-25-1600.md.
+- Next action: observe only the natural 16:15 Profile A slot; review at 16:30. It may be deferred by the pending public-action lease. Do not manually trigger/replay, resubmit, restart, pause, merge or deploy while verification remains pending.
+
+---
+
 ## 2026-12-25T15:52:00Z — live release and follow-up status
 
 - Production remains Worker v417 at 100%: version d131cf49-bc7f-4933-9cda-db17798b427f; deployment 525b38a5-4838-44bf-8017-784676d83ec0; bundle SHA-256 2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1. PR #1364 merge f4f6719 was not deployed: release run #51809172783 failed before staging because the natural 15:45 Workflow instance was active.
