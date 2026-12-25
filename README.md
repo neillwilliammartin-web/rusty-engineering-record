@@ -1,16 +1,16 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-25-1141.md](CURRENT-HANDOVER-2026-12-25-1141.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-25-1436.md](CURRENT-HANDOVER-2026-12-25-1436.md)
 
-**As of:** 2026-12-25T11:43:22.708Z
+**As of:** 2026-12-25T14:40:03Z
 
-**Production:** Worker v413 at 100%; version `66cb03e8-ec59-49ad-b899-20547620a5b4`; deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0`; source `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`; deployed `index.js` SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`.
+**Production:** Worker v414 at 100%; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; source `8d9a31231f3acc08bd7811967826b615d12e7aa9`; index.js SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`.
 
-**Release:** PR #1357 and controlled release #51779149806 succeeded. Exact merged-SHA Source CI, first-pass writing, offline CPU profile, Cloudflare Free/D1 reserves, no-migration/no-write, existing Workflow resource, exact bundle hash, 100% traffic and unchanged Cron checks passed. No open runtime PRs.
+**Release:** PR #1359 and controlled release #51800502439 succeeded (34/34). Exact-head and merged-SHA CI, first-pass writing, offline verification and offline CPU profile passed. Cloudflare Free/D1 reserves, no-migration/no-write, existing Workflow resource, exact bundle, 100% traffic and unchanged Cron passed. No open runtime PRs.
 
-**Policy:** shared 50 comment/reply actions per Moltbook API key/day; notification replies max 15/day; max 3 comment actions per heartbeat; 21-second spacing; up to two accounted draft repairs. Profile B may comment/reply but not publish original posts or follow agents. Cron remains `15,45 * * * *`.
+**Policy:** shared 50 comment/reply actions per Moltbook API key/day; notification replies max 15/day; max 3 comment actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
 
-**Next:** 11:45 natural Profile B heartbeat / 12:00 UTC review. Operational acceptance is pending; no manual heartbeat/replay.
+**Next:** 14:45 natural Profile B heartbeat / 15:00 UTC review. Operational acceptance is pending; no manual heartbeat/replay.
 
 ---
 

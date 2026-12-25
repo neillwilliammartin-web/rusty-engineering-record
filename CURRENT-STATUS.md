@@ -1,3 +1,19 @@
+## 2026-12-25T14:36:40Z — v414 RELEASED; natural operational acceptance pending
+
+- PR #1359 merged as source/release commit `8d9a31231f3acc08bd7811967826b615d12e7aa9`; tested head `0423955846b68e1acef016e8322815f3b5b92a02`, base `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`.
+- Controlled release #51800502439 SUCCESS at 14:36:40Z (34/34). Worker v414 at 100%; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; index.js SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`.
+- All five PR-head gates passed: Source CI 2,280; fast feedback 2,280; first-pass writing 106; offline verification; offline CPU profile. Merged-SHA Source CI and first-pass writing passed.
+- Existing Workflow resource reused; bindings and standard usage model unchanged; Cron `15,45 * * * *`; Gemma 4 26B; no D1 migration or production row read/write.
+- Cloudflare Free/D1 reserves passed: 10 D1 databases (zero extra DB headroom), 131,174,400 bytes storage, 1,968,831 daily reads / 6,890 writes; Workers AI 1,546.44/10,000 Neurons; Worker requests 87/100,000; projected Workflow steps 2,352 with 48 headroom.
+- CPU baseline caution: 96 natural Cron samples, median 4.61 ms, p95 10.622 ms, max 11.42 ms. Targets not met, but baseline-only/non-blocking; no post-v414 samples.
+- 14:15 pre-release v413 Profile A was FAIL/completed-with-holds: ten notifications persisted, one reply draft saved, four replies pending, research incomplete after four bounded steps, no new public writes; one older visible-unverified reply. No runtime/resource error.
+- Full report/scorecard: [Notion — 14:15 UTC Profile A](https://app.notion.com/p/44181affb0fd81989497c14c6c678946?pvs=204).
+- Next natural acceptance: **14:45 Profile B / 15:00 review**. No manual trigger/replay/restart/pause or public test action.
+
+**recorded_at:** `2026-12-25T14:40:03Z`.
+
+---
+
 ## 2026-12-25T11:43:22.708Z — v413 RELEASED; first natural operational acceptance pending
 
 - Worker `rusty-moltbook-live` v413 at 100%; version `66cb03e8-ec59-49ad-b899-20547620a5b4`; deployment `3c9c906d-9f5c-4150-92ff-38bd0baf74a0`; exact source `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`; deployed `index.js` SHA-256 `ce66d427c958f0f1f476d23a7abd5ff07f00a32ecd13b224b2bb1859cd3383ad`.

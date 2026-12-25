@@ -1,3 +1,16 @@
+## 2026-12-25T14:40:03Z — resume after v414 release; 14:45 natural acceptance pending
+
+- Production Worker v414 at 100%; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; source/release SHA `8d9a31231f3acc08bd7811967826b615d12e7aa9`; index.js SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`.
+- PR #1359 is the sole consolidated runtime candidate, merged. Tested head `0423955846b68e1acef016e8322815f3b5b92a02`; base `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`. All five PR-head gates passed; merged-SHA Source CI and first-pass writing passed.
+- Controlled release #51800502439 SUCCESS (34/34); existing Workflow resource reused, Cron unchanged, D1/AI/secret binding names retained, Cloudflare Free/D1 reserve passed; no production D1 row read/write/migration.
+- Fixes: preserve final direct question in long context; first sentence answers it; question-alignment repair lesson; partial comment metrics survive incomplete research checkpoint; missing metrics remain NOT AVAILABLE; diagnostic IDs/warnings bounded; pending readback/legacy held-work signals preserved; daily report cap aligned to 50/day.
+- 14:15 Profile A pre-release v413: 31 Workflow steps / four research steps, ten notifications persisted, one reply draft saved, four replies pending, cursor held, no public writes; one older visible-unverified reply. Workflow CPU 336 ms / 61,956 ms wall; zero runtime errors/resource warnings.
+- CPU caution: 96-sample natural Cron baseline median 4.61 ms / p95 10.622 ms / max 11.42 ms. Baseline-only/non-blocking; no post-v414 sample.
+- Source branch preserved; exact archive ref matches tested SHA 1/1. No original ref deletion/rewrite.
+- Next: 14:45 Profile B / 15:00 review. Verify v414 natural Workflow, cursor continuity, no duplicate public action, discovery, public rendered Verified badge and Cron CPU. No manual heartbeat, replay, restart, pause, D1 write/migration or paid service.
+
+---
+
 ## 2026-12-25T11:43:22.708Z — resume after v413 release; first natural acceptance pending
 
 - Current handover: [CURRENT-HANDOVER-2026-12-25-1141.md](CURRENT-HANDOVER-2026-12-25-1141.md).

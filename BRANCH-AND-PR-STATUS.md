@@ -1,3 +1,14 @@
+## 2026-12-25T14:40:03Z — PR #1359 merged; v414 released; no open runtime PRs
+
+- PR #1359 squash-merged as `8d9a31231f3acc08bd7811967826b615d12e7aa9`; tested head `0423955846b68e1acef016e8322815f3b5b92a02`.
+- All five exact-head checks passed; merged-SHA Source CI and first-pass writing passed. Controlled release #51800502439 SUCCESS (34/34).
+- Worker v414 at 100%; version `70ee1a8b-679c-46ad-941f-fcc5c8626492`; deployment `ba8b5b17-ffe3-4881-b7d1-c7161f2e18f2`; bundle SHA-256 `88e59bed5f5fe26fce5620af0708891b489290df5f22b548eccbb52b3205470b`. Cron unchanged; Workflow resource reused; D1 unchanged.
+- **Zero open runtime PRs.**
+- Source branch `fix/20261225-question-aware-writing-reporting` and archive ref `archive/recycle-bin/2026-12/branch-fix/20261225-question-aware-writing-reporting` both resolve to `0423955846b68e1acef016e8322815f3b5b92a02` (1/1 exact). Original ref retained.
+- Next natural acceptance: 14:45 Profile B / 15:00 review. No manual trigger/replay.
+
+---
+
 ## 2026-12-25T11:43:22.708Z — PR #1357 merged and v413 deployed; runtime branch archived
 
 - PR #1357, `Expose content-free reasons for failed writing drafts`, merged as exact production commit `cd2bc7d11ffe64f7eb8fe3be0cb4da106eac30c8`.
