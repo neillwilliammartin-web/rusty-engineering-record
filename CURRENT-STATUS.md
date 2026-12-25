@@ -1,3 +1,19 @@
+## 2026-12-25T00:57:13Z — v397 released; natural operational acceptance pending
+
+- PR #1343 merged at 00:45:21Z; exact tested head `9b84c5b76978ff7de873b0e8024c30be13fcaf07`; exact release commit `38fa5d29a3351f3fb440b135c866fff47996a054`.
+- Controlled release #51696312009 SUCCESS at 00:47:35Z; 36/36 release steps passed. Exact-SHA Source CI, fast feedback, first-pass writing regression, offline CPU profile (33 profiles), stale-promotion guard passed.
+- Worker v397/version `f072fa4c-f3d8-4409-8152-4e6d7c483c77`, deployment `d3f4302b-e445-47e3-903a-eb5655c76326`, 100% traffic; bundle SHA-256 `68cd89395415efde691707b68fe0469f75f3c96299307a4a4d325eff9b4d2e05`. Cron `15,45 * * * *` unchanged; existing Workflow resource/binding retained.
+- PR #1343 separates readback-only recovery from new public attempts in per-wake reporting, preserving visible/unverified evidence and the green Verified requirement. No public-action safety, retry, challenge, model, cap, secret, Cron, D1 schema or production D1 write changed.
+- Both 00:15 Profile A and 00:45 Profile B heartbeats ran before v397. First post-v397 validation: 01:15 Profile A / 01:30 review; second: 01:45 Profile B / 02:00 review.
+- 00:45 Profile B completed successfully at Workflow level with no Workflow error; logical result completed-with-holds. Seven discovery sources, finalisation and 3/3 protected reads completed. The next RSS feed was deferred because its protected subrequest lane was exhausted; exact D1 readback confirmed a durable active cursor with next feed `federal-reserve-press`, last scanned `bank-of-england-news`. Resume at natural 01:45 Profile B.
+- 00:15 Profile A contained a readback-only recovery for an older notification reply; it was visible in anonymous thread API but green Verified badge not confirmed. No retry. PR #1343 fixes the per-wake attempt classification; this pre-release heartbeat cannot validate the fix.
+- RST-HB-20261225-005 (legacy `heartbeat_state.lastRun` projection) investigated and closed as expected: the singleton records lease-managed public-action completions, not all Workflow runs. `activeRun=null`, `recoveryAlarm=null`; no stuck lease.
+- RST-CPU-20261225-001 remains OPEN. Prior Workflow-era baseline (49 samples) p95 10.622 ms / max 10.939 ms; these predate v397. Keep p95 <5 ms and max <10 ms targets; capture the natural 01:15 Cron sample. Do not infer CPU from Workflow duration/offline profile.
+- A filtered Observability query scanned 8,604,202 rows / 124,281,265 bytes and returned only two scheduled-start events, no CPU. Avoid repeating it; use the established narrow Cron metric source.
+- Full handover: [CURRENT-HANDOVER-2026-12-25-0057.md](CURRENT-HANDOVER-2026-12-25-0057.md).
+
+---
+
 ## 2026-12-24T23:50:27Z — consolidated heartbeat remediation released
 
 - Worker v382 is live at 100% traffic from `2026-12-24T23:49:01.466322Z`; deployment `30758cb6-db42-4ee5-9b40-5886ff0f7b25`; release SHA `0053de72e4d13eacec07b76e82058bc6181716a2`.
