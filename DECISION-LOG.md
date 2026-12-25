@@ -1260,3 +1260,15 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production D1 write/migration, Worker operation/deployment, Cron/model/secret/quota change, live heartbeat, public action, synthetic activity, challenge replay, paid service or plan change has occurred at this checkpoint.
 
 **recorded_at:** `2026-12-25T15:35:19Z`.
+
+
+## 2026-12-25T15:36:11Z — post-release inference-budget defect found; follow-up PR #1364
+
+- Post-release source audit compared the exact deployed Worker v417 tree (merge commit `d79666029c637dccac22a75292409deb990910f0`) with the intended retry policy. The code stored `draftAttemptCount` per synchronizer draft cycle, while one cycle could call the shared comment writer for an initial inference plus two repairs. With up to three cycles per notification per UTC day, the actual upper bound could therefore be nine inferences, not the agreed maximum of three total (one initial plus two repairs). This is a real policy-accounting defect in v417; it does not change the shared 50/day public publishing cap or create a public duplicate.
+- No v417 natural heartbeat has yet run since its 15:32 release; the next scheduled natural wake is 15:45. No production notification draft, AI inference, public action or user-visible effect from this defect has been observed. Keep v417 live; no rollback/restart/pause.
+- Narrow follow-up PR #1364, `Enforce the total notification draft-attempt budget`, is open/draft against exact deployed base `d79666029c637dccac22a75292409deb990910f0`; current head `7a764b506187e693449ff5b3de9aec1b460170e9`. It passes only when exact-head Source CI, fast feedback, first-pass writing, offline verification and offline CPU profiling all pass. Current five runs are in progress; do not merge or deploy yet.
+- The candidate counts the initial inference plus each repair against one durable three-total-attempt daily budget, passes only the remaining repair allowance into Gemma 4 26B, and defers unknown interrupted repair progress until UTC reset. It does not change the AI resource limit, model, public 50/day budget, three-actions-per-heartbeat ceiling, 21-second spacing, queue policy, D1 schema, Workflow, Cron, secrets or plan.
+- Additional edge-case review of the new candidate found that a repair pipeline exception after a provider invocation (notably usage settlement failure) is currently returned with `repairAttempts: 0`. A pre-inference reservation failure correctly counts zero; a provider-invoked repair must count one. Add a regression distinguishing these cases and correct the count before merging #1364. Correct the copied release record's Workflow ID to the independently verified `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; do not leave the incorrect ID `1d58ffe8-7e3e-4b3f-85b8-04c1f4a1e59a` in the candidate log.
+- This is repair-forward. Preserve all original source refs, retain exact release/artifact evidence, and do not initiate a synthetic heartbeat, AI challenge replay, public test, production D1 write/migration, paid service or quota/plan change.
+
+**event_at / recorded_at:** 2026-12-25T15:36:11Z.
