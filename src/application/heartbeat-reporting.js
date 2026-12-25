@@ -214,15 +214,20 @@ function countHeldItems(events, status) {
       ['visible', 'visible-unverified'].includes(details.publicReadbackStatus) ||
       ['visible', 'visible-unverified'].includes(details.readbackStatus);
     const isHeld = !publiclyVisible && (
-      ['public-action-held', 'work-item-held'].includes(event.type) ||
+      ['public-action-held', 'public-action-readback-updated', 'work-item-held'].includes(event.type) ||
       details.held === true ||
       details.status === 'held' ||
+      details.state === 'held' ||
+      details.jobState === 'held' ||
+      details.job?.state === 'held' ||
       details.status === 'paused' ||
-      status === 'held' ||
-      status === 'paused'
+      details.state === 'paused' ||
+      details.jobState === 'paused' ||
+      details.job?.state === 'paused'
     );
     if (!isHeld) continue;
-    const key = details.jobId ?? details.actionId ?? details.reservationId ?? event.id;
+    const key = details.jobId ?? details.job?.id ?? details.actionId ?? details.intentId ??
+      details.reservationId ?? event.id ?? ('anonymous-held-' + heldKeys.size);
     heldKeys.add(String(key));
   }
   if (heldKeys.size === 0 && ['held', 'paused'].includes(status)) {

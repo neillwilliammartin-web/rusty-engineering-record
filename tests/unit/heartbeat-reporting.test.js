@@ -1095,6 +1095,40 @@ test('public action events with the same stable action ID are counted once', () 
   assert.equal(report.visibleButUnverifiedActions.length, 1);
 });
 
+test('pending readback-only public actions and legacy held states remain counted', () => {
+  const report = buildHeartbeatReport({
+    heartbeatId: 'hb-pending-readback-hold',
+    startedAt: '2026-12-22T20:45:00.000Z',
+    updatedAt: '2026-12-22T20:46:00.000Z',
+    status: 'completed',
+    events: [
+      createHeartbeatEvent({
+        id: 'readback-pending',
+        heartbeatId: 'hb-pending-readback-hold',
+        at: '2026-12-22T20:45:30.000Z',
+        type: 'public-action-readback-updated',
+        description: 'The exact public item is still awaiting readback.',
+        details: {
+          actionId: 'reply-pending-42',
+          readbackOnlyRecovery: true,
+          publicReadbackVisible: false,
+          publicReadbackStatus: 'readback-pending'
+        }
+      }),
+      createHeartbeatEvent({
+        id: 'legacy-held-state',
+        heartbeatId: 'hb-pending-readback-hold',
+        at: '2026-12-22T20:45:40.000Z',
+        type: 'work-item-updated',
+        description: 'A legacy work item remains held.',
+        details: { job: { id: 'job-legacy-held', state: 'held' } }
+      })
+    ]
+  });
+  assert.equal(report.counts.heldItems, 2);
+  assert.equal(report.outcome, 'FAIL');
+});
+
 test('duplicate held events for the same job count once and cannot receive PASS', () => {
   const report = buildHeartbeatReport({
     heartbeatId: 'hb-duplicate-holds', startedAt: '2026-12-19T10:00:00.000Z',
