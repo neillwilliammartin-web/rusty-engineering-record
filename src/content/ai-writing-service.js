@@ -2550,7 +2550,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
     if (editorialReview && !editorialReview.passed) {
       // The content-type minimum is authoritative; 8/10 remains a target, while comment personality/wit scores guide improvement rather than blocking useful replies.
-      const editorialReasons = [...new Set([...buildEditorialLessonReasons(editorialReview), ...criticRepairReasons])];
+      const editorialReasons = [...new Set([...buildEditorialLessonReasons(editorialReview, kind), ...criticRepairReasons])];
       const diagnostics = { ...qualityDiagnostics, reasons: editorialReasons, editorialReview, criticReview };
       const repaired = kind === 'comment'
         ? await retryCommentOnce(diagnostics, 'writing-quality-rejected', undefined, text)
