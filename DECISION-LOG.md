@@ -1662,3 +1662,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1366 remains OPEN / DRAFT; four exact-head GitHub Actions checks pass. No merge/deploy or production change occurred.
 
 **recorded_at:** `2026-12-25T16:06:41Z`.
+
+
+## 2026-12-25T16:09:38Z — confirm D1 daily-limit path does not consume AI repair attempts
+
+- Reviewed the new PR #1366 exact-head `8391f3d682cb5c6b24480639895125bc239d1341` around `hasDailyAiQuotaLock`, repair accounting and notification-sync error propagation.
+- Ordinary quota-lock read/reservation failures are explicitly tagged `providerInvoked=false` / `pre-inference-reservation`; only actual provider invocation or post-invocation settlement/persistence failures consume a repair attempt.
+- D1 daily row-limit errors are deliberately rethrown before provider invocation and before a repair-attempt result is returned; notification-sync propagates those resource-limit errors rather than recording an AI attempt. No additional code patch was justified. PR #1366 body was clarified at 16:09:38Z.
+- PR #1366 remains OPEN / DRAFT at exact head `8391f3d...`; no merge/deploy or production change.
+
+**recorded_at:** `2026-12-25T16:09:38Z`.
