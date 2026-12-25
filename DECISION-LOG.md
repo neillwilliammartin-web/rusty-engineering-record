@@ -1,3 +1,17 @@
+## 2026-12-25T07:56:00Z — exact pre-activation Workflow-error reconciliation; no generic allowance
+
+**Decision:** The release verifier may recognise the six additional v399 Profile A continuation failures only as individually exact, pre-activation historical instances. Each record must match exact Workflow instance ID, scheduled time, Profile A, binding trigger, Worker version, error name/message, start/end timestamps and step count. The exact total remains 13; a 14th, unknown, mismatched or post-activation error must continue to block the release.
+
+**Reason:** PR #1346 fixes the duplicate completed public-action continuation identity, but the first controlled release run #51750442778 correctly stopped because Cloudflare reported 13 errored Workflow instances and only seven were registered. The six additional exact records occurred on v399 before the candidate could be activated. The D1 reserve sub-check passed; the stop was not a reported Cloudflare quota breach.
+
+**Implementation:** Follow-up PR #1348 adds only the six exact records, integration coverage for all 13 errors and 16 natural current-day instances, a regression that a 14th error fails closed, and a controlled release marker. It does not change runtime source, quota thresholds, D1/KV, Worker settings, bindings, secrets, model, Cron, caps or pacing.
+
+**Safety boundary:** Production remains v399 at 100% until the new exact-head PR checks and the complete controlled release pass. No direct Cloudflare deployment, quota bypass, D1 write/migration, manual heartbeat, replay, public action or Worker restart.
+
+**recorded_at:** 2026-12-25T07:56:00Z.
+
+---
+
 ## 2026-12-25T01:27:56Z — exact GET-only readback after freshness expiry; wake-scoped attempt accounting
 
 **Decision:** Freshness windows govern new public submissions, not verification-only readback of an already accepted but uncertain action. A held stale action may continue through GET-only readback beyond the 72-hour notification / 24-hour discussion window only when the durable job, intent ID, idempotency key, submission marker and uncertain accepted/unknown transport outcome match exactly. The exception never authorises a new POST, regeneration, challenge replay or a cap bypass. Fresh expired replies remain excluded.
