@@ -1,3 +1,15 @@
+## 2026-12-25T15:37:02Z — consolidated comment-flow PR merged; v417 deployed
+
+- PR #1363 merged from exact tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as `d79666029c637dccac22a75292409deb990910f0`.
+- Five exact-head gates passed; immutable offline proof pinned the tested SHA; merged-SHA Source CI and first-pass writing passed. Controlled release workflow #51807358047 completed SUCCESS at 15:32:08Z.
+- Worker v417 is active at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`; deployed bundle SHA-256 `2b1653d9f1484c1e9900537cced339d43323a2a8aae82f4669f0d092172603c1`. Existing `rusty-research-workflow` resource/binding reused; no D1 migration/write; Cron unchanged.
+- PR #1361 and #1362 are closed unmerged with explanatory comments. Their archive refs compare identical to the retained source refs (2/2); see RECYCLE-BIN.md. The #1362 proposal to raise notification AI drafts to three per heartbeat was not adopted.
+- The tested PR #1363 head is `d91049e`. The source branch subsequently advanced to `b36c8fb28e66f67fe2536c1df3e670171333f2b2` for notification inference-attempt accounting; this is not in the merge or v417 and has no exact-head CI. Do not merge/deploy it.
+- Current open runtime PRs: **0**. No source refs were deleted or rewritten.
+- First natural post-v417 acceptance is the 15:45 Profile B heartbeat, reviewed at 16:00 UTC. No manual heartbeat, replay, public test, restart, pause, rollback or redeploy.
+
+---
+
 ## 2026-12-25T15:35:04Z — PR #1363 merged and v417 deployed; superseded PRs archived
 
 - PR #1363, `fix/20261225-consolidated-comment-flow`, merged from exact tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as `d79666029c637dccac22a75292409deb990910f0`.
