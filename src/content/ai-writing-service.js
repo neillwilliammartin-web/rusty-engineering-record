@@ -1555,6 +1555,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const pipelineErrorCode = safePipelineErrorCode(error?.code);
         const failureStage = ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement'].includes(error?.stage)
           ? error.stage : 'repair-pipeline';
+        // A repair that reached inference (or usage settlement) consumed one
+        // of the notification's daily attempts even if the pipeline then threw.
+        // Only a proven pre-inference failure may leave the attempt uncounted.
+        const repairInferenceNotInvoked = error?.providerInvoked === false ||
+          error?.stage === 'pre-inference-reservation' || error?.code === 'D1_QUERY_FAILED';
         return {
           accepted: false,
           reason: 'draft-repair-pipeline-failed',
@@ -1571,7 +1576,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
-          repairAttempts: 0,
+          repairAttempts: repairInferenceNotInvoked ? 0 : repairAttempt + 1,
           firstAttemptFailure: failureReason,
           firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
           ...(diagnostics?.criticReview ? { criticReview: diagnostics.criticReview } : {})
