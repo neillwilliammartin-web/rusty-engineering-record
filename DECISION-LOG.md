@@ -1078,3 +1078,15 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - The separate Workers AI notification-drafting resource reservation is retained as a free-resource safeguard, not a platform submission cap. The live runtime's one-draft-per-natural-heartbeat pacing is unchanged.
 - Production remains on Worker v415; this policy correction is candidate-only until exact-head gates and guarded release pass. PR #1363 remains draft/unmerged/unreleased.
 - At this checkpoint exact-head Source CI, first-pass writing, fast feedback and offline CPU profiling are pending/queued. Prior CPU run #51805533427 failed one assertion (133/134 passed) because the test expected the child and parent buckets; the correct shared-parent-only diagnostic is now asserted. No production operation or public action was performed.
+
+
+## 2026-12-25T15:18:57Z — reaffirm owner-approved shared 50/day policy and correct candidate drift
+
+- The latest owner instruction and current operator handbook explicitly set one shared maximum of 50 published comments/replies per API key per UTC day across both profiles, with no separate 15/day notification publishing cap. The 25/25 curve is a pacing target with spillover, not hard per-profile limits. Maximum three public actions per heartbeat and 21-second spacing remain.
+- The candidate-only 15/day restoration at 15:16:29Z was incorrect: it relied on stale Notion timetable and historical release-branch records. Those records have now been superseded at the top of both the Notion Control Board and Heartbeat Timetable. Historical entries remain intact.
+- Corrective candidate commit `8d4da0a76a9d66795a3af334af02d842705151f5` restores `COMMENT_POLICY.NOTIFICATION_PER_DAY = 50`, the notification child ledger fixture to 50, and a regression proving notification and ordinary comments each share the same 50/day parent pool. The PR-branch decision log also records this correction.
+- Separate Workers AI notification-drafting resource reservation remains protected and unchanged; it is not a public-submission limit. One notification AI draft per natural heartbeat, two repairs, Gemma 4 26B, Profile B 16-step protected slice inside the existing global 48-step ceiling, deduplication, public-only, exact rendered green Verified checks and free-tier controls remain unchanged.
+- PR #1363 remains draft/unmerged/undeployed. Exact-head gates for `8d4da0a76a9d66795a3af334af02d842705151f5` have been queued; earlier SHA results do not transfer. Production remains Worker v415 at 100% with the historical 15/day action sub-cap until a safe controlled release passes.
+- No production D1 write/migration, Worker deployment/restart/pause, Cron/model/secret/quota change, live heartbeat, public Moltbook action, synthetic activity, challenge replay, paid service or plan change occurred.
+
+**recorded_at:** `2026-12-25T15:18:57Z`.
