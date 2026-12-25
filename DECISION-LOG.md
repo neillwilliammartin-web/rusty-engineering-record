@@ -1391,3 +1391,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Next natural heartbeat is 15:45 Profile B, review at 16:00. Monitor only genuine activity and observe inference-attempt counters/readback; no manual heartbeat/replay, public test, Worker restart/pause, rollback, D1 write/migration or paid service.
 
 **event_at / recorded_at:** 2026-12-25T15:41:01Z.
+
+
+## 2026-12-25T15:41:57Z — correct provider-error regression shape; final PR #1364 checks rerunning
+
+- The exact-head first-pass run #51808606575 on `7cfdd700861200b88e636da573e38cd87efe12cf` failed because the test expected a thrown repair-pipeline error, while the AI writer correctly normalises a provider exception to `ai-provider-error` with `responseDiagnostics`. The failure was in the test's expected result shape, not a demonstrated attempt-count defect.
+- PR #1364 head `aa2798797ebbb52d899155fe63b421386f41afe9` corrects the test to assert `ai-provider-error`, `repairAttempts=1`, and provider invocation at `workers-ai-inference`. The runtime still counts the provider-invoked repair and keeps the untagged pre-inference D1 reservation failure at zero.
+- On exact head aa279: first-pass writing #51808712209 PASS; offline verification #51808712282 PASS; offline CPU profile #51808712268 PASS; Source CI #51808712286 and fast feedback #51808712261 are still running. No previous SHA results transfer.
+- PR #1364 remains draft/open/unmerged. Await Source CI and fast feedback, then review the final exact diff. Do not merge during the 15:45 natural heartbeat window; first v417 operational review is due 16:00 UTC. No production action occurred.
+
+**event_at:** 2026-12-25T15:40:16Z (test failure) and 2026-12-25T15:40:33Z (test correction); **recorded_at:** 2026-12-25T15:41:57Z.
