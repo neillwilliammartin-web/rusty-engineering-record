@@ -678,7 +678,7 @@ async function runResearchWorkflowWork({
   // the research lane creates fresh discussion jobs. Continue the same exact
   // heartbeat lease after research so those newly queued comments can use the
   // normal selector and all existing public-action safeguards in this wake.
-  if (canContinueAfterThreadReadback && workflowEnvelope.stepCount <= 44) {
+  if (canContinueAfterReadbackRecovery && workflowEnvelope.stepCount <= 44) {
     if (workflowEnvelope.workUnit !== null) {
       const released = releaseResearchWorkUnitForNotifications(
         workflowEnvelope,
