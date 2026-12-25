@@ -1491,11 +1491,22 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
   }
   if (!['held', 'deferred'].includes(job?.state)) return null;
   const attemptsRecorded = Number(job?.payload?.draftAttemptCount ?? 0);
+  const currentDay = checkedAt.slice(0, 10);
+  const recordedDay = job?.payload?.draftDayUtc;
   if (job?.payload?.draftOutcome === 'attempt-started') {
     const startedAt = Date.parse(job.payload?.draftAttemptStartedAt ?? '');
     const checkedMs = Date.parse(checkedAt);
-    if (!Number.isFinite(startedAt) || !Number.isFinite(checkedMs) || checkedMs - startedAt < 25 * 60 * 1000) {
-      return { allowed: false, reason: 'draft-attempt-in-progress', attemptsToday: attemptsRecorded };
+    const startedDay = typeof recordedDay === 'string'
+      ? recordedDay
+      : Number.isFinite(startedAt) ? new Date(startedAt).toISOString().slice(0, 10) : null;
+    if (startedDay === currentDay) {
+      if (!Number.isFinite(startedAt) || !Number.isFinite(checkedMs) || checkedMs - startedAt < 25 * 60 * 1000) {
+        return { allowed: false, reason: 'draft-attempt-in-progress', attemptsToday: attemptsRecorded };
+      }
+      // The prior Worker may have crashed during one of its repairs. Its exact
+      // inference count is unknown, so do not risk exceeding today's three-call
+      // budget; the saved notification becomes retryable after UTC reset.
+      return { allowed: false, reason: 'draft-attempt-outcome-unknown-until-next-utc-day', attemptsToday: attemptsRecorded };
     }
   }
   // Older releases mislabelled resource exhaustion and output truncation as
@@ -1532,11 +1543,13 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     job.payload?.draftPolicyRecoveryVersion !== CURRENT_NOTIFICATION_DRAFT_POLICY_VERSION &&
     policyUpgradeFailure;
   if (policyUpgradeRecovery) {
-    return {
-      allowed: true,
-      reason: 'draft-policy-upgrade-recovery',
-      attemptsToday: Number(job.payload?.draftAttemptCount ?? 0)
-    };
+    const attemptsToday = recordedDay === currentDay
+      ? Number(job.payload?.draftAttemptCount ?? 0) : 0;
+    if (!Number.isInteger(attemptsToday) || attemptsToday < 0 ||
+        attemptsToday >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
+      return { allowed: false, reason: 'daily-draft-attempt-limit-reached', attemptsToday };
+    }
+    return { allowed: true, reason: 'draft-policy-upgrade-recovery', attemptsToday };
   }
   if (job.reason === NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON &&
       !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited && !safelyRejectedDraft) {
@@ -1545,8 +1558,6 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
   if (![NOTIFICATION_DRAFT_RETRYABLE_REASON, NOTIFICATION_DRAFT_DAILY_CAP_REASON].includes(job.reason) &&
       !legacyMissingProof && !legacyResourceFailure && !legacyOutputLimited &&
       !resourceExhausted && !safelyRejectedDraft) return null;
-  const currentDay = checkedAt.slice(0, 10);
-  const recordedDay = job.payload?.draftDayUtc;
   if (resourceExhausted || legacyOutputLimited) {
     if (!recordedDay || recordedDay === currentDay) {
       return { allowed: false,
@@ -1597,22 +1608,29 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
     }
     // Migrate old retryable draft holds into scheduled deferred work. Only
     // uncertain public submissions/readbacks remain held for duplicate safety.
-    if (linkedJob.state === 'held' && retry && typeof repository.updateJob === 'function') {
-      if (retry.reason === 'draft-content-rejected-terminal') {
+    if (retry && typeof repository.updateJob === 'function') {
+      if (linkedJob.state === 'held' && retry.reason === 'draft-content-rejected-terminal') {
         await repository.updateJob(transitionJob(linkedJob, 'failed', {
           reason: 'notification-draft-content-rejected-terminal',
           nextAttemptAt: null
         }));
-      } else if ([
+      } else if (['held', 'deferred'].includes(linkedJob.state) && [
         'draft-attempt-in-progress',
+        'draft-attempt-outcome-unknown-until-next-utc-day',
         'resource-exhausted-until-next-utc-day',
         'output-limited-until-next-utc-day',
         'daily-draft-attempt-limit-reached'
       ].includes(retry.reason)) {
-        const nextAttemptAt = retry.reason === 'draft-attempt-in-progress'
-          ? checkedAt
+        const startedAt = Date.parse(linkedJob.payload?.draftAttemptStartedAt ?? '');
+        const nextAttemptAt = retry.reason === 'draft-attempt-in-progress' && Number.isFinite(startedAt)
+          ? new Date(startedAt + 25 * 60 * 1000).toISOString()
           : new Date(Date.parse(checkedAt.slice(0, 10) + 'T00:00:00.000Z') + 24 * 60 * 60 * 1000).toISOString();
-        await repository.updateJob(transitionJob(linkedJob, 'deferred', { nextAttemptAt }));
+        const deferred = linkedJob.state === 'held'
+          ? transitionJob(linkedJob, 'deferred', { nextAttemptAt })
+          : Object.freeze({ ...linkedJob, nextAttemptAt });
+        if (await repository.updateJob(deferred) !== true) {
+          throw new Error('notification-draft-retry-deferral-not-confirmed');
+        }
       }
     }
   }
@@ -1707,12 +1725,15 @@ async function saveRejectedDraftMarker({
   repository, previousJob, jobId, notificationId, currentPostId,
   notification, author, commentText, receivedAt, checkedAt,
   failureKind = 'transient', failureReason = 'draft-generation-failed', failureDiagnostics = null,
-  attemptAlreadyReserved = false
+  attemptAlreadyReserved = false, additionalAttempts = 0
 }) {
   const currentDay = checkedAt.slice(0, 10);
   const attemptsBefore = previousJob?.payload?.draftDayUtc === currentDay
     ? Number(previousJob.payload?.draftAttemptCount ?? 0) : 0;
-  const attemptCount = attemptsBefore + (attemptAlreadyReserved ? 0 : 1);
+  if (!Number.isInteger(additionalAttempts) || additionalAttempts < 0 || additionalAttempts > 2) {
+    throw new TypeError('notification draft additionalAttempts must be from 0 to 2');
+  }
+  const attemptCount = attemptsBefore + (attemptAlreadyReserved ? 0 : 1) + additionalAttempts;
   const contentRejected = failureKind === 'content';
   const resourceExhausted = failureKind === 'resource';
   const attemptInProgress = failureReason === 'draft-generation-in-progress';
@@ -1872,11 +1893,13 @@ async function draftNotificationReplyWorkUnit({
           ? 'A rejected reply was closed as a terminal editorial outcome; it is not left in the held queue.'
           : rejectedRetry.reason === 'draft-attempt-in-progress'
             ? 'A reply has a live draft attempt in progress; duplicate drafting is prevented.'
-            : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
-              ? 'A reply is deferred until the daily AI resource allowance refreshes at 00:00 UTC.'
-              : rejectedRetry.reason === 'output-limited-until-next-utc-day'
-                ? 'An output-limited reply is deferred until the next UTC day.'
-                : 'A reply is deferred until the next UTC day after three draft attempts.');
+            : rejectedRetry.reason === 'draft-attempt-outcome-unknown-until-next-utc-day'
+              ? 'A previous draft attempt ended without a durable result; the reply is deferred until the next UTC day to protect the total attempt budget.'
+              : rejectedRetry.reason === 'resource-exhausted-until-next-utc-day'
+                ? 'A reply is deferred until the daily AI resource allowance refreshes at 00:00 UTC.'
+                : rejectedRetry.reason === 'output-limited-until-next-utc-day'
+                  ? 'An output-limited reply is deferred until the next UTC day.'
+                  : 'A reply is deferred until the next UTC day after three total AI attempts.');
         return Object.freeze({ status: 'handled' });
       }
       jobId = existingJob.id;
@@ -1970,6 +1993,14 @@ async function draftNotificationReplyWorkUnit({
     ? 0
     : rejectedDraftRetry
       ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
+  const draftAttemptsUsedBefore = rejectedDraftRetry?.payload?.draftDayUtc === draftCheckedAt.slice(0, 10)
+    ? Number(rejectedDraftRetry.payload?.draftAttemptCount ?? 0) : 0;
+  if (!Number.isInteger(draftAttemptsUsedBefore) || draftAttemptsUsedBefore < 0 ||
+      draftAttemptsUsedBefore >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
+    throw new Error('notification-draft-attempt-budget-inconsistent');
+  }
+  const remainingDraftAttempts = MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY - draftAttemptsUsedBefore;
+  const maxRewriteAttempts = Math.max(0, remainingDraftAttempts - 1);
   // Preserve the previous QA result before the in-progress marker is
   // written. The next draft receives only structured diagnostics,
   // never the rejected draft text.
@@ -2014,6 +2045,7 @@ async function draftNotificationReplyWorkUnit({
         ? notification.content : content.trim(),
       checkedAt: iso(clock.now()) ?? draftCheckedAt,
       retryAttempt: draftRetryAttempt,
+      maxRewriteAttempts,
       previousDraftFeedback,
       writingBrief: await getNotificationWritingContext()
     });
@@ -2053,7 +2085,8 @@ async function draftNotificationReplyWorkUnit({
       'notification-reply-incomplete-or-too-long',
       'writing-quality-rejected'
     ].includes(draftFailureReason);
-    const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1);
+    const repairAttemptsUsed = Number.isInteger(draft?.repairAttempts) ? draft.repairAttempts : 0;
+    const attemptsUsed = Number(rejectedDraftRetry?.payload?.draftAttemptCount ?? 1) + repairAttemptsUsed;
     const resourceFailure = [
       'ai-daily-neuron-quota-exhausted',
       'neuron-budget-reservation-denied',
@@ -2080,7 +2113,8 @@ async function draftNotificationReplyWorkUnit({
         ...(draft.draftDiagnostics && typeof draft.draftDiagnostics === 'object' ? draft.draftDiagnostics : {}),
         ...(draft.repairDiagnostics && typeof draft.repairDiagnostics === 'object' ? draft.repairDiagnostics : {})
       } : null,
-      attemptAlreadyReserved: true
+      attemptAlreadyReserved: true,
+      additionalAttempts: repairAttemptsUsed
     });
     summary.warnings.push('A reply draft was rejected (' + draftFailureReason + ') and recorded.');
     summary.pendingWork.push(held.resourceExhausted

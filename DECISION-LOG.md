@@ -1266,3 +1266,101 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Clarified both the synchronizer parameter comment and live runtime configuration comment: one notification AI draft per natural heartbeat remains the drafting pace; six/15 queue-depth values are report-only diagnostics; actual public submissions use the shared 50/day ledger and three-action-per-heartbeat ceiling.
 - This is comment-only; no runtime behaviour, AI resource reservation, model, profile pacing, D1 schema, Workflow ceiling, Cron, secret, Cloudflare setting or public-action limit changed.
 - PR #1363 remains draft/unmerged/unreleased. All four exact-head gates must rerun on the resulting SHA before merge.
+
+## 2026-12-25T15:29:27Z — make notification retry ceiling count total AI inferences, not Workflow entries
+
+- Exact-head review of the passing 62a3aff57757d08abd9e11fe7beb952398900719 candidate found a mismatch between its release description and implementation: MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY was 3 per synchronizer entry while the shared comment writer could perform up to two internal repairs per entry. A notification could therefore consume up to nine inference calls in one UTC day, exceeding the agreed initial draft plus two repairs.
+- Correct the budget accounting so the durable per-notification counter includes the initial AI inference and each repair. Pass only the remaining repair allowance into the shared writer, preserve up to two repairs total, and stop at three total inference attempts for that notification per UTC day. A technical failure before repairs can retry on the next natural heartbeat using only the remaining allowance.
+- Fail closed on a stale attempt-started marker whose repair progress is unknown: after the 25-minute in-progress window, defer it until the next UTC day rather than risk repeating already-consumed inference attempts. Policy-upgrade recovery must also respect the same total daily ceiling.
+- Add regressions for writer-level remaining-repair enforcement, runtime propagation, cumulative daily attempts, and recovery of an interrupted draft after UTC reset. No model switch, AI resource limit increase, public-action change, queue-depth veto, D1 schema/migration or production operation is part of this correction.
+- Candidate-only source/test changes: src/content/ai-writing-service.js, src/platform/moltbook-notification-sync.js, src/worker/runtime-factory.js, tests/content/ai-writing-service.test.js, tests/platform/moltbook-notification-sync.test.js, tests/worker/runtime-factory.test.js, plus this DECISION-LOG.md entry.
+- PR #1363 remains draft/unmerged/unreleased. All four exact-head gates must rerun on the resulting SHA. No production D1 write/migration, Worker deployment/restart/pause, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or plan change occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:29:27Z.
+
+
+## 2026-12-25T15:30:03Z — PR #1363 merged; controlled release completed on the merged SHA
+
+- PR #1363 merged at 2026-12-25T15:30:03Z as release commit d79666029c637dccac22a75292409deb990910f0. Its merged head was d91049e2e38b4b4852284ad4ae1cdf39abd63cea.
+- Controlled release workflow 51807358047 completed successfully at 2026-12-25T15:32:08Z. Cloudflare Worker rust-moltbook-live is version **v417**, version ID d131cf49-bc7f-4933-9cda-db17798b427f, deployment ID 525b38a5-4838-44bf-8017-784676d83ec0, at 100% traffic.
+- The existing Workflow resource 1d58ffe8-1579-4833-a57d-19ac3c3337d8 was verified and reused. Cron schedule remains 15,45 * * * *. Release evidence confirms no production D1 write or migration, no new paid resource and no plan change.
+- Account-wide reserve evidence at release: Workers AI estimated remaining 8,331.10 neurons against 10,000/day with 3,179 protected; Workers requests 99,907 remaining against 100,000/day with 25,000 protected; D1 rows read 2,384,601 and written 7,423 in the UTC day with 1,250,000 read and 25,000 write protected reserves. Projected Workflow steps 2,352/3,000 with 648 headroom; planned 50 subrequests per instance (49 plus one telemetry), leaving zero spare per-instance subrequest headroom.
+- CPU result is **baseline-only, not a post-release PASS**: 96 pre-activation Cron samples, median 4.608 ms, p95 10.622 ms and max 11.42 ms; protected target p95 5 ms and hard limit 10 ms were not met by that old baseline. Post-activation CPU samples were zero at release completion. Do not describe CPU as verified; collect only natural post-release heartbeat/CPU evidence.
+- The total-inference retry correction recorded at 15:29:27Z was not included in the merged SHA. Its source commit b36c8fb28e66f67fe2536c1df3e670171333f2b2 was created on the already-merged PR #1363 branch at 15:30:59Z and remains unvalidated/undeployed. It limits each notification to three total AI inferences (one initial plus up to two repairs), with crash-safe daily deferral.
+- A clean follow-up candidate branch is being prepared from the deployed release head so that only the retry-budget correction is proposed. No rollback, Worker restart/pause, manual heartbeat, synthetic activity, challenge replay, public Moltbook action or D1 write occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:32:08Z.
+
+## 2026-12-25T15:36:41Z — PR #1364 exact-head gates fail on deferred-job recovery scheduling
+
+- Exact candidate SHA: `7a764b506187e693449ff5b3de9aec1b460170e9`; PR #1364 remains draft, open and undeployed.
+- Exact-head first-pass writing #51807966290 passed; offline verification #51807966236 passed. Source CI #51807966308 failed (2,415/2,416 tests), fast feedback #51807966247 failed (2,285/2,286), and offline CPU profile #51807966365 failed (140/141). All three failures identify the same regression at `tests/platform/moltbook-notification-sync.test.js:1983`: an interrupted draft with unknown repair progress should have `nextAttemptAt=2026-12-08T00:00:00.000Z`, but the persisted value is null.
+- Root cause confirmed in `pendingNotificationsNeedingRecovery`: the scheduling/update branch at line 1611 is guarded by `linkedJob.state === 'held'`, while the regression fixture and real recoverable record can already be `deferred`. The inner code already supports preserving deferred state and setting its next-attempt timestamp, but the outer condition prevents it from running. This is a scheduling metadata defect, not an AI quota or provider failure.
+- Candidate-only repair: allow the scheduling branch for both `held` and `deferred` records when `inspectRejectedDraftRetry` returns a known wait reason. Keep held-to-deferred transition semantics, preserve deferred state when already deferred, require the durable update to return true, and retain the UTC reset timestamp. Do not change the three-total-inference cap, 25-minute in-progress lease, crash-safe unknown-progress deferral, Gemma 4 26B, Workers AI reservations, shared 50/day public-action pool, three public actions/heartbeat, 21-second spacing or public verification safeguards.
+- No production action occurred. No Worker deployment/restart/pause, D1 write/migration, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan change or quota change.
+- **event_at:** test failure at `2026-12-25T15:35:25.307705Z`; **recorded_at:** `2026-12-25T15:36:41Z`.
+
+## 2026-12-25T15:37:10Z — repair deferred-job reset scheduling on PR #1364
+
+- Candidate source commit `c76dfc981b2faf293f61d7d24f14f20d237590e9` (15:37:07Z) and regression-test commit `63d34eb03c2fc94ec35d6ce1173a2b00e12e512b` (15:37:10Z); current exact head is `63d34eb03c2fc94ec35d6ce1173a2b00e12e512b`.
+- `pendingNotificationsNeedingRecovery` now applies the known-wait scheduling update to both `held` and already-`deferred` notification jobs. A held item still uses the validated held-to-deferred transition; a deferred item retains its state while its `nextAttemptAt` is durably set. Terminal editorial rejection remains restricted to held items. The regression test now asserts that unknown repair progress remains deferred and is scheduled for the next UTC reset.
+- This repairs only the failing scheduling metadata path. It does not increase or weaken the three-total-inference-per-notification/day limit, the 25-minute in-progress guard, crash-safe unknown-progress handling, AI reservation, Gemma 4 26B, shared 50/day public-action limit, three actions/heartbeat, 21-second spacing, idempotency or rendered green Verified requirement.
+- All exact-head CI must run again on `63d34eb03c2fc94ec35d6ce1173a2b00e12e512b`; no previous result transfers. PR #1364 remains draft and undeployed.
+- No production Worker operation, D1 write/migration, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service, plan or quota change occurred.
+
+**event_at:** `2026-12-25T15:37:10Z`; **recorded_at:** pending readback confirmation.
+
+
+## 2026-12-25T15:38:12Z — correct release Workflow resource ID and count repair settlement failures
+
+- Corrected the copied 15:30 release record to the independently verified existing Workflow resource ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8. The previous ID was a transcription error; no Workflow resource was created or changed.
+- Added conservative repair-inference accounting: a repair pipeline exception counts the repair as consumed unless the failure proves no provider inference occurred (providerInvoked=false, pre-inference-reservation stage or D1_QUERY_FAILED). This preserves zero charge for the existing D1 reservation-failure case while counting a provider call whose usage settlement then fails.
+- Added a regression where the initial draft and first repair run, the second repair's usage settlement fails, and the result still reports two repair inferences. PR #1364 remains draft; rerun all five exact-head gates.
+
+**event_at / recorded_at:** 2026-12-25T15:38:12Z.
+
+
+## 2026-12-25T15:38:45Z — fail closed when repair settlement errors reuse a D1 error code
+
+- Refined the repair-attempt accounting guard: a D1_QUERY_FAILED code alone does not prove that a provider call was not made. Only providerInvoked=false or the explicit pre-inference-reservation stage leaves a repair uncounted. A usage-settlement error with the same D1 code must still consume the repair attempt.
+- Updated the settlement-failure regression to throw D1_QUERY_FAILED after the third provider invocation, while retaining the separate reservation-failure test that proves no repair provider call occurred and consumes zero repairs.
+- PR #1364 remains draft/unmerged/undeployed. Rerun all five exact-head gates on the new SHA; no previous result transfers. No production state changed.
+
+**event_at / recorded_at:** 2026-12-25T15:38:45Z.
+
+
+## 2026-12-25T15:39:18Z — distinguish pre-inference D1 reservation failure from D1 settlement failure
+
+- Exact PR #1364 head e4240fe164a0dc6941dd45bb4671f6ea2acc2e41 failed first-pass writing (107/108) and offline CPU profile on the existing repair-reservation regression: a raw D1_QUERY_FAILED thrown by reserveUsage was conservatively counted as a repair even though no provider call occurred. Source CI and fast feedback were still running; offline verification passed.
+- Corrected classification: D1_QUERY_FAILED is zero-attempt only when it is not tagged as usage-settlement. A D1_QUERY_FAILED with stage=usage-settlement still counts the repair, because provider inference has already happened. providerInvoked=false and pre-inference-reservation remain zero-attempt proofs.
+- Existing regressions cover both cases: a repair reservation failure must count zero; a second repair whose usage settlement fails with D1_QUERY_FAILED must count two repair inferences. Re-run all five exact-head gates after this patch; no earlier SHA result transfers.
+- Production remains Worker v417 at 100%; no D1 write/migration, Worker operation, Cron/model/secret/quota/plan change, synthetic heartbeat, challenge replay, public Moltbook action or paid service occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:39:18Z.
+
+
+## 2026-12-25T15:39:40Z — preserve provider-invoked status when D1 error codes occur
+
+- Tightened the D1_QUERY_FAILED classification so a known provider invocation always counts, even if the error code is D1_QUERY_FAILED. Only providerInvoked=false, explicit pre-inference-reservation, or an untagged D1_QUERY_FAILED outside usage-settlement is treated as a zero-inference reservation failure.
+- Added a regression where the repair provider is invoked and then throws D1_QUERY_FAILED; it must consume one repair attempt. Existing tests separately cover an untagged reservation failure (zero repairs) and a D1 usage-settlement failure (repair consumed).
+- PR #1364 remains draft/unmerged/undeployed. All five gates must rerun on the resulting exact SHA. No production action occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:39:40Z.
+
+
+## 2026-12-25T15:40:33Z — align provider-error regression with the writer's safe result shape
+
+- First-pass writing on exact SHA 7cfdd700861200b88e636da573e38cd87efe12cf failed only the new provider-invoked repair test: the AI runner safely converts a provider exception into `ai-provider-error` with `responseDiagnostics`, rather than throwing into the `draft-repair-pipeline-failed` catch. The attempt counter was not shown to be wrong; the test asserted the wrong result shape.
+- Correct the regression to assert `ai-provider-error`, `repairAttempts=1`, and `responseDiagnostics.providerInvoked=true` at `workers-ai-inference`. No runtime logic changes in this correction.
+- PR #1364 remains draft/unmerged/undeployed. Rerun all five exact-head gates on the resulting SHA; no prior result transfers. No production action occurred.
+
+**event_at / recorded_at:** 2026-12-25T15:40:33Z.
+
+
+## 2026-12-25T15:42:02Z — count staged D1 errors as consumed repair attempts
+
+- The current D1_QUERY_FAILED exception rule still treated an error with stage=workers-ai-inference but providerInvoked=null as pre-inference. That stage is evidence the repair reached the inference phase; ambiguous staged errors must fail closed and count.
+- Narrowed the zero-attempt D1_QUERY_FAILED exception to un-staged errors without providerInvoked=true. Explicit providerInvoked=false or pre-inference-reservation still count zero; any staged inference/response/settlement/unknown pipeline error counts as consumed.
+- This change does not alter the three-total-attempt cap or AI reservation; it only prevents undercounting after ambiguous provider/settlement failures. Re-run all five exact-head gates on the resulting SHA.
+
+**event_at / recorded_at:** 2026-12-25T15:42:02Z.

@@ -1113,6 +1113,28 @@ test('notification replies can use multiple sentences when the subject needs a p
 });
 
 
+test('notification reply writer respects a caller-provided remaining repair budget', async () => {
+  const repo = repository();
+  const prompts = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      prompts.push(input.messages[0].content);
+      return { response: 'Thanks for sharing. That sounds interesting.', usage: { neurons: 12 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'notification-reply',
+    subject: 'A practical question about checking an API response',
+    sourceText: 'The author asks how to check the response before trusting a saved action.',
+    compactPrompt: true, maxInputChars: 1_800, maxRewriteAttempts: 1
+  });
+  assert.equal(prompts.length, 2, 'one initial inference and one remaining repair are allowed');
+  assert.equal(result.accepted, false);
+  assert.equal(result.repairAttempts, 1);
+  assert.match(prompts[1], /Repair attempt 1 of 1/u);
+});
+
 test('a useful notification reply does not get a forced personality or wit repair', async () => {
   const repo = repository();
   const prompts = [];
@@ -2880,6 +2902,92 @@ test('a repair reservation failure preserves the first draft and records a safe 
   assert.equal(result.repairDiagnostics.providerInvoked, null);
   assert.ok(result.firstAttemptDiagnostics);
   assert.equal(modelCalls, 1, 'the repair model is not called without a successful reservation');
+});
+
+test('a repair usage-settlement failure still counts the provider inference against the notification attempt cap', async () => {
+  const repo = repository();
+  const originalSettle = repo.settleUsage.bind(repo);
+  let settleCalls = 0;
+  repo.settleUsage = async (...args) => {
+    settleCalls += 1;
+    if (settleCalls === 3) {
+      throw Object.assign(new Error('temporary settlement failure'), { code: 'D1_QUERY_FAILED' });
+    }
+    return originalSettle(...args);
+  };
+  const outputs = [
+    'Not quite yet',
+    'Still not enough',
+    'A complete reply with a useful point and full punctuation.'
+  ];
+  const models = [];
+  let modelCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: {
+      async run(model) {
+        models.push(model);
+        const response = outputs[modelCalls];
+        modelCalls += 1;
+        return { response, usage: { neurons: 8 } };
+      }
+    },
+    repository: repo,
+    clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A reply about a queue that keeps backing up',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The author says arrival times are not recorded and asks how to stop the queue backing up.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    maxRewriteAttempts: 2
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'draft-repair-pipeline-failed');
+  assert.equal(result.repairAttempts, 2,
+    'both provider repair inferences count even when the second settlement fails');
+  assert.equal(result.repairDiagnostics.failureStage, 'usage-settlement');
+  assert.equal(result.repairDiagnostics.providerInvoked, null,
+    'usage-settlement failures do not prove invocation in the error metadata, so the repair is counted conservatively');
+  assert.equal(modelCalls, 3);
+  assert.equal(settleCalls, 3);
+  assert.deepEqual(models, [
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+});
+
+test('a provider-invoked repair failure with D1_QUERY_FAILED still consumes its attempt', async () => {
+  const repo = repository();
+  let modelCalls = 0;
+  const writer = createAccountedAiWritingService({
+    ai: { async run() {
+      modelCalls += 1;
+      if (modelCalls === 1) return { response: 'Not quite yet', usage: { neurons: 8 } };
+      throw Object.assign(new Error('provider repair failure'), { code: 'D1_QUERY_FAILED' });
+    } },
+    repository: repo,
+    clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'notification-reply',
+    subject: 'A reply about a queue that keeps backing up',
+    context: 'The thread says arrival times are not recorded, so the queue keeps backing up.',
+    sourceText: 'The author says arrival times are not recorded and asks how to stop the queue backing up.',
+    compactPrompt: true,
+    maxInputChars: 1_800,
+    maxRewriteAttempts: 2
+  });
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'ai-provider-error');
+  assert.equal(result.repairAttempts, 1, 'a confirmed provider invocation consumes the repair attempt');
+  assert.equal(result.responseDiagnostics.providerInvoked, true);
+  assert.equal(result.responseDiagnostics.failureStage, 'workers-ai-inference');
+  assert.equal(modelCalls, 2);
 });
 
 test('independent critic is skipped when the first discussion draft fails local QA', async () => {

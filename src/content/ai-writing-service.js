@@ -1191,7 +1191,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
     }
   }
 
-  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, compactPrompt = false, repairAttempt = 0, stageOnly = false } = {}) {
+  async function draft({ kind, purpose = kind === 'post' ? 'scheduled-post' : kind === 'recommendation' ? 'research-recommendation' : 'community-comment', subject, context = '', writingBrief = null, sourceText = '', maxOutputTokens: requestedOutputTokens, maxInputChars: requestedInputChars, maxRewriteAttempts: requestedRewriteAttempts, compactPrompt = false, repairAttempt = 0, stageOnly = false } = {}) {
     if (!['post', 'comment', 'recommendation'].includes(kind)) throw new TypeError('writing kind must be post, comment or recommendation');
     if (stageOnly && kind !== 'recommendation') throw new TypeError('stage-only output is reserved for private research recommendations');
     if (typeof purpose !== 'string' || !/^[a-z0-9-]{2,40}$/u.test(purpose)) throw new TypeError('writing purpose is invalid');
@@ -1199,8 +1199,14 @@ export function createAccountedAiWritingService({ ai, repository, clock,
       throw new TypeError('stage-only output is restricted to the improvement-council scout and skeptic');
     }
     const resolvedModel = modelForPurpose(purpose, repairAttempt);
-    const rewriteLimitForDraft = kind === 'comment' ? COMMENT_REWRITE_LIMIT :
-      purpose === 'scheduled-post' ? 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
+    if (requestedRewriteAttempts !== undefined &&
+        (!Number.isInteger(requestedRewriteAttempts) || requestedRewriteAttempts < 0 ||
+          requestedRewriteAttempts > COMMENT_REWRITE_LIMIT)) {
+      throw new TypeError('maxRewriteAttempts must be from 0 to ' + COMMENT_REWRITE_LIMIT);
+    }
+    const rewriteLimitForDraft = kind === 'comment'
+      ? (requestedRewriteAttempts ?? COMMENT_REWRITE_LIMIT)
+      : purpose === 'scheduled-post' ? 1 : EDITORIAL_SCORE_RULES.rewriteLimit;
     if (await hasDailyAiQuotaLock(repository, clock.now())) return dailyAiQuotaBlockedResult();
     const inputLimit = Number.isInteger(requestedInputChars)
       ? Math.min(maxInputChars, Math.max(1, requestedInputChars)) : maxInputChars;
@@ -1541,6 +1547,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           maxInputChars: communityRepair ? 1_800 :
             purpose === 'notification-reply' && outputLimitedDiscussion ? Math.min(inputLimit, 1_280) : inputLimit,
           compactPrompt: communityRepair ? 'community-repair' : compactPrompt,
+          maxRewriteAttempts: rewriteLimitForDraft,
           repairAttempt: repairAttempt + 1 });
       } catch (error) {
         if (isD1DailyResourceLimitError(error)) throw error;
@@ -1548,6 +1555,13 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const pipelineErrorCode = safePipelineErrorCode(error?.code);
         const failureStage = ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement'].includes(error?.stage)
           ? error.stage : 'repair-pipeline';
+        // A repair that reached inference (or usage settlement) consumed one
+        // of the notification's daily attempts even if the pipeline then threw.
+        // Only a proven pre-inference failure may leave the attempt uncounted.
+        const repairInferenceNotInvoked = error?.providerInvoked === false ||
+          error?.stage === 'pre-inference-reservation' ||
+          (error?.providerInvoked !== true && !error?.stage &&
+            error?.code === 'D1_QUERY_FAILED');
         return {
           accepted: false,
           reason: 'draft-repair-pipeline-failed',
@@ -1564,7 +1578,7 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null
           },
           repairAttempted: true,
-          repairAttempts: 0,
+          repairAttempts: repairInferenceNotInvoked ? 0 : repairAttempt + 1,
           firstAttemptFailure: failureReason,
           firstAttemptDiagnostics: captureFirstAttemptDiagnostics(diagnostics),
           ...(diagnostics?.criticReview ? { criticReview: diagnostics.criticReview } : {})
