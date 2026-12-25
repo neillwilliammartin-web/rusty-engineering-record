@@ -62,8 +62,9 @@ export function buildWritingQualityFeedbackRules(lessons = [], contentType = nul
         ? buildWritingLessonInstruction([reason], guidanceType)
         : '';
       const preferPostGuidance = guidanceType === 'post' || (!guidanceType && recordType === 'post');
-      const instruction = specificInstruction ||
-        (preferPostGuidance
+      const instruction = reason === 'editorial-score-below-threshold' && guidanceType === 'comment'
+        ? specificInstruction || GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] || null
+        : (preferPostGuidance
           ? WRITING_LESSON_GUIDANCE[reason] ?? GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? null
           : GENERAL_WRITING_QUALITY_FEEDBACK_RULES[reason] ?? WRITING_LESSON_GUIDANCE[reason] ?? null);
       if (instruction) rules.push(instruction);
