@@ -2285,4 +2285,11 @@ The following records are preserved as historical evidence only. Their archive c
 # Consolidated release branch archive pass — 2026-12-24T23:50Z
 
 Eight additional source branches associated with merged/closed PRs #1313, #1314, #1316, #1317, #1318, #1319, #1320 and #1321 were copied to `archive/recycle-bin/2026-12`. Every archive ref was independently read back at its exact source SHA (8/8). Original source refs remain; no branch was deleted, rewritten or force-updated. PR #1314's source branch had advanced after merge; its current head `03bb4e17258a39e408f4c436252e3ad06a7dbe1b` is the archived SHA, and the merged PR head remains in its ancestry. The PR #1315 candidate has separate archived snapshots at `140e37396f04cccc40ed5eaa731d011ad24d4503` and `cf6de814ff325c5d07e124949a8f1479aa5ecb45`.
+# Archived duplicate Workflow-reporting test branch — PR #1331 — 2026-12-24T23:58Z
 
+- PR #1331 was closed unmerged at 2026-12-24T23:57:36Z because merged PR #1327 already contains the Workflow reporting/failure-evidence implementation and regression tests.
+- Exact source branch head `fix/heartbeat-workflow-evidence-reporting-20261224` at `32ec9b4656cd8c178a98c64b0bcda214277ce58c` is preserved at `archive/recycle-bin/2026-12/branch-fix-heartbeat-workflow-evidence-reporting-20261224` and independently read back at the same SHA (1/1).
+- Original source ref remains present; no deletion, movement, rewrite or force-update. The recycle-bin register was updated in the same cleanup pass.
+- No production/runtime, Worker, Cloudflare, D1, secrets, Cron, model, quota or live Moltbook activity changed by this archive operation.
+
+**event_at:** `2026-12-24T23:58:00Z`; **prepared_at:** `2026-12-24T23:58:00Z`.
