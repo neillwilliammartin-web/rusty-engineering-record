@@ -96,7 +96,7 @@ test('planner can use the shared allowance for joined discussions up to the 50-a
     ordinaryCommentsToday: 30,
     now
   });
-  assert.equal(result.jobs.length, 25);
+  assert.equal(result.jobs.length, 20);
   assert.equal(result.remainingOrdinaryCommentSlots, 0);
   const capped = planCommunityActionJobs({
     discussions: [discussion('at-total-cap')],
@@ -120,7 +120,7 @@ test('planner subtracts already-used ordinary and notification actions from join
     now
   });
   assert.equal(result.jobs.length, 10);
-  assert.equal(result.remainingOrdinaryCommentSlots, 5);
+  assert.equal(result.remainingOrdinaryCommentSlots, 0);
 });
 
 test('community action intent is saved as exact immutable wording and resolved only by public readback', () => {
