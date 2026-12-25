@@ -999,7 +999,7 @@ test('selects protected research before processing public notification posts', a
   assert.ok(step.calls.every(call => call.options.retries?.limit === 0));
 });
 
-test('continues protected research while the post queue has more work without advancing the inbox cursor', async () => {
+test('commits the inbox cursor when remaining post work has its own durable checkpoint', async () => {
   const step = durableStepStore();
   const events = [];
   const researchRepository = {
@@ -1140,11 +1140,11 @@ test('continues protected research while the post queue has more work without ad
   assert.equal(events.includes('reply-acknowledgement-selection'), true);
   assert.equal(events.includes('reply-selection'), true);
   assert.equal(events.includes('reply-draft'), true);
-  assert.equal(outcome.notificationPageCursorStatus, 'held');
-  assert.equal(outcome.envelope.cursor.notificationPageCursor, null);
-  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, 'saved-page-2');
-  assert.equal(outcome.envelope.cursor.notificationPageHasMore, true);
-  assert.equal(events.includes('inbox-page-cursor-commit'), false);
+  assert.equal(outcome.notificationPageCursorStatus, 'committed');
+  assert.equal(outcome.envelope.cursor.notificationPageCursor, 'saved-page-2');
+  assert.equal(outcome.envelope.cursor.nextNotificationPageCursor, null);
+  assert.equal(outcome.envelope.cursor.notificationPageHasMore, false);
+  assert.equal(events.includes('inbox-page-cursor-commit'), true);
   assert.ok(events.indexOf('research-selection') < events.indexOf('post-scan-cursor-commit'));
   assert.equal(outcome.notificationLaneDeferredReason, null);
   assert.deepEqual(outcome.notificationDeferredWorkUnits, []);
