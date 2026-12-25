@@ -1069,3 +1069,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 **No production changes:** no D1 writes/migrations, Worker operations, Cron/model/quota changes, synthetic heartbeat, challenge replay, public Moltbook action or paid service.
 
 **event_at / recorded_at:** `2026-12-25T15:08:34Z`.
+
+
+## 2026-12-25T15:16:54Z — owner policy supersedes the notification publishing sub-cap
+
+- Owner clarification: notification replies are part of the same shared 50 published-comment/reply submissions per API key per UTC day across both profiles. There is no separate 15/day notification publishing limit. The 25/25 profile pacing curve is a fairness target with spillover, not two hard caps. Maximum three public actions per heartbeat and 21-second spacing remain.
+- The prior `COMMENT_POLICY.NOTIFICATION_PER_DAY = 15` was an active action-reservation sub-cap, not merely a report label. PR #1363 corrects it to the shared 50/day allowance, clears legacy notification-only holds, changes the heartbeat-report fallback from 15 to 50, and updates regression tests. Exact current candidate SHA: `193df18d4d0ace3c16b40cd76ec97528eaeb0010`.
+- The separate Workers AI notification-drafting resource reservation is retained as a free-resource safeguard, not a platform submission cap. The live runtime's one-draft-per-natural-heartbeat pacing is unchanged.
+- Production remains on Worker v415; this policy correction is candidate-only until exact-head gates and guarded release pass. PR #1363 remains draft/unmerged/unreleased.
+- At this checkpoint exact-head Source CI, first-pass writing, fast feedback and offline CPU profiling are pending/queued. Prior CPU run #51805533427 failed one assertion (133/134 passed) because the test expected the child and parent buckets; the correct shared-parent-only diagnostic is now asserted. No production operation or public action was performed.
