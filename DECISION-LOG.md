@@ -1355,3 +1355,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - PR #1364 remains draft/unmerged/undeployed. Rerun all five exact-head gates on the resulting SHA; no prior result transfers. No production action occurred.
 
 **event_at / recorded_at:** 2026-12-25T15:40:33Z.
+
+
+## 2026-12-25T15:42:02Z — count staged D1 errors as consumed repair attempts
+
+- The current D1_QUERY_FAILED exception rule still treated an error with stage=workers-ai-inference but providerInvoked=null as pre-inference. That stage is evidence the repair reached the inference phase; ambiguous staged errors must fail closed and count.
+- Narrowed the zero-attempt D1_QUERY_FAILED exception to un-staged errors without providerInvoked=true. Explicit providerInvoked=false or pre-inference-reservation still count zero; any staged inference/response/settlement/unknown pipeline error counts as consumed.
+- This change does not alter the three-total-attempt cap or AI reservation; it only prevents undercounting after ambiguous provider/settlement failures. Re-run all five exact-head gates on the resulting SHA.
+
+**event_at / recorded_at:** 2026-12-25T15:42:02Z.
