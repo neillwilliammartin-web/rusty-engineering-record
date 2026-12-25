@@ -1364,3 +1364,14 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - This change does not alter the three-total-attempt cap or AI reservation; it only prevents undercounting after ambiguous provider/settlement failures. Re-run all five exact-head gates on the resulting SHA.
 
 **event_at / recorded_at:** 2026-12-25T15:42:02Z.
+
+
+## 2026-12-25T15:46:04Z — notification repair reservation accounting and D1 deferral idempotency
+
+- PR #1364 merged as f4f6719fb15ebfd9c4d15e1353ac0fafb660d401. Its tested head 7bcf49516e57d774590e00855f8290305cf293d4 enforces the three-total-inference-per-notification/UTC-day ceiling. A later post-merge branch commit fc48de4eadd8713c8a3dc084aa99f01a12811aa1 was created before the merge completed but was not part of the tested/merged head.
+- That post-merge source review found two conservative-accounting refinements: (1) a repair denied before provider invocation should not consume an inference attempt, while preserving any earlier successful repair counts; (2) already-deferred unknown-progress records should not rewrite the same nextAttemptAt on every heartbeat/sync, avoiding unnecessary D1 writes.
+- The new candidate branch fix/20261225-repair-attempt-reservation-accounting is based on production merge f4f6719fb15ebfd9c4d15e1353ac0fafb660d401 and copies only the four affected source/test files. It counts actual provider-invoked repairs, excludes proven structured/thrown pre-inference reservation denials and daily AI quota locks, preserves earlier repair counts, and skips repeated deferral writes when the reset timestamp is already correct.
+- This is an accuracy/availability and Free-tier D1 write-efficiency refinement, not a relaxation of the three-attempt ceiling. Gemma 4 26B, one notification AI draft per natural heartbeat, shared 50/day public action pool, three public actions/heartbeat, 21-second spacing, public-only behaviour, deduplication and green Verified readback remain unchanged.
+- No production Worker/D1/Workflow/Cron operation, synthetic heartbeat, challenge replay, public Moltbook action, paid service, model/secret/quota/plan change occurred in this branch preparation. Open PR as draft and require all five exact-head gates before any further release.
+
+**event_at / recorded_at:** 2026-12-25T15:46:04Z.
