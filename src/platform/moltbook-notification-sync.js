@@ -1595,25 +1595,15 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
       result.push(notification);
       continue;
     }
-    // Migrate old retryable draft holds into scheduled deferred work. Only
-    // uncertain public submissions/readbacks remain held for duplicate safety.
-    if (linkedJob.state === 'held' && retry && typeof repository.updateJob === 'function') {
-      if (retry.reason === 'draft-content-rejected-terminal') {
-        await repository.updateJob(transitionJob(linkedJob, 'failed', {
-          reason: 'notification-draft-content-rejected-terminal',
-          nextAttemptAt: null
-        }));
-      } else if ([
-        'draft-attempt-in-progress',
-        'resource-exhausted-until-next-utc-day',
-        'output-limited-until-next-utc-day',
-        'daily-draft-attempt-limit-reached'
-      ].includes(retry.reason)) {
-        const nextAttemptAt = retry.reason === 'draft-attempt-in-progress'
-          ? checkedAt
-          : new Date(Date.parse(checkedAt.slice(0, 10) + 'T00:00:00.000Z') + 24 * 60 * 60 * 1000).toISOString();
-        await repository.updateJob(transitionJob(linkedJob, 'deferred', { nextAttemptAt }));
-      }
+    // Retire terminal editorial failures so they do not remain in the retry
+    // queue. Retryable draft markers stay held to keep them out of the public
+    // submission selector; the inbox synchronizer alone may regenerate them.
+    if (linkedJob.state === 'held' && retry?.reason === 'draft-content-rejected-terminal' &&
+        typeof repository.updateJob === 'function') {
+      await repository.updateJob(transitionJob(linkedJob, 'failed', {
+        reason: 'notification-draft-content-rejected-terminal',
+        nextAttemptAt: null
+      }));
     }
   }
   return result;
@@ -1732,7 +1722,7 @@ async function saveRejectedDraftMarker({
     id: jobId,
     idempotencyKey: jobId,
     priority: 3,
-    state: terminalContentFailure ? 'failed' : 'deferred',
+    state: terminalContentFailure ? 'failed' : 'held',
     reason: resourceExhausted ? NOTIFICATION_DRAFT_RESOURCE_EXHAUSTED_REASON :
       terminalContentFailure ? NOTIFICATION_DRAFT_CONTENT_REJECTED_REASON :
         finalForDay ? NOTIFICATION_DRAFT_DAILY_CAP_REASON :
@@ -1771,7 +1761,7 @@ async function saveRejectedDraftMarker({
   });
   if (previousJob) {
     if (typeof repository.updateJob !== 'function') {
-      throw new TypeError('repository.updateJob is required to update a deferred notification draft');
+      throw new TypeError('repository.updateJob is required to update a held notification draft');
     }
     const updated = await repository.updateJob(marker);
     if (updated === false) throw new Error('notification-draft-attempt-update-not-confirmed');
@@ -3452,7 +3442,7 @@ export function createMoltbookNotificationSynchronizer({
       }
 
       // Cap new drafts to the amount the scheduled actioner can safely drain.
-      // If queue inspection fails, pause AI work but keep scanning and saving.
+      // Queue inspection is diagnostic only; its failure must not pause eligible drafting.
       try {
         if (typeof repository.listOutstandingJobs !== 'function') throw new Error('outstanding-job-list-unavailable');
         const outstandingJobs = await repository.listOutstandingJobs(500);
@@ -3471,8 +3461,8 @@ export function createMoltbookNotificationSynchronizer({
         summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
         summary.notificationReplyQueueChecked = true;
         // Queue depth is diagnostic, not a veto on sociability. Draft throughput
-        // stays bounded per wake; the shared free-resource ledger is the only
-        // condition allowed to deny an AI draft.
+        // stays bounded per wake; editorial, safety, platform and AI-budget gates
+        // remain authoritative for each candidate.
         summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
         summary.draftingPausedByBacklog = false;
       } catch (error) {
@@ -3485,9 +3475,9 @@ export function createMoltbookNotificationSynchronizer({
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
       }
 
-      // A bounded per-wake draft budget controls throughput. Durable pacing
-      // markers are advisory only and must never make Rusty go quiet: only the
-      // actual shared free-resource ledger may deny an AI draft.
+      // A bounded per-wake draft budget controls throughput. Stale pacing or
+      // queue markers must not silence unrelated eligible comments; quality,
+      // safety, platform limits and the shared AI-resource ledger still apply.
       summary.notificationReplyDraftBudget = Math.min(3, summary.notificationReplyDraftBudget);
       summary.notificationDraftPacingAvailable = summary.notificationReplyDraftBudget > 0;
 
