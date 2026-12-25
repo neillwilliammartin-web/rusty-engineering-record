@@ -709,7 +709,7 @@ test('compact scheduled-post prompts preserve three carried-forward editorial le
   assert.equal(repaired.accepted, true, JSON.stringify(repaired));
   assert.equal(inputs.length, 2);
   assert.match(inputs[1].messages[0].content, /Target 8\/10/i);
-  assert.match(inputs[1].messages[0].content, /7\/10 acceptance floor/i);
+  assert.match(inputs[1].messages[0].content, /comments: 6\/10, personality\/wit advisory/i);
   for (const input of inputs) {
     const prompt = input.messages.map(message => message.content).join('\n');
     assert.ok(prompt.includes('The self-checkout asks for a character reference'), 'request must retain its subject');
@@ -896,7 +896,7 @@ test('scheduled-post first pass targets 8/10 while preserving the 7/10 acceptanc
   for (const category of ['originality', 'specificity', 'personality', 'reader value', 'wit and edge']) {
     assert.ok(firstPrompt.toLowerCase().includes(category), 'first-pass prompt must explicitly guide ' + category);
   }
-  assert.ok(firstPrompt.includes('Posts: 7/10 floor'));
+  assert.match(firstPrompt, /posts: 7\/10/i);
   const repairPrompt = prompts[1].messages[0].content;
   assert.ok(repairPrompt.includes('Task: ' + task), 'repair must retain the original scheduled-post task: ' + repairPrompt);
   assert.ok(repairPrompt.includes('Targeted repair:'), 'failed-category lessons must remain a separate repair field');
@@ -1245,11 +1245,11 @@ for (const scenario of [
     });
 
     assert.equal(result.accepted, true, JSON.stringify(result));
-    assert.equal(result.repairAttempts, 1);
-    assert.equal(inputs.length, 2);
+    assert.equal(result.repairAttempts, 0, 'the concrete first draft should pass without a style-only repair');
+    assert.equal(inputs.length, 1);
     const firstPrompt = inputs[0].messages[0].content;
-    assert.match(firstPrompt, /Target 8\/10/iu);
-    assert.match(firstPrompt, /every category|each category/i);
+    assert.match(firstPrompt, /Target 8\/10|8\/10 target/iu);
+    assert.match(firstPrompt, /comments: 6\/10, personality\/wit advisory/i);
     assert.match(firstPrompt, scenario.purpose === 'notification-reply'
       ? /Vary (?:the )?opening, angle and sentence shape using recentHistory and recentStyleGuard/i
       : /Vary the opening, angle and sentence shape using recentHistory and recentStyleGuard/i);
@@ -2028,7 +2028,7 @@ test('one-shot comment repair receives specific lessons for every below-target e
       prompts.push(input.messages[0].content);
       return {
         response: calls === 1
-          ? 'The queue is longer because the tool repeats the same mistake.'
+          ? 'Thanks for sharing. That sounds interesting.'
           : "Right mate, the queue keeps looping because the tool's lost the plot; who checks the result before everyone applauds?",
         usage: { neurons: 12 }
       };
