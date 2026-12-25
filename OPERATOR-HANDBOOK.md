@@ -1,3 +1,14 @@
+## Current operator state — 2026-12-25T15:35:04Z
+
+- Rusty production is Worker v417 at 100%; PR #1363 merged as `d79666029c637dccac22a75292409deb990910f0`; controlled release #51807358047 succeeded. Exact version/deployment/hash are recorded in CURRENT-STATUS.md and RELEASE-RUNBOOK.md.
+- Owner publishing policy: shared 50/day across both profiles, no notification publishing sub-cap; 25/25 paced opportunities with spillover; max3 public actions per heartbeat; 21-second spacing. One notification AI draft per natural heartbeat with up to two repairs. Draft attempts do not consume the public-action allowance. Gemma 4 26B remains default.
+- First natural v417 acceptance is pending: 15:45 Profile B, review16:00. No manual trigger/replay, synthetic activity, challenge replay, public test action, restart, pause, rollback or redeploy.
+- The 14:45 and15:15 pre-release Workflow instances completed without Cloudflare Workflow execution errors but had business-level holds. Thirteen older Workflow errors are cumulative and all predate v417; latest was07:15. See current handover and DECISION-LOG.md for exact error groups.
+- PR #1361/#1362 are closed unmerged and archived at exact SHA; original source refs remain. PR #1363's post-merge follow-up commit `b36c8fb28e66f67fe2536c1df3e670171333f2b2` is unvalidated and not deployed.
+- Notion heartbeat report is authoritative; Canva visual copy remains uncommitted and unverified.
+
+---
+
 ## 2026-12-25T15:16:54Z — PR #1363 policy correction committed; exact-head gates pending
 
 - Production remains on the last independently confirmed Worker **v415 at 100%** (confirmed by Cloudflare deployment/timetable evidence in the 14:45 acceptance review). No production deployment or configuration change has occurred during this candidate work. The 15:15 natural Profile A wake is not yet reviewed; next planned read-only review is 15:30 UTC.
