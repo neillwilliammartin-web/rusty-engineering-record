@@ -1285,7 +1285,7 @@ test('public-submit step fails closed when its prepared marker is missing', asyn
   assert.deepEqual(calls, [], 'the marker check must stop before marker creation or POST');
 });
 
-test('public-submit step treats an existing started marker as GET-only recovery', async () => {
+test('a same-wake started marker remains charged once while recovery stays GET-only', async () => {
   const step = durableStep();
   const calls = [];
   const state = {
@@ -1340,10 +1340,76 @@ test('public-submit step treats an existing started marker as GET-only recovery'
 
   assert.equal(result.submissionMarkerStatus, 'already-started');
   assert.equal(result.transportOutcome, 'unknown-before-recovery');
-  assert.equal(result.publicWrites, 0, 'a marker started before this heartbeat is readback-only, not a new attempt');
+  assert.equal(result.publicWrites, 1, 'the marker began inside this heartbeat, so its original attempt remains charged');
+  assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['public-actions'].used, 1);
+  assert.equal(state.notificationReplyActionsByHeartbeat.count, 3, 'the original same-wake attempt is charged exactly once');
+  assert.equal(state.lastPublicWriteAt, now, 'the original same-wake attempt retains its write timestamp');
+  assert.equal(result.envelope.phase, 'public-readback');
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+  assert.equal(calls.some(call => call[0] === 'save-receipt'), false);
+});
+
+
+test('a prior-wake started marker does not consume the current heartbeat action allowance', async () => {
+  const step = durableStep();
+  const calls = [];
+  const priorMarker = { ...marker, startedAt: '2026-12-22T00:15:10.000Z' };
+  const state = {
+    ...heartbeatState(),
+    notificationReplyActionsByHeartbeat: { heartbeatId, count: 2 }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async getJob() { return job; },
+      async getPublicActionIntent() { return intent; },
+      async getPublicActionSubmission() {
+        return { ...priorMarker, usageReservationId: 'usage-reservation:one' };
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation() {
+          return { status: 'already-started', submission: priorMarker };
+        },
+        async beginPublicActionSubmission(id, startedAt, reservationId) {
+          calls.push(['begin-marker', id, reservationId]);
+          return { status: 'already-started', submission: {
+            ...priorMarker, usageReservationId: reservationId
+          } };
+        },
+        async savePublicActionSubmissionReceipt() {
+          calls.push(['save-receipt']);
+          return true;
+        }
+      },
+      platform: {
+        async submit() {
+          calls.push(['POST']);
+          throw new Error('a prior-wake marker must never POST again');
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionSubmissionStep({
+    step,
+    envelope: envelope({
+      phase: 'public-submit',
+      workUnit: { kind: 'public-submit', recordId: actionId, reservationId: 'usage-reservation:one' },
+      stepCount: 3
+    }),
+    env: {},
+    runtimeFactory: () => runtime
+  });
+
+  assert.equal(result.submissionMarkerStatus, 'already-started');
+  assert.equal(result.transportOutcome, 'unknown-before-recovery');
+  assert.equal(result.publicWrites, 0);
   assert.equal(result.envelope.subrequestBudgetSnapshot.lanes['public-actions'].used, 0);
-  assert.equal(state.notificationReplyActionsByHeartbeat.count, 2, 'readback recovery must not consume this heartbeat action cap');
-  assert.equal(state.lastPublicWriteAt, '2026-12-22T00:30:30.000Z', 'readback recovery must not move the last-write timestamp');
+  assert.equal(state.notificationReplyActionsByHeartbeat.count, 2);
+  assert.equal(state.lastPublicWriteAt, '2026-12-22T00:30:30.000Z');
   assert.equal(result.envelope.phase, 'public-readback');
   assert.equal(calls.some(call => call[0] === 'POST'), false);
   assert.equal(calls.some(call => call[0] === 'save-receipt'), false);
