@@ -1013,3 +1013,16 @@ The first natural v360 validation is the 22:45 Profile B heartbeat, reviewed at 
 
 **prepared_at:** `2026-12-23T22:30:03Z`.
 
+
+
+## 2026-12-25T15:05:50Z — PR #1363 exact-SHA test failure and repair decision
+
+**Decision:** Keep PR #1363 as the single consolidated comment-flow/no-backlog candidate; do not merge or deploy while its exact-head Source CI and fast-feedback gates fail. The 14:45 natural Workflow instance is complete with 30/30 successful steps, including one public-write step and its readback step; no claim of public success is made without item-level rendered green Verified evidence.
+
+**Failure evidence:** On exact candidate SHA `9777756dfb5cc0787e7140aeb3e44e2cf02119b7`, Source CI run #51803831015 failed at `tests/worker/research-workflow-instance.test.js:1002` and fast-feedback run #51803830998 selected the same failing test. At 2026-12-25T15:02:37Z / 15:03:17Z, the assertion expected notification cursor `saved-page-2` but received null. First-pass writing run #51803831053 and offline CPU profile #51803831065 passed.
+
+**Diagnosis:** The regression fixture marks the inbox page `hasMore: true` but its mocked post-queue result omits the newly required `cursorCheckpointed: true` signal, even though the test is explicitly about continuing after a durable post-queue checkpoint. The fixture must represent the intended proven checkpoint; do not weaken runtime fail-closed behaviour.
+
+**Next action:** Update only the test fixture on the existing PR #1363 branch to set `cursorCheckpointed: true` for the mocked post-queue selection, rerun exact-head Source CI, fast feedback, first-pass writing and offline CPU profile, and verify each result against the resulting exact SHA. Keep PRs #1361 and #1362 untouched until #1363 passes and is confirmed as their complete superseding candidate. No production changes, D1 writes/migrations, public actions, model/cap/cron changes or deployment.
+
+**Decision time / recorded_at:** `2026-12-25T15:05:50Z`.
