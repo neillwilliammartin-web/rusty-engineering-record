@@ -1573,3 +1573,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - PR #1366 remains draft. Do not merge before the 16:00 review of the genuine 15:45 heartbeat. No code/production change in this clarification.
 
 **event_at / recorded_at:** 2026-12-25T15:55:32Z.
+
+
+## 2026-12-25T15:57:00Z — PR #1367 exact-head gates passed; ready for review, not merged
+
+- Exact head `82b6d63c42d18656030e5aecb38da142fc829e2c` passed Source CI #51810406162, fast PR feedback #51810406270, first-pass writing #51810406169 and offline CPU profile #51810406134.
+- The separate offline challenge-fixture workflow is not applicable because its path filter covers Moltbook verification/comment-draft/writing-quality files that PR #1367 does not change. Source CI's exact-commit offline acceptance-proof generation passed. No N/A gate is represented as PASS.
+- PR #1367 was marked ready for review at `15:57:00Z`; it remains open and unmerged. It must not be merged while the prior controlled promotion of merge SHA f4f is pending and the live heartbeat/recovery lease has not cleared.
+- No production change, Worker deployment, D1 write/migration, Cron/model/secret/quota/plan change, live heartbeat, synthetic activity, challenge replay, public Moltbook action, paid service or new service occurred.
+
+**event_at / recorded_at:** `2026-12-25T15:57:00Z`.
