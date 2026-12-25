@@ -269,6 +269,40 @@ test('an initial discussion comment passes the source and 6/10 floor on its firs
   assert.match(prompt, /Never manufacture agreement or disagreement.*No forced joke/i);
 });
 
+test('comment critic treats personality and wit as advisory at the 6/10 floor', async () => {
+  const repo = repository();
+  const calls = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) {
+      calls.push({ model, input });
+      if (model === '@cf/google/gemma-4-26b-a4b-it') {
+        return { response: 'The brake sensor is worn, and the wiring shows corrosion.', usage: { neurons: 8 } };
+      }
+      return { response: '{"verdict":"revise","categories":["personality","witAndEdge"]}', usage: { neurons: 3 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment', purpose: 'initial-discussion-comment',
+    subject: 'A vehicle inspection found a brake fault',
+    context: 'The brake sensor is worn and the wiring shows corrosion.',
+    sourceText: 'The inspection report asks: What condition were the brake sensor and wiring in?',
+    compactPrompt: 'initial-discussion', maxInputChars: 2_500
+  });
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(result.editorialReview.total, 6);
+  assert.equal(result.editorialReview.minimumTotal, 6);
+  assert.equal(result.editorialReview.passed, true);
+  assert.equal(result.repairAttempts, 0);
+  assert.equal(result.criticReview.verdict, 'revise');
+  assert.deepEqual(result.criticReview.categories, ['personality', 'witAndEdge']);
+  assert.equal(calls.length, 2, 'the independent critic may advise but must not trigger a repair for optional comment categories');
+});
+
 test('missing usage settles the full reservation conservatively', async () => {
   const repo = repository();
   const writer = createAccountedAiWritingService({ ai: { async run() { return { response: 'A proper draft, mate.' }; } }, repository: repo, clock });
