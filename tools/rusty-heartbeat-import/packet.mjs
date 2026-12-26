@@ -310,16 +310,11 @@ function validateRuntime(value) {
   const unavailableFields = [
     'worker_version', 'deployment_id', 'traffic_percent', 'cron_wall_time_ms',
     'workflow_wall_time_ms', 'workflow_steps_completed', 'workflow_steps_total',
-    'workflow_errors', 'workflow_step_cpu_us'
+    'workflow_errors', 'workflow_step_cpu_us', 'cron_cpu'
   ];
   const unavailableValues = Object.fromEntries(unavailableFields.map(field => [field, value[field]]));
+  unavailableValues.cron_cpu = value.cron_cpu_precision === 'not_available' ? null : 'available';
   validateUnavailable(unavailableValues, value.unavailable_reasons, unavailableFields, 'runtime');
-  if (value.cron_cpu_precision === 'not_available') {
-    if (!Object.hasOwn(value.unavailable_reasons, 'cron_cpu')) fail('Unavailable Cron CPU requires an explicit reason.');
-    text(value.unavailable_reasons.cron_cpu, 'runtime.unavailable_reasons.cron_cpu', 300);
-  } else if (Object.hasOwn(value.unavailable_reasons, 'cron_cpu')) {
-    fail('runtime.unavailable_reasons.cron_cpu must be omitted when Cron CPU is present.');
-  }
   const anyRuntimeEvidence = value.worker_version !== null || value.deployment_id !== null ||
     value.cron_cpu_us !== null || value.cron_cpu_rounded_ms !== null;
   validateEvidenceRefs(value.evidence_refs, 'runtime.evidence_refs', anyRuntimeEvidence);
