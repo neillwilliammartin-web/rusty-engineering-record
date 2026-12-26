@@ -400,35 +400,60 @@ function validateRuntime(value, allowTestFixtures = false) {
   validateEvidenceRefs(value.evidence_refs, 'runtime.evidence_refs', anyRuntimeEvidence, allowTestFixtures);
 }
 
-function validateResources(value, allowTestFixtures = false) {
-  const fields = [
-    'cloudflare_worker_requests_used', 'cloudflare_worker_requests_limit',
-    'workers_ai_neurons_used', 'workers_ai_daily_limit',
-    'd1_rows_read', 'd1_rows_written', 'd1_storage_bytes',
-    'workflow_daily_steps_used', 'workflow_daily_steps_limit',
-    'internal_research_used', 'internal_research_limit',
-    'internal_notification_replies_used', 'internal_notification_replies_limit',
-    'internal_published_comment_replies_used', 'internal_published_comment_replies_limit'
-  ];
-  exactKeys(value, ['observed_at', ...fields, 'unavailable_reasons', 'evidence_refs'], [], 'resources');
-  timestamp(value.observed_at, 'resources.observed_at');
-  for (const field of fields) nullableInteger(value[field], 'resources.' + field);
-  validateUnavailable(value, value.unavailable_reasons, fields, 'resources');
+function validateResourceDomain(value, name, fields, pairs, requiredKind, allowTestFixtures) {
+  exactKeys(value, ['observed_at', ...fields, 'unavailable_reasons', 'evidence_refs'], [], name);
+  timestamp(value.observed_at, name + '.observed_at');
+  for (const field of fields) nullableInteger(value[field], name + '.' + field);
+  validateUnavailable(value, value.unavailable_reasons, fields, name);
 
-  for (const [used, limit] of [
-    ['cloudflare_worker_requests_used', 'cloudflare_worker_requests_limit'],
-    ['workers_ai_neurons_used', 'workers_ai_daily_limit'],
-    ['workflow_daily_steps_used', 'workflow_daily_steps_limit'],
-    ['internal_research_used', 'internal_research_limit'],
-    ['internal_notification_replies_used', 'internal_notification_replies_limit'],
-    ['internal_published_comment_replies_used', 'internal_published_comment_replies_limit']
-  ]) {
+  for (const [used, limit] of pairs) {
     if ((value[used] === null) !== (value[limit] === null)) {
-      fail('Resource used/limit values must both be present or both be null: ' + used + '.');
+      fail(name + ' used/limit values must both be present or both be null: ' + used + '.');
     }
   }
-  const anyResourceEvidence = fields.some(field => value[field] !== null);
-  validateEvidenceRefs(value.evidence_refs, 'resources.evidence_refs', anyResourceEvidence, allowTestFixtures);
+
+  const anyKnown = fields.some(field => value[field] !== null);
+  validateEvidenceRefs(value.evidence_refs, name + '.evidence_refs', anyKnown, allowTestFixtures);
+  const validRefs = value.evidence_refs.filter(ref =>
+    ref.kind === requiredKind || (allowTestFixtures && ref.kind === 'test_fixture'));
+  if (anyKnown && validRefs.length === 0) {
+    fail(name + ' observed values require a ' + requiredKind + ' evidence reference.');
+  }
+  if (value.evidence_refs.some(ref =>
+      ref.kind !== requiredKind && !(allowTestFixtures && ref.kind === 'test_fixture'))) {
+    fail(name + '.evidence_refs must use ' + requiredKind + ' evidence only.');
+  }
+}
+
+function validateResources(value, allowTestFixtures = false) {
+  exactKeys(value, ['cloudflare_account', 'd1', 'workflow', 'internal_budgets'], [], 'resources');
+  validateResourceDomain(value.cloudflare_account, 'resources.cloudflare_account', [
+    'cloudflare_worker_requests_used', 'cloudflare_worker_requests_limit',
+    'workers_ai_neurons_used', 'workers_ai_daily_limit'
+  ], [
+    ['cloudflare_worker_requests_used', 'cloudflare_worker_requests_limit'],
+    ['workers_ai_neurons_used', 'workers_ai_daily_limit']
+  ], 'cloudflare_reserve', allowTestFixtures);
+
+  validateResourceDomain(value.d1, 'resources.d1', [
+    'd1_rows_read', 'd1_rows_written', 'd1_storage_bytes'
+  ], [], 'd1_snapshot', allowTestFixtures);
+
+  validateResourceDomain(value.workflow, 'resources.workflow', [
+    'workflow_daily_steps_used', 'workflow_daily_steps_limit'
+  ], [
+    ['workflow_daily_steps_used', 'workflow_daily_steps_limit']
+  ], 'workflow_run', allowTestFixtures);
+
+  validateResourceDomain(value.internal_budgets, 'resources.internal_budgets', [
+    'internal_research_used', 'internal_research_limit',
+    'internal_reply_used', 'internal_reply_limit',
+    'internal_public_actions_used', 'internal_public_actions_limit'
+  ], [
+    ['internal_research_used', 'internal_research_limit'],
+    ['internal_reply_used', 'internal_reply_limit'],
+    ['internal_public_actions_used', 'internal_public_actions_limit']
+  ], 'internal_budget', allowTestFixtures);
 }
 
 function validateClaims(value, name, inference = false, allowTestFixtures = false) {
