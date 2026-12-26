@@ -292,7 +292,10 @@ test('rejects a packet or heartbeat already present in the ledger', () => {
   const event = buildMeasurementCandidate(fixturePacket, reviewed, packetSha, { allowTestFixtures: true });
   const ledger = JSON.stringify(event) + '\n';
   assert.throws(() => assertPacketNotAlreadyImported(fixturePacket, ledger), /Duplicate packet_id/);
-  const revised = makePacket({ report_revision: 'fixture-revision-002' });
+  const revised = makePacket({
+    report_revision: 'fixture-revision-002',
+    report_source: { ...fixturePacket.report_source, revision: 'fixture-revision-002' }
+  });
   revised.packet_id = expectedPacketId(revised.heartbeat_id, revised.report_revision);
   assert.throws(() => assertPacketNotAlreadyImported(revised, ledger), /heartbeat_id already/);
 });
