@@ -278,6 +278,8 @@ test('requires one readback and one rendered-badge reference per public item', (
 
   const twoVerified = {
     ...verified,
+    attempted: 2,
+    api_accepted: 2,
     publicly_visible: 2,
     verified_badge_confirmed: 2,
     evidence_refs: [
@@ -294,6 +296,8 @@ test('requires one readback and one rendered-badge reference per public item', (
 
   const twoVisible = {
     ...fixturePacket.public_activity.actions[1],
+    attempted: 2,
+    api_accepted: 2,
     publicly_visible: 2,
     visible_unverified: 2,
     evidence_refs: [ref('public_readback', 'fixture:comment-readback')]
@@ -517,7 +521,7 @@ test('rejects non-integer traffic percentages and inconsistent rolling counts', 
   assert.throws(() => validateHeartbeatPacket({
     ...fixturePacket,
     runtime: { ...fixturePacket.runtime, traffic_percent: 99.5 }
-  }, { allowTestFixtures: true }), /integer from 0 to 100/);
+  }, { allowTestFixtures: true }), /runtime.traffic_percent must be a non-negative safe integer/);
   const departments = fixturePacket.departments.map(item => ({ ...item }));
   departments[0].rolling_30d_eligible_checks = 0;
   departments[0].rolling_30d_completed_checks = 0;
