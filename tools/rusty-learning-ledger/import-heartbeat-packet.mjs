@@ -365,8 +365,8 @@ export function validateHeartbeatPacket(packet, options = {}) {
   return true;
 }
 
-export function buildMeasurementCandidate(packet, recordedAt, packetSha256) {
-  validateHeartbeatPacket(packet);
+export function buildMeasurementCandidate(packet, recordedAt, packetSha256, options = {}) {
+  validateHeartbeatPacket(packet, options);
   if (!validUtc(recordedAt)) fail('recordedAt must be a valid UTC timestamp.');
   if (!SHA256.test(packetSha256)) fail('packetSha256 must be a 64-character SHA-256 digest.');
   const eventId = 'heartbeat-measurement-' +
@@ -440,10 +440,10 @@ export function assertPacketNotAlreadyImported(packet, ledgerText) {
   return true;
 }
 
-export function prepareMeasurementCandidate(packet, recordedAt, packetSha256, ledgerText = '') {
-  validateHeartbeatPacket(packet);
+export function prepareMeasurementCandidate(packet, recordedAt, packetSha256, ledgerText = '', options = {}) {
+  validateHeartbeatPacket(packet, options);
   assertPacketNotAlreadyImported(packet, ledgerText);
-  return buildMeasurementCandidate(packet, recordedAt, packetSha256);
+  return buildMeasurementCandidate(packet, recordedAt, packetSha256, options);
 }
 
 function parseOptions(argv) {
