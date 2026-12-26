@@ -13,6 +13,8 @@ import { createLimitTable } from '../../src/domain/limits.js';
 import { createJob } from '../../src/domain/jobs.js';
 import { createFakeClock, createFakePlatform } from '../helpers/fakes.js';
 
+const validCommentEditorialReview = { passed: true, tier: 'bronze', total: 6, scores: { originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 } };
+
 function createD1() {
   const database = new DatabaseSync(':memory:');
   for (const file of [
@@ -1079,7 +1081,7 @@ test('persistent thread replies use the shared ordinary-comment budget', async (
   const comment = createJob({
     id: 'thread-comment-1', idempotencyKey: 'thread-comment-1-key',
     priority: 1, reason: 'useful discussion', kind: 'thread-participation',
-    sourceId: 'thread-42', payload: { text: 'A useful contribution' },
+    sourceId: 'thread-42', payload: { text: 'A useful contribution', commentDraftEditorialReview: validCommentEditorialReview },
     createdAt: clock.now(), scheduledAt: clock.now()
   });
   await runtime.repository.saveJob(comment);
@@ -2503,7 +2505,7 @@ test('uncertain community reply is rechecked after restart without a second publ
     payload: {
       threadId: 'conversation-thread', threadTitle: 'A good discussion',
       threadUrl: 'https://www.moltbook.com/post/conversation-thread',
-      commentText: 'Rusty has a useful follow-up.', followUp: true,
+      commentText: 'Rusty has a useful follow-up.', commentDraftEditorialReview: validCommentEditorialReview, followUp: true,
       followUpCount: 1, pendingReplyJobId: 'uncertain-conversation-reply',
       joinedAt, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 2,
       creativeInspirationIds: ['inspiration-follow-up'], creativeResearchIds: ['research-follow-up']
