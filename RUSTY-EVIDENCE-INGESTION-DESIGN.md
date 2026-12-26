@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design proposal; no importer or production integration implemented.  
+**Status:** architecture overview; normative v1 packet contract and offline validator are documented in [RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). No live-source or production integration exists.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
@@ -147,3 +147,8 @@ Acceptance requires:
 Only after the offline importer is proven should a separate proposal consider any connected read-only source. Such a proposal must name the exact connector, data fields, permissions, quota impact, privacy controls, £0 feasibility, failure behaviour and owner approval requirement.
 
 This design grants no permission to connect to production telemetry, D1, Moltbook, Notion, Firecrawl or other services. It does not authorise scheduled ingestion or production changes.
+
+
+## Normative implementation
+
+The v1 packet schema, policy-effective timestamp, strict count/status rules, duplicate/correction handling and read-only candidate CLI are defined in [RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). That contract takes precedence if this overview differs. The validator reads local packet/ledger files only and never appends automatically.
