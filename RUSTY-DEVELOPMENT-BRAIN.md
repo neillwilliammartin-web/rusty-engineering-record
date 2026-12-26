@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.4 — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394; per-action public evidence and explicit rendered green Verified badge proof were hardened in PR #1396. The first live natural-heartbeat packet is pending manual preparation and review.  
+**Status:** v0.5 — v1 offline packet validator and v1.1 per-action/individual green Verified badge proof hardening are merged on main (PRs #1394 and #1396). Exact Source CI passed: 42 packet fixtures, 18 ledger fixtures, 11 release-approval fixtures, committed-ledger validation and workflow parity. The first real natural-heartbeat packet is still pending manual preparation and review.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
