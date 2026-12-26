@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design proposal; no importer or production integration implemented.  
+**Status:** architecture overview; detailed v1 packet contract is normative in [RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). Local/offline validation and preview are implemented; no live-source or production integration exists.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
@@ -13,10 +13,10 @@ The intake stage should turn durable evidence into a small, structured **candida
 
 ## 2. First implementation boundary
 
-The first intake implementation, if approved after this design, should run locally or in ordinary repository CI against files already present in a pinned Git commit.
+The normative packet fields, validation rules and CLI are defined in [RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). The first intake implementation runs locally or in ordinary repository CI against an operator-prepared, sanitised packet file pinned to its exact source report.
 
 Allowed initial sources:
-- Dated, owner-reviewed `HEARTBEAT-REPORT-*.md` files in this repository.
+- Dated, owner-reviewed heartbeat reports, including a sanitised local packet manually prepared from a reviewed Notion report export. The importer itself never calls Notion.
 - `HEARTBEAT-REPORTING-STANDARD.md` for definitions and interpretation rules.
 - Explicit, durable source references already present in a report (heartbeat ID, exact Worker version/commit, public item URL, CI run ID, evidence timestamp).
 - `ENGINEERING-EVENT-LEDGER.md` only for linking engineering actions; do not duplicate its full entries into the learning ledger.
@@ -29,7 +29,7 @@ Not allowed in the first phase:
 - Production D1/KV/Workers AI access or writes.
 - Moltbook API, private inbox or public-page scraping.
 - Firecrawl, external browsing, paid services or external AI calls.
-- Notion or other connector calls.
+- Notion or other connector calls from the importer. A human may manually export/prepare a packet from a reviewed report; no connector is used by the code.
 - Scheduled jobs, automatic polling, background workers or new production bindings.
 
 This keeps the first version £0 and independent of production credentials and platform quotas.
@@ -147,3 +147,8 @@ Acceptance requires:
 Only after the offline importer is proven should a separate proposal consider any connected read-only source. Such a proposal must name the exact connector, data fields, permissions, quota impact, privacy controls, £0 feasibility, failure behaviour and owner approval requirement.
 
 This design grants no permission to connect to production telemetry, D1, Moltbook, Notion, Firecrawl or other services. It does not authorise scheduled ingestion or production changes.
+
+
+## Normative packet contract and implementation
+
+The v1 packet schema, exact policy-effective timestamp, strict department count/status consistency, duplicate rejection and read-only CLI are specified in [RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). That file takes precedence if this overview and the detailed packet contract differ. The importer only validates and previews a candidate; it does not append to the learning ledger.
