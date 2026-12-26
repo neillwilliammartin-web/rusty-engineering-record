@@ -1,35 +1,36 @@
-## 2026-12-26T02:32:00Z — Resume: refreshed review branch and exact-SHA CI repair
+## 2026-12-26T02:39:00Z — Resume: offline packet validator exact-SHA review
 
-**Current workstream:** Rusty Evolution milestone 4 — strict offline reviewed-heartbeat packet validator and measurement-candidate generator.  
-**Repository:** `neillwilliammartin-web/rusty-engineering-record`.  
-**Current branch:** `feat/rusty-heartbeat-import-v1-review-20261226`.  
+**Workstream:** Rusty Evolution milestone 4 — reviewed-heartbeat evidence packet validator and deterministic measurement-candidate generator.  
+**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `feat/rusty-heartbeat-import-v1-review-20261226`.  
 **Base main SHA:** `42deea7bb3992bc673d3bdae3ae0f3eb978f368a`.  
-**Prior implementation branch:** `feat/rusty-heartbeat-import-v1-20261226` (preserved; PR #1388's latest CI-tested head is stale and failed 4/27 tests).
+**PR:** #1393 (open, draft, not merged). Prior PR #1388 was closed unmerged as stale; its failing exact-head run and branch are preserved.
 
-Current candidate includes:
-- Strict allowlisted packet validation and deterministic candidate generation; no automatic ledger append.
-- Exact source provenance, policy-effective time, all 17 departments, raw numerator/denominator counts, derived percentages, explicit reasons for unavailable values, public visibility vs rendered green Verified, exact Cron CPU microseconds, and reserve/runtime separation.
-- Duplicate/correction history checks; corrections must supersede the current unsuperseded event.
-- Local-only fixture suite and Source CI integration.
-- Contract, operator handbook, Development Brain, event ledger, decision log and resume notes updated.
+**Latest branch head:** `6b683d5e6280bb090c3109de357bed7bf6185439`.
 
-Exact-head CI evidence from prior branch:
-- Run #51884266684 on SHA `5d0f620794d88d8ed8c08dfd1ad203481d4d6105` executed the new suite: 23 passed / 4 failed.
-- Failures were investigated from exact job logs. Corrected rolling-count pair validation and duplicate-check ordering; aligned the pre-policy, unavailable-status and source-chronology fixtures. These corrections are now carried onto this fresh branch.
-- No pass is claimed for the new branch until its exact head has a successful Source CI run.
-- Local execution was unavailable because the working container could not resolve github.com; GitHub Actions is the reproducible test path.
+Implemented:
+- Strict offline v1 packet validator and deterministic candidate generator. It reads only a sanitised local packet and optional local ledger JSONL; outputs candidate JSON to stdout and never appends.
+- Exact provenance and timestamp checks; 17 canonical departments; raw integer counts and derived percentages; explicit reasons for unavailable states; exact rolling 30-day window start; public visibility versus rendered green Verified; exact Cron CPU microseconds; runtime/resource separation.
+- Duplicate import and successive correction-chain checks.
+- Fixture tests for privacy, secrets, source chronology, count/status integrity, exact rolling window, duplicate/correction and no-network boundaries.
+- Narrow backwards-compatible fix in the canonical ledger helper: accepts the existing first-record initialization event ID `rusty-learning-ledger-init-20261226T020651Z` without rewriting the append-only ledger. No other uppercase IDs are accepted.
 
-Scope and safety:
-- One operator-prepared sanitised JSON packet only; local learning-ledger JSONL read-only.
-- No Notion/Cloudflare/D1/Moltbook/Firecrawl/network/external AI calls, automatic report scanning, scheduling, production credentials, production integration or automatic ledger append.
-- No real heartbeat packet imported, no historic backfill, no production resources/live actions changed, no paid service.
+**Exact CI evidence:**
+- Rusty Source CI #51884965091 succeeded on SHA `c61abedc1787bc947e2997ee46a6f35766f5498c`.
+- On that exact tested SHA: release-approval fixtures 11/11 passed; learning-ledger fixtures 18/18 passed; heartbeat packet fixtures 27/27 passed; committed `learning-ledger/2026-12.jsonl` validation passed; release workflow YAML validation and main-branch parity passed.
+- The full offline suite and production/isolated build/proof steps were skipped by the workflow's no-lockfile conditions; this is not a full runtime-source build or deployment check.
+- After that passing run, exact rolling-window enforcement and one boundary fixture were added (commits `a4f67041dfd758430488efa092a19b4fee8a50b1` and `963928b20aceffa6375923d16568043b16db4f58`). Latest head `6b683d5e...` has **not yet** been observed with its own exact-head CI run. Do not transfer the earlier pass to the newer SHA.
+- Prior branch CI #51884266684 on SHA `5d0f620...` failed 4/27; those failures were corrected and are not the current branch.
+
+Safety:
+- No real heartbeat imported; no ledger append or historical backfill.
+- No Notion/Cloudflare/D1/Moltbook/Firecrawl/network/external AI calls, scheduled ingestion, production credentials, runtime/Worker/Workflow/Cron/binding/secret/model/limit changes or live public activity.
+- £0; no paid service.
 
 Next:
-1. Create the refreshed PR from this current-main-based branch and confirm the PR head equals the exact branch SHA.
-2. Run exact-head Rusty Source CI; inspect full logs for every test.
-3. Fix only demonstrated issues on this branch; re-run exact-head CI after each change.
-4. Review complete diff and ensure all required docs and exact SHA handover are current.
-5. Merge only after all required exact-head gates pass. This offline tool does not require or authorise production deployment.
+1. Obtain and inspect exact-head Source CI for `6b683d5e6280bb090c3109de357bed7bf6185439`.
+2. Read the complete current PR diff and all checks; correct only demonstrated defects.
+3. Update this checkpoint, decision log and engineering event ledger with exact latest CI evidence.
+4. Merge only after the exact current head passes and the review is complete. No production deployment is needed or authorised for this offline-only tool.
 
 ## 2026-12-26T02:26:52Z — Resume: implement offline heartbeat packet validator
 
