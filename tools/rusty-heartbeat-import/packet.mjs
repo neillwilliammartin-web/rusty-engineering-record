@@ -21,6 +21,9 @@ const STATUSES = new Set([
 ]);
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
+const MEASUREMENT_POLICY_VERSION = 'department-completion-v1';
+const MEASUREMENT_POLICY_EFFECTIVE_AT = '2026-12-26T02:03:21.778Z';
+const ROLLING_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const PAGE_ID = /^[a-f0-9-]{32,36}$/i;
 const SECRET_PATTERNS = [
   /\bBearer\s+[A-Za-z0-9._~+\/-]{12,}/i,
@@ -275,12 +278,21 @@ export function validateHeartbeatPacket(packet) {
   if (packet.finished_at !== null && retrievedAt < timestamp(packet.finished_at, 'finished_at')) fail('report_source.retrieved_at cannot precede finished_at.');
   text(packet.report_source.revision, 'report_source.revision', 120);
   if (packet.report_source.export_sha256 !== undefined && !SHA256.test(packet.report_source.export_sha256)) fail('report_source.export_sha256 must be a SHA-256 digest.');
-  text(packet.measurement_policy_version, 'measurement_policy_version', 120);
+  if (packet.measurement_policy_version !== MEASUREMENT_POLICY_VERSION) {
+    fail('measurement_policy_version must match the pinned owner-approved policy.');
+  }
   const effective = timestamp(packet.measurement_policy_effective_at, 'measurement_policy_effective_at');
+  if (packet.measurement_policy_effective_at !== MEASUREMENT_POLICY_EFFECTIVE_AT) {
+    fail('measurement_policy_effective_at must match the pinned owner-approved effective timestamp.');
+  }
   const windowStart = timestamp(packet.rolling_30d_window_start_at, 'rolling_30d_window_start_at');
   const reviewed = reviewedAt;
   if (reviewed < effective) fail('Pre-policy heartbeat reports cannot enter the measurement window.');
-  if (windowStart < effective || windowStart > reviewed) fail('rolling_30d_window_start_at must be within the effective policy window.');
+  const expectedWindowStart = Math.max(effective, reviewed - ROLLING_WINDOW_MS);
+  const expectedWindowStartText = new Date(expectedWindowStart).toISOString().replace('.000Z', 'Z');
+  if (packet.rolling_30d_window_start_at !== expectedWindowStartText) {
+    fail('rolling_30d_window_start_at must equal max(policy effective time, reviewed_at minus 30 days).');
+  }
   const expectedId = 'hb-evidence-' + createHash('sha256').update(packet.heartbeat_id + '\n' + packet.report_source.revision).digest('hex').slice(0, 24);
   if (packet.packet_id !== expectedId) fail('packet_id does not match the deterministic heartbeat ID and report revision.');
   if (packet.correction_of_event_id !== undefined && !/^[a-z0-9][a-z0-9._:-]{2,127}$/.test(packet.correction_of_event_id)) fail('correction_of_event_id is invalid.');
