@@ -2146,7 +2146,7 @@ test('a held scheduled post can receive one additional safe recovery within six 
 
 test('profile-specific Worker lanes plus PostHog telemetry fit the Cloudflare Free ceiling exactly', () => {
   const plan = WORKER_SUBREQUEST_BUDGET_PLAN;
-  const profileAResearch = plan.researchOptional + plan.researchDiscoveryProfileA + plan.researchThreadReads;
+  const profileAResearch = plan.researchOptional + plan.researchDiscoveryProfileA + plan.researchThreadReadsProfileA;
   const profileBResearch = plan.researchOptionalProfileB + plan.researchDiscovery + plan.researchThreadReads;
   const reserved = plan.coreReads + plan.notifications + plan.researchProfileMax +
     plan.publicActions + plan.authoritativeReadback + plan.readbackRecovery;
@@ -2156,11 +2156,12 @@ test('profile-specific Worker lanes plus PostHog telemetry fit the Cloudflare Fr
   assert.equal(plan.telemetrySubrequests, 1);
   assert.equal(reserved + plan.telemetrySubrequests, plan.cloudflareFreeLimit);
   assert.equal(plan.headroom, 0);
-  assert.equal(plan.researchOptional, 4);
+  assert.equal(plan.researchOptional, 3);
   assert.equal(plan.researchOptionalProfileB, 1);
   assert.equal(plan.researchDiscoveryProfileA, 4);
   assert.equal(plan.researchDiscovery, 7);
   assert.equal(plan.researchThreadReads, 3);
+  assert.equal(plan.researchThreadReadsProfileA, 4);
 });
 
 test('external subrequest budget refuses work before Cloudflare hard failure', async () => {
@@ -2215,9 +2216,9 @@ test('Profile B reserves seven discovery sources and three fresh-thread reads wh
   assert.deepEqual(pools.discoveryFetch.getBudgetSnapshot(), { name: 'research-discovery', limit: 7, used: 7, remaining: 0 });
   assert.deepEqual(pools.threadReadFetch.getBudgetSnapshot(), { name: 'research-thread-reads', limit: 3, used: 3, remaining: 0 });
   const profileA = createResearchSubrequestBudgetPools(async () => ({ ok: true }), { workProfile: 'a' });
-  assert.equal(profileA.optionalFetch.getBudgetSnapshot().limit, 4);
+  assert.equal(profileA.optionalFetch.getBudgetSnapshot().limit, 3);
   assert.equal(profileA.discoveryFetch.getBudgetSnapshot().limit, 4);
-  assert.equal(profileA.threadReadFetch.getBudgetSnapshot().limit, 3);
+  assert.equal(profileA.threadReadFetch.getBudgetSnapshot().limit, 4);
 });
 
 
