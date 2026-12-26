@@ -590,7 +590,7 @@ test('a separate lesson for the same heartbeat does not block its measurement', 
   assert.equal(candidate.event_type, 'measurement');
 });
 
-test('rolling 30-day window is established once and retained across later packets', () => {
+test('rolling 30-day window begins at first eligible heartbeat and advances after 30 days', () => {
   const first = createFixtureCandidate(packet(), time.recorded, '');
   const next = packet();
   next.heartbeat_id = 'fixture-heartbeat-not-real-002';
@@ -600,11 +600,28 @@ test('rolling 30-day window is established once and retained across later packet
   next.reviewed_at = '2099-01-01T01:00:00Z';
   next.report_source.retrieved_at = '2099-01-01T01:00:30Z';
   next.packet_id = 'hb-evidence-' +
-    createHash('sha256').update(next.heartbeat_id + '\n' + next.report_source.revision).digest('hex').slice(0, 24);
+    createHash('sha256').update(next.heartbeat_id + '\\n' + next.report_source.revision).digest('hex').slice(0, 24);
   next.rolling_30d_window_start_at = time.reviewed;
-  assert.equal(createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\n').heartbeat_id, next.heartbeat_id);
+  const nextEvent = createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\\n');
+  assert.equal(nextEvent.heartbeat_id, next.heartbeat_id);
   next.rolling_30d_window_start_at = next.reviewed_at;
-  assert.throws(() => createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\n'), /match the established ledger measurement window/);
+  assert.throws(() => createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\\n'), /first eligible reviewed_at/);
+
+  const later = packet();
+  later.heartbeat_id = 'fixture-heartbeat-not-real-003';
+  later.scheduled_at = '2099-02-05T00:15:00Z';
+  later.started_at = '2099-02-05T00:15:01Z';
+  later.finished_at = '2099-02-05T00:16:00Z';
+  later.reviewed_at = '2099-02-05T00:30:00Z';
+  later.report_source.retrieved_at = '2099-02-05T00:30:30Z';
+  later.packet_id = 'hb-evidence-' +
+    createHash('sha256').update(later.heartbeat_id + '\\n' + later.report_source.revision).digest('hex').slice(0, 24);
+  later.rolling_30d_window_start_at = '2099-01-06T00:30:00Z';
+  const ledger = JSON.stringify(first) + '\\n' + JSON.stringify(nextEvent) + '\\n';
+  const laterEvent = createFixtureCandidate(later, '2099-02-05T00:31:00Z', ledger);
+  assert.equal(laterEvent.rolling_30d_window_start_at, '2099-01-06T00:30:00Z');
+  later.rolling_30d_window_start_at = time.reviewed;
+  assert.throws(() => createFixtureCandidate(later, '2099-02-05T00:31:00Z', ledger), /first eligible reviewed_at/);
 });
 
 test('candidate CLI rejects test fixtures and leaves the ledger bytes unchanged', () => {
