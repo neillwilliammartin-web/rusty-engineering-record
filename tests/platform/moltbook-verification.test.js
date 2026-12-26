@@ -640,35 +640,33 @@ test('accepts the implied second-claw subject in a scalar total-force question',
   assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
 });
 
-test('accepts the explicit one-claw-force label paired with the other claw in noisy OCR', async () => {
+test('holds the production noisy OCR challenge when its second force value is ambiguous', async () => {
   const challengeText = 'A] lO-bS tEr ClA^wS lOoobbsssStEr ClAmPs W/iTh O/ nE] cLaW FoRcE tH i.rTy TwO Noo- oTOnS, aNd T]hE OtHeR ClAw ExErTs T~wEnTy TwO] oNe N ooTons, wHaT Is T]hE ToTaL FoRce?';
-  let aiCalls = 0;
+  let solverCalls = 0;
   let submissions = 0;
-  const solver = createWorkersAiChallengeSolver({
-    async run() {
-      aiCalls += 1;
-      throw new Error('the explicit two-claw source grammar must resolve this without AI');
-    }
-  });
+  const saved = [];
   const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-one-claw-force-label-total',
+    apiKey: 'offline-production-noisy-force-ambiguity',
     clock: () => Date.parse('2026-12-26T13:47:00.000Z'),
-    solveChallenge: solver,
-    fetchImpl: async (_url, init) => {
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => {
       submissions += 1;
-      assert.equal(JSON.parse(init.body).answer, '53.00');
-      return response({ success: true, content_type: 'comment', content_id: 'one-claw-force-label-total' });
+      throw new Error('ambiguous OCR force values must never be submitted');
     }
   });
   const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_one_claw_force_label_total',
+    verification_code: 'moltbook_verify_production_noisy_force_ambiguity',
     challenge_text: challengeText,
     expires_at: '2026-12-26T13:55:00.000Z'
-  } } }, { actionId: 'one-claw-force-label-total', kind: 'thread-participation' });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verificationAttemptCount, 2);
-  assert.equal(aiCalls, 0, 'deterministic source parsing should handle the explicit claw-force wording');
-  assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
+  } } }, { actionId: 'production-noisy-force-ambiguity', kind: 'thread-participation' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0, 'the ambiguous force prompt must be held before model interpretation');
+  assert.equal(submissions, 0, 'the one-use challenge must not receive a guessed answer');
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
 test('does not widen the two-claw exception from "the other" to "another"', async () => {
