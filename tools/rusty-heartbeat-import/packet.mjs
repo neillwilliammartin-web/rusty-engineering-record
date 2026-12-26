@@ -472,6 +472,9 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
     fail('recorded_at cannot precede report retrieval.');
   }
   const existing = parseLearningLedger(existingLedgerText);
+  if (existing.some(event => event.packet_id === packet.packet_id)) {
+    fail('Duplicate packet_id already exists in the learning ledger.');
+  }
   const prior = existing.filter(event => event.heartbeat_id === packet.heartbeat_id);
   const priorMeasurements = existing.filter(event =>
     event.heartbeat_id && event.measurement_policy_version === MEASUREMENT_POLICY.version
