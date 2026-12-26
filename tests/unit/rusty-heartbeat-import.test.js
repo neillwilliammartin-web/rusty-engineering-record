@@ -377,6 +377,9 @@ test('rejects personal identifiers, raw content fields and prefixed secrets', ()
   const handle = packet();
   handle.observed_facts[0].claim = 'A user @someone replied.';
   assert.throws(() => validateHeartbeatPacket(handle), /personal value detected/);
+  const phone = packet();
+  phone.observed_facts[0].claim = 'Call 07700900123 for more information.';
+  assert.throws(() => validateHeartbeatPacket(phone), /personal value detected/);
   const secret = packet();
   secret.observed_facts[0].claim = 'MOLTBOOK_API_KEY=abcdefghijklmnopqrstuvwxyz123456';
   assert.throws(() => validateHeartbeatPacket(secret), /Secret-like or personal value detected/);
