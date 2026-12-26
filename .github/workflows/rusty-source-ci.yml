@@ -1,11 +1,8 @@
-      - name: Run release approval validator fixture tests
-        if: ${{ hashFiles('tests/unit/rusty-release-approval.test.js') != '' }}
-        run: node --test tests/unit/rusty-release-approval.test.js
+name: Rusty source CI
 
-      - name: Run Rusty learning ledger offline fixture tests
-        if: ${{ hashFiles('tests/unit/rusty-learning-ledger.test.js') != '' }}
-        run: node --test tests/unit/rusty-learning-ledger.test.js
-orkflow were synchronised.
+# Keep this release-step validator byte-for-byte aligned with the staged live-release workflow.
+
+# Re-run the exact release candidate after the D1 migration gate and default release workflow were synchronised.
 
 # Release validation can be re-triggered after database gates change without modifying application code.
 # Runtime route exposure is temporary; deploy-isolated-runtime.yml always disables it and deletes its one-shot token after the proof.
@@ -555,6 +552,10 @@ jobs:
       - name: Run release approval validator fixture tests
         if: ${{ hashFiles('tests/unit/rusty-release-approval.test.js') != '' }}
         run: node --test tests/unit/rusty-release-approval.test.js
+
+      - name: Run Rusty learning ledger offline fixture tests
+        if: ${{ hashFiles('tests/unit/rusty-learning-ledger.test.js') != '' }}
+        run: node --test tests/unit/rusty-learning-ledger.test.js
 
       - name: Ensure source and release workflow definitions match the default branch
         shell: bash
