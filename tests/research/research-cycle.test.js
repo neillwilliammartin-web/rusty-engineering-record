@@ -1249,7 +1249,23 @@ test('successful first-pass repair retains the original discussion failure diagn
       text: 'A useful, specific point about keeping the latest thread detail in a durable note.',
       repairAttempts: 1,
       firstAttemptFailure: 'comment-incomplete-or-unpunctuated',
-      firstAttemptDiagnostics: { reasons: ['incomplete-final-word'] },
+      firstAttemptDiagnostics: {
+        reasons: ['incomplete-final-word'],
+        editorialReview: {
+          scores: { originality: 2, specificity: 2, personality: 1, readerValue: 2, witAndEdge: 1 },
+          total: 8,
+          passed: false,
+          failedCategories: ['questionAlignment'],
+          questionAlignment: {
+            required: true,
+            passed: false,
+            matchedTokens: ['contributor'],
+            questionTokenCount: 6,
+            requiredMatches: 2,
+            failure: 'direct-question-not-answered'
+          }
+        }
+      },
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'repaired-first-pass-reservation', usageVerified: true }
     };
@@ -1266,6 +1282,14 @@ test('successful first-pass repair retains the original discussion failure diagn
   assert.equal(result.initialCommentsRepairedAccepted, 1);
   assert.deepEqual(result.initialCommentDraftFailureReasons, { 'comment-incomplete-or-unpunctuated': 1 });
   assert.deepEqual(result.initialCommentDraftQaFailures, { 'incomplete-final-word': 1 });
+  assert.deepEqual(queued[0].payload.firstDraftEditorialReview.questionAlignment, {
+    required: true,
+    passed: false,
+    matchedTokens: ['contributor'],
+    questionTokenCount: 6,
+    requiredMatches: 2,
+    failure: 'direct-question-not-answered'
+  });
   assert.equal(queued.length, 1);
 });
 
