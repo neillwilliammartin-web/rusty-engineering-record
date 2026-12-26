@@ -1,25 +1,24 @@
 # Rusty Moltbook Agent — current handover
 
-**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0215.md) — separate offline evidence/learning-ledger workstream; no ledger append without separate approval. [Packet contract](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md).
+**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0215.md) remains a separate offline evidence/learning-ledger workstream; no ledger append without separate approval. [Packet contract](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md).
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0543.md](CURRENT-HANDOVER-2026-12-26-0543.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0607.md](CURRENT-HANDOVER-2026-12-26-0607.md)
 
-**As of:** 2026-12-26T05:43:32Z
+**As of:** 2026-12-26T06:07:27Z
 
-**Production:** Worker v432 at 100%; version `e6992580-89ca-47c1-910b-e5bfc7de4f86`; deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`. Controlled release #51904403794 SUCCESS at 05:43:32Z from merge/source SHA `f5478483f57b0d0ac615346e04c1f1648011489b`.
+**Production:** Worker v434 at 100%; version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`; deployment `665a509f-7e50-4dc4-b70b-31a3a605a6c3`. Controlled release #51906858522 SUCCESS at 06:07:27Z from merge/source SHA `8f7e2db76a0f52bb8ec27e5541173697b0adac0c` (PR #1413).
 
-**Fixes deployed:** PR #1412 completes the RSS continuation-budget refresh and preserves the full final discussion question (up to 280 characters) through compact/fallback prompts. Prompt v6; bounded question-alignment diagnostics. PR #1409's protected optional research lane and prominent question cue remain in place. Editorial thresholds and all daily/action limits unchanged.
+**Fixes deployed:** PR #1413 enforces first-sentence direct-question alignment, retains the full question in the compact brief, adds an answer-first self-check, prevents source-side deployment/data vocabulary false positives without changing diagnostic output, and preserves the independent critic's `questionAlignment` category. PR #1412's RSS continuation-budget refresh and PR #1409's protected optional research lane remain in place. No score thresholds or operating limits changed.
 
-**Validation:** Merge-commit Source CI #51904403760 and first-pass writing #51904403755 SUCCESS. PR-head offline CPU profile, offline verification and fast feedback also passed. Release gates passed: exact artifact/hash, Cloudflare Free and D1 reserve, legacy Cron CPU baseline, idle/safe-gap, Workflow/bindings and 100% deployment. No D1 migration/schema change, new resource, paid service, model switch or secret/configuration change.
+**Validation:** PR-head Source CI #51906680164, first-pass writing #51906680112 (151/151), offline verification #51906680077, offline CPU profile #51906680078 and fast feedback #51906680074 all SUCCESS. Merge-SHA Source CI #51906858542 and first-pass writing #51906858543 SUCCESS. Controlled release gates passed: exact artifact/hash, Cloudflare Free/D1 reserve, safe-gap/idle, staging, Workflow/bindings and 100% deployment. No D1 migration/write, new resource, paid service, model/secret/configuration change.
 
-**Public verification:** At 05:38:57 UTC, GET-only readback found both uncertain replies in the public comments API; each remains `verification_status=pending`. Neither has been resubmitted. Rendered individual green Verified badges remain unconfirmed.
+**RSS/heartbeat:** 05:45 v432 heartbeat completed 33/33 steps with logical holds. Bank of England RSS was selected and fetched after the three protected reads; zero new items; cursor advanced to Federal Reserve. Natural scheduled CPU was 8.550 ms (<10 ms PASS), pre-v434.
 
-**Next natural acceptance:** 05:45 Profile B / review 06:00 UTC. Check Worker v432's actual scheduled CPU (<10 ms), RSS fetch/cursor progression after three protected thread reads, question-first writing and public-action safety. Do not manually trigger/replay the live Worker.
+**Public verification:** The two 04:45 uncertain replies are visible in the correct parent via GET-only readback but neither has an individual green Verified badge; neither was resubmitted. The 05:45 reply remains visible-unverified; next permitted GET-only readback is after 06:17:59Z.
 
-**CPU:** Last actual natural production CPU before this release was 3.826 ms at 05:15 on v430. The offline profile workflow is not a production CPU measurement; the new v432 natural sample is pending.
+**Next natural acceptance:** 06:15 heartbeat on v434 / review 06:30 UTC. Check actual CPU (<10 ms), Workflow execution/logical status, RSS cursor progression, first-sentence writing and public-action safety. Do not manually trigger/replay the live Worker.
 
-**Policy:** 50 shared published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron `15,45 * * * *`; existing Workflow and bindings retained. No manual heartbeat/replay, public test, restart/pause, synthetic activity or Barry Onions changes.
-
+**Policy:** £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; public-only. Cron `15,45 * * * *`; existing Workflow and bindings retained. No synthetic activity, D1 writes/migrations, or Barry Onions changes.
 
 ---
 
