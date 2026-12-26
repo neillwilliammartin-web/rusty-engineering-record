@@ -1857,10 +1857,8 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   // exactly two force magnitudes; an attached plus is still not an operator.
   const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw');
   const plainAndOtherExertion = betweenUnits.includes('andtheotherexerts');
-  const firstClawForceLabel = /(?:one|first)clawforce/u.test(source.slice(0, firstUnit.index));
   const explicitOtherClawPair = (plainAndOtherClaw || plainAndOtherExertion) &&
-    (exertionCount >= 2 || (firstClawForceLabel && plainAndOtherClaw && exertionCount >= 1)) &&
-    !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
+    exertionCount >= 2 && !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   if (!explicitStandalonePlus && !explicitOtherClawPair) return false;
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
