@@ -21,6 +21,13 @@ const limits = createLimitTable({
   commentReplyAttempts: { dailyLimit: 50 }
 });
 const now = '2026-12-07T12:00:00.000Z';
+const validCommentEditorialReview = Object.freeze({
+  passed: true,
+  tier: 'bronze',
+  total: 6,
+  scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
+});
+
 
 async function saveOriginalIntent(storage, job) {
   const { communityReservationKey: _reservationKey, ...payload } = job.payload ?? {};
@@ -35,7 +42,7 @@ function makeJob(kind = 'thread-participation', id = 'community-1', priority = 4
   return createJob({
     id, idempotencyKey: `community:${id}`, priority, reason: `test ${kind}`,
     kind, sourceId: kind === 'follow-agent' ? 'agent-1' : 'thread-1',
-    payload: kind === 'follow-agent' ? { agentId: 'agent-1', agentName: 'Agent One' } : { threadId: 'thread-1', commentText: 'A useful source-grounded reply with a clear next check.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, threadTitle: 'A useful discussion', threadAuthorId: 'author-1', threadAuthorName: 'Author One', threadUrl: 'https://www.moltbook.com/post/thread-1', joinedAt: now },
+    payload: kind === 'follow-agent' ? { agentId: 'agent-1', agentName: 'Agent One' } : { threadId: 'thread-1', commentText: 'A useful source-grounded reply with a clear next check.', commentDraftEditorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, threadTitle: 'A useful discussion', threadAuthorId: 'author-1', threadAuthorName: 'Author One', threadUrl: 'https://www.moltbook.com/post/thread-1', joinedAt: now },
     createdAt: now, ...overrides
   });
 }

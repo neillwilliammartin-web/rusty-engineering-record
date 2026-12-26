@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   EDITORIAL_SCORE_CATEGORIES, EDITORIAL_SCORE_RULES, COMMENT_EDITORIAL_SCORE_RULES,
   WRITING_LESSON_GUIDANCE, buildEditorialLessonReasons, buildWritingLessonInstruction,
-  scoreMoltbookEditorialDraft, sanitiseWritingExampleReview, selectReusableWritingExamples
+  scoreMoltbookEditorialDraft, sanitiseWritingExampleReview, sanitiseCommentDraftEditorialReview, selectReusableWritingExamples
 } from '../../src/content/writing-quality-spec.js';
 import {
   inspectMoltbookCommentDraft, inspectMoltbookNotificationReplyDraft,
@@ -785,4 +785,21 @@ test('question-alignment repair lesson directs the first sentence to the final q
   );
   assert.match(guidance, /exact final direct question in the first sentence/i);
   assert.match(guidance, /do not .*ask for information already present/i);
+});
+
+
+test('comment draft publication review preserves the comment-specific 6/10 pass floor', () => {
+  const review = {
+    passed: true, tier: 'bronze', total: 6,
+    scores: { originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 }
+  };
+  assert.deepEqual(sanitiseCommentDraftEditorialReview(review), {
+    passed: true, tier: 'bronze', total: 6,
+    scores: { originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 }
+  });
+  assert.equal(sanitiseWritingExampleReview(review), null,
+    'a bronze comment may be publishable but is not a reusable success-library example');
+  assert.equal(sanitiseCommentDraftEditorialReview({
+    ...review, scores: { ...review.scores, specificity: 1 }
+  }), null, 'required comment-specific categories remain enforced');
 });

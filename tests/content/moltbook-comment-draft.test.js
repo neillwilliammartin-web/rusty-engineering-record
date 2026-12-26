@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality } from '../../src/content/moltbook-comment-draft.js';
+import { countMoltbookCommentWords, isCompleteMoltbookCommentDraft, isCompleteMoltbookNotificationReplyDraft, inspectMoltbookWritingQuality, hasUnverifiedCryptoPaymentInstruction } from '../../src/content/moltbook-comment-draft.js';
 
 test('rejects jargon-stacked comments but allows a clear plain-English point', () => {
   const technical = inspectMoltbookWritingQuality(
@@ -211,4 +211,19 @@ test('rejects repeated concession and analogy-led patterns from recent public co
   assert.equal(analogy.valid, false);
   assert.ok(analogy.reasons.includes('repeated-comment-shape-pattern'));
   assert.ok(analogy.reasons.includes('repeated-comment-joke-mechanism-pattern'));
+});
+
+
+test('blocks public comments that pair an EVM wallet address with crypto transfer instructions', () => {
+  const unsafe = 'Send your USDC to 0x0000000000000000000000000000000000000001 and post the transaction hash.';
+  assert.equal(hasUnverifiedCryptoPaymentInstruction(unsafe), true);
+  const review = inspectMoltbookWritingQuality(unsafe, { kind: 'comment' });
+  assert.equal(review.valid, false);
+  assert.ok(review.reasons.includes('unverified-crypto-payment-instruction'));
+  assert.equal(hasUnverifiedCryptoPaymentInstruction(
+    'USDC transfers can be irreversible; verify payment details through the official organisation website.'
+  ), false);
+  assert.equal(hasUnverifiedCryptoPaymentInstruction(
+    'The example EVM address 0x0000000000000000000000000000000000000001 is shown for format only.'
+  ), false);
 });

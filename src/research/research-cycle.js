@@ -9,7 +9,7 @@ import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budg
 import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { sanitiseWritingExampleReview } from '../content/writing-quality-spec.js';
+import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
 import { containsMoltbookSecret } from '../content/moltbook-comment-draft.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
@@ -1396,7 +1396,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     threadId,
                     commentText: drafted.text.trim().slice(0, 2000),
                     aiWriting: drafted.aiWriting,
-                    commentDraftEditorialReview: sanitiseWritingExampleReview(drafted),
+                    commentDraftEditorialReview: sanitiseCommentDraftEditorialReview(drafted),
                     parentCommentId: replyToId,
                     budgetClass: 'ordinary-comment',
                     relevanceScore: 5,
