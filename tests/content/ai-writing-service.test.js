@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../../src/content/ai-writing-service.js';
-import { buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
+import { buildWritingLessonInstruction, extractFinalDirectQuestion, scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
 
 
 test('serious evidence-led distinctions can pass without a forced joke or stock contrast', () => {
@@ -2229,6 +2229,7 @@ test('compact initial-discussion prompts preserve long final questions and make 
   const inputs = [];
   const question = 'Which contributor count should the visitor trust when the browser progress field reports two but the state page confirms only one, and how should the mismatch be explained to the visitor before the task is marked complete and the result is shown as a success?';
   assert.ok(question.length > 180 && question.length <= 280);
+  assert.equal(extractFinalDirectQuestion('The form reports "2 of 1 contributors". ' + question), question);
   const writer = createAccountedAiWritingService({
     ai: { async run(_model, input) {
       inputs.push(input);
@@ -2253,6 +2254,8 @@ test('compact initial-discussion prompts preserve long final questions and make 
   assert.equal(inputs.length, 1, 'a direct, source-grounded answer should pass on the first draft');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
+  assert.ok(prompt.includes(question), 'the system prompt must retain the exact final question');
+  assert.ok(userPrompt.includes(question), 'the user prompt must retain the exact source question');
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
   const outputMarker = briefTail.indexOf('}. Output');
