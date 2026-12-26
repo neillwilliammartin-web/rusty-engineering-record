@@ -1,3 +1,13 @@
+## 2026-12-26T04:13:52Z — PR #1402: offline heartbeat evidence timestamp chronology
+
+- PR #1402: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1402 — OPEN / DRAFT / NOT MERGED.
+- Branch `fix/rusty-heartbeat-import-timestamp-order-20261226-v2`; base `main` at `72d3be2421ede9a32b53346e94a3aeca652c0f94`; initial PR head `52b77d8c1f2f558bd79c68ae8e83ed08ea4bfec6`. Use the latest PR head SHA after documentation checkpoint commits.
+- Scope is limited to packet report/candidate timestamp order, 46 fixture tests and contract wording. PR #1400's internal 15/day drafting-reserve field and public-policy separation remain intact.
+- Exact-head Source CI pending; no merge or production change.
+- PR #1401 closed unmerged and preserved after PR #1400 clarified the internal drafting reserve. Its obsolete candidate must not be merged.
+
+---
+
 ## 2026-12-26T04:12:16Z — PR #1397 closed unmerged as superseded
 
 - PR #1397 `docs: align Rusty Evolution evidence contract with v1.1` closed unmerged at 04:12:05Z. Its exact head was `6089b0763f7c0bd5d8faed27fb0850e0b072cab7`; its branch is preserved and was not deleted or rewritten.
