@@ -2,7 +2,7 @@
 
 **Decision:** Keep one canonical implementation at `tools/rusty-heartbeat-import/packet.mjs`. The importer is local/offline and accepts only an operator-prepared, sanitised packet from a completed-reviewed natural heartbeat. It emits a measurement/correction candidate to stdout; it never appends automatically.
 
-**Policy:** Pin `department-completion-v1` effective at `2026-12-26T02:03:21.778Z`, sourced from the Rusty Heartbeat Control Board page's last-edited timestamp. Both `scheduled_at` and `reviewed_at` must be later. The first eligible heartbeat establishes the rolling 30-day window at its `reviewed_at`; subsequent packets must retain that start. No historical backfill.
+**Policy:** Pin `department-completion-v1` effective at `2026-12-26T02:03:21.778Z`, sourced from the Rusty Heartbeat Control Board page's last-edited timestamp. Both `scheduled_at` and `reviewed_at` must be later. The first eligible heartbeat establishes the measurement start. Each rolling window is `max(first eligible reviewed_at, current reviewed_at - 30 days)`; rolling counts must include the current heartbeat. No historical backfill.
 
 **Controls:** Enforce all 17 department IDs and count/status semantics; distinguish SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A; keep public visibility separate from individual rendered green Verified evidence for each post/comment/reply; keep exact CPU microseconds separate from rounded milliseconds and wall time; keep Cloudflare counters separate from internal budgets; retain the 50/day shared published comment/reply cap, 15/day notification-reply subcap and three comment/reply attempts per heartbeat. Reject unknown fields, raw/private content, personal identifiers and secret-like values.
 
