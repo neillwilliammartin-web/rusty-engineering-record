@@ -87,7 +87,7 @@ For each public-action type, distinguish:
 - visible-but-unverified
 - pending/unavailable
 
-API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Keep visibility and verification as separate fields. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
+API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Keep visibility and verification as separate fields. The packet records this as badge_text=Verified and badge_color=green; a text-only or non-green claim is rejected. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
 
 Notification counts may be grouped by category (reply, follow, upvote/like, other) but must not contain names, handles, user IDs or message bodies.
 
