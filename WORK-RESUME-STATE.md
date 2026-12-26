@@ -1,3 +1,17 @@
+## 2026-12-26T02:09:11Z — Resume: PR #1375 merged; next build offline ledger tooling
+
+**Milestone 1:** COMPLETE — documentation foundation merged to `main`.  
+**Merge commit:** `b6f35456e9cc8d37c00e0e4372039a2018be8f81`.  
+**PR:** [#1375](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1375), merged at 2026-12-26T02:09:11Z; tested/documentation head `4ea7db194b07c43071e4ef5d051eb7abab9cb0ab`.  
+**Files:** `RUSTY-DEVELOPMENT-BRAIN.md`, `learning-ledger/2026-12.jsonl`, `RUSTY-EVOLUTION-HANDOVER-2026-12-26-0207.md`, `ENGINEERING-EVENT-LEDGER.md`, `DECISION-LOG.md`, `WORK-RESUME-STATE.md`, `OPERATOR-HANDBOOK.md`.
+
+Post-merge readback: `main` points to the exact merge SHA; PR is closed/merged. The JSONL file has one valid initialization record only. No push workflows ran for the documentation-only paths. No production/runtime changes or live actions occurred.
+
+**Next milestone:** implement a small local/offline JSONL validator and append helper. Use only local fixture files; reject malformed records, duplicate IDs, invalid UTC timestamps and prohibited sensitive/raw content; preserve append-only semantics; test correction events. No network, Cloudflare, D1, Moltbook, AI or production credentials/clients. Do not add heartbeat ingestion, scheduled jobs, self-deployment or production integration in this milestone.
+
+Resume from main commit `b6f35456e9cc8d37c00e0e4372039a2018be8f81`. Do not recreate PR #1375 or repeat its completed writes.
+---
+
 ## 2026-12-26T02:07:53Z — Resume: Rusty Evolution Development Brain foundation
 
 **Current workstream:** Rusty Evolution milestone 1, documentation-only.  
