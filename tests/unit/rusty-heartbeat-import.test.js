@@ -904,11 +904,11 @@ test('first reviewed natural heartbeat packet validates and produces an unappend
   assert.equal(candidate.policy_observations.internal_notification_drafting_reserve_used, null);
   assert.equal(candidate.policy_observations.internal_notification_drafting_reserve_limit, 15);
 
-  assert.equal(candidate.departments.find(row => row.id === 'public-action-safety').status, 'SAFE_HOLD');
-  assert.equal(candidate.departments.find(row => row.id === 'public-verification').status, 'FAIL');
-  assert.equal(candidate.departments.find(row => row.id === 'public-verification').completion_percent, 0);
-  assert.equal(candidate.departments.find(row => row.id === 'research-rss').completion_percent, 92.31);
-  assert.equal(candidate.departments.find(row => row.id === 'writing-quality-personality').completion_percent, 100);
+  assert.equal(candidate.departments.find(row => row.department_id === 'public-action-safety').status, 'SAFE_HOLD');
+  assert.equal(candidate.departments.find(row => row.department_id === 'public-verification').status, 'FAIL');
+  assert.equal(candidate.departments.find(row => row.department_id === 'public-verification').completion_percent, 0);
+  assert.equal(candidate.departments.find(row => row.department_id === 'research-rss').completion_percent, 92.31);
+  assert.equal(candidate.departments.find(row => row.department_id === 'writing-quality-personality').completion_percent, 100);
 
   assert.equal(candidate.public_activity.action_counts.reply.publicly_visible, 1);
   assert.equal(candidate.public_activity.action_counts.reply.visible_unverified, 1);
