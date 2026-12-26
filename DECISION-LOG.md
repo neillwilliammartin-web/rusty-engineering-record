@@ -1,3 +1,19 @@
+## Decision — 26 December 2026, 22:57 UTC: keep Moltbook geo-block fail-closed and retain Workflow inbox diagnostics
+
+**Decision:** Treat HTTP 403 `geo_blocked` as a platform refusal. Do not change egress, bypass the restriction, retry the rejected public action or claim publication. Keep the failed notification inbox page cursor held. Improve only the missing diagnostic propagation in the existing consolidated candidate.
+
+**Evidence:** Natural 22:45 Profile B heartbeat `rusty-online-20261226224500000` ran on Worker v449 at 100%. The scheduled invocation succeeded with 3,428 µs CPU (3.428 ms) and 1,459 ms wall time. The profile check and one public discussion-comment POST were rejected with 403 `geo_blocked`; submission evidence recorded `accepted: false`, with no remote comment ID, public visibility or rendered green Verified badge. The notification inbox read failed, but its exact upstream cause was not retained in the production Workflow report. The cursor remained held. Research checkpointing completed: 13 protected research steps, discovery 7/7, fresh-thread reads 3/3 and optional research 1/1. The attempted draft passed editorial review 9/10 (Silver); publication was rejected separately by the platform.
+
+**Fix:** PR #1434 carries the existing allowlisted notification read error summary through `runNotificationInboxPageWorkflow`, the durable `workflowSummary` and `proof.notificationInboxDiagnostics`. It preserves only safe name/code/path/status/platform/transport/fingerprint/retry metadata. Raw message text, untrusted platform hints and query-string cursor values are excluded. No cursor advance, acknowledgement, retry or public-write behaviour is changed.
+
+**Validation:** Exact candidate head `acef656823fc6a09542f4fef19084922b650be6c`. Source CI #52021159093, fast feedback #52021159077, first-pass writing #52021159071 and offline CPU profile #52021159074 all passed. PR #1434 remains open/unmerged; no deployment occurred.
+
+**Release boundary:** Controlled release #52018034185 failed the protected Cloudflare Free D1 reserve gate at 4,402,797 rows read and 15,523 written, above the protected 3.75m read reserve threshold. No upload or traffic change occurred. Recheck account-wide usage after a fresh UTC daily window; release only if all gates pass. Never bypass the reserve threshold.
+
+**Next:** review natural 23:15 Profile A at 23:30 UTC, then 23:45 Profile B at 00:00 UTC. The 00:00 release target is conditional on the 23:45 review, final exact-head checks and a fresh passing Cloudflare Free/D1 reserve snapshot.
+
+---
+
 ## Decision — 26 December 2026, 16:10 UTC: release PR #1428; keep ambiguous public verification quarantined
 
 **Decision and result:** Merge the single consolidated runtime candidate after all exact-head gates passed. PR #1428 merged at `16:07:58Z` from tested head `9fef2c60f1299071fc12f68fef33fe155280b075` as `c2a16245157941509a65fea0aea31b7466effa68`. Controlled release #51972906143 succeeded at `16:09:58Z`. Cloudflare independently confirms Worker v446, version `63287b05-b8b7-4af3-9049-489553e4af52`, deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`, 100% traffic, bundle SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`; Cron unchanged.
