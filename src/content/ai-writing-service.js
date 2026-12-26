@@ -349,7 +349,14 @@ function captureFirstAttemptDiagnostics(diagnostics) {
             required: review.questionAlignment.required === true,
             passed: review.questionAlignment.passed === true,
             matchedTokens: Array.isArray(review.questionAlignment.matchedTokens)
-              ? review.questionAlignment.matchedTokens.filter(item => typeof item === 'string').slice(0, 8) : []
+              ? review.questionAlignment.matchedTokens.filter(item => typeof item === 'string').slice(0, 8) : [],
+            ...(Number.isInteger(review.questionAlignment.questionTokenCount)
+              ? { questionTokenCount: Math.max(0, Math.min(64, review.questionAlignment.questionTokenCount)) } : {}),
+            ...(Number.isInteger(review.questionAlignment.requiredMatches)
+              ? { requiredMatches: Math.max(0, Math.min(16, review.questionAlignment.requiredMatches)) } : {}),
+            ...(typeof review.questionAlignment.failure === 'string' &&
+              /^[a-z0-9-]{2,64}$/iu.test(review.questionAlignment.failure)
+              ? { failure: review.questionAlignment.failure } : {})
           } } : {}),
       ...(Array.isArray(review.failedCategories)
         ? { failedCategories: [...new Set(review.failedCategories.filter(item => typeof item === 'string'))].slice(0, 8) }
