@@ -1,3 +1,14 @@
+## 2026-12-26T02:15:57Z — accept offline learning-ledger helper test milestone
+
+**Decision:** Accept the canonical main-branch helper plus its offline fixture coverage. PR #1377 merged as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238` after exact-head Source CI passed.
+
+**Evidence:** Tested PR head `32c2fe7d58e65638d03263daadbd50e5a112ee25`; Source CI run #51882537145 SUCCESS at 02:15:02Z; 17/17 ledger fixture tests passed and 11/11 release-approval tests passed. YAML validation and workflow parity passed.
+
+**Scope:** Tests use temporary local fixtures only. No runtime source or production resource changed. No Cloudflare, D1, Workflow, Cron, Moltbook, model, secrets, quotas, public-action limits, public actions, synthetic heartbeats, challenge replays or paid services were used.
+
+**Next:** Build an offline read-only evidence importer that produces candidate learning events for review. Do not append automatically or connect to production telemetry/credentials.
+
+
 ## 2026-12-26T02:13:10Z — test the existing main-branch Development Brain ledger helper
 
 **Decision:** Reconcile with the helper already present on main rather than keep two competing implementations. The main-branch implementation at `tools/rusty-learning-ledger/ledger.mjs` is the canonical local/offline tool for this milestone.
