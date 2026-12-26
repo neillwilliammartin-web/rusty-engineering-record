@@ -264,7 +264,7 @@ test('an initial discussion comment passes the source and 6/10 floor on its firs
   assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a useful reason; add one useful observation, distinction, example or fair challenge/i);
   assert.match(prompt, /fair challenge/i);
   assert.match(prompt, /answer the exact point and final direct question in the first sentence/i);
-  assert.match(prompt, /Brief\.finalDirectQuestion is the exact target\. Sentence one must answer it directly; check before returning and rewrite if it does not\./i);
+  assert.ok(prompt.includes('Answer shape: give an explicit yes/no or qualified verdict, then the reason'));
   assert.match(prompt, /Yes\/no only for a true binary question/i);
   assert.match(prompt, /answer the exact point and final direct question in the first sentence/i);
   assert.match(prompt, /Never manufacture agreement or disagreement.*No forced joke/i);
@@ -2265,6 +2265,7 @@ test('compact initial-discussion prompts preserve long final questions and make 
   const outputMarker = briefTail.indexOf('}. Output');
   const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
   assert.equal(brief.finalDirectQuestion, question);
+  assert.ok(prompt.includes('Answer shape: choose the specific source, item or option and explain why'));
   assert.match(prompt, /Brief\.finalDirectQuestion is present, the first sentence must answer that exact final question directly; treat it as the exact target/i);
   assert.match(prompt, /who\/what\/when\/where\/why\/how\/which questions/i);
   assert.match(prompt, /Do not default to yes\/no/i);
@@ -3594,6 +3595,7 @@ test('initial discussion prompts use a minimal source-first fallback when the re
   const user = calls[0].messages.find(message => message.role === 'user')?.content ?? calls[0].messages[1].content;
   assert.match(system, /Minimal source-first fallback/u);
   assert.ok(system.includes(finalQuestion), 'the exact final question survives optional-context trimming');
+  assert.ok(system.includes('Answer shape: give the concrete method or steps'));
   assert.ok(user.includes('SOURCE_DETAIL_MARKER'), 'the current source detail remains in the user reservation');
   assert.ok(system.length + user.length <= 2_500,
     'system instructions and the retained source fit the exact reserved input budget');
