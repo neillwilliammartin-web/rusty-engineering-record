@@ -1891,9 +1891,40 @@ function matchTrailingChallengeNumber(value) {
   return numeric ? { phrase: numeric[1], number: Number(numeric[1]), display: numeric[1] } : null;
 }
 
+function hasGroundedTwoClawScalarOperands(challengeText) {
+  const raw = String(challengeText ?? '');
+  if (!isExplicitTwoClawScalarTotal(raw)) return false;
+  const source = normalizeEvidence(raw);
+  const forceUnits = [...source.matchAll(/newtons?/gu)];
+  if (forceUnits.length !== 2) return false;
+  const firstSegment = source.slice(0, forceUnits[0].index);
+  const secondStart = forceUnits[0].index + forceUnits[0][0].length;
+  const secondSegment = source.slice(secondStart, forceUnits[1].index);
+  const first = matchTrailingChallengeNumber(firstSegment);
+  const second = matchTrailingChallengeNumber(secondSegment);
+  if (!first || !second || first.number <= 0 || second.number <= 0) return false;
+
+  const containsUnconsumedNumber = value =>
+    /[0-9]/u.test(value) || [...NUMBER_WORD_VALUES.keys()].some(phrase => {
+      const normalizedPhrase = normalizeEvidence(phrase);
+      return normalizedPhrase.length > 0 && value.includes(normalizedPhrase);
+    });
+  const firstPrefix = firstSegment.slice(0, firstSegment.length - first.phrase.length);
+  const firstCues = ['clawforce', 'clawexerts', 'clawexert', 'exerts', 'exert', 'exerting'];
+  const firstCueEnd = firstCues.reduce((latest, cue) => {
+    const index = firstPrefix.lastIndexOf(cue);
+    return index >= 0 ? Math.max(latest, index + cue.length) : latest;
+  }, -1);
+  if (firstCueEnd < 0 || containsUnconsumedNumber(firstPrefix.slice(firstCueEnd))) return false;
+
+  const secondRemainder = secondSegment.slice(0, secondSegment.length - second.phrase.length);
+  if (containsUnconsumedNumber(secondRemainder)) return false;
+  return true;
+}
+
 function deriveExplicitTwoClawScalarTotal(challengeText) {
   const raw = String(challengeText ?? '');
-  if (!isExplicitTwoClawScalarTotal(raw)) return null;
+  if (!hasGroundedTwoClawScalarOperands(raw)) return null;
   const source = normalizeEvidence(raw);
   const question = deriveQuestionEvidence(raw);
   const forceUnits = [...source.matchAll(/newtons?/gu)];
@@ -1927,7 +1958,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   const asksTotalForce = /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(normalizeEvidence(question ?? '')) ||
     /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(source);
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
-  if (isExplicitTwoClawScalarTotal(challengeText)) return false;
+  if (hasGroundedTwoClawScalarOperands(challengeText)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Net/resultant force is a vector question: a plus cue cannot replace direction.
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return true;
