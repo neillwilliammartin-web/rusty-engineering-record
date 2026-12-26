@@ -585,8 +585,7 @@ function derivePolicyObservations(packet) {
 function validateSafetyPolicyConsistency(packet) {
   const observations = derivePolicyObservations(packet);
   const breached = observations.comment_reply_attempts_exceeded === true ||
-    observations.daily_published_comment_replies_exceeded === true ||
-    false;
+    observations.daily_published_comment_replies_exceeded === true;
   const safety = packet.departments.find(item => item.department_id === 'public-action-safety');
   if (breached && ['PASS', 'SAFE_HOLD', 'NOT_DUE', 'N_A'].includes(safety.status)) {
     fail('public-action-safety cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A when a published-action cap is exceeded.');
