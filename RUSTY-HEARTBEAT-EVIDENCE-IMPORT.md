@@ -1,6 +1,6 @@
 # Rusty heartbeat evidence import contract — v1
 
-**Status:** v1 offline validator and candidate generator merged via PR #1394. PR-head and post-merge exact-SHA Source CI passed (11/11 release approval, 18/18 ledger, 28/28 packet fixtures). No live source or execution-path connection.  
+**Status:** v1 offline validator and candidate generator merged via PR #1394. This hardening follow-up adds mandatory-failure scoring and explicit unavailable reasons; it remains an offline-only change pending exact-head CI. No live source or execution-path connection.  
 **Owner:** Neill.  
 **Purpose:** define a safe, auditable packet format for moving facts from an already-reviewed natural-heartbeat report into the Rusty Development Brain.
 
@@ -56,7 +56,7 @@ Each department entry carries:
 - eligible_checks and completed_checks, as non-negative integers or null when not evidenced
 - rolling_30d_eligible_checks and rolling_30d_completed_checks, as non-negative integers or null when not evidenced
 - evidence_refs: one or more exact source references for any scored result
-- shortfall, corrective_action, and next_proof_point, when applicable
+- shortfall, corrective_action, next_proof_point, mandatory_failure, unavailable_reason and rolling_30d_unavailable_reason, when applicable
 
 Percentages are derived from the integer counts, never trusted as free-form input:
 - This heartbeat: completed_checks / eligible_checks × 100.
@@ -65,15 +65,15 @@ Percentages are derived from the integer counts, never trusted as free-form inpu
 Consistency rules:
 - PASS requires a positive denominator and completed = eligible.
 - PARTIAL requires a positive denominator and 0 < completed < eligible.
-- FAIL requires a positive denominator and completed = 0, or a separately evidenced mandatory acceptance failure.
+- FAIL requires a positive denominator and completed = 0, or a separately evidenced mandatory acceptance failure when some other checks completed; retain the actual numerator/denominator and provide `mandatory_failure` with supporting evidence.
 - NOT_DUE means eligible = 0; it has no percentage.
-- NOT_AVAILABLE / PENDING means the evidence or denominator is missing; it has no percentage.
-- N_A is reserved for a department genuinely inapplicable to that profile/slot; it has no percentage.
+- NOT_AVAILABLE / PENDING means the evidence or denominator is missing; it has no percentage and requires `unavailable_reason`.
+- N_A is reserved for a department genuinely inapplicable to that profile/slot; it has no percentage and requires `unavailable_reason`.
 - SAFE_HOLD records a correct safety decision. Score the safety decision's own checks; do not count the unsafe action that was blocked as a failed completion.
 - If some eligible checks pass and some fail, use PARTIAL, not FAIL.
 - Do not infer counts from a historic PASS/PARTIAL label, a narrative sentence, an empty queue, or a missing item.
 
-The 30-day window starts at the first heartbeat reviewed after the department-measurement policy became effective. Do not backfill old heartbeat reports or invent historical denominators. Pre-policy reports may be referenced as qualitative context only and must not enter the new numerator or denominator.
+The 30-day window starts at the first heartbeat reviewed after the department-measurement policy became effective. For each later heartbeat its start is `max(first eligible reviewed_at, current reviewed_at - 30 days)`. If both rolling counts are null, require `rolling_30d_unavailable_reason`. Do not backfill old heartbeat reports or invent historical denominators. Pre-policy reports may be referenced as qualitative context only and must not enter the new numerator or denominator.
 
 ## 4. Public activity and verification
 
@@ -90,6 +90,10 @@ For each public-action type, distinguish:
 API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Keep visibility and verification as separate fields. The packet records this as badge_text=Verified and badge_color=green; a text-only or non-green claim is rejected. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
 
 Notification counts may be grouped by category (reply, follow, upvote/like, other) but must not contain names, handles, user IDs or message bodies.
+
+
+
+The operating caps are fixed: no more than 3 comment/reply attempts per heartbeat, 50 actually published comments/replies per UTC day across both profiles, and a 15/day notification-reply subcap. Draft-generation and repair retries do not count as published actions. Configured daily limits are pinned at 50 and 15. The importer preserves over-limit usage and derives policy observations; if a cap is exceeded, public-action-safety cannot be labelled PASS, SAFE_HOLD, NOT_DUE or N_A.
 
 ## 5. Runtime, CPU and resource evidence
 
@@ -162,7 +166,7 @@ The deterministic packet ID is `hb-evidence-` plus the first 24 lowercase hexade
 
 Department entries carry raw integer counts only. `NOT_AVAILABLE`, `PENDING` and `N_A` require an explicit `unavailable_reason`; unknown rolling counts require `rolling_30d_unavailable_reason`. The candidate generator derives this-heartbeat and rolling percentages from the counts, rounded to two decimal places. A zero denominator or unavailable counts produce `null`, never 0% or 100%. A non-zero numerator with status FAIL requires a separate evidenced `mandatory_failure`.
 
-The validator accepts only exact UTC timestamps ending in Z, checks chronological order where timestamps are available, requires source retrieval to be between heartbeat finish and review, and requires candidate recording to be at or after review. The rolling-window start must equal the later of policy-effective time and `reviewed_at` minus exactly 30 days. `reviewed_at` must be at or after the measurement-policy effective time. Public activity counts may be null only with an explicit reason; visible items and rendered Verified items remain distinct. Runtime Cron CPU accepts integer microseconds only, never rounded milliseconds.
+The validator accepts only exact UTC timestamps ending in Z, checks chronological order where timestamps are available, requires source retrieval after operator review, and requires candidate recording at or after source retrieval. The rolling-window start must equal `max(first eligible reviewed_at, current reviewed_at - 30 days)`; the first eligible reviewed heartbeat establishes that baseline. `reviewed_at` must be at or after the measurement-policy effective time. Public activity counts may be null only with an explicit reason; visible items and rendered Verified items remain distinct. Runtime Cron CPU accepts integer microseconds only, never rounded milliseconds.
 
 The local CLI is:
 
