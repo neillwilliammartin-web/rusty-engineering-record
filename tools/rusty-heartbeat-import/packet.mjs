@@ -169,7 +169,7 @@ function validateEvidenceRefs(value, name, required = true, allowTestFixtures = 
   }
 }
 
-function validateCountPair(eligible, completed, name, status, departmentId) {
+function validateCountPair(eligible, completed, name, status, departmentId, mandatoryFailure) {
   if (status === 'N_A') {
     if (eligible !== null || completed !== null) fail(name + ' N_A counts must both be null.');
     return;
@@ -211,12 +211,12 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   exactKeys(item, [
     'department_id', 'status', 'eligible_checks', 'completed_checks',
     'rolling_30d_eligible_checks', 'rolling_30d_completed_checks', 'evidence_refs'
-  ], ['shortfall', 'corrective_action', 'next_proof_point'], name);
+  ], ['shortfall', 'corrective_action', 'next_proof_point', 'mandatory_failure', 'unavailable_reason', 'rolling_30d_unavailable_reason'], name);
   if (item.department_id !== DEPARTMENT_IDS[index]) {
     fail(name + '.department_id must be ' + DEPARTMENT_IDS[index] + ' in canonical order.');
   }
   if (!STATUSES.has(item.status)) fail(name + '.status is unsupported.');
-  validateCountPair(item.eligible_checks, item.completed_checks, name + '.this_heartbeat', item.status, item.department_id);
+  validateCountPair(item.eligible_checks, item.completed_checks, name + '.this_heartbeat', item.status, item.department_id, item.mandatory_failure);
 
   const rollingEligible = item.rolling_30d_eligible_checks;
   const rollingCompleted = item.rolling_30d_completed_checks;
@@ -225,6 +225,11 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   }
   nullableInteger(rollingEligible, name + '.rolling_30d_eligible_checks');
   nullableInteger(rollingCompleted, name + '.rolling_30d_completed_checks');
+  if (rollingEligible === null && rollingCompleted === null) {
+    text(item.rolling_30d_unavailable_reason, name + '.rolling_30d_unavailable_reason', 300);
+  } else if (item.rolling_30d_unavailable_reason !== undefined) {
+    fail(name + '.rolling_30d_unavailable_reason must be omitted when rolling counts are available.');
+  }
   if (rollingEligible !== null && rollingCompleted !== null) {
     if (rollingCompleted > rollingEligible) fail(name + ' rolling completed count cannot exceed eligible.');
     if (item.eligible_checks !== null && item.completed_checks !== null &&
@@ -236,6 +241,16 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   if (item.status === 'N_A' && (rollingEligible !== null || rollingCompleted !== null)) {
     fail(name + ' N_A must not carry rolling counts.');
   }
+  if (['NOT_AVAILABLE', 'PENDING', 'N_A'].includes(item.status)) {
+    text(item.unavailable_reason, name + '.unavailable_reason', 300);
+  } else if (item.unavailable_reason !== undefined) {
+    fail(name + '.unavailable_reason is allowed only for NOT_AVAILABLE, PENDING or N_A.');
+  }
+  if (item.status === 'FAIL' && item.completed_checks > 0) {
+    text(item.mandatory_failure, name + '.mandatory_failure', 500);
+  } else if (item.mandatory_failure !== undefined) {
+    fail(name + '.mandatory_failure is allowed only for a separately evidenced FAIL with a non-zero numerator.');
+  }
 
   const scored = ['PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD'].includes(item.status);
   const anyCountKnown = item.eligible_checks !== null || item.completed_checks !== null;
@@ -244,8 +259,8 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   for (const field of ['shortfall', 'corrective_action', 'next_proof_point']) {
     if (item[field] !== undefined) nullableText(item[field], name + '.' + field, 500);
   }
-  if (['PARTIAL', 'FAIL', 'NOT_AVAILABLE', 'PENDING'].includes(item.status) && !item.shortfall) {
-    fail(name + ' requires a shortfall or reason.');
+  if (['PARTIAL', 'FAIL'].includes(item.status) && !item.shortfall) {
+    fail(name + ' requires a shortfall.');
   }
 }
 
