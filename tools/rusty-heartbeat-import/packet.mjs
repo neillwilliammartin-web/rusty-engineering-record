@@ -117,7 +117,7 @@ function validateCountPair(eligible, completed, name, status) {
   if (completed > eligible) fail(name + '.completed cannot exceed eligible.');
   if (status === 'PASS' && (eligible === 0 || completed !== eligible)) fail(name + ' PASS requires a positive denominator and completed = eligible.');
   if (status === 'PARTIAL' && (eligible === 0 || completed === 0 || completed >= eligible)) fail(name + ' PARTIAL requires 0 < completed < eligible.');
-  if (status === 'FAIL' && (eligible === 0 || completed !== 0)) fail(name + ' FAIL requires a positive denominator and zero completed checks.');
+  if (status === 'FAIL' && (eligible === 0 || (completed !== 0 && completed > eligible))) fail(name + ' FAIL requires a positive denominator; a non-zero numerator needs a separately evidenced mandatory_failure.');
   if (status === 'NOT_DUE' && (eligible !== 0 || completed !== 0)) fail(name + ' NOT_DUE requires eligible = completed = 0.');
 }
 function validateDepartment(item, index) {
@@ -125,7 +125,7 @@ function validateDepartment(item, index) {
   exactKeys(item, [
     'department_id', 'status', 'eligible_checks', 'completed_checks',
     'rolling_30d_eligible_checks', 'rolling_30d_completed_checks', 'evidence_refs'
-  ], ['shortfall', 'corrective_action', 'next_proof_point'], name);
+  ], ['shortfall', 'corrective_action', 'next_proof_point', 'rolling_30d_unavailable_reason', 'mandatory_failure'], name);
   if (item.department_id !== DEPARTMENT_IDS[index]) fail(name + '.department_id must be ' + DEPARTMENT_IDS[index] + ' in canonical order.');
   if (!STATUSES.has(item.status)) fail(name + '.status is unsupported.');
   validateCountPair(item.eligible_checks, item.completed_checks, name + '.this_heartbeat', item.status);
@@ -136,15 +136,22 @@ function validateDepartment(item, index) {
       : 'MEASURED';
   if (rollingStatus === 'NOT_AVAILABLE') {
     if (item.rolling_30d_eligible_checks !== null || item.rolling_30d_completed_checks !== null) fail(name + ' rolling counts must both be null or both be integers.');
+    text(item.rolling_30d_unavailable_reason, name + '.rolling_30d_unavailable_reason', 300);
   } else {
+    if (item.rolling_30d_unavailable_reason !== undefined) fail(name + '.rolling_30d_unavailable_reason must be omitted when rolling counts are available.');
     integer(item.rolling_30d_eligible_checks, name + '.rolling_30d_eligible_checks');
     integer(item.rolling_30d_completed_checks, name + '.rolling_30d_completed_checks');
     if (item.rolling_30d_completed_checks > item.rolling_30d_eligible_checks) fail(name + ' rolling completed count cannot exceed eligible.');
   }
   const scored = ['PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD'].includes(item.status);
   evidenceRefs(item.evidence_refs, name + '.evidence_refs', scored);
-  for (const field of ['shortfall', 'corrective_action', 'next_proof_point']) {
+  for (const field of ['shortfall', 'corrective_action', 'next_proof_point', 'mandatory_failure']) {
     if (item[field] !== undefined) nullableText(item[field], name + '.' + field, 500);
+  }
+  if (item.status === 'FAIL' && item.completed_checks > 0) {
+    text(item.mandatory_failure, name + '.mandatory_failure', 500);
+  } else if (item.mandatory_failure !== undefined) {
+    fail(name + '.mandatory_failure is allowed only for a separately evidenced FAIL.');
   }
 }
 function validatePublicActivity(value) {
@@ -237,6 +244,10 @@ export function validateHeartbeatPacket(packet) {
     } else timestamp(packet[field], field);
   }
   if (packet.reviewed_at === null) fail('A completed-reviewed packet must have reviewed_at.');
+  const orderedTimes = ['scheduled_at', 'started_at', 'finished_at', 'reviewed_at'].map(k => packet[k] === null ? null : Date.parse(packet[k]));
+  for (let i = 1; i < orderedTimes.length; i++) {
+    if (orderedTimes[i - 1] !== null && orderedTimes[i] !== null && orderedTimes[i] < orderedTimes[i - 1]) fail('Heartbeat timestamps must be in scheduled, started, finished, reviewed order.');
+  }
   if (packet.review_state !== 'completed-reviewed') fail('Only completed-reviewed heartbeat packets can be imported.');
   exactKeys(packet.report_source, ['page_id', 'url', 'title', 'retrieved_at', 'revision'], ['export_sha256'], 'report_source');
   if (packet.report_source.page_id !== null) {
@@ -311,7 +322,13 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
     measurement_policy_version: packet.measurement_policy_version,
     measurement_policy_effective_at: packet.measurement_policy_effective_at,
     rolling_30d_window_start_at: packet.rolling_30d_window_start_at,
-    departments: packet.departments,
+    departments: packet.departments.map(item => ({
+      ...item,
+      completion_percent: item.eligible_checks > 0 && item.completed_checks !== null
+        ? Math.round(item.completed_checks / item.eligible_checks * 10000) / 100 : null,
+      rolling_30d_percent: item.rolling_30d_eligible_checks > 0 && item.rolling_30d_completed_checks !== null
+        ? Math.round(item.rolling_30d_completed_checks / item.rolling_30d_eligible_checks * 10000) / 100 : null
+    })),
     public_activity: packet.public_activity,
     runtime: packet.runtime,
     resources: packet.resources,
