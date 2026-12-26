@@ -8,7 +8,7 @@
 - Preserve actual numerator/denominator and derive percentages; do not rewrite the counts to force a status.
 - The rolling window remains `max(first eligible reviewed_at, current reviewed_at - 30 days)`; current heartbeat counts must be included.
 
-**Verification at decision time:** 45 offline fixture tests were present in the candidate. Exact-head Rusty Source CI and review were pending; do not merge until both pass.
+**Verification at decision time:** 46 offline fixture tests were present in the candidate. Exact-head Rusty Source CI and review were pending; do not merge until both pass.
 
 **Safety:** No packet has been imported or appended. No historic backfill, live heartbeat, Notion/Cloudflare/D1/Moltbook access, production resource, Worker, Workflow, Cron, model, secret, binding, quota, public action or paid service changed.
 
