@@ -390,3 +390,12 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Test branch: `test/rusty-learning-ledger-offline-20261226`; initial base `2f47334d1880a8dea0bafc6585fd0234bf519002`; test file commit `5f3f1331ca5d7c83e28e9b90ecb8fda7a7f58ec1`; workflow commit `2c52792e58ed75d4bb9462451cd7a32e71378858`.
 - Exact-head CI and final review remain pending. No test result is claimed yet.
 - No runtime source, Worker, Workflow, D1, Cron, Moltbook activity, model, secret, binding, quota, public-action limit, production setting, public write, synthetic heartbeat, challenge replay, paid service or production data mutation occurred.
+
+
+### 2026-12-26T02:15:57Z — offline learning-ledger helper tests merged
+- PR #1377 merged to main as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`; exact tested PR head `32c2fe7d58e65638d03263daadbd50e5a112ee25`.
+- Exact-head Source CI run #51882537145 completed SUCCESS at 02:15:02Z. Release-approval fixture tests: 11/11 pass. Rusty learning-ledger fixture tests: 17/17 pass. Workflow YAML validation and main/release workflow parity also passed.
+- The merged change adds only 17 local temporary-fixture tests and one Source CI step. The canonical helper remains `tools/rusty-learning-ledger/ledger.mjs`; no duplicate helper was added.
+- PR #1376 was closed unmerged as a superseded duplicate implementation. PR #1377 uses the helper already on main.
+- No production runtime source, Worker, Workflow, D1, Cron, Moltbook activity, model, secret, binding, quota, public-action limit or deployment setting changed. No production data mutation, public action, synthetic heartbeat, challenge replay or paid service occurred.
+- Next: design and test a read-only, offline evidence importer that emits candidate learning events for review only. No automatic append or production connection.
