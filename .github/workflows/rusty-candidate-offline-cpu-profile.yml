@@ -54,6 +54,8 @@ on:
       - 'scripts/benchmark-london-time.mjs'
       - 'scripts/benchmark-idea-bank-normalisation.mjs'
       - 'scripts/benchmark-scheduled-launcher.mjs'
+      - 'scripts/benchmark-scheduled-launcher-cold.mjs'
+      - 'tests/scripts/benchmark-scheduled-launcher-cold.test.mjs'
       - 'tests/summarize-cpu-profiles.test.mjs'
       - 'tests/rusty-observability-social-pulse-watchdog.test.mjs'
       - 'tests/rusty-cron-watchdog.test.mjs'
@@ -101,6 +103,11 @@ jobs:
           node --cpu-prof --cpu-prof-dir=profile/scheduled --test --test-concurrency=1 tests/worker/workflow-scheduled-launcher.test.js tests/worker/scheduled-handler.test.js tests/rusty-cron-watchdog.test.mjs
           mkdir -p profile/scheduled-launcher-benchmark
           node --cpu-prof --cpu-prof-dir=profile/scheduled-launcher-benchmark scripts/benchmark-scheduled-launcher.mjs
+          node --test --test-concurrency=1 tests/scripts/benchmark-scheduled-launcher-cold.test.mjs
+          mkdir -p profile/cold-scheduled-launcher
+          for run in 1 2 3; do
+            node --cpu-prof --cpu-prof-dir=profile/cold-scheduled-launcher scripts/benchmark-scheduled-launcher-cold.mjs
+          done
           node --cpu-prof --cpu-prof-dir=profile/reporting --test --test-concurrency=1 tests/unit/heartbeat-reporting.test.js tests/worker/posthog-telemetry.test.js tests/rusty-observability-social-pulse-watchdog.test.mjs tests/summarize-cpu-profiles.test.mjs
       - name: Profile writing and notification units (offline only)
         run: |
