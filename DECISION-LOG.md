@@ -1,3 +1,15 @@
+## 2026-12-26T04:15:53Z — merge PR #1403: correct heartbeat evidence timestamp chronology
+
+**Decision:** Merge the offline-only timestamp correction after exact-head Source CI passed and GitHub confirmed the PR mergeable. Owner's standing authorisation for safe offline fixes applies.
+
+- PR #1403 merged from exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a` as merge commit `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`.
+- Exact-head Source CI #51895384869 SUCCESS; post-merge Source CI #51895458311 SUCCESS. Both passed 11/11 release approval, 18/18 ledger, 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity. Full suite, exact proof and production/isolated build stages skipped because no npm lockfile; no runtime build/deployment claimed.
+- Report retrieval is now constrained to at/after heartbeat finish and at/before operator review. Candidate recording is constrained to at/after operator review.
+- Internal 15/day Workers AI notification-drafting reserve remains preserved as resource telemetry, not a public publishing sub-cap. Shared 50/day public cap and max3/heartbeat unchanged.
+- No production/runtime resource, live heartbeat, public action, packet import or learning-ledger append occurred.
+
+---
+
 ## 2026-12-26T04:12:16Z — close stale PR #1397 without merging
 
 **Decision:** Close PR #1397 unmerged after confirming its documentation branch is superseded and contains conflicting policy/CLI statements.
