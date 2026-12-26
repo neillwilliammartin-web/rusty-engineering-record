@@ -1068,6 +1068,151 @@ test('a visible-unverified accepted thread comment is isolated while independent
   ]);
 });
 
+test('a visible-unverified comment with a completed verification receipt does not starve independent comments', async () => {
+  const step = durableStep();
+  const calls = [];
+  const remoteId = 'moltbook-verified-receipt-comment';
+  const pendingActionId = 'notification-reply:verified-receipt-visible-unverified';
+  const pendingJob = {
+    ...job,
+    id: pendingActionId,
+    idempotencyKey: pendingActionId,
+    state: 'held',
+    payload: { ...job.payload, text: 'Already accepted publicly.' }
+  };
+  const pendingIntent = {
+    ...intent,
+    id: pendingActionId,
+    idempotencyKey: pendingJob.idempotencyKey,
+    payload: pendingJob.payload
+  };
+  const pendingSubmission = {
+    actionId: pendingActionId,
+    jobId: pendingActionId,
+    idempotencyKey: pendingJob.idempotencyKey,
+    state: 'receipt-saved',
+    receipt: {
+      transportOutcome: 'accepted',
+      submissionResult: {
+        accepted: true,
+        verified: true,
+        published: true,
+        verificationRequired: true,
+        answerSubmissionAttempted: true,
+        verificationAttemptCount: 2,
+        remoteId,
+        remoteKind: 'comment',
+        verificationStatus: 'verified'
+      }
+    }
+  };
+  const pendingOutcome = {
+    actionId: pendingActionId,
+    idempotencyKey: pendingJob.idempotencyKey,
+    transportOutcome: 'accepted',
+    publicReadback: 'visible-unverified',
+    publicReadbackEvidence: {
+      available: true,
+      visible: true,
+      remoteId,
+      verificationStatus: 'pending',
+      threadListed: true,
+      renderedVerificationStatus: 'unknown',
+      renderedBadgeEvidence: {
+        source: 'public-post-page-html',
+        found: false,
+        verified: false,
+        evidence: 'rendered-comment-or-green-badge-not-found'
+      },
+      readbackSource: 'anonymous-public-thread-comments',
+      evidence: 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed',
+      readbackAt: now
+    },
+    submissionEvidence: {
+      remoteId,
+      verificationRequired: true,
+      verificationStatus: 'verified',
+      verified: true,
+      verificationAttemptCount: 2,
+      verificationAnswerWasSubmitted: false
+    },
+    resolution: {
+      state: 'uncertain',
+      retryable: false,
+      reason: 'comment-visible-verification-pending'
+    },
+    recordedAt: now
+  };
+  const independentComment = {
+    ...job,
+    id: 'ordinary-comment:independent-after-verified-receipt',
+    idempotencyKey: 'moltbook:ordinary-comment:independent-after-verified-receipt',
+    kind: 'ordinary-comment',
+    state: 'queued'
+  };
+  const reservationId = 'usage-reservation:independent-after-verified-receipt';
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [{
+          submission: pendingSubmission,
+          job: pendingJob,
+          intent: pendingIntent,
+          outcome: pendingOutcome
+        }];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pendingJob, independentComment];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return {
+            status: 'prepared',
+            submission: { actionId: id, jobId: id, usageReservationId }
+          };
+        }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope(),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.deepEqual(input.jobs.map(item => item.id), [independentComment.id],
+        'a previously verified visible comment must not monopolise the fresh-comment slot');
+      return {
+        status: 'prepared',
+        job: independentComment,
+        preparedPublicAction: {
+          actionId: independentComment.id,
+          kind: independentComment.kind,
+          reservationId,
+          utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentComment.id);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['save-preparation', independentComment.id, now, reservationId]
+  ]);
+});
+
 test('a visible-unverified comment with retryable resolution remains readback-only', async () => {
   const step = durableStep();
   const pendingActionId = 'thread-participation:retryable-visible';
