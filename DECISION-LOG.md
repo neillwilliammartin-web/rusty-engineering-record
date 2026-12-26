@@ -1,3 +1,16 @@
+## 2026-12-26T04:12:16Z — close stale PR #1397 without merging
+
+**Decision:** Close PR #1397 unmerged after confirming its documentation branch is superseded and contains conflicting policy/CLI statements.
+
+- PR #1397 closed at 04:12:05Z; exact PR head `6089b0763f7c0bd5d8faed27fb0850e0b072cab7`; branch preserved, not deleted or rewritten.
+- Compared its exact branch `docs/rusty-evidence-packet-v1-1-20261226` with current `main`: 50 commits behind. It still described a 15/day notification-reply publishing sub-cap, 42 packet tests, omitted mandatory-failure and unavailable-reason semantics, and documented a mandatory ledger argument that the actual candidate CLI does not require.
+- Current `main` already contains the valid evidence and badge rules plus the later PR #1399/#1400 hardening. Merging the stale branch would regress policy accuracy.
+- No unique required changes justified rebasing/cherry-picking. Original branch and audit history remain intact.
+
+**Safety:** No runtime or production change, no live Moltbook activity, no D1/ledger write, no branch deletion and no paid service.
+
+---
+
 ## 2026-12-26T04:10:07Z — merge offline notification-reserve accounting correction
 
 **Decision:** Merge PR #1400 after exact-head and post-merge Source CI passed. The internal 15/day notification-drafting reserve is a resource constraint, not a public publishing cap.
