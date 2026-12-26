@@ -2264,7 +2264,7 @@ test('compact initial-discussion prompts preserve long final questions and make 
   assert.equal(brief.finalDirectQuestion, question);
   assert.match(prompt, /Brief\.finalDirectQuestion is present, the first sentence must answer that exact final question directly; treat it as the exact target/i);
   assert.match(prompt, /who\/what\/when\/where\/why\/how\/which questions/i);
-  assert.match(prompt, /first sentence must answer it directly/i);
+  assert.match(prompt, /first sentence must answer that exact final question directly/i);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
