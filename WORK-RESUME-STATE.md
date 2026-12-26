@@ -1,3 +1,14 @@
+## 2026-12-26T04:10:16Z — exact-head CI found one stale fixture timestamp; corrected, rerun pending
+
+- PR #1401 remains OPEN / READY FOR REVIEW / NOT MERGED. The initial exact PR-head Source CI run #51894755884 checked out SHA `7ec51e55a583b47217aa2f256fc943af9fbc8f38`.
+- Source CI: release-approval fixtures 11/11 PASS; learning-ledger fixtures 18/18 PASS; heartbeat packet fixtures 45/46 PASS. The single failure was the pre-policy heartbeat fixture: its inherited report-retrieval timestamp preceded the simulated heartbeat finish, so the new chronology guard correctly rejected it before the test could assert the pre-policy measurement rejection.
+- Corrected the fixture in commit `7b2db58f4bb90163e0b18c2fab9044a390a0be02` by setting retrieval to 01:50Z, after the fixture heartbeat finishes at 01:47:42Z and before review at 01:55:59Z. No implementation relaxation.
+- Next: add this checkpoint to PR docs, then obtain the final branch head SHA and rerun exact-head Source CI. Do not merge until all 46 packet tests and remaining required checks pass.
+- Current importer correction remains offline-only: no notification-reply sub-cap, shared 50/day and max3/heartbeat; report retrieval between finish and review; candidate recorded after review. No production or live Moltbook change.
+- 02:45 evidence packet remains blocked by missing exact public item URL; no packet candidate or ledger append.
+
+---
+
 ## 2026-12-26T04:09:07Z — PR #1401 opened for offline importer policy alignment; exact-head CI pending
 
 - Current canonical base: `main` at `adf12eff41646b8b5ebdc5246d0e70d197cebaba`. Scorecard hardening (mandatory failure and explicit unavailable reasons) is already present there; exact-main Source CI #51894258698 succeeded.
