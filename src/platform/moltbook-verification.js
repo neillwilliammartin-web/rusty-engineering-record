@@ -1868,6 +1868,29 @@ function isExplicitTwoClawScalarTotal(challengeText) {
     exertionCount >= 2 || firstClawNounAndOtherExertion) &&
     !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   if (!explicitStandalonePlus && !explicitOtherClawPair) return false;
+
+  // The last number word must consume the whole operand. In particular,
+  // "twenty two one" must not silently degrade to the trailing "one".
+  const containsUnconsumedNumber = value =>
+    /[0-9]/u.test(value) || [...NUMBER_WORD_VALUES.keys()].some(phrase => {
+      const normalizedPhrase = normalizeEvidence(phrase);
+      return normalizedPhrase.length > 0 && value.includes(normalizedPhrase);
+    });
+  const firstSegment = source.slice(0, firstUnit.index);
+  const secondSegment = source.slice(firstUnit.index + firstUnit[0].length, secondUnit.index);
+  const firstNumber = matchTrailingChallengeNumber(firstSegment);
+  const secondNumber = matchTrailingChallengeNumber(secondSegment);
+  if (!firstNumber || !secondNumber) return false;
+  const firstPrefix = firstSegment.slice(0, firstSegment.length - firstNumber.phrase.length);
+  const firstCues = ['clawforce', 'clawexerts', 'clawexert', 'exerts', 'exert', 'exerting'];
+  const firstCueEnd = firstCues.reduce((latest, cue) => {
+    const index = firstPrefix.lastIndexOf(cue);
+    return index >= 0 ? Math.max(latest, index + cue.length) : latest;
+  }, -1);
+  if (firstCueEnd >= 0 && containsUnconsumedNumber(firstPrefix.slice(firstCueEnd))) return false;
+  const secondRemainder = secondSegment.slice(0, secondSegment.length - secondNumber.phrase.length);
+  if (containsUnconsumedNumber(secondRemainder)) return false;
+
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
   const otherClawIndex = otherTokenIndex >= 0
