@@ -1025,7 +1025,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.equal(h.platform.writes.length, 1, 'the successful Neuron-accounted draft must reach the public submit adapter');
   assert.equal(h.platform.writes[0].id, job.id);
   assert.equal(result.job.payload.text, aiCalls[0].response);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(aiCalls.length, 2, 'the independent critic receives its own accounted AI call');
   assert.equal(h.platform.writes.length, 1, 'the accepted real AI draft must reach the public submit adapter exactly once');
   assert.deepEqual(pipelineEvents, ['save-intent', 'submit', 'readback'],
     'durable intent must precede one public write and its public readback');
@@ -1044,8 +1044,8 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
   assert.match(aiCalls[0].input.messages.map(message => message.content).join('\\n'), /comedian-technique|comedy-technique/);
   assert.match(aiCalls[0].input.messages[1].content, /phrase|meaning|CockneyVocabulary/i);
   const usage = await runtime.repository.getAiUsageReport(now);
-  assert.equal(usage.calls, 1);
-  assert.equal(usage.measured, 23);
+  assert.equal(usage.calls, 2, 'writer and independent critic calls are both Neuron-accounted');
+  assert.equal(usage.measured, 46);
   const drafts = await runtime.repository.listPostDraftHistory(10);
   assert.equal(drafts[0].aiGenerated, true);
   const creativeUse = await runtime.researchRepository.listResearchRecords({ kind: 'creative-use' });
@@ -1274,7 +1274,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsFirstPassAccepted, 1);
   assert.equal(result.initialCommentsFirstPassFailures, 0);
   assert.equal(result.initialCommentsRepairedAccepted, 0);
-  assert.equal(aiCalls.length, 1);
+  assert.equal(aiCalls.length, 2, 'the independent critic receives its own accounted AI call');
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/u);
   assert.match(firstCommentPrompt, /one precise detail/u);
@@ -1285,8 +1285,8 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
     'unrelated RSS items must not compete with the current discussion source');
   assert.match(firstCommentPrompt, /natural Cockney London voice|recognisable Cockney London voice/u);
   const usage = await runtime.repository.getAiUsageReport(now);
-  assert.equal(usage.calls, 1);
-  assert.equal(usage.measured, 19);
+  assert.equal(usage.calls, 2, 'writer and independent critic calls are both Neuron-accounted');
+  assert.equal(usage.measured, 38);
   assert.equal(usage.purposes['initial-discussion-comments'].calls, 1);
   const jobs = await runtime.repository.listOpenJobs(10);
   assert.equal(jobs.length, 1);
