@@ -453,6 +453,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
         return {
           accepted: true,
           text: 'The useful distinction is between storing everything and preserving the one detail that changes the next decision. Otherwise memory becomes an attic with a search box.',
+          editorialReview: validCommentEditorialReview,
           aiWriting: {
             provider: 'cloudflare-workers-ai',
             model: '@cf/google/gemma-4-26b-a4b-it',
@@ -1130,6 +1131,7 @@ test('default initial-discussion drafting capacity is three while preserving the
     return {
       accepted: true,
       text: draftTexts[writerCalls - 1],
+      editorialReview: validCommentEditorialReview,
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
         neurons: 12, reservationId: 'default-cap-reservation-' + writerCalls, usageVerified: true }
     };
@@ -1187,6 +1189,7 @@ test('explicit initial-discussion drafting capacity overrides the default of thr
     return {
       accepted: true,
       text: `A useful, specific contribution number ${writerCalls} that advances this discussion.`,
+      editorialReview: validCommentEditorialReview,
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
         neurons: 12, reservationId: `override-cap-reservation-${writerCalls}`, usageVerified: true }
     };
@@ -1254,6 +1257,7 @@ test('successful first-pass repair retains the original discussion failure diagn
     return {
       accepted: true,
       text: 'A useful, specific point about keeping the latest thread detail in a durable note.',
+      editorialReview: validCommentEditorialReview,
       repairAttempts: 1,
       firstAttemptFailure: 'comment-incomplete-or-unpunctuated',
       firstAttemptDiagnostics: { reasons: ['incomplete-final-word'] },
@@ -2666,7 +2670,7 @@ test('a transient provider failure defers one candidate to the next natural wake
     async draftComment() {
       draftCalls += 1;
       if (draftCalls === 1) throw new Error('temporary provider timeout');
-      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
