@@ -2573,6 +2573,34 @@ test('returns actual community submission time and heartbeat state to the Workfl
     dayUtc: '2026-12-06',
     resetAt: '2026-12-07T00:00:00.000Z'
   };
+  h.storage.getCommunityActionReservation = async () => null;
+  h.storage.reserveCommunityAction = async ({ idempotencyKey }) => ({
+    ok: true, reservation: { idempotencyKey }
+  });
+  h.storage.markCommunityActionUncertain = async () => true;
+  h.storage.settleCommunityAction = async () => true;
+  h.storage.releaseCommunityAction = async () => true;
+  h.storage.saveResearchRecord = async () => true;
+  h.ports.communityActions = {
+    async submit(intent) {
+      const result = await h.platform.submit(intent);
+      return { ...result, submittedAt, result: { data: { comment: { id: 'remote-state-handoff' } } } };
+    },
+    async readback(intent) {
+      const result = await h.platform.readPublic(intent.id, intent);
+      return {
+        ...result,
+        verified: false,
+        remoteId: 'remote-state-handoff',
+        commentId: 'remote-state-handoff',
+        verificationStatus: 'pending',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'remote-state-handoff', found: false, verified: false
+        }
+      };
+    }
+  };
   const discussion = createJob({
     id: 'discussion-state-handoff',
     idempotencyKey: 'moltbook:discussion-state-handoff',
