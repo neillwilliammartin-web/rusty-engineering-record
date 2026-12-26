@@ -1,4 +1,5 @@
 import { isAiWritingProof } from '../content/ai-writing-proof.js';
+import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
 import { COMMENT_POLICY } from '../domain/comment-policy.js';
 import { createJob } from '../domain/jobs.js';
 import { createPublicActionIntent, resolvePublicAction } from '../domain/public-actions.js';
