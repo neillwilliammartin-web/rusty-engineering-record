@@ -47,6 +47,7 @@ function packet(overrides = {}) {
   verification.status = 'PARTIAL';
   verification.eligible_checks = 2;
   verification.completed_checks = 1;
+  verification.shortfall = 'Fixture-only: one of two public verification checks is incomplete.';
   verification.rolling_30d_eligible_checks = 2;
   verification.rolling_30d_completed_checks = 1;
   const rss = departments.find(x => x.department_id === 'research-rss');
