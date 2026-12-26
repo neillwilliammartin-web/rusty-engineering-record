@@ -1138,8 +1138,16 @@ export function buildHeartbeatReport({
       ? 'A public action is visible on Moltbook, but the green Verified badge has not been confirmed.'
       : event.description);
   const scheduledWakes = buildScheduledWakeSummaries(normalizedEvents);
+  const latestWorkflowSummary = normalizedEvents.slice().reverse()
+    .map(event => event?.details?.workflowSummary)
+    .find(summary => summary && typeof summary === 'object');
+  const notificationPageCursorCommitted = latestWorkflowSummary?.notificationPageFullyProcessed === true &&
+    latestWorkflowSummary?.notificationPageCursorStatus === 'committed';
   const cleanPending = pendingWork.map(cleanLine).filter(Boolean);
-  const cleanProblems = problems.map(cleanLine).filter(Boolean);
+  const cleanProblems = problems.map(cleanLine).filter(Boolean).filter(problem =>
+    !(notificationPageCursorCommitted &&
+      problem === 'Notification scanning is incomplete; the current page or post must be completed before advancing the saved cursor.')
+  );
   if (counts.initialCommentsDraftFailures > 0) {
     cleanProblems.push(`${counts.initialCommentsDraftFailures} initial discussion comment draft(s) were rejected and not published.`);
   }
@@ -1161,11 +1169,6 @@ export function buildHeartbeatReport({
   if (counts.unclassifiedNotificationsHeld > 0) {
     cleanProblems.push(counts.unclassifiedNotificationsHeld + ' unfamiliar notification(s) were held for safe classification; no reply or retirement was attempted.');
   }
-  const latestWorkflowSummary = normalizedEvents.slice().reverse()
-    .map(event => event?.details?.workflowSummary)
-    .find(summary => summary && typeof summary === 'object');
-  const notificationPageCursorCommitted = latestWorkflowSummary?.notificationPageFullyProcessed === true &&
-    latestWorkflowSummary?.notificationPageCursorStatus === 'committed';
   if (counts.notificationPageContinuations > 0 || counts.notificationPostContinuations > 0) {
     cleanProblems.push(notificationPageCursorCommitted
       ? 'The current notification page was fully processed and its cursor was committed; additional notification pages or post/comment follow-up remain queued for later natural heartbeats.'
