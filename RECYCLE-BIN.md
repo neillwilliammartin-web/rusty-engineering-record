@@ -2969,3 +2969,12 @@ All three original source refs remain present. No deletion, movement, rewrite or
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
 |---|---|---|---|---|---|---|
 | 2026-12-26 | `fix/rusty-two-comment-continuations-20261226` | `de67740e6eb7e5b348b809f4cde5dcbc0f78545f` | `archive/recycle-bin/2026-12/branch-fix-rusty-two-comment-continuations-20261226-de67740e` | PR #1433 closed unmerged; superseded by active PR #1434 | PR #1433 explicitly identifies #1434 as its replacement on updated production base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`. Archive ref independently compared with source: `identical`, 0 ahead / 0 behind. | Original source ref retained; no deletion or rewrite |
+
+
+## 2026-12-26T22:37:21.238Z — three superseded/merged runtime branches archived (3/3 exact SHA)
+
+| Original source branch | Exact source SHA | Archive ref | PR disposition / reason | Verification |
+|---|---|---|---|---|
+| `fix/consolidated-heartbeat-1745-2145-20261226` | `aa68e0d25e3cb36ccc35e67dd6015705232aa9d5` | `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-1745-2145-20261226-aa68e0d2` | PR #1432 merged as production commit 7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32; source branch is historical after merge. | Exact source/archive comparison: identical, 0 ahead / 0 behind. Original ref retained. |
+| `fix/quarantined-recovery-rendered-badge-20261226` | `51bc058985f5a9bcf351c7ec814c499690b7f021` | `archive/recycle-bin/2026-12/branch-fix-quarantined-recovery-rendered-badge-20261226-51bc0589` | PR #1431 merged as production commit b0892326d6d3b0300a5faaa4bd12caf949669857; source branch is historical after merge. | Exact source/archive comparison: identical, 0 ahead / 0 behind. Original ref retained. |
+| `fix/rusty-discussion-recovery-badge-evidence-20261226` | `aef104c54afedfc93b54ed3e111897b2a5ae3014` | `archive/recycle-bin/2026-12/branch-fix-rusty-discussion-recovery-badge-evidence-20261226-aef104c5` | PR #1430 closed unmerged and superseded by merged PR #1431; exact source snapshot retained for audit. | Exact source/archive comparison: identical, 0 ahead / 0 behind. Original ref retained. |
