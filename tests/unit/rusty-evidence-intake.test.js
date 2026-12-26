@@ -21,7 +21,8 @@ Rolling 30 days: eligible 12, completed 10, reliability 83.33%.
 ### 10. CPU evidence
 workersInvocationsScheduled.cpuTimeUs=4600
 Observability rounded CPU=4 ms
-Narrative paragraph never copied into a candidate.
+    assert.equal(output.includes('Narrative paragraph never copied into a candidate.'), false);
+    assert.equal(output.includes('Rendered green Verified badge confirmed'), false);
 `;
 const FIXTURE_LEDGER = '{"fixture":"must remain unchanged"}
 ';
