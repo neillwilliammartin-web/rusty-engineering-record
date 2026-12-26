@@ -42,7 +42,7 @@ const SHA256 = /^[a-f0-9]{64}$/i;
 const FORBIDDEN_KEYS = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|private[_-]?data|private[_-]?message|raw[_-]?(?:content|text|prompt|draft|message|post|comment)|draft[_-]?(?:text|content)|post[_-]?text|comment[_-]?text|user[_-]?(?:id|handle|name)|username|handle|email|phone|address|display[_-]?name|sender|author|actor|account[_-]?id)/i;
 const SECRET_VALUES = [
   /\bBearer\s+[A-Za-z0-9._~+\/-]{12,}/i,
-  /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|authorization)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i,
+  /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|authorization)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i,
   /\b(?:sk|rk|ghp|gho|ghu|ghs|ghr|xox[baprs])-[-A-Za-z0-9_]{12,}\b/i,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/
 ];
@@ -73,6 +73,8 @@ function textValue(value, label, max = 500) {
   }
   if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(value) ||
       /\B@[A-Za-z0-9_]{2,}/.test(value) ||
+      PHONE_LIKE.test(value) ||
+      SIGNED_URL.test(value) ||
       SECRET_VALUES.some(pattern => pattern.test(value))) {
     fail(label + ' contains prohibited personal or secret-like content.');
   }
