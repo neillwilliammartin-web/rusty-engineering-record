@@ -557,6 +557,10 @@ jobs:
         if: ${{ hashFiles('tests/unit/rusty-learning-ledger.test.js') != '' }}
         run: node --test tests/unit/rusty-learning-ledger.test.js
 
+      - name: Run Rusty read-only evidence intake fixture tests
+        if: ${{ hashFiles('tests/unit/rusty-evidence-intake.test.js') != '' }}
+        run: node --test tests/unit/rusty-evidence-intake.test.js
+
       - name: Ensure source and release workflow definitions match the default branch
         shell: bash
         run: |
