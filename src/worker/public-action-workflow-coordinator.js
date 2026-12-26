@@ -112,7 +112,7 @@ function runtimeFor(runtimeFactory, env, envelope) {
   return runtime;
 }
 
-const PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS = 6 * 60 * 60_000;
+const PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS = 30 * 60_000;
 
 function isSafelyIsolatedQuarantinedPost(pending) {
   const receipt = pending?.submission?.receipt;
@@ -380,6 +380,7 @@ export async function runPublicActionPreparationStep({
   notificationSyncSummary = null,
   leaseContinuation = null,
   profileCheckSummary = null,
+  commentOnlyContinuation = false,
   runtimeFactory = createRustyWorkerRuntime,
   heartbeatRunner = runHeartbeat
 } = {}) {
@@ -534,7 +535,7 @@ export async function runPublicActionPreparationStep({
     }
     // A recent visible-but-unverified readback remains uncertain and must never
     // be resubmitted, but it must not monopolise every heartbeat. Revisit it on
-    // a bounded six-hour readback cadence while unrelated due jobs continue.
+    // a bounded 30-minute GET-only readback cadence while unrelated due jobs continue.
     const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(50, now);
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');
@@ -574,6 +575,7 @@ export async function runPublicActionPreparationStep({
       deferRecoveryForIndependentWork = dueJobs.some(job =>
         profilePermittedKinds.has(job?.kind) &&
         !pendingActionIds.has(job?.id) &&
+        (!commentOnlyContinuation || ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) &&
         permittedKinds?.has(job?.kind));
     }
     if (pendingForRecovery && !deferRecoveryForIndependentWork) {
@@ -715,8 +717,10 @@ export async function runPublicActionPreparationStep({
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
+    // A continuation is a second discussion slot, never a second post/follow slot.
     const jobs = dueJobs.filter(job => profilePermittedKinds.has(job?.kind) &&
       !pendingActionIds.has(job?.id) &&
+      (!commentOnlyContinuation || ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) &&
       (!permittedKinds || permittedKinds.has(job?.kind)));
     if (jobs.length === 0) {
       return {

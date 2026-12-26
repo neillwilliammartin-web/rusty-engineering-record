@@ -1290,6 +1290,7 @@ test('a budget-deferred RSS feed checkpoints this wake and retries from the same
   assert.equal(outcome.envelope.phase, 'complete');
   assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:openai-news'));
 });
+
 test('active RSS cursor resumes despite the ordinary schedule retry window', async () => {
   const repository = {
     async listResearchRecords({ kind }) {

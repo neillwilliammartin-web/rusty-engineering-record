@@ -146,6 +146,45 @@ test('Profile B without pending submissions remains read-only when no community 
   assert.equal(step.calls.length, 1);
 });
 
+test('same-heartbeat continuation selects comments and replies only', async () => {
+  const step = durableStep();
+  const calls = [];
+  const threadJob = { ...job, id: 'thread-participation:continuation', kind: 'thread-participation' };
+  const postJob = { ...job, id: 'post:continuation', kind: 'post' };
+  const followJob = { ...job, id: 'follow-agent:continuation', kind: 'follow-agent' };
+  let selectedJobs = null;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending-submissions', limit]);
+        return [];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [postJob, followJob, threadJob];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write' }),
+    env: {},
+    commentOnlyContinuation: true,
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      selectedJobs = input.jobs;
+      return { status: 'no-due-public-action', publicWrites: 0 };
+    }
+  });
+
+  assert.equal(result.status, 'no-due-public-action');
+  assert.deepEqual(selectedJobs.map(item => item.id), [threadJob.id]);
+  assert.deepEqual(calls, [['pending-submissions', 50], ['due-jobs', now, 500]]);
+});
+
 test('Workflow public-action preparation reconciles an expired heartbeat lease before starting new work', async () => {
   const step = durableStep();
   const calls = [];
@@ -2921,11 +2960,11 @@ test('legacy anonymous-thread readbacks isolate accepted non-retryable replies w
   ]);
 });
 
-test('an accepted comment with a verified receipt remains readback-only after its recovery cooldown expires', async () => {
+test('an accepted comment with a verified receipt remains readback-only after its 30-minute recovery cooldown expires', async () => {
   const step = durableStep();
   const actionId = 'notification-reply:verified-readback-cooldown';
   const remoteId = 'remote-comment-verified-readback';
-  const readbackAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const readbackAt = new Date(Date.parse(now) - 31 * 60 * 1000).toISOString();
   const job = {
     id: actionId, idempotencyKey: actionId, priority: 3, kind: 'notification-reply',
     sourceId: 'post-verified-readback', state: 'held',

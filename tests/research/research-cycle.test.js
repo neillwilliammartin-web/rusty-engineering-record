@@ -4188,13 +4188,18 @@ test('a budget-deferred RSS feed is not checkpoint-complete if its cursor save f
     subjectId: 'b', status: 'active', nextFeedId: 'openai-news',
     createdAt: '2026-12-21T00:00:00.000Z'
   });
-  const failingRepository = {
-    ...repository,
-    async saveResearchRecord(record) {
-      if (record.kind === 'feed-scan-cursor') throw new Error('cursor persistence unavailable');
-      return repository.saveResearchRecord(record);
+  const failingRepository = new Proxy(repository, {
+    get(target, property, receiver) {
+      if (property === 'saveResearchRecord') {
+        return async record => {
+          if (record.kind === 'feed-scan-cursor') throw new Error('cursor persistence unavailable');
+          return target.saveResearchRecord(record);
+        };
+      }
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
     }
-  };
+  });
   let calls = 0;
   const result = await runAutonomousResearchCycle({
     now: '2026-12-21T22:00:00.000Z', workProfile: 'b',

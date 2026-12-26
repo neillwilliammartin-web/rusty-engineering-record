@@ -228,7 +228,7 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
           if (authorAnchor &&
               decodeHtmlEntities(authorAnchor[1]).toLowerCase() === String(ownName ?? '').toLowerCase()) {
             const header = prefix.slice(authorAnchor.index);
-          const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
+            const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
             candidates.push({ start: tagStart, end: containerEnd, verified });
           }
         }
@@ -237,9 +237,9 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
     }
   }
 
-  // Nested divs yield several ancestors for one card. Keep the smallest
-  // matching container; sibling cards remain separate and ambiguous matches
-  // are never promoted to a verified comment.
+  // Nested card containers yield several ancestors for one reply. Keep the
+  // smallest matching container; sibling cards remain separate and ambiguous
+  // matches are never promoted to a verified comment.
   candidates.sort((left, right) => (left.end - left.start) - (right.end - right.start));
   const uniqueCards = [];
   for (const candidate of candidates) {
