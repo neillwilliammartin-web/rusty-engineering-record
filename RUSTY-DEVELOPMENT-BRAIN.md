@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage and exact-SHA CI are being added in a separate test-only PR.  
+**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage is merged and exact-SHA CI passed (PR #1377; 17/17 fixture tests).  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -104,7 +104,7 @@ The CLI supports:
 - `node tools/rusty-learning-ledger/ledger.mjs validate <ledger.jsonl>`
 - `node tools/rusty-learning-ledger/ledger.mjs append <ledger.jsonl> <event.json>`
 
-The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002`. A separate test-only branch adds 17 local fixture tests and a Source CI step; exact-head CI is pending and must pass before the validator milestone is accepted.
+The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002`. PR #1377 merged the 17 local fixture tests and Source CI step. Exact-head Source CI passed 17/17, and post-merge Source CI also passed. The validator milestone is complete.
 
 **Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. No production connection is present. These remain separate milestones with their own safety review and tests.
 
