@@ -2262,7 +2262,7 @@ test('compact initial-discussion prompts preserve long final questions and make 
   const outputMarker = briefTail.indexOf('}. Output');
   const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
   assert.equal(brief.finalDirectQuestion, question);
-  assert.match(prompt, /Brief\.finalDirectQuestion is present, answer that exact final question directly; treat it as the exact target/i);
+  assert.match(prompt, /Brief\.finalDirectQuestion is present, the first sentence must answer that exact final question directly; treat it as the exact target/i);
   assert.match(prompt, /who\/what\/when\/where\/why\/how\/which questions/i);
   assert.match(prompt, /first sentence must answer it directly/i);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
