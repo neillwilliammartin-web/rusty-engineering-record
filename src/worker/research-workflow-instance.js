@@ -745,7 +745,7 @@ async function runResearchWorkflowWork({
     leaseOwnedAtPublicActionCompletion &&
     workflowEnvelope.publicWrites < HEARTBEAT_WORKFLOW_LIMITS.maxPublicWritesPerHeartbeat;
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
-  const researchStepReserve = canContinueAfterPublicAction && researchStepsAvailable >= 4 ? 4 : 1;
+  const researchStepReserve = canContinueAfterPublicAction && researchStepsAvailable >= 5 ? 5 : 1;
   const researchStepBudget = Math.max(0, researchStepsAvailable - researchStepReserve);
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
@@ -801,23 +801,28 @@ async function runResearchWorkflowWork({
   // After the first public action, make one bounded same-heartbeat pass for
   // an independent comment/reply. The exact lease, pending-action exclusion,
   // public-write ceiling and 21-second gap remain enforced by the coordinator.
-  if (canContinueAfterPublicAction && workflowEnvelope.stepCount <= 44) {
+  if (canContinueAfterPublicAction && workflowEnvelope.stepCount <= 43) {
     const lastPublicWriteAtMs = Date.parse(workflowEnvelope.lastPublicWriteAt ?? '');
     const remainingPublicWriteGapMs = Number.isFinite(lastPublicWriteAtMs) &&
       Number.isFinite(actionFinishedAtMs)
       ? Math.max(0, lastPublicWriteAtMs + HEARTBEAT_WORKFLOW_LIMITS.minimumPublicWriteGapMs - actionFinishedAtMs)
       : 0;
-    // The spacing wait is a durable Workflow sleep (not a public-action retry
-    // and not a counted Workflow step). If a test/runtime adapter lacks sleep,
-    // fail closed and leave the next independent comment for a later wake.
+    // The spacing wait is a durable Workflow step. Reserve it inside the
+    // existing per-heartbeat step ceiling; it is not a public-action retry.
+    // If an adapter lacks sleep, fail closed and leave the comment for later.
     const canRespectPublicWriteGap = remainingPublicWriteGapMs === 0 ||
       typeof step.sleep === 'function';
     if (canRespectPublicWriteGap) {
       if (remainingPublicWriteGapMs > 0) {
+        const sleepSeconds = Math.ceil(remainingPublicWriteGapMs / 1000);
         await step.sleep(
           'public-action-minimum-gap:' + payload.heartbeatId + ':' + workflowEnvelope.publicWrites,
-          remainingPublicWriteGapMs
+          sleepSeconds + ' seconds'
         );
+        workflowEnvelope = createHeartbeatWorkflowEnvelope({
+          ...workflowEnvelope,
+          stepCount: workflowEnvelope.stepCount + 1
+        });
       }
     if (workflowEnvelope.workUnit !== null) {
       const released = releaseResearchWorkUnitForNotifications(
