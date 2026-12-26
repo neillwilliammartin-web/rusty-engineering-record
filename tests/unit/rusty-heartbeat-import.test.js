@@ -380,7 +380,7 @@ test('public badge evidence must say Verified and use a public Moltbook URL', ()
     captured_at: time.finished,
     badge_text: 'Unverified'
   });
-  assert.throws(() => validateFixturePacket(wrongBadge), /rendered text Verified/);
+  assert.throws(() => validateFixturePacket(wrongBadge), /rendered badge text Verified|rendered text Verified/);
   const wrongHost = packet();
   wrongHost.public_activity.action_counts.comment.evidence_refs[0].ref = 'https://example.com/post/fixture';
   assert.throws(() => validateFixturePacket(wrongHost), /public Moltbook item/);
@@ -428,7 +428,7 @@ test('each Verified badge must match its own unique public readback URL', () => 
     ref: 'https://www.moltbook.com/post/fixture-visible-unverified',
     captured_at: time.finished
   });
-  assert.throws(() => validateFixturePacket(duplicate), /duplicate public readback URL|exactly one exact public readback/);
+  assert.throws(() => validateFixturePacket(duplicate), /duplicate evidence reference|duplicate public readback URL|exactly one exact public readback/);
 });
 
 test('keeps exact Cron microseconds separate from rounded milliseconds', () => {
