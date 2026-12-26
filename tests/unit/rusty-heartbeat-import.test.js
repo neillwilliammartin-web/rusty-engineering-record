@@ -20,7 +20,7 @@ const time = {
   retrieved: '2099-01-01T00:30:30Z',
   recorded: '2099-01-01T00:31:00Z'
 };
-const heartbeatId = 'rusty-online-20990101001500000';
+const heartbeatId = 'fixture-heartbeat-not-real-001';
 const pageId = '11111111-1111-4111-8111-111111111111';
 const pageUrl = 'https://app.notion.com/p/11111111111141118111111111111111';
 const revision = 'fixture-rev-1';
@@ -70,6 +70,7 @@ function packet(overrides = {}) {
   });
 
   const value = {
+    test_fixture: true,
     schema_version: 'rusty-heartbeat-evidence/v1',
     packet_id: '',
     heartbeat_id: heartbeatId,
@@ -153,6 +154,13 @@ function packet(overrides = {}) {
     createHash('sha256').update(value.heartbeat_id + '\n' + value.report_source.revision).digest('hex').slice(0, 24);
   return { ...value, ...overrides };
 }
+function validateFixturePacket(value) {
+  return validateHeartbeatPacket(value, { allowTestFixtures: true });
+}
+function createFixtureCandidate(value, recordedAt, ledgerText = '') {
+  return createMeasurementCandidate(value, recordedAt, ledgerText, { allowTestFixtures: true });
+}
+
 function tempFiles() {
   const directory = mkdtempSync(join(tmpdir(), 'rusty-heartbeat-import-'));
   return {
@@ -185,12 +193,17 @@ function initEvent() {
   };
 }
 
+test('the production validator rejects explicit test fixtures', () => {
+  assert.throws(() => validateHeartbeatPacket(packet()), /Unknown packet field|Test fixtures cannot be imported/);
+  assert.equal(validateFixturePacket(packet()), true);
+});
+
 test('accepts a complete fixture-only packet with all 17 departments', () => {
-  assert.equal(validateHeartbeatPacket(packet()), true);
+  assert.equal(validateFixturePacket(packet()), true);
 });
 
 test('creates one structured measurement candidate and derives department percentages', () => {
-  const candidate = createMeasurementCandidate(packet(), time.recorded, '');
+  const candidate = createFixtureCandidate(packet(), time.recorded, '');
   assert.equal(candidate.event_type, 'measurement');
   assert.equal(candidate.heartbeat_id, heartbeatId);
   assert.equal(candidate.departments.length, 17);
@@ -207,21 +220,21 @@ test('creates one structured measurement candidate and derives department percen
 test('requires all 17 department IDs in canonical order', () => {
   const missing = packet();
   missing.departments.pop();
-  assert.throws(() => validateHeartbeatPacket(missing), /exactly 17/);
+  assert.throws(() => validateFixturePacket(missing), /exactly 17/);
   const reordered = packet();
   reordered.departments.reverse();
-  assert.throws(() => validateHeartbeatPacket(reordered), /canonical order/);
+  assert.throws(() => validateFixturePacket(reordered), /canonical order/);
 });
 
 test('rejects unknown packet and nested fields', () => {
-  assert.throws(() => validateHeartbeatPacket(packet({ unexpected: true })), /Unknown packet field/);
+  assert.throws(() => validateFixturePacket(packet({ unexpected: true })), /Unknown packet field/);
   const nested = packet();
   nested.runtime.unexpected_metric = 1;
-  assert.throws(() => validateHeartbeatPacket(nested), /Unknown runtime field/);
+  assert.throws(() => validateFixturePacket(nested), /Unknown runtime field/);
 });
 
 test('requires an explicit completed-reviewed report', () => {
-  assert.throws(() => validateHeartbeatPacket(packet({ review_state: 'in-progress' })), /completed-reviewed/);
+  assert.throws(() => validateFixturePacket(packet({ review_state: 'in-progress' })), /completed-reviewed/);
 });
 
 test('rejects pre-policy heartbeats and changed policy identifiers', () => {
@@ -232,28 +245,28 @@ test('rejects pre-policy heartbeats and changed policy identifiers', () => {
     reviewed_at: '2026-12-26T01:55:59Z',
     rolling_30d_window_start_at: '2026-12-26T01:55:59Z'
   });
-  assert.throws(() => validateHeartbeatPacket(old), /Pre-policy heartbeat/);
-  assert.throws(() => validateHeartbeatPacket(packet({ measurement_policy_version: 'other' })), /owner-approved policy/);
-  assert.throws(() => validateHeartbeatPacket(packet({ measurement_policy_effective_at: '2026-12-26T02:03:21Z' })), /owner-approved policy/);
+  assert.throws(() => validateFixturePacket(old), /Pre-policy heartbeat/);
+  assert.throws(() => validateFixturePacket(packet({ measurement_policy_version: 'other' })), /owner-approved policy/);
+  assert.throws(() => validateFixturePacket(packet({ measurement_policy_effective_at: '2026-12-26T02:03:21Z' })), /owner-approved policy/);
 });
 
 test('requires valid timestamp order and explicit reasons for missing operational times', () => {
-  assert.throws(() => validateHeartbeatPacket(packet({ started_at: '2099-01-01T00:14:00Z' })), /cannot precede scheduled_at/);
-  assert.throws(() => validateHeartbeatPacket(packet({ finished_at: '2099-01-01T00:15:00Z' })), /cannot precede started_at/);
-  assert.throws(() => validateHeartbeatPacket(packet({ started_at: null })), /explicit reason/);
+  assert.throws(() => validateFixturePacket(packet({ started_at: '2099-01-01T00:14:00Z' })), /cannot precede scheduled_at/);
+  assert.throws(() => validateFixturePacket(packet({ finished_at: '2099-01-01T00:15:00Z' })), /cannot precede started_at/);
+  assert.throws(() => validateFixturePacket(packet({ started_at: null })), /explicit reason/);
   const allowed = packet({ started_at: null, unavailable_reasons: { started_at: 'Not present in the reviewed source.' } });
-  assert.equal(validateHeartbeatPacket(allowed), true);
+  assert.equal(validateFixturePacket(allowed), true);
 });
 
 test('rejects impossible dates and non-canonical timestamps', () => {
-  assert.throws(() => validateHeartbeatPacket(packet({ scheduled_at: '2099-02-30T00:15:00Z' })), /real canonical UTC timestamp/);
-  assert.throws(() => validateHeartbeatPacket(packet({ scheduled_at: '2099-01-01T00:15:00+00:00' })), /ending in Z/);
+  assert.throws(() => validateFixturePacket(packet({ scheduled_at: '2099-02-30T00:15:00Z' })), /real canonical UTC timestamp/);
+  assert.throws(() => validateFixturePacket(packet({ scheduled_at: '2099-01-01T00:15:00+00:00' })), /ending in Z/);
 });
 
 test('PASS requires every eligible check completed', () => {
   const input = packet();
   input.departments[0].completed_checks = 0;
-  assert.throws(() => validateHeartbeatPacket(input), /PASS requires a positive denominator/);
+  assert.throws(() => validateFixturePacket(input), /PASS requires a positive denominator/);
 });
 
 test('PARTIAL is used when some eligible checks pass; FAIL is only zero completions', () => {
@@ -262,24 +275,24 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   row.status = 'FAIL';
   row.eligible_checks = 2;
   row.completed_checks = 1;
-  assert.throws(() => validateHeartbeatPacket(input), /FAIL requires a positive denominator and zero/);
+  assert.throws(() => validateFixturePacket(input), /FAIL requires a positive denominator and zero/);
   row.status = 'PARTIAL';
   row.shortfall = 'One of two eligible fixture checks is incomplete.';
-  assert.equal(validateHeartbeatPacket(input), true);
+  assert.equal(validateFixturePacket(input), true);
   row.completed_checks = 0;
-  assert.throws(() => validateHeartbeatPacket(input), /PARTIAL requires 0 < completed/);
+  assert.throws(() => validateFixturePacket(input), /PARTIAL requires 0 < completed/);
 });
 
 test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () => {
   const input = packet();
   const rss = input.departments.find(x => x.department_id === 'research-rss');
   rss.eligible_checks = 1;
-  assert.throws(() => validateHeartbeatPacket(input), /NOT_DUE requires eligible = completed = 0/);
+  assert.throws(() => validateFixturePacket(input), /NOT_DUE requires eligible = completed = 0/);
   const notApplicable = packet();
   const row = notApplicable.departments.find(x => x.department_id === 'original-post-schedule');
   row.eligible_checks = 0;
   row.completed_checks = 0;
-  assert.throws(() => validateHeartbeatPacket(notApplicable), /N_A counts must both be null/);
+  assert.throws(() => validateFixturePacket(notApplicable), /N_A counts must both be null/);
   const pending = packet();
   const writing = pending.departments.find(x => x.department_id === 'writing-quality-personality');
   writing.status = 'PENDING';
@@ -287,32 +300,32 @@ test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () 
   writing.completed_checks = null;
   writing.shortfall = 'Only the eligible count is available.';
   writing.evidence_refs = refs('eligible-count-only');
-  assert.equal(validateHeartbeatPacket(pending), true);
+  assert.equal(validateFixturePacket(pending), true);
 });
 
 test('SAFE_HOLD is only a fully completed public-action safety decision', () => {
   const input = packet();
   const row = input.departments.find(x => x.department_id === 'public-action-safety');
   row.completed_checks = 0;
-  assert.throws(() => validateHeartbeatPacket(input), /SAFE_HOLD is only valid/);
+  assert.throws(() => validateFixturePacket(input), /SAFE_HOLD is only valid/);
   const wrongDepartment = packet();
   const other = wrongDepartment.departments.find(x => x.department_id === 'public-verification');
   other.status = 'SAFE_HOLD';
-  assert.throws(() => validateHeartbeatPacket(wrongDepartment), /SAFE_HOLD is only valid/);
+  assert.throws(() => validateFixturePacket(wrongDepartment), /SAFE_HOLD is only valid/);
 });
 
 test('rolling 30-day numerator and denominator must be paired and consistent', () => {
   const input = packet();
   input.departments[0].rolling_30d_completed_checks = null;
-  assert.throws(() => validateHeartbeatPacket(input), /rolling numerator and denominator/);
+  assert.throws(() => validateFixturePacket(input), /rolling numerator and denominator/);
   input.departments[0].rolling_30d_completed_checks = 2;
-  assert.throws(() => validateHeartbeatPacket(input), /rolling completed count cannot exceed/);
+  assert.throws(() => validateFixturePacket(input), /rolling completed count cannot exceed/);
 });
 
 test('public Verified and visible-unverified counts cannot exceed visible items', () => {
   const input = packet();
   input.public_activity.action_counts.verified = 2;
-  assert.throws(() => validateHeartbeatPacket(input), /cannot exceed publicly visible/);
+  assert.throws(() => validateFixturePacket(input), /cannot exceed publicly visible/);
 });
 
 test('keeps exact Cron microseconds separate from rounded milliseconds', () => {
@@ -320,10 +333,10 @@ test('keeps exact Cron microseconds separate from rounded milliseconds', () => {
   rounded.runtime.cron_cpu_precision = 'rounded_milliseconds';
   rounded.runtime.cron_cpu_us = null;
   rounded.runtime.cron_cpu_rounded_ms = 4;
-  assert.equal(validateHeartbeatPacket(rounded), true);
+  assert.equal(validateFixturePacket(rounded), true);
   const mixed = packet();
   mixed.runtime.cron_cpu_precision = 'rounded_milliseconds';
-  assert.throws(() => validateHeartbeatPacket(mixed), /Rounded Cron CPU must remain milliseconds/);
+  assert.throws(() => validateFixturePacket(mixed), /Rounded Cron CPU must remain milliseconds/);
 });
 
 test('unavailable Cron CPU stays null and requires an explicit reason', () => {
@@ -333,85 +346,85 @@ test('unavailable Cron CPU stays null and requires an explicit reason', () => {
   input.runtime.cron_cpu_rounded_ms = null;
   input.runtime.cron_cpu_source = null;
   input.runtime.unavailable_reasons.cron_cpu = 'No Cron CPU source was available.';
-  assert.equal(validateHeartbeatPacket(input), true);
+  assert.equal(validateFixturePacket(input), true);
   input.runtime.cron_cpu_us = 0;
-  assert.throws(() => validateHeartbeatPacket(input), /Unavailable Cron CPU must use null values/);
+  assert.throws(() => validateFixturePacket(input), /Unavailable Cron CPU must use null values/);
 });
 
 test('requires explicit reasons for unavailable resource counters and preserves internal budgets', () => {
   const input = packet();
   input.resources.internal_research_used = null;
   input.resources.internal_research_limit = null;
-  assert.throws(() => validateHeartbeatPacket(input), /explicit unavailable reason/);
+  assert.throws(() => validateFixturePacket(input), /explicit unavailable reason/);
   input.resources.unavailable_reasons.internal_research_used = 'Internal lane use unavailable.';
   input.resources.unavailable_reasons.internal_research_limit = 'Internal lane limit unavailable.';
-  assert.equal(validateHeartbeatPacket(input), true);
+  assert.equal(validateFixturePacket(input), true);
 });
 
 test('preserves resource usage above a reported limit instead of hiding a quota breach', () => {
   const input = packet();
   input.resources.cloudflare_worker_requests_used = 100001;
-  assert.equal(validateHeartbeatPacket(input), true);
+  assert.equal(validateFixturePacket(input), true);
 });
 
 test('rejects non-Notion, mismatched and retrieved-before-review source references', () => {
   const external = packet();
   external.report_source.url = 'https://example.com/report';
-  assert.throws(() => validateHeartbeatPacket(external), /Notion page URL/);
+  assert.throws(() => validateFixturePacket(external), /Notion page URL/);
   const mismatch = packet();
   mismatch.report_source.url = 'https://app.notion.com/p/22222222222242228222222222222222';
-  assert.throws(() => validateHeartbeatPacket(mismatch), /must identify the supplied Notion page_id/);
+  assert.throws(() => validateFixturePacket(mismatch), /must identify the supplied Notion page_id/);
   const stale = packet();
   stale.report_source.retrieved_at = '2099-01-01T00:20:00Z';
-  assert.throws(() => validateHeartbeatPacket(stale), /retrieved after the operator review/);
+  assert.throws(() => validateFixturePacket(stale), /retrieved after the operator review/);
 });
 
 test('rejects personal identifiers, raw content fields and prefixed secrets', () => {
-  assert.throws(() => validateHeartbeatPacket(packet({ user_handle: 'someone' })), /Unknown packet field/);
+  assert.throws(() => validateFixturePacket(packet({ user_handle: 'someone' })), /Unknown packet field/);
   const raw = packet();
   raw.public_activity.comment_text = 'raw comment';
-  assert.throws(() => validateHeartbeatPacket(raw), /sensitive\/raw field|Unknown public_activity field/);
+  assert.throws(() => validateFixturePacket(raw), /sensitive\/raw field|Unknown public_activity field/);
   const email = packet();
   email.observed_facts[0].claim = 'Contact someone@example.com';
-  assert.throws(() => validateHeartbeatPacket(email), /personal value detected/);
+  assert.throws(() => validateFixturePacket(email), /personal value detected/);
   const handle = packet();
   handle.observed_facts[0].claim = 'A user @someone replied.';
-  assert.throws(() => validateHeartbeatPacket(handle), /personal value detected/);
+  assert.throws(() => validateFixturePacket(handle), /personal value detected/);
   const phone = packet();
   phone.observed_facts[0].claim = 'Call 07700900123 for more information.';
-  assert.throws(() => validateHeartbeatPacket(phone), /personal value detected/);
+  assert.throws(() => validateFixturePacket(phone), /personal value detected/);
   const secret = packet();
   secret.observed_facts[0].claim = 'MOLTBOOK_API_KEY=abcdefghijklmnopqrstuvwxyz123456';
-  assert.throws(() => validateHeartbeatPacket(secret), /Secret-like or personal value detected/);
+  assert.throws(() => validateFixturePacket(secret), /Secret-like or personal value detected/);
 });
 
 test('candidate generation is deterministic and does not invent a lesson', () => {
-  const first = createMeasurementCandidate(packet(), time.recorded, '');
-  const second = createMeasurementCandidate(packet(), time.recorded, '');
+  const first = createFixtureCandidate(packet(), time.recorded, '');
+  const second = createFixtureCandidate(packet(), time.recorded, '');
   assert.deepEqual(first, second);
   assert.equal(first.lesson, null);
   assert.equal(first.confidence.level, 'not_assessed');
 });
 
 test('duplicate heartbeat imports are blocked', () => {
-  const first = createMeasurementCandidate(packet(), time.recorded, '');
-  assert.throws(() => createMeasurementCandidate(packet(), time.recorded, JSON.stringify(first) + '\n'), /Duplicate packet_id|Duplicate heartbeat import/);
+  const first = createFixtureCandidate(packet(), time.recorded, '');
+  assert.throws(() => createFixtureCandidate(packet(), time.recorded, JSON.stringify(first) + '\n'), /Duplicate packet_id|Duplicate heartbeat import/);
 });
 
 test('correction must reference the exact prior event and creates an append-only correction', () => {
-  const first = createMeasurementCandidate(packet(), time.recorded, '');
+  const first = createFixtureCandidate(packet(), time.recorded, '');
   const revised = packet();
   revised.report_source.revision = 'fixture-rev-2';
   revised.packet_id = 'hb-evidence-' +
     createHash('sha256').update(revised.heartbeat_id + '\n' + revised.report_source.revision).digest('hex').slice(0, 24);
   revised.correction_of_event_id = first.event_id;
-  const correction = createMeasurementCandidate(revised, time.recorded, JSON.stringify(first) + '\n');
+  const correction = createFixtureCandidate(revised, time.recorded, JSON.stringify(first) + '\n');
   assert.equal(correction.event_type, 'correction');
   assert.deepEqual(correction.supersedes, [first.event_id]);
 });
 
 test('rolling 30-day window is established once and retained across later packets', () => {
-  const first = createMeasurementCandidate(packet(), time.recorded, '');
+  const first = createFixtureCandidate(packet(), time.recorded, '');
   const next = packet();
   next.heartbeat_id = 'rusty-online-20990101004500000';
   next.scheduled_at = '2099-01-01T00:45:00Z';
@@ -422,21 +435,21 @@ test('rolling 30-day window is established once and retained across later packet
   next.packet_id = 'hb-evidence-' +
     createHash('sha256').update(next.heartbeat_id + '\n' + next.report_source.revision).digest('hex').slice(0, 24);
   next.rolling_30d_window_start_at = time.reviewed;
-  assert.equal(createMeasurementCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\n').heartbeat_id, next.heartbeat_id);
+  assert.equal(createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\n').heartbeat_id, next.heartbeat_id);
   next.rolling_30d_window_start_at = next.reviewed_at;
-  assert.throws(() => createMeasurementCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\n'), /match the established ledger measurement window/);
+  assert.throws(() => createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\n'), /match the established ledger measurement window/);
 });
 
-test('candidate CLI reads local files but leaves the ledger bytes unchanged', () => {
+test('candidate CLI rejects test fixtures and leaves the ledger bytes unchanged', () => {
   const files = tempFiles();
   try {
     writeFileSync(files.packet, JSON.stringify(packet()), 'utf8');
-    const original = JSON.stringify(initEvent()) + '\n';
+    const original = JSON.stringify(initEvent()) + '\\n';
     writeFileSync(files.ledger, original, 'utf8');
     const script = resolve('tools/rusty-heartbeat-import/packet.mjs');
     const result = spawnSync(process.execPath, [script, 'candidate', files.packet, time.recorded, files.ledger], { encoding: 'utf8' });
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /heartbeat-measurement-/);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /test_fixture|natural Rusty online heartbeat ID/);
     assert.equal(readFileSync(files.ledger, 'utf8'), original);
   } finally {
     files.cleanup();
