@@ -21,7 +21,7 @@ Required identity/provenance:
 - report_revision: exact immutable report revision, matching report_source.revision.
 - packet_id: deterministic value `hb-` plus the first 24 lowercase hex characters of SHA-256 over heartbeat_id, a newline, and report_revision. Never generated randomly on retry.
 
-- heartbeat_id: exact natural heartbeat ID from the authoritative record.
+- heartbeat_id: exact natural heartbeat ID from the authoritative record. The v1 CLI accepts the Rusty online heartbeat identifier form (rusty-online- followed by 17 digits); test fixtures use a separate explicit fixture-only prefix and cannot be imported by the CLI.
 - profile: A or B.
 - scheduled_at, started_at, finished_at, reviewed_at: UTC ISO-8601 timestamps with seconds and trailing Z; unavailable timestamps remain null with an explicit reason.
 - report_source: exact Notion report page URL/ID, report title, and retrieval timestamp. Include an export SHA-256 only when the exact exported bytes are available; never invent a digest.
@@ -117,7 +117,7 @@ Every material claim must be classified as:
 - inferred: a reasoned interpretation, with the supporting observations and confidence stated.
 - unknown: the source does not establish the fact.
 
-Each evidence reference records a source kind, exact URL or immutable identifier, capture/retrieval timestamp, and optional exact SHA-256 when the bytes are available. Keep source references small and specific. Do not copy large report bodies into the packet.
+Each evidence reference records an allowlisted source kind (heartbeat_report, reporting_standard, engineering_event, public_readback, public_verified_badge, scheduled_cron_cpu, cloudflare_reserve, internal_budget, worker_version, workflow_run, notion_page, repository_report or report_section), exact URL or immutable identifier, capture/retrieval timestamp, and optional exact SHA-256 when the bytes are available. Resource-domain source references must also appear in the packet's top-level evidence_refs. Keep source references small and specific. Do not copy large report bodies into the packet.
 
 A lesson or proposal generated from the packet must link back to the packet ID and the exact source references. The learning ledger remains append-only; corrections are new records with supersedes references.
 
@@ -145,7 +145,7 @@ The v1 CLI has two operations: validate the packet, or prepare a review-required
 
 Before implementation is accepted:
 1. Schema and validator tests cover valid packets and every rejection rule above.
-2. Tests use temporary local fixture files only; fixtures are explicitly labelled with test_fixture=true and are accepted only through a test-only API option. The CLI rejects test fixtures. They are never heartbeat evidence.
+2. Tests use temporary local fixture files only; fixtures are explicitly labelled with test_fixture=true and a fixture-heartbeat-not-real- ID. They are accepted only through an explicit test-only API option. The CLI also requires the exact natural Rusty online heartbeat ID form and rejects fixture IDs. Test fixtures are never heartbeat evidence.
 3. Duplicate import, malformed packet, invalid timestamps, missing source, pre-policy backfill, false PASS, percentage/count mismatch, raw content, PII and secret-like values all reject without changing ledger bytes.
 4. NOT_DUE, SAFE_HOLD, NOT_AVAILABLE, PENDING and N_A survive import without being coerced into PASS/FAIL.
 5. The importer has no network imports, connectors, Cloudflare/D1/Moltbook clients, AI calls, credentials or production paths.
