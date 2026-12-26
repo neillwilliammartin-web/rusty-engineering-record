@@ -1,8 +1,28 @@
+## Current heartbeat evidence-import policy — 2026-12-26
+
+- The only public comment/reply publishing allowance is 50 actually published comments/replies per UTC day across both profiles. There is no separate 15/day notification-reply publishing sub-cap.
+- The maximum is 3 comment/reply attempts per heartbeat, with the existing 21-second spacing. Draft-generation and repair retries are internal attempts, not published actions.
+- Notification-reply usage may be recorded as an observed count, but it must not be treated as a separate public publishing allowance or failure threshold.
+- The offline heartbeat importer must enforce the shared 50/day and 3-per-heartbeat rules, and preserve individual public readback plus each item's rendered green Verified badge evidence.
+- Packet source retrieval must be at/after heartbeat finish and at/before operator review; candidate recording must be at/after review. Historical entries below remain dated records, not current policy.
+
+---
+
+## 2026-12-26T02:52:37Z — department scoring hardening candidate
+
+PR #1399 candidate adds two explicit scorecard safeguards:
+- A non-zero numerator may be labelled FAIL only when `mandatory_failure` identifies a required failed gate and the department row has supporting evidence. Otherwise, some checks passed and some failed means PARTIAL.
+- NOT_AVAILABLE, PENDING and N_A require `unavailable_reason`; null rolling counts require `rolling_30d_unavailable_reason`.
+
+The 17-department packet still carries raw counts; percentages are derived. A missing rolling denominator is not zero and must not be scored. This follow-up is not merged until exact-head Source CI passes. No packet append or production integration is part of it.
+
+---
+
 ## Rusty heartbeat evidence packet — v1 offline operation
 
 - See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the strict packet schema and evidence rules.
 - One operator-prepared sanitised packet represents one completed-reviewed natural heartbeat, with exact provenance and all 17 department measurements.
-- Percentages are derived only from integer numerator/denominator values. The rolling 30-day window starts at max(policy effective time, packet reviewed_at minus 30 days); it advances as older checks age out and never includes pre-policy history.
+- Percentages are derived only from integer numerator/denominator values. The first eligible reviewed heartbeat establishes the measurement start. Each rolling 30-day window starts at max(first eligible reviewed_at, current reviewed_at minus 30 days); it advances as older checks age out and never includes pre-policy history.
 - Preserve SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A distinctly. Public visibility is not verified success without the individual rendered green Verified badge.
 - Validate and preview a candidate locally:
 
