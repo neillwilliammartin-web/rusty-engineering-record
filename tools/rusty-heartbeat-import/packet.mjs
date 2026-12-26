@@ -15,6 +15,8 @@ export const DEPARTMENT_IDS = Object.freeze([
   'd1-storage-workflow-reserves'
 ]);
 
+const ROLLING_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
 export const MEASUREMENT_POLICY = Object.freeze({
   version: 'department-completion-v1',
   effectiveAt: '2026-12-26T02:03:21.778Z',
@@ -667,12 +669,17 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   const priorMeasurements = existing.filter(event =>
     isMeasurement(event) && event.measurement_policy_version === MEASUREMENT_POLICY.version
   );
-  const priorWindowStart = priorMeasurements[0]?.rolling_30d_window_start_at ?? null;
-  if (priorWindowStart === null && packet.rolling_30d_window_start_at !== packet.reviewed_at) {
-    fail('The first eligible heartbeat must establish the rolling window at its reviewed_at timestamp.');
-  }
-  if (priorWindowStart !== null && priorWindowStart !== packet.rolling_30d_window_start_at) {
-    fail('rolling_30d_window_start_at must match the established ledger measurement window.');
+  const priorReviewedTimes = priorMeasurements
+    .map(event => event.reviewed_at)
+    .filter(value => typeof value === 'string')
+    .map(value => timestamp(value, 'prior measurement reviewed_at'))
+    .sort((left, right) => left - right);
+  const firstMeasurementAt = priorReviewedTimes[0] ?? timestamp(packet.reviewed_at, 'reviewed_at');
+  const currentReviewedAt = timestamp(packet.reviewed_at, 'reviewed_at');
+  const expectedWindowStart = Math.max(firstMeasurementAt, currentReviewedAt - ROLLING_WINDOW_MS);
+  const expectedWindowStartText = new Date(expectedWindowStart).toISOString().replace(/\\.000Z$/, 'Z');
+  if (packet.rolling_30d_window_start_at !== expectedWindowStartText) {
+    fail('rolling_30d_window_start_at must equal max(first eligible reviewed_at, current reviewed_at minus 30 days).');
   }
 
   let eventType = 'measurement';
