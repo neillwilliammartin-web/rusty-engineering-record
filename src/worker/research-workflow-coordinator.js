@@ -114,7 +114,7 @@ async function loadResearchSelectionContext({ repository, envelope, now, maxAgeH
   let candidates = [];
 
   const threadReadLane = envelope.subrequestBudgetSnapshot?.lanes?.['research-thread-reads'];
-  const defaultThreadReadLimit = envelope.workProfile === 'a' ? 4 : 3;
+  const defaultThreadReadLimit = envelope.workProfile === 'b' ? 3 : 4;
   const freshThreadReadsRemaining = Number.isInteger(threadReadLane?.remaining)
     ? threadReadLane.remaining
     : Number.isInteger(threadReadLane?.used) && Number.isInteger(threadReadLane?.limit)
@@ -311,7 +311,7 @@ function selectResearchUnit({ envelope, now, context }) {
     rssFeedDue: context.rssFeedDue === true,
     nextRssFeedId: context.nextRssFeedId ?? null,
     recentCommunityHistory: context.recentCommunityHistory ?? [],
-    freshThreadReadsRemaining: context.freshThreadReadsRemaining ?? (envelope.workProfile === 'a' ? 4 : 3),
+    freshThreadReadsRemaining: context.freshThreadReadsRemaining ?? (envelope.workProfile === 'b' ? 3 : 4),
     completedWorkUnitKeys: envelope.completedWorkUnitKeys
   });
 }
