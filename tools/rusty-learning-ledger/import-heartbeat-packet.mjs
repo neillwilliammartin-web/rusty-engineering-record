@@ -32,7 +32,10 @@ const DEPARTMENT_STATUSES = new Set([
   'NOT_AVAILABLE', 'PENDING', 'N_A'
 ]);
 const CONFIDENCE = new Set(['high', 'medium', 'low', 'not_assessed']);
-const EVIDENCE_KINDS = new Set(['heartbeat_report', 'reporting_standard', 'engineering_event', 'public_readback', 'public_verified_badge', 'scheduled_cron_cpu', 'cloudflare_reserve', 'internal_budget', 'worker_version', 'workflow_run', 'notion_page', 'repository_report', 'report_section']);
+const EVIDENCE_KINDS = new Set(['heartbeat_report', 'reporting_standard', 'engineering_event', 'public_readback', 'public_verified_badge', 'scheduled_cron_cpu', 'cloudflare_reserve', 'd1_snapshot', 'internal_budget', 'worker_version', 'workflow_run', 'notion_page', 'repository_report', 'report_section']);
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const PHONE_LIKE = /(?:\+\d[\d\s().-]{7,}\d|\b00\d[\d\s().-]{7,}\d|\b0\d{2,4}(?:[\s().-]?\d){7,10}\b)/;
+const SIGNED_URL = /[?&](?:token|access[_-]?token|refresh[_-]?token|api[_-]?key|signature|sig|x-amz-[a-z0-9-]+|auth|secret)=/i;
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const ID = /^[a-z0-9][a-z0-9._:-]{2,127}$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
@@ -98,16 +101,21 @@ function timestampOrNull(value, label) {
   if (value !== null && !validUtc(value)) fail(label + ' must be UTC ISO-8601 seconds ending in Z, or null.');
 }
 
-function evidenceRefs(value, label, allowEmpty = false) {
+function evidenceRefs(value, label, allowEmpty = false, reviewedAt = null) {
   if (!Array.isArray(value) || (!allowEmpty && value.length === 0)) {
     fail(label + ' must be an array' + (allowEmpty ? '.' : ' containing at least one reference.'));
   }
+  const seen = new Set();
   return value.map((item, index) => {
     exactKeys(item, ['source_kind', 'ref', 'captured_at'], ['sha256'], label + '[' + index + ']');
     textValue(item.source_kind, label + '[' + index + '].source_kind', 80);
     if (!EVIDENCE_KINDS.has(item.source_kind)) fail(label + '[' + index + '].source_kind is not an approved evidence kind.');
     textValue(item.ref, label + '[' + index + '].ref', 1000);
     if (!validUtc(item.captured_at)) fail(label + '[' + index + '].captured_at must be a valid UTC timestamp.');
+    if (reviewedAt && item.captured_at > reviewedAt) fail(label + '[' + index + '].captured_at cannot be later than the heartbeat review.');
+    const identity = item.source_kind + '\n' + item.ref;
+    if (seen.has(identity)) fail(label + ' contains a duplicate source reference.');
+    seen.add(identity);
     if (item.sha256 !== undefined && !SHA256.test(item.sha256)) {
       fail(label + '[' + index + '].sha256 must be a 64-character SHA-256 digest.');
     }
@@ -158,12 +166,17 @@ function validateDepartment(department, index, packet) {
       fail(label + ' ' + department.status + ' requires at least one missing count.');
     }
   }
-  if (department.status === 'N_A' && !(eligible === null && completed === null)) {
-    fail(label + ' N_A requires both current counts to be null.');
+  if (department.status === 'N_A' && !(eligible === null && completed === null && rollingEligible === null && rollingCompleted === null)) {
+    fail(label + ' N_A requires current and rolling counts to be null.');
   }
-  if (department.status === 'SAFE_HOLD' && eligible !== null && completed !== null &&
-      (eligible === 0 || completed > eligible)) {
-    fail(label + ' SAFE_HOLD counts, when supplied, must describe positive safety checks.');
+  if (department.status === 'SAFE_HOLD' && !(eligible > 0 && completed === eligible)) {
+    fail(label + ' SAFE_HOLD requires completed positive safety-decision checks; it is not task completion.');
+  }
+  if (department.mandatory_failure === true && department.status !== 'FAIL') {
+    fail(label + ' mandatory_failure is only valid for FAIL.');
+  }
+  if (department.mandatory_failure_reason && department.mandatory_failure !== true) {
+    fail(label + ' mandatory_failure_reason requires mandatory_failure=true.');
   }
   const rollingEligible = department.rolling_30d_eligible_checks;
   const rollingCompleted = department.rolling_30d_completed_checks;
@@ -173,11 +186,15 @@ function validateDepartment(department, index, packet) {
   if (rollingEligible === 0 && rollingCompleted !== 0) {
     fail(label + ' zero rolling eligible checks requires zero rolling completed checks.');
   }
+  if (eligible !== null && completed !== null && rollingEligible !== null && rollingCompleted !== null &&
+      (rollingEligible < eligible || rollingCompleted < completed)) {
+    fail(label + ' rolling 30-day counts cannot be lower than this heartbeat counts.');
+  }
   if (packet.measurement_window_start_heartbeat_id === packet.heartbeat_id &&
       (rollingEligible !== eligible || rollingCompleted !== completed)) {
     fail(label + ' first policy-window heartbeat must not include pre-policy rolling counts.');
   }
-  evidenceRefs(department.evidence_refs, label + '.evidence_refs');
+  evidenceRefs(department.evidence_refs, label + '.evidence_refs', false, packet.reviewed_at);
   for (const key of ['shortfall', 'corrective_action', 'next_proof_point', 'mandatory_failure_reason']) {
     if (department[key] !== undefined && department[key] !== null) textValue(department[key], label + '.' + key, 300);
   }
@@ -186,7 +203,7 @@ function validateDepartment(department, index, packet) {
   }
 }
 
-function validateAction(action, index) {
+function validateAction(action, index, packet) {
   const label = 'public_activity.actions[' + index + ']';
   exactKeys(action, ['action_type', 'attempted', 'api_accepted', 'publicly_visible',
     'verified_badge_confirmed', 'visible_unverified', 'pending', 'failed', 'held', 'evidence_refs'], [], label);
@@ -202,19 +219,30 @@ function validateAction(action, index) {
       action.verified_badge_confirmed + action.visible_unverified > action.publicly_visible) {
     fail(label + ' has inconsistent attempted/accepted/visible/verified counts.');
   }
-  const refs = evidenceRefs(action.evidence_refs, label + '.evidence_refs', true);
-  if (action.publicly_visible > 0 && !refs.some(ref => ref.source_kind === 'public_readback')) {
-    fail(label + ' public visibility requires a public_readback evidence reference.');
+  const refs = evidenceRefs(action.evidence_refs, label + '.evidence_refs', true, packet.reviewed_at);
+  const readbacks = refs.filter(ref => ref.source_kind === 'public_readback');
+  const badgeRefs = refs.filter(ref => ref.source_kind === 'public_verified_badge');
+  if (action.publicly_visible > readbacks.length) {
+    fail(label + ' requires an individual public_readback reference for every publicly visible item.');
   }
-  if (action.verified_badge_confirmed > 0 && !refs.some(ref => ref.source_kind === 'public_verified_badge')) {
-    fail(label + ' verified actions require an individual public_verified_badge evidence reference.');
+  if (action.verified_badge_confirmed > badgeRefs.length) {
+    fail(label + ' requires an individual rendered public_verified_badge reference for every verified item.');
   }
 }
 
-function validateResourceDomain(domain, label, allowedMetrics, allowedEvidenceRefs) {
+function validateResourceDomain(domain, label, allowedMetrics, evidenceReferences, requiredEvidenceKind, reviewedAt) {
   exactKeys(domain, ['observed_at', 'source_ref', 'metrics'], [], label);
   timestampOrNull(domain.observed_at, label + '.observed_at');
+  if (domain.observed_at !== null && domain.observed_at > reviewedAt) {
+    fail(label + '.observed_at cannot be later than the heartbeat review.');
+  }
   if (domain.source_ref !== null) textValue(domain.source_ref, label + '.source_ref', 1000);
+  const sourceReference = domain.source_ref === null
+    ? null
+    : evidenceReferences.find(ref => ref.ref === domain.source_ref && ref.source_kind === requiredEvidenceKind);
+  if (domain.source_ref !== null && !sourceReference) {
+    fail(label + '.source_ref must match a top-level ' + requiredEvidenceKind + ' evidence reference.');
+  }
   if (!Array.isArray(domain.metrics)) fail(label + '.metrics must be an array.');
   const seen = new Set();
   for (const [index, metric] of domain.metrics.entries()) {
@@ -227,17 +255,79 @@ function validateResourceDomain(domain, label, allowedMetrics, allowedEvidenceRe
     numberOrNull(metric.limit, mlabel + '.limit');
     textValue(metric.unit, mlabel + '.unit', 40);
     if (metric.state === 'observed') {
-      if (metric.used === null || domain.observed_at === null || domain.source_ref === null || !allowedEvidenceRefs.has(domain.source_ref) || metric.unavailable_reason !== null) {
+      if (metric.used === null || domain.observed_at === null || !sourceReference || metric.unavailable_reason !== null) {
         fail(mlabel + ' observed values require used, source timestamp/reference and no unavailable reason.');
       }
-    } else if (metric.used !== null || metric.limit !== null || typeof metric.unavailable_reason !== 'string' || !metric.unavailable_reason.trim()) {
-      fail(mlabel + ' unavailable/not-applicable values require null numbers and an explicit reason.');
+    } else {
+      if (metric.used !== null || metric.limit !== null) {
+        fail(mlabel + ' unavailable/not-applicable values require null numbers.');
+      }
+      textValue(metric.unavailable_reason, mlabel + '.unavailable_reason', 300);
     }
   }
 }
 
 export function expectedPacketId(heartbeatId, reportRevision) {
   return 'hb-' + createHash('sha256').update(heartbeatId + '\n' + reportRevision).digest('hex').slice(0, 24);
+}
+
+function validateReportSourceReference(source, allowTestFixtures) {
+  if (allowTestFixtures && source.url_or_id.startsWith('fixture:')) return;
+  if (source.source_kind === 'notion_page') {
+    if (source.url_or_id.startsWith('https://')) {
+      let parsed;
+      try { parsed = new URL(source.url_or_id); } catch { fail('report_source.url_or_id is not a valid Notion URL.'); }
+      if (!['app.notion.com', 'www.notion.so', 'notion.so'].includes(parsed.hostname) ||
+          parsed.search || parsed.hash) {
+        fail('report_source.url_or_id must be an exact Notion page URL without query or fragment data.');
+      }
+    } else if (!/^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(source.url_or_id)) {
+      fail('report_source.url_or_id must be an exact Notion page ID or Notion URL.');
+    }
+  } else if (!/^[A-Za-z0-9._/-]+\.md@[a-f0-9]{40}$/i.test(source.url_or_id) ||
+             source.url_or_id.startsWith('/') || source.url_or_id.includes('..')) {
+    fail('repository_report url_or_id must be a root-relative Markdown path pinned to a 40-character commit SHA.');
+  }
+}
+
+function validateWorkflowSteps(runtime, evidenceReferences, allowTestFixtures) {
+  integerOrNull(runtime.workflow_step_count, 'runtime.workflow_step_count');
+  integerOrNull(runtime.workflow_step_errors, 'runtime.workflow_step_errors');
+  if (runtime.workflow_steps === null) {
+    textValue(runtime.workflow_steps_unavailable_reason, 'runtime.workflow_steps_unavailable_reason', 300);
+    if (runtime.workflow_step_count !== null && runtime.workflow_step_errors !== null &&
+        runtime.workflow_step_errors > runtime.workflow_step_count) {
+      fail('runtime.workflow_step_errors cannot exceed workflow_step_count.');
+    }
+    return;
+  }
+  if (!Array.isArray(runtime.workflow_steps) || runtime.workflow_step_count !== runtime.workflow_steps.length ||
+      runtime.workflow_steps_unavailable_reason !== null) {
+    fail('runtime.workflow_steps requires a matching step count and a null unavailable reason.');
+  }
+  let failures = 0;
+  runtime.workflow_steps.forEach((step, index) => {
+    const label = 'runtime.workflow_steps[' + index + ']';
+    exactKeys(step, ['step_name', 'outcome', 'wall_time_ms', 'cpu_time_us', 'cpu_unavailable_reason', 'source_ref'], [], label);
+    textValue(step.step_name, label + '.step_name', 120);
+    if (!['success', 'failure', 'skipped', 'unknown'].includes(step.outcome)) fail(label + '.outcome is invalid.');
+    if (step.outcome === 'failure') failures++;
+    numberOrNull(step.wall_time_ms, label + '.wall_time_ms');
+    integerOrNull(step.cpu_time_us, label + '.cpu_time_us');
+    if (step.cpu_time_us === null) {
+      textValue(step.cpu_unavailable_reason, label + '.cpu_unavailable_reason', 300);
+      if (step.source_ref !== null) fail(label + '.source_ref must be null when per-step CPU is unavailable.');
+    } else {
+      if (step.cpu_unavailable_reason !== null) fail(label + '.cpu_unavailable_reason must be null when CPU is measured.');
+      textValue(step.source_ref, label + '.source_ref', 1000);
+      if (!evidenceReferences.some(ref => ref.ref === step.source_ref && ref.source_kind === 'workflow_run')) {
+        fail(label + '.source_ref must match a workflow_run evidence reference.');
+      }
+    }
+  });
+  if (runtime.workflow_step_errors !== failures) {
+    fail('runtime.workflow_step_errors must equal the number of failure outcomes in workflow_steps.');
+  }
 }
 
 export function validateHeartbeatPacket(packet, options = {}) {
@@ -304,17 +394,19 @@ export function validateHeartbeatPacket(packet, options = {}) {
     fail('report_source.source_kind must be notion_page or repository_report.');
   }
   textValue(packet.report_source.url_or_id, 'report_source.url_or_id', 1000);
+  validateReportSourceReference(packet.report_source, allowTestFixtures);
   textValue(packet.report_source.title, 'report_source.title', 240);
   textValue(packet.report_source.revision, 'report_source.revision', 160);
   if (packet.report_source.revision !== packet.report_revision) fail('report_revision must exactly match report_source.revision.');
-  if (!validUtc(packet.report_source.retrieved_at) || packet.report_source.retrieved_at > packet.reviewed_at) {
-    fail('report_source.retrieved_at must be valid and no later than reviewed_at.');
+  if (!validUtc(packet.report_source.retrieved_at) || packet.report_source.retrieved_at > packet.reviewed_at ||
+      (packet.finished_at !== null && packet.report_source.retrieved_at < packet.finished_at)) {
+    fail('report_source.retrieved_at must be valid, no earlier than heartbeat finish and no later than reviewed_at.');
   }
   if (packet.report_source.export_sha256 !== undefined && !SHA256.test(packet.report_source.export_sha256)) {
     fail('report_source.export_sha256 must be a 64-character digest when supplied.');
   }
 
-  evidenceRefs(packet.evidence_refs, 'evidence_refs');
+  evidenceRefs(packet.evidence_refs, 'evidence_refs', false, packet.reviewed_at);
   if (!Array.isArray(packet.departments) || packet.departments.length !== DEPARTMENT_IDS.length) {
     fail('departments must contain exactly all 17 approved departments.');
   }
@@ -324,7 +416,7 @@ export function validateHeartbeatPacket(packet, options = {}) {
   if (!Array.isArray(packet.public_activity.actions) || packet.public_activity.actions.length !== 3) {
     fail('public_activity.actions must contain post, comment and reply entries.');
   }
-  packet.public_activity.actions.forEach(validateAction);
+  packet.public_activity.actions.forEach((action, index) => validateAction(action, index, packet));
   exactKeys(packet.public_activity.notifications, ['reply', 'follow', 'upvote_like', 'other'], [], 'public_activity.notifications');
   for (const [key, value] of Object.entries(packet.public_activity.notifications)) {
     if (!Number.isSafeInteger(value) || value < 0) fail('public_activity.notifications.' + key + ' must be a non-negative aggregate count.');
@@ -332,35 +424,46 @@ export function validateHeartbeatPacket(packet, options = {}) {
 
   exactKeys(packet.runtime, [
     'scheduled_cron_cpu_time_us', 'scheduled_cron_cpu_source_ref', 'wall_time_ms',
-    'workflow_wall_time_ms', 'workflow_step_errors', 'worker_version_id',
+    'workflow_wall_time_ms', 'workflow_step_count', 'workflow_step_errors',
+    'workflow_steps', 'workflow_steps_unavailable_reason', 'worker_version_id',
     'deployment_id', 'traffic_percent'
   ], [], 'runtime');
   integerOrNull(packet.runtime.scheduled_cron_cpu_time_us, 'runtime.scheduled_cron_cpu_time_us');
   if (packet.runtime.scheduled_cron_cpu_time_us !== null) {
     textValue(packet.runtime.scheduled_cron_cpu_source_ref, 'runtime.scheduled_cron_cpu_source_ref', 1000);
-    if (!packet.evidence_refs.some(ref => ref.ref === packet.runtime.scheduled_cron_cpu_source_ref)) {
-      fail('Exact scheduled Cron CPU requires a matching evidence reference.');
+    if (!packet.evidence_refs.some(ref => ref.ref === packet.runtime.scheduled_cron_cpu_source_ref &&
+        ref.source_kind === 'scheduled_cron_cpu')) {
+      fail('Exact scheduled Cron CPU requires a matching scheduled_cron_cpu evidence reference.');
     }
   } else if (packet.runtime.scheduled_cron_cpu_source_ref !== null) {
     fail('A CPU source reference cannot be supplied when exact scheduled CPU is unavailable.');
   }
   numberOrNull(packet.runtime.wall_time_ms, 'runtime.wall_time_ms');
   numberOrNull(packet.runtime.workflow_wall_time_ms, 'runtime.workflow_wall_time_ms');
-  integerOrNull(packet.runtime.workflow_step_errors, 'runtime.workflow_step_errors');
   for (const key of ['worker_version_id', 'deployment_id']) {
-    if (packet.runtime[key] !== null) textValue(packet.runtime[key], 'runtime.' + key, 128);
+    if (packet.runtime[key] !== null) {
+      textValue(packet.runtime[key], 'runtime.' + key, 128);
+      if (!(allowTestFixtures && packet.runtime[key].startsWith('fixture-')) && !UUID.test(packet.runtime[key])) {
+        fail('runtime.' + key + ' must be an exact UUID or null.');
+      }
+    }
   }
-  numberOrNull(packet.runtime.traffic_percent, 'runtime.traffic_percent');
+  integerOrNull(packet.runtime.traffic_percent, 'runtime.traffic_percent');
   if (packet.runtime.traffic_percent !== null && packet.runtime.traffic_percent > 100) {
-    fail('runtime.traffic_percent cannot exceed 100.');
+    fail('runtime.traffic_percent must be an integer from 0 to 100.');
   }
+  validateWorkflowSteps(packet.runtime, packet.evidence_refs, allowTestFixtures);
 
-  exactKeys(packet.resources, ['cloudflare_account', 'internal_budgets'], [], 'resources');
-  const evidenceRefSet = new Set(packet.evidence_refs.map(ref => ref.ref));
+  exactKeys(packet.resources, ['cloudflare_account', 'd1', 'workflow', 'internal_budgets'], [], 'resources');
   validateResourceDomain(packet.resources.cloudflare_account, 'resources.cloudflare_account',
-    new Set(['worker_requests', 'workers_ai_neurons', 'd1_rows_read', 'd1_rows_written', 'd1_storage_bytes', 'workflow_steps']), evidenceRefSet);
+    new Set(['worker_requests', 'workers_ai_neurons']), packet.evidence_refs, 'cloudflare_reserve', packet.reviewed_at);
+  validateResourceDomain(packet.resources.d1, 'resources.d1',
+    new Set(['d1_rows_read', 'd1_rows_written', 'd1_storage_bytes']), packet.evidence_refs, 'd1_snapshot', packet.reviewed_at);
+  validateResourceDomain(packet.resources.workflow, 'resources.workflow',
+    new Set(['workflow_daily_steps']), packet.evidence_refs, 'workflow_run', packet.reviewed_at);
   validateResourceDomain(packet.resources.internal_budgets, 'resources.internal_budgets',
-    new Set(['research_budget', 'notification_reply_budget', 'shared_public_actions', 'rss_budget', 'posthog_reserved_request']), evidenceRefSet);
+    new Set(['research_budget', 'notification_reply_budget', 'shared_public_actions', 'rss_budget', 'posthog_reserved_request']),
+    packet.evidence_refs, 'internal_budget', packet.reviewed_at);
 
   if (!Array.isArray(packet.claims)) fail('claims must be an array.');
   for (const [index, claim] of packet.claims.entries()) {
@@ -369,7 +472,7 @@ export function validateHeartbeatPacket(packet, options = {}) {
     if (!['observed', 'inferred', 'unknown'].includes(claim.epistemic_status)) fail(label + '.epistemic_status is invalid.');
     textValue(claim.statement, label + '.statement', 300);
     if (!CONFIDENCE.has(claim.confidence)) fail(label + '.confidence is invalid.');
-    evidenceRefs(claim.evidence_refs, label + '.evidence_refs', true);
+    evidenceRefs(claim.evidence_refs, label + '.evidence_refs', true, packet.reviewed_at);
     if (claim.epistemic_status !== 'unknown' && claim.evidence_refs.length === 0) {
       fail(label + ' observed/inferred claims require evidence references.');
     }
