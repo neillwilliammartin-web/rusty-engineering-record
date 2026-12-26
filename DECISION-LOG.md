@@ -1,3 +1,13 @@
+## 2026-12-26T04:13:52Z — correct heartbeat evidence report/candidate timestamp chronology
+
+- The current v1 packet contract says report retrieval must be between heartbeat finish and operator review, and candidate recording must be at/after review. The merged validator still required retrieval after review and candidate recording after retrieval; align code/tests/docs with the existing contract.
+- Preserve PR #1400's `internal_notification_drafting_reserve_*` 15/day Workers AI resource measure. It is not a public publishing sub-cap and must not be removed or counted as a public-action-safety breach.
+- PR #1401 was closed unmerged because it removed the internal reserve after PR #1400 clarified its purpose. Its branch remains preserved.
+- PR #1402 uses fresh current main base `72d3be2421ede9a32b53346e94a3aeca652c0f94`, branch `fix/rusty-heartbeat-import-timestamp-order-20261226-v2`. Exact-head CI is pending.
+- No runtime, Worker, Workflow, D1, Cron, secret, model, quota, public action, heartbeat import or ledger append changed.
+
+---
+
 ## 2026-12-26T04:12:16Z — close stale PR #1397 without merging
 
 **Decision:** Close PR #1397 unmerged after confirming its documentation branch is superseded and contains conflicting policy/CLI statements.
