@@ -1,3 +1,12 @@
+## 2026-12-26T04:17:03Z — PR #1403 complete: evidence timestamp chronology corrected
+
+- PR #1403 merged as `6bcbfc368f8419f0e406eda094db6eb33cbb27bb` from exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a`.
+- Exact-head Source CI #51895384869 and post-merge Source CI #51895458311 both SUCCESS. 11/11 release approval, 18/18 ledger, 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity passed. Full suite/proof/build steps skipped under no-lockfile conditions.
+- Offline validator now enforces report retrieval at/after heartbeat finish and at/before review; candidate recording at/after review. Internal 15/day drafting-reserve telemetry preserved and excluded from public-action policy.
+- No production/runtime or live Moltbook change; no packet import or ledger append.
+
+---
+
 ## 2026-12-26T01:40Z — PR #1372 RELEASED as Worker v425; operational acceptance pending
 
 - PR #1372 merged from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` as `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
