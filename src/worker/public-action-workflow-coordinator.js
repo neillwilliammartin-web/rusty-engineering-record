@@ -238,6 +238,25 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     receiptResult?.remoteKind === 'comment' &&
     receiptResult?.verificationRequired === true &&
     receiptResult?.verificationStatus === 'verified';
+  // Some legacy replies are publicly visible even though local challenge
+  // solving was quarantined before any answer was submitted. Isolate only the
+  // exact saved receipt/outcome pair; never retry the challenge or comment.
+  const acceptedLocalFailureReceipt = submissionEvidence?.verificationRequired === true &&
+    submissionEvidence?.verificationStatus === 'quarantined' &&
+    submissionEvidence?.verificationReason === 'challenge-solution-failed-local-checks' &&
+    submissionEvidence?.verificationAnswerWasSubmitted === false &&
+    Number.isSafeInteger(submissionEvidence?.verificationAttemptCount) &&
+    submissionEvidence.verificationAttemptCount > 0 &&
+    receiptResult?.accepted === true &&
+    receiptResult?.verified === false &&
+    receiptResult?.published === false &&
+    receiptResult?.remoteId === remoteId &&
+    receiptResult?.remoteKind === 'comment' &&
+    receiptResult?.verificationRequired === true &&
+    receiptResult?.verificationStatus === 'quarantined' &&
+    receiptResult?.verificationReason === 'challenge-solution-failed-local-checks' &&
+    receiptResult?.answerSubmissionAttempted === false &&
+    receiptResult?.verificationAttemptCount === submissionEvidence.verificationAttemptCount;
   return hasSafeAcceptedCommentIdentity(pending, remoteId) &&
     outcome?.publicReadback === 'visible-unverified' &&
     outcome?.resolution?.state === 'uncertain' &&
@@ -246,7 +265,7 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     evidence?.available === true &&
     evidence?.visible === true &&
     (canonicalThreadEvidence || legacyAnonymousThreadEvidence) &&
-    (acceptedQuarantinedReceipt || acceptedVerifiedReceipt);
+    (acceptedQuarantinedReceipt || acceptedVerifiedReceipt || acceptedLocalFailureReceipt);
 }
 
 function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
