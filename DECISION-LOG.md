@@ -1,5 +1,19 @@
 # Decision — 26 December 2026, 06:07 UTC: release PR #1413
 
+## Decision — 26 December 2026, 13:01 UTC: consolidate the 06:15–12:15 heartbeat findings into PR #1414
+
+**Decision:** Create one consolidated candidate, not multiple runtime PRs. Keep it ready for review; do not merge or deploy in this action.
+
+**Evidence:** 13/13 natural Workflow instances completed, 418/418 Workflow steps succeeded, all 13 logical reports were `completed-with-holds`; scheduled CPU 13/13 below 10 ms (3.495–6.713 ms). There were 16 pre-inference writer pipeline failures with provider not invoked, eight intentional `[SKIP]` outcomes, two notification inbox page failures, two separate public 403 `geo_blocked` responses, and repeated challenge quarantines.
+
+**RSS decision:** Bank of England feed deferred at 04:45 but fetched naturally at 05:45. Later Profile B feeds progressed one per eligible heartbeat; the next feed deferral is expected under the existing one-optional-feed-per-heartbeat allocation. Do not change RSS limits or lanes.
+
+**Candidate:** PR #1414 preserves the final question and source anchor in a minimal prompt fallback; records allow-listed writer failure stage/code/cause and numeric prompt-budget metrics; and retains safe upstream notification page-read error details without advancing the failed cursor. It does not change scoring, challenge logic, model, budgets, public-action policy or production resources.
+
+**Validation:** Exact-head Source CI #51951180465, first-pass writing #51951180448, offline verification #51951180456, offline CPU profile #51951180460 and fast feedback #51951180588 passed. Push checks #51951153154 and #51951153146 passed.
+
+**Release decision:** Candidate is ready for review, not merged/deployed. v434 remains live at 100%. First natural post-release heartbeat is the only acceptable operational proof; no manual trigger or replay.
+
 **Decision:** Ship the first-pass editorial reliability fix after exact-head checks and controlled release gates passed. The change enforces the existing requirement that sentence one answer the final direct question; it does not relax the rubric, disable the critic, increase model/AI budgets or alter public-action policy.
 
 **Evidence:** PR #1413 merged as `8f7e2db76a0f52bb8ec27e5541173697b0adac0c` from tested head `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b`; PR-head Source CI #51906680164, first-pass #51906680112 (151/151), offline verification #51906680077, offline CPU profile #51906680078 and fast feedback #51906680074 passed. Merge Source CI #51906858542 and first-pass #51906858543 passed; controlled release #51906858522 succeeded. Production Worker v434 is at 100%.
