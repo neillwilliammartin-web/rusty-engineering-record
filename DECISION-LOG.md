@@ -1,3 +1,14 @@
+## 2026-12-26T04:32:06Z — restore report-retrieval chronology; validate canonical 02:45 packet
+
+**Decision:** PR #1403's timestamp change was too restrictive for the actual reviewed-report workflow. The corrected 02:45 report was reviewed at 03:02:05Z, revised at 04:10:15.745Z, then retrieved for packet preparation at 04:23:57Z. The original contract is therefore correct: retrieve after operator review; record candidate at/after retrieval.
+
+- PR #1405 merged at 2026-12-26T04:22:45Z, merge SHA `92fe73349be268cc649187e4d88c04c376c0b748`; exact-head Source CI #51895916191 and post-merge #51896182792 passed.
+- Canonical packet PR #1406 remains draft. Exact head `fc12a634caa51ddccae3cfea5febfb57c412236b`; candidate `heartbeat-measurement-8663757a0db86e6355dd2e26`; packet `hb-evidence-7fb25bbf681787b7fdb5e41a`; generated `2026-12-26T04:30:58Z`. Exact-head CI #51897019632 passed 47/47 packet tests, release/ledger fixtures and workflow/ledger validation.
+- Candidate is read-only and unappended. It preserves visible-unverified status, FAIL 0/1 public verification, SAFE_HOLD 1/1 public action safety, and no policy violations.
+- PR #1407 was a duplicate validation branch and closed unmerged; its alternate packet/candidate IDs are non-canonical. No production or live Moltbook changes.
+
+---
+
 ## 2026-12-26T04:15:53Z — merge PR #1403: correct heartbeat evidence timestamp chronology
 
 **Decision:** Merge the offline-only timestamp correction after exact-head Source CI passed and GitHub confirmed the PR mergeable. Owner's standing authorisation for safe offline fixes applies.
