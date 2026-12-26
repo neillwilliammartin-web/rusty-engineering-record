@@ -17,7 +17,7 @@ const time = {
   started: '2099-01-01T00:15:01Z',
   finished: '2099-01-01T00:16:00Z',
   reviewed: '2099-01-01T00:30:00Z',
-  retrieved: '2099-01-01T00:30:30Z',
+  retrieved: '2099-01-01T00:29:30Z',
   recorded: '2099-01-01T00:31:00Z'
 };
 const heartbeatId = 'fixture-heartbeat-not-real-001';
@@ -308,6 +308,7 @@ test('rejects pre-policy heartbeats and changed policy identifiers', () => {
     reviewed_at: '2026-12-26T01:55:59Z',
     rolling_30d_window_start_at: '2026-12-26T01:55:59Z'
   });
+  old.report_source.retrieved_at = '2026-12-26T01:50:00Z';
   assert.throws(() => validateFixturePacket(old), /Pre-policy heartbeat/);
   assert.throws(() => validateFixturePacket(packet({ measurement_policy_version: 'other' })), /owner-approved policy/);
   assert.throws(() => validateFixturePacket(packet({ measurement_policy_effective_at: '2026-12-26T02:03:21Z' })), /owner-approved policy/);
@@ -656,16 +657,20 @@ test('preserves resource usage above a reported limit instead of hiding a quota 
   assert.equal(validateFixturePacket(input), true);
 });
 
-test('rejects non-Notion, mismatched and retrieved-before-review source references', () => {
+test('report retrieval must follow heartbeat finish and precede operator review', () => {
   const external = packet();
   external.report_source.url = 'https://example.com/report';
   assert.throws(() => validateFixturePacket(external), /Notion page URL/);
   const mismatch = packet();
   mismatch.report_source.url = 'https://app.notion.com/p/22222222222242228222222222222222';
   assert.throws(() => validateFixturePacket(mismatch), /must identify the supplied Notion page_id/);
-  const stale = packet();
-  stale.report_source.retrieved_at = '2099-01-01T00:20:00Z';
-  assert.throws(() => validateFixturePacket(stale), /retrieved after the operator review/);
+  const beforeFinish = packet();
+  beforeFinish.report_source.retrieved_at = '2099-01-01T00:15:30Z';
+  assert.throws(() => validateFixturePacket(beforeFinish), /at or after heartbeat finish/);
+  const afterReview = packet();
+  afterReview.report_source.retrieved_at = '2099-01-01T00:30:30Z';
+  assert.throws(() => validateFixturePacket(afterReview), /at or before operator review/);
+  assert.throws(() => createFixtureCandidate(packet(), '2099-01-01T00:29:45Z', ''), /cannot precede operator review/);
 });
 
 test('rejects personal identifiers, raw content fields and prefixed secrets', () => {
@@ -729,7 +734,7 @@ test('rolling 30-day window begins at first eligible heartbeat and advances afte
   next.started_at = '2099-01-01T00:45:01Z';
   next.finished_at = '2099-01-01T00:46:00Z';
   next.reviewed_at = '2099-01-01T01:00:00Z';
-  next.report_source.retrieved_at = '2099-01-01T01:00:30Z';
+  next.report_source.retrieved_at = '2099-01-01T00:59:30Z';
   next.packet_id = 'hb-evidence-' +
     createHash('sha256').update(next.heartbeat_id + newline + next.report_source.revision).digest('hex').slice(0, 24);
   next.rolling_30d_window_start_at = time.reviewed;
@@ -744,7 +749,7 @@ test('rolling 30-day window begins at first eligible heartbeat and advances afte
   later.started_at = '2099-02-05T00:15:01Z';
   later.finished_at = '2099-02-05T00:16:00Z';
   later.reviewed_at = '2099-02-05T00:30:00Z';
-  later.report_source.retrieved_at = '2099-02-05T00:30:30Z';
+  later.report_source.retrieved_at = '2099-02-05T00:29:30Z';
   later.packet_id = 'hb-evidence-' +
     createHash('sha256').update(later.heartbeat_id + newline + later.report_source.revision).digest('hex').slice(0, 24);
   later.rolling_30d_window_start_at = '2099-01-06T00:30:00Z';
