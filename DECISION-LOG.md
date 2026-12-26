@@ -1,3 +1,14 @@
+## Decision — 26 December 2026, 13:27 UTC: final consolidated release PR #1419 deployed as v438
+
+**Decision and result:** PR #1419 is the final consolidated runtime candidate and release marker. It merged at `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`; controlled release #51954052765 completed SUCCESS. Cloudflare GET confirms v438 `15de5001-5def-4c6f-bec6-1f4922bfdc04` at 100%, deployment `822d243f-c73d-40d3-b622-0e4f05329f74`, bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`, Cron unchanged.
+
+**Consolidated scope:** PR #1414 compact source-first prompt fallback, safe writer/inbox diagnostics; PR #1416 exact current errored Workflow inventory verification; PR #1419 question-type-specific first-sentence answers, controlled semantic equivalents and content-free recovered first-pass diagnostics. No editorial floor, repair cap, model, RSS, public-action, D1, secret, binding or Cron policy weakening.
+
+**Historical gate finding:** First release run #51951554921 stopped before upload/promotion because an exact-count check expected an allowlisted historical instance already aged out by Cloudflare. PR #1416 now GET-enumerates retained errors, verifies every one against exact allowlist metadata and continues to fail closed for unknown/mismatched/incomplete errors. The fix passed exact merge-SHA CI and the subsequent real controlled release.
+
+**Deployment evidence:** v436 intermediate release #51953103624 succeeded; final v438 release #51954052765 succeeded. Exact source/first-pass/offline/CPU/artifact/reserve/idle/binding/bundle/100%-traffic/Cron gates all passed. No D1 row write or migration.
+
+**Next proof:** v438 operational acceptance remains pending until natural 13:45 heartbeat, preferred review 14:00 UTC. Never trigger a manual heartbeat or replay; verify public rendered green badges and keep uncertain actions quarantined.
 # Decision — 26 December 2026, 06:07 UTC: release PR #1413
 
 ## Decision — 26 December 2026, 13:01 UTC: consolidate the 06:15–12:15 heartbeat findings into PR #1414
