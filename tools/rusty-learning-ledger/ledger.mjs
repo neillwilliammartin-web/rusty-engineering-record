@@ -70,7 +70,7 @@ export function validateLearningEvent(event, options = {}) {
   }
   const legacyInitializationId = allowInitialization &&
     event.event_type === 'ledger_initialized' &&
-    /^rusty-learning-ledger-init-\\d{8}T\\d{6}Z$/.test(event.event_id);
+    /^rusty-learning-ledger-init-\d{8}T\d{6}Z$/.test(event.event_id);
   if (typeof event.event_id !== 'string' ||
       (!ID_PATTERN.test(event.event_id) && !legacyInitializationId)) {
     fail('event_id must be a stable identifier (3–128 characters); only the original initialization marker may retain its historical UTC T/Z suffix.');
