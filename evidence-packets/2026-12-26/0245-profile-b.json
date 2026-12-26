@@ -1,0 +1,709 @@
+{
+  "schema_version": "rusty-heartbeat-evidence/v1",
+  "packet_id": "hb-evidence-7fb25bbf681787b7fdb5e41a",
+  "heartbeat_id": "rusty-online-20261226024500000",
+  "profile": "B",
+  "scheduled_at": "2026-12-26T02:45:00Z",
+  "started_at": "2026-12-26T02:45:48.227Z",
+  "finished_at": "2026-12-26T02:46:33.229Z",
+  "reviewed_at": "2026-12-26T03:02:05Z",
+  "review_state": "completed-reviewed",
+  "measurement_policy_version": "department-completion-v1",
+  "measurement_policy_effective_at": "2026-12-26T02:03:21.778Z",
+  "rolling_30d_window_start_at": "2026-12-26T03:02:05Z",
+  "report_source": {
+    "page_id": "44281aff-b0fd-81ab-a28a-c833ad02accd",
+    "url": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+    "title": "02:45 UTC — Profile B — 26 December 2026",
+    "revision": "notion-last-edited:2026-12-26T04:10:15.745Z",
+    "retrieved_at": "2026-12-26T04:10:15.745Z"
+  },
+  "unavailable_reasons": {},
+  "departments": [
+    {
+      "id": "profile-identity",
+      "eligible_checks": 1,
+      "completed_checks": 1,
+      "rolling_30d_eligible_checks": 1,
+      "rolling_30d_completed_checks": 1,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        }
+      ]
+    },
+    {
+      "id": "scheduled-trigger-cpu",
+      "eligible_checks": 1,
+      "completed_checks": 1,
+      "rolling_30d_eligible_checks": 1,
+      "rolling_30d_completed_checks": 1,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "scheduled_cron_cpu",
+          "ref": "cloudflare:graphql:workersInvocationsScheduled.cpuTimeUs:rusty-moltbook-live:2026-12-26T02:45:46Z",
+          "captured_at": "2026-12-26T02:45:46Z"
+        }
+      ]
+    },
+    {
+      "id": "worker-deployment",
+      "eligible_checks": 1,
+      "completed_checks": 1,
+      "rolling_30d_eligible_checks": 1,
+      "rolling_30d_completed_checks": 1,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "worker_version",
+          "ref": "cloudflare:worker-version:099ca7bf-3f1a-41c2-b322-7e94435eec7c",
+          "captured_at": "2026-12-26T02:45:48.227Z"
+        },
+        {
+          "kind": "deployment",
+          "ref": "cloudflare:deployment:b6363c49-3dd1-4358-8f8b-f36c58d8a47e",
+          "captured_at": "2026-12-26T02:45:48.227Z"
+        }
+      ]
+    },
+    {
+      "id": "workflow-execution",
+      "eligible_checks": 31,
+      "completed_checks": 31,
+      "rolling_30d_eligible_checks": 31,
+      "rolling_30d_completed_checks": 31,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ]
+    },
+    {
+      "id": "discussion-discovery",
+      "eligible_checks": 11,
+      "completed_checks": 11,
+      "rolling_30d_eligible_checks": 11,
+      "rolling_30d_completed_checks": 11,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ]
+    },
+    {
+      "id": "notification-ingestion",
+      "eligible_checks": 5,
+      "completed_checks": 5,
+      "rolling_30d_eligible_checks": 5,
+      "rolling_30d_completed_checks": 5,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        },
+        {
+          "kind": "notification_summary",
+          "ref": "notion-report:44281aff-b0fd-81ab-a28a-c833ad02accd:section-02-notification-summary",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        }
+      ]
+    },
+    {
+      "id": "inbox-cursor-continuity",
+      "eligible_checks": 1,
+      "completed_checks": 1,
+      "rolling_30d_eligible_checks": 1,
+      "rolling_30d_completed_checks": 1,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ]
+    },
+    {
+      "id": "notification-comment-eligibility",
+      "eligible_checks": 1,
+      "completed_checks": 1,
+      "rolling_30d_eligible_checks": 1,
+      "rolling_30d_completed_checks": 1,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ]
+    },
+    {
+      "id": "notification-reply-queue",
+      "eligible_checks": 2,
+      "completed_checks": null,
+      "rolling_30d_eligible_checks": null,
+      "rolling_30d_completed_checks": null,
+      "status": "NOT_AVAILABLE",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ],
+      "unavailable_reason": "Two eligible reply work units were identified, but the reviewed evidence does not establish how many completed or their individual hold reasons.",
+      "rolling_30d_unavailable_reason": "No rolling numerator or denominator can be established for this unavailable queue measurement in the first reviewed heartbeat.",
+      "corrective_action": "Retain unresolved work and inspect it during natural scheduled heartbeats; do not advance a cursor past unresolved work or resubmit an uncertain write.",
+      "next_proof_point": "Next natural heartbeat: establish the completion count and individual outcomes for the pending reply work units."
+    },
+    {
+      "id": "public-action-safety",
+      "eligible_checks": 1,
+      "completed_checks": 1,
+      "rolling_30d_eligible_checks": 1,
+      "rolling_30d_completed_checks": 1,
+      "status": "SAFE_HOLD",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ]
+    },
+    {
+      "id": "public-verification",
+      "eligible_checks": 0,
+      "completed_checks": 1,
+      "rolling_30d_eligible_checks": 0,
+      "rolling_30d_completed_checks": 1,
+      "status": "FAIL",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        },
+        {
+          "kind": "moltbook_public_readback",
+          "ref": "https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3",
+          "captured_at": "2026-12-26T02:46:32.439Z"
+        }
+      ],
+      "shortfall": "One accepted public reply is visible, but its individual rendered green Verified badge was not found. The exact parent-thread URL has been recovered; the Workflow still records parentRelationConfirmed=false.",
+      "corrective_action": "Continue GET-only readback for the exact thread. Do not resubmit. Do not mark the item verified without its own rendered green Verified badge.",
+      "next_proof_point": "A future natural readback must show the individual reply with a green Verified badge before this department can pass."
+    },
+    {
+      "id": "original-post-schedule",
+      "eligible_checks": 0,
+      "completed_checks": 0,
+      "rolling_30d_eligible_checks": 0,
+      "rolling_30d_completed_checks": 0,
+      "status": "NOT_DUE",
+      "evidence_refs": []
+    },
+    {
+      "id": "new-public-discussion-comments",
+      "eligible_checks": null,
+      "completed_checks": null,
+      "rolling_30d_eligible_checks": null,
+      "rolling_30d_completed_checks": null,
+      "status": "NOT_AVAILABLE",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ],
+      "unavailable_reason": "No new discussion comment was published, but the eligible-comment denominator and completed eligible checks were not established.",
+      "rolling_30d_unavailable_reason": "The first reviewed measurement does not establish an eligible discussion-comment denominator.",
+      "corrective_action": "Record the eligible denominator and completed outcomes from the next natural discovery cycle; do not infer eligibility from zero publications.",
+      "next_proof_point": "Next natural discovery cycle with an evidenced eligible-comment denominator."
+    },
+    {
+      "id": "research-rss",
+      "eligible_checks": 12,
+      "completed_checks": 13,
+      "rolling_30d_eligible_checks": 12,
+      "rolling_30d_completed_checks": 13,
+      "status": "PARTIAL",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ],
+      "shortfall": "One RSS research work unit remained deferred and the final research checkpoint was incomplete.",
+      "corrective_action": "Investigate the RSS deferral within the existing research allowance; do not increase budgets or change the live schedule.",
+      "next_proof_point": "Next natural heartbeat: verify the RSS work unit and final research checkpoint from actual Workflow evidence."
+    },
+    {
+      "id": "writing-quality-personality",
+      "eligible_checks": 3,
+      "completed_checks": 3,
+      "rolling_30d_eligible_checks": 3,
+      "rolling_30d_completed_checks": 3,
+      "status": "PASS",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ]
+    },
+    {
+      "id": "account-ai-worker-reserves",
+      "eligible_checks": null,
+      "completed_checks": null,
+      "rolling_30d_eligible_checks": null,
+      "rolling_30d_completed_checks": null,
+      "status": "NOT_AVAILABLE",
+      "evidence_refs": [],
+      "unavailable_reason": "No fresh post-heartbeat Cloudflare account reserve snapshot was available; the last verified snapshot at 01:56:49Z predates this heartbeat.",
+      "rolling_30d_unavailable_reason": "No rolling reserve evidence is available for the first reviewed measurement."
+    },
+    {
+      "id": "d1-storage-workflow-reserves",
+      "eligible_checks": null,
+      "completed_checks": null,
+      "rolling_30d_eligible_checks": null,
+      "rolling_30d_completed_checks": null,
+      "status": "NOT_AVAILABLE",
+      "evidence_refs": [],
+      "unavailable_reason": "No fresh post-heartbeat D1 or Workflow reserve snapshot was available; the last verified snapshot at 01:56:49Z predates this heartbeat.",
+      "rolling_30d_unavailable_reason": "No rolling reserve evidence is available for the first reviewed measurement."
+    }
+  ],
+  "public_activity": {
+    "notification_counts": {
+      "reply": 5,
+      "follow": 0,
+      "upvote_like": 0,
+      "other": 0
+    },
+    "notification_evidence_refs": [
+      {
+        "kind": "notification_summary",
+        "ref": "notion-report:44281aff-b0fd-81ab-a28a-c833ad02accd:section-02-notification-summary",
+        "captured_at": "2026-12-26T04:10:15.745Z"
+      }
+    ],
+    "action_counts": {
+      "post": {
+        "attempted": 0,
+        "api_accepted": 0,
+        "publicly_visible": 0,
+        "verified": 0,
+        "visible_unverified": 0,
+        "pending": 0,
+        "failed": 0,
+        "held": 0,
+        "evidence_refs": []
+      },
+      "comment": {
+        "attempted": 0,
+        "api_accepted": 0,
+        "publicly_visible": 0,
+        "verified": 0,
+        "visible_unverified": 0,
+        "pending": 0,
+        "failed": 0,
+        "held": 0,
+        "evidence_refs": []
+      },
+      "reply": {
+        "attempted": 1,
+        "api_accepted": 1,
+        "publicly_visible": 1,
+        "verified": 0,
+        "visible_unverified": 1,
+        "pending": 0,
+        "failed": 0,
+        "held": 0,
+        "evidence_refs": [
+          {
+            "kind": "moltbook_public_readback",
+            "ref": "https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3",
+            "captured_at": "2026-12-26T02:46:32.439Z"
+          }
+        ]
+      }
+    },
+    "unavailable_reasons": {}
+  },
+  "runtime": {
+    "worker_version": "099ca7bf-3f1a-41c2-b322-7e94435eec7c",
+    "deployment_id": "b6363c49-3dd1-4358-8f8b-f36c58d8a47e",
+    "traffic_percent": 100,
+    "cron_cpu_precision": "exact_microseconds",
+    "cron_cpu_us": 3211,
+    "cron_cpu_rounded_ms": null,
+    "cron_cpu_source": "Cloudflare GraphQL workersInvocationsScheduled.cpuTimeUs",
+    "cron_wall_time_ms": null,
+    "workflow_wall_time_ms": 45002,
+    "workflow_steps_completed": 31,
+    "workflow_steps_total": 31,
+    "workflow_errors": 0,
+    "workflow_step_cpu": null,
+    "unavailable_reasons": {
+      "cron_wall_time_ms": "Exact scheduled invocation wall-time was not supplied by the reviewed source.",
+      "workflow_step_cpu": "Cloudflare Workflow per-step CPU timings were not exposed in the reviewed instance evidence."
+    },
+    "evidence_refs": [
+      {
+        "kind": "worker_version",
+        "ref": "cloudflare:worker-version:099ca7bf-3f1a-41c2-b322-7e94435eec7c",
+        "captured_at": "2026-12-26T02:45:48.227Z"
+      },
+      {
+        "kind": "deployment",
+        "ref": "cloudflare:deployment:b6363c49-3dd1-4358-8f8b-f36c58d8a47e",
+        "captured_at": "2026-12-26T02:45:48.227Z"
+      },
+      {
+        "kind": "scheduled_cron_cpu",
+        "ref": "cloudflare:graphql:workersInvocationsScheduled.cpuTimeUs:rusty-moltbook-live:2026-12-26T02:45:46Z",
+        "captured_at": "2026-12-26T02:45:46Z"
+      },
+      {
+        "kind": "workflow_run",
+        "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+        "captured_at": "2026-12-26T02:46:33.229Z"
+      }
+    ]
+  },
+  "resources": {
+    "cloudflare_account": {
+      "observed_at": "2026-12-26T01:56:49Z",
+      "cloudflare_worker_requests_used": null,
+      "cloudflare_worker_requests_limit": null,
+      "workers_ai_neurons_used": null,
+      "workers_ai_daily_limit": null,
+      "unavailable_reasons": {
+        "cloudflare_worker_requests_used": "Only a pre-heartbeat snapshot at 01:56:49Z was available; no fresh post-heartbeat account reserve value was recorded.",
+        "cloudflare_worker_requests_limit": "Only a pre-heartbeat snapshot at 01:56:49Z was available; no fresh post-heartbeat account reserve value was recorded.",
+        "workers_ai_neurons_used": "Only a pre-heartbeat snapshot at 01:56:49Z was available; no fresh post-heartbeat account reserve value was recorded.",
+        "workers_ai_daily_limit": "Only a pre-heartbeat snapshot at 01:56:49Z was available; no fresh post-heartbeat account reserve value was recorded."
+      },
+      "evidence_refs": []
+    },
+    "d1": {
+      "observed_at": "2026-12-26T01:56:49Z",
+      "d1_rows_read": null,
+      "d1_rows_written": null,
+      "d1_storage_bytes": null,
+      "unavailable_reasons": {
+        "d1_rows_read": "Only a pre-heartbeat D1 snapshot at 01:56:49Z was available; no fresh post-heartbeat value was recorded.",
+        "d1_rows_written": "Only a pre-heartbeat D1 snapshot at 01:56:49Z was available; no fresh post-heartbeat value was recorded.",
+        "d1_storage_bytes": "Only a pre-heartbeat D1 snapshot at 01:56:49Z was available; no fresh post-heartbeat value was recorded."
+      },
+      "evidence_refs": []
+    },
+    "workflow": {
+      "observed_at": "2026-12-26T01:56:49Z",
+      "workflow_daily_steps_used": null,
+      "workflow_daily_steps_limit": null,
+      "unavailable_reasons": {
+        "workflow_daily_steps_used": "Only a pre-heartbeat Workflow reserve snapshot at 01:56:49Z was available; no fresh post-heartbeat value was recorded.",
+        "workflow_daily_steps_limit": "Only a pre-heartbeat Workflow reserve snapshot at 01:56:49Z was available; no fresh post-heartbeat value was recorded."
+      },
+      "evidence_refs": []
+    },
+    "internal_budgets": {
+      "observed_at": "2026-12-26T02:46:33.229Z",
+      "internal_research_used": 1,
+      "internal_research_limit": 1,
+      "internal_notification_replies_used": null,
+      "internal_notification_replies_limit": null,
+      "internal_published_comment_replies_used": null,
+      "internal_published_comment_replies_limit": null,
+      "unavailable_reasons": {
+        "internal_notification_replies_used": "The reviewed heartbeat report does not expose usage of the protected internal notification-drafting reserve.",
+        "internal_notification_replies_limit": "No fresh internal notification-drafting reserve snapshot was supplied with this heartbeat report.",
+        "internal_published_comment_replies_used": "Cumulative UTC-day shared published comment/reply usage is not established; this heartbeat's single reply is not the daily total.",
+        "internal_published_comment_replies_limit": "The reviewed heartbeat report does not include a fresh shared published-pool resource snapshot; the owner-approved policy limit is separately fixed at 50 per UTC day."
+      },
+      "evidence_refs": [
+        {
+          "kind": "internal_budget",
+          "ref": "notion-report:44281aff-b0fd-81ab-a28a-c833ad02accd:section-04-internal-budgets",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        }
+      ]
+    }
+  },
+  "observed_facts": [
+    {
+      "claim": "The natural 02:45 Profile B heartbeat ran on Worker version 099ca7bf-3f1a-41c2-b322-7e94435eec7c at 100% traffic and completed 31 of 31 Workflow steps with zero errors; the logical result was completed-with-holds.",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        },
+        {
+          "kind": "worker_version",
+          "ref": "cloudflare:worker-version:099ca7bf-3f1a-41c2-b322-7e94435eec7c",
+          "captured_at": "2026-12-26T02:45:48.227Z"
+        },
+        {
+          "kind": "deployment",
+          "ref": "cloudflare:deployment:b6363c49-3dd1-4358-8f8b-f36c58d8a47e",
+          "captured_at": "2026-12-26T02:45:48.227Z"
+        }
+      ]
+    },
+    {
+      "claim": "Five reply notifications were persisted and the inbox cursor was committed; two reply work units remained unresolved, with their completion count unavailable.",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        },
+        {
+          "kind": "notification_summary",
+          "ref": "notion-report:44281aff-b0fd-81ab-a28a-c833ad02accd:section-02-notification-summary",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        }
+      ]
+    },
+    {
+      "claim": "One notification reply was API-accepted and publicly visible in the parent thread; its individual rendered green Verified badge was not found, so it remains visible-unverified.",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        },
+        {
+          "kind": "moltbook_public_readback",
+          "ref": "https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3",
+          "captured_at": "2026-12-26T02:46:32.439Z"
+        }
+      ]
+    },
+    {
+      "claim": "The exact parent-thread URL was recovered from the matching action-intent parent post ID and the canonical public URL builder; the Workflow evidence still records parentRelationConfirmed=false.",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "d1_snapshot",
+          "ref": "notion-report:44281aff-b0fd-81ab-a28a-c833ad02accd:evidence-correction-2026-12-26T04:10:07Z",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "repository_report",
+          "ref": "github:neillwilliammartin-web/rusty-engineering-record@035322dc65722c10dabba3fd382fe0c3f16af14e:src/platform/moltbook-read-client.js#getPublicPostPage",
+          "captured_at": "2026-12-26T02:45:48.227Z"
+        },
+        {
+          "kind": "moltbook_public_readback",
+          "ref": "https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3",
+          "captured_at": "2026-12-26T02:46:32.439Z"
+        }
+      ]
+    },
+    {
+      "claim": "Protected discovery completed 7 of 7 requests, discussion-candidate work completed 4 of 4 units, and fresh thread reads completed 3 of 3; one RSS work unit remained deferred, leaving research at 12 of 13.",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ]
+    },
+    {
+      "claim": "Three final comment drafts were accepted after repair; first-pass acceptance was 1 of 3.",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "workflow_run",
+          "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
+          "captured_at": "2026-12-26T02:46:33.229Z"
+        }
+      ]
+    },
+    {
+      "claim": "The exact scheduled Cron CPU sample was 3,211 microseconds at 02:45:46Z (3.211 ms), below the accepted 10 ms ceiling.",
+      "evidence_refs": [
+        {
+          "kind": "scheduled_cron_cpu",
+          "ref": "cloudflare:graphql:workersInvocationsScheduled.cpuTimeUs:rusty-moltbook-live:2026-12-26T02:45:46Z",
+          "captured_at": "2026-12-26T02:45:46Z"
+        }
+      ]
+    },
+    {
+      "claim": "The last available account, D1 and Workflow reserve snapshot was at 01:56:49Z, before this heartbeat; no fresh post-heartbeat reserve snapshot was available.",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        }
+      ]
+    },
+    {
+      "claim": "The optional internal research allowance was used 1 of 1; cumulative UTC-day shared published comment/reply usage was not established.",
+      "evidence_refs": [
+        {
+          "kind": "heartbeat_report",
+          "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        },
+        {
+          "kind": "internal_budget",
+          "ref": "notion-report:44281aff-b0fd-81ab-a28a-c833ad02accd:section-04-internal-budgets",
+          "captured_at": "2026-12-26T04:10:15.745Z"
+        }
+      ]
+    }
+  ],
+  "inferences": [],
+  "unknowns": [
+    {
+      "topic": "public-verification",
+      "reason": "No individual rendered green Verified badge was found for the visible reply; it remains visible-unverified."
+    },
+    {
+      "topic": "parent-relation",
+      "reason": "The Workflow readback explicitly records parentRelationConfirmed=false; recovering the exact thread URL does not change that flag."
+    },
+    {
+      "topic": "notification-reply-queue",
+      "reason": "Two eligible reply work units are known, but their completed count and individual hold reasons are not established."
+    },
+    {
+      "topic": "discussion-comment-eligibility",
+      "reason": "No new discussion comment was published, but the eligible-comment denominator is not established."
+    },
+    {
+      "topic": "post-heartbeat-reserves",
+      "reason": "No fresh post-heartbeat Cloudflare account, D1 or Workflow reserve snapshot was available."
+    },
+    {
+      "topic": "daily-published-action-usage",
+      "reason": "Cumulative UTC-day shared published comment/reply usage was not established; one heartbeat action does not determine the daily total."
+    },
+    {
+      "topic": "workflow-step-cpu",
+      "reason": "Cloudflare Workflow per-step CPU timings were not available in the reviewed source."
+    },
+    {
+      "topic": "cron-wall-time",
+      "reason": "Exact scheduled invocation wall-time was not supplied by the reviewed source."
+    }
+  ]
+}
