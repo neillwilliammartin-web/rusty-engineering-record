@@ -529,3 +529,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Recovered parent post ID `dcb270da-99d6-4db0-89fe-23f1fad4cdc3`; canonical source URL is `https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3`. Workflow evidence remains visible but unverified; rendered green badge absent and parentRelationConfirmed=false.
 - First packet preparation may proceed. No packet validation, candidate or ledger append has yet occurred. Separate owner approval remains mandatory before append.
 - Canva nine-page copy remains saved but has not been refreshed with this evidence correction.
+
+
+## 2026-12-26T04:15:53Z — PR #1403 merged: heartbeat evidence timestamp chronology
+- `recorded_at`: 2026-12-26T04:17:03Z.
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; base branch: `main`; PR #1403.
+- Base SHA: `b053b2bc817fed92a173f4bcaa40172158c5bbdb`; tested head SHA: `74b0bdaddb693ee244d70528e94a02159d8abe1a`; merge SHA: `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`.
+- Change: report retrieval must be at/after heartbeat finish and at/before operator review; candidate recording must be at/after review. Updated 46 packet fixtures and the evidence-import contract.
+- Exact-head Source CI run #51895384869: SUCCESS. Post-merge Source CI run #51895458311: SUCCESS. Both passed 11/11 release-approval fixtures, 18/18 ledger fixtures, 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity checks.
+- Full offline suite, exact-proof generation, production/isolated builds and artifact stages were skipped because this baseline has no npm lockfile. No runtime build or deployment is claimed.
+- No Worker/runtime source, production Workflow/D1/Cron, secret, model, quota, public-action setting, live Moltbook activity or learning-ledger append changed.
