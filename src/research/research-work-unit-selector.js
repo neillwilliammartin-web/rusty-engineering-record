@@ -94,7 +94,7 @@ export function selectNextResearchWorkUnit({
   discoverySources = [],
   discoveryScanId = heartbeatId,
   recentCommunityHistory = [],
-  freshThreadReadsRemaining = 3,
+  freshThreadReadsRemaining = null,
   maxCandidateAgeHours = DISCUSSION_MAX_AGE_HOURS,
   rssFeedIds = [],
   rssFeedDue = false,
@@ -110,10 +110,12 @@ export function selectNextResearchWorkUnit({
   if (!['a', 'b', 'all'].includes(workProfile)) {
     throw new TypeError('workProfile must be a, b or all');
   }
+  const freshThreadReadLimit = workProfile === 'b' ? 3 : 4;
+  const availableFreshThreadReads = freshThreadReadsRemaining ?? freshThreadReadLimit;
   if (!Array.isArray(conversations) || !Array.isArray(candidates) ||
       !Array.isArray(discoverySources) || !Array.isArray(completedWorkUnitKeys) ||
-      !Array.isArray(recentCommunityHistory) || !Number.isInteger(freshThreadReadsRemaining) ||
-      freshThreadReadsRemaining < 0 || freshThreadReadsRemaining > 3) {
+      !Array.isArray(recentCommunityHistory) || !Number.isInteger(availableFreshThreadReads) ||
+      availableFreshThreadReads < 0 || availableFreshThreadReads > freshThreadReadLimit) {
     throw new TypeError('research work-unit inventory and completed keys must be arrays');
   }
   if (!Number.isFinite(maxCandidateAgeHours) || maxCandidateAgeHours <= 0 || maxCandidateAgeHours > 720) {
@@ -158,7 +160,7 @@ export function selectNextResearchWorkUnit({
 
   // Profile B reserves its three fresh-thread reads for diverse new discussions
   // before returning to joined-conversation maintenance.
-  if (workProfile === 'b' && freshThreadReadsRemaining > 0 && firstCandidate) {
+  if (workProfile === 'b' && availableFreshThreadReads > 0 && firstCandidate) {
     return Object.freeze({ kind: 'discussion-candidate', recordId: firstCandidate.id });
   }
   if (firstConversation) {
@@ -168,7 +170,7 @@ export function selectNextResearchWorkUnit({
   // only Profile B's prioritised candidate lane. When that lane is exhausted,
   // leave candidates durably queued for the next heartbeat instead of
   // dispatching work that can only be deferred by the research cycle.
-  if (firstCandidate && freshThreadReadsRemaining > 0) {
+  if (firstCandidate && availableFreshThreadReads > 0) {
     return Object.freeze({ kind: 'discussion-candidate', recordId: firstCandidate.id });
   }
 
