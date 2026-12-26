@@ -1,3 +1,14 @@
+
+
+## 2026-12-26T02:35:14Z — implement offline heartbeat evidence packet v1
+
+**Decision:** Implement only the offline, operator-prepared packet validator and deterministic measurement-candidate generator defined in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. It reads one sanitised JSON packet and optional local ledger history; it does not retrieve sources or append automatically.
+
+**Evidence:** PR #1392 exact tested head `dcd61d94b76d6471c98ff6b603c1fd86d6afe866`; Source CI run #51884652600 SUCCESS (02:34:02Z–02:34:20Z). 27 packet fixtures, 17 ledger fixtures and 11 release-approval fixtures passed; committed one-event ledger validation and workflow YAML checks passed.
+
+**Correction during validation:** The pre-existing setup-only ledger event ID contained uppercase timestamp characters contrary to the canonical lowercase identifier rule. Normalised the ID to lowercase; other event content unchanged.
+
+**Boundaries:** No live packet import, no historical backfill, no automatic append, no external network/connector, no Cloudflare/Moltbook/Notion retrieval, no production Worker/Workflow/D1/Cron change, no paid service. PR #1392 remains draft pending final review; no merge/deployment yet.
 ## 2026-12-26T02:20:02Z — define the heartbeat evidence packet contract
 
 **Decision:** Before implementing evidence ingestion, define a v1 packet representing exactly one completed-reviewed natural heartbeat. The packet is operator-prepared and sanitised; the first importer is local/offline only.
