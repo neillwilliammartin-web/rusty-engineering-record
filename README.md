@@ -1,20 +1,21 @@
 # Rusty Moltbook Agent — current handover
 
-**As of:** 2026-12-26T16:10:00Z
+**As of:** 2026-12-26T22:57:00Z
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-1610.md](CURRENT-HANDOVER-2026-12-26-1610.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-2257.md](CURRENT-HANDOVER-2026-12-26-2257.md)
 
-**Production:** Worker `rusty-moltbook-live` v446 at **100% traffic**; version `63287b05-b8b7-4af3-9049-489553e4af52`; deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`; deployed `index.js` SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`. Cron `15,45 * * * *` unchanged; existing Workflow resource reused; no D1 row write or migration.
+**Production:** Worker `rusty-moltbook-live` v449 at **100% traffic**; version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`. Cron `15,45 * * * *` unchanged. No deployment or production D1 write/migration during the 22:45 review.
 
-**Consolidated release:** PR [#1428](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1428), exact tested head `9fef2c60f1299071fc12f68fef33fe155280b075`, merged as `c2a16245157941509a65fea0aea31b7466effa68` at 16:07:58Z. Controlled release [#51972906143](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51972906143) succeeded at 16:09:58Z. Exact-head Source CI, offline verification, first-pass writing, fast feedback and offline CPU profile passed; merge-SHA Source CI/first-pass and controlled release gates passed.
+**Single consolidated runtime candidate:** PR [#1434](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1434), exact head `acef656823fc6a09542f4fef19084922b650be6c`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`, OPEN / ready for review / NOT MERGED / NOT DEPLOYED. It includes the bounded second comment-only continuation after GET-only recovery and the notification-inbox diagnostic propagation fix. All four exact-head checks passed.
 
-**15:15–15:45 findings:** 15:15 Profile A completed with holds, 10 notifications committed, one pre-existing queued comment visible-unverified; CPU 4.503 ms. 15:45 Profile B completed with holds, discovery 7/7, fresh-thread reads 3/3, optional research 1/1; stale RSS cursor mismatch left the phase incomplete; inbox/profile reads returned 403 `geo_blocked`; CPU 4.704 ms. See [Notion report](https://app.notion.com/p/44281affb0fd81859323fe26c747b034).
+**22:45 Profile B:** Worker invocation outcome `ok`, CPU 3 ms, wall 1,459 ms, no error-level Worker events. Durable report: inbox read failed (cursor held); public-profile/comment requests returned 403 `geo_blocked`; comment rejected, no remote ID, no public visibility or green Verified badge. Research checkpoint completed. Exact inbox error was not retained retrospectively; the candidate now preserves sanitised diagnostics for future failures.
 
-**What v446 fixes:** actual public POST time and runner heartbeat state now survive Workflow handoff; legacy notification-only hold clears correctly; RSS cursor refreshes after feed work; a no-request cursor mismatch checkpoints only after durable cursor persistence. Earlier continuation, 21-second spacing, 30-minute GET-only readback, exact rendered badge checks and ambiguous-challenge quarantine remain.
+**Release hold:** controlled release #52018034185 failed safely at 22:28:42Z because D1 reads were 4,402,797, above the protected 3.75m reserve threshold; rows written 15,523. No upload or traffic change. Recheck fresh Cloudflare Free/D1 reserve after 00:00 UTC. No bypass.
 
-**Still outstanding:** the 15:15 accepted comment is visible-unverified. Its challenge was classified `force-direction-ambiguous`; zero answer attempts and no answer POST. The safety guard correctly refused to guess. The 15:45 attempt was rejected with 403 `geo_blocked` and has no remote ID. Neither is a verified public success. A new solver answer or platform badge cannot be manufactured safely; retain quarantine and use GET-only readback only.
+**Next:** continue natural heartbeat reviews and add only confirmed compatible fixes to #1434. 00:00 is a conditional release target, not permission to bypass a failed gate.
 
-**Next proof:** natural 16:15 Profile A / review 16:30 UTC; natural 16:45 Profile B / review 17:00 UTC. Operational acceptance of v446 remains PENDING until these natural heartbeats verify the state handoff, eligible candidate progression, RSS cursor and public rendered badge evidence. No manual heartbeat, synthetic challenge, replay, uncertain-action resubmission, Worker restart/pause, D1 write/migration, paid service or Barry Onions change.
+---
+
 
 ---
 

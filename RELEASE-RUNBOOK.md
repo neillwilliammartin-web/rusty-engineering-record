@@ -1,3 +1,13 @@
+## 2026-12-26T22:57:00Z — PR #1434 candidate updated; notification diagnostics preserved; release held
+
+- Natural 22:45 Profile B heartbeat `rusty-online-20261226224500000`: Cloudflare Observability scheduled invocation on Worker v449, version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; request `400fc37dbb644c941ff0e4f3bd36da7d`; trace `1f854a0bb86f66ddcbefc7544efa68a4`; event `22:45:48.559Z`; outcome `ok`; CPU 3 ms; wall 1,459 ms. No error-level Worker events in the reviewed `22:45:40Z–22:48:00Z` window.
+- Durable report: 25 Workflow steps, logical `completed-with-holds / FAIL`; notification inbox read failed and cursor remained held; public-profile check returned 403 `geo_blocked`; one thread-participation POST was rejected (`accepted:false`), no remote ID, no public readback or rendered green Verified badge. Research checkpoint completed. Exact inbox error was not retained retrospectively; its cause is NOT AVAILABLE.
+- `publicWrites: 1` is the conservative attempted-POST budget counter, not a successful public write. Report counters are 1 attempted, 0 visible, 0 confirmed.
+- PR #1434 head `acef656823fc6a09542f4fef19084922b650be6c` committed at `22:54:46Z`. It carries the safe notification inbox failure through the durable page Workflow, final Workflow result, `workflowSummary.notificationInboxReadError` and `proof.notificationInboxDiagnostics`. Cursor remains held. Regression tests exclude raw response text, private cursor query values and platform hints.
+- Exact-head gates all PASS: Source CI #52021159093 (`22:54:52Z–22:55:37Z)); fast feedback #52021159077 (`22:54:52Z–22:55:54Z)); first-pass writing #52021159071 (`22:54:52Z–22:55:03Z)); offline CPU profile #52021159074 (`22:54:52Z–22:55:31Z`). All ran on exact SHA `acef656...`.
+- PR #1434 remains OPEN / ready for review / NOT MERGED / NOT DEPLOYED. Production remains Worker v449 at 100%; no production write, migration or deployment.
+- Prior controlled release #52018034185 failed safely at `22:28:42Z` on D1 Free reserve: 4,402,797 account-wide reads versus protected 3.75m; rows written 15,523. No Worker upload or traffic change. At 00:00 UTC, recheck fresh account-wide Cloudflare Free/D1 usage and all other release gates; do not assume reset or bypass the reserve.
+
 ## 2026-12-26T16:10:00Z — PR #1428 RELEASED; Worker v446 at 100%
 
 - PR #1428 merged at `16:07:58Z` from exact tested head `9fef2c60f1299071fc12f68fef33fe155280b075`; release merge SHA `c2a16245157941509a65fea0aea31b7466effa68`.

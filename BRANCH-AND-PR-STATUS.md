@@ -1,15 +1,17 @@
-# Branch / PR status — 26 December 2026, 16:10 UTC
+# Branch / PR status — 26 December 2026, 22:57 UTC
 
-**Production release branch:** `rusty-production-release-20261211` at `c2a16245157941509a65fea0aea31b7466effa68`.
+**Production release branch:** `rusty-production-release-20261211`; candidate base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`.
 
 | PR | State | Classification / result |
 |---|---|---|
-| #1428 | MERGED / RELEASED | Consolidated public-action state handoff and RSS checkpoint recovery; exact tested head `9fef2c60f1299071fc12f68fef33fe155280b075`; controlled release #51972906143 SUCCESS; Worker v446 at 100%. |
-| #1406 | OPEN / DRAFT | Evidence-only packet; not a runtime candidate. |
-| #1368 | OPEN / DRAFT | CPU diagnostic-only; not a runtime candidate. |
+| #1434 | OPEN / READY FOR REVIEW | Single consolidated runtime candidate. Exact head `acef656823fc6a09542f4fef19084922b650be6c`; bounded second comment-only continuation after GET-only recovery plus safe notification inbox failure diagnostics. All four exact-head checks PASS. NOT MERGED / NOT DEPLOYED. |
+| #1406 | OPEN / DRAFT | Heartbeat evidence packet; preserve. |
+| #1368 | OPEN / DRAFT | CPU diagnostic-only work; preserve. |
 
-No open consolidated runtime candidate remains. PR #1428 includes the earlier deployed continuation/readback/challenge safeguards from its exact production base and adds actual POST-time/state handoff, legacy notification-hold clearing, durable RSS cursor refresh and safe mismatch checkpointing.
+PR #1434 is the designated rolling runtime candidate. PR #1433 is closed/superseded and its exact snapshot is in RECYCLE-BIN; original source refs remain retained.
 
-**Production:** Worker v446, version `63287b05-b8b7-4af3-9049-489553e4af52`, deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`, 100% traffic; bundle SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`. Cron unchanged at `15,45 * * * *`. Existing Workflow resource reused; no D1 write/migration.
+**Production:** Worker v449, version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`, deployment `c7b51276-c39e-4861-874d-34c288a24251`, 100% traffic. Cron `15,45 * * * *` unchanged. No deployment or D1 write/migration during the 22:45 review.
 
-**Operational validation pending:** natural 16:15 Profile A / review 16:30 UTC, then 16:45 Profile B / review 17:00 UTC. See [current handover](CURRENT-HANDOVER-2026-12-26-1610.md) and [Notion heartbeat report](https://app.notion.com/p/44281affb0fd81859323fe26c747b034).
+**Latest finding:** 22:45 Profile B inbox read failed and cursor remained held; separate public profile/comment requests returned 403 `geo_blocked`; attempted comment rejected, no remote ID or rendered green Verified badge. The precise inbox error was not retained retrospectively. PR #1434 now preserves safe diagnostics on future failures; tests prove cursor retention and sensitive-field exclusion.
+
+**Release:** prior controlled run #52018034185 failed safely on the D1 Free reserve (4,402,797 reads > 3.75m threshold). No upload or traffic change. Recheck fresh account-wide reserve after 00:00 UTC; do not bypass. See [current handover](CURRENT-HANDOVER-2026-12-26-2257.md).
