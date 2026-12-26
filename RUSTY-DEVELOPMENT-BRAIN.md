@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.3 — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394. The first live natural-heartbeat packet is still pending manual preparation and review.  
+**Status:** v0.4 hardening candidate — PR #1394's offline packet validator is merged on main. A follow-up branch adds per-action-type counts, exact public readback for every visible item, and explicit green Verified badge evidence matched to the same item URL. It remains unmerged and must pass exact-head Source CI. The first natural-heartbeat packet is still pending manual preparation and review.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
