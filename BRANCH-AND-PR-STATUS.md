@@ -1,3 +1,15 @@
+## 2026-12-26T01:36Z — Current branch and PR state
+
+- Production source branch `rusty-production-release-20261211` remains at deployed source `5a09f3ab0f79d01ab23b56956f3b1983df14313c` (Worker v423, 100%).
+- PR #1372 — **DRAFT/open**, canonical public-action fairness candidate. Branch `fix/public-action-readback-fairness-20261226`, exact head `718823792100fb7f5cc8649524da1a86f3f2bc05`, base `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
+- Exact-head checks all SUCCESS: Source CI #51878281216, fast feedback #51878281214, first-pass writing #51878281242, offline CPU profile #51878281257. Full offline test suite, exact-SHA proof and reproducible production/isolated dry-runs passed.
+- PR #1372 fixes legacy anonymous readback status `unknown` classification and same-heartbeat continuation starvation; first pass remains GET-only, pending action IDs remain excluded, and posts/follows remain blocked while uncertain items exist.
+- PR #1371 closed unmerged as superseded by #1372; retain its branch and audit trail. No production change from either PR.
+- PR #1368 remains the separate draft CPU diagnostic candidate. Do not conflate it with the public-comment fix.
+- CPU gate: 00:45 10.100ms FAIL; 01:15 4.317ms PASS; 23:45 13.802ms FAIL. Strict <10ms remains. Await natural 01:45 sample and controlled release preflight before any merge/deployment.
+
+---
+
 ## 2026-12-26T00:49Z — Current branch and PR state
 
 - `rusty-production-release-20261211` points to merge commit `5a09f3ab0f79d01ab23b56956f3b1983df14313c`, PR #1369.
