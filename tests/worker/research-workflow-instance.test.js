@@ -2191,7 +2191,7 @@ test('Profile B makes a comment-only continuation after its first public write w
       assert.equal(envelope.phase, 'public-write');
       assert.equal(envelope.publicWrites, 1);
       assert.equal(sleeps.length, 1);
-      assert.equal(sleeps[0].duration, 11_000);
+      assert.equal(sleeps[0].duration, '11 seconds');
       return {
         status: 'submitted',
         job: { id: secondActionId, kind: 'thread-participation', state: 'completed' },
@@ -2246,6 +2246,7 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(outcome.publicActionEvidenceHistory[1].jobId, secondActionId);
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
   assert.equal(outcome.envelope.publicWrites, 2);
+  assert.ok(outcome.envelope.stepCount <= 48, 'the durable sleep remains inside the existing heartbeat step ceiling');
   assert.equal(outcome.envelope.phase, 'complete');
 });
 
