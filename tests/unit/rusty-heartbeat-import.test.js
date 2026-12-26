@@ -60,13 +60,17 @@ function packet(overrides = {}) {
   Object.assign(postSchedule, {
     status: 'N_A', eligible_checks: null, completed_checks: null,
     rolling_30d_eligible_checks: null, rolling_30d_completed_checks: null,
+    unavailable_reason: 'Original-post scheduling is not applicable to this profile.',
+    rolling_30d_unavailable_reason: 'No rolling window applies to this not-applicable department.',
     evidence_refs: []
   });
   const writing = departments.find(x => x.department_id === 'writing-quality-personality');
   Object.assign(writing, {
     status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null,
     rolling_30d_eligible_checks: null, rolling_30d_completed_checks: null,
-    evidence_refs: [], shortfall: 'Fixture-only: writing evidence was not supplied.'
+    evidence_refs: [], shortfall: 'Fixture-only: writing evidence was not supplied.',
+    unavailable_reason: 'Writing evidence was not supplied by the reviewed source.',
+    rolling_30d_unavailable_reason: 'Rolling writing evidence was not available.'
   });
 
   const value = {
@@ -336,9 +340,7 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   row.completed_checks = 1;
   row.rolling_30d_eligible_checks = 2;
   row.rolling_30d_completed_checks = 1;
-  row.rolling_30d_eligible_checks = 2;
-  row.rolling_30d_completed_checks = 1;
-  assert.throws(() => validateFixturePacket(input), /FAIL requires a positive denominator and zero/);
+  assert.throws(() => validateFixturePacket(input), /non-zero numerator needs a separately evidenced mandatory_failure/);
   row.status = 'PARTIAL';
   row.rolling_30d_eligible_checks = 2;
   row.rolling_30d_completed_checks = 1;
@@ -346,6 +348,21 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   assert.equal(validateFixturePacket(input), true);
   row.completed_checks = 0;
   assert.throws(() => validateFixturePacket(input), /PARTIAL requires 0 < completed/);
+});
+
+test('allows a separately evidenced mandatory FAIL with a non-zero numerator', () => {
+  const input = packet();
+  const row = input.departments[0];
+  row.status = 'FAIL';
+  row.eligible_checks = 2;
+  row.completed_checks = 1;
+  row.rolling_30d_eligible_checks = 2;
+  row.rolling_30d_completed_checks = 1;
+  row.mandatory_failure = 'A required acceptance check failed.';
+  row.shortfall = 'Fixture-only: a mandatory gate failed despite another check passing.';
+  assert.equal(validateFixturePacket(input), true);
+  const candidate = createFixtureCandidate(input, time.recorded, '');
+  assert.equal(candidate.departments[0].completion_percent, 50);
 });
 
 test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () => {
@@ -368,6 +385,16 @@ test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () 
   assert.equal(validateFixturePacket(pending), true);
 });
 
+test('NOT_AVAILABLE, PENDING and N_A require explicit current and rolling reasons', () => {
+  const input = packet();
+  const row = input.departments.find(x => x.department_id === 'writing-quality-personality');
+  delete row.unavailable_reason;
+  assert.throws(() => validateFixturePacket(input), /unavailable_reason/);
+  row.unavailable_reason = 'Writing evidence unavailable.';
+  delete row.rolling_30d_unavailable_reason;
+  assert.throws(() => validateFixturePacket(input), /rolling_30d_unavailable_reason/);
+});
+
 test('SAFE_HOLD is only a fully completed public-action safety decision', () => {
   const input = packet();
   const row = input.departments.find(x => x.department_id === 'public-action-safety');
@@ -385,6 +412,16 @@ test('rolling 30-day numerator and denominator must be paired and consistent', (
   assert.throws(() => validateFixturePacket(input), /rolling numerator and denominator/);
   input.departments[0].rolling_30d_completed_checks = 2;
   assert.throws(() => validateFixturePacket(input), /rolling completed count cannot exceed/);
+});
+
+test('rolling-window unknowns require an explicit reason', () => {
+  const input = packet();
+  const row = input.departments[0];
+  row.rolling_30d_eligible_checks = null;
+  row.rolling_30d_completed_checks = null;
+  assert.throws(() => validateFixturePacket(input), /rolling_30d_unavailable_reason/);
+  row.rolling_30d_unavailable_reason = 'The rolling source did not expose these counts.';
+  assert.equal(validateFixturePacket(input), true);
 });
 
 test('public action counts are per type and cannot exceed visible items', () => {
