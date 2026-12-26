@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.3 — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394. The first live natural-heartbeat packet is still pending manual preparation and review.  
+**Status:** v0.4 hardening candidate — the offline reviewed-heartbeat packet validator/candidate generator is merged on main via PR #1394. A focused follow-up adds mandatory-failure scoring and explicit unavailable reasons so the 17-department scorecard matches the owner-approved measurement policy; exact-head CI and merge are pending. No live heartbeat packet has been imported.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -110,6 +110,6 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-**Next:** use the merged v1 offline validator on one eligible natural heartbeat after the measurement policy's effective time. The operator prepares a sanitised local packet from the completed-reviewed heartbeat report; ChatGPT validates it and previews a deterministic candidate. Review provenance, all 17 department counts, exact rolling-window boundaries, public rendered verification, Cron CPU microseconds and reserve evidence. Do not append automatically; any append remains a separate explicit decision.
+**Next:** finish exact-head CI for the mandatory-failure/unavailable-reason hardening, then use the hardened offline validator on one eligible natural heartbeat after the measurement policy's effective time. The operator prepares a sanitised local packet from the completed-reviewed heartbeat report; ChatGPT validates it and previews a deterministic candidate. Review provenance, all 17 department counts, the rolling window `max(first eligible reviewed_at, current reviewed_at - 30 days)`, public rendered verification, Cron CPU microseconds and reserve evidence. Do not append automatically; any append remains a separate explicit decision.
 
 No automatic report scanning, Notion retrieval, connected telemetry, production credentials, D1, Worker, scheduled ingestion, production integration or historical backfill is in scope.
