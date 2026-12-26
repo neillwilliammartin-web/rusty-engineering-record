@@ -1,3 +1,11 @@
+## 2026-12-26T02:10:44Z — Rusty Development Brain local ledger tool
+
+- `scripts/rusty-learning-ledger.mjs` is a local/offline Node.js standard-library-only CLI. It validates a JSONL learning ledger or appends one event from a local JSON file.
+- Run `node scripts/rusty-learning-ledger.mjs validate <ledger.jsonl>` to validate; run `node scripts/rusty-learning-ledger.mjs append <ledger.jsonl> <event.json>` to append. Do not point it at production data or add credentials/network clients.
+- The tool checks required event fields, UTC timestamps, event types, evidence references, confidence, safety boundaries, duplicate IDs and correction references. It rejects sensitive/raw field names and common secret-like value patterns. Appends use an exclusive sibling lock and fsync; if a lock already exists, inspect it rather than deleting it.
+- Tests in `tests/unit/rusty-learning-ledger.test.js` use temporary local fixtures only. Exact-head Source CI must pass before accepting this milestone.
+- This does not implement automatic ingestion, self-education scheduling, proposal automation or production actions. No production integration is authorised by this milestone.
+
 ## 2026-12-26T02:07:53Z — Rusty Evolution Development Brain foundation (docs-only)
 
 - Added `RUSTY-DEVELOPMENT-BRAIN.md` and the append-only learning ledger `learning-ledger/2026-12.jsonl` on documentation branch `docs/rusty-development-brain-ledger-20261226`.
