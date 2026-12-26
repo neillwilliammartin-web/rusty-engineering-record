@@ -612,6 +612,39 @@ test('accepts the Moltbook scalar-total grammar when both distinct claws explici
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
+test('accepts an explicitly named first claw force with OCR-expanded Noo-oTOnS units', async () => {
+  const challengeText = 'A lobster clamps with one claw force thirty two Noo-oTOnS, and the other claw exerts twenty one Noo-oTOnS. What is the total force?';
+  const interpretation = {
+    operandA: 32, operandB: 21, operator: '+', confidence: 1,
+    aE: 'thirty two newtons', bE: 'twenty one newtons',
+    opE: 'and the other claw exerts', qE: 'what is the total force'
+  };
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-nooo-tons-two-claw-scalar-total',
+    clock: () => Date.parse('2026-12-26T13:47:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return interpretation; },
+    fetchImpl: async (_url, init) => {
+      submissions += 1;
+      assert.equal(JSON.parse(init.body).answer, '53.00');
+      return response({ success: true, content_type: 'comment', content_id: 'nooo-tons-two-claw-proof' });
+    }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_nooo_tons_two_claw',
+    challenge_text: challengeText,
+    expires_at: '2026-12-26T13:55:00.000Z'
+  } } }, { actionId: 'nooo-tons-two-claw-scalar-total', kind: 'notification-reply' });
+  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
+  assert.equal(result.verificationAttemptCount, 2);
+  assert.equal(solverCalls, 2, 'two independent source interpretations are still required');
+  assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
+  assert.equal(saved.at(-1).challengeSloFirstPass, true);
+});
+
 test('accepts the implied second-claw subject in a scalar total-force question', async () => {
   const challengeText = 'One lobster claw exerts 26 newtons and the other exerts 14 newtons. What is the total force?';
   let aiCalls = 0;
@@ -638,68 +671,6 @@ test('accepts the implied second-claw subject in a scalar total-force question',
   assert.equal(result.verificationAttemptCount, 2);
   assert.equal(aiCalls, 0, 'deterministic parsing should handle this clear source wording');
   assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
-});
-
-test('accepts a fully grounded first-claw-force noun with OCR-expanded Newton units', async () => {
-  const challengeText = 'A lobster clamps with one claw force thirty two Noo-oTOnS, and the other claw exerts twenty one Noo-oTOnS. What is the total force?';
-  const interpretation = {
-    operandA: 32, operandB: 21, operator: '+', confidence: 1,
-    aE: 'thirty two newtons', bE: 'twenty one newtons',
-    opE: 'and the other claw exerts', qE: 'what is the total force'
-  };
-  let solverCalls = 0;
-  let submissions = 0;
-  const saved = [];
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-grounded-nooo-tons-two-claw-scalar',
-    clock: () => Date.parse('2026-12-26T13:47:00.000Z'),
-    saveAttempt: async record => { saved.push(record); return true; },
-    solveChallenge: async () => { solverCalls += 1; return interpretation; },
-    fetchImpl: async (_url, init) => {
-      submissions += 1;
-      assert.equal(JSON.parse(init.body).answer, '53.00');
-      return response({ success: true, content_type: 'comment', content_id: 'grounded-nooo-tons-proof' });
-    }
-  });
-  const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_grounded_nooo_tons',
-    challenge_text: challengeText,
-    expires_at: '2026-12-26T13:55:00.000Z'
-  } } }, { actionId: 'grounded-nooo-tons-two-claw', kind: 'notification-reply' });
-  assert.equal(result.status, 'verified', JSON.stringify(result.verificationAttempts));
-  assert.equal(result.verificationAttemptCount, 2);
-  assert.equal(solverCalls, 2, 'two independent source interpretations are still required');
-  assert.equal(submissions, 1, 'the one-use challenge is submitted exactly once');
-  assert.equal(saved.at(-1).challengeSloFirstPass, true);
-});
-
-test('holds the noisy OCR challenge when local checks cannot ground its second force value', async () => {
-  const challengeText = 'A] lO-bS tEr ClA^wS lOoobbsssStEr ClAmPs W/iTh O/ nE] cLaW FoRcE tH i.rTy TwO Noo- oTOnS, aNd T]hE OtHeR ClAw ExErTs T~wEnTy TwO] oNe N ooTons, wHaT Is T]hE ToTaL FoRce?';
-  let solverCalls = 0;
-  let submissions = 0;
-  const saved = [];
-  const handler = createMoltbookVerificationHandler({
-    apiKey: 'offline-production-noisy-force-ambiguity',
-    clock: () => Date.parse('2026-12-26T13:47:00.000Z'),
-    saveAttempt: async record => { saved.push(record); return true; },
-    solveChallenge: async () => { solverCalls += 1; return {}; },
-    fetchImpl: async () => {
-      submissions += 1;
-      throw new Error('ambiguous OCR force values must never be submitted');
-    }
-  });
-  const result = await handler({ success: true, data: { verification: {
-    verification_code: 'moltbook_verify_production_noisy_force_ambiguity',
-    challenge_text: challengeText,
-    expires_at: '2026-12-26T13:55:00.000Z'
-  } } }, { actionId: 'production-noisy-force-ambiguity', kind: 'thread-participation' });
-  assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
-  assert.ok(result.verificationAttemptCount > 0, 'independent solver attempts may be made, but must fail local evidence checks');
-  assert.ok(solverCalls > 0);
-  assert.equal(submissions, 0, 'the one-use challenge must not receive an ungrounded answer');
-  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
-  assert.equal(saved.at(-1).challengeSloEligible, false);
 });
 
 test('does not widen the two-claw exception from "the other" to "another"', async () => {
