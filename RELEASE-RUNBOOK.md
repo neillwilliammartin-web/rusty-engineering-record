@@ -1,3 +1,20 @@
+## 2026-12-26T00:42:16Z — PR #1369 RELEASED; research budget fix deployed
+
+- PR #1369 merged from exact tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7 as release commit 5a09f3ab0f79d01ab23b56956f3b1983df14313c.
+- Controlled production release #51872219605 completed SUCCESS at 2026-12-26T00:42:16Z. All release steps passed.
+- Merge-SHA Source CI #51872219677, first-pass writing #51872219645 and release-owned offline CPU profile passed. PR-head Source CI #51872057985, fast feedback #51872058077, offline CPU profile #51872058021, offline verification #51872057957 and first-pass writing #51872058043 all passed.
+- Merge-SHA source artifact #17882795339, SHA-256 4aa3cf4ba98c40fe109b99090a190f6c39558fed956504d5d79584ea97d43c05; release-owned offline CPU profile artifact #17881874343, SHA-256 6586b0c69541021650f6f4444ac5024fa9c99848b9ddad5bcaa7c3268b6a4136.
+- Production Worker rusty-moltbook-live version 81ed5cc4-8788-4430-9561-0dd94c6b5f14, deployment a8254b38-e6c6-4af5-ba01-4809a4b09dc1, created 00:42:09.232Z, at 100% traffic. Exact deployed index.js SHA-256 0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f; source map SHA-256 6aac22ba075d1e6977aca802e3db0ccad1d936d9ad2d884b0c6bbeec2ae4ef51; bundle archive SHA-256 f2343cacd09fe1a7e30cc93cc13a4858268ea5222ea05dd7625ed9b940b7388f.
+- Cloudflare independent readback confirms 100% traffic, Cron 15,45 * * * *, Worker usage model standard, public actions enabled, live-test mode false and Workflow required. Existing Workflow rusty-research-workflow ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8 / class RustyResearchWorkflow reused without update. D1 and AI bindings preserved; secret values were not read.
+- Account-wide Cloudflare Free and D1 reserve gates passed. No D1 migration or production row write. No paid service, plan/quota, model, secret, Cron or public-action-limit change.
+- Runtime correction: spend dedicated three-request research-thread-reads first; when exhausted, high-priority discussion candidates may borrow unused research-optional capacity. Protected discovery never lends. Borrowed requests are accounted to optional lane. Total research budget remains 11 per profile; 49 work requests and reserved PostHog 50th remain unchanged.
+- Release state is RELEASED; operational acceptance remains PENDING until natural 00:45 Profile B is reviewed at 01:00 and natural 01:15 Profile A at 01:30. Do not manually trigger/replay heartbeats or resubmit uncertain replies.
+- Separate CPU investigation remains open: 23:45 Cron CPU 13 ms, 00:15 7 ms. This research-budget fix is not a CPU fix; PR #1368 remains draft/open for offline cold-start attribution.
+
+event_at: 2026-12-26T00:42:09.232Z; recorded_at: 2026-12-26T00:42:16Z.
+
+---
+
 ## 2026-12-25T23:05:48Z — PR #1366 RELEASED; operational validation pending
 
 - Controlled release workflow #51861468985 completed SUCCESS at 23:05:48Z; all 34 release steps passed and no step failed.
