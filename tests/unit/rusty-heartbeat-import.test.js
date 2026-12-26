@@ -134,24 +134,41 @@ function packet(overrides = {}) {
       evidence_refs: refs('runtime')
     },
     resources: {
-      observed_at: time.retrieved,
-      cloudflare_worker_requests_used: 10,
-      cloudflare_worker_requests_limit: 100000,
-      workers_ai_neurons_used: 100,
-      workers_ai_daily_limit: 10000,
-      d1_rows_read: 100,
-      d1_rows_written: 2,
-      d1_storage_bytes: 1000,
-      workflow_daily_steps_used: 1000,
-      workflow_daily_steps_limit: 3000,
-      internal_research_used: 1,
-      internal_research_limit: 1,
-      internal_notification_replies_used: 0,
-      internal_notification_replies_limit: 15,
-      internal_published_comment_replies_used: 4,
-      internal_published_comment_replies_limit: 50,
-      unavailable_reasons: {},
-      evidence_refs: refs('resources')
+      cloudflare_account: {
+        observed_at: time.retrieved,
+        cloudflare_worker_requests_used: 10,
+        cloudflare_worker_requests_limit: 100000,
+        workers_ai_neurons_used: 100,
+        workers_ai_daily_limit: 10000,
+        unavailable_reasons: {},
+        evidence_refs: refs('cloudflare-reserves')
+      },
+      d1: {
+        observed_at: time.retrieved,
+        d1_rows_read: 100,
+        d1_rows_written: 2,
+        d1_storage_bytes: 1000,
+        unavailable_reasons: {},
+        evidence_refs: refs('d1-snapshot')
+      },
+      workflow: {
+        observed_at: time.retrieved,
+        workflow_daily_steps_used: 1000,
+        workflow_daily_steps_limit: 3000,
+        unavailable_reasons: {},
+        evidence_refs: refs('workflow-usage')
+      },
+      internal_budgets: {
+        observed_at: time.retrieved,
+        internal_research_used: 1,
+        internal_research_limit: 1,
+        internal_notification_replies_used: 0,
+        internal_notification_replies_limit: 15,
+        internal_published_comment_replies_used: 4,
+        internal_published_comment_replies_limit: 50,
+        unavailable_reasons: {},
+        evidence_refs: refs('internal-budgets')
+      }
     },
     observed_facts: [{
       claim: 'Fixture-only: one public item is visible without a rendered Verified badge.',
@@ -229,7 +246,7 @@ test('creates one structured measurement candidate and derives department percen
   assert.equal(candidate.departments.find(x => x.department_id === 'research-rss').completion_percent, null);
   assert.equal(candidate.public_activity.action_counts.comment.verified, 0);
   assert.equal(candidate.public_activity.action_counts.comment.visible_unverified, 1);
-  assert.equal(candidate.resources.internal_published_comment_replies_limit, 50);
+  assert.equal(candidate.resources.internal_budgets.internal_published_comment_replies_limit, 50);
   assert.equal(candidate.runtime.cron_cpu_us, 4300);
   assert.equal(candidate.runtime.cron_wall_time_ms, 1000);
   assert.equal(candidate.safety.production_changed, false);
@@ -371,11 +388,11 @@ test('public badge evidence must say Verified and use a public Moltbook URL', ()
 
 test('records internal shared public-action usage separately without hiding over-limit evidence', () => {
   const input = packet();
-  input.resources.internal_published_comment_replies_used = 51;
+  input.resources.internal_budgets.internal_published_comment_replies_used = 51;
   assert.equal(validateFixturePacket(input), true);
   const candidate = createFixtureCandidate(input, time.recorded, '');
-  assert.equal(candidate.resources.internal_published_comment_replies_used, 51);
-  assert.equal(candidate.resources.internal_published_comment_replies_limit, 50);
+  assert.equal(candidate.resources.internal_budgets.internal_published_comment_replies_used, 51);
+  assert.equal(candidate.resources.internal_budgets.internal_published_comment_replies_limit, 50);
 });
 
 test('a verified public item requires its own rendered green Verified badge reference', () => {
@@ -439,17 +456,17 @@ test('unavailable Cron CPU stays null and requires an explicit reason', () => {
 
 test('requires explicit reasons for unavailable resource counters and preserves internal budgets', () => {
   const input = packet();
-  input.resources.internal_research_used = null;
-  input.resources.internal_research_limit = null;
+  input.resources.internal_budgets.internal_research_used = null;
+  input.resources.internal_budgets.internal_research_limit = null;
   assert.throws(() => validateFixturePacket(input), /explicit unavailable reason/);
-  input.resources.unavailable_reasons.internal_research_used = 'Internal lane use unavailable.';
-  input.resources.unavailable_reasons.internal_research_limit = 'Internal lane limit unavailable.';
+  input.resources.internal_budgets.unavailable_reasons.internal_research_used = 'Internal lane use unavailable.';
+  input.resources.internal_budgets.unavailable_reasons.internal_research_limit = 'Internal lane limit unavailable.';
   assert.equal(validateFixturePacket(input), true);
 });
 
 test('preserves resource usage above a reported limit instead of hiding a quota breach', () => {
   const input = packet();
-  input.resources.cloudflare_worker_requests_used = 100001;
+  input.resources.cloudflare_account.cloudflare_worker_requests_used = 100001;
   assert.equal(validateFixturePacket(input), true);
 });
 
