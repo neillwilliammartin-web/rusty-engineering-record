@@ -1,6 +1,6 @@
 # Rusty heartbeat evidence import contract — v1 proposal
 
-**Status:** design-only; not connected to any live source or execution path.  
+**Status:** v1 contract; offline validator implementation candidate is under exact-SHA CI review. No live source or execution-path connection.  
 **Owner:** Neill.  
 **Purpose:** define a safe, auditable packet format for moving facts from an already-reviewed natural-heartbeat report into the Rusty Development Brain.
 
@@ -134,7 +134,7 @@ Do not create a lesson merely because a department is below 100%. First distingu
 
 The importer must validate the complete packet before appending anything. If any field, source reference, timestamp, privacy check, duplicate check or count/status consistency rule fails, append zero events. A successful append is read back and its exact event IDs recorded. Never rewrite or truncate existing ledger lines.
 
-## 9. Acceptance gates for the future local importer
+## 9. Acceptance gates for the local v1 validator and candidate generator
 
 Before implementation is accepted:
 1. Schema and validator tests cover valid packets and every rejection rule above.
@@ -145,4 +145,32 @@ Before implementation is accepted:
 6. Exact-SHA tests pass and the diff is read back before merge.
 7. Automatic Notion retrieval, heartbeat ingestion, scheduled operation and production integration remain separate proposals requiring their own design review and explicit owner approval.
 
-**Current decision:** agree the packet contract first. Do not yet implement a live or automatic importer, and do not backfill historic reports.
+## 10. Exact packet shape and offline command interface
+
+The v1 JSON packet uses a strict allowlist. Unknown fields reject the packet; do not silently ignore them.
+
+Top-level fields:
+- `schema_version`, `packet_id`, `heartbeat_id`, `profile`.
+- `scheduled_at`, `started_at`, `finished_at`, `reviewed_at`; unavailable values are `null` with a matching `unavailable_reasons` entry. A completed-reviewed packet must have `reviewed_at`.
+- `report_source`: `page_id` and/or canonical HTTPS `url`, `title`, `retrieved_at`, stable `revision`, optional `export_sha256` only when the exact exported bytes are available.
+- `review_state` must be `completed-reviewed`.
+- `measurement_policy_version`, `measurement_policy_effective_at`, `rolling_30d_window_start_at`.
+- `departments`: exactly the 17 department IDs in the canonical order above.
+- `public_activity`, `runtime`, and `resources`, each with explicit evidence references and explicit reasons for null/unavailable values.
+
+The deterministic packet ID is `hb-evidence-` plus the first 24 lowercase hexadecimal characters of SHA-256 over `heartbeat_id + newline + report_source.revision`. A revision correction must identify the one prior ledger event using `correction_of_event_id`; it produces a correction candidate with a `supersedes` reference. A duplicate heartbeat without that exact reference is rejected.
+
+Department entries carry raw integer counts only. `NOT_AVAILABLE`, `PENDING` and `N_A` require an explicit `unavailable_reason`; unknown rolling counts require `rolling_30d_unavailable_reason`. The candidate generator derives this-heartbeat and rolling percentages from the counts, rounded to two decimal places. A zero denominator or unavailable counts produce `null`, never 0% or 100%. A non-zero numerator with status FAIL requires a separate evidenced `mandatory_failure`.
+
+The validator accepts only exact UTC timestamps ending in Z, checks chronological order where timestamps are available, requires source retrieval to be between heartbeat finish and review, and requires candidate recording to be at or after review. The rolling-window start must equal the later of policy-effective time and `reviewed_at` minus exactly 30 days. `reviewed_at` must be at or after the measurement-policy effective time. Public activity counts may be null only with an explicit reason; visible items and rendered Verified items remain distinct. Runtime Cron CPU accepts integer microseconds only, never rounded milliseconds.
+
+The local CLI is:
+
+```sh
+node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger.jsonl]
+node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> [learning-ledger.jsonl]
+```
+
+`validate` checks the packet and optional duplicate history. `candidate` emits one deterministic ledger event as JSON to stdout using the supplied recorded-at timestamp. Neither command writes to the ledger. After human review, the existing ledger helper may be used as a separate explicit append step. No importer code is permitted to append automatically. The existing committed initialization marker has a historical uppercase `T/Z` suffix in its event ID; the ledger helper accepts that one exact legacy shape only for the first initialization record, without rewriting the append-only ledger.
+
+**Current decision:** implement and test only this offline validator and candidate generator. Do not read Notion, scan heartbeat reports automatically, connect to live telemetry, append automatically, schedule ingestion, or backfill historic reports.
