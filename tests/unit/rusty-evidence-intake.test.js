@@ -80,8 +80,8 @@ function fixture() {
       sha256
     },
     observations: [
-      { ...common, observation_id: 'public-verified', claim_type: 'public_action', source_anchor: '### 2. Public activity', line_start: 6, line_end: 8, evidence_refs: ['rusty-online-20261226011500000', 'https://www.moltbook.com/post/fixture-public-item', 'Rendered green Verified badge confirmed'], outcome_state: 'PASS', public_verification: 'green_verified_badge' },
-      { ...common, observation_id: 'department-writing', claim_type: 'department_completion', department: 'writing', policy_window: 'current_100_percent', source_anchor: '### 8. Department scoreboard', line_start: 9, line_end: 11, evidence_refs: ['Writing: eligible 3, completed 2, completion 66.67%.', 'Rolling 30 days: eligible 12, completed 10, reliability 83.33%.'], eligible_checks: 3, completed_checks: 2, completion_percent: 66.67, rolling_30d_checks: 12, rolling_30d_completed: 10, rolling_30d_percent: 83.33, outcome_state: 'PARTIAL' },
+      { ...common, observation_id: 'public-verified', claim_type: 'public_action', source_anchor: '### 2. Public activity', line_start: 6, line_end: 8, evidence_refs: ['rusty-online-20261226011500000', 'https://www.moltbook.com/post/fixture-public-item'], outcome_state: 'PASS', public_verification: 'green_verified_badge' },
+      { ...common, observation_id: 'department-writing', claim_type: 'department_completion', department: 'writing', policy_window: 'current_100_percent', source_anchor: '### 8. Department scoreboard', line_start: 9, line_end: 11, evidence_refs: ['Writing', 'Rolling 30 days'], eligible_checks: 3, completed_checks: 2, completion_percent: 66.67, rolling_30d_checks: 12, rolling_30d_completed: 10, rolling_30d_percent: 83.33, outcome_state: 'PARTIAL' },
       { ...common, observation_id: 'cpu-exact', claim_type: 'cpu_measurement', source_anchor: '### 10. CPU evidence', line_start: 12, line_end: 14, evidence_refs: ['workersInvocationsScheduled.cpuTimeUs=4600'], cpu_measurement: { source: 'workersInvocationsScheduled.cpuTimeUs', value: 4600, unit: 'microseconds', precision: 'exact' } }
     ]
   };
@@ -185,7 +185,7 @@ test('preserves rounded CPU milliseconds without converting them to exact micros
   try {
     const cpu = temp.manifest.observations[2];
     cpu.cpu_measurement = { source: 'observability_rounded_ms', value: 4, unit: 'milliseconds', precision: 'rounded' };
-    cpu.evidence_refs = ['Observability rounded CPU=4 ms'];
+    cpu.evidence_refs = ['Observability rounded CPU'];
     const result = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
     assert.deepEqual(result.candidates[2].cpu_measurement, cpu.cpu_measurement);
   } finally { temp.cleanup(); }
@@ -285,7 +285,7 @@ test('does not expose source report paragraphs in candidate output', () => {
   try {
     const output = JSON.stringify(buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }));
     assert.equal(output.includes('RUSTY // LIVE HEARTBEAT REPORT'), false);
-    assert.equal(output.includes('Narrative paragraph never copied into a candidate.'), false);
+    assert.equal(output.includes('Narrative paragraph never copied into a candidate.'), false);\n    assert.equal(output.includes('Rendered green Verified badge confirmed'), false);
   } finally { temp.cleanup(); }
 });
 
