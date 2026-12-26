@@ -1,3 +1,12 @@
+## 2026-12-26T04:10:16Z — PR #1401 exact-head test correction
+
+- PR #1401 remains OPEN / READY FOR REVIEW / NOT MERGED.
+- Initial exact-head Source CI #51894755884 on `7ec51e55a583b47217aa2f256fc943af9fbc8f38`: 11/11 release approval and 18/18 ledger fixtures passed; heartbeat packet tests 45/46 passed.
+- The only failure was an outdated pre-policy fixture timestamp, not a validator regression. Corrected in `7b2db58f4bb90163e0b18c2fab9044a390a0be02` to retrieve after simulated heartbeat finish and before review.
+- The PR documentation checkpoint is being updated; rerun CI only on the resulting latest exact head. No merge or production change.
+
+---
+
 ## 2026-12-26T04:09:07Z — PR #1401: offline heartbeat importer policy alignment
 
 - PR #1401: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1401 — OPEN / DRAFT / NOT MERGED.
