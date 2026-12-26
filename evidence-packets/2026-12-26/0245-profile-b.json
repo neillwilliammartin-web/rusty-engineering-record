@@ -595,7 +595,7 @@
         },
         {
           "kind": "repository_report",
-          "ref": "github:neillwilliammartin-web/rusty-engineering-record@035322dc65722c10dabba3fd382fe0c3f16af14e:src/platform/moltbook-read-client.js#getPublicPostPage",
+          "ref": "github:neillwilliammartin-web/rusty-engineering-record:commit:035322dc65722c10dabba3fd382fe0c3f16af14e:src/platform/moltbook-read-client.js#getPublicPostPage",
           "captured_at": "2026-12-26T02:45:48.227Z"
         },
         {
