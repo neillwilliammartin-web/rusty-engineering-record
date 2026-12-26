@@ -645,6 +645,32 @@ test('accepts an explicitly named first claw force with OCR-expanded Noo-oTOnS u
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
+test('quarantines the live noisy two-claw total when the second number phrase is only partially parsed', async () => {
+  const challengeText = 'A] lO-bS tEr ClA^wS lOoobbsssStEr ClAmPs W/iTh O/ nE] cLaW FoRcE tH i.rTy TwO Noo- oTOnS, aNd T]hE OtHeR ClAw ExErTs T~wEnTy TwO] oNe N ooTons, wHaT Is T]hE ToTaL FoRce?';
+  let solverCalls = 0;
+  let submissions = 0;
+  const saved = [];
+  const handler = createMoltbookVerificationHandler({
+    apiKey: 'offline-ambiguous-two-claw-number',
+    clock: () => Date.parse('2026-12-26T13:47:00.000Z'),
+    saveAttempt: async record => { saved.push(record); return true; },
+    solveChallenge: async () => { solverCalls += 1; return {}; },
+    fetchImpl: async () => { submissions += 1; throw new Error('partially parsed operand must never submit'); }
+  });
+  const result = await handler({ success: true, data: { verification: {
+    verification_code: 'moltbook_verify_ambiguous_two_claw_number',
+    challenge_text: challengeText,
+    expires_at: '2026-12-26T13:55:00.000Z'
+  } } }, { actionId: 'ambiguous-two-claw-number', kind: 'notification-reply' });
+  assert.equal(result.status, 'quarantined');
+  assert.equal(result.reason, 'force-direction-ambiguous');
+  assert.equal(result.verificationAttemptCount, 0);
+  assert.equal(solverCalls, 0, 'the ambiguous second operand is rejected before model interpretation');
+  assert.equal(submissions, 0, 'no one-use verification answer is sent');
+  assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
+  assert.equal(saved.at(-1).challengeSloEligible, false);
+});
+
 test('accepts the implied second-claw subject in a scalar total-force question', async () => {
   const challengeText = 'One lobster claw exerts 26 newtons and the other exerts 14 newtons. What is the total force?';
   let aiCalls = 0;
