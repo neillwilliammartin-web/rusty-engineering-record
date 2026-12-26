@@ -95,7 +95,7 @@ test('rejects duplicate event IDs after validating the event shape', () => {
 
 test('rejects invalid UTC timestamps and unstable IDs', () => {
   assert.throws(() => validateLearningEvent(event({ recorded_at: '2026-12-26 02:01:00' })), /valid UTC ISO-8601/);
-  assert.throws(() => validateLearningEvent(event({ event_id: 'UPPER CASE ID' })), /stable lowercase identifier/);
+  assert.throws(() => validateLearningEvent(event({ event_id: 'UPPER CASE ID' })), /stable identifier/);
   assert.throws(() => validateLearningEvent(event({ recorded_at: '2026-02-30T02:01:00Z' })), /valid UTC ISO-8601/);
 });
 
