@@ -134,7 +134,10 @@ function validateDepartment(item, index) {
   } else if (item.unavailable_reason !== undefined) {
     fail(name + '.unavailable_reason is allowed only for NOT_AVAILABLE, PENDING or N_A.');
   }
-  const rollingStatus = item.rolling_30d_eligible_checks === null && item.rolling_30d_completed_checks === null
+  if ((item.rolling_30d_eligible_checks === null) !== (item.rolling_30d_completed_checks === null)) {
+    fail(name + ' rolling counts must both be null or both be integers.');
+  }
+  const rollingStatus = item.rolling_30d_eligible_checks === null
     ? 'NOT_AVAILABLE'
     : item.rolling_30d_eligible_checks === 0 && item.rolling_30d_completed_checks === 0
       ? 'NOT_DUE'
@@ -295,7 +298,6 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   const existing = parseLearningLedger(existingLedgerText);
   const prior = existing.filter(event => event.heartbeat_id === packet.heartbeat_id);
   const eventId = 'heartbeat-measurement-' + createHash('sha256').update(packet.packet_id).digest('hex').slice(0, 24);
-  if (existing.some(event => event.event_id === eventId)) fail('Duplicate packet candidate event_id.');
   let eventType = 'measurement';
   let supersedes = [];
   if (prior.length) {
@@ -309,6 +311,7 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   } else if (packet.correction_of_event_id) {
     fail('correction_of_event_id does not identify an existing heartbeat event.');
   }
+  if (existing.some(event => event.event_id === eventId)) fail('Duplicate packet candidate event_id.');
   const sourceRef = packet.report_source.url ?? ('notion-page:' + packet.report_source.page_id);
   const event = {
     event_id: eventId,
