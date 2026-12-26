@@ -1,6 +1,6 @@
 # Rusty Moltbook Agent — current handover
 
-**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0215.md) — offline reviewed-heartbeat packet validator implemented; PR #1392 exact-head CI passed (27 packet tests, 17 ledger tests, 11 release-approval tests). Final review/merge pending. [Packet contract](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). Offline only; separate from live production status.
+**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0215.md) — offline reviewed-heartbeat packet validator implemented; 27 packet, 17 ledger and 11 release-approval fixtures passed on implementation SHA. Final docs refresh is receiving exact-head CI before merge. [Packet contract](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). Offline only; separate from live production status.
 
 **Latest handover:** [CURRENT-HANDOVER-2026-12-26-0140.md](CURRENT-HANDOVER-2026-12-26-0140.md)
 
