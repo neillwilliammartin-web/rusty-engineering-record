@@ -2,21 +2,24 @@
 
 **Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0215.md) — separate offline evidence/learning-ledger workstream; no ledger append without separate approval. [Packet contract](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md).
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0530.md](CURRENT-HANDOVER-2026-12-26-0530.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0543.md](CURRENT-HANDOVER-2026-12-26-0543.md)
 
-**As of:** 2026-12-26T05:30:07Z
+**As of:** 2026-12-26T05:43:32Z
 
-**Production:** Worker v430 at 100%; version `c75620dc-7700-45a1-a7e5-36ece9b32d26`; deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`. Controlled release #51902855058 SUCCESS at 05:28:44Z.
+**Production:** Worker v432 at 100%; version `e6992580-89ca-47c1-910b-e5bfc7de4f86`; deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`. Controlled release #51904403794 SUCCESS at 05:43:32Z from merge/source SHA `f5478483f57b0d0ac615346e04c1f1648011489b`.
 
-**Fix deployed:** PR #1409 merged as `c0233f5bdd51f13e7bb4545970a86f000176022a`. Profile B candidate reads stop after three dedicated thread reads and cannot borrow the single optional request, preserving capacity for due RSS/follow work. The first-pass prompt now foregrounds the exact thread question and requires a direct first-sentence answer. Editorial thresholds unchanged.
+**Fixes deployed:** PR #1412 completes the RSS continuation-budget refresh and preserves the full final discussion question (up to 280 characters) through compact/fallback prompts. Prompt v6; bounded question-alignment diagnostics. PR #1409's protected optional research lane and prominent question cue remain in place. Editorial thresholds and all daily/action limits unchanged.
 
-**Verification:** Two uncertain replies were checked GET-only and are visible in their exact parent thread, but neither displays an individual green Verified badge. Both remain visible-unverified and must never be resubmitted.
+**Validation:** Merge-commit Source CI #51904403760 and first-pass writing #51904403755 SUCCESS. PR-head offline CPU profile, offline verification and fast feedback also passed. Release gates passed: exact artifact/hash, Cloudflare Free and D1 reserve, legacy Cron CPU baseline, idle/safe-gap, Workflow/bindings and 100% deployment. No D1 migration/schema change, new resource, paid service, model switch or secret/configuration change.
 
-**Next natural acceptance:** 05:45 Profile B / review 06:00 UTC. Verify RSS fetch/cursor advance, deferred candidate eligibility, first-pass writing, public-action safety, green Verified badge evidence and natural CPU.
+**Public verification:** At 05:38:57 UTC, GET-only readback found both uncertain replies in the public comments API; each remains `verification_status=pending`. Neither has been resubmitted. Rendered individual green Verified badges remain unconfirmed.
 
-**CPU:** Offline candidate and release CPU profiles passed. Natural production acceptance remains separate and strictly below 10 ms; do not infer a production CPU PASS from offline profiling.
+**Next natural acceptance:** 05:45 Profile B / review 06:00 UTC. Check Worker v432's actual scheduled CPU (<10 ms), RSS fetch/cursor progression after three protected thread reads, question-first writing and public-action safety. Do not manually trigger/replay the live Worker.
 
-**Policy:** 50 shared published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron `15,45 * * * *`; existing Workflow and bindings retained. No D1 row write/migration, paid service, secret/model/quota/cap change, manual heartbeat/replay, public test or restart/pause.
+**CPU:** Last actual natural production CPU before this release was 3.826 ms at 05:15 on v430. The offline profile workflow is not a production CPU measurement; the new v432 natural sample is pending.
+
+**Policy:** 50 shared published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron `15,45 * * * *`; existing Workflow and bindings retained. No manual heartbeat/replay, public test, restart/pause, synthetic activity or Barry Onions changes.
+
 
 ---
 
