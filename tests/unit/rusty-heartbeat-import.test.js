@@ -513,7 +513,7 @@ test('records a shared daily comment/reply cap breach without hiding evidence', 
   assert.ok(candidate.policy_violations.includes('daily_published_comment_replies_exceeded'));
 });
 
-test('published comment/reply and notification-reply daily limits cannot be raised', () => {
+test('published comment/reply cap and internal notification-drafting reserve cannot be raised', () => {
   const shared = packet();
   shared.resources.internal_budgets.internal_published_comment_replies_limit = 55;
   assert.throws(() => validateFixturePacket(shared), /fixed at 50 per UTC day/);
