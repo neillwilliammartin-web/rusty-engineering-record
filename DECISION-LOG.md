@@ -1,3 +1,14 @@
+## 2026-12-26T04:08:06Z — correct offline heartbeat importer policy and evidence chronology
+
+- Review of current `main` found that the merged/current offline packet validator still encoded the obsolete 15/day notification-reply publishing sub-cap. The owner-approved rule is one shared allowance of 50 actually published comments/replies per UTC day across both profiles, with no separate notification-reply publishing sub-cap.
+- Correct the importer so notification-reply usage remains an observed count only; remove its separate limit field, exceeded flag and safety-breach calculation. Retain the shared 50/day published cap and maximum three comment/reply attempts per heartbeat.
+- Align implementation with the existing packet contract: report retrieval is at/after heartbeat finish and at/before operator review; candidate recording is at/after review.
+- Scorecard hardening is already present on `main` at `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; exact-main Source CI run #51894258698 succeeded. The earlier policy-correction branch based on `5be3f521cc2faf82a5dcec176639c5bcc1b93ef8` became stale when `main` advanced. It was not merged, rebased or cherry-picked. A fresh candidate was created from the current main SHA.
+- Current candidate: `fix/rusty-heartbeat-import-policy-alignment-20261226-v2`, base `adf12eff41646b8b5ebdc5246d0e70d197cebaba`. Exact-head Source CI and review are pending.
+- Scope remains offline validator, fixture tests and operator documentation only. No packet append/backfill, production Worker/Workflow/D1/Cron change, model/secret/quota/limit change, public action or paid service.
+
+---
+
 ## 2026-12-26T02:52:37Z — harden department failure and unavailable-evidence semantics
 
 **Decision:** Treat PR #1394's merged offline packet validator as the v1 foundation, but add a focused hardening follow-up before the first measurement packet is prepared. The scorecard validator must represent the owner's 100% completion standard without hiding a demonstrably failed mandatory gate or silently scoring missing rolling evidence.
