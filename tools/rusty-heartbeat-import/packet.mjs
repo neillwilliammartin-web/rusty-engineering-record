@@ -370,7 +370,8 @@ function validateUnknowns(value) {
   }
 }
 
-export function validateHeartbeatPacket(packet) {
+export function validateHeartbeatPacket(packet, options = {}) {
+  const allowTestFixtures = options.allowTestFixtures === true;
   exactKeys(packet, [
     'schema_version', 'packet_id', 'heartbeat_id', 'profile',
     'scheduled_at', 'started_at', 'finished_at', 'reviewed_at',
@@ -378,8 +379,18 @@ export function validateHeartbeatPacket(packet) {
     'measurement_policy_version', 'measurement_policy_effective_at',
     'rolling_30d_window_start_at', 'departments', 'public_activity',
     'runtime', 'resources', 'observed_facts', 'inferences', 'unknowns'
-  ], ['correction_of_event_id'], 'packet');
+  ], ['correction_of_event_id', ...(allowTestFixtures ? ['test_fixture'] : [])], 'packet');
   safeTree(packet);
+  if (allowTestFixtures) {
+    if (packet.test_fixture !== true || !String(packet.heartbeat_id || '').startsWith('fixture-heartbeat-not-real-')) {
+      fail('Test fixtures require test_fixture=true and an explicit fixture heartbeat ID.');
+    }
+  } else {
+    if (packet.test_fixture !== undefined) fail('Test fixtures cannot be imported by the CLI.');
+    if (!/^rusty-online-\\d{17}$/.test(packet.heartbeat_id || '')) {
+      fail('heartbeat_id must be an exact natural Rusty online heartbeat ID.');
+    }
+  }
   if (packet.schema_version !== 'rusty-heartbeat-evidence/v1') fail('Unsupported schema_version.');
   text(packet.heartbeat_id, 'heartbeat_id', 160);
   if (!/^[a-z0-9][a-z0-9-]{5,159}$/.test(packet.heartbeat_id)) {
@@ -465,8 +476,8 @@ export function validateHeartbeatPacket(packet) {
   return true;
 }
 
-export function createMeasurementCandidate(packet, recordedAt, existingLedgerText = '') {
-  validateHeartbeatPacket(packet);
+export function createMeasurementCandidate(packet, recordedAt, existingLedgerText = '', options = {}) {
+  validateHeartbeatPacket(packet, options);
   timestamp(recordedAt, 'recorded_at', true);
   if (timestamp(recordedAt, 'recorded_at', true) < timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at')) {
     fail('recorded_at cannot precede report retrieval.');
