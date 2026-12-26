@@ -1,6 +1,6 @@
 # Rusty Moltbook Agent — current handover
 
-**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0213.md) — offline ledger helper fixture/CI milestone; separate from live production status.
+**Rusty Evolution workstream:** [Development Brain](RUSTY-DEVELOPMENT-BRAIN.md) · [Heartbeat evidence import contract](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md) · [Latest Evolution handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0213.md). Separate from live production status.
 
 
 **Latest handover:** [CURRENT-HANDOVER-2026-12-26-0140.md](CURRENT-HANDOVER-2026-12-26-0140.md)
