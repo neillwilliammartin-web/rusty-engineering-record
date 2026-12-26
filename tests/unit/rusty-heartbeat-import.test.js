@@ -145,10 +145,10 @@ function packet(overrides = {}) {
       workflow_daily_steps_limit: 3000,
       internal_research_used: 1,
       internal_research_limit: 1,
-      internal_reply_used: 0,
-      internal_reply_limit: 15,
-      internal_public_actions_used: 4,
-      internal_public_actions_limit: 50,
+      internal_notification_replies_used: 0,
+      internal_notification_replies_limit: 15,
+      internal_published_comment_replies_used: 4,
+      internal_published_comment_replies_limit: 50,
       unavailable_reasons: {},
       evidence_refs: refs('resources')
     },
@@ -228,7 +228,7 @@ test('creates one structured measurement candidate and derives department percen
   assert.equal(candidate.departments.find(x => x.department_id === 'research-rss').completion_percent, null);
   assert.equal(candidate.public_activity.action_counts.comment.verified, 0);
   assert.equal(candidate.public_activity.action_counts.comment.visible_unverified, 1);
-  assert.equal(candidate.resources.internal_public_actions_limit, 50);
+  assert.equal(candidate.resources.internal_published_comment_replies_limit, 50);
   assert.equal(candidate.runtime.cron_cpu_us, 4300);
   assert.equal(candidate.runtime.cron_wall_time_ms, 1000);
   assert.equal(candidate.safety.production_changed, false);
@@ -370,11 +370,11 @@ test('public badge evidence must say Verified and use a public Moltbook URL', ()
 
 test('records internal shared public-action usage separately without hiding over-limit evidence', () => {
   const input = packet();
-  input.resources.internal_public_actions_used = 51;
+  input.resources.internal_published_comment_replies_used = 51;
   assert.equal(validateFixturePacket(input), true);
   const candidate = createFixtureCandidate(input, time.recorded, '');
-  assert.equal(candidate.resources.internal_public_actions_used, 51);
-  assert.equal(candidate.resources.internal_public_actions_limit, 50);
+  assert.equal(candidate.resources.internal_published_comment_replies_used, 51);
+  assert.equal(candidate.resources.internal_published_comment_replies_limit, 50);
 });
 
 test('a verified public item requires its own rendered green Verified badge reference', () => {
