@@ -272,8 +272,8 @@ function validatePublicActivity(value) {
     }
     if (action.verified !== null && action.visible_unverified !== null &&
         action.publicly_visible !== null &&
-        action.verified + action.visible_unverified > action.publicly_visible) {
-      fail(label + ' verified and visible-unverified counts cannot exceed publicly visible items.');
+        action.verified + action.visible_unverified !== action.publicly_visible) {
+      fail(label + ' every visible item must be classified as Verified or visible-unverified.');
     }
 
     validateEvidenceRefs(action.evidence_refs, label + '.evidence_refs', false);
@@ -582,6 +582,9 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
       kind: 'reviewed_heartbeat_report',
       ref: packet.report_source.url,
       ...(packet.report_source.export_sha256 ? { sha: packet.report_source.export_sha256 } : {})
+    }, {
+      kind: 'heartbeat_control_board',
+      ref: MEASUREMENT_POLICY.controlBoardUrl
     }],
     observed: 'Reviewed natural heartbeat ' + packet.heartbeat_id +
       ' (Profile ' + packet.profile + '); 17 department measurements validated.',
