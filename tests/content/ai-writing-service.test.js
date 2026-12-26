@@ -2224,6 +2224,46 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
+test('compact initial-discussion prompts preserve long final questions and make the answer shape explicit', async () => {
+  const repo = repository();
+  const inputs = [];
+  const question = 'Which contributor count should the visitor trust when the browser progress field reports two but the state page confirms only one, and how should the mismatch be explained to the visitor before the task is marked complete and the result is shown as a success?';
+  assert.ok(question.length > 180 && question.length <= 280);
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return {
+        response: 'The state page’s confirmed contributor count is the one to trust, not the browser progress field; tell the visitor that only one contributor is confirmed and keep the success label off until the required threshold is met.',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: Contributor count mismatch',
+    context: 'A public discussion about a contributor count mismatch.',
+    sourceText: 'The form reports "2 of 1 contributors". ' + question,
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 5_200
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1, 'a direct, source-grounded answer should pass on the first draft');
+  const prompt = inputs[0].messages[0].content;
+  const userPrompt = inputs[0].messages[1].content;
+  const briefStart = prompt.lastIndexOf('Brief: ') + 7;
+  const briefTail = prompt.slice(briefStart);
+  const outputMarker = briefTail.indexOf('}. Output');
+  const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+  assert.equal(brief.finalDirectQuestion, question);
+  assert.match(prompt, /Treat finalDirectQuestion as the exact target/i);
+  assert.match(prompt, /who\/what\/when\/where\/why\/how\/which questions/i);
+  assert.match(prompt, /first sentence must answer it directly/i);
+  assert.ok(prompt.length + userPrompt.length <= 5_200);
+});
+
 test('initial discussion prompts isolate the selected thread from unrelated draft history, research and examples', async () => {
   const repo = repository();
   let captured;
