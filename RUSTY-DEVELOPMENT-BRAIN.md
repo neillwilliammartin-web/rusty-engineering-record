@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.4 — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394; per-action public evidence and explicit rendered green Verified badge proof were hardened in PR #1396. The first live natural-heartbeat packet is pending manual preparation and review.  
+**Status:** v0.5 hardening candidate — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394; per-action public evidence and explicit rendered green Verified badge proof were hardened in PR #1396. This follow-up adds mandatory-failure scoring and explicit current/rolling unavailable reasons; exact-head CI and merge are pending. No live heartbeat packet has been imported.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -110,6 +110,6 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-**Next:** use the merged, hardened v1 offline validator on the first eligible natural heartbeat after the measurement policy's effective time. The operator prepares a sanitised local packet from the completed-reviewed report; ChatGPT validates it and previews a deterministic candidate. Check per-type post/comment/reply counts, an exact public readback for every visible item, matching green Verified badge evidence for every verified item, provenance, all 17 department counts, rolling-window boundaries, exact Cron CPU microseconds and reserve evidence. Do not append automatically; any append remains a separate explicit decision.
+**Next:** complete exact-head CI for the mandatory-failure/unavailable-reason hardening, then use the merged v1 offline validator on the first eligible natural heartbeat after the measurement policy's effective time. The operator prepares a sanitised local packet from the completed-reviewed report; ChatGPT validates it and previews a deterministic candidate. Check per-type post/comment/reply counts, an exact public readback for every visible item, matching green Verified badge evidence for every verified item, provenance, all 17 department counts, the rolling window `max(first eligible reviewed_at, current reviewed_at - 30 days)`, exact Cron CPU microseconds and reserve evidence. Do not append automatically; any append remains a separate explicit decision.
 
 No automatic report scanning, Notion retrieval, connected telemetry, production credentials, D1, Worker, scheduled ingestion, production integration or historical backfill is in scope.
