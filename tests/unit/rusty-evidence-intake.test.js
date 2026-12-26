@@ -221,7 +221,7 @@ test('rejects evidence references not present in the pinned source', () => {
   const temp = fixture();
   try {
     temp.manifest.observations[0].evidence_refs = ['invented public proof'];
-    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /exact reference present/);
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /inside the cited pinned source line range/);
   } finally { temp.cleanup(); }
 });
 
@@ -244,21 +244,22 @@ test('rejects visible-unverified public items being labelled PASS', () => {
 test('preserves rounded CPU milliseconds without converting them to exact microseconds', () => {
   const temp = fixture();
   try {
-    const cpu = temp.manifest.observations[2];
+    const cpu = temp.manifest.observations.find(item => item.claim_type === 'cpu_measurement');
     cpu.cpu_measurement = { source: 'observability_rounded_ms', value: 4, unit: 'milliseconds', precision: 'rounded' };
     cpu.evidence_refs = ['Observability rounded CPU'];
     const result = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
-    assert.deepEqual(result.candidates[2].cpu_measurement, cpu.cpu_measurement);
+    assert.deepEqual(result.candidates.find(item => item.claim_type === 'cpu_measurement').cpu_measurement, cpu.cpu_measurement);
   } finally { temp.cleanup(); }
 });
 
 test('rejects rounded CPU presented as exact microseconds', () => {
   const temp = fixture();
   try {
-    temp.manifest.observations[2].cpu_measurement = {
+    const cpu = temp.manifest.observations.find(item => item.claim_type === 'cpu_measurement');
+    cpu.cpu_measurement = {
       source: 'observability_rounded_ms', value: 4, unit: 'microseconds', precision: 'exact'
     };
-    temp.manifest.observations[2].evidence_refs = ['Observability rounded CPU=4 ms'];
+    cpu.evidence_refs = ['Observability rounded CPU=4 ms'];
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /must remain milliseconds/);
   } finally { temp.cleanup(); }
 });
@@ -358,6 +359,9 @@ test('keeps SAFE HOLD separate from task completion metrics', () => {
     const safeHold = {
       ...temp.manifest.observations[0],
       observation_id: 'safety-hold',
+      source_anchor: '## 2026-12-26 — 02:15 UTC — Profile A',
+      line_start: 2,
+      line_end: 5,
       claim_type: 'safety_decision',
       policy_window: 'not_applicable',
       outcome_state: 'SAFE HOLD',
