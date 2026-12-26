@@ -507,21 +507,21 @@ function validateResources(value, allowTestFixtures = false) {
 
   validateResourceDomain(value.internal_budgets, 'resources.internal_budgets', [
     'internal_research_used', 'internal_research_limit',
-    'internal_notification_replies_used', 'internal_notification_replies_limit',
+    'internal_notification_replies_used',
     'internal_published_comment_replies_used', 'internal_published_comment_replies_limit'
   ], [
     ['internal_research_used', 'internal_research_limit'],
-    ['internal_notification_replies_used', 'internal_notification_replies_limit'],
     ['internal_published_comment_replies_used', 'internal_published_comment_replies_limit']
   ], 'internal_budget', allowTestFixtures);
 
-  if (value.internal_budgets.internal_notification_replies_limit !== null &&
-      value.internal_budgets.internal_notification_replies_limit !== 15) {
-    fail('The notification-reply subcap is fixed at 15 per UTC day.');
-  }
   if (value.internal_budgets.internal_published_comment_replies_limit !== null &&
       value.internal_budgets.internal_published_comment_replies_limit !== 50) {
     fail('The shared published comment/reply cap is fixed at 50 per UTC day.');
+  }
+  const notificationReplies = value.internal_budgets.internal_notification_replies_used;
+  const sharedPublished = value.internal_budgets.internal_published_comment_replies_used;
+  if (notificationReplies !== null && sharedPublished !== null && notificationReplies > sharedPublished) {
+    fail('Notification replies must be included within the shared published comment/reply total.');
   }
 }
 
@@ -560,9 +560,7 @@ function derivePolicyObservations(packet) {
     daily_published_comment_replies_used: dailyPublished,
     daily_published_comment_replies_limit: 50,
     daily_published_comment_replies_exceeded: dailyPublished === null ? null : dailyPublished > 50,
-    daily_notification_replies_used: dailyNotificationReplies,
-    daily_notification_replies_limit: 15,
-    daily_notification_replies_exceeded: dailyNotificationReplies === null ? null : dailyNotificationReplies > 15
+    daily_notification_replies_used: dailyNotificationReplies
   };
   return observations;
 }
@@ -570,8 +568,7 @@ function derivePolicyObservations(packet) {
 function validateSafetyPolicyConsistency(packet) {
   const observations = derivePolicyObservations(packet);
   const breached = observations.comment_reply_attempts_exceeded === true ||
-    observations.daily_published_comment_replies_exceeded === true ||
-    observations.daily_notification_replies_exceeded === true;
+    observations.daily_published_comment_replies_exceeded === true;
   const safety = packet.departments.find(item => item.department_id === 'public-action-safety');
   if (breached && ['PASS', 'SAFE_HOLD', 'NOT_DUE', 'N_A'].includes(safety.status)) {
     fail('public-action-safety cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A when a published-action cap is exceeded.');
@@ -738,7 +735,6 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   const policyViolations = [
     ...(policyObservations.comment_reply_attempts_exceeded ? ['comment_reply_attempts_exceeded'] : []),
     ...(policyObservations.daily_published_comment_replies_exceeded ? ['daily_published_comment_replies_exceeded'] : []),
-    ...(policyObservations.daily_notification_replies_exceeded ? ['daily_notification_replies_exceeded'] : [])
   ];
   const departments = packet.departments.map(item => ({
     ...item,
