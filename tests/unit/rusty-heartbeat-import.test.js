@@ -646,7 +646,9 @@ test('per-step Workflow CPU stays in exact microseconds and requires per-step ev
   assert.equal(validateFixturePacket(input), true);
 
   const wrongLength = packet();
+  wrongLength.runtime.workflow_steps_completed = 2;
   wrongLength.runtime.workflow_steps_total = 2;
+  wrongLength.runtime.workflow_errors = 0;
   delete wrongLength.runtime.unavailable_reasons.workflow_step_cpu;
   wrongLength.runtime.workflow_step_cpu = [{
     step_name: 'heartbeat-discovery',
