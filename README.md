@@ -8,7 +8,7 @@
 
 **Single consolidated runtime candidate:** PR [#1434](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1434), exact head `acef656823fc6a09542f4fef19084922b650be6c`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`, OPEN / ready for review / NOT MERGED / NOT DEPLOYED. It includes the bounded second comment-only continuation after GET-only recovery and the notification-inbox diagnostic propagation fix. All four exact-head checks passed.
 
-**22:45 Profile B:** Worker invocation outcome `ok`, CPU 3 ms, wall 1,459 ms, no error-level Worker events. Durable report: inbox read failed (cursor held); public-profile/comment requests returned 403 `geo_blocked`; comment rejected, no remote ID, no public visibility or green Verified badge. Research checkpoint completed. Exact inbox error was not retained retrospectively; the candidate now preserves sanitised diagnostics for future failures.
+**22:45 Profile B:** Worker invocation outcome `ok`, CPU 3,428 µs (3.428 ms), wall 1,459 ms, no error-level Worker events. Durable report: inbox read failed (cursor held); public-profile/comment requests returned 403 `geo_blocked`; comment rejected, no remote ID, no public visibility or green Verified badge. Research checkpoint completed. Exact inbox error was not retained retrospectively; the candidate now preserves sanitised diagnostics for future failures. [Full ten-section heartbeat report and 17-department scorecard](https://app.notion.com/p/44281affb0fd81a0a287faddcdfe73dd).
 
 **Release hold:** controlled release #52018034185 failed safely at 22:28:42Z because D1 reads were 4,402,797, above the protected 3.75m reserve threshold; rows written 15,523. No upload or traffic change. Recheck fresh Cloudflare Free/D1 reserve after 00:00 UTC. No bypass.
 

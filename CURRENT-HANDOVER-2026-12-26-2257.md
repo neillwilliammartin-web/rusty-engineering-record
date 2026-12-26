@@ -16,7 +16,7 @@ Cloudflare Workers Observability confirms:
 - Scheduled invocation request ID `400fc37dbb644c941ff0e4f3bd36da7d`; trace ID `1f854a0bb86f66ddcbefc7544efa68a4`.
 - Scheduled event at `2026-12-26T22:45:48.559Z`; scheduled time `22:45:46Z`.
 - Live Worker version ID matches v449.
-- Outcome `ok`; CPU **3 ms**; wall time **1,459 ms**.
+- Outcome `ok`; CPU **3,428 µs (3.428 ms)**; wall time **1,459 ms**.
 - No error-level Worker events in the reviewed `22:45:40Z–22:48:00Z` window.
 
 Durable heartbeat result: **25 Workflow steps; logical `completed-with-holds / FAIL`**.
@@ -27,7 +27,7 @@ Durable heartbeat result: **25 Workflow steps; logical `completed-with-holds / F
 - `publicWrites: 1` is the conservative attempted-POST budget counter, not a successful publication. The report correctly separates **1 attempted, 0 visible, 0 confirmed**.
 - The precise notification-inbox error was not retained in this heartbeat. Its cause is retrospectively **NOT AVAILABLE**; do not assume it was the same 403 as the separate profile/comment request.
 
-Do not retry the rejected comment or attempt to bypass Moltbook's 403. There is no public success to count.
+Do not retry the rejected comment or attempt to bypass Moltbook's 403. There is no public success to count. [Full ten-section heartbeat report and 17-department scorecard](https://app.notion.com/p/44281affb0fd81a0a287faddcdfe73dd).
 
 ## Rolling consolidated candidate — PR #1434
 
