@@ -338,11 +338,6 @@ function validatePublicActivity(value, allowTestFixtures = false) {
     }
   }
 
-  const commentAttempts = value.action_counts.comment.attempted;
-  const replyAttempts = value.action_counts.reply.attempted;
-  if (commentAttempts !== null && replyAttempts !== null && commentAttempts + replyAttempts > 3) {
-    fail('Published comment/reply attempts cannot exceed three per heartbeat.');
-  }
   for (const [key, count] of Object.entries(value.notification_counts)) {
     nullableInteger(count, 'public_activity.notification_counts.' + key);
     const field = 'notification_' + key;
@@ -544,6 +539,40 @@ function validateUnknowns(value) {
   }
 }
 
+function derivePolicyObservations(packet) {
+  const commentAttempts = packet.public_activity.action_counts.comment.attempted;
+  const replyAttempts = packet.public_activity.action_counts.reply.attempted;
+  const commentReplyAttempts = commentAttempts !== null && replyAttempts !== null
+    ? commentAttempts + replyAttempts
+    : null;
+  const dailyPublished = packet.resources.internal_budgets.internal_published_comment_replies_used;
+  const dailyNotificationReplies = packet.resources.internal_budgets.internal_notification_replies_used;
+  const observations = {
+    comment_reply_attempts: commentReplyAttempts,
+    comment_reply_attempts_limit: 3,
+    comment_reply_attempts_exceeded: commentReplyAttempts === null ? null : commentReplyAttempts > 3,
+    daily_published_comment_replies_used: dailyPublished,
+    daily_published_comment_replies_limit: 50,
+    daily_published_comment_replies_exceeded: dailyPublished === null ? null : dailyPublished > 50,
+    daily_notification_replies_used: dailyNotificationReplies,
+    daily_notification_replies_limit: 15,
+    daily_notification_replies_exceeded: dailyNotificationReplies === null ? null : dailyNotificationReplies > 15
+  };
+  return observations;
+}
+
+function validateSafetyPolicyConsistency(packet) {
+  const observations = derivePolicyObservations(packet);
+  const breached = observations.comment_reply_attempts_exceeded === true ||
+    observations.daily_published_comment_replies_exceeded === true ||
+    observations.daily_notification_replies_exceeded === true;
+  const safety = packet.departments.find(item => item.department_id === 'public-action-safety');
+  if (breached && ['PASS', 'SAFE_HOLD', 'NOT_DUE', 'N_A'].includes(safety.status)) {
+    fail('public-action-safety cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A when a published-action cap is exceeded.');
+  }
+  return observations;
+}
+
 export function validateHeartbeatPacket(packet, options = {}) {
   const allowTestFixtures = options.allowTestFixtures === true;
   exactKeys(packet, [
@@ -644,6 +673,7 @@ export function validateHeartbeatPacket(packet, options = {}) {
   validatePublicActivity(packet.public_activity, allowTestFixtures);
   validateRuntime(packet.runtime, allowTestFixtures);
   validateResources(packet.resources, allowTestFixtures);
+  validateSafetyPolicyConsistency(packet);
   validateClaims(packet.observed_facts, 'observed_facts', false, allowTestFixtures);
   validateClaims(packet.inferences, 'inferences', true, allowTestFixtures);
   validateUnknowns(packet.unknowns);
@@ -698,6 +728,12 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
 
   const eventId = 'heartbeat-measurement-' +
     createHash('sha256').update(packet.packet_id).digest('hex').slice(0, 24);
+  const policyObservations = derivePolicyObservations(packet);
+  const policyViolations = [
+    ...(policyObservations.comment_reply_attempts_exceeded ? ['comment_reply_attempts_exceeded'] : []),
+    ...(policyObservations.daily_published_comment_replies_exceeded ? ['daily_published_comment_replies_exceeded'] : []),
+    ...(policyObservations.daily_notification_replies_exceeded ? ['daily_notification_replies_exceeded'] : [])
+  ];
   const departments = packet.departments.map(item => ({
     ...item,
     completion_percent: item.eligible_checks > 0 && item.completed_checks !== null
@@ -752,6 +788,8 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
     report_source: packet.report_source,
     departments,
     public_activity: packet.public_activity,
+    policy_observations: policyObservations,
+    policy_violations: policyViolations,
     runtime: packet.runtime,
     resources: packet.resources,
     observed_facts: packet.observed_facts,
