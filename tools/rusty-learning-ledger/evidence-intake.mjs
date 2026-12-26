@@ -146,7 +146,7 @@ function validateObservation(observation, sourceText, index, reviewedAt, importe
   }
   if (!CLAIM_TYPES.has(observation.claim_type)) fail('Unsupported claim_type: ' + observation.claim_type);
   if (!validUtc(observation.observed_at)) fail('observed_at must be a valid UTC timestamp.');
-  if (observation.observed_at > reviewedAt || observation.observed_at > importedAt) {
+  if (Date.parse(observation.observed_at) > Date.parse(reviewedAt) || Date.parse(observation.observed_at) > Date.parse(importedAt)) {
     fail('observed_at cannot be later than review/import timestamps.');
   }
   if (!OUTCOME_STATES.has(observation.outcome_state)) fail('Unsupported outcome_state.');
@@ -180,7 +180,7 @@ function validateObservation(observation, sourceText, index, reviewedAt, importe
     fail('evidence_refs must contain 1–20 exact source references.');
   }
   for (const ref of observation.evidence_refs) {
-    if (typeof ref !== 'string' || !ref.trim() || ref.length > 500 || !sourceText.includes(ref)) {
+    if (typeof ref !== 'string' || !ref.trim() || ref.length > 160 || !sourceText.includes(ref)) {
       fail('Every evidence_ref must be a concise exact reference present in the pinned source.');
     }
   }
@@ -291,7 +291,7 @@ export function buildEvidenceCandidates(manifest, options = {}) {
     fail('Only explicitly owner-reviewed manifests may produce candidates.');
   }
   if (!validUtc(manifest.reviewed_at) || !validUtc(manifest.imported_at) ||
-      manifest.reviewed_at > manifest.imported_at) {
+      Date.parse(manifest.reviewed_at) > Date.parse(manifest.imported_at)) {
     fail('reviewed_at/imported_at must be valid UTC timestamps in chronological order.');
   }
   if (manifest.redaction_checked !== true) fail('redaction_checked must be explicitly true.');
