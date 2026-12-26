@@ -387,7 +387,7 @@ export function validateHeartbeatPacket(packet, options = {}) {
     }
   } else {
     if (packet.test_fixture !== undefined) fail('Test fixtures cannot be imported by the CLI.');
-    if (!/^rusty-online-\\d{17}$/.test(packet.heartbeat_id || '')) {
+    if (!/^rusty-online-\d{17}$/.test(packet.heartbeat_id || '')) {
       fail('heartbeat_id must be an exact natural Rusty online heartbeat ID.');
     }
   }
