@@ -134,7 +134,7 @@ function makeSubrequestBudgetSnapshot(workProfile, scopeId, lanes) {
 
 // Cloudflare Workers Free permits 50 external subrequests per invocation.
 // Each scheduled profile has a maximum 11-request research allocation:
-// Profile A = 4 optional + 4 discovery + 3 fresh-thread reads;
+// Profile A = 3 optional + 4 discovery + 4 fresh-thread reads;
 // Profile B = 1 optional + 7 discovery + 3 fresh-thread reads.
 // The profile-specific lanes are mutually exclusive in one scheduled wake,
 // leaving 49 budgeted work requests plus one no-retry PostHog summary request (50 total).
