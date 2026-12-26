@@ -1,3 +1,11 @@
+## 2026-12-26T04:10:16Z — PR #1401: one fixture-only failure corrected; exact-head rerun pending
+
+- Initial exact-head Source CI #51894755884 on `7ec51e55a583b47217aa2f256fc943af9fbc8f38`: 11/11 release approval PASS, 18/18 ledger PASS, heartbeat packet 45/46 PASS.
+- Failure: the pre-policy heartbeat test fixture inherited a report retrieval time before its simulated finish. The validator correctly rejected that chronology. Fixture corrected at `7b2db58f4bb90163e0b18c2fab9044a390a0be02`; no production logic weakened.
+- PR #1401 remains open and unmerged. Rerun exact-head Source CI after the checkpoint commits; do not merge until all 46 packet tests pass.
+
+---
+
 ## 2026-12-26T04:09:07Z — PR #1401 opened: offline heartbeat importer policy alignment (validation pending)
 
 - PR #1401 OPEN / DRAFT / NOT MERGED: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1401.
