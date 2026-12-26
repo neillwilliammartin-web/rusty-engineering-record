@@ -201,7 +201,9 @@ test('rejects missing or insecure report provenance', () => {
 });
 
 test('rejects sensitive fields, raw content, personal identifiers and secret-like values', () => {
-  assert.throws(() => validateHeartbeatPacket(packet({ raw_comment_text: 'do not store' })), /sensitive\/raw field/);
+  const p = packet();
+  p.report_source.raw_comment_text = 'do not store';
+  assert.throws(() => validateHeartbeatPacket(p), /sensitive\\/raw field/);
   const p = packet();
   p.departments[0].author_name = 'someone';
   assert.throws(() => validateHeartbeatPacket(p), /sensitive\/raw field/);
