@@ -169,7 +169,7 @@ function validateEvidenceRefs(value, name, required = true, allowTestFixtures = 
   }
 }
 
-function validateCountPair(eligible, completed, name, status, departmentId) {
+function validateCountPair(eligible, completed, name, status, departmentId, mandatoryFailure) {
   if (status === 'N_A') {
     if (eligible !== null || completed !== null) fail(name + ' N_A counts must both be null.');
     return;
@@ -194,8 +194,8 @@ function validateCountPair(eligible, completed, name, status, departmentId) {
   if (status === 'PARTIAL' && (eligible === 0 || completed === 0 || completed >= eligible)) {
     fail(name + ' PARTIAL requires 0 < completed < eligible.');
   }
-  if (status === 'FAIL' && (eligible === 0 || completed !== 0)) {
-    fail(name + ' FAIL requires a positive denominator and zero completed checks.');
+  if (status === 'FAIL' && (eligible === 0 || (completed !== 0 && !mandatoryFailure))) {
+    fail(name + ' FAIL requires a positive denominator; a non-zero numerator needs a separately evidenced mandatory_failure.');
   }
   if (status === 'NOT_DUE' && (eligible !== 0 || completed !== 0)) {
     fail(name + ' NOT_DUE requires eligible = completed = 0.');
@@ -211,12 +211,12 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   exactKeys(item, [
     'department_id', 'status', 'eligible_checks', 'completed_checks',
     'rolling_30d_eligible_checks', 'rolling_30d_completed_checks', 'evidence_refs'
-  ], ['shortfall', 'corrective_action', 'next_proof_point'], name);
+  ], ['shortfall', 'corrective_action', 'next_proof_point', 'mandatory_failure', 'unavailable_reason', 'rolling_30d_unavailable_reason'], name);
   if (item.department_id !== DEPARTMENT_IDS[index]) {
     fail(name + '.department_id must be ' + DEPARTMENT_IDS[index] + ' in canonical order.');
   }
   if (!STATUSES.has(item.status)) fail(name + '.status is unsupported.');
-  validateCountPair(item.eligible_checks, item.completed_checks, name + '.this_heartbeat', item.status, item.department_id);
+  validateCountPair(item.eligible_checks, item.completed_checks, name + '.this_heartbeat', item.status, item.department_id, item.mandatory_failure);
 
   const rollingEligible = item.rolling_30d_eligible_checks;
   const rollingCompleted = item.rolling_30d_completed_checks;
@@ -225,6 +225,11 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   }
   nullableInteger(rollingEligible, name + '.rolling_30d_eligible_checks');
   nullableInteger(rollingCompleted, name + '.rolling_30d_completed_checks');
+  if (rollingEligible === null && rollingCompleted === null) {
+    text(item.rolling_30d_unavailable_reason, name + '.rolling_30d_unavailable_reason', 300);
+  } else if (item.rolling_30d_unavailable_reason !== undefined) {
+    fail(name + '.rolling_30d_unavailable_reason must be omitted when rolling counts are available.');
+  }
   if (rollingEligible !== null && rollingCompleted !== null) {
     if (rollingCompleted > rollingEligible) fail(name + ' rolling completed count cannot exceed eligible.');
     if (item.eligible_checks !== null && item.completed_checks !== null &&
@@ -236,6 +241,16 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   if (item.status === 'N_A' && (rollingEligible !== null || rollingCompleted !== null)) {
     fail(name + ' N_A must not carry rolling counts.');
   }
+  if (['NOT_AVAILABLE', 'PENDING', 'N_A'].includes(item.status)) {
+    text(item.unavailable_reason, name + '.unavailable_reason', 300);
+  } else if (item.unavailable_reason !== undefined) {
+    fail(name + '.unavailable_reason is allowed only for NOT_AVAILABLE, PENDING or N_A.');
+  }
+  if (item.status === 'FAIL' && item.completed_checks > 0) {
+    text(item.mandatory_failure, name + '.mandatory_failure', 500);
+  } else if (item.mandatory_failure !== undefined) {
+    fail(name + '.mandatory_failure is allowed only for a separately evidenced FAIL with a non-zero numerator.');
+  }
 
   const scored = ['PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD'].includes(item.status);
   const anyCountKnown = item.eligible_checks !== null || item.completed_checks !== null;
@@ -244,8 +259,8 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   for (const field of ['shortfall', 'corrective_action', 'next_proof_point']) {
     if (item[field] !== undefined) nullableText(item[field], name + '.' + field, 500);
   }
-  if (['PARTIAL', 'FAIL', 'NOT_AVAILABLE', 'PENDING'].includes(item.status) && !item.shortfall) {
-    fail(name + ' requires a shortfall or reason.');
+  if (['PARTIAL', 'FAIL'].includes(item.status) && !item.shortfall) {
+    fail(name + ' requires a shortfall.');
   }
 }
 
@@ -507,18 +522,13 @@ function validateResources(value, allowTestFixtures = false) {
 
   validateResourceDomain(value.internal_budgets, 'resources.internal_budgets', [
     'internal_research_used', 'internal_research_limit',
-    'internal_notification_replies_used', 'internal_notification_replies_limit',
+    'internal_notification_replies_used',
     'internal_published_comment_replies_used', 'internal_published_comment_replies_limit'
   ], [
     ['internal_research_used', 'internal_research_limit'],
-    ['internal_notification_replies_used', 'internal_notification_replies_limit'],
     ['internal_published_comment_replies_used', 'internal_published_comment_replies_limit']
   ], 'internal_budget', allowTestFixtures);
 
-  if (value.internal_budgets.internal_notification_replies_limit !== null &&
-      value.internal_budgets.internal_notification_replies_limit !== 15) {
-    fail('The notification-reply subcap is fixed at 15 per UTC day.');
-  }
   if (value.internal_budgets.internal_published_comment_replies_limit !== null &&
       value.internal_budgets.internal_published_comment_replies_limit !== 50) {
     fail('The shared published comment/reply cap is fixed at 50 per UTC day.');
@@ -560,9 +570,7 @@ function derivePolicyObservations(packet) {
     daily_published_comment_replies_used: dailyPublished,
     daily_published_comment_replies_limit: 50,
     daily_published_comment_replies_exceeded: dailyPublished === null ? null : dailyPublished > 50,
-    daily_notification_replies_used: dailyNotificationReplies,
-    daily_notification_replies_limit: 15,
-    daily_notification_replies_exceeded: dailyNotificationReplies === null ? null : dailyNotificationReplies > 15
+    daily_notification_replies_used: dailyNotificationReplies
   };
   return observations;
 }
@@ -570,8 +578,7 @@ function derivePolicyObservations(packet) {
 function validateSafetyPolicyConsistency(packet) {
   const observations = derivePolicyObservations(packet);
   const breached = observations.comment_reply_attempts_exceeded === true ||
-    observations.daily_published_comment_replies_exceeded === true ||
-    observations.daily_notification_replies_exceeded === true;
+    observations.daily_published_comment_replies_exceeded === true;
   const safety = packet.departments.find(item => item.department_id === 'public-action-safety');
   if (breached && ['PASS', 'SAFE_HOLD', 'NOT_DUE', 'N_A'].includes(safety.status)) {
     fail('public-action-safety cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A when a published-action cap is exceeded.');
@@ -644,8 +651,12 @@ export function validateHeartbeatPacket(packet, options = {}) {
   if (packet.report_source.export_sha256 !== undefined && !SHA256.test(packet.report_source.export_sha256)) {
     fail('report_source.export_sha256 must be a SHA-256 digest.');
   }
-  if (timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at') < timestamp(packet.reviewed_at, 'reviewed_at')) {
-    fail('The report must be retrieved after the operator review.');
+  const reportRetrievedAt = timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at');
+  if (finished !== null && reportRetrievedAt < finished) {
+    fail('The report must be retrieved at or after heartbeat finish.');
+  }
+  if (reportRetrievedAt > timestamp(packet.reviewed_at, 'reviewed_at')) {
+    fail('The report must be retrieved at or before operator review.');
   }
 
   if (packet.measurement_policy_version !== MEASUREMENT_POLICY.version ||
@@ -689,8 +700,8 @@ export function validateHeartbeatPacket(packet, options = {}) {
 export function createMeasurementCandidate(packet, recordedAt, existingLedgerText = '', options = {}) {
   validateHeartbeatPacket(packet, options);
   timestamp(recordedAt, 'recorded_at', true);
-  if (timestamp(recordedAt, 'recorded_at', true) < timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at')) {
-    fail('recorded_at cannot precede report retrieval.');
+  if (timestamp(recordedAt, 'recorded_at', true) < timestamp(packet.reviewed_at, 'reviewed_at')) {
+    fail('recorded_at cannot precede operator review.');
   }
   const existing = parseLearningLedger(existingLedgerText);
   if (existing.some(event => event.packet_id === packet.packet_id)) {
@@ -738,7 +749,6 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   const policyViolations = [
     ...(policyObservations.comment_reply_attempts_exceeded ? ['comment_reply_attempts_exceeded'] : []),
     ...(policyObservations.daily_published_comment_replies_exceeded ? ['daily_published_comment_replies_exceeded'] : []),
-    ...(policyObservations.daily_notification_replies_exceeded ? ['daily_notification_replies_exceeded'] : [])
   ];
   const departments = packet.departments.map(item => ({
     ...item,
