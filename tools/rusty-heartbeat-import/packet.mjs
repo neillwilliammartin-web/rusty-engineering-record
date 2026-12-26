@@ -247,9 +247,11 @@ export function validateHeartbeatPacket(packet) {
     }
   }
   if (packet.reviewed_at === null) fail('A completed-reviewed packet must have reviewed_at.');
-  const orderedTimes = ['scheduled_at', 'started_at', 'finished_at', 'reviewed_at'].map(k => packet[k] === null ? null : Date.parse(packet[k]));
+  const orderedTimes = ['scheduled_at', 'started_at', 'finished_at', 'reviewed_at']
+    .map(k => packet[k] === null ? null : Date.parse(packet[k]))
+    .filter(value => value !== null);
   for (let i = 1; i < orderedTimes.length; i++) {
-    if (orderedTimes[i - 1] !== null && orderedTimes[i] !== null && orderedTimes[i] < orderedTimes[i - 1]) fail('Heartbeat timestamps must be in scheduled, started, finished, reviewed order.');
+    if (orderedTimes[i] < orderedTimes[i - 1]) fail('Heartbeat timestamps must be in scheduled, started, finished, reviewed order.');
   }
   if (packet.review_state !== 'completed-reviewed') fail('Only completed-reviewed heartbeat packets can be imported.');
   exactKeys(packet.report_source, ['page_id', 'url', 'title', 'retrieved_at', 'revision'], ['export_sha256'], 'report_source');
@@ -283,18 +285,21 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   timestamp(recordedAt, 'recorded_at');
   const existing = parseLearningLedger(existingLedgerText);
   const prior = existing.filter(event => event.heartbeat_id === packet.heartbeat_id);
+  const eventId = 'heartbeat-measurement-' + createHash('sha256').update(packet.packet_id).digest('hex').slice(0, 24);
+  if (existing.some(event => event.event_id === eventId)) fail('Duplicate packet candidate event_id.');
   let eventType = 'measurement';
   let supersedes = [];
   if (prior.length) {
-    if (!packet.correction_of_event_id || prior.length !== 1 || prior[0].event_id !== packet.correction_of_event_id) {
-      fail('Duplicate heartbeat import; an explicit correction must reference its one existing event.');
+    const supersededIds = new Set(prior.flatMap(event => event.supersedes ?? []));
+    const activePrior = prior.filter(event => !supersededIds.has(event.event_id));
+    if (!packet.correction_of_event_id || activePrior.length !== 1 || activePrior[0].event_id !== packet.correction_of_event_id) {
+      fail('Duplicate heartbeat import; a correction must reference the one current unsuperseded event.');
     }
     eventType = 'correction';
-    supersedes = [prior[0].event_id];
+    supersedes = [activePrior[0].event_id];
   } else if (packet.correction_of_event_id) {
     fail('correction_of_event_id does not identify an existing heartbeat event.');
   }
-  const eventId = 'heartbeat-measurement-' + createHash('sha256').update(packet.packet_id).digest('hex').slice(0, 24);
   const sourceRef = packet.report_source.url ?? ('notion-page:' + packet.report_source.page_id);
   const event = {
     event_id: eventId,
