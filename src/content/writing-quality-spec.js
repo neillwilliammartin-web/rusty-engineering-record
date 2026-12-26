@@ -172,9 +172,21 @@ const GENERIC_COMMENT_PATTERN = /^(?:thanks for sharing|thanks for posting|great
 const STOCK_CATCHWORD_PATTERN = /\b(?:daft|rubbish|nonsense)\b/giu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
+const TECHNICAL_CONTEXT_FAMILIES = Object.freeze({
+  // Match ordinary source vocabulary to its specialist family. A thread saying
+  // "deploy" and "records" is already discussing deployment/data, even when
+  // the reply naturally uses "deployment" and "database".
+  deployment: /\b(?:deploy(?:ment|ed|ing)?|rollback|revert(?:ed|ing)?)\b/iu,
+  database: /\b(?:data|database|record(?:s)?|row(?:s)?)\b/iu
+});
+
 function technicalLanguageTokens(value) {
-  const matches = String(value ?? '').match(TECHNICAL_LANGUAGE_CUES) ?? [];
-  return [...new Set(matches.map(token => token.toLowerCase()))];
+  const source = String(value ?? '');
+  const matches = new Set((source.match(TECHNICAL_LANGUAGE_CUES) ?? []).map(token => token.toLowerCase()));
+  for (const [family, pattern] of Object.entries(TECHNICAL_CONTEXT_FAMILIES)) {
+    if (pattern.test(source)) matches.add(family);
+  }
+  return [...matches];
 }
 
 const COMIC_TURN_CUES = /\b(?:before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|performance review|terms and conditions|what could possibly go wrong|so much for|the joke is|well that went|at this rate|next they(?:'|’)ll|might as well|the official line|the brochure says|the only thing missing|the grand plan|one step away from|as if that weren(?:'|’)t enough|a masterpiece of)\b/iu;
@@ -300,8 +312,9 @@ export function extractFinalDirectQuestion(seed) {
   return question;
 }
 
-function scoreQuestionAlignment(text, seed, draftConcreteTokenValues = null) {
-  const question = extractFinalDirectQuestion(seed);
+function scoreQuestionAlignment(text, seed, draftConcreteTokenValues = null, finalDirectQuestion = '') {
+  const suppliedQuestion = String(finalDirectQuestion ?? '').replace(/\s+/gu, ' ').trim();
+  const question = suppliedQuestion || extractFinalDirectQuestion(seed);
   if (!question) return Object.freeze({
     required: false, passed: true, matchedTokens: Object.freeze([]), questionTokenCount: 0,
     requiredMatches: 0, failure: null
@@ -339,8 +352,8 @@ function scoreQuestionAlignment(text, seed, draftConcreteTokenValues = null) {
 
 /** Returns a deterministic, independent 0–2 score for each editorial category. */
 export function scoreMoltbookEditorialDraft(text, {
-  recentTexts = [], premise = '', seed = '', requirePremiseAlignment = false, minimumPremiseTokens = 2,
-  kind = 'comment'
+  recentTexts = [], premise = '', seed = '', finalDirectQuestion = '',
+  requirePremiseAlignment = false, minimumPremiseTokens = 2, kind = 'comment'
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
   // Reuse the draft's token set across duplicate, premise and seed comparisons.
@@ -406,7 +419,7 @@ export function scoreMoltbookEditorialDraft(text, {
     clean, premise, seed, kind === 'post' ? 1 : minimumPremiseTokens, draftConcreteTokenValues
   );
   const questionAlignment = kind === 'comment' && requirePremiseAlignment === true
-    ? scoreQuestionAlignment(clean, seed, draftConcreteTokenValues)
+    ? scoreQuestionAlignment(clean, seed, draftConcreteTokenValues, finalDirectQuestion)
     : Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]),
       questionTokenCount: 0, requiredMatches: 0, failure: null });
   const postFormat = Object.freeze({
