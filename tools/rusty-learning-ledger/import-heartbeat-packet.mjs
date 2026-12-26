@@ -296,6 +296,7 @@ export function validateHeartbeatPacket(packet, options = {}) {
   textValue(packet.report_source.url_or_id, 'report_source.url_or_id', 1000);
   textValue(packet.report_source.title, 'report_source.title', 240);
   textValue(packet.report_source.revision, 'report_source.revision', 160);
+  if (packet.report_source.revision !== packet.report_revision) fail('report_revision must exactly match report_source.revision.');
   if (!validUtc(packet.report_source.retrieved_at) || packet.report_source.retrieved_at > packet.reviewed_at) {
     fail('report_source.retrieved_at must be valid and no later than reviewed_at.');
   }
