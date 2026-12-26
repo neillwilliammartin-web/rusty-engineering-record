@@ -1,5 +1,18 @@
 # Completion record — 26 December 2026, 06:07 UTC — PR #1413 RELEASED
 
+## 2026-12-26T13:01:18Z — heartbeat audit complete; consolidated candidate PR #1414 ready
+
+- **Window:** 06:15–12:15 UTC, 26 Dec 2026.
+- **Execution:** 13/13 natural Workflow instances complete; 418/418 steps successful; all 13 logical reports `completed-with-holds`.
+- **CPU:** 13/13 scheduled samples below 10 ms; min 3.495 ms, max 6.713 ms.
+- **Production:** Worker v434 / version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`, 100% traffic; Cron unchanged.
+- **Findings:** 16 pre-inference writing pipeline failures (provider not invoked; exact stage lost); eight intentional `[SKIP]`; two notification inbox page failures; two separate public 403 `geo_blocked` responses; challenge ambiguity/local-check holds; some public items visible-unverified.
+- **RSS:** Bank of England deferral at 04:45 resolved by natural 05:45 fetch; later Profile B feeds progressed one per eligible heartbeat. No RSS policy change.
+- **Candidate:** PR #1414, branch `rusty-one-release-candidate-20261226`, exact head `0c87864659d6a9e999c09548c3faa5f8aa716869`, base release SHA `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`.
+- **Gates:** Source CI #51951180465 PASS; first-pass writing #51951180448 PASS; offline verification #51951180456 PASS; offline CPU profile #51951180460 PASS; fast PR feedback #51951180588 PASS; push Source CI #51951153154 and first-pass #51951153146 PASS.
+- **State:** PR #1414 ready for review, not merged/deployed. No production D1 write/migration, paid service, secret/model/configuration change or public action.
+- **Next:** review candidate; after any controlled release, wait for natural heartbeat and confirm writer/inbox diagnostics plus public rendered verification.
+
 - **Merged source SHA:** `8f7e2db76a0f52bb8ec27e5541173697b0adac0c` (PR head `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b`).
 - **Release run:** #51906858522 SUCCESS at 06:07:27 UTC.
 - **Production:** Worker v434, version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`, deployment `665a509f-7e50-4dc4-b70b-31a3a605a6c3`, 100% traffic.
