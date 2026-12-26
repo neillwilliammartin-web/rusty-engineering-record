@@ -164,7 +164,11 @@ export function selectNextResearchWorkUnit({
   if (firstConversation) {
     return Object.freeze({ kind: 'conversation', recordId: firstConversation.id });
   }
-  if (firstCandidate) {
+  // Every discussion candidate needs one protected fresh-thread read, not
+  // only Profile B's prioritised candidate lane. When that lane is exhausted,
+  // leave candidates durably queued for the next heartbeat instead of
+  // dispatching work that can only be deferred by the research cycle.
+  if (firstCandidate && freshThreadReadsRemaining > 0) {
     return Object.freeze({ kind: 'discussion-candidate', recordId: firstCandidate.id });
   }
 
