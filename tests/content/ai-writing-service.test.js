@@ -264,7 +264,7 @@ test('an initial discussion comment passes the source and 6/10 floor on its firs
   assert.match(prompt, /Keep the reply anchored in one precise detail; make reader value explicit with a useful reason; add one useful observation, distinction, example or fair challenge/i);
   assert.match(prompt, /fair challenge/i);
   assert.match(prompt, /answer the exact point and final direct question in the first sentence/i);
-  assert.match(prompt, /Brief\.finalDirectQuestion is the exact target\. Sentence one must answer it directly; check before returning and rewrite if it does not\./i);
+  assert.ok(prompt.includes('Answer shape: give an explicit yes/no or qualified verdict, then the reason'));
   assert.match(prompt, /Yes\/no only for a true binary question/i);
   assert.match(prompt, /answer the exact point and final direct question in the first sentence/i);
   assert.match(prompt, /Never manufacture agreement or disagreement.*No forced joke/i);
