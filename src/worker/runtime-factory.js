@@ -1089,7 +1089,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         critic_verdict: ['pass', 'revise'].includes(critic.verdict) ? critic.verdict : null,
         critic_categories: Array.isArray(critic.categories)
           ? [...new Set(critic.categories.filter(item =>
-              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment'].includes(item)))].slice(0, 6)
+              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment', 'questionAlignment'].includes(item)))].slice(0, 6)
           : [],
         response_failure_class: safeWritingCode(response.failureClass),
         repair_failure_class: safeWritingCode(repair.failureClass),
