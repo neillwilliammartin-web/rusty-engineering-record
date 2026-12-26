@@ -1,3 +1,12 @@
+## 2026-12-26T04:10:16Z — correct one pre-policy fixture exposed by exact-head CI
+
+- Source CI #51894755884 on exact head `7ec51e55a583b47217aa2f256fc943af9fbc8f38` passed release-approval 11/11 and ledger 18/18, but heartbeat packet tests were 45/46.
+- The sole failure was a stale pre-policy fixture retrieval timestamp (00:29:30Z) that preceded the simulated heartbeat finish (01:47:42Z). The new report chronology guard correctly failed before the intended pre-policy-policy assertion.
+- Corrected only the fixture timestamp to 01:50:00Z, which is after simulated finish and before review at 01:55:59Z. Exact correction commit: `7b2db58f4bb90163e0b18c2fab9044a390a0be02`.
+- No implementation guard was weakened. Final-head CI must be rerun after all checkpoint commits; PR #1401 remains unmerged.
+
+---
+
 ## 2026-12-26T04:08:06Z — correct offline heartbeat importer policy and evidence chronology
 
 - Review of current `main` found that the merged/current offline packet validator still encoded the obsolete 15/day notification-reply publishing sub-cap. The owner-approved rule is one shared allowance of 50 actually published comments/replies per UTC day across both profiles, with no separate notification-reply publishing sub-cap.
