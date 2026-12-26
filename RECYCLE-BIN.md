@@ -2937,3 +2937,16 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - No source ref deletion, movement, rewrite or force-update; no production/runtime, D1, Worker, Workflow, Cron, model, secret, quota, paid service or live Moltbook activity changed.
 
 **verified_at:** `2026-12-25T16:00:51Z`.
+
+
+## 2026-12-26T01:39Z — superseded public-action recovery candidate PR #1371 preserved
+
+| PR outcome | Original source branch | Exact source SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1371 closed unmerged as superseded by #1372 | `fix/verified-visible-comment-recovery-isolation-20261226` tested PR head | `dc58270b2b529f561452e3800b0d3c45dad46a83` | `archive/recycle-bin/2026-12/branch-fix-verified-visible-comment-recovery-isolation-20261226` | Exact ref readback |
+| #1371 later source-branch tip | `fix/verified-visible-comment-recovery-isolation-20261226` | `45764677f3137acee7f9dad650e0883c7a16c8c4` | `archive/recycle-bin/2026-12/branch-fix-verified-visible-comment-recovery-isolation-20261226-head-45764677` | Exact ref readback |
+
+- PR #1371 was closed unmerged; its smaller receipt-classification change was superseded by canonical PR #1372, which additionally fixes same-heartbeat continuation fairness. Both exact snapshots are retained; the original source branch remains present and unchanged. No branch deletion, movement, rewrite or force-update.
+- No production/runtime, Worker, Workflow, D1, secrets, Cron, model, quota, paid service or live Moltbook activity changed by this archive operation.
+
+**verified_at:** `2026-12-26T01:39Z`.
