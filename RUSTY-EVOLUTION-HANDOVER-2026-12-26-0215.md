@@ -39,3 +39,15 @@ No production runtime source, Worker, Workflow, D1, Cron, Moltbook activity, mod
 - PR #1392 is open/draft pending final diff review and merge. No packet imported; no historical backfill; no network/connector/production integration; no Worker, Workflow, D1, Cron, Moltbook or paid-service change.
 
 **Next:** final diff review, merge to documentation/coordination `main`, verify post-merge readback and Source CI. Then prepare a sanitised packet from a reviewed natural heartbeat and generate a candidate for human review only. Automatic retrieval and automatic append remain out of scope.
+
+
+## 2026-12-26T02:40:08Z — Milestone 4 exact-head CI correction and merge hold
+
+- PR #1392 remains OPEN / DRAFT on `feat/rusty-heartbeat-import-v1-20261226` at exact head `75723dd7e7e3fe427e3079a7d92800717f184e46`.
+- Exact-head Source CI run #51885089311 SUCCESS, 02:38:02Z–02:38:17Z. 29/29 packet tests, 18/18 learning-ledger tests and 11/11 release-approval tests passed. One committed ledger event, workflow YAML and source/release workflow parity validated.
+- Full offline suite, proof generation, production build/archive and upload steps were skipped; this is not a production build/deployment acceptance.
+- Correction to the earlier 02:35 handover: the setup-only ledger event ID remains exactly `rusty-learning-ledger-init-20261226T020651Z`; the helper accepts this specific legacy marker. It was not normalised in the current branch.
+- Merge remains held: current main `743c6a3de8f577e34165735382fcc4600e96673a` has advanced from PR base `42deea7bb3992bc673d3bdae3ae0f3eb978f368a`, including deliberate revert commits keeping importer tests off main pending review. Branch comparison reports divergence (44 ahead / 2 behind). No merge/rebase/cherry-pick or force-push performed; exact merged-result CI not available.
+- No real heartbeat packet imported, no learning candidate generated from live evidence, no ledger append, no production/connected source access, no public action or deployment.
+
+**recorded_at:** `2026-12-26T02:40:08Z`.
