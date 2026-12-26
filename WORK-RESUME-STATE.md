@@ -1,16 +1,34 @@
-## 2026-12-26T02:47:35Z — Resume: packet validator merged; duplicate PRs closed
+## 2026-12-26T02:51:27Z — Resume: v1.1 evidence contract alignment
 
-**Canonical main:** e02edd3c7dafc94c7b4a36adf6262efee3f0364f.  
-**Canonical implementation:** PR #1394, merge commit 59633d22431ae8404400c42ec70f11404703b1f7.  
-**Exact PR-head Source CI:** #51885637391 SUCCESS on 9b16ac5dc2e9f83684d9ec095b70cdd72cee413a.  
-**Post-merge Source CI:** #51885777809 SUCCESS on exact merge SHA 59633d22431ae8404400c42ec70f11404703b1f7.  
-**Superseded duplicates:** PR #1389 and #1392 closed unmerged on 2026-12-26T02:46:20Z / 02:46:22Z. PR #1394 is the only canonical merged implementation.
+**Current workstream:** Rusty Evolution — align the operator contract and durable handover with the merged v1.1 per-action/green-badge evidence validator.  
+**Repository:** `neillwilliammartin-web/rusty-engineering-record`  
+**Docs branch:** `docs/rusty-evidence-packet-v1-1-20261226`.  
+**Main code commit:** `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6` (merged via PR #1396).  
+**Exact tested head:** `bec52b4b2e580c5e1e558b40631cb91e63c52d3d`.  
+**Exact Source CI:** run [#51886313683](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51886313683) SUCCESS.
 
-The offline v1 packet validator and deterministic candidate generator are on main. It validates one sanitised operator-prepared packet per genuine reviewed heartbeat, all 17 departments, raw counts/derived percentages, status distinctions, public readbacks and rendered green Verified badges, exact CPU microseconds, resource separation, provenance, duplicate/correction protection and privacy. Candidate JSON is stdout-only; no automatic ledger append.
+Accepted code and evidence:
+- 42/42 heartbeat packet fixtures, including individual green Verified badge evidence.
+- 18/18 learning-ledger fixtures and 11/11 release-approval fixtures.
+- Committed learning ledger validation and Source/release workflow parity passed.
+- The original ledger JSONL record remains unchanged; helper accepts only the exact legacy initialization marker and preserves its bytes on append.
+- Public post/comment/reply counts are separate. Each visible item has its own readback; each verified item has its own matching badge evidence with literal text `Verified` and colour `green`.
+- Exact Cron CPU microseconds, rounded Observability milliseconds, wall time and per-step Workflow CPU are separate. Cloudflare, D1, Workflow and internal budgets remain separate.
+- Rolling window = `max(first eligible reviewed_at, current reviewed_at - 30 days)`; it advances after 30 days and does not backfill pre-policy history.
+- Facts, inferences and unknowns are stored separately with evidence.
 
-No real heartbeat packet has been imported yet. The append-only learning ledger remains unchanged; no historic denominator backfill. No Notion/Cloudflare/D1/Moltbook/Firecrawl/network/AI retrieval, production credentials, Worker/Workflow/Cron, model, secrets, bindings, limits, deployment configuration, live activity or paid service changed.
+Current branch changes are documentation-only: update the evidence contract, operator handbook, Development Brain and ingestion design to match the merged code; label the 42-case Source CI step accurately; update the resume/decision/event records. Exact docs-branch CI and review are still required.
 
-**Next:** first eligible natural heartbeat after the measurement policy became effective is 02:45 UTC Profile B; review at 03:00 UTC. If the exact natural heartbeat and full evidence are available, prepare one sanitised packet, run local validate/candidate only, inspect the deterministic candidate, and do not append without separate explicit approval.
+Safety:
+- Offline, operator-prepared sanitised packet only. No Notion retrieval, repository scanning, network clients, automatic scheduling, automatic ledger append or production integration.
+- No real packet imported and no ledger append/rewrite.
+- No Worker/Workflow/Cron, D1, secrets, bindings, Gemma 4 26B, Cloudflare Free quota, public-action limits, deployment or live Moltbook activity changed. £0.
+
+Next proof point:
+- First eligible natural heartbeat is 02:45 Profile B; review is due at 03:00 UTC.
+- After the docs PR is accepted, prepare one sanitised packet from that completed-reviewed report, validate and preview the candidate using the existing ledger read-only. Do not append without separate explicit approval.
+
+
 ---
 
 ## 2026-12-26T02:47:00Z — Resume: Evolution milestone 4 complete; first manual packet pending
