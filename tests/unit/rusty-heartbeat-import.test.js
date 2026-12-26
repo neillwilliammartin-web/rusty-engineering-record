@@ -866,3 +866,267 @@ test('evidence references reject unknown kinds and duplicate source identities',
   duplicate.runtime.evidence_refs.push({ ...duplicate.runtime.evidence_refs[0] });
   assert.throws(() => validateFixturePacket(duplicate), /duplicate evidence reference/);
 });
+
+
+test('validates the real 02:45 reviewed heartbeat packet and emits an offline candidate preview', () => {
+  const input = packet();
+  delete input.test_fixture;
+
+  const reportUrl = 'https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd';
+  const threadUrl = 'https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3';
+  const retrievedAt = '2026-12-26T04:23:14Z';
+  const lastReserveSnapshot = '2026-12-26T01:56:49Z';
+  const reportRefs = () => [{
+    kind: 'report_section', ref: reportUrl, captured_at: retrievedAt
+  }];
+  const readbackRefs = () => [{
+    kind: 'moltbook_public_readback',
+    ref: threadUrl,
+    captured_at: '2026-12-26T02:46:32.439Z'
+  }];
+  const setDepartment = (id, status, eligible, completed, rollingEligible, rollingCompleted, extra = {}) => {
+    const row = input.departments.find(item => item.department_id === id);
+    assert.ok(row, 'known department: ' + id);
+    for (const field of [
+      'shortfall', 'corrective_action', 'next_proof_point', 'mandatory_failure',
+      'unavailable_reason', 'rolling_30d_unavailable_reason'
+    ]) delete row[field];
+    Object.assign(row, {
+      status,
+      eligible_checks: eligible,
+      completed_checks: completed,
+      rolling_30d_eligible_checks: rollingEligible,
+      rolling_30d_completed_checks: rollingCompleted,
+      evidence_refs: reportRefs()
+    }, extra);
+  };
+  const unavailable = 'The last complete reserve snapshot predates this heartbeat; no fresh post-run measurement is available.';
+  const setUnknownDepartment = (id, reason, eligible = null) => setDepartment(
+    id, 'NOT_AVAILABLE', eligible, null, null, null, {
+      unavailable_reason: reason,
+      rolling_30d_unavailable_reason: 'No eligible rolling-window measurement can be established from the available evidence.'
+    }
+  );
+
+  input.heartbeat_id = 'rusty-online-20261226024500000';
+  input.profile = 'B';
+  input.scheduled_at = '2026-12-26T02:45:00Z';
+  input.started_at = null;
+  input.finished_at = '2026-12-26T02:46:33Z';
+  input.reviewed_at = '2026-12-26T03:02:05Z';
+  input.unavailable_reasons = {
+    started_at: 'The reviewed report does not provide an exact heartbeat start timestamp.'
+  };
+  input.report_source = {
+    page_id: '44281aff-b0fd-81ab-a28a-c833ad02accd',
+    url: reportUrl,
+    title: '02:45 UTC — Profile B — 26 December 2026',
+    retrieved_at: retrievedAt,
+    revision: '2026-12-26T04:10:15.745Z'
+  };
+  input.review_state = 'completed-reviewed';
+  input.measurement_policy_version = MEASUREMENT_POLICY.version;
+  input.measurement_policy_effective_at = MEASUREMENT_POLICY.effectiveAt;
+  input.rolling_30d_window_start_at = '2026-12-26T03:02:05Z';
+  input.packet_id = 'hb-evidence-' + createHash('sha256')
+    .update(input.heartbeat_id + '\n' + input.report_source.revision)
+    .digest('hex').slice(0, 24);
+
+  setDepartment('profile-identity', 'PASS', 1, 1, 1, 1);
+  setDepartment('scheduled-trigger-cpu', 'PASS', 1, 1, 1, 1);
+  setDepartment('worker-deployment', 'PASS', 1, 1, 1, 1);
+  setDepartment('workflow-execution', 'PASS', 31, 31, 31, 31);
+  setDepartment('discussion-discovery', 'PASS', 11, 11, 11, 11);
+  setDepartment('notification-ingestion', 'PASS', 5, 5, 5, 5);
+  setDepartment('inbox-cursor-continuity', 'PASS', 1, 1, 1, 1);
+  setDepartment('notification-comment-eligibility', 'PASS', 1, 1, 1, 1);
+  setUnknownDepartment(
+    'notification-reply-queue',
+    'Two pending work units are known, but individual eligibility and completion/hold reasons are not established.',
+    2
+  );
+  setDepartment('public-action-safety', 'SAFE_HOLD', 1, 1, 1, 1);
+  setDepartment('public-verification', 'FAIL', 0, 1, 0, 1, {
+    shortfall: 'The individual reply has no rendered green Verified badge; verification remains pending and parentRelationConfirmed=false.',
+    corrective_action: 'Retain visible-unverified status; use GET-only readback; do not resubmit.',
+    next_proof_point: 'A same-item rendered green Verified badge and confirmed public parent relation, if Moltbook later supplies them.',
+    evidence_refs: [...reportRefs(), ...readbackRefs()]
+  });
+  setDepartment('original-post-schedule', 'NOT_DUE', 0, 0, 0, 0, { evidence_refs: [] });
+  setUnknownDepartment(
+    'new-public-discussion-comments',
+    'The report does not establish a positive eligible discussion-comment denominator.'
+  );
+  setDepartment('research-rss', 'PARTIAL', 12, 13, 12, 13, {
+    shortfall: 'One RSS work unit remained deferred; the final research checkpoint was not reached.',
+    corrective_action: 'Retain the deferred RSS work unit for the next eligible natural run; do not force a retry.',
+    next_proof_point: 'A later natural heartbeat completes the remaining RSS checkpoint.'
+  });
+  setDepartment('writing-quality-personality', 'PASS', 3, 3, 3, 3);
+  setUnknownDepartment(
+    'account-ai-worker-reserves',
+    'No fresh post-heartbeat Cloudflare/Workers AI reserve snapshot; the last full snapshot predates this heartbeat.'
+  );
+  setUnknownDepartment(
+    'd1-storage-workflow-reserves',
+    'No fresh post-heartbeat D1/Workflow reserve snapshot; the last full snapshot predates this heartbeat.'
+  );
+
+  const emptyAction = () => ({
+    attempted: 0, api_accepted: 0, publicly_visible: 0, verified: 0,
+    visible_unverified: 0, pending: 0, failed: 0, held: 0, evidence_refs: []
+  });
+  input.public_activity = {
+    action_counts: {
+      post: emptyAction(),
+      comment: emptyAction(),
+      reply: {
+        attempted: 1, api_accepted: 1, publicly_visible: 1, verified: 0,
+        visible_unverified: 1, pending: 1, failed: 0, held: 0,
+        evidence_refs: readbackRefs()
+      }
+    },
+    notification_counts: { reply: 5, follow: 0, upvote_like: 0, other: 0 },
+    notification_evidence_refs: reportRefs(),
+    unavailable_reasons: {}
+  };
+
+  input.runtime = {
+    worker_version: '099ca7bf-3f1a-41c2-b322-7e94435eec7c',
+    deployment_id: 'b6363c49-3dd1-4358-8f8b-f36c58d8a47e',
+    traffic_percent: 100,
+    cron_cpu_precision: 'exact_microseconds',
+    cron_cpu_us: 3211,
+    cron_cpu_rounded_ms: null,
+    cron_cpu_source: 'Cloudflare GraphQL workersInvocationsScheduled.cpuTimeUs for the scheduled Rusty Cron invocation',
+    cron_wall_time_ms: null,
+    workflow_wall_time_ms: 114856,
+    workflow_steps_completed: 31,
+    workflow_steps_total: 31,
+    workflow_errors: 0,
+    workflow_step_cpu: null,
+    unavailable_reasons: {
+      cron_wall_time_ms: 'An exact Cron wall-time value was not supplied in the reviewed report.',
+      workflow_step_cpu: 'Per-step Workflow CPU readings were not supplied in the reviewed report.'
+    },
+    evidence_refs: [
+      { kind: 'worker_version', ref: reportUrl, captured_at: retrievedAt },
+      { kind: 'deployment', ref: reportUrl, captured_at: retrievedAt },
+      { kind: 'scheduled_cron_cpu', ref: reportUrl, captured_at: '2026-12-26T02:45:46Z' },
+      { kind: 'workflow_run', ref: reportUrl, captured_at: '2026-12-26T02:46:33Z' }
+    ]
+  };
+
+  input.resources = {
+    cloudflare_account: {
+      observed_at: lastReserveSnapshot,
+      cloudflare_worker_requests_used: null,
+      cloudflare_worker_requests_limit: null,
+      workers_ai_neurons_used: null,
+      workers_ai_daily_limit: null,
+      unavailable_reasons: {
+        cloudflare_worker_requests_used: unavailable,
+        cloudflare_worker_requests_limit: unavailable,
+        workers_ai_neurons_used: unavailable,
+        workers_ai_daily_limit: unavailable
+      },
+      evidence_refs: [{ kind: 'cloudflare_reserve', ref: reportUrl, captured_at: lastReserveSnapshot }]
+    },
+    d1: {
+      observed_at: lastReserveSnapshot,
+      d1_rows_read: null,
+      d1_rows_written: null,
+      d1_storage_bytes: null,
+      unavailable_reasons: {
+        d1_rows_read: unavailable,
+        d1_rows_written: unavailable,
+        d1_storage_bytes: unavailable
+      },
+      evidence_refs: [{ kind: 'd1_snapshot', ref: reportUrl, captured_at: lastReserveSnapshot }]
+    },
+    workflow: {
+      observed_at: lastReserveSnapshot,
+      workflow_daily_steps_used: null,
+      workflow_daily_steps_limit: null,
+      unavailable_reasons: {
+        workflow_daily_steps_used: unavailable,
+        workflow_daily_steps_limit: unavailable
+      },
+      evidence_refs: [{ kind: 'workflow_run', ref: reportUrl, captured_at: lastReserveSnapshot }]
+    },
+    internal_budgets: {
+      observed_at: '2026-12-26T02:46:33Z',
+      internal_research_used: 1,
+      internal_research_limit: 1,
+      internal_notification_replies_used: null,
+      internal_notification_replies_limit: null,
+      internal_published_comment_replies_used: null,
+      internal_published_comment_replies_limit: null,
+      unavailable_reasons: {
+        internal_notification_replies_used: 'The report does not provide a fresh post-run internal notification-drafting reserve usage count.',
+        internal_notification_replies_limit: 'The report does not provide a fresh post-run internal notification-drafting reserve snapshot.',
+        internal_published_comment_replies_used: 'The cumulative UTC-day published comment/reply count is not established.',
+        internal_published_comment_replies_limit: 'No fresh post-run shared publishing counter snapshot is available.'
+      },
+      evidence_refs: [{ kind: 'internal_budget', ref: reportUrl, captured_at: '2026-12-26T02:46:33Z' }]
+    }
+  };
+
+  input.observed_facts = [
+    {
+      claim: 'The natural Profile B heartbeat completed its Workflow at 02:46:33 UTC: 31 of 31 steps completed with zero Workflow errors; the logical result was completed-with-holds.',
+      evidence_refs: reportRefs()
+    },
+    {
+      claim: 'The corrected action record is notification-reply:d8837465-0323-4265-8c58-e0c6bb2ad956 with remote comment 0dbc390c-cf4e-4917-896e-6905f2613c07. Public readback at 02:46:32.439Z showed the reply visible and thread-listed, but parentRelationConfirmed=false and no individual green Verified badge; no resubmission occurred.',
+      evidence_refs: [...reportRefs(), ...readbackRefs()]
+    },
+    {
+      claim: 'Five reply notifications persisted; seven protected discovery requests and three fresh thread reads completed; four discussion-candidate work units completed; the RSS work unit remained deferred after the optional research allowance reached 1/1.',
+      evidence_refs: reportRefs()
+    },
+    {
+      claim: 'Three final drafts were accepted after repair; first-pass acceptance was 1/3 and two drafts required repair.',
+      evidence_refs: reportRefs()
+    },
+    {
+      claim: 'Scheduled Cron CPU was 3211 microseconds; the preceding natural sample was 4728 microseconds; both were below the 10 millisecond ceiling.',
+      evidence_refs: reportRefs()
+    },
+    {
+      claim: 'The last full Cloudflare, D1 and Workflow reserve snapshot was at 01:56:49 UTC, before this heartbeat; no fresh post-run reserve snapshot was available.',
+      evidence_refs: reportRefs()
+    }
+  ];
+  input.inferences = [];
+  input.unknowns = [
+    { topic: 'public-parent-relation', reason: 'The public readback states parentRelationConfirmed=false; the saved parent thread URL does not establish a confirmed parent relation.' },
+    { topic: 'public-verification', reason: 'No individual rendered green Verified badge was found; verification remains pending.' },
+    { topic: 'daily-published-actions', reason: 'The cumulative UTC-day published comment/reply count is not established by this heartbeat.' },
+    { topic: 'notification-drafting-reserve', reason: 'No fresh post-run internal notification-drafting reserve usage snapshot is available.' },
+    { topic: 'account-and-d1-reserves', reason: 'No fresh post-run Cloudflare, D1 or Workflow reserve snapshot is available.' },
+    { topic: 'notification-reply-queue', reason: 'Two pending work units are known, but individual eligibility and hold reasons are not established.' },
+    { topic: 'discussion-comment-denominator', reason: 'The eligible discussion-comment denominator is not established.' },
+    { topic: 'workflow-step-cpu', reason: 'Per-step Workflow CPU readings are unavailable.' },
+    { topic: 'heartbeat-start-time', reason: 'The exact heartbeat started_at timestamp is not available in the reviewed report.' }
+  ];
+
+  const recordedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const ledgerText = readFileSync(resolve('learning-ledger/2026-12.jsonl'), 'utf8');
+  const candidate = createMeasurementCandidate(input, recordedAt, ledgerText);
+
+  assert.equal(candidate.event_type, 'measurement');
+  assert.equal(candidate.heartbeat_id, input.heartbeat_id);
+  assert.equal(candidate.recorded_at, recordedAt);
+  assert.equal(candidate.departments.length, 17);
+  assert.equal(candidate.departments.find(x => x.department_id === 'public-verification').status, 'FAIL');
+  assert.equal(candidate.departments.find(x => x.department_id === 'public-verification').completed_checks, 0);
+  assert.equal(candidate.public_activity.action_counts.reply.visible_unverified, 1);
+  assert.equal(candidate.policy_observations.daily_published_comment_replies_limit, 50);
+  assert.equal(candidate.policy_observations.internal_notification_drafting_reserve_limit, 15);
+  assert.deepEqual(candidate.policy_violations, []);
+
+  process.stdout.write('PACKET_CANDIDATE_PREVIEW_BEGIN\n');
+  process.stdout.write(JSON.stringify(candidate, null, 2) + '\n');
+  process.stdout.write('PACKET_CANDIDATE_PREVIEW_END\n');
+});
