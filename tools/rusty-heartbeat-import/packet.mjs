@@ -102,7 +102,7 @@ function evidenceRefs(value, name, required = true) {
     exactKeys(ref, ['kind', 'ref', 'captured_at'], ['sha256'], name + '[' + i + ']');
     text(ref.kind, name + '[' + i + '].kind', 80);
     text(ref.ref, name + '[' + i + '].ref', 1000);
-    if (/^https?:\\/\\//i.test(ref.ref)) httpsReference(ref.ref, name + '[' + i + '].ref');
+    if (ref.ref.startsWith('https://') || ref.ref.startsWith('http://')) httpsReference(ref.ref, name + '[' + i + '].ref');
     timestamp(ref.captured_at, name + '[' + i + '].captured_at');
     if (ref.sha256 !== undefined && !SHA256.test(ref.sha256)) fail(name + '[' + i + '].sha256 must be a SHA-256 digest.');
   }
