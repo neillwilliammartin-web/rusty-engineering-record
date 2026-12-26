@@ -565,3 +565,88 @@ test('importer has no network clients or write-capable file APIs', () => {
   assert.doesNotMatch(source, /from ['"](?:node-fetch|undici|axios|got)['"]/i);
   assert.doesNotMatch(source, /\b(?:writeFileSync|appendFileSync|openSync|mkdirSync|unlinkSync|appendLearningEvent)\b/);
 });
+
+
+test('per-step Workflow CPU stays in exact microseconds and requires per-step evidence', () => {
+  const input = packet();
+  input.runtime.workflow_steps_completed = 1;
+  input.runtime.workflow_steps_total = 1;
+  input.runtime.workflow_errors = 0;
+  delete input.runtime.unavailable_reasons.workflow_step_cpu;
+  input.runtime.workflow_step_cpu = [{
+    step_name: 'heartbeat-discovery',
+    cpu_time_us: 1200,
+    unavailable_reason: null,
+    evidence_refs: refs('workflow-step-cpu')
+  }];
+  assert.equal(validateFixturePacket(input), true);
+
+  const wrongLength = packet();
+  wrongLength.runtime.workflow_steps_total = 2;
+  delete wrongLength.runtime.unavailable_reasons.workflow_step_cpu;
+  wrongLength.runtime.workflow_step_cpu = [{
+    step_name: 'heartbeat-discovery',
+    cpu_time_us: 1200,
+    unavailable_reason: null,
+    evidence_refs: refs('workflow-step-cpu')
+  }];
+  assert.throws(() => validateFixturePacket(wrongLength), /one entry per Workflow step/);
+
+  const missingReason = packet();
+  missingReason.runtime.workflow_steps_completed = 1;
+  missingReason.runtime.workflow_steps_total = 1;
+  delete missingReason.runtime.unavailable_reasons.workflow_step_cpu;
+  missingReason.runtime.workflow_step_cpu = [{
+    step_name: 'heartbeat-discovery',
+    cpu_time_us: null,
+    unavailable_reason: null,
+    evidence_refs: []
+  }];
+  assert.throws(() => validateFixturePacket(missingReason), /unavailable_reason/);
+
+  const wrongEvidence = packet();
+  wrongEvidence.runtime.workflow_steps_completed = 1;
+  wrongEvidence.runtime.workflow_steps_total = 1;
+  delete wrongEvidence.runtime.unavailable_reasons.workflow_step_cpu;
+  wrongEvidence.runtime.workflow_step_cpu = [{
+    step_name: 'heartbeat-discovery',
+    cpu_time_us: 1200,
+    unavailable_reason: null,
+    evidence_refs: [{
+      kind: 'report_section',
+      ref: 'fixture:wrong-workflow-evidence',
+      captured_at: time.finished
+    }]
+  }];
+  assert.throws(() => validateFixturePacket(wrongEvidence), /workflow_run evidence/);
+});
+
+test('notification totals require a separate notification evidence reference', () => {
+  const input = packet();
+  input.public_activity.notification_evidence_refs = [];
+  assert.throws(() => validateFixturePacket(input), /non-empty array/);
+});
+
+test('resource domains require their own typed evidence references', () => {
+  const input = packet();
+  input.resources.d1.evidence_refs = [{
+    kind: 'cloudflare_reserve',
+    ref: 'fixture:d1-snapshot-wrong-kind',
+    captured_at: time.retrieved
+  }];
+  assert.throws(() => validateFixturePacket(input), /d1_snapshot evidence reference/);
+
+  const noWorkflow = packet();
+  noWorkflow.resources.workflow.evidence_refs = [];
+  assert.throws(() => validateFixturePacket(noWorkflow), /non-empty array/);
+});
+
+test('evidence references reject unknown kinds and duplicate source identities', () => {
+  const unknown = packet();
+  unknown.runtime.evidence_refs[0].kind = 'unapproved_source';
+  assert.throws(() => validateFixturePacket(unknown), /approved evidence kind/);
+
+  const duplicate = packet();
+  duplicate.runtime.evidence_refs.push({ ...duplicate.runtime.evidence_refs[0] });
+  assert.throws(() => validateFixturePacket(duplicate), /duplicate evidence reference/);
+});
