@@ -1668,6 +1668,27 @@ test('runCloudflareFreeReserveCheck verifies only current allowlisted errors and
     fetchImpl: additionalErrorFetch,
     now
   }), /unexplained errored Workflow instance/u);
+
+  const incompleteErrorListFetch = async (url, options) => {
+    const response = await fetchImpl(url, options);
+    if (String(url).includes('/instances?status=errored')) {
+      const body = await response.json();
+      body.result.pop();
+      body.result_info.count = body.result.length;
+      body.result_info.total_count = 12;
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    return response;
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: incompleteErrorListFetch,
+    now
+  }), /complete list of errored Workflow instances/u);
 });
 
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {
