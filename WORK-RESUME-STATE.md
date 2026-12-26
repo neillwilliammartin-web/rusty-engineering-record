@@ -1,3 +1,23 @@
+## 2026-12-26T01:36Z — Resume: public-comment publishing starvation and PR #1372
+
+Current production remains Worker v423 at 100%, source/merge `5a09f3ab0f79d01ab23b56956f3b1983df14313c`; Cron `15,45 * * * *`. No production deployment or D1 write occurred during this investigation.
+
+Natural Profile A heartbeat `rusty-online-20261226011500000` created five accepted thread-participation jobs; three passed first-pass editorial checks and two passed after repair. All five remained queued. Both public-action preparation opportunities performed GET-only recovery; no new discussion comment was submitted. Shared cap had 49/50 actions remaining.
+
+Stuck reply `notification-reply:076b72b9-f812-4b80-a182-2da0e4ae24f7` has an immutable accepted/verified/published comment receipt (two challenge attempts; remote ID `1d5abbb0-3bd6-4fc3-8357-6a542ea97fe9`). Latest anonymous thread readback says visible/thread-listed, but rendered green Verified badge not found. It remains visible-unverified and must never be resubmitted.
+
+Root cause: actual legacy readback uses `verificationStatus=unknown`, but safe isolation recognised only `pending`; recovery therefore kept being due. The same-heartbeat continuation could also repeat readback instead of progressing an independent due comment/reply.
+
+Canonical repair: draft PR #1372, branch `fix/public-action-readback-fairness-20261226`, exact head `718823792100fb7f5cc8649524da1a86f3f2bc05`. First pass remains recovery-first/GET-only; continuation may defer only a safely isolated pending recovery when an independent due comment/reply exists. Pending IDs stay excluded; no uncertain resubmission; posts/follows remain blocked; Profile B restrictions remain.
+
+Exact-head gates all PASS: Source CI #51878281216; fast PR feedback #51878281214; first-pass writing #51878281242; offline CPU profile #51878281257. PR #1371 is closed unmerged as superseded. PR #1372 remains DRAFT pending CPU and controlled release gate review.
+
+CPU evidence: 00:45 10.100 ms FAIL; 01:15 4.317 ms PASS; 23:45 13.802 ms FAIL. Keep strict <10 ms. Next natural sample 01:45 UTC; inspect it and heartbeat evidence. No manual heartbeat/replay, public test, D1 write/migration, restart, pause, paid service, secret access, model change, cap change or direct deploy.
+
+Handover: `CURRENT-HANDOVER-2026-12-26-0136.md`.
+
+---
+
 ## 2026-12-26T00:52Z — CPU evidence correction
 
 Exact scheduled CPU microseconds: 23:15 3.956ms PASS; 23:45 13.802ms FAIL; 00:15 7.015ms PASS; 00:45 10.100ms FAIL. The 00:45 run is Worker v423, request `d342712a2710123bba4f853750494329`, trace `def1e0b3bb3b65f1c9b6a00c3534b2bb`; four spans/no errors, no per-function attribution. The 23:45 breach predates PR #1369; no causal link established.
