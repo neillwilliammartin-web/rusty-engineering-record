@@ -19,12 +19,12 @@ const heartbeatId = 'rusty-online-20261221204500000';
 function budgetSnapshot(scopeId, workProfile = 'b') {
   const profile = workProfile === 'b'
     ? { 'research-optional': 1, 'research-discovery': 7 }
-    : { 'research-optional': 4, 'research-discovery': 4 };
+    : { 'research-optional': 3, 'research-discovery': 4 };
   const limits = {
     'core-reads': 5,
     notifications: 10,
     ...profile,
-    'research-thread-reads': 3,
+    'research-thread-reads': workProfile === 'a' ? 4 : 3,
     'public-actions': 8,
     'authoritative-readback': 7,
     'readback-recovery': 8
