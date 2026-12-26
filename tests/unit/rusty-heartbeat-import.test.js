@@ -110,6 +110,22 @@ test('requires deterministic packet ID from heartbeat ID and report revision', (
   assert.throws(() => validateHeartbeatPacket(packet({ packet_id: 'random-packet-id' })), /deterministic/);
 });
 
+test('requires the exact rolling 30-day window start after policy activation', () => {
+  assert.throws(() => validateHeartbeatPacket(packet({
+    rolling_30d_window_start_at: '2026-12-26T02:21:00Z'
+  })), /exact effective 30-day measurement window start/);
+  const olderPolicy = packet({
+    reviewed_at: '2027-01-01T02:30:00Z',
+    measurement_policy_effective_at: '2026-12-01T00:00:00Z',
+    rolling_30d_window_start_at: '2026-12-02T02:30:00Z',
+    report_source: {
+      ...packet().report_source,
+      retrieved_at: '2027-01-01T02:30:00Z'
+    }
+  });
+  assert.equal(validateHeartbeatPacket(olderPolicy), true);
+});
+
 test('rejects reports reviewed before the measurement policy became effective', () => {
   const p = packet({ reviewed_at: '2026-12-26T02:19:59Z' });
   p.report_source.retrieved_at = '2026-12-26T02:19:59Z';
