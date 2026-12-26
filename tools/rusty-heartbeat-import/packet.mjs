@@ -125,10 +125,15 @@ function validateDepartment(item, index) {
   exactKeys(item, [
     'department_id', 'status', 'eligible_checks', 'completed_checks',
     'rolling_30d_eligible_checks', 'rolling_30d_completed_checks', 'evidence_refs'
-  ], ['shortfall', 'corrective_action', 'next_proof_point', 'rolling_30d_unavailable_reason', 'mandatory_failure'], name);
+  ], ['shortfall', 'corrective_action', 'next_proof_point', 'unavailable_reason', 'rolling_30d_unavailable_reason', 'mandatory_failure'], name);
   if (item.department_id !== DEPARTMENT_IDS[index]) fail(name + '.department_id must be ' + DEPARTMENT_IDS[index] + ' in canonical order.');
   if (!STATUSES.has(item.status)) fail(name + '.status is unsupported.');
   validateCountPair(item.eligible_checks, item.completed_checks, name + '.this_heartbeat', item.status);
+  if (['NOT_AVAILABLE', 'PENDING', 'N_A'].includes(item.status)) {
+    text(item.unavailable_reason, name + '.unavailable_reason', 300);
+  } else if (item.unavailable_reason !== undefined) {
+    fail(name + '.unavailable_reason is allowed only for NOT_AVAILABLE, PENDING or N_A.');
+  }
   const rollingStatus = item.rolling_30d_eligible_checks === null && item.rolling_30d_completed_checks === null
     ? 'NOT_AVAILABLE'
     : item.rolling_30d_eligible_checks === 0 && item.rolling_30d_completed_checks === 0
@@ -261,13 +266,16 @@ export function validateHeartbeatPacket(packet) {
   if (packet.report_source.url !== null) httpsReference(packet.report_source.url, 'report_source.url');
   if (packet.report_source.page_id === null && packet.report_source.url === null) fail('report_source requires an exact page_id or URL.');
   text(packet.report_source.title, 'report_source.title', 240);
-  timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at');
+  const retrievedAt = timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at');
+  const reviewedAt = timestamp(packet.reviewed_at, 'reviewed_at');
+  if (retrievedAt > reviewedAt) fail('report_source.retrieved_at cannot be later than reviewed_at.');
+  if (packet.finished_at !== null && retrievedAt < timestamp(packet.finished_at, 'finished_at')) fail('report_source.retrieved_at cannot precede finished_at.');
   text(packet.report_source.revision, 'report_source.revision', 120);
   if (packet.report_source.export_sha256 !== undefined && !SHA256.test(packet.report_source.export_sha256)) fail('report_source.export_sha256 must be a SHA-256 digest.');
   text(packet.measurement_policy_version, 'measurement_policy_version', 120);
   const effective = timestamp(packet.measurement_policy_effective_at, 'measurement_policy_effective_at');
   const windowStart = timestamp(packet.rolling_30d_window_start_at, 'rolling_30d_window_start_at');
-  const reviewed = timestamp(packet.reviewed_at, 'reviewed_at');
+  const reviewed = reviewedAt;
   if (reviewed < effective) fail('Pre-policy heartbeat reports cannot enter the measurement window.');
   if (windowStart < effective || windowStart > reviewed) fail('rolling_30d_window_start_at must be within the effective policy window.');
   const expectedId = 'hb-evidence-' + createHash('sha256').update(packet.heartbeat_id + '\n' + packet.report_source.revision).digest('hex').slice(0, 24);
@@ -282,7 +290,8 @@ export function validateHeartbeatPacket(packet) {
 }
 export function createMeasurementCandidate(packet, recordedAt, existingLedgerText = '') {
   validateHeartbeatPacket(packet);
-  timestamp(recordedAt, 'recorded_at');
+  const recordedTime = timestamp(recordedAt, 'recorded_at');
+  if (recordedTime < timestamp(packet.reviewed_at, 'reviewed_at')) fail('recorded_at cannot precede the completed review.');
   const existing = parseLearningLedger(existingLedgerText);
   const prior = existing.filter(event => event.heartbeat_id === packet.heartbeat_id);
   const eventId = 'heartbeat-measurement-' + createHash('sha256').update(packet.packet_id).digest('hex').slice(0, 24);
