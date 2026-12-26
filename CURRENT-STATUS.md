@@ -1,3 +1,15 @@
+## 2026-12-26T03:10:25Z — latest reviewed heartbeat and Evolution checkpoint
+
+- PR #1396 is merged; post-merge Source CI passed. Offline evidence packet validator and Development Brain tooling are in `main`; no production Worker deployment was made for these tools.
+- First formal post-policy heartbeat report: `rusty-online-20261226024500000`, Profile B, reviewed 03:02:05Z. Notion report: https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd.
+- Workflow 31/31 successful steps, 45.100 sec; logical result completed-with-holds due RSS deferral and one visible-unverified public reply. Exact Cron CPU 3.211 ms; prior natural sample 4.728 ms; both below 10 ms.
+- Worker v099ca7bf-3f1a-41c2-b322-7e94435eec7c, deployment b6363c49-3dd1-4358-8f8b-f36c58d8a47e, 100% traffic; Cron unchanged.
+- Five reply notifications persisted; cursor advanced; two work units pending. One public reply accepted but no exact parent URL or individual green Verified badge; no resubmission.
+- Fresh post-run resource snapshot unavailable; last verified reserves snapshot is pre-run at 01:56:49Z.
+- Canva master DAHehZ6S1pM copied to DAHey5Ziw9c; nine-page draft updated, text checked, uncommitted pending user visual approval. Do not save/commit without explicit approval.
+- Publishing policy: shared 50 public comments/replies per API key per UTC day, no separate notification publishing sub-cap; max3 per heartbeat; 21-second spacing. Two Firecrawl credits used this review; 1,000 monthly plan cap.
+- No heartbeat packet imported, no ledger append/rewrite/backfill, no production runtime or live activity changed. Next: obtain Canva approval, prepare and run the actual local packet CLI, review candidate, then seek separate approval before append.
+
 ## 2026-12-26T01:40Z — PR #1372 RELEASED as Worker v425; natural acceptance pending
 
 - PR #1372 merged at 01:38:03Z. Tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d`; merge commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
