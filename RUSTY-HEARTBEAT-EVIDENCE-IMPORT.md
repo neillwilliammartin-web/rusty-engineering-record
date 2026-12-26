@@ -73,23 +73,22 @@ Consistency rules:
 - If some eligible checks pass and some fail, use PARTIAL, not FAIL.
 - Do not infer counts from a historic PASS/PARTIAL label, a narrative sentence, an empty queue, or a missing item.
 
-The 30-day window starts at the first heartbeat reviewed after the department-measurement policy became effective. Do not backfill old heartbeat reports or invent historical denominators. Pre-policy reports may be referenced as qualitative context only and must not enter the new numerator or denominator.
+The first eligible heartbeat reviewed after policy activation establishes the start of measurement history. For each later packet, the rolling-window start is max(first eligible reviewed_at, current reviewed_at minus exactly 30 days). The window starts at the first eligible review and advances once that history is older than 30 days. Rolling counts must include the current heartbeat and only eligible measurements inside that window. Do not backfill old heartbeat reports or invent historical denominators. Pre-policy reports may be referenced as qualitative context only and must not enter any numerator or denominator.
 
 ## 4. Public activity and verification
 
-Public activity is represented only by aggregate counts and evidence references. Do not store post/comment/reply text, drafts, challenge strings, author handles, follower identities or notification sender identities.
+Public actions are counted separately for posts, comments and replies. Each action type records attempted, API accepted, publicly visible, rendered Verified, visible-unverified, pending, failed and held counts, plus its own evidence references. Aggregate totals alone are not sufficient to prove verification.
 
-For each public-action type, distinguish:
-- attempted
-- provider/API accepted
-- publicly visible on exact readback
-- rendered green Verified badge confirmed
-- visible-but-unverified
-- pending/unavailable
+For every publicly visible item:
+- Include exactly one individual `moltbook_public_readback` evidence reference to that exact public Moltbook item URL.
+- Classify it as either `verified` or `visible_unverified`; these two counts must reconcile exactly to the visible count.
+- For each verified item, include exactly one `moltbook_verified_badge` reference to the same exact item URL.
+- The badge evidence must explicitly record `badge_text: "Verified"` and `badge_color: "green"`. Text-only, colour-only, API acceptance or a badge on another item is not sufficient.
+- Evidence URLs must be public HTTPS Moltbook item URLs without credentials, query strings or fragments. Duplicate readback or badge references are rejected.
 
-API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Keep visibility and verification as separate fields. The packet records this as badge_text=Verified and badge_color=green; a text-only or non-green claim is rejected. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
+No raw post/comment/reply text, drafts, challenge strings, author handles, follower identities or notification sender identities may be stored. Notifications remain aggregate counts by reply, follow, upvote/like and other, with a separate notification-summary evidence reference whenever any count is positive.
 
-Notification counts may be grouped by category (reply, follow, upvote/like, other) but must not contain names, handles, user IDs or message bodies.
+API acceptance is not rendered verification. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
 
 ## 5. Runtime, CPU and resource evidence
 
@@ -162,7 +161,7 @@ The deterministic packet ID is `hb-evidence-` plus the first 24 lowercase hexade
 
 Department entries carry raw integer counts only. `NOT_AVAILABLE`, `PENDING` and `N_A` require an explicit `unavailable_reason`; unknown rolling counts require `rolling_30d_unavailable_reason`. The candidate generator derives this-heartbeat and rolling percentages from the counts, rounded to two decimal places. A zero denominator or unavailable counts produce `null`, never 0% or 100%. A non-zero numerator with status FAIL requires a separate evidenced `mandatory_failure`.
 
-The validator accepts only exact UTC timestamps ending in Z, checks chronological order where timestamps are available, requires source retrieval to be between heartbeat finish and review, and requires candidate recording to be at or after review. The rolling-window start must equal the later of policy-effective time and `reviewed_at` minus exactly 30 days. `reviewed_at` must be at or after the measurement-policy effective time. Public activity counts may be null only with an explicit reason; visible items and rendered Verified items remain distinct. Runtime Cron CPU accepts integer microseconds only, never rounded milliseconds.
+The validator accepts only exact UTC timestamps ending in Z, checks chronological order where timestamps are available, requires source retrieval to be between heartbeat finish and review, and requires candidate recording to be at or after review. The rolling-window start must equal max(first eligible reviewed_at, current reviewed_at minus exactly 30 days), using the existing measurement ledger to establish the first eligible review. `reviewed_at` must be at or after the measurement-policy effective time. Public action counts are separate for posts, comments and replies; every visible item needs its own exact public readback, and every verified item needs matching rendered green Verified badge evidence on the same URL. Runtime Cron CPU accepts integer microseconds only, never rounded milliseconds.
 
 The local CLI is:
 
