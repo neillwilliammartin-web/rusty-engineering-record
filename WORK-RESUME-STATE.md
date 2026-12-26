@@ -1,3 +1,15 @@
+## 2026-12-26T04:13:52Z — PR #1402 opened for timestamp chronology correction; exact-head CI pending
+
+- Current base: `main` at `72d3be2421ede9a32b53346e94a3aeca652c0f94`. PRs #1399 and #1400 are merged; PR #1400 preserves the internal 15/day Workers AI notification-drafting reserve as a resource metric, separate from public-action safety.
+- PR #1401 was closed unmerged after PR #1400 clarified the reserve semantics. Its candidate removed the reserve fields and is not to be merged. The earlier 45/46 test run and fixture correction remain audit history only.
+- PR #1402: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1402 — OPEN / DRAFT / NOT MERGED. Branch `fix/rusty-heartbeat-import-timestamp-order-20261226-v2`; base `main` at `72d3be2421ede9a32b53346e94a3aeca652c0f94`; initial PR head `52b77d8c1f2f558bd79c68ae8e83ed08ea4bfec6`. Checkpoint commits will advance the head; use the latest SHA for all CI claims.
+- Scope: only correct packet chronology. Report retrieval is at/after heartbeat finish and at/before review; candidate recording is at/after review. Updated 46 fixtures and the contract. The 15/day internal drafting reserve, shared 50/day public cap, max3/heartbeat and 21-second spacing are preserved.
+- Exact-head Source CI has not yet been inspected for PR #1402. Do not merge until the final exact SHA passes and every relevant job is inspected.
+- Offline-only. No production/runtime changes, live heartbeat, public action, packet import, ledger append or backfill.
+- The 02:45 evidence packet remains BLOCKED by the missing exact public item URL and individual green Verified badge evidence; no candidate or ledger append.
+
+---
+
 ## 2026-12-26T04:12:16Z — stale PR #1397 closed; source branch preserved
 
 - PR #1397 closed unmerged at 04:12:05Z after exact branch diff review. Exact PR head `6089b0763f7c0bd5d8faed27fb0850e0b072cab7`; branch `docs/rusty-evidence-packet-v1-1-20261226` remains preserved.
