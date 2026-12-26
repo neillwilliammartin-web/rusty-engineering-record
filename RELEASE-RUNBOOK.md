@@ -1,3 +1,17 @@
+## 2026-12-26T13:01:18Z — 06:15–12:15 heartbeat audit and PR #1414 candidate
+
+- 13/13 natural Workflow instances completed; 418/418 steps succeeded; all 13 logical reports `completed-with-holds`.
+- Scheduled CPU 13/13 below 10 ms; min 3.495 ms, max 6.713 ms.
+- Worker v434 remained at 100%; Cron `15,45 * * * *` unchanged.
+- 16 pre-inference writer pipeline failures with provider not invoked; generic v434 diagnostics did not retain the actual failure stage/code or prompt-budget metrics. Eight `[SKIP]` outcomes were intentional.
+- Two notification inbox reads failed at 09:45/10:45; the page-read Workflow step dropped the upstream safe error summary. Two separate public readback/action requests returned 403 `geo_blocked`; do not assume the inbox failures share that cause.
+- Bank of England RSS deferral at 04:45 was resolved by the natural 05:45 fetch. Subsequent Profile B feeds progressed one per eligible heartbeat; later feed deferrals are the existing one-optional-feed-per-heartbeat allocation.
+- Challenge ambiguity and local-check failures remain quarantined; visible-unverified items were not resubmitted.
+- PR #1414 created on `rusty-one-release-candidate-20261226`, exact head `0c87864659d6a9e999c09548c3faa5f8aa716869`, based on release SHA `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`. It adds final minimal source-first prompt fallback, safe writer failure diagnostics, and safe notification inbox error persistence without cursor advancement.
+- Exact-head Source CI #51951180465, first-pass writing #51951180448, offline verification #51951180456, offline CPU profile #51951180460 and fast feedback #51951180588 all PASS. Push Source CI #51951153154 and first-pass writing #51951153146 also PASS.
+- PR #1414 is ready for review; NOT merged/deployed. No production D1 write/migration, Worker/Workflow/Cron/binding/secret/model change, paid service or public action.
+- Full 10-section report and 17-department scorecard: Notion child page `06:15–12:15 UTC — 26 December 2026 Heartbeat Review`.
+
 ## 2026-12-26T06:07:27Z — PR #1413 RELEASED; Worker v434 independently read back
 
 - PR #1413 merged at 06:05:27Z from exact tested head `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b` as release commit `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`.
