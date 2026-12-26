@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.5 hardening candidate — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394; per-action public evidence and explicit rendered green Verified badge proof were hardened in PR #1396. This follow-up adds mandatory-failure scoring and explicit current/rolling unavailable reasons; exact-head CI and merge are pending. No live heartbeat packet has been imported.  
+**Status:** v0.6 offline evidence hardening — validator/candidate generator merged via PR #1394; per-item green Verified badge proof via PR #1396; mandatory-failure and explicit unavailable-reason scoring via PR #1399 (merge SHA `adf12eff41646b8b5ebdc5246d0e70d197cebaba`, post-merge Source CI #51894258698 SUCCESS). A follow-up now separates the internal notification-drafting reserve from public publishing limits. No live heartbeat packet has been imported.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
