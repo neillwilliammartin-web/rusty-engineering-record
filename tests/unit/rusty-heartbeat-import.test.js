@@ -204,7 +204,6 @@ test('rejects sensitive fields, raw content, personal identifiers and secret-lik
   const p = packet();
   p.report_source.raw_comment_text = 'do not store';
   assert.throws(() => validateHeartbeatPacket(p), /sensitive\\/raw field/);
-  const p = packet();
   p.departments[0].author_name = 'someone';
   assert.throws(() => validateHeartbeatPacket(p), /sensitive\/raw field/);
   const q = packet();
