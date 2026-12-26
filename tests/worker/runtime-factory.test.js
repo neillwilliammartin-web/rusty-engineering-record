@@ -2501,6 +2501,61 @@ test('fresh discussion reads borrow unused optional requests after the dedicated
 });
 
 
+test('Profile B fresh discussion reads preserve the sole optional request for due RSS work', async () => {
+  let capturedSources = null;
+  const requests = [];
+  const rssXml = '<rss><channel><item><title>Bank of England update</title><link>https://www.bankofengland.co.uk/news/2026/december/example</link><pubDate>Sat, 26 Dec 2026 04:00:00 GMT</pubDate><description>Official update</description></item></channel></rss>';
+  const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+    workProfile: 'b',
+    budgetScopeId: 'profile-b-rss-reserve',
+    fetchImpl: async input => {
+      const url = typeof input === 'string' ? input : input.url;
+      const parsed = new URL(url);
+      requests.push(parsed);
+      if (parsed.pathname.endsWith('/comments')) {
+        const postId = parsed.pathname.split('/').at(-2);
+        return new Response(JSON.stringify({
+          success: true, data: { post_id: postId, comments: [] }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(rssXml, { status: 200, headers: { 'content-type': 'application/rss+xml' } });
+    },
+    researchCycle: async ({ sources }) => {
+      capturedSources = sources;
+      return { status: 'completed', warnings: [] };
+    }
+  });
+
+  await runtime.ports.research.runCycle({
+    now: '2026-12-26T04:45:00.000Z',
+    workProfile: 'b'
+  });
+
+  assert.ok(capturedSources);
+  for (let index = 0; index < 3; index += 1) {
+    await capturedSources.getFreshDiscussionComments('profile-b-thread-' + index);
+  }
+  assert.deepEqual(capturedSources.getDiscussionThreadBudgetSnapshot(), {
+    name: 'research-thread-reads', limit: 3, used: 3, remaining: 0
+  });
+  await assert.rejects(capturedSources.getFreshDiscussionComments('profile-b-fourth-thread'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.budgetName, 'research-thread-reads');
+    assert.equal(error.notSent, true);
+    return true;
+  });
+  assert.equal(capturedSources.getBudgetSnapshot().used, 0,
+    'Profile B candidate reads must not borrow the single optional request');
+
+  const items = await capturedSources.readFeed({ url: 'https://www.bankofengland.co.uk/rss/news' });
+  assert.equal(items[0].title, 'Bank of England update');
+  assert.equal(capturedSources.getBudgetSnapshot().used, 1,
+    'the due RSS fetch can use the optional request after the three protected thread reads');
+  assert.equal(requests.length, 4);
+  assert.equal(requests[3].hostname, 'www.bankofengland.co.uk');
+});
+
+
 test('Profile B joined conversations reuse saved post metadata and spend only one protected thread request', async () => {
   let capturedSources = null;
   const requests = [];
