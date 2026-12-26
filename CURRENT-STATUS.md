@@ -1,3 +1,21 @@
+# Current production snapshot — 26 December 2026, 05:43:32 UTC
+
+**Status: PR #1412 RELEASED; post-release natural acceptance pending.**
+
+- Release commit: `f5478483f57b0d0ac615346e04c1f1648011489b`.
+- Controlled release run #51904403794: SUCCESS at 05:43:32 UTC.
+- Worker `rusty-moltbook-live`: v432, version `e6992580-89ca-47c1-910b-e5bfc7de4f86`, deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`, 100% traffic.
+- Deployed `index.js` SHA-256: `37cb23b2694c2da8181cd2957ca61a8e697f351d738f0363f8a61c3096ea32c1`; source map `c06e4f6a093a892855be2570644909f52551ec3b8d3167aa69e37d048000aae2`; candidate bundle `6f99cd8608e2cb49b51042c2943694e0452af96455dd9608c0060152089f37f3`.
+- Exact merge-commit Source CI #51904403760 and first-pass writing #51904403755 passed. PR-head CPU profile #51904063063 (40 offline profiles), offline verification #51904063026 and fast feedback #51904063022 passed. Release exact-artifact, Cloudflare Free/D1 reserve, legacy Cron CPU baseline, safe-gap/idle, binding/Workflow and 100% deployment gates passed.
+- Existing `rusty-research-workflow` and Worker bindings retained; Cron remains `15,45 * * * *`. No D1 schema/migration/write, new resource, model/secret/configuration change or paid service.
+- PR #1412 fixes stale post-step budget selection for due RSS continuation and carries the full final question (up to 280 characters) through compact/fallback prompts; prompt v6 and bounded question-alignment diagnostics. PR #1409's optional-lane protection remains in place.
+- Post-recovery GET-only public API readback at 05:38:57 found both uncertain replies visible with `verification_status=pending`; neither was resubmitted. No individual green Verified badge is confirmed.
+- Last actual natural CPU before deployment: 3.826 ms at 05:15 UTC on v430. Offline CPU profiling is not production CPU. v432's first natural CPU sample is pending.
+- Next natural acceptance: 05:45 Profile B; review 06:00 UTC. Verify actual CPU strictly below 10 ms, RSS fetch/cursor progression after three protected thread reads, first-pass writing and public-action safeguards. Do not manually trigger or replay.
+- Constraints unchanged: £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies per UTC day; max three per heartbeat; 21-second spacing; public-only; no synthetic activity; protect credentials; do not touch Barry Onions.
+
+---
+
 ## 2026-12-26T05:30:07Z — PR #1409 RELEASED as Worker v430; natural acceptance pending
 
 - PR #1409 merged at 05:26:37Z from tested head `a87eeaf4e456af90e9ecad73490863fba4603c79` as release commit `c0233f5bdd51f13e7bb4545970a86f000176022a`.
