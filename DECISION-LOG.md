@@ -1,3 +1,21 @@
+## 2026-12-26T00:42:16Z — discussion thread reads may borrow unused optional research capacity
+
+**Decision:** Discussion-candidate thread reads spend the dedicated three-request research-thread-reads pool first. Once exhausted, they may borrow only from unused research-optional capacity. The protected discovery pool never lends.
+
+**Evidence:** Natural 00:15 Profile A Workflow completed but research checkpoint remained incomplete. Durable budget snapshot showed dedicated thread reads 3/3, optional research 0/4 and protected discovery 0/4. A high-priority candidate was deferred despite unused optional capacity. The old runtime treated the dedicated and optional lanes as fully isolated.
+
+**Implementation:** PR #1369 merged as 5a09f3ab0f79d01ab23b56956f3b1983df14313c, tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7. The runtime tries the dedicated pool first and falls back to optional only when the dedicated budget rejects the request before sending it. Borrowed requests increment the optional lane and are exposed in the combined effective thread-read snapshot.
+
+**Resource invariant:** Profile research ceiling remains 11 requests; work-request total remains 49; 50th request remains reserved for the existing PostHog telemetry event. No discovery borrowing, added Cloudflare request, plan/quota, D1, model, secret, Cron, or public-action-policy change.
+
+**Validation/release:** Exact-head PR checks and merge-SHA Source CI, first-pass writing, offline CPU profile and offline verification all passed. Controlled release #51872219605 succeeded; Worker version 81ed5cc4-8788-4430-9561-0dd94c6b5f14 at 100%, deployed index SHA-256 0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f. Existing Workflow ID and Cron unchanged; no D1 migration or production row write.
+
+**Operational acceptance remains pending** the natural 00:45 Profile B and 01:15 Profile A heartbeats. Do not manually trigger or replay a heartbeat. Keep uncertain replies quarantined.
+
+**Separate CPU issue:** 23:45 Cron CPU was 13 ms; 00:15 was 7 ms. This change is not a CPU fix. PR #1368 remains draft/open for offline cold-start attribution.
+
+---
+
 ## 2026-12-26T00:42:16Z — deploy Profile A research-read borrowing only from unused optional capacity
 
 **Decision:** Preserve three dedicated fresh-thread reads per profile, but avoid stranding higher-priority discussion candidates when the optional research lane is genuinely unused. After the dedicated thread-read lane is exhausted, discussion-thread reads may borrow from the remaining optional lane only; each borrowed request is charged to `research-optional`. Never borrow from the protected discovery lane.
