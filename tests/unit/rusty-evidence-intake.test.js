@@ -21,8 +21,7 @@ Rolling 30 days: eligible 12, completed 10, reliability 83.33%.
 ### 10. CPU evidence
 workersInvocationsScheduled.cpuTimeUs=4600
 Observability rounded CPU=4 ms
-    assert.equal(output.includes('Narrative paragraph never copied into a candidate.'), false);
-    assert.equal(output.includes('Rendered green Verified badge confirmed'), false);
+Narrative paragraph never copied into a candidate.
 `;
 const FIXTURE_LEDGER = '{"fixture":"must remain unchanged"}
 ';
@@ -286,10 +285,10 @@ test('does not expose source report paragraphs in candidate output', () => {
   try {
     const output = JSON.stringify(buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }));
     assert.equal(output.includes('RUSTY // LIVE HEARTBEAT REPORT'), false);
-    assert.equal(output.includes('Narrative paragraph never copied into a candidate.'), false);\n    assert.equal(output.includes('Rendered green Verified badge confirmed'), false);
+    assert.equal(output.includes('Narrative paragraph never copied into a candidate.'), false);
+    assert.equal(output.includes('Rendered green Verified badge confirmed'), false);
   } finally { temp.cleanup(); }
 });
-
 
 test('keeps SAFE HOLD separate from task completion metrics', () => {
   const temp = fixture();
