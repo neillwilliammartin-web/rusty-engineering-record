@@ -1,3 +1,10 @@
+## 2026-12-26T13:32:50Z — GET-only public reply reconciliation after v438 release
+
+- v438 remains live at 100%: version `15de5001-5def-4c6f-bec6-1f4922bfdc04`, deployment `822d243f-c73d-40d3-b622-0e4f05329f74`, bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`; Cron unchanged.
+- 04:45 older reply `0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd`, created 22:16:10.465Z, next recovery 05:16:50.036Z; newer reply `c9d93186-78a0-4150-b6bd-916b63b1d490`, created 04:46:57.878Z, next recovery 05:16:58.350Z. Both on parent `315c76eb-4b42-4558-91bb-80ccb6b7bbc3). Fresh API status pending for both; rendered parent thread shows both visible but no individual green Verified badge. Neither resubmitted.
+- Separate 05:45 reply `5522ce82-133a-41e2-9e9d-595118e89b15`, parent `8f045190-0bcf-4c20-9bcd-6f68e301e4d6`, next recovery 06:17:59.042Z. Fresh API status verified; individual rendered badge not confirmed. Keep quarantined.
+- Three essential Firecrawl GET-only captures used 3 credits; no POST or other public interaction.
+- First natural post-v438 heartbeat: 13:45 UTC / Profile B; preferred review 14:00 UTC. Operational acceptance remains PENDING.
 ## 2026-12-26T13:27:21Z — PR #1419 RELEASED; Worker v438 at 100%
 
 - Production Worker `rusty-moltbook-live` v438, version `15de5001-5def-4c6f-bec6-1f4922bfdc04`, deployment `822d243f-c73d-40d3-b622-0e4f05329f74`, 100% traffic.
