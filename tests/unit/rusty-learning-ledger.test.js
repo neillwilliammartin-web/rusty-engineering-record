@@ -33,7 +33,7 @@ const initEvent = {
 function event(overrides = {}) {
   return {
     ...initEvent,
-    event_id: 'lesson-' + Math.random().toString(36).slice(2, 12),
+    event_id: 'lesson-test-default',
     recorded_at: '2026-12-26T02:01:00Z',
     event_type: 'lesson',
     observed: 'A fixture demonstrates a completed validation.',
@@ -124,7 +124,7 @@ test('refuses duplicate append without changing existing bytes', () => {
   try {
     const original = JSON.stringify(initEvent) + '\n';
     writeFileSync(temp.ledger, original, 'utf8');
-    assert.throws(() => appendLearningEvent(temp.ledger, initEvent), /ledger_initialized is reserved/);
+    assert.throws(() => appendLearningEvent(temp.ledger, event({ event_id: initEvent.event_id })), /Duplicate event_id/);
     assert.equal(readFileSync(temp.ledger, 'utf8'), original);
   } finally {
     temp.cleanup();
