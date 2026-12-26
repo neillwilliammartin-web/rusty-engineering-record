@@ -1,3 +1,34 @@
+## 2026-12-26T02:10:44Z — Resume: offline Development Brain ledger validator
+
+**Current workstream:** Rusty Evolution milestone 2 — local/offline JSONL validator and append helper.  
+**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `feature/rusty-learning-ledger-validator-20261226`.  
+**Base:** merged main SHA `b6f35456e9cc8d37c00e0e4372039a2018be8f81`.  
+**Latest confirmed branch commit before documentation checkpoint:** `44503be600ceffc6009ebb3cae3ff085b4e02176`.
+
+Completed:
+- PR #1375 merged the Development Brain charter and append-only ledger into main; merge commit `b6f35456e9cc8d37c00e0e4372039a2018be8f81`.
+- Added `scripts/rusty-learning-ledger.mjs` with validate/append CLI, strict event validation, secret/raw-field checks, duplicate detection, lock handling and append-only fsync write.
+- Added `tests/unit/rusty-learning-ledger.test.js` with 14 local fixture tests.
+- Added a dedicated test step to `.github/workflows/rusty-source-ci.yml`; full workflow restored from main before insertion and read back intact.
+
+Important:
+- Do not treat code authoring or GitHub file readback as test success. Exact-SHA CI must pass before this milestone is accepted.
+- The workflow now runs `node --test tests/unit/rusty-learning-ledger.test.js` on relevant PRs. The main Source CI job has Node 24 even on this documentation baseline.
+- If CI fails, inspect exact failing assertion and fix only the feature branch; do not merge.
+- The helper has no network/production integration. It must never be pointed at a live production resource as part of tests.
+
+No Worker/runtime source, D1, Workflow, Cron, Moltbook action, model, secret, binding, quota, public-action limit, production deployment, synthetic heartbeat, challenge replay or paid service changed.
+
+Next:
+1. Read back exact branch head and all three code/workflow files.
+2. Open the feature PR to main; inspect Source CI run for the exact head SHA.
+3. Fix any failures, rerun and read back all checks.
+4. Review full diff, especially lock ownership, append-only guarantees, sensitive-field rejection and test fixture isolation.
+5. Merge only when all checks pass. Do not connect to heartbeats or production until a separate read-only import design and owner-approved scope exists.
+
+Resume from this exact branch. Do not recreate it or repeat completed writes.
+---
+
 ## 2026-12-26T02:07:53Z — Resume: Rusty Evolution Development Brain foundation
 
 **Current workstream:** Rusty Evolution milestone 1, documentation-only.  
