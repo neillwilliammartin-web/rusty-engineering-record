@@ -1,3 +1,13 @@
+## 2026-12-26T02:41:16Z — Resume: documentation checkpoint verified at exact branch head
+
+**Current branch head:** `be71bde46fa804c7d09801af1f331c1d0b76332f` (PR #1392, OPEN / DRAFT).  
+**Exact-head Source CI:** run #51885379548 SUCCESS, 02:40:48Z–02:41:16Z. 29/29 packet tests, 18/18 ledger tests, 11/11 release-approval tests; committed ledger, workflow YAML and source/release parity validated. Full suite, proof generation and build/upload steps skipped.  
+**Merge remains held:** main `743c6a3de8f577e34165735382fcc4600e96673a` contains intentional revert commits keeping importer work off main pending review. Feature/main histories diverged 44 ahead / 2 behind; no rebase/cherry-pick/merge/force-push.  
+**Scope:** offline tooling only. No real heartbeat packet, candidate, ledger append, network retrieval, production integration, public action, deployment or paid service.  
+**Next:** retain draft; obtain owner/reviewer decision on reconciliation with main and exact merged-result verification. Then use a post-policy natural heartbeat review as source for a sanitised packet; no backfill and no automatic append.
+
+---
+
 ## 2026-12-26T02:40:08Z — Resume: latest importer head verified; merge held for branch review
 
 **Workstream:** Rusty Evolution milestone 4 — offline reviewed-heartbeat evidence packet v1.  

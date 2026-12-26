@@ -51,3 +51,15 @@ No production runtime source, Worker, Workflow, D1, Cron, Moltbook activity, mod
 - No real heartbeat packet imported, no learning candidate generated from live evidence, no ledger append, no production/connected source access, no public action or deployment.
 
 **recorded_at:** `2026-12-26T02:40:08Z`.
+
+
+## 2026-12-26T02:41:16Z — final documentation checkpoint exact-head CI passed
+
+- The handover, resume checkpoint and event ledger were recorded in a single documentation-only commit, then exact-head CI ran against that resulting head.
+- Exact head: `be71bde46fa804c7d09801af1f331c1d0b76332f`; Source CI run #51885379548 SUCCESS, 02:40:48Z–02:41:16Z.
+- Tests: 29/29 heartbeat packet; 18/18 learning ledger; 11/11 release approval. One committed ledger event validated. Workflow YAML and source/release parity passed.
+- Full suite, proof generation and production build/upload remain skipped; no production acceptance or deployment is claimed.
+- PR #1392 remains OPEN / DRAFT. Main advanced to `743c6a3de8f577e34165735382fcc4600e96673a` and contains explicit importer revert commits; branch comparison remains divergent (44 ahead / 2 behind). No history rewrite or merge; merged-result exact-SHA CI remains outstanding.
+- No heartbeat packet imported, candidate generated, ledger appended or production source accessed.
+
+**recorded_at:** `2026-12-26T02:41:16Z`.
