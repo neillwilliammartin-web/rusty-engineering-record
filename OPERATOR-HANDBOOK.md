@@ -1,3 +1,12 @@
+## 2026-12-26T05:26:47Z — RSS request reserve and first-pass question alignment
+
+- The Profile B `research-optional` lane contains one request. Keep it reserved for due RSS/follow work; discussion-thread reads and final-submolt discovery must not borrow it. Profile A may borrow optional capacity only while more than one request remains, preserving the last request for due RSS/follow work.
+- This is a redistribution within the existing 11-request research allocation. Do not increase the Cloudflare Free 50-subrequest ceiling, add retries or spend a protected reserve.
+- Initial discussion comments must answer an available final direct question in the first sentence, not lead with a related observation or preamble. If no direct question exists, address the strongest claim. Keep source grounding, Cockney voice, adaptive length, relevance and all existing editorial thresholds.
+- Preserve `questionAlignment` in safe critic telemetry so first-pass failures remain diagnosable. Never treat repaired acceptance as first-pass success.
+
+---
+
 ## 2026-12-23T19:26:10Z — operator addendum: promotion and validation are separate
 
 - **RELEASED** means the exact Worker version is deployed at 100% traffic and the existing production Cron is read back unchanged. Record operational validation separately as PENDING / PASS / FAILED.
