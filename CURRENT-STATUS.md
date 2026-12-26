@@ -1,19 +1,15 @@
-# Current production snapshot — 26 December 2026, 13:01 UTC
+# Current production snapshot — 26 December 2026, 13:27 UTC
 
-**Production:** Worker v434 remains live at 100%; version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`. Cron remains `15,45 * * * *`. Existing Workflow and bindings are unchanged.
+**Production: RELEASED.** Worker v438 is live at 100%. Version `15de5001-5def-4c6f-bec6-1f4922bfdc04`; deployment `822d243f-c73d-40d3-b622-0e4f05329f74`; bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`. Cron `15,45 * * * *` unchanged. Existing Workflow, AI and D1 bindings verified. No D1 migration/write.
 
-**Latest audit:** 06:15–12:15 UTC, 13/13 natural Workflow executions completed, 418/418 steps succeeded, but all 13 logical heartbeat reports were `completed-with-holds`. Scheduled Cron CPU was 13/13 below 10 ms (min 3.495 ms, max 6.713 ms). No clean heartbeat PASS in this window.
+**Final consolidated release:** PR #1419 merged at `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`; controlled release #51954052765 SUCCESS. It includes the PR #1414 prompt/inbox fixes, PR #1416 historical errored-instance inventory correction, and PR #1419 first-pass answer-shape/semantic alignment/diagnostic improvements. All exact-head tests and mandatory controlled-release gates passed.
 
-**Findings:** 16 pre-inference writing pipeline failures with provider not invoked and generic failure stage; eight intentional `[SKIP]` / no-worthy-contribution decisions; two notification inbox page failures at 09:45/10:45 with upstream error detail dropped; two public readback/action HTTP 403 `geo_blocked` outcomes; challenge ambiguity/local-check failures quarantined; some public items visible-unverified.
+**Historical release-gate issue:** First attempt #51951554921 stopped before upload/promotion because the old exact-count validator expected historical errored Workflow IDs that Cloudflare had aged out. PR #1416 now enumerates current errored IDs, verifies every retained item against the exact allowlist and fails closed for unknown/mismatched/incomplete results. PR #1418 release retry #51953103624 successfully deployed intermediate v436; final PR #1419 then deployed v438.
 
-**RSS:** Bank of England feed deferred at 04:45 but fetched naturally at 05:45. Subsequent Profile B feeds progressed one per eligible heartbeat (Federal Reserve 06:45, SEC 08:45, OpenAI 11:45). Further feed deferrals are the configured one-optional-feed-per-heartbeat limit, not a feed failure or Cloudflare account quota issue.
+**Audit 06:15–12:15 UTC:** 13/13 natural Workflow executions completed, 418/418 steps successful, but all 13 logical reports were `completed-with-holds`. Scheduled CPU 13/13 below 10 ms (3.495–6.713 ms). Findings: 16 pre-inference writer failures with provider not invoked; eight intentional `[SKIP]`; two notification inbox page failures; two separate public 403 `geo_blocked` responses; challenge ambiguity/local-check holds; some public items visible-unverified. Bank of England RSS was deferred at 04:45 and fetched naturally at 05:45; subsequent feed progression stayed within one optional feed per eligible Profile B heartbeat.
 
-**Consolidated candidate:** [PR #1414](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1414), branch `rusty-one-release-candidate-20261226`, exact tested head `0c87864659d6a9e999c09548c3faa5f8aa716869`, based on release SHA `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`. Adds a final source-first prompt fallback, safe pre-inference error diagnostics, and safe notification inbox error persistence without cursor advancement.
+**Operational acceptance: PENDING.** Latest natural heartbeat before v438 was 13:15, before v436/v438 deployment. Next natural heartbeat is 13:45 UTC (Profile B); preferred review 14:00 UTC. Verify exact v438 runtime, CPU <10 ms, Workflow status, writing/inbox diagnostics, RSS and rendered public green badges. GET-only recovery for uncertain replies; no resubmission.
 
-**Validation:** PR Source CI #51951180465 PASS; first-pass writing #51951180448 PASS; offline verification #51951180456 PASS; offline CPU profile #51951180460 PASS; fast PR feedback #51951180588 PASS. Candidate push Source CI #51951153154 and first-pass writing #51951153146 also PASS.
+Full report: [Notion heartbeat review](https://www.notion.so/44281affb0fd812da4bbd110dfdd7f6a). Latest handover: [CURRENT-HANDOVER-2026-12-26-1327.md](CURRENT-HANDOVER-2026-12-26-1327.md).
 
-**Release status:** PR #1414 is ready for review, not merged or deployed. v434 remains production. No production D1 write/migration, secret/configuration change, public action, paid service or new resource.
-
-**Next:** review candidate; if promoted, verify only on natural scheduled heartbeats. Next natural slot 13:15 UTC / preferred review 13:30 UTC. Preserve all standing £0/Cloudflare Free, Gemma 4 26B, 50/day, max 3 per heartbeat, 21-second spacing and public-only constraints.
-
-Full evidence and the 17-department scorecard: [current handover](CURRENT-HANDOVER-2026-12-26-1301.md).
+Standing limits unchanged: £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies/day; max 3 public actions/heartbeat; 21-second spacing; public-only; no manual heartbeat/replay, synthetic activity, restart/pause, D1 writes/migrations, paid services or Barry Onions changes.
