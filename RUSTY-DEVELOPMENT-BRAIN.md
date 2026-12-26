@@ -117,7 +117,7 @@ The detailed v1 packet contract is `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. The can
 - It enforces all 17 department IDs and count/status rules, derives percentages, preserves unknowns, and keeps public visibility separate from the rendered green Verified badge.
 - It preserves exact CPU microseconds versus rounded milliseconds, wall time, Cloudflare resources and internal budgets as separate evidence.
 - It reads local packet/ledger files only. Candidate output goes to stdout; no automatic append, Notion fetch, network, production connection or live action exists.
-- Duplicate heartbeats are blocked; a correction must explicitly reference the prior event. The rolling-window start is established by the first eligible reviewed heartbeat and must remain consistent.
+- Duplicate heartbeats are blocked; a correction must explicitly reference the prior event. The rolling-window start is max(first eligible reviewed_at, current reviewed_at minus 30 days): it begins at the first eligible heartbeat and advances once the dataset is older than 30 days.
 - Fixture tests are local test data only. No heartbeat was triggered or simulated and no packet has been imported.
 
 ## Next milestone
