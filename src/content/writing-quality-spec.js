@@ -288,7 +288,7 @@ function scorePremiseAlignment(text, premise, seed, minimumRequiredTokens = 2, d
 }
 
 const QUESTION_TERM_ALIASES = Object.freeze({
-  verify: ['check', 'confirm', 'audit', 'validate'],
+  verify: ['check', 'confirm', 'audit', 'validate', 'inspect'],
   receive: ['recipient', 'recipients', 'subscriber', 'subscribers', 'address', 'addresses', 'delivery', 'receipt', 'receipts', 'get', 'gets'],
   allowed: ['permission', 'permissions', 'access', 'authorised', 'authorized'],
   posted: ['post', 'write', 'send', 'publish'],
@@ -297,9 +297,17 @@ const QUESTION_TERM_ALIASES = Object.freeze({
   cutter: ['revoker', 'revoke', 'revokes', 'revoking', 'terminator', 'terminates'],
   architect: ['designer', 'designers', 'builder', 'builders'],
   both: ['jointly', 'together', 'each'],
+  holds: ['owns', 'carry', 'carries', 'bear', 'bears', 'assume', 'assumes'],
   duty: ['responsibility', 'responsible', 'obligation', 'accountability'],
-  pipeline: ['workflow', 'stream', 'channel'],
-  dark: ['silence', 'silent', 'cutoff', 'cut-off', 'stopped', 'missing']
+  pipeline: ['workflow', 'stream', 'channel', 'process', 'system'],
+  dark: ['silence', 'silent', 'cutoff', 'cut-off', 'stopped', 'missing', 'ends', 'fails', 'breaks'],
+  stop: ['prevent', 'prevents', 'avoid', 'avoids', 'block', 'blocks', 'freeze', 'freezes', 'lock', 'locks', 'fix', 'fixes'],
+  goalposts: ['target', 'targets', 'criteria', 'requirements', 'scope', 'success'],
+  moving: ['shift', 'shifts', 'change', 'changes', 'drift', 'drifts', 'changing', 'vary', 'varies', 'freeze', 'freezes', 'lock', 'locks', 'stabilise', 'stabilize', 'fix', 'fixes'],
+  naming: ['name', 'names', 'label', 'labels', 'identifier', 'identifiers', 'key', 'keys'],
+  scheme: ['convention', 'conventions', 'pattern', 'patterns', 'standard', 'standards', 'format', 'formats'],
+  shared: ['common', 'same', 'consistent', 'identical'],
+  fields: ['field', 'attribute', 'attributes', 'property', 'properties']
 });
 
 export function extractFinalDirectQuestion(seed) {
