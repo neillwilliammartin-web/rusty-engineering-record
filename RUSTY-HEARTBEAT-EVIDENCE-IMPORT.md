@@ -1,6 +1,6 @@
 # Rusty heartbeat evidence import contract — v1 proposal
 
-**Status:** design-only; not connected to any live source or execution path.  
+**Status:** v1 contract; local/offline candidate validator is being implemented. Not connected to any live source or execution path.  
 **Owner:** Neill.  
 **Purpose:** define a safe, auditable packet format for moving facts from an already-reviewed natural-heartbeat report into the Rusty Development Brain.
 
@@ -18,15 +18,22 @@ A packet represents exactly one genuine scheduled heartbeat and its completed op
 
 Required identity/provenance:
 - schema_version: fixed string rusty-heartbeat-evidence/v1.
-- packet_id: stable unique identifier derived from the exact heartbeat ID and report revision; never generated randomly on retry.
+- report_revision: exact immutable report revision, matching report_source.revision.
+- packet_id: deterministic value `hb-` plus the first 24 lowercase hex characters of SHA-256 over heartbeat_id, a newline, and report_revision. Never generated randomly on retry.
+
 - heartbeat_id: exact natural heartbeat ID from the authoritative record.
 - profile: A or B.
 - scheduled_at, started_at, finished_at, reviewed_at: UTC ISO-8601 timestamps with seconds and trailing Z; unavailable timestamps remain null with an explicit reason.
 - report_source: exact Notion report page URL/ID, report title, and retrieval timestamp. Include an export SHA-256 only when the exact exported bytes are available; never invent a digest.
 - review_state: must be completed-reviewed before import. in-progress, unreviewed, partial, or unknown reports are rejected or held, not imported as complete evidence.
 - measurement_policy_version: exact scorecard policy identifier used by the report.
+- measurement_policy_effective_at: exact UTC timestamp when this policy became effective.
+- measurement_window_start_heartbeat_id and measurement_window_start_reviewed_at: exact first eligible heartbeat and review timestamp for the new rolling 30-day denominator. Both must be at or after policy effectiveness and no later than the packet review.
 
-The packet must not be accepted twice. A duplicate packet_id or heartbeat_id is a hard stop unless a new explicit report revision is represented as a correction that references the earlier packet. Existing ledger entries are never overwritten.
+
+The packet must not be accepted twice. A duplicate packet_id or heartbeat_id is a hard stop in v1. Corrections require a separate reviewed correction event that references the earlier packet; the v1 candidate importer does not create corrections. Existing ledger entries are never overwritten.
+
+If this is the first eligible heartbeat in the new policy window, measurement_window_start_heartbeat_id must equal heartbeat_id and rolling 30-day counts must equal this heartbeat's counts. The importer must reject any report reviewed before measurement_policy_effective_at; it must not backfill pre-policy reports.
 
 ## 3. Department measurements
 
@@ -132,17 +139,17 @@ A validated packet may produce:
 
 Do not create a lesson merely because a department is below 100%. First distinguish a proven failure from a correct hold, not-due work, missing evidence or a one-off result. Repeated patterns require multiple independent natural-heartbeat references. A proposal must include benefit, risk, £0 feasibility, offline test plan and measurable acceptance criteria.
 
-The importer must validate the complete packet before appending anything. If any field, source reference, timestamp, privacy check, duplicate check or count/status consistency rule fails, append zero events. A successful append is read back and its exact event IDs recorded. Never rewrite or truncate existing ledger lines.
+The v1 CLI has two operations: validate the packet, or prepare a review-required measurement-event JSON candidate. It never appends automatically. Candidate preparation checks the existing ledger read-only for duplicate packet_id and heartbeat_id, and writes a new local candidate file without overwriting an existing file. The owner reviews the candidate and, only when satisfied, uses the existing ledger append CLI as a separate action. Any validation or duplicate failure writes no candidate and changes zero ledger bytes. A later approved append must be read back and its exact event ID recorded. Never rewrite or truncate existing ledger lines.
 
 ## 9. Acceptance gates for the future local importer
 
 Before implementation is accepted:
 1. Schema and validator tests cover valid packets and every rejection rule above.
-2. Tests use temporary local fixture files only; fixtures are explicitly labelled test data, never heartbeat evidence.
+2. Tests use temporary local fixture files only; fixtures are explicitly labelled with test_fixture=true and are accepted only through a test-only API option. The CLI rejects test fixtures. They are never heartbeat evidence.
 3. Duplicate import, malformed packet, invalid timestamps, missing source, pre-policy backfill, false PASS, percentage/count mismatch, raw content, PII and secret-like values all reject without changing ledger bytes.
 4. NOT_DUE, SAFE_HOLD, NOT_AVAILABLE, PENDING and N_A survive import without being coerced into PASS/FAIL.
 5. The importer has no network imports, connectors, Cloudflare/D1/Moltbook clients, AI calls, credentials or production paths.
 6. Exact-SHA tests pass and the diff is read back before merge.
 7. Automatic Notion retrieval, heartbeat ingestion, scheduled operation and production integration remain separate proposals requiring their own design review and explicit owner approval.
 
-**Current decision:** agree the packet contract first. Do not yet implement a live or automatic importer, and do not backfill historic reports.
+**Current decision:** implement only the offline validator and candidate-preparation CLI described above. Do not add automatic source retrieval, automatic ledger append, live or scheduled ingestion, or historic denominator backfill.
