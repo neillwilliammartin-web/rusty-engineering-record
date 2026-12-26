@@ -1622,3 +1622,20 @@ Every build, decision, update, fix/patch, test, merge, deployment, verification 
 - After timeout, network failure or interrupted streaming, record `outcome=unknown` with the request time. Inspect remote state and exact SHA before retrying any write, test, merge, public action or deployment.
 - Every test result must identify the exact SHA tested. A successful test on another SHA does not qualify.
 - Maintain one authoritative resume checkpoint and one consolidated runtime candidate. A missing streamed response is neither proof of failure nor proof of success.
+
+
+## Rusty heartbeat evidence packet v1 — offline operation
+
+- See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the strict schema and evidence rules.
+- One packet represents one completed-reviewed natural heartbeat. It must use the pinned `department-completion-v1` policy effective at `2026-12-26T02:03:21.778Z`.
+- The rolling window begins at the first eligible heartbeat's `reviewed_at`; each later packet uses `max(first eligible reviewed_at, current reviewed_at minus 30 days)`. It advances after 30 days and never includes pre-policy history.
+- Public posts, comments and replies are counted separately. Public visibility and the individual rendered green Verified badge remain distinct. Exact Cron microseconds are separate from rounded milliseconds; Worker wall time and Workflow wall time/step CPU are separate.
+- Validate and preview locally:
+
+```sh
+node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger/2026-12.jsonl]
+node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> <learning-ledger/2026-12.jsonl>
+```
+
+- Both commands are read-only. Candidate output goes to stdout. The existing ledger is read-only for duplicate/correction/window checks. A human must review the complete candidate before separately invoking the append-only ledger helper.
+- The importer rejects test fixtures, personal identifiers, raw/private content, secrets and unknown fields. It has no network clients and no production integration. Do not connect Notion, Cloudflare, D1, Moltbook, Firecrawl or external AI.
