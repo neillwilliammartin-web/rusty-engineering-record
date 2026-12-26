@@ -191,8 +191,8 @@ function validateObservation(observation, sourceText, index, reviewedAt, importe
     fail('evidence_refs must contain 1–20 exact source references.');
   }
   for (const ref of observation.evidence_refs) {
-    if (typeof ref !== 'string' || !ref.trim() || ref.length > 160 || !sourceText.includes(ref)) {
-      fail('Every evidence_ref must be a concise exact reference present in the pinned source.');
+    if (typeof ref !== 'string' || !ref.trim() || ref.length > 160 || !rangeText.includes(ref)) {
+      fail('Every evidence_ref must be a concise exact reference inside the cited pinned source line range.');
     }
   }
   if (!sourceText.includes(observation.observed_at)) {
