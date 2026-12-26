@@ -367,7 +367,7 @@ test('rejects non-Notion, mismatched and retrieved-before-review source referenc
 });
 
 test('rejects personal identifiers, raw content fields and prefixed secrets', () => {
-  assert.throws(() => validateHeartbeatPacket(packet({ user_handle: 'someone' })), /Unknown packet field|sensitive\\/raw field/);
+  assert.throws(() => validateHeartbeatPacket(packet({ user_handle: 'someone' })), /Unknown packet field/);
   const raw = packet();
   raw.public_activity.comment_text = 'raw comment';
   assert.throws(() => validateHeartbeatPacket(raw), /sensitive\/raw field|Unknown public_activity field/);
