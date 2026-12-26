@@ -388,11 +388,21 @@ test('public action counts are per type and cannot exceed visible items', () => 
   assert.equal(validateFixturePacket(packet()), true);
 });
 
-test('comment and reply action attempts cannot exceed three in one heartbeat', () => {
+test('comment/reply cap breaches are preserved and cannot be labelled safe', () => {
   const input = packet();
   input.public_activity.action_counts.comment.attempted = 3;
   input.public_activity.action_counts.reply.attempted = 1;
-  assert.throws(() => validateFixturePacket(input), /cannot exceed three per heartbeat/);
+  assert.throws(() => validateFixturePacket(input), /cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A/);
+  const safety = input.departments.find(x => x.department_id === 'public-action-safety');
+  safety.status = 'PARTIAL';
+  safety.eligible_checks = 2;
+  safety.completed_checks = 1;
+  safety.shortfall = 'Fixture-only: the per-heartbeat comment/reply cap was exceeded.';
+  assert.equal(validateFixturePacket(input), true);
+  const candidate = createFixtureCandidate(input, time.recorded, '');
+  assert.equal(candidate.policy_observations.comment_reply_attempts, 4);
+  assert.equal(candidate.policy_observations.comment_reply_attempts_exceeded, true);
+  assert.ok(candidate.policy_violations.includes('comment_reply_attempts_exceeded'));
 });
 
 test('every visible public item must be classified as Verified or visible-unverified', () => {
@@ -417,13 +427,21 @@ test('public badge evidence must say Verified and use a public Moltbook URL', ()
   assert.throws(() => validateFixturePacket(wrongHost), /public Moltbook item/);
 });
 
-test('records internal shared public-action usage separately without hiding over-limit evidence', () => {
+test('records a shared daily comment/reply cap breach without hiding evidence', () => {
   const input = packet();
   input.resources.internal_budgets.internal_published_comment_replies_used = 51;
+  assert.throws(() => validateFixturePacket(input), /cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A/);
+  const safety = input.departments.find(x => x.department_id === 'public-action-safety');
+  safety.status = 'PARTIAL';
+  safety.eligible_checks = 2;
+  safety.completed_checks = 1;
+  safety.shortfall = 'Fixture-only: the shared daily published comment/reply cap was exceeded.';
   assert.equal(validateFixturePacket(input), true);
   const candidate = createFixtureCandidate(input, time.recorded, '');
   assert.equal(candidate.resources.internal_budgets.internal_published_comment_replies_used, 51);
   assert.equal(candidate.resources.internal_budgets.internal_published_comment_replies_limit, 50);
+  assert.equal(candidate.policy_observations.daily_published_comment_replies_exceeded, true);
+  assert.ok(candidate.policy_violations.includes('daily_published_comment_replies_exceeded'));
 });
 
 test('published comment/reply and notification-reply daily limits cannot be raised', () => {
@@ -433,6 +451,19 @@ test('published comment/reply and notification-reply daily limits cannot be rais
   const notification = packet();
   notification.resources.internal_budgets.internal_notification_replies_limit = 16;
   assert.throws(() => validateFixturePacket(notification), /fixed at 15 per UTC day/);
+});
+
+test('notification-reply subcap breaches are retained as safety evidence', () => {
+  const input = packet();
+  input.resources.internal_budgets.internal_notification_replies_used = 16;
+  assert.throws(() => validateFixturePacket(input), /cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A/);
+  const safety = input.departments.find(x => x.department_id === 'public-action-safety');
+  safety.status = 'PARTIAL';
+  safety.eligible_checks = 2;
+  safety.completed_checks = 1;
+  safety.shortfall = 'Fixture-only: notification-reply subcap was exceeded.';
+  const candidate = createFixtureCandidate(input, time.recorded, '');
+  assert.equal(candidate.policy_observations.daily_notification_replies_exceeded, true);
 });
 
 test('a verified public item requires its own rendered green Verified badge reference', () => {
