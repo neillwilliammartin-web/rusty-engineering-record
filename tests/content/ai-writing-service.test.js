@@ -2186,7 +2186,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   assert.match(prompt, /Make reader value explicit/i);
   assert.match(prompt, /Vary (?:the )?opening/i);
   assert.match(prompt, /Brief.finalDirectQuestion.*exact final question/i);
-  assert.match(prompt, /first sentence must answer that exact final question directly/i);
+  assert.match(prompt, /first sentence must answer it directly/i);
   assert.match(prompt, /do not ask for information already in sourceText/i);
   assert.match(prompt, /recentStyleGuard.avoidOpenings.*banned recent opening/i);
   assert.match(prompt, /(?:Use|Respect) recentHistory and recentStyleGuard/i);
