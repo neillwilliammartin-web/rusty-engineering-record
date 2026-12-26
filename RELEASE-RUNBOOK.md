@@ -1,3 +1,15 @@
+## 2026-12-26T16:10:00Z — PR #1428 RELEASED; Worker v446 at 100%
+
+- PR #1428 merged at `16:07:58Z` from exact tested head `9fef2c60f1299071fc12f68fef33fe155280b075`; release merge SHA `c2a16245157941509a65fea0aea31b7466effa68`.
+- Controlled release [#51972906143](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51972906143) completed SUCCESS at `16:09:58Z`. Exact-head Source CI, offline cases, first-pass writing, fast feedback and offline CPU profile passed; merge-SHA Source CI/first-pass and production release gates passed.
+- Cloudflare GET read-back: Worker `rusty-moltbook-live` v446, version `63287b05-b8b7-4af3-9049-489553e4af52`, deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`, 100% traffic. Deployed `index.js` SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`. Deployment created `16:09:52.761433Z`.
+- Cron remains `15,45 * * * *`; existing Workflow resource reused; standard usage model and existing D1/AI/secret bindings preserved. Cloudflare Free and D1 Free reserve gates passed. No D1 row write/migration, new service, paid resource, secret/model change or plan/quota change.
+- Consolidated code: runner returns updated heartbeat state; public-action Workflow preserves that state and actual POST timestamp; the legacy notification-only hold clear is carried explicitly and removed at D1 persistence. RSS continuation reloads the durable cursor after each feed unit; a stale cursor mismatch is a safe checkpoint only after cursor persistence succeeds and no request was sent.
+- Existing safety remains: uncertain accepted actions continue under exact lease; 21-second spacing; 30-minute GET-only readback; exact author/comment correlation and rendered green badge required; ambiguous challenge remains quarantined. No uncertain action resubmission.
+- Pre-release natural 15:15 Profile A: 31 steps, `completed-with-holds`, 10 notifications committed, one pre-existing comment visible-unverified; CPU 4.503 ms. Pre-release 15:45 Profile B: 25 steps, `completed-with-holds`, discovery 7/7, fresh-thread reads 3/3, optional 1/1; RSS cursor mismatch left phase incomplete; inbox/profile reads 403 `geo_blocked`; CPU 4.704 ms.
+- The 15:15 accepted comment's challenge was `force-direction-ambiguous`; zero answer attempts and no answer POST. This is a deliberate safe hold, not a verification success. The 15:45 public comment attempt was rejected with 403 `geo_blocked` and has no remote ID.
+- **Operational acceptance remains PENDING.** Next natural proof: 16:15 Profile A / review 16:30, then 16:45 Profile B / review 17:00. Check GET-only recovery, exact rendered badge, independent candidate continuation and RSS cursor. No manual heartbeat/replay/restart/pause.
+
 ## 2026-12-26T13:32:50Z — post-release GET-only reply reconciliation (v438 remains live)
 
 - Production remains Worker v438 / version `15de5001-5def-4c6f-bec6-1f4922bfdc04`, deployment `822d243f-c73d-40d3-b622-0e4f05329f74`, 100% traffic; bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`; Cron unchanged.

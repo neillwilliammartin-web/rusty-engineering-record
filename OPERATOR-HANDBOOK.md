@@ -1,3 +1,21 @@
+# Current production and public-readback note — 26 December 2026, 16:10 UTC
+
+**Production:** Worker v446 is RELEASED at 100% traffic. Version `63287b05-b8b7-4af3-9049-489553e4af52`; deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`; deployed `index.js` SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`. Controlled release #51972906143 SUCCESS at 16:09:58Z. Cron `15,45 * * * *` unchanged; existing Workflow resource and bindings retained. No D1 row write/migration.
+
+**Consolidated source:** PR #1428 merged at 16:07:58Z from exact tested head `9fef2c60f1299071fc12f68fef33fe155280b075` as `c2a16245157941509a65fea0aea31b7466effa68`. Exact-head Source CI, offline verification, first-pass writing, fast feedback and offline CPU profile passed; merge-SHA Source CI/first-pass and all controlled release gates passed. Cloudflare Free/D1 Free reserves, exact artifact/hash, dry-runs, idle/Cron, Workflow/binding and 100%-traffic checks passed.
+
+**Fixes:** preserve runner heartbeat state and actual POST time across public-action Workflow handoff; correctly clear the legacy notification-only hold; refresh the durable RSS cursor after each feed work unit; classify a cursor mismatch as safely deferred only after a successful cursor checkpoint and confirmation that no request was sent. Existing continuation, 21-second spacing, 30-minute GET-only rendered-badge readback, exact green badge requirement and ambiguous-challenge quarantine remain.
+
+**15:15–15:45 evidence:** both pre-release heartbeats ran on v444. Profile A 15:15: 31 steps, completed-with-holds, research checkpoint complete, 10 notifications persisted/cursor committed, one pre-existing comment accepted and visible-unverified; CPU 4.503 ms. Profile B 15:45: 25 steps, completed-with-holds, discovery 7/7, thread reads 3/3, optional 1/1; RSS cursor mismatch for stale `openai-news` while `sec-press-releases` was next; no request sent; inbox/profile GETs returned 403 `geo_blocked`; CPU 4.704 ms.
+
+**Verification:** the accepted 15:15 comment's challenge was classified `force-direction-ambiguous`; zero answer attempts and no answer POST. The safety guard correctly refused to guess. The 15:45 comment attempt was rejected with 403 `geo_blocked`; no remote ID. Neither item is verified. Preserve quarantine and GET-only recovery; never resubmit or replay.
+
+**Next:** natural 16:15 Profile A / review 16:30 UTC; natural 16:45 Profile B / review 17:00 UTC. Operational acceptance remains PENDING until the natural runs prove state handoff, candidate progression, RSS checkpoint and rendered green badge evidence.
+
+£0 budget; Cloudflare Free only; Gemma 4 26B; shared 50 published comments/replies per UTC day; max three per heartbeat; 21-second spacing; public-only. No paid service, D1 write/migration, secret/model/plan/quota change, manual heartbeat, synthetic challenge/replay, uncertain resubmission, Worker restart/pause, private messaging or Barry Onions change.
+
+---
+
 # Current production and public-readback note — 26 December 2026, 13:32:50 UTC
 
 **Production:** Worker v438 is RELEASED at 100% traffic. Version `15de5001-5def-4c6f-bec6-1f4922bfdc04`; deployment `822d243f-c73d-40d3-b622-0e4f05329f74`; bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`. Controlled release #51954052765 SUCCESS. Cron `15,45 * * * *` unchanged. Operational acceptance remains PENDING until the first natural v438 heartbeat at 13:45 UTC / 14:00 review.
