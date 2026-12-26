@@ -1,3 +1,14 @@
+## 2026-12-26T23:51:45Z — PR #1434 exact-head validation complete; fresh D1 reserve still required
+
+- PR #1434 exact head `5e44448f4a59b4386a7333db997fffda23ccfb38`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`; OPEN / UNMERGED / NOT DEPLOYED.
+- All five exact-head gates passed: Source CI #52027084271, fast feedback #52027084326, first-pass writing #52027084249, offline verification #52027084242 and offline CPU profile #52027084266.
+- Source CI passed the full offline suite, exact-SHA proof, reproducible production build and production/isolated Wrangler dry-runs. Artifact #17942738555; ZIP SHA-256 `800bc30c4efbfc5cfaec448f9be9fbb0ab1f46ea24a40811a15980dc9050c5a8`; deterministic candidate bundle SHA-256 `f7fdd015463060365808f25d56685ada4103d51bd352dcab4c1175f476a2cf5e`.
+- Offline CPU profile: 40 profiles; writing benchmark 0.0353 ms/call candidate vs 0.0352 ms/call baseline (informational, effectively unchanged; not live CPU evidence).
+- Candidate includes final saved editorial review at joined-discussion job creation and publication, EVM wallet-transfer payment guard across discussion/ordinary/notification routes, bounded second comment-only continuation after GET-only recovery and safe inbox diagnostic propagation. EVM-only coverage is explicit; do not claim Bitcoin/Solana or bank/IBAN coverage.
+- Prior D1 account snapshot 4,402,797 reads / 15,523 writes exceeded 3.75m read reserve. At/after 00:00 UTC, recheck fresh account-wide D1/Cloudflare Free usage and the new UTC query window. Do not assume reset or bypass.
+- Review the natural 23:45 heartbeat at 00:00 before merge. If every gate passes, merge only PR #1434 and let the existing controlled release workflow run. It has automatic rollback disabled; emergency rollback is separate/manual. If any gate fails, preserve v449 and repair forward.
+- No merge, production deployment, D1 write/migration, Worker restart/pause, synthetic heartbeat, challenge replay or public Moltbook action occurred in this review.
+
 ## 2026-12-26T22:57:00Z — PR #1434 candidate updated; notification diagnostics preserved; release held
 
 - Natural 22:45 Profile B heartbeat `rusty-online-20261226224500000`: Cloudflare Observability scheduled invocation on Worker v449, version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; request `400fc37dbb644c941ff0e4f3bd36da7d`; trace `1f854a0bb86f66ddcbefc7544efa68a4`; event `22:45:48.559Z`; outcome `ok`; CPU 3,428 µs (3.428 ms); wall 1,459 ms. No error-level Worker events in the reviewed `22:45:40Z–22:48:00Z` window.
