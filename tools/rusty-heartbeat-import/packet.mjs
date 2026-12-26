@@ -353,10 +353,18 @@ function validateRuntime(value, allowTestFixtures = false) {
     'cron_cpu_precision', 'cron_cpu_us', 'cron_cpu_rounded_ms', 'cron_cpu_source',
     'cron_wall_time_ms', 'workflow_wall_time_ms',
     'workflow_steps_completed', 'workflow_steps_total', 'workflow_errors',
-    'workflow_step_cpu_us', 'unavailable_reasons', 'evidence_refs'
+    'workflow_step_cpu', 'unavailable_reasons', 'evidence_refs'
   ], [], 'runtime');
 
-  for (const field of ['worker_version', 'deployment_id']) nullableText(value[field], 'runtime.' + field, 128);
+  for (const field of ['worker_version', 'deployment_id']) {
+    nullableText(value[field], 'runtime.' + field, 128);
+    if (value[field] !== null) {
+      const isFixture = allowTestFixtures && value[field].startsWith('fixture-');
+      if (!isFixture && !/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value[field])) {
+        fail('runtime.' + field + ' must be an exact UUID or null.');
+      }
+    }
+  }
   if (value.traffic_percent !== null) integer(value.traffic_percent, 'runtime.traffic_percent', 0, 100);
 
   nullableInteger(value.cron_cpu_us, 'runtime.cron_cpu_us');
@@ -380,24 +388,64 @@ function validateRuntime(value, allowTestFixtures = false) {
 
   for (const field of [
     'cron_wall_time_ms', 'workflow_wall_time_ms', 'workflow_steps_completed',
-    'workflow_steps_total', 'workflow_errors', 'workflow_step_cpu_us'
+    'workflow_steps_total', 'workflow_errors'
   ]) nullableInteger(value[field], 'runtime.' + field);
   if (value.workflow_steps_completed !== null && value.workflow_steps_total !== null &&
       value.workflow_steps_completed > value.workflow_steps_total) {
     fail('Workflow completed steps cannot exceed total steps.');
   }
+  if (value.workflow_errors !== null && value.workflow_steps_total !== null &&
+      value.workflow_errors > value.workflow_steps_total) {
+    fail('Workflow errors cannot exceed total steps.');
+  }
+
+  if (value.workflow_step_cpu !== null) {
+    if (!Array.isArray(value.workflow_step_cpu) || value.workflow_steps_total === null ||
+        value.workflow_step_cpu.length !== value.workflow_steps_total) {
+      fail('runtime.workflow_step_cpu must contain one entry per Workflow step when available.');
+    }
+    value.workflow_step_cpu.forEach((step, index) => {
+      const label = 'runtime.workflow_step_cpu[' + index + ']';
+      exactKeys(step, ['step_name', 'cpu_time_us', 'unavailable_reason', 'evidence_refs'], [], label);
+      text(step.step_name, label + '.step_name', 120);
+      nullableInteger(step.cpu_time_us, label + '.cpu_time_us');
+      if (step.cpu_time_us === null) {
+        text(step.unavailable_reason, label + '.unavailable_reason', 300);
+        validateEvidenceRefs(step.evidence_refs, label + '.evidence_refs', false, allowTestFixtures);
+      } else {
+        if (step.unavailable_reason !== null) fail(label + '.unavailable_reason must be null when CPU is measured.');
+        validateEvidenceRefs(step.evidence_refs, label + '.evidence_refs', true, allowTestFixtures);
+        if (!step.evidence_refs.some(ref =>
+            ref.kind === 'workflow_run' || (allowTestFixtures && ref.kind === 'test_fixture'))) {
+          fail(label + ' exact per-step CPU requires workflow_run evidence.');
+        }
+      }
+    });
+  }
 
   const unavailableFields = [
     'worker_version', 'deployment_id', 'traffic_percent', 'cron_wall_time_ms',
     'workflow_wall_time_ms', 'workflow_steps_completed', 'workflow_steps_total',
-    'workflow_errors', 'workflow_step_cpu_us', 'cron_cpu'
+    'workflow_errors', 'workflow_step_cpu', 'cron_cpu'
   ];
   const unavailableValues = Object.fromEntries(unavailableFields.map(field => [field, value[field]]));
   unavailableValues.cron_cpu = value.cron_cpu_precision === 'not_available' ? null : 'available';
   validateUnavailable(unavailableValues, value.unavailable_reasons, unavailableFields, 'runtime');
+
   const anyRuntimeEvidence = value.worker_version !== null || value.deployment_id !== null ||
-    value.cron_cpu_us !== null || value.cron_cpu_rounded_ms !== null;
+    value.cron_cpu_us !== null || value.cron_cpu_rounded_ms !== null ||
+    value.workflow_step_cpu !== null;
   validateEvidenceRefs(value.evidence_refs, 'runtime.evidence_refs', anyRuntimeEvidence, allowTestFixtures);
+  const hasKind = kind => value.evidence_refs.some(ref =>
+    ref.kind === kind || (allowTestFixtures && ref.kind === 'test_fixture'));
+  if (value.worker_version !== null && !hasKind('worker_version')) fail('Worker version requires worker_version evidence.');
+  if (value.deployment_id !== null && !hasKind('deployment')) fail('Deployment ID requires deployment evidence.');
+  if (value.cron_cpu_precision === 'exact_microseconds' && !hasKind('scheduled_cron_cpu')) {
+    fail('Exact Cron CPU requires scheduled_cron_cpu evidence.');
+  }
+  if (value.cron_cpu_precision === 'rounded_milliseconds' && !hasKind('worker_observability')) {
+    fail('Rounded Cron CPU requires worker_observability evidence.');
+  }
 }
 
 function validateResourceDomain(value, name, fields, pairs, requiredKind, allowTestFixtures) {
