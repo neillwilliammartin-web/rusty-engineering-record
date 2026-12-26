@@ -1848,3 +1848,18 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No runtime or production state changed. Corrected Notion and repository records follow.
 
 **recorded_at:** `2026-12-25T16:11:05Z`.
+
+ 
+## 2026-12-26T02:43:53Z — approve strict evidence-backed heartbeat measurement candidate design
+
+**Decision:** use the richer per-action/per-resource v1 packet validator in PR #1389 as the single candidate. It preserves per-type post/comment/reply outcomes, individual public readbacks and green Verified badge evidence, exact versus rounded CPU, per-step Workflow CPU, Cloudflare reserves versus internal budgets, observed facts, inferences and unknowns.
+
+- Pin `department-completion-v1` to `2026-12-26T02:03:21.778Z`. Pre-policy heartbeats are excluded.
+- The rolling 30-day window starts at the first eligible heartbeat's `reviewed_at`; each later packet uses `max(first eligible reviewed_at, current reviewed_at - 30 days)`. It advances after 30 days.
+- Candidate generation is local/read-only and emits JSON to stdout. It never appends. Corrections are append-only and supersede the exact latest measurement.
+- Preserve the original ledger bytes. The helper may recognise only the exact original initialization event ID, only as the first `ledger_initialized` record; all new IDs remain lowercase.
+- £0, fixture-only tests, no network or production integration. No live activity, D1/Worker/Workflow/Cron, secret, model, quota, binding, limit or deployment changes.
+
+**Current candidate:** branch `feature/rusty-heartbeat-import-hardening-20261226`, PR #1389. Exact-head Source CI #51885545581 passed (41 importer tests, 18 ledger tests, 11 release-approval tests); final documentation/workflow update adds explicit committed-ledger validation and requires a fresh exact-head run. No packet imported and no ledger append.
+
+**recorded_at:** `2026-12-26T02:43:53Z`.
