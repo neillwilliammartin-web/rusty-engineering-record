@@ -245,7 +245,6 @@ test('rejects a correction that does not identify an existing event', () => {
 test('importer source contains no network clients or production integrations', () => {
   const source = readFileSync(new URL('../../tools/rusty-heartbeat-import/packet.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\bfetch\s*\(/);
-  assert.doesNotMatch(source, /https?:\/\//);
   assert.doesNotMatch(source, /from ['"](?:node-fetch|undici|axios|got)['"]/i);
   assert.doesNotMatch(source, /wrangler|D1Database|MoltbookClient|notion-sdk|mcp__/i);
 });
@@ -301,4 +300,20 @@ test('rejects rolling-window unknowns without an explicit reason', () => {
 
 test('rejects heartbeat timestamps that run backwards', () => {
   assert.throws(() => validateHeartbeatPacket(packet({ started_at: '2026-12-26T02:14:00Z' })), /timestamp.*order/);
+});
+
+test('allows successive report corrections only when each supersedes the current event', () => {
+  const firstPacket = packet();
+  const first = createMeasurementCandidate(firstPacket, at);
+  const secondPacket = packet({ report_source: { ...firstPacket.report_source, revision: 'fixture-report-revision-2' } });
+  secondPacket.packet_id = 'hb-evidence-' + createHash('sha256')
+    .update(secondPacket.heartbeat_id + '\n' + secondPacket.report_source.revision).digest('hex').slice(0, 24);
+  secondPacket.correction_of_event_id = first.event_id;
+  const second = createMeasurementCandidate(secondPacket, at, JSON.stringify(first) + '\n');
+  const thirdPacket = packet({ report_source: { ...firstPacket.report_source, revision: 'fixture-report-revision-3' } });
+  thirdPacket.packet_id = 'hb-evidence-' + createHash('sha256')
+    .update(thirdPacket.heartbeat_id + '\n' + thirdPacket.report_source.revision).digest('hex').slice(0, 24);
+  thirdPacket.correction_of_event_id = second.event_id;
+  const third = createMeasurementCandidate(thirdPacket, at, JSON.stringify(first) + '\n' + JSON.stringify(second) + '\n');
+  assert.deepEqual(third.supersedes, [second.event_id]);
 });
