@@ -129,8 +129,8 @@ function packet(overrides = {}) {
       workflow_steps_completed: 32,
       workflow_steps_total: 32,
       workflow_errors: 0,
-      workflow_step_cpu_us: null,
-      unavailable_reasons: { workflow_step_cpu_us: 'Fixture has no per-step CPU evidence.' },
+      workflow_step_cpu: null,
+      unavailable_reasons: { workflow_step_cpu: 'Fixture has no per-step CPU evidence.' },
       evidence_refs: refs('runtime')
     },
     resources: {
