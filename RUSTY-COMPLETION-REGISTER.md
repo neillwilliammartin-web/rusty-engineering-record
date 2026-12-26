@@ -1,3 +1,14 @@
+## 26 December 2026 — RUSTY-20261226-001 RSS reserve and first-pass question-alignment candidate
+
+- **Candidate only:** `fix/rss-reserve-and-first-pass-question-alignment-20261226`, based on production release SHA `035322dc65722c10dabba3fd382fe0c3f16af14e`. Code/test SHA at the time of this record: `0f5d270acfdc7a5150c6125921ad88705b3889b9`. Not deployed.
+- **Live baseline:** Worker version `099ca7bf-3f1a-41c2-b322-7e94435eec7c`, deployment `b6363c49-3dd1-4358-8f8b-f36c58d8a47e`, 100% traffic; Cron unchanged.
+- **RSS:** Profile B's 04:45 diagnostic showed discovery 7/7, thread reads 4/4 and optional 1/1; the Bank of England feed was deferred before request send. The thread-read and final-submolt fallbacks shared the one optional request. Candidate protects one request for due RSS/follow without changing any quota or total request ceiling.
+- **Writing:** two eligible first drafts required repair following question-alignment criticism; one eligible draft passed first time and one no-worthy item was correctly skipped. Candidate preserves `questionAlignment` in safe telemetry and strengthens the first-sentence answer instruction. No threshold or model change.
+- **Verification:** both uncertain replies were found visible in the exact rendered parent thread; neither displayed an individual green Verified badge. No resubmission.
+- **Validation:** focused regressions are committed; exact-SHA Source CI, first-pass writing, fast feedback, offline CPU profile and controlled release gates are pending. No production resource was modified.
+
+---
+
 ## 2026-12-23T19:26:10Z — completed: stale recovery scope and promotion-only release lifecycle deployed
 
 - **PR #1071** — merged and deployed as the preceding v348 Worker release. Exact merge commit `30eefcca920c6f4835f2873d5f783159aba0cdd2`.
