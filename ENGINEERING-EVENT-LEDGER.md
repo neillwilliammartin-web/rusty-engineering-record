@@ -475,3 +475,12 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Exact PR-head Source CI #51885637391 and post-merge Source CI #51885777809 both succeeded; post-merge run passed on the exact merge SHA.
 - Main's local-only validator is the sole canonical implementation. It emits candidates to stdout and does not append automatically. No real heartbeat packet imported and no production/live action.
 - Next natural proof point: 02:45 UTC Profile B, review 03:00 UTC. Prepare/validate one sanitised packet only from genuine evidence; do not append without separate approval.
+
+
+### 2026-12-26T02:50:53Z — item-level public verification hardening started
+- Ported the richer offline packet validator and 42-test fixture suite from stale draft PR #1395 onto a fresh branch based on main `c0186ae2f6103e9886a9dc9ff200fa07226b8f67`; no rebase/merge of stale PR.
+- New schema records post/comment/reply separately; each visible item must have one exact public readback; each verified item must have matching badge evidence on the same URL, explicit text `Verified`, explicit colour `green`.
+- Updated packet contract, Development Brain, operator handbook and intake design. Exact-head Source CI still pending.
+- No packet imported, no ledger append/rewrite, no network/connector/production access, no Worker/Workflow/D1/Cron changes, no live Moltbook activity, no paid service.
+
+**recorded_at:** `2026-12-26T02:50:53Z`.
