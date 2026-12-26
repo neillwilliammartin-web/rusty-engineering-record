@@ -1,3 +1,13 @@
+## 2026-12-26T05:26:47Z — decision: reserve one optional research request for RSS/follow
+
+- Keep one request in the existing profile-specific `research-optional` lane available for due RSS/follow work. Discussion thread reads and the final-submolt discovery fallback may borrow only when more than one optional request remains.
+- Profile B has one optional request, so it is not borrowed. Profile A has four and may borrow at most three. This is an allocation of the existing 11-request research allowance, not an increase to the 50-request Cloudflare Free ceiling.
+- Preserve the discovery lane, public relevance checks, deduplication, and safe deferral. If a due feed cannot run, retain its cursor and retry on a later natural heartbeat; do not synthesize activity or trigger a manual run.
+- Persist `questionAlignment` as a safe critic diagnostic and explicitly instruct initial-discussion drafts to answer the final direct question in their first sentence. Do not lower the editorial floor, disable the critic, alter model routing, or increase Neuron allowance.
+- Candidate branch `fix/rss-reserve-and-first-pass-question-alignment-20261226`, based on `035322dc65722c10dabba3fd382fe0c3f16af14e`; no production change until exact-SHA gates and controlled release pass.
+
+---
+
 ## 2026-12-23T19:26:10Z — decision: serialize promotion only; keep monitoring out of the release lock
 
 - The protected release workflow now places `rusty-controlled-production-promotion` concurrency on the `validate-and-deploy` job only, with `cancel-in-progress: false`. The workflow-wide lock was removed so a post-release monitor cannot hold the next promotion.
