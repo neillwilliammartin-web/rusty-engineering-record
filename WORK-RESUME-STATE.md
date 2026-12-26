@@ -3,7 +3,7 @@
 **Current workstream:** Rusty Evolution milestone 4 — strict v1 packet validation and deterministic, review-only measurement candidates.  
 **Repository:** `neillwilliammartin-web/rusty-engineering-record`  
 **Branch / PR:** `feature/rusty-heartbeat-import-hardening-20261226` / [PR #1389](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1389).  
-**Current branch head before this checkpoint:** `965d6658c597ff35ec7d64484cfdbf4b6b336351`.  
+**Exact tested PR head:** `472a563d502d450826a184284d1f528500b0c908`.  
 **Main head inspected:** `743c6a3de8f577e34165735382fcc4600e96673a`.
 
 Implemented in this candidate:
@@ -15,12 +15,12 @@ Implemented in this candidate:
 - The original `learning-ledger/2026-12.jsonl` bytes are unchanged. The ledger helper now accepts only the exact legacy initialization event ID as a first-record compatibility exception; all new event IDs remain lowercase. A fixture test verifies append preserves the original bytes.
 - Source CI includes 41 heartbeat-import fixture tests, 18 learning-ledger tests, 11 release-approval tests, and a direct validation step for the committed ledger.
 
-Latest exact-head Source CI before the most recent documentation/workflow update:
-- Run [#51885545581](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51885545581): success.
+Final exact-head Source CI:
+- Run [#51885545581](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51885545581): SUCCESS on exact PR head `472a563d502d450826a184284d1f528500b0c908`.
 - Heartbeat importer: 41 passed, 0 failed.
 - Learning ledger: 18 passed, 0 failed.
 - Release approval validator: 11 passed, 0 failed.
-- The final docs/workflow change added the committed-ledger validation step; its exact-head rerun is still required.
+- The committed-ledger validation step also passed. The rolling-window contract and tests are included in this exact head.
 
 Safety boundary:
 - Local packet and local ledger reads only; no network clients, Notion retrieval, Cloudflare, D1, Workers AI, Moltbook, Firecrawl, external AI, scheduled ingestion or production integration.
@@ -28,9 +28,9 @@ Safety boundary:
 - No Worker/Workflow/Cron, secrets, bindings, model, quota, public-action limit, deployment or live activity changed. £0.
 
 Next:
-1. Run and inspect exact-head Source CI after the final docs/workflow change.
-2. Review the full PR diff and verify the ledger file has no diff.
-3. Update PR #1389 with final evidence, mark ready for review, and merge only after exact checks pass.
+1. Confirm PR #1389 still points to exact tested head `472a563d502d450826a184284d1f528500b0c908` and run #51885545581 remains green.
+2. Review the full PR diff and verify the committed learning-ledger JSONL file has no diff.
+3. Merge PR #1389 only while the exact-head checks remain green and the merge base is clean.
 4. Close the superseded packet-only PR #1392 after #1389 is accepted.
 5. Keep the first real packet separate: prepare it from a completed-reviewed natural heartbeat, inspect the candidate, and obtain explicit approval before a separate append. Do not automate ingestion or connect production sources.
 
