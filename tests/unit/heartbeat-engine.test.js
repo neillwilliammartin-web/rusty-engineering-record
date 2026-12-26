@@ -52,8 +52,8 @@ test('ordinary comments and notification replies cannot bypass the crypto paymen
       profileCheckSummary: { available: true },
       deferResearchToCoordinator: true
     }, h.ports);
-    assert.equal(result.status, 'held', kind);
-    assert.equal(result.reason, 'unsafe-crypto-payment-instruction', kind);
+    assert.equal(result.job.state, 'held', kind);
+    assert.equal(result.job.reason, 'unsafe-crypto-payment-instruction', kind);
     assert.equal(result.publicWrites, 0, kind);
     assert.equal(h.platform.writes.length, 0, kind + ' must never reach the public submit adapter');
     assert.equal(h.events.includes('save-intent'), false, kind + ' must be held before intent persistence');
