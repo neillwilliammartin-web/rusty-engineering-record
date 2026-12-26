@@ -340,9 +340,7 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   row.completed_checks = 1;
   row.rolling_30d_eligible_checks = 2;
   row.rolling_30d_completed_checks = 1;
-  row.rolling_30d_eligible_checks = 2;
-  row.rolling_30d_completed_checks = 1;
-  assert.throws(() => validateFixturePacket(input), /FAIL requires a positive denominator and zero/);
+  assert.throws(() => validateFixturePacket(input), /non-zero numerator needs a separately evidenced mandatory_failure/);
   row.status = 'PARTIAL';
   row.rolling_30d_eligible_checks = 2;
   row.rolling_30d_completed_checks = 1;
@@ -385,6 +383,16 @@ test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () 
   writing.shortfall = 'Only the eligible count is available.';
   writing.evidence_refs = refs('eligible-count-only');
   assert.equal(validateFixturePacket(pending), true);
+});
+
+test('NOT_AVAILABLE, PENDING and N_A require explicit current and rolling reasons', () => {
+  const input = packet();
+  const writing = input.departments.find(x => x.department_id === 'writing-quality-personality');
+  delete writing.unavailable_reason;
+  assert.throws(() => validateFixturePacket(input), /unavailable_reason/);
+  writing.unavailable_reason = 'Writing evidence unavailable.';
+  delete writing.rolling_30d_unavailable_reason;
+  assert.throws(() => validateFixturePacket(input), /rolling_30d_unavailable_reason/);
 });
 
 test('SAFE_HOLD is only a fully completed public-action safety decision', () => {
