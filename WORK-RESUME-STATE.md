@@ -1,3 +1,36 @@
+## 2026-12-26T02:20:02Z — Resume: implement offline heartbeat evidence packet validator
+
+**Current workstream:** Rusty Evolution milestone 4 — local/offline validator and importer for the v1 reviewed-heartbeat evidence packet.  
+**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `docs/rusty-heartbeat-evidence-import-contract-20261226`.  
+**Base main SHA:** `4146ef326c878eb67848b1c80099b1fd01ecd7b3`.  
+**Contract file:** `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`.
+
+Completed:
+- Development Brain charter and learning ledger merged.
+- Canonical local ledger helper `tools/rusty-learning-ledger/ledger.mjs` on main.
+- 17/17 ledger fixture tests passed in exact-head Source CI #51882537145; post-merge Source CI #51882625235 passed.
+- Broad read-only intake design is on main at `RUSTY-EVIDENCE-INGESTION-DESIGN.md`.
+- Detailed v1 packet contract is being added in this branch.
+
+Contract requirements:
+- Exactly one packet per completed-reviewed natural heartbeat, with exact heartbeat ID, profile, timestamps, report provenance and measurement policy version.
+- Stable IDs for all 17 departments; raw integer eligible/completed counts; derive percentages; rolling 30-day window begins only at policy-effective heartbeat.
+- Preserve SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A; never coerce missing evidence to PASS/FAIL.
+- Public visibility and rendered green Verified badge are separate fields. API acceptance is not verified success.
+- Exact scheduled Cron CPU microseconds remain separate from wall time; internal budget and Cloudflare quota are distinct.
+- Reject raw posts/comments/drafts/challenge text, private messages, user identifiers, raw notification payloads, secrets and credentials.
+- Validate whole packet before any append. Any failure appends zero events and preserves existing ledger bytes.
+
+Next:
+1. Review and merge the contract documentation.
+2. Implement packet schema validation and offline candidate generation/import using local files only.
+3. Use temporary fixtures for valid/invalid packets, duplicate import, policy-window rejection, status/count mismatch, privacy/secret rejection and no-mutation-on-failure.
+4. Emit candidate records for review; no automatic source retrieval, scheduled polling, Notion connector or production integration.
+5. Run exact-SHA Source CI and inspect the full diff before merge.
+
+No live packet was imported and no historic denominators were backfilled. No production resources, credentials, network clients or live activity were used.
+---
+
 ## 2026-12-26T02:15:51Z — Resume: offline ledger validator tests merged and verified
 
 **Current workstream:** Rusty Evolution milestone 3 — design a read-only evidence-import format from existing reviewed heartbeat reports. The offline ledger helper and its fixture tests are complete.  
