@@ -1,3 +1,13 @@
+## 2026-12-26T04:32:06Z — canonical 02:45 evidence packet validated; owner approval required
+
+- PR #1405 restores the correct timestamp sequence: retrieve the reviewed report after operator review; record the candidate after retrieval. Exact-head and post-merge Source CI passed; PR #1403's opposite rule is superseded.
+- PR #1406 is the canonical review-only packet and remains draft. Candidate `heartbeat-measurement-8663757a0db86e6355dd2e26`, packet `hb-evidence-7fb25bbf681787b7fdb5e41a`, generated `2026-12-26T04:30:58Z`. Exact-head Source CI #51897019632 passed 47/47 packet tests, 11/11 release approval, 18/18 ledger and workflow/ledger validation.
+- Scorecard 9 PASS, 1 SAFE_HOLD, 1 FAIL, 1 PARTIAL, 4 NOT_AVAILABLE, 1 NOT_DUE. Reply remains visible-unverified; no green Verified badge; parentRelationConfirmed=false; no resubmission.
+- The test reads the ledger only and confirms its bytes unchanged. No ledger append. Separate explicit owner approval required before any append; if approved, regenerate with the actual append timestamp.
+- PR #1407 duplicate validation closed unmerged; do not use its alternate candidate.
+
+---
+
 ## 2026-12-26T04:17:03Z — PR #1403 merged: offline timestamp chronology corrected
 
 - PR #1403 merge SHA `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`; exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a`.
