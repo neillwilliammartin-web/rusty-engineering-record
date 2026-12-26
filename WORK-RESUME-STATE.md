@@ -1,3 +1,32 @@
+## 2026-12-26T02:29:42Z — Resume: pinned-source evidence intake candidate
+
+**Current workstream:** Rusty Evolution milestone 5 — offline evidence intake from owner-reviewed repository heartbeat reports.  
+**Repository:** neillwilliammartin-web/rusty-engineering-record.  
+**Candidate branch:** feature/rusty-evidence-intake-20261226.  
+**Branch base:** main SHA ebf87f4cdc3b89fd75830798434ae74ca33ab38c.  
+**Current main at checkpoint:** 42deea7bb3992bc673d3bdae3ae0f3eb978f368a.  
+**Current candidate head:** ba6dc6385338e10b116aa87188244757f12e19c6.
+
+Completed:
+- Read the mandatory Rusty operator instructions and current docs before coding.
+- Added tools/rusty-learning-ledger/evidence-intake.mjs: local read-only pinned-source parser/validator; it emits deterministic candidate observations only and never appends to the learning ledger.
+- Added 31 fixture-only tests using temporary local Git repositories and a clearly labelled fixture report.
+- Pinned the exact department-completion policy version and effective timestamp 2026-12-26T02:03:21.778Z.
+- Enforced exactly 17 unique department observations for a heartbeat report, one heartbeat ID/profile, policy-window eligibility, explicit rolling-window start, exact source SHA/heading/line/evidence refs, public green Verified badge evidence, exact CPU microseconds versus rounded milliseconds, privacy/secret rejection, and no automatic ledger mutation.
+- Updated the detailed contract to align with the repository-pinned intake design.
+- Exact-SHA CI has not yet been observed. No merge is authorised until it passes and the complete diff is reviewed.
+
+Next:
+1. Open/refresh the PR against current main and confirm the merge base is clean.
+2. Run the dedicated Node 24 offline evidence-intake tests on the exact PR head.
+3. Fix any failures, re-run exact SHA, and read back the complete diff.
+4. Merge only after all checks pass.
+5. Do not import old heartbeat reports into the new measurement denominator. No report has been imported yet.
+6. Keep candidate output for human review; no automatic learning-ledger append, Notion/Cloudflare/D1/Moltbook/Firecrawl calls, AI, scheduled polling, Worker, Workflow or production integration.
+
+Production runtime, Worker, Workflow, D1, Cron, Moltbook activity, model, secrets, bindings, quotas, public-action limits and deployment configuration are unchanged.
+---
+
 ## 2026-12-26T02:20:02Z — Resume: implement offline heartbeat evidence packet validator
 
 **Current workstream:** Rusty Evolution milestone 4 — local/offline validator and importer for the v1 reviewed-heartbeat evidence packet.  
