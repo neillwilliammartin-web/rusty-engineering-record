@@ -388,14 +388,10 @@ function normalizeEvidenceUncached(value) {
     .replace(NORMALIZE_EVIDENCE_PATTERNS.protectLosses, 'lozses')
     // Correct this OCR error before removing spaces so token boundaries remain meaningful.
     .replace(NORMALIZE_EVIDENCE_PATTERNS.shirtyToThirty, 'thirty')
-    // Keep word boundaries until repeated-letter cleanup is complete. Without
-    // this, the final "n" in "fourteen newtons" collapses with the unit's
-    // initial "n", corrupting the source number before operand matching.
-    .replace(NORMALIZE_EVIDENCE_PATTERNS.stripPunctuation, ' ')
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.stripPunctuation, '')
     .replace(NORMALIZE_EVIDENCE_PATTERNS.collapseRepeatedConsonants, '$1')
     .replace(NORMALIZE_EVIDENCE_PATTERNS.restoreLosses, 'losses')
-    .replace(NORMALIZE_EVIDENCE_PATTERNS.reduceLongEloRuns, '$1$1')
-    .replace(/\\s+/gu, '');
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.reduceLongEloRuns, '$1$1');
 
   // Most challenge text contains only ordinary spellings. The common pass
   // above already handles repeated consonants and several OCR substitutions;
@@ -1893,51 +1889,97 @@ function matchTrailingChallengeNumber(value) {
   return numeric ? { phrase: numeric[1], number: Number(numeric[1]), display: numeric[1] } : null;
 }
 
-function hasGroundedTwoClawScalarOperands(challengeText) {
-  const raw = String(challengeText ?? '');
-  if (!isExplicitTwoClawScalarTotal(raw)) return false;
-  const source = normalizeEvidence(raw);
-  const forceUnits = [...source.matchAll(/newtons?/gu)];
-  if (forceUnits.length !== 2) return false;
-  const firstSegment = source.slice(0, forceUnits[0].index);
-  const secondStart = forceUnits[0].index + forceUnits[0][0].length;
-  const secondSegment = source.slice(secondStart, forceUnits[1].index);
-  const first = matchTrailingChallengeNumber(firstSegment);
-  const second = matchTrailingChallengeNumber(secondSegment);
-  if (!first || !second || first.number <= 0 || second.number <= 0) return false;
+function normalizeEvidenceWords(value) {
+  const words = String(value ?? '').split(/\\s+/u)
+    .map(word => normalizeEvidence(word))
+    .filter(Boolean);
+  const normalized = [];
+  for (let index = 0; index < words.length;) {
+    let mergedUnit = false;
+    for (let width = Math.min(3, words.length - index); width >= 2; width -= 1) {
+      const candidate = normalizeEvidence(words.slice(index, index + width).join(''));
+      if (/^newtons?$/u.test(candidate)) {
+        normalized.push('newtons');
+        index += width;
+        mergedUnit = true;
+        break;
+      }
+    }
+    if (!mergedUnit) {
+      normalized.push(words[index]);
+      index += 1;
+    }
+  }
+  return normalized;
+}
 
-  const containsUnconsumedNumber = value =>
-    /\\d/u.test(value) || [...NUMBER_WORD_VALUES.keys()].some(phrase => {
-      const normalizedPhrase = normalizeEvidence(phrase);
-      return normalizedPhrase.length > 0 && value.includes(normalizedPhrase);
-    });
-  const firstPrefix = firstSegment.slice(0, firstSegment.length - first.phrase.length);
-  const firstCues = ['clawforce', 'clawexerts', 'clawexert', 'exerts', 'exert', 'exerting'];
+function trailingNumberTokenCount(tokens, phrase) {
+  for (let count = 1; count <= Math.min(4, tokens.length); count += 1) {
+    if (normalizeEvidence(tokens.slice(-count).join('')) === phrase) return count;
+  }
+  return 0;
+}
+
+function containsUnconsumedNumberWords(tokens) {
+  const joined = tokens.join('');
+  if (/\\d/u.test(joined)) return true;
+  if (tokens.some(token => NUMBER_WORD_VALUES.has(token))) return true;
+  return [...NUMBER_WORD_VALUES.keys()].some(phrase => {
+    const normalizedPhrase = normalizeEvidence(phrase);
+    return normalizedPhrase.length > 0 && joined.includes(normalizedPhrase);
+  });
+}
+
+function deriveGroundedTwoClawScalarOperands(challengeText) {
+  const raw = String(challengeText ?? '');
+  if (!isExplicitTwoClawScalarTotal(raw)) return null;
+  const words = normalizeEvidenceWords(raw);
+  const forceUnitIndexes = words
+    .map((word, index) => word === 'newtons' ? index : -1)
+    .filter(index => index >= 0);
+  if (forceUnitIndexes.length !== 2) return null;
+
+  const firstSegment = words.slice(0, forceUnitIndexes[0]);
+  const secondSegment = words.slice(forceUnitIndexes[0] + 1, forceUnitIndexes[1]);
+  const first = matchTrailingChallengeNumber(firstSegment.join(''));
+  const second = matchTrailingChallengeNumber(secondSegment.join(''));
+  if (!first || !second || first.number <= 0 || second.number <= 0) return null;
+
+  const firstCount = trailingNumberTokenCount(firstSegment, first.phrase);
+  const secondCount = trailingNumberTokenCount(secondSegment, second.phrase);
+  if (firstCount === 0 || secondCount === 0) return null;
+
+  const firstPrefix = firstSegment.slice(0, firstSegment.length - firstCount).join('');
+  const firstCues = [
+    'clawforce', 'clawexerts', 'clawexert', 'exerts', 'exert', 'exerting',
+    'pusheswith', 'pushwith', 'pushes', 'push'
+  ];
   const firstCueEnd = firstCues.reduce((latest, cue) => {
     const index = firstPrefix.lastIndexOf(cue);
     return index >= 0 ? Math.max(latest, index + cue.length) : latest;
   }, -1);
-  if (firstCueEnd < 0 || containsUnconsumedNumber(firstPrefix.slice(firstCueEnd))) return false;
+  if (firstCueEnd < 0 ||
+      containsUnconsumedNumberWords(normalizeEvidenceWords(firstPrefix.slice(firstCueEnd)))) return null;
 
-  const secondRemainder = secondSegment.slice(0, secondSegment.length - second.phrase.length);
-  if (containsUnconsumedNumber(secondRemainder)) return false;
-  return true;
+  const secondRemainder = secondSegment.slice(0, secondSegment.length - secondCount);
+  if (containsUnconsumedNumberWords(secondRemainder)) return null;
+  return { first, second };
+}
+
+function hasGroundedTwoClawScalarOperands(challengeText) {
+  return deriveGroundedTwoClawScalarOperands(challengeText) !== null;
 }
 
 function deriveExplicitTwoClawScalarTotal(challengeText) {
   const raw = String(challengeText ?? '');
-  if (!hasGroundedTwoClawScalarOperands(raw)) return null;
-  const source = normalizeEvidence(raw);
+  const operands = deriveGroundedTwoClawScalarOperands(raw);
+  if (!operands) return null;
+  const { first, second } = operands;
   const question = deriveQuestionEvidence(raw);
-  const forceUnits = [...source.matchAll(/newtons?/gu)];
-  if (forceUnits.length !== 2 || !question) return null;
-  const first = matchTrailingChallengeNumber(source.slice(0, forceUnits[0].index));
-  const secondStart = forceUnits[0].index + forceUnits[0][0].length;
-  const second = matchTrailingChallengeNumber(source.slice(secondStart, forceUnits[1].index));
-  if (!first || !second || first.number <= 0 || second.number <= 0) return null;
+  if (!question) return null;
   const aE = first.display + ' newtons';
   const bE = second.display + ' newtons';
-  const opE = raw.match(/\band\s+the\s+other(?:\s+claw)?\s+exerts?\b/iu)?.[0] ??
+  const opE = raw.match(/\\band\\s+the\\s+other(?:\\s+claw)?\\s+exerts?\\b/iu)?.[0] ??
     'and the other claw exerts';
   if (!evidenceOccursInSource(raw, aE) || !evidenceOccursInSource(raw, bE) ||
       !evidenceOccursInSource(raw, opE) ||
@@ -1960,7 +2002,11 @@ function isUnanswerableTotalForceDirection(challengeText) {
   const asksTotalForce = /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(normalizeEvidence(question ?? '')) ||
     /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(source);
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
-  if (hasGroundedTwoClawScalarOperands(challengeText)) return false;
+  const explicitTwoClawScalarTotal = isExplicitTwoClawScalarTotal(challengeText);
+  const groundedTwoClawScalarTotal = explicitTwoClawScalarTotal &&
+    hasGroundedTwoClawScalarOperands(challengeText);
+  if (explicitTwoClawScalarTotal && !groundedTwoClawScalarTotal) return true;
+  if (groundedTwoClawScalarTotal) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Net/resultant force is a vector question: a plus cue cannot replace direction.
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return true;
