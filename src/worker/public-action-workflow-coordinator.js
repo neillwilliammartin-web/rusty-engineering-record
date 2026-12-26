@@ -380,6 +380,7 @@ export async function runPublicActionPreparationStep({
   notificationSyncSummary = null,
   leaseContinuation = null,
   profileCheckSummary = null,
+  commentOnlyContinuation = false,
   runtimeFactory = createRustyWorkerRuntime,
   heartbeatRunner = runHeartbeat
 } = {}) {
@@ -574,6 +575,7 @@ export async function runPublicActionPreparationStep({
       deferRecoveryForIndependentWork = dueJobs.some(job =>
         profilePermittedKinds.has(job?.kind) &&
         !pendingActionIds.has(job?.id) &&
+        (!commentOnlyContinuation || ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) &&
         permittedKinds?.has(job?.kind));
     }
     if (pendingForRecovery && !deferRecoveryForIndependentWork) {
@@ -715,8 +717,10 @@ export async function runPublicActionPreparationStep({
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
+    // A continuation is a second discussion slot, never a second post/follow slot.
     const jobs = dueJobs.filter(job => profilePermittedKinds.has(job?.kind) &&
       !pendingActionIds.has(job?.id) &&
+      (!commentOnlyContinuation || ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) &&
       (!permittedKinds || permittedKinds.has(job?.kind)));
     if (jobs.length === 0) {
       return {
