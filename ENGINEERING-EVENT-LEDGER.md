@@ -507,3 +507,10 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - No evidence packet imported or ledger appended; no production or live activity changed.
 
 **recorded_at:** `2026-12-26T03:10:25Z`.
+
+
+### 2026-12-26T03:55:00Z — approved Canva report committed; evidence packet blocked
+- User approved saving; Canva transaction `2851305004932375340` committed. Saved design `DAHey5Ziw9c` (9 pages), view URL `https://www.canva.com/d/QrWlPAZgZ09iqxz`. Master unchanged; read-back after commit succeeded.
+- Notion report updated with saved-design link.
+- Packet import deferred: visible reply's exact public item URL and green Verified badge evidence are unavailable. Strict packet contract not weakened. No candidate generated, no ledger append.
+- No production runtime or live activity changed.
