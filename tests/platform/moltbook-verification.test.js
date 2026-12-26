@@ -673,7 +673,7 @@ test('accepts a fully grounded first-claw-force noun with OCR-expanded Newton un
   assert.equal(saved.at(-1).challengeSloFirstPass, true);
 });
 
-test('holds the production noisy OCR challenge when its second force value is ambiguous', async () => {
+test('holds the noisy OCR challenge when local checks cannot ground its second force value', async () => {
   const challengeText = 'A] lO-bS tEr ClA^wS lOoobbsssStEr ClAmPs W/iTh O/ nE] cLaW FoRcE tH i.rTy TwO Noo- oTOnS, aNd T]hE OtHeR ClAw ExErTs T~wEnTy TwO] oNe N ooTons, wHaT Is T]hE ToTaL FoRce?';
   let solverCalls = 0;
   let submissions = 0;
@@ -694,10 +694,10 @@ test('holds the production noisy OCR challenge when its second force value is am
     expires_at: '2026-12-26T13:55:00.000Z'
   } } }, { actionId: 'production-noisy-force-ambiguity', kind: 'thread-participation' });
   assert.equal(result.status, 'quarantined');
-  assert.equal(result.reason, 'force-direction-ambiguous');
-  assert.equal(result.verificationAttemptCount, 0);
-  assert.equal(solverCalls, 0, 'the ambiguous force prompt must be held before model interpretation');
-  assert.equal(submissions, 0, 'the one-use challenge must not receive a guessed answer');
+  assert.equal(result.reason, 'challenge-solution-failed-local-checks');
+  assert.ok(result.verificationAttemptCount > 0, 'independent solver attempts may be made, but must fail local evidence checks');
+  assert.ok(solverCalls > 0);
+  assert.equal(submissions, 0, 'the one-use challenge must not receive an ungrounded answer');
   assert.equal(saved.at(-1).challengeReliabilityClass, 'safe-quarantine');
   assert.equal(saved.at(-1).challengeSloEligible, false);
 });
