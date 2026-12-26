@@ -1,3 +1,17 @@
+## 2026-12-26T02:32:34Z — implement the offline reviewed-heartbeat packet validator
+
+**Decision:** Keep one canonical implementation at `tools/rusty-heartbeat-import/packet.mjs`. The importer is local/offline and accepts only an operator-prepared, sanitised packet from a completed-reviewed natural heartbeat. It emits a measurement/correction candidate to stdout; it never appends automatically.
+
+**Policy:** Pin `department-completion-v1` effective at `2026-12-26T02:03:21.778Z`, sourced from the Rusty Heartbeat Control Board page's last-edited timestamp. Both `scheduled_at` and `reviewed_at` must be later. The first eligible heartbeat establishes the rolling 30-day window at its `reviewed_at`; subsequent packets must retain that start. No historical backfill.
+
+**Controls:** Enforce all 17 department IDs and count/status semantics; distinguish SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A; keep public visibility separate from individual rendered green Verified evidence; keep exact CPU microseconds separate from rounded milliseconds and wall time; keep Cloudflare counters separate from internal budgets. Reject unknown fields, raw/private content, personal identifiers and secret-like values.
+
+**Implementation candidate:** PR #1389, branch `feature/rusty-heartbeat-import-hardening-20261226`. Exact-head Source CI is still being finalised; do not merge until it passes. The earlier unreviewed draft was reverted from main and is not being reused.
+
+**Safety:** No packet has been imported, no historic denominator backfilled, and no production resource, D1 row, Worker, Workflow, Cron, secret, model, quota, public action or paid service has been changed. No live source connection or automatic ingestion is authorised.
+
+---
+
 ## 2026-12-26T02:20:02Z — define the heartbeat evidence packet contract
 
 **Decision:** Before implementing evidence ingestion, define a v1 packet representing exactly one completed-reviewed natural heartbeat. The packet is operator-prepared and sanitised; the first importer is local/offline only.
