@@ -1,3 +1,15 @@
+## 2026-12-26T00:42:16Z — PR #1369 RELEASED: research thread-read budget borrowing
+
+- PR #1369 merged from tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7 as 5a09f3ab0f79d01ab23b56956f3b1983df14313c.
+- Controlled release #51872219605 SUCCESS at 00:42:16Z. Worker rusty-moltbook-live version 81ed5cc4-8788-4430-9561-0dd94c6b5f14, deployment a8254b38-e6c6-4af5-ba01-4809a4b09dc1, 100% traffic. Deployed index.js SHA-256 0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f; candidate bundle archive SHA-256 f2343cacd09fe1a7e30cc93cc13a4858268ea5222ea05dd7625ed9b940b7388f.
+- Source CI #51872219677 and first-pass writing #51872219645 passed on exact merge SHA. Release-owned offline CPU profile passed. Exact PR-head checks: Source CI #51872057985, fast feedback #51872058077, offline CPU #51872058021, offline verification #51872057957 and first-pass writing #51872058043 all SUCCESS.
+- Fix: discussion candidates use the dedicated three-request thread-read lane first, then borrow unused optional research requests only. Protected discovery remains isolated. Borrowed requests are charged to optional lane; combined availability snapshot reports effective capacity. Research remains capped at 11 per profile; 49 work requests plus reserved PostHog 50th request unchanged.
+- Existing Workflow resource ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8 reused unchanged. Cron 15,45 * * * * unchanged. Cloudflare Free/D1 reserve checks passed. No D1 migration/write, paid service, plan/quota, model, secret or public-action-policy change.
+- **Operational acceptance pending:** verify natural 00:45 Profile B at 01:00 and 01:15 Profile A at 01:30. No manual heartbeat/replay. Keep uncertain replies quarantined.
+- Separate CPU breach remains under investigation: 23:45 13 ms, 00:15 7 ms. PR #1368 remains draft for offline cold-start diagnosis; this release is not a CPU fix.
+
+---
+
 ## 2026-12-26T00:42:16Z — PR #1369 RELEASED: research thread reads can use unused optional capacity
 
 - PR #1369 merged at 2026-12-26T00:40:10Z from exact tested head `11c5a4b14167ac6758bde27e35a83e2209ecaae7` as release commit `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
