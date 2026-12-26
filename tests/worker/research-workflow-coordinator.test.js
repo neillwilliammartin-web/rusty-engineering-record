@@ -257,6 +257,85 @@ test('Profile B gives fresh discussion candidates first access to protected read
   });
 });
 
+test('Profile B refreshes the consumed thread-read budget before selecting a due RSS feed', async () => {
+  const candidate = {
+    id: 'discussion-candidate:last-protected-read',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 9,
+    submolt: 'technology'
+  };
+  const candidateQueries = [];
+  const cursorLookups = [];
+  const scheduleLookups = [];
+  let historyLoads = 0;
+  const afterLastProtectedRead = snapshot({
+    scopeId: 'heartbeat-scope',
+    used: { 'research-thread-reads': 3 }
+  });
+  const repository = {
+    async getNextJoinedConversationWorkUnit() { return null; },
+    async getNextDiscussionCandidateWorkUnit(input) {
+      candidateQueries.push(input);
+      return input.completedWorkUnitKeys.includes('discussion-candidate:' + candidate.id)
+        ? null : candidate;
+    },
+    async listRecentPublicComments() {
+      historyLoads += 1;
+      return [];
+    },
+    async getResearchRecord(id) {
+      cursorLookups.push(id);
+      return id === 'feed-scan-cursor:b'
+        ? { id, status: 'active', nextFeedId: 'bank-of-england-news' }
+        : null;
+    },
+    async listResearchRecords() { return []; },
+    async getSchedule(key) {
+      scheduleLookups.push(key);
+      if (key === 'discussions') return '2026-12-21T21:00:00.000Z';
+      if (key === 'feeds:b') return '2026-12-21T20:30:00.000Z';
+      return null;
+    }
+  };
+  const fake = fakeRuntime({
+    repository,
+    result: async input => ({
+      workUnit: { ...input.workUnit, completed: true },
+      subrequestBudgetSnapshot: afterLastProtectedRead
+    })
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({
+      subrequestBudgetSnapshot: snapshot({
+        scopeId: 'heartbeat-scope',
+        used: { 'research-thread-reads': 2 }
+      })
+    }),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.deepEqual(outcome.workUnit, {
+    kind: 'discussion-candidate',
+    recordId: candidate.id
+  });
+  assert.deepEqual(outcome.nextWorkUnit, {
+    kind: 'rss-feed',
+    recordId: 'b:bank-of-england-news'
+  });
+  assert.equal(candidateQueries.length, 1,
+    'do not load a fourth candidate using the stale pre-step thread-read budget');
+  assert.equal(historyLoads, 1);
+  assert.deepEqual(cursorLookups, ['feed-scan-cursor:b']);
+  assert.ok(scheduleLookups.includes('feeds:b'));
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-thread-reads'].used, 3);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes['research-optional'].used, 0,
+    'the due RSS feed retains the optional request when the protected thread-read lane is exhausted');
+});
+
 test('Profile B stops scheduling read-dependent research work after its protected thread-read lane is exhausted', async () => {
   const usedSnapshot = snapshot({
     scopeId: 'heartbeat-scope',
