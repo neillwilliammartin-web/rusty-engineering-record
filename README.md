@@ -8,7 +8,7 @@
 
 **Fix deployed:** PR #1372 merged as `1d9f178e8d84bdfb9b8f829b519abd62527c7339`. It fixes legacy visible-unverified recovery classification and continuation starvation. First pass remains GET-only; safe isolated old replies cannot monopolise the continuation; pending IDs remain excluded; no uncertain reply is resubmitted.
 
-**Latest heartbeat before deployment:** 01:15 Profile A created five accepted thread-participation jobs; all remained queued because both public-action preparation opportunities were spent on GET-only recovery. This was not cap exhaustion (49/50 shared actions remained). Next natural validation is 01:45 Profile B / review 02:00 UTC.
+**Latest heartbeat before deployment:** 01:15 Profile A created five accepted thread-participation jobs; all remained queued because both public-action preparation opportunities were spent on GET-only recovery. This was not cap exhaustion (49/50 shared actions remained). First post-release validation: 01:45 Profile B / review 02:00 UTC; then 02:15 Profile A / review 02:30 UTC to check the five queued jobs.
 
 **CPU:** 23:45 = 13.802 ms FAIL; 00:45 = 10.100 ms FAIL; 01:15 = 4.317 ms PASS. Strict <10 ms remains for operational acceptance; continue natural samples and keep Workflow per-step CPU NOT AVAILABLE unless exact evidence exists.
 
