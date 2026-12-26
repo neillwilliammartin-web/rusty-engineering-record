@@ -49,7 +49,9 @@ function makePacket(overrides = {}) {
   const evidence = [
     ref('heartbeat_report', 'fixture:reviewed-report'),
     ref('scheduled_cron_cpu', 'fixture:cron-cpu'),
-    ref('public_readback', 'fixture:comment-readback')
+    ref('public_readback', 'fixture:comment-readback'),
+    ref('cloudflare_reserve', 'fixture:cloudflare-reserves'),
+    ref('internal_budget', 'fixture:internal-budgets')
   ];
   const packet = {
     test_fixture: true,
@@ -242,6 +244,17 @@ test('requires exact Cron CPU microseconds to have a matching evidence reference
   assert.equal(validateHeartbeatPacket({ ...fixturePacket, runtime: roundedOnly }, { allowTestFixtures: true }), true);
 });
 
+test('rejects unsupported evidence source kinds and unproven resource snapshots', () => {
+  const evidence = fixturePacket.evidence_refs.map(x => ({ ...x }));
+  evidence[0].source_kind = 'private_inbox';
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, evidence_refs: evidence }, { allowTestFixtures: true }), /not an approved evidence kind/);
+  const resources = {
+    ...fixturePacket.resources,
+    internal_budgets: { ...fixturePacket.resources.internal_budgets, source_ref: 'unreferenced:budget-source' }
+  };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, resources }, { allowTestFixtures: true }), /observed values require/);
+});
+
 test('keeps Cloudflare account reserves separate from internal budgets', () => {
   const resources = {
     ...fixturePacket.resources,
@@ -285,6 +298,7 @@ test('builds a valid review-required measurement candidate without adding lesson
   assert.equal(event.lesson, null);
   assert.equal(event.interpretation, null);
   assert.equal(event.department_measurements.length, 17);
+  assert.ok(event.evidence.some(item => item.kind === 'repository_report' && item.ref === 'fixture:report-page'));
 });
 
 test('rejects a packet or heartbeat already present in the ledger', () => {
