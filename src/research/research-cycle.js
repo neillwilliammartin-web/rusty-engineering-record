@@ -2073,6 +2073,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
+  let feedCursorCheckpointSaved = false;
   const profileFeeds = !Array.isArray(settings.feeds) ? []
     : workProfile === 'a' ? settings.feeds.filter(feed => feed.lane === 'rusty_self')
       : workProfile === 'b' ? settings.feeds.filter(feed => feed.lane !== 'rusty_self')
@@ -2252,6 +2253,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           summary: 'Next RSS feed: ' + nextFeedId,
           evidence: { nextFeedId, lastScannedFeedId, feedBudgetExhausted }
         });
+        feedCursorCheckpointSaved = true;
       }
       if (feedBudgetExhausted) {
         await schedule(feedScheduleKey, 15 * 60_000);
@@ -2589,8 +2591,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       ? workUnit.recordId.slice(workProfile.length + 1) : null;
     const rssFeedScan = rssFeedId
       ? summary.feedScans.find(scan => scan.feedId === rssFeedId) ?? null : null;
-    const rssFeedDeferredForBudget = rssFeedScan?.status === 'deferred' &&
-      rssFeedScan.requestSent === false &&
+    const rssFeedDeferredForBudget = feedCursorCheckpointSaved &&
+      rssFeedScan?.status === 'deferred' && rssFeedScan.requestSent === false &&
       ['PROTECTED_SUBREQUEST_LANE_EXHAUSTED', 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED'].includes(rssFeedScan.errorCode);
     summary.workUnit = {
       kind: workUnit.kind,
