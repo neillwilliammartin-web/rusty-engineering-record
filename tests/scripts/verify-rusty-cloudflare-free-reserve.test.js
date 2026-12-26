@@ -310,6 +310,14 @@ function workflowInstancesResponse(instances = []) {
   };
 }
 
+function erroredWorkflowInstancesResponse(instances = []) {
+  return {
+    success: true,
+    result: instances,
+    result_info: { count: instances.length, total_count: instances.length, per_page: 100, cursor: null }
+  };
+}
+
 function completeInstance(index = 0, createdOn = '2026-12-22T00:15:00.000Z', overrides = {}) {
   return {
     id: 'rusty-online-20261222003000' + String(index).padStart(3, '0'),
@@ -1511,15 +1519,15 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failures through read-only instance detail requests', async () => {
+test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
   const calls = [];
   const now = new Date('2026-12-25T07:53:00.000Z');
   const cpuUntil = '2026-12-25T07:43:00.000Z';
   const cpuStart = '2026-12-23T07:43:00.000Z';
   const workflowCpuStart = '2026-12-25T01:43:00.000Z';
-  const workflowWithThirteenErrors = activeRustyWorkflow({
+  const workflowWithTwelveErrors = activeRustyWorkflow({
     instances: {
-      queued: 0, running: 0, paused: 0, waiting: 0, errored: 13,
+      queued: 0, running: 0, paused: 0, waiting: 0, errored: 12,
       complete: 78, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
     }
   });
@@ -1539,6 +1547,19 @@ test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failu
     ...currentDayCompletedInstances,
     ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
   ];
+  // This 12-item set matches Cloudflare's current status=errored inventory.
+  // knownHistoricalErroredInstanceId remains in the immutable allowlist but
+  // Cloudflare now returns instance_not_found for it, so it is intentionally
+  // absent from the current list.
+  const retainedHistoricalErrors = [
+    preparedActionErroredInstance(),
+    completedKeyLimitErroredInstance(),
+    profileB0645ErroredInstance(),
+    profileB0845ErroredInstance(),
+    reservationRecovery1345ErroredInstance(),
+    reservationRecoveryErroredInstance(),
+    ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
+  ];
   const fetchImpl = async (url, options) => {
     calls.push({ url: String(url), method: options?.method });
     const continuationFailure = publicActionContinuationErroredFixtures.find(expected =>
@@ -1548,10 +1569,10 @@ test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failu
       ? graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart })
       : String(url).endsWith('/settings')
         ? workerSettingsResponse()
-        : String(url).includes('/instances?')
-          ? workflowInstancesResponse(currentDayInstances)
-          : String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)
-            ? historicalErroredWorkflowDetails()
+        : String(url).includes('status=errored')
+          ? erroredWorkflowInstancesResponse(retainedHistoricalErrors)
+          : String(url).includes('/instances?')
+            ? workflowInstancesResponse(currentDayInstances)
             : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
               ? preparedActionErroredWorkflowDetails()
               : String(url).endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
@@ -1566,7 +1587,7 @@ test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failu
                         ? reservationRecoveryErroredWorkflowDetails()
                         : continuationFailure
                           ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
-                          : workflowWithThirteenErrors;
+                          : workflowWithTwelveErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1579,7 +1600,6 @@ test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failu
     now
   });
   const expectedIds = [
-    knownHistoricalErroredInstanceId,
     knownPreparedActionErroredInstanceId,
     knownCompletedKeyLimitErroredInstanceId,
     knownProfileB0645ErroredInstanceId,
@@ -1588,11 +1608,17 @@ test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failu
     knownReservationRecoveryErroredInstanceId,
     ...publicActionContinuationErroredFixtures.map(expected => expected.id)
   ];
+  assert.ok(calls.some(call =>
+    call.method === 'GET' && call.url.includes('/instances?per_page=100&status=errored')
+  ));
   for (const id of expectedIds) {
     assert.ok(calls.some(call =>
       call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + id)
     ));
   }
+  assert.equal(calls.some(call =>
+    call.method === 'GET' && call.url.endsWith('/instances/' + knownHistoricalErroredInstanceId)
+  ), false, 'an expired allowlist entry must not be fetched as a current error');
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
   assert.equal(result.accountWideWorkflowInstancesToday, 16);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 784);
@@ -1619,9 +1645,19 @@ test('runCloudflareFreeReserveCheck verifies all thirteen exact historical failu
 
   const additionalErrorFetch = async (url, options) => {
     const response = await fetchImpl(url, options);
+    if (String(url).includes('status=errored')) {
+      const body = await response.json();
+      body.result.push({ id: 'rusty-online-20261226081500000', status: 'errored' });
+      body.result_info.count += 1;
+      body.result_info.total_count += 1;
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
     if (String(url).includes('/workflows?per_page=100')) {
       const body = await response.json();
-      body.result[0].instances.errored = 14;
+      body.result[0].instances.errored = 13;
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'content-type': 'application/json' }
