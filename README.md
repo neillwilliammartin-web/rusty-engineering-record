@@ -1,24 +1,22 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-25-1606.md](CURRENT-HANDOVER-2026-12-25-1606.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0049.md](CURRENT-HANDOVER-2026-12-26-0049.md)
 
-**As of:** 2026-12-25T16:05:51Z
+**As of:** 2026-12-26T00:49:00Z
 
-**Production:** Worker v417 at 100%; version `d131cf49-bc7f-4933-9cda-db17798b427f`; deployment `525b38a5-4838-44bf-8017-784676d83ec0`. PR #1364 is source-merged but not deployed; its release was blocked safely at the active-Workflow gate.
+**Production:** Worker v423 at 100%; version `81ed5cc4-8788-4430-9561-0dd94c6b5f14`; deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`. PR #1369 is merged and controlled release #51872219605 completed SUCCESS at 00:42:16Z.
 
-**Latest heartbeat:** 15:45 Profile B completed at Workflow level (33 steps, no execution error), but logical status is `completed-with-holds`. One new notification reply is visible-unverified; no green Verified badge. Full report: [Notion — 15:45 Profile B, reviewed 16:00](https://app.notion.com/p/44181affb0fd81c8a25ac7bdcf73babd?pvs=204).
+**Latest heartbeat:** 00:45 Profile B completed 31 Workflow steps without execution error, but logical status is `completed-with-holds`; 7 discovery sources and 3 candidates completed, fourth deferred because thread3/3 and optional1/1 were exhausted. Next direct Profile A validation 01:15 / review 01:30.
 
-**Active candidate:** PR #1366 is the sole open draft at exact head `8391f3d682cb5c6b24480639895125bc239d1341`. Four exact-head GitHub Actions checks pass; offline verification regression is N/A by path filter and covered by Source CI. PR #1367 was closed unmerged after its source/test files were preserved in #1366 and archived at exact SHA.
+**Active candidate:** PR #1368 remains a draft CPU diagnostic only; it is not part of the released research fix.
 
-**Policy:** 50 shared published comments/replies per UTC day across both profiles; no notification-only publishing sub-cap; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
+**Policy:** 50 shared published comments/replies per UTC day across both profiles; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
 
-**Next:** 16:15 natural Profile A / 16:30 UTC review. Pending public readback recovery at 16:17:57.708 UTC; no manual heartbeat/replay, public test, restart, pause, rollback or redeploy. PR #1366 stays draft until recovery and safe release preflight.
+**Next:** 01:15 natural Profile A / 01:30 UTC review. CPU 00:45 event summary is 10ms; exact microsecond readback pending. Two old replies remain visible-unverified and quarantined. No manual heartbeat/replay, public test, restart, pause or redeploy.
+
 
 
 ---
-
-
-
 
 ## 24 December 2026, 06:33 UTC — v376 RELEASED; operational acceptance pending
 

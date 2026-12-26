@@ -1,3 +1,14 @@
+## 2026-12-26T00:49Z — PR #1369 RELEASED; research acceptance pending
+
+- Runtime release PR #1369 merged at 00:40:10Z; merge SHA `5a09f3ab0f79d01ab23b56956f3b1983df14313c`; exact candidate `11c5a4b14167ac6758bde27e35a83e2209ecaae7`.
+- Controlled release #51872219605 SUCCESS at 00:42:16Z. Worker v423 / `81ed5cc4-8788-4430-9561-0dd94c6b5f14`, deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`, 100% traffic; deployed index SHA `0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f`.
+- Root cause: 00:15 Profile A exhausted its dedicated 3 thread reads while optional research 4 and discovery 4 remained unused; strict lane isolation deferred a higher-priority discussion candidate. PR #1369 permits candidate reads to borrow only unused optional research capacity after dedicated thread reads are spent. Discovery remains protected; aggregate research 11/profile and overall 49+1 PostHog request plan unchanged.
+- Exact candidate gates passed: 2,425 Source CI tests, 11/11 offline verification, fast feedback, first-pass writing, offline CPU profile. Merge-SHA Source CI and first-pass writing passed.
+- 00:45 Profile B completed 31 steps, no execution error, 7 discovery sources and 3 candidates. Fourth candidate deferred because thread reads 3/3 and optional 1/1 were both exhausted. This run did not exercise optional borrowing; direct Profile A validation remains pending at 01:15, review 01:30.
+- 00:45 event CPU summary 10 ms; exact microseconds pending. Do not mark CPU acceptance PASS. 48h legacy baseline 96 samples: median 4.384 ms, p95 10.622 ms, max 13.802 ms, baseline-only. Root cause not established.
+- Two old public replies remain visible-unverified and quarantined; no new public writes or resubmissions. D1/AI/Workflow bindings, Cron and £0 / Free constraints preserved; no D1 row write/migration.
+
+
 ## 2026-12-26T00:42:16Z — PR #1369 RELEASED; research thread-read budget fix live
 
 **Production release is complete and independently read back. Operational acceptance is pending natural heartbeat evidence.** This supersedes the 00:07:25Z investigation checkpoint below; the separate 23:45 CPU breach investigation remains open.

@@ -1,3 +1,12 @@
+## 2026-12-26 — Research thread-read borrowing and scoped deployment authorization
+
+- Fresh discussion-candidate thread reads use the dedicated three-request thread pool first. Once exhausted, they may borrow only from still-unused optional research capacity because candidates outrank lower-priority RSS/follow work.
+- Protected discovery capacity never lends; no borrowing across profiles. Borrowed requests are charged to the optional lane in the durable envelope. Aggregate research remains 11 requests/profile; overall Worker budget remains 49 plus the reserved PostHog 50th request.
+- This policy was implemented by PR #1369 and released as Worker v423. The prior 00:07 instruction holding deployment was superseded by the owner's later explicit request in this session to investigate, test and deploy this specific research fix; all exact-SHA and controlled release gates passed. This does not authorize unrelated production changes.
+- First natural Profile B run at 00:45 had optional capacity already exhausted (1/1), so it did not exercise borrowing. Direct Profile A validation remains pending at 01:15 / 01:30 review.
+- 00:45 event CPU summary is 10ms; exact microsecond readback pending. Keep strict <10ms CPU rule; do not mark PASS without exact evidence.
+
+
 ## 2026-12-26T00:07:25Z — 23:45 scheduled CPU breach; cold-start attribution investigation opened
 
 **Production remains unchanged. CPU acceptance is FAILED for the 23:45 invocation; code-level cause is not yet established.**

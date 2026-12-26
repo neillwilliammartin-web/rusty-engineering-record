@@ -1,3 +1,13 @@
+## 2026-12-26T00:49Z — Current branch and PR state
+
+- `rusty-production-release-20261211` points to merge commit `5a09f3ab0f79d01ab23b56956f3b1983df14313c`, PR #1369.
+- PR #1369 merged at 00:40:10Z; exact candidate `11c5a4b14167ac6758bde27e35a83e2209ecaae7`. Controlled release #51872219605 SUCCESS at 00:42:16Z; Worker v423 at 100%.
+- PR #1369 change: candidate thread reads may borrow unused optional research capacity after dedicated 3-read pool is exhausted; protected discovery never lends; aggregate research remains 11/profile.
+- Exact checks: Source CI #51872057985 (2,425 tests, 11/11 verification) PASS; fast feedback #51872058077 PASS; first-pass writing #51872058043 PASS; offline CPU profile #51872058021 PASS; merge-SHA Source CI #51872219677 and first-pass #51872219645 PASS.
+- PR #1368 remains an unrelated draft CPU diagnostic candidate; no runtime change from it is deployed.
+- Operational acceptance for PR #1369 remains pending direct Profile A natural heartbeat at 01:15 UTC / review 01:30 UTC. 00:45 Profile B had no optional capacity to borrow.
+
+
 ## 2026-12-26T00:42:16Z — PR #1369 merged and RELEASED
 
 - PR #1369, Let discussion candidates borrow unused optional research capacity, merged from exact tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7 as release commit 5a09f3ab0f79d01ab23b56956f3b1983df14313c.

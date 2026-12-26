@@ -1,3 +1,18 @@
+## 2026-12-26T00:49:00Z — Resume from released PR #1369
+
+Current production: Worker v423 (`81ed5cc4-8788-4430-9561-0dd94c6b5f14`) at 100%, deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`, merge `5a09f3ab0f79d01ab23b56956f3b1983df14313c`. Controlled release #51872219605 SUCCESS at 00:42:16Z. Cron `15,45 * * * *`; existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; no D1 write/migration.
+
+PR #1369 fixed research thread-read budget priority: dedicated thread pool first, then unused optional research capacity may be borrowed by higher-priority discussion candidates; never borrow discovery or another profile. Aggregate research remains 11/profile; total 49 plus reserved PostHog 50th. Candidate SHA `11c5a4b14167ac6758bde27e35a83e2209ecaae7`; 2,425 tests, 11/11 offline verification and all exact-head gates passed.
+
+00:45 Profile B finished with 7 discovery sources, 3 candidate work units complete, fourth deferred because thread3/3 and optional1/1 both exhausted. Research checkpoint incomplete; this did not exercise borrowing because no optional capacity remained. Two old notification replies remain visible-unverified; no new public writes. Do not resubmit.
+
+Next:
+- 00:55–01:00: exact Cloudflare microsecond CPU for 00:45 scheduled event. Event summary says 10ms; exact result pending.
+- 01:15 natural Profile A, review at 01:30: direct test of the new borrowing path. Check thread/optional durable counters and checkpoint status. If optional pool is consumed before candidate reads, identify which higher-priority work used it; do not assume the borrowing path should still work.
+- CPU acceptance remains unconfirmed. 48h legacy baseline p95 10.622ms, max13.802ms, baseline-only. Do not claim PASS or attribute the latest sample to this code change from one event.
+- No manual heartbeat/replay, public test, restart, pause, paid service, D1 migration or secret exposure. Keep £0 / Cloudflare Free, Gemma 4 26B, public caps and uncertain-item quarantine.
+
+
 ## 2026-12-26T00:42:16Z — production release complete; next natural validation 00:45 / 01:15
 
 ### Current production state

@@ -1,3 +1,12 @@
+## 2026-12-26T00:49Z — Research request-budget priority decision
+
+Decision implemented in PR #1369: fresh discussion-candidate thread reads use the dedicated thread-read pool first. If it is exhausted, they may borrow only remaining `research-optional` capacity because candidate reading outranks lower-priority RSS/follow work. The protected discovery pool and other profiles never lend.
+
+The durable envelope continues to charge each borrowed request to `research-optional`; the effective thread-read availability snapshot combines dedicated and remaining optional capacity. Per-profile aggregate research cap remains 11; overall Worker budget remains 49 plus reserved PostHog request 50. No Cloudflare request limit, daily quota or account plan increased.
+
+Evidence: 00:15 Profile A had thread3/3, optional0/4, discovery0/4 and deferred a candidate. PR #1369 exact tests passed; 00:45 Profile B had thread3/3 and optional1/1, so there was no unused capacity to borrow. Next direct Profile A validation is 01:15 natural heartbeat / 01:30 review.
+
+
 ## 2026-12-26T00:42:16Z — discussion thread reads may borrow unused optional research capacity
 
 **Decision:** Discussion-candidate thread reads spend the dedicated three-request research-thread-reads pool first. Once exhausted, they may borrow only from unused research-optional capacity. The protected discovery pool never lends.

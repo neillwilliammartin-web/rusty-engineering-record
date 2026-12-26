@@ -1,3 +1,16 @@
+## 2026-12-26T00:42:16Z — Controlled PR #1369 deployment SUCCESS
+
+- PR #1369 merged at 00:40:10Z. Candidate `11c5a4b14167ac6758bde27e35a83e2209ecaae7`; merge commit `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
+- Release workflow [#51872219605](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51872219605) SUCCESS at 00:42:16Z; all controlled release steps passed.
+- Worker v423 ID `81ed5cc4-8788-4430-9561-0dd94c6b5f14`; deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`; independent Cloudflare readback confirms 100% traffic.
+- Deployed index SHA-256 `0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f`; archive SHA-256 `f2343cacd09fe1a7e30cc93cc13a4858268ea5222ea05dd7625ed9b940b7388f`.
+- Existing Workflow resource `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` reused. Existing D1/AI/secret/Workflow bindings, `standard` usage model, test mode false, public actions enabled, Cron `15,45 * * * *` preserved. No D1 migration/row write, paid service, model or quota change.
+- Exact source CI artifact #17881273456 SHA-256 `d90f6b2804524ffca27a62146fff1dc5fdfe7690c2e99a40af6a88b5069e9254`; offline CPU profile artifact #17882361976 SHA-256 `faba34d1af23f13dc628a1d1d3f26a078ff061fcee90eb718a27445f9dc5f7e3`.
+- Release preflight account snapshot: AI 69.459 neurons/10,000; Worker requests 4/100,000; D1 31,351 rows read, 422 written, 10 databases, storage 133,898,240 bytes, largest DB 120,258,560 bytes.
+- 48-hour legacy Cron baseline 96 samples, median 4.384ms, p95 10.622ms, max 13.802ms; baseline-only, not a post-activation CPU PASS.
+- First natural 00:45 Profile B heartbeat completed 31 steps with holds; research incomplete because thread3/3 and optional1/1 exhausted. Direct Profile A validation pending at 01:15 / review 01:30.
+
+
 ## 2026-12-26T00:42:16Z — PR #1369 RELEASED; research budget fix deployed
 
 - PR #1369 merged from exact tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7 as release commit 5a09f3ab0f79d01ab23b56956f3b1983df14313c.
