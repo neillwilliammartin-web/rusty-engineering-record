@@ -6,6 +6,13 @@ import { join } from 'node:path';
 import { createJsonResearchRepository } from '../../src/research/research-repository.js';
 import { COMMENT_DRAFT_QA_GUIDANCE, compactDiscussionBody, runAutonomousResearchCycle, recordVerifiedLearning } from '../../src/research/research-cycle.js';
 import { MAX_CONVERSATION_FOLLOW_UPS } from '../../src/research/conversation-policy.js';
+
+const validCommentEditorialReview = Object.freeze({
+  passed: true,
+  tier: 'bronze',
+  total: 6,
+  scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
+});
 // Regression coverage: the Workflow lane must close capped conversations without another thread read.
 
 test('research-cycle comment QA leaves response length and paragraph structure to the subject', () => {
@@ -1325,6 +1332,7 @@ test('return visits get first call on the shared AI budget before new discussion
     return { accepted: true, text: input.purpose === 'conversation-follow-up'
       ? 'That is the important part: the reply has to address what changed, not just repeat the original post.'
       : 'A useful point is that memory only matters when it changes what the agent does next. What would you want it to retain?',
+      editorialReview: validCommentEditorialReview,
       aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const result = await runAutonomousResearchCycle({ now: '2026-12-08T04:00:00Z', settings: { interests: ['AI'] }, sources, writing,
@@ -2492,6 +2500,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
         text: 'I reckon checking the queue receipt prevents repeat tickets, but the printer still wants overtime.',
         firstAttemptFailure: 'writing-quality-rejected',
         firstAttemptRejectedText: 'Thanks for sharing, that is certainly something worth considering.',
+        editorialReview: validCommentEditorialReview,
         firstAttemptDiagnostics: {
           reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-needs-improvement'],
           editorialReview: {
@@ -2566,7 +2575,7 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
     async draftComment() {
       draftCalls += 1;
       if (draftCalls === 1) return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
-      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
@@ -2859,7 +2868,7 @@ test('Profile A checks three fresh discussions and still spends its fourth optio
           accepted: true,
           selfChecked: true,
           text: 'If agents recover after tool failures, why does one bad handoff still become a full-blown panic?',
-          editorialReview: { passed: true, total: 9 },
+          editorialReview: validCommentEditorialReview,
           aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-20b',
             neurons: 12, reservationId: 'one-call-test-reservation', usageVerified: true }
         };
