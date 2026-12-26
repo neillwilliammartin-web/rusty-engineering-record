@@ -1,3 +1,14 @@
+## 2026-12-26T01:36Z — PR #1372 exact-head validation PASS; public-action starvation repair pending release
+
+- Natural Profile A heartbeat `rusty-online-20261226011500000` created five accepted thread-participation jobs (three first-pass, two repaired); all remained queued. Both public-action preparation opportunities performed GET-only recovery; no new discussion comment was submitted. Shared cap 49/50 remaining.
+- Root cause confirmed: the old notification reply `notification-reply:076b72b9-f812-4b80-a182-2da0e4ae24f7` has accepted/verified/published receipt and matching anonymous public-thread visibility, but its rendered green Verified badge remains unconfirmed. Actual legacy readback status `unknown` was not recognised by the isolation predicate, and continuation could repeat recovery rather than progress independent comments.
+- PR #1372 draft candidate exact head `718823792100fb7f5cc8649524da1a86f3f2bc05` includes safe legacy evidence recognition and continuation fairness. No resubmission; no green-badge PASS inferred.
+- Exact-head checks: Source CI #51878281216 SUCCESS; fast feedback #51878281214 SUCCESS; first-pass writing #51878281242 SUCCESS; offline CPU profile #51878281257 SUCCESS. Full offline test suite, exact-SHA proof, production/isolated dry-runs and reproducible build checks passed.
+- PR #1371 closed unmerged as superseded. PR #1372 remains DRAFT; no merge/deployment.
+- CPU: 00:45 10.100ms FAIL; 01:15 4.317ms PASS; 23:45 13.802ms FAIL. Strict <10ms remains; next natural sample 01:45. Production Worker v423 at 100%; no production D1 write/migration or Moltbook action; £0/Cloudflare Free and Gemma 4 26B unchanged.
+
+---
+
 ## 2026-12-26T00:42:16Z — PR #1369 RELEASED: research thread-read budget borrowing
 
 - PR #1369 merged from tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7 as 5a09f3ab0f79d01ab23b56956f3b1983df14313c.
