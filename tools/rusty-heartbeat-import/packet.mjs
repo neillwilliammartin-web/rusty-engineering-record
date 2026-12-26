@@ -727,18 +727,19 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
     fail('rolling_30d_window_start_at must equal max(first eligible reviewed_at, current reviewed_at minus 30 days).');
   }
 
+  const supersededIds = new Set(priorForHeartbeat.flatMap(event => event.supersedes ?? []));
+  const activePriorMeasurements = priorForHeartbeat.filter(event => !supersededIds.has(event.event_id));
   let eventType = 'measurement';
   let supersedes = [];
-  if (priorForHeartbeat.length > 0) {
-    const latestPriorMeasurement = priorForHeartbeat[priorForHeartbeat.length - 1];
-    if (!packet.correction_of_event_id ||
-        latestPriorMeasurement.event_id !== packet.correction_of_event_id) {
-      fail('Duplicate heartbeat measurement; a correction must reference the latest exact measurement event.');
+  if (activePriorMeasurements.length > 0) {
+    if (!packet.correction_of_event_id || activePriorMeasurements.length !== 1 ||
+        activePriorMeasurements[0].event_id !== packet.correction_of_event_id) {
+      fail('Duplicate heartbeat measurement; a correction must reference the one current unsuperseded measurement event.');
     }
     eventType = 'correction';
-    supersedes = [latestPriorMeasurement.event_id];
+    supersedes = [activePriorMeasurements[0].event_id];
   } else if (packet.correction_of_event_id) {
-    fail('correction_of_event_id does not identify an existing measurement event for this heartbeat.');
+    fail('correction_of_event_id does not identify an existing unsuperseded measurement event for this heartbeat.');
   }
 
   const eventId = 'heartbeat-measurement-' +
@@ -849,13 +850,15 @@ async function main(argv) {
         event.topic === 'heartbeat-measurement' &&
         ['measurement', 'correction'].includes(event.event_type)
       );
-      const latestPriorMeasurement = priorMeasurements[priorMeasurements.length - 1];
-      if (latestPriorMeasurement &&
-          latestPriorMeasurement.event_id !== packet.correction_of_event_id) {
-        fail('Duplicate heartbeat measurement; an explicit correction must reference the latest exact measurement event.');
+      const supersededIds = new Set(priorMeasurements.flatMap(event => event.supersedes ?? []));
+      const activePriorMeasurements = priorMeasurements.filter(event => !supersededIds.has(event.event_id));
+      if (activePriorMeasurements.length > 0 &&
+          (activePriorMeasurements.length !== 1 ||
+           activePriorMeasurements[0].event_id !== packet.correction_of_event_id)) {
+        fail('Duplicate heartbeat measurement; a correction must reference the one current unsuperseded measurement event.');
       }
-      if (!latestPriorMeasurement && packet.correction_of_event_id) {
-        fail('correction_of_event_id does not identify an existing measurement event for this heartbeat.');
+      if (activePriorMeasurements.length === 0 && packet.correction_of_event_id) {
+        fail('correction_of_event_id does not identify an existing unsuperseded measurement event for this heartbeat.');
       }
     }
     process.stdout.write('PASS: reviewed heartbeat packet validated; no ledger write performed.\n');
