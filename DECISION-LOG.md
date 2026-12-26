@@ -1,3 +1,14 @@
+## 2026-12-26T02:07:53Z — establish Rusty Development Brain and learning ledger
+
+**Decision:** Start Rusty Evolution with a durable evidence-led Development Brain and append-only learning ledger. This first milestone is documentation-only; it does not connect to production or grant Rusty new production permissions.
+
+**Rationale:** The owner approved continuing the previously agreed Evolution direction. The repository already contains the Evolution/session-resilience charter and a separate append-only engineering event ledger, but no dedicated learning record for distilled lessons, hypotheses and improvement proposals.
+
+**Implementation:** Branch `docs/rusty-development-brain-ledger-20261226` from `main` SHA `1450f1c12f9bd53cb0e48f2489fb96ee0c545825`. Add `RUSTY-DEVELOPMENT-BRAIN.md` and `learning-ledger/2026-12.jsonl`. The learning ledger is distinct from `ENGINEERING-EVENT-LEDGER.md`: it stores evidence-linked learning, not duplicate build/deploy history. The initial JSONL event records initialization only; no historical operational data is backfilled.
+
+**Safety:** No Worker/runtime source, D1, Workflow, Cron, Moltbook, model, secret, binding, quota, public-action policy or deployment setting changed. No production D1 write/migration, live public action, synthetic heartbeat, challenge replay, paid service or production experiment. £0 / Cloudflare Free and Gemma 4 26B remain unchanged.
+
+**Next:** Review/merge the documentation-only PR, then implement and test a local-only JSONL validator/append helper. No automatic heartbeat ingestion or production integration until offline proof and a separate owner-approved scope.
 ## 2026-12-26T01:40Z — deploy comment recovery fairness fix; preserve uncertain-comment quarantine
 
 **Decision implemented:** Keep first-pass readback recovery GET-only and recovery-first. A safely isolated accepted/verified/published comment whose rendered green badge remains unconfirmed must not consume the same-heartbeat continuation if an independent due comment/reply exists. The pending action ID remains excluded, and no resubmission is allowed.
