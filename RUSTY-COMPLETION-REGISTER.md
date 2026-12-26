@@ -1,3 +1,16 @@
+## 2026-12-26T01:40Z — PR #1372 RELEASED as Worker v425; operational acceptance pending
+
+- PR #1372 merged from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` as `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
+- Controlled release #51878615626 SUCCESS at 01:40:17Z. Worker `rusty-moltbook-live` v425 / version `1fc1253e-3e0f-4bfa-a24d-cdf59721defd`, deployment `79a31681-3dd9-4b3a-ac07-7781fcde32c0`, 100% traffic.
+- Exact PR-head checks #51878406449 Source CI, #51878406488 fast feedback, #51878406431 first-pass writing, #51878406453 offline CPU profile all SUCCESS. Merge-SHA Source CI #51878615625 and writing #51878615648 PASS; controlled release-owned offline CPU profile and every production preflight/deployment step PASS.
+- Fix: safely isolate exact accepted/verified/published visible-unverified comment receipts with legacy anonymous `unknown` readback status; preserve first-pass GET-only recovery; allow same-heartbeat continuation to progress independent due comment/reply only when all pending markers are safely isolatable. Pending IDs remain excluded; posts/follows blocked; Profile B allowlist retained. No uncertain resubmission.
+- 01:15 Profile A evidence: five accepted discussion jobs (three first-pass, two repaired) remained queued while both public-action preparation opportunities were GET-only recovery; shared allowance 49/50. Old replies remain visible-unverified and quarantined.
+- Existing Workflow ID, bindings, D1/AI, standard usage model, Cron and public-action limits preserved. No production D1 write/migration, paid service, plan/quota, model, secret or cap change.
+- CPU: 23:45 13.802ms FAIL; 00:45 10.100ms FAIL; 01:15 4.317ms PASS. Strict <10ms operational acceptance remains under natural sampling.
+- **Operational validation pending:** natural 01:45 Profile B / review 02:00. Confirm new independent comment progresses, old uncertain items remain GET-only, public rendered badge evidence and exact CPU.
+
+---
+
 ## 2026-12-26T01:36Z — PR #1372 exact-head validation PASS; public-action starvation repair pending release
 
 - Natural Profile A heartbeat `rusty-online-20261226011500000` created five accepted thread-participation jobs (three first-pass, two repaired); all remained queued. Both public-action preparation opportunities performed GET-only recovery; no new discussion comment was submitted. Shared cap 49/50 remaining.
