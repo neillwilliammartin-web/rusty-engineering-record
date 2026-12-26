@@ -1,6 +1,6 @@
 # Rusty heartbeat evidence import contract — v1 proposal
 
-**Status:** v1 contract; offline validator implementation candidate is under exact-SHA CI review. No live source or execution-path connection.  
+**Status:** v1 offline validator and candidate generator implemented; exact-head fixture CI passed on implementation SHA `dcd61d94b76d6471c98ff6b603c1fd86d6afe866` (27/27 packet tests). Documentation/handover refresh is under a second exact-head CI run. No live source or execution-path connection.  
 **Owner:** Neill.  
 **Purpose:** define a safe, auditable packet format for moving facts from an already-reviewed natural-heartbeat report into the Rusty Development Brain.
 
@@ -173,4 +173,4 @@ node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_a
 
 `validate` checks the packet and optional duplicate history. `candidate` emits one deterministic ledger event as JSON to stdout using the supplied recorded-at timestamp. Neither command writes to the ledger. After human review, the existing ledger helper may be used as a separate explicit append step. No importer code is permitted to append automatically.
 
-**Current decision:** implement and test only this offline validator and candidate generator. Do not read Notion, scan heartbeat reports automatically, connect to live telemetry, append automatically, schedule ingestion, or backfill historic reports.
+**Current decision:** v1 offline validator and candidate generator are implemented and fixture-tested. Do not read Notion, scan heartbeat reports automatically, connect to live telemetry, append automatically, schedule ingestion, or backfill historic reports. Any future automatic retrieval or production integration requires a separate design and explicit owner approval.
