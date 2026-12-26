@@ -110,4 +110,6 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-Design a read-only evidence-import mechanism for existing, already-reviewed heartbeat reports. Preserve exact source references, heartbeat IDs, timestamps, confidence, and observed-versus-inferred-versus-unknown distinctions. Build and test locally with fixtures only; do not connect to live heartbeat execution, production credentials, D1 or the Worker without a separate design review and explicit owner approval.
+**In progress:** implement the v1 offline reviewed-heartbeat packet validator and deterministic measurement-candidate generator described in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. It reads only an operator-prepared sanitised local JSON packet and the local ledger for duplicate/correction checks. It must preserve exact source references, timestamps, the 17 departments, raw numerator/denominator counts, unavailable states, public visibility versus green Verified status, exact Cron microseconds, and observed-versus-inferred-versus-unknown distinctions.
+
+The candidate generator emits JSON to stdout and never appends automatically. Use fixture-only tests and exact-SHA Source CI. No automatic report scanning, Notion retrieval, connected telemetry, production credentials, D1, Worker, scheduled ingestion or production integration is in scope.
