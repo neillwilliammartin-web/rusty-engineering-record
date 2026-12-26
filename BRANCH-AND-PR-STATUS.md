@@ -1,3 +1,17 @@
+## 2026-12-26T00:42:16Z — PR #1369 merged and RELEASED
+
+- PR #1369, Let discussion candidates borrow unused optional research capacity, merged from exact tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7 as release commit 5a09f3ab0f79d01ab23b56956f3b1983df14313c.
+- Exact-head gates passed: Source CI #51872057985, fast feedback #51872058077, offline CPU profile #51872058021, offline verification #51872057957, first-pass writing #51872058043.
+- Merge-SHA Source CI #51872219677, first-pass writing #51872219645 and release-owned offline CPU profile all passed.
+- Controlled release #51872219605 SUCCESS at 00:42:16Z. Worker version 81ed5cc4-8788-4430-9561-0dd94c6b5f14, deployment a8254b38-e6c6-4af5-ba01-4809a4b09dc1, 100% traffic; deployed index SHA-256 0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f.
+- Existing Workflow resource ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8 reused unchanged; Cron unchanged at 15,45 * * * *; D1/AI/secret bindings and Gemma 4 26B retained; no D1 migration/write, plan/quota/model/public-action-cap change.
+- PR #1368 remains the sole open draft diagnostic candidate for the separate 23:45 CPU breach; no root cause established. Next natural operational validation is 00:45 Profile B / 01:00 review, then 01:15 Profile A / 01:30 review.
+
+## Open pull requests
+- PR #1368 — DRAFT/open: Diagnose cold-start CPU in the scheduled Cron launcher. Separate diagnostic-only offline work; not a CPU fix or production deployment.
+
+---
+
 ## 2026-12-26T00:42:16Z — PR #1369 merged and released; overlapping PR #1370 superseded
 
 - PR #1369 merged at 00:40:10Z from `fix/research-thread-budget-priority-20261226`, exact head `11c5a4b14167ac6758bde27e35a83e2209ecaae7`, as release commit `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
