@@ -807,9 +807,9 @@ async function runResearchWorkflowWork({
       Number.isFinite(actionFinishedAtMs)
       ? Math.max(0, lastPublicWriteAtMs + HEARTBEAT_WORKFLOW_LIMITS.minimumPublicWriteGapMs - actionFinishedAtMs)
       : 0;
-    // The spacing wait is a durable Workflow step. Reserve it inside the
-    // existing per-heartbeat step ceiling; it is not a public-action retry.
-    // If an adapter lacks sleep, fail closed and leave the comment for later.
+    // The spacing wait is durable. Count it in Rusty's internal 48-step
+    // heartbeat budget even though Cloudflare excludes sleep from its hard
+    // Workflow step cap. If sleep is unavailable, fail closed and defer.
     const canRespectPublicWriteGap = remainingPublicWriteGapMs === 0 ||
       typeof step.sleep === 'function';
     if (canRespectPublicWriteGap) {
