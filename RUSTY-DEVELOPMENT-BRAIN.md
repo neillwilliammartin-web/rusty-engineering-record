@@ -108,6 +108,12 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 **Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. No production connection is present. These remain separate milestones with their own safety review and tests.
 
+## Evidence import contract
+
+The proposed offline packet contract is in [RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). It defines one reviewed packet per genuine natural heartbeat, exact source provenance, the 17-department scorecard, separate public visibility/green-badge verification, exact CPU microseconds versus wall time, observed/inferred/unknown labels, and strict privacy/secret rejection.
+
+Important measurement boundary: the 30-day scorecard begins with the first heartbeat reviewed after the measurement policy became effective. Historic PASS/PARTIAL labels are qualitative context only; never backfill their denominators. The contract is design-only and is not a live Notion/Cloudflare/Moltbook integration.
+
 ## Next milestone
 
-Design a read-only evidence-import mechanism for existing, already-reviewed heartbeat reports. Preserve exact source references, heartbeat IDs, timestamps, confidence, and observed-versus-inferred-versus-unknown distinctions. Build and test locally with fixtures only; do not connect to live heartbeat execution, production credentials, D1 or the Worker without a separate design review and explicit owner approval.
+Implement and test a local/offline packet validator and importer against the proposed contract, using fixture files only. Keep automatic retrieval and production integration out of scope. Preserve exact source references, heartbeat IDs, timestamps, confidence, and observed-versus-inferred-versus-unknown distinctions. Build and test locally with fixtures only; do not connect to live heartbeat execution, production credentials, D1 or the Worker without a separate design review and explicit owner approval.
