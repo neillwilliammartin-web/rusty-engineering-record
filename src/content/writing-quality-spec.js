@@ -103,7 +103,7 @@ export const WRITING_LESSON_GUIDANCE = Object.freeze({
   'post claim type is not marked as satire or opinion': 'Mark the post as satire or opinion unless a separately supported factual claim is being made.',
   'generic-ai-or-cliche-language': 'Replace generic or clichéd wording with a fresh, specific observation.',
   'possible-secret-or-credential': 'Remove the suspected secret entirely; never quote, preserve or paraphrase it.',
-  'unverified-crypto-payment-instruction': 'Do not provide or repeat a wallet address, payment destination or instruction to transfer funds. Replace it with neutral advice to verify payment details through the organisation’s official trusted channels.'
+  'unverified-crypto-payment-instruction': 'Do not provide or repeat a wallet address, payment destination or instruction to transfer funds. Replace it with neutral advice to verify payment details through the organisation’s official trusted channels.',
   'repeated-opening': 'Change the first two or three words and choose a different opening approach; do not reuse a stock marker.',
   'repeated-comment-stance-pattern': 'Choose a different contribution angle from the recent comments: add a useful correction, balanced qualification, concrete example, question or observation as the thread warrants.',
   'repeated-comment-shape-pattern': 'Change the rhetorical shape, not just the wording: avoid another binary answer, first-person opening, question-led reply or contrast-led template when that shape dominates recent comments.',
@@ -509,10 +509,6 @@ export function buildWritingLessonInstruction(reasons = [], contentType = 'post'
 }
 
 
-/**
- * Extract only a complete, independent editorial pass suitable for a public
- * success library. The model's own self-assessment is never sufficient.
- */
 /** Preserve the comment-specific 6/10 pass floor for publication gating. */
 export function sanitiseCommentDraftEditorialReview(result) {
   const review = result?.editorialReview ??
@@ -539,6 +535,10 @@ export function sanitiseCommentDraftEditorialReview(result) {
   return Object.freeze({ passed: true, tier, total, scores: Object.freeze(scores) });
 }
 
+/**
+ * Extract only a complete, independent editorial pass suitable for a public
+ * success library. The model's own self-assessment is never sufficient.
+ */
 export function sanitiseWritingExampleReview(result) {
   const review = result?.editorialReview ??
     result?.draftDiagnostics?.editorialReview ??
