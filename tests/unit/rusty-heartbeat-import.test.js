@@ -410,7 +410,7 @@ test('each Verified badge must match its own unique public readback URL', () => 
     ref: 'https://www.moltbook.com/post/fixture-visible-unverified',
     captured_at: time.finished
   });
-  assert.throws(() => validateFixturePacket(duplicate), /exactly one exact public readback/);
+  assert.throws(() => validateFixturePacket(duplicate), /duplicate public readback URL|exactly one exact public readback/);
 });
 
 test('keeps exact Cron microseconds separate from rounded milliseconds', () => {
