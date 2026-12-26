@@ -423,3 +423,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - No real heartbeat packet import, ledger append, production integration, Worker/Workflow/D1/Cron/Cloudflare/Moltbook action, public activity, or paid service occurred.
 
 **recorded_at:** `2026-12-26T02:30:00Z`.
+
+
+### 2026-12-26T02:34:20Z — offline heartbeat evidence packet v1 exact-head CI passed
+- PR #1392, branch `feat/rusty-heartbeat-import-v1-20261226`, tested SHA `dcd61d94b76d6471c98ff6b603c1fd86d6afe866`.
+- Exact-head Rusty Source CI run #51884652600 started 02:34:02Z and completed 02:34:20Z, SUCCESS: https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51884652600
+- Dedicated packet validator fixture tests: 27 passed, 0 failed. Canonical learning-ledger fixture tests: 17 passed, 0 failed. Release-approval validator fixtures: 11 passed, 0 failed. Committed learning ledger: 1 event validated. Workflow YAML validation and source/release workflow parity step passed.
+- The workflow skipped full offline suite, proof generation and production/isolated build/upload steps because this candidate is offline documentation/tooling and does not change runtime source. No runtime build or deployment is claimed.
+- A previously malformed uppercase event ID in the initial setup-only ledger record was normalised to lowercase to satisfy the canonical ledger validator; other record content was unchanged.
+- PR #1392 remains draft/open at this point; no merge or deployment. No real heartbeat packet import, ledger append, live source retrieval, production resource mutation or Moltbook action occurred.
+- **event_at:** `2026-12-26T02:34:20Z`; **recorded_at:** `2026-12-26T02:35:14Z`.
