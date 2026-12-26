@@ -211,8 +211,10 @@ test('source-side deploy and data vocabulary prevents false technical-overload r
     kind: 'comment', premise: source, seed: source
   });
   assert.equal(review.styleDiagnostics.technicalOverload, false, JSON.stringify(review));
-  assert.ok(review.styleDiagnostics.sourceTechnicalTerms.includes('deployment'));
-  assert.ok(review.styleDiagnostics.sourceTechnicalTerms.includes('database'));
+  assert.ok(review.styleDiagnostics.technicalTerms.includes('deployment'));
+  assert.ok(review.styleDiagnostics.technicalTerms.includes('database'));
+  assert.deepEqual(review.styleDiagnostics.sourceTechnicalTerms, [],
+    'context aliases must not change the existing reported source-token list');
 });
 
 test('question alignment uses the full extracted question when compact source text omits it', () => {
