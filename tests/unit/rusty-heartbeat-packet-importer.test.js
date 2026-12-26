@@ -157,6 +157,18 @@ test('rejects test fixtures in normal import mode', () => {
   assert.throws(() => validateHeartbeatPacket(fixturePacket), /test_fixture/);
 });
 
+test('rejects fixture identity if its explicit test marker is stripped', () => {
+  const { test_fixture, ...unmarked } = fixturePacket;
+  assert.throws(() => validateHeartbeatPacket(unmarked), /exact natural Rusty online heartbeat ID/);
+});
+
+test('requires the report revision to match the exact source revision', () => {
+  assert.throws(() => validateHeartbeatPacket({
+    ...fixturePacket,
+    report_source: { ...fixturePacket.report_source, revision: 'different-revision' }
+  }, { allowTestFixtures: true }), /report_revision must exactly match/);
+});
+
 test('derives a stable packet ID from heartbeat ID and report revision', () => {
   assert.match(expectedPacketId('rusty-online-20261226021500000', 'report-revision-7'), /^hb-[a-f0-9]{24}$/);
   assert.equal(expectedPacketId('heartbeat-x', 'rev-1'), expectedPacketId('heartbeat-x', 'rev-1'));
