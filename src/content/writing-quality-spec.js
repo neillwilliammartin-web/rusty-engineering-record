@@ -513,7 +513,6 @@ export function buildWritingLessonInstruction(reasons = [], contentType = 'post'
 export function sanitiseCommentDraftEditorialReview(result) {
   const review = result?.editorialReview ??
     result?.draftDiagnostics?.editorialReview ??
-    result?.firstAttemptDiagnostics?.editorialReview ??
     (result && typeof result === 'object' && result.passed === true ? result : null);
   if (!review || review.passed !== true || !review.scores || typeof review.scores !== 'object') return null;
   const scores = Object.fromEntries(EDITORIAL_SCORE_CATEGORIES
