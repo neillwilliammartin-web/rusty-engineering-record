@@ -264,6 +264,7 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   row.completed_checks = 1;
   assert.throws(() => validateHeartbeatPacket(input), /FAIL requires a positive denominator and zero/);
   row.status = 'PARTIAL';
+  row.shortfall = 'One of two eligible fixture checks is incomplete.';
   assert.equal(validateHeartbeatPacket(input), true);
   row.completed_checks = 0;
   assert.throws(() => validateHeartbeatPacket(input), /PARTIAL requires 0 < completed/);
