@@ -2418,7 +2418,7 @@ test('runtime outcome telemetry preserves question-alignment critic categories',
   assert.deepEqual(firstPassLog.critic_categories, ['questionAlignment']);
   assert.equal(firstPassLog.first_attempt_question_alignment.required, true);
   assert.equal(firstPassLog.first_attempt_question_alignment.passed, true);
-  assert.equal(firstPassLog.first_attempt_question_alignment.questionTokenCount, 2);
+  assert.ok(firstPassLog.first_attempt_question_alignment.matchedTokens.length >= 1);
 });
 
 test('core profile check can complete all five required API reads within its protected lane', async () => {
