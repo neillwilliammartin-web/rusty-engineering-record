@@ -1,3 +1,18 @@
+## 2026-12-26T00:42:16Z — deploy Profile A research-read borrowing only from unused optional capacity
+
+**Decision:** Preserve three dedicated fresh-thread reads per profile, but avoid stranding higher-priority discussion candidates when the optional research lane is genuinely unused. After the dedicated thread-read lane is exhausted, discussion-thread reads may borrow from the remaining optional lane only; each borrowed request is charged to `research-optional`. Never borrow from the protected discovery lane.
+
+- Profile A stays 4 optional + 4 discovery + 3 dedicated thread reads (11 total).
+- Profile B stays 1 optional + 7 discovery + 3 dedicated thread reads (11 total).
+- Borrowing reallocates within the existing 11-request research allocation; the whole Worker plan remains 49 budgeted requests + one no-retry PostHog request = 50. No Cloudflare Free overage/headroom increase.
+- The durable Workflow snapshot preserves separate exact lane counters, and effective thread-read availability accounts for dedicated reads plus unused optional capacity.
+- PR #1369 passed exact-head Source CI, fast feedback, first-pass writing, offline verification and offline CPU profile. Merge-SHA Source CI and first-pass writing passed; controlled release #51872219605 completed SUCCESS at 00:42:16Z.
+- Production version `81ed5cc4-8788-4430-9561-0dd94c6b5f14` at 100%, deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`; deployed bundle SHA-256 `0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f`. Cron, bindings, existing Workflow resource, model, public-action limits and £0/Free constraints unchanged; no D1 migration or production row write.
+- Competing fixed reallocation candidate PR #1370 was closed unmerged as superseded. Preserve its branch and audit trail; do not merge or deploy it.
+- Do not mark research acceptance complete until the next natural 00:45 heartbeat is reviewed at 01:00; Profile A's next natural wake is 01:15, review 01:30. Keep CPU 13 ms outlier investigation separate; this PR does not establish a CPU fix.
+
+**event_at:** 2026-12-26T00:42:16Z. **recorded_at:** 2026-12-26T00:42:36Z.
+
 ## 2026-12-25T23:06:05Z — PR #1366 RELEASED; independent production readback complete
 
 - PR #1366 merged from exact tested candidate head `4726175e3f9dfd4eff73573f60a160035aedc899` as merge commit `653619df738126b384a022aef9a789383d0c9a3a`.
