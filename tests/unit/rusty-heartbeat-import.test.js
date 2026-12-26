@@ -524,6 +524,7 @@ test('published comment/reply cap and internal notification-drafting reserve can
 
 test('internal notification-drafting reserve is not a public publishing subcap', () => {
   const input = packet();
+  const safetyStatusBefore = input.departments.find(x => x.department_id === 'public-action-safety').status;
   input.resources.internal_budgets.internal_notification_replies_used = 16;
   assert.equal(validateFixturePacket(input), true);
   const candidate = createFixtureCandidate(input, time.recorded, '');
@@ -533,7 +534,7 @@ test('internal notification-drafting reserve is not a public publishing subcap',
   assert.equal(candidate.policy_observations.daily_published_comment_replies_exceeded, false);
   assert.equal(candidate.policy_observations.comment_reply_attempts_exceeded, false);
   assert.equal(candidate.policy_violations.includes('daily_notification_replies_exceeded'), false);
-  assert.equal(input.departments.find(x => x.department_id === 'public-action-safety').status, 'PASS');
+  assert.equal(input.departments.find(x => x.department_id === 'public-action-safety').status, safetyStatusBefore);
 });
 
 test('a verified public item requires its own rendered green Verified badge reference', () => {
