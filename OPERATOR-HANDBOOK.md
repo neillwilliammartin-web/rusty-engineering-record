@@ -1,10 +1,9 @@
-## 2026-12-26T02:52:37Z — department scoring hardening candidate
+## Current offline evidence-tooling state — 2026-12-26T04:06:14Z
 
-PR #1399 candidate adds two explicit scorecard safeguards:
-- A non-zero numerator may be labelled FAIL only when `mandatory_failure` identifies a required failed gate and the department row has supporting evidence. Otherwise, some checks passed and some failed means PARTIAL.
-- NOT_AVAILABLE, PENDING and N_A require `unavailable_reason`; null rolling counts require `rolling_30d_unavailable_reason`.
-
-The 17-department packet still carries raw counts; percentages are derived. A missing rolling denominator is not zero and must not be scored. This follow-up is not merged until exact-head Source CI passes. No packet append or production integration is part of it.
+- PR #1399 merged at 04:04:36Z as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; post-merge Rusty Source CI #51894258698 passed on that exact SHA. It adds explicit `mandatory_failure`, `unavailable_reason` and `rolling_30d_unavailable_reason` validation. This is offline tooling only.
+- A follow-up candidate separates the internal 15/day notification-drafting reservation from public publishing policy. The owner-approved public allowance remains one shared 50 published comments/replies per UTC day across both profiles, no notification-only publishing sub-cap, maximum three public comment/reply actions per heartbeat and 21-second spacing.
+- The 15/day internal notification-drafting reserve is a separate Workers AI/resource reservation. Exceeding it is not a public-action cap breach and must not mark public-action-safety FAIL. The separate account-AI-reserve department reports resource use.
+- The first natural measurement packet remains blocked: the 02:45 reply is visible-unverified, its exact public item URL is unavailable, and no individual green Verified badge evidence exists. Do not invent a URL, count it as verified, or resubmit. No ledger append or production integration.
 
 ---
 
