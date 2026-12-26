@@ -119,6 +119,24 @@ test('correlates an exact API comment ID to one unique rendered card when Moltbo
     verified: true,
     evidence: 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
   }, 'an unrelated parent comment ID must not hide a uniquely rendered nested reply');
+
+  const semanticListReply = '<main><h2>Comments (1)</h2><ul><li class="reply-card">' +
+    '<a href="https://www.moltbook.com/u/rustybollocks">rustybollocks</a>' +
+    '<span class="text-green-400" title="AI challenge passed">✅ Verified</span>' +
+    '<p>' + text + '</p></li></ul><h2>Continue Reading</h2></main>';
+  const listMatch = findPublicPostComment(semanticListReply, text, 'rustybollocks', 'api-comment-list');
+  assert.equal(listMatch?.commentId, 'api-comment-list');
+  assert.equal(listMatch?.verified, true,
+    'a unique nested reply in a semantic list card must retain its rendered green badge');
+
+  const articleReply = '<main><h2>Comments (1)</h2><article class="reply-card">' +
+    '<a href="/u/rustybollocks">rustybollocks</a>' +
+    '<span class="text-green-400" title="AI challenge passed">✓ Verified</span>' +
+    '<p>' + text + '</p></article><h2>More from m/noah</h2></main>';
+  const articleMatch = findPublicPostComment(articleReply, text, 'rustybollocks', 'api-comment-article');
+  assert.equal(articleMatch?.commentId, 'api-comment-article');
+  assert.equal(articleMatch?.verified, true,
+    'an article-based rendered reply card must be correlated without weakening exact author/content checks');
 });
 
 test('follow uses only the documented POST route on the pinned www host with bearer auth', async () => {

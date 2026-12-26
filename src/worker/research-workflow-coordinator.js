@@ -407,6 +407,13 @@ export async function runResearchWorkflowUnitStep({
   let nextWorkUnit = workUnit;
   let nextPhase = phase;
   const deferredDiscoveryScanId = result.workUnit?.deferredDiscoveryScanId;
+  const deferredRssFeedId = result.workUnit?.deferredRssFeedId;
+  if (deferredRssFeedId !== undefined &&
+      (!completed || workUnit.kind !== 'rss-feed' ||
+       typeof deferredRssFeedId !== 'string' || !/^[A-Za-z0-9:_-]{1,80}$/u.test(deferredRssFeedId) ||
+       workUnit.recordId !== current.workProfile + ':' + deferredRssFeedId)) {
+    throw new TypeError('deferred RSS feed marker must match a completed RSS work unit');
+  }
   if (deferredDiscoveryScanId !== undefined &&
       (!completed || workUnit.kind !== 'discussion-source' ||
        typeof deferredDiscoveryScanId !== 'string' || !deferredDiscoveryScanId.trim() ||
@@ -428,6 +435,12 @@ export async function runResearchWorkflowUnitStep({
       // The protected search reserve could not be met. End this heartbeat's
       // research phase without finalising the schedule-anchored scan; the next
       // natural heartbeat will re-evaluate its budget and retry the scan.
+      nextWorkUnit = null;
+      nextPhase = 'complete';
+    } else if (deferredRssFeedId !== undefined) {
+      // The feed cursor is durably saved at the same feed. End research for
+      // this wake so an exhausted lane cannot spin or mark later feeds checked;
+      // the next natural heartbeat will retry the same feed with a fresh budget.
       nextWorkUnit = null;
       nextPhase = 'complete';
     } else {

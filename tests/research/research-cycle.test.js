@@ -4170,7 +4170,10 @@ test('RSS Workflow unit leaves a budget-deferred feed at the durable cursor', as
   });
   assert.equal(calls, 0);
   assert.equal(result.feedScans[0]?.status, 'deferred');
-  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'b:openai-news', completed: false });
+  assert.deepEqual(result.workUnit, {
+    kind: 'rss-feed', recordId: 'b:openai-news', completed: true,
+    deferredRssFeedId: 'openai-news'
+  }, 'a not-sent budget deferral is a completed checkpoint for this heartbeat, not a failed research unit');
   const cursor = await repository.getResearchRecord('feed-scan-cursor:b');
   assert.equal(cursor.nextFeedId, 'openai-news');
   assert.equal(cursor.status, 'active');

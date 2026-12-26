@@ -1756,9 +1756,10 @@ export function selectRunnablePublicActionJob({
         return Math.min(candidate.priority, 2);
       }
     }
-    // Joined-thread work is still public commenting, but its continuous
-    // discovery stream must not permanently outrank the saved inbox queue.
-    if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 3);
+    // Joined-thread work and aged inbox replies share the same priority band.
+    // The persisted last-served lane then alternates them instead of allowing
+    // the age boost to starve accepted discussion candidates indefinitely.
+    if (candidate.kind === 'thread-participation') return Math.max(candidate.priority, 2);
     return candidate.priority;
   };
   const preferredLane = lastServedLane === 'discussion' ? 'notification' : 'discussion';

@@ -196,39 +196,45 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
     .replace(/"/gu, '&quot;').replace(/'/gu, '&#39;');
   const authorPattern = /<a\b[^>]*href=["'](?:https?:\/\/(?:www\.)?moltbook\.com)?\/u\/([^"'/?#]+)["'][^>]*>/giu;
   const candidates = [];
-  let cursor = 0;
-  while (cursor < commentsHtml.length) {
-    const tagStart = commentsHtml.indexOf('<div', cursor);
-    if (tagStart < 0) break;
-    const tagEnd = commentsHtml.indexOf('>', tagStart);
-    if (tagEnd < 0) break;
-    if (!isTagBoundary(commentsHtml[tagStart + 4])) {
-      cursor = tagStart + 4;
-      continue;
-    }
-    const containerEnd = matchingTagEnd(commentsHtml, 'div', tagEnd);
-    if (containerEnd <= tagEnd) {
-      cursor = tagEnd + 1;
-      continue;
-    }
-    const container = commentsHtml.slice(tagStart, containerEnd);
-    const hasConflictingCommentId = /(?:data-comment-id|data-commentid|data-id)\s*=|id\s*=\s*["']comment-/iu.test(container);
-    if (!hasConflictingCommentId && publicPageText(container).includes(expected)) {
-      let contentIndex = container.indexOf(firstParagraph);
-      if (contentIndex < 0) contentIndex = container.indexOf(escaped);
-      if (contentIndex >= 0) {
-        const prefix = container.slice(0, contentIndex);
-        const anchors = [...prefix.matchAll(authorPattern)];
-        const authorAnchor = anchors.at(-1);
-        if (authorAnchor &&
-            decodeHtmlEntities(authorAnchor[1]).toLowerCase() === String(ownName ?? '').toLowerCase()) {
-          const header = prefix.slice(authorAnchor.index);
-          const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
-          candidates.push({ start: tagStart, end: containerEnd, verified });
+  // Replies may be rendered as semantic list/article cards rather than divs.
+  // Inspect each supported card boundary and keep only the smallest unique
+  // author+content match, preserving fail-closed behaviour for ambiguity.
+  for (const tagName of ['article', 'blockquote', 'div', 'li', 'section']) {
+    let cursor = 0;
+    while (cursor < commentsHtml.length) {
+      const tagStart = commentsHtml.indexOf('<' + tagName, cursor);
+      if (tagStart < 0) break;
+      const tagBoundary = tagStart + tagName.length + 1;
+      if (!isTagBoundary(commentsHtml[tagBoundary])) {
+        cursor = tagBoundary;
+        continue;
+      }
+      const tagEnd = commentsHtml.indexOf('>', tagStart);
+      if (tagEnd < 0) break;
+      const containerEnd = matchingTagEnd(commentsHtml, tagName, tagEnd);
+      if (containerEnd <= tagEnd) {
+        cursor = tagEnd + 1;
+        continue;
+      }
+      const container = commentsHtml.slice(tagStart, containerEnd);
+      const hasConflictingCommentId = /(?:data-comment-id|data-commentid|data-id)\s*=|id\s*=\s*["']comment-/iu.test(container);
+      if (!hasConflictingCommentId && publicPageText(container).includes(expected)) {
+        let contentIndex = container.indexOf(firstParagraph);
+        if (contentIndex < 0) contentIndex = container.indexOf(escaped);
+        if (contentIndex >= 0) {
+          const prefix = container.slice(0, contentIndex);
+          const anchors = [...prefix.matchAll(authorPattern)];
+          const authorAnchor = anchors.at(-1);
+          if (authorAnchor &&
+              decodeHtmlEntities(authorAnchor[1]).toLowerCase() === String(ownName ?? '').toLowerCase()) {
+            const header = prefix.slice(authorAnchor.index);
+            const verified = /<span\\b(?=[^>]*\\bclass=["'][^"']*\\btext-green-\\d{3}\\b[^"']*["'])(?=[^>]*\\btitle=["']AI challenge passed["'])[^>]*>\\s*(?:✓|✅|&#9989;)\\s*Verified\\s*<\\/span>/iu.test(header);
+            candidates.push({ start: tagStart, end: containerEnd, verified });
+          }
         }
       }
+      cursor = tagStart + 1;
     }
-    cursor = tagStart + 4;
   }
 
   // Nested divs yield several ancestors for one card. Keep the smallest

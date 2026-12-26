@@ -1266,6 +1266,30 @@ test('selects one due RSS feed after protected discussion discovery is complete'
   assert.deepEqual(selected, { kind: 'rss-feed', recordId: 'b:openai-news' });
 });
 
+
+test('a budget-deferred RSS feed checkpoints this wake and retries from the same cursor next heartbeat', async () => {
+  const current = envelope({
+    heartbeatId: 'heartbeat-profile-b-rss-deferred',
+    workProfile: 'b',
+    workUnit: { kind: 'rss-feed', recordId: 'b:openai-news' }
+  });
+  const fake = fakeRuntime({
+    repository: {},
+    result: async input => ({
+      workUnit: { ...input.workUnit, completed: true, deferredRssFeedId: 'openai-news' },
+      subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+    })
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: current, env: {}, now, runtimeFactory: fake.factory
+  });
+
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.nextWorkUnit, null);
+  assert.equal(outcome.envelope.phase, 'complete');
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:openai-news'));
+});
 test('active RSS cursor resumes despite the ordinary schedule retry window', async () => {
   const repository = {
     async listResearchRecords({ kind }) {
