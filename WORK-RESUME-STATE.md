@@ -1,3 +1,15 @@
+## 2026-12-26T04:11:18Z — post-merge documentation readback complete
+
+- Current `main` documentation head: `1ecacc9904c623a3c240214c12357111dcff2e85`.
+- Read back the updated `WORK-RESUME-STATE.md`, `DECISION-LOG.md`, `OPERATOR-HANDBOOK.md`, `RUSTY-DEVELOPMENT-BRAIN.md`, `RUSTY-EVIDENCE-INGESTION-DESIGN.md`, `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` and `BRANCH-AND-PR-STATUS.md`; all contain the PR #1399/#1400 merged state and corrected 15/day internal drafting-reserve semantics.
+- PR #1400 is confirmed CLOSED / MERGED at 04:09:36Z. Its exact-head and post-merge Source CI both passed. No additional code or production change since merge.
+- PR #1397 remains OPEN as an older evidence-contract candidate. Its issue description calls it documentation-only, but the stale branch comparison shows code/test files too. Do not merge or close it until its unique diff and exact branch are identified and reconciled against merged PRs #1399/#1400.
+- The 02:45 natural heartbeat packet remains BLOCKED by missing exact public item URL and individual green Verified badge evidence. No packet append, correction, backfill or public retry.
+
+**Next:** inspect PR #1397's exact branch/head and unique diff without merging it; close only if fully superseded, otherwise preserve it and document the remaining unique material.
+
+---
+
 ## 2026-12-26T04:10:07Z — PR #1400 merged; internal drafting reserve semantics corrected
 
 - PR #1400 merged at `2026-12-26T04:09:36Z` from exact tested head `7fc58569668ddd2dc2cdc31f6d231945ce8d2854` as merge commit `ce201da958e5a677e2e4c18c333b7828abd326cd`.
