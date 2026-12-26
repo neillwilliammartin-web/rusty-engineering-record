@@ -22,6 +22,7 @@ const OUTCOME_STATES = new Set([
 const POLICY_WINDOWS = new Set([
   'pre_policy_historical', 'current_100_percent', 'not_applicable'
 ]);
+const MEASUREMENT_POLICY_VERSION = 'department-completion-v1';
 const MEASUREMENT_POLICY_EFFECTIVE_AT = '2026-12-26T02:03:21.778Z';
 const DEPARTMENT_IDS = new Set([
   'profile-identity', 'scheduled-trigger-cpu', 'worker-deployment',
@@ -143,7 +144,7 @@ function validateObservation(observation, sourceText, index, reviewedAt, importe
     'observation_id', 'claim_type', 'observed_at', 'heartbeat_id', 'profile',
     'worker_version', 'department', 'policy_window', 'eligible_checks',
     'completed_checks', 'completion_percent', 'rolling_30d_checks',
-    'rolling_30d_completed', 'rolling_30d_percent', 'outcome_state',
+    'rolling_30d_completed', 'rolling_30d_percent', 'rolling_30d_window_start', 'outcome_state',
     'source_anchor', 'line_start', 'line_end', 'evidence_refs',
     'public_verification', 'cpu_measurement', 'interpretation', 'candidate_lesson'
   ];
@@ -206,7 +207,7 @@ function validateObservation(observation, sourceText, index, reviewedAt, importe
 
   const metricFields = [
     'eligible_checks', 'completed_checks', 'completion_percent',
-    'rolling_30d_checks', 'rolling_30d_completed', 'rolling_30d_percent'
+    'rolling_30d_checks', 'rolling_30d_completed', 'rolling_30d_percent', 'rolling_30d_window_start'
   ];
   if (observation.claim_type === 'department_completion') {
     if (typeof observation.department !== 'string') fail('department_completion requires an approved department slug.');
@@ -238,6 +239,20 @@ function validateObservation(observation, sourceText, index, reviewedAt, importe
         observation.rolling_30d_checks, observation.rolling_30d_completed,
         observation.rolling_30d_percent, 'Rolling 30-day reliability', rollingState
       );
+      const hasRollingCounts = observation.rolling_30d_checks !== null && observation.rolling_30d_completed !== null;
+      if (!hasRollingCounts) {
+        if (observation.rolling_30d_window_start !== null) fail('Rolling window start must be null when rolling counts are unavailable.');
+      } else {
+        if (!validUtc(observation.rolling_30d_window_start)) fail('Rolling 30-day window start must be an exact UTC timestamp.');
+        const expectedStart = Math.max(
+          Date.parse(MEASUREMENT_POLICY_EFFECTIVE_AT),
+          Date.parse(observation.observed_at) - 30 * 24 * 60 * 60 * 1000
+        );
+        if (Date.parse(observation.rolling_30d_window_start) !== expectedStart ||
+            !sourceText.includes(observation.rolling_30d_window_start)) {
+          fail('Rolling 30-day window must start at max(policy effective time, observed_at minus 30 days), evidenced in the pinned source.');
+        }
+      }
     }
   } else {
     if (observation.policy_window !== 'not_applicable' ||
@@ -296,10 +311,13 @@ export function buildEvidenceCandidates(manifest, options = {}) {
   const repoRoot = resolve(options.repoRoot || process.cwd());
   assertSafeTree(manifest);
   assertAllowedKeys(manifest, [
-    'schema_version', 'import_id', 'review_status', 'reviewed_by',
+    'schema_version', 'measurement_policy_version', 'import_id', 'review_status', 'reviewed_by',
     'reviewed_at', 'imported_at', 'redaction_checked', 'source', 'observations'
   ], 'manifest');
   if (manifest.schema_version !== '1.0') fail('schema_version must be 1.0.');
+  if (manifest.measurement_policy_version !== MEASUREMENT_POLICY_VERSION) {
+    fail('measurement_policy_version must match the pinned owner-approved department-completion policy.');
+  }
   if (typeof manifest.import_id !== 'string' || !ID_PATTERN.test(manifest.import_id)) {
     fail('import_id must be a stable lowercase slug.');
   }
@@ -347,6 +365,9 @@ export function buildEvidenceCandidates(manifest, options = {}) {
     const profiles = new Set(manifest.observations.map(item => item?.profile));
     if (heartbeatIds.size !== 1 || heartbeatIds.has(null) || profiles.size !== 1 || !['A', 'B'].includes([...profiles][0])) {
       fail('All heartbeat report observations must identify the same exact heartbeat ID and profile.');
+    }
+    if (!sourceText.includes('Profile ' + [...profiles][0])) {
+      fail('The heartbeat report must evidence the exact Profile A/Profile B identity.');
     }
   }
 
