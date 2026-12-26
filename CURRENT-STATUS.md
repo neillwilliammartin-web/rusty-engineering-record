@@ -1,3 +1,26 @@
+## 2026-12-26T00:42:16Z — research checkpoint fix RELEASED; post-release acceptance pending
+
+**The research-budget fix is deployed. The first post-release natural heartbeat has not yet occurred.** This supersedes the 00:07:25Z snapshot below, which predates the explicit investigation/deployment instruction and PR #1369.
+
+### Release evidence
+- PR #1369 merged at 00:40:10Z from tested head `11c5a4b14167ac6758bde27e35a83e2209ecaae7` as `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
+- Controlled release #51872219605 SUCCESS at 00:42:16Z. Merge-SHA Source CI #51872219677, first-pass writing #51872219645, offline CPU profile and all controlled gates passed.
+- Worker version `81ed5cc4-8788-4430-9561-0dd94c6b5f14`, deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`, 100% traffic. Exact deployed bundle SHA-256 `0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f`.
+- Existing `rusty-research-workflow` resource reused; bindings verified; Cron remains `15,45 * * * *`; no D1 migration/row write; no paid plan/service or model/secret/public-action policy change.
+
+### Research fix
+- The 00:15 Profile A heartbeat exhausted its three dedicated fresh-thread reads. Its next candidate was deferred, leaving the checkpoint incomplete, while optional and discovery capacity remained unused.
+- PR #1369 lets higher-priority discussion-thread reads borrow only unused optional-lane capacity, charged to that lane. Discovery is never borrowed. The total 11-request research allocation and 50-request Worker ceiling are unchanged.
+- PR #1370, a parallel fixed reallocation candidate, was closed unmerged as superseded. Preserve its branch. PR #1368 remains a separate diagnostic-only CPU draft.
+
+### Operational acceptance
+- Next natural heartbeat: 00:45 UTC Profile B; review at 01:00 UTC. Next Profile A heartbeat: 01:15; review at 01:30.
+- Compare exact Cron CPU, Workflow completion/checkpoint, lane counters, pending work and public rendered results. A completed Workflow or API receipt alone is not public success; rendered green Verified badge remains required.
+- Keep uncertain public replies quarantined; no resubmission.
+- The 23:45 13 ms CPU breach remains a separate unresolved outlier. The 23:15 and 00:15 pre-release readings were 3 ms and 7 ms; this research fix is not a CPU fix.
+
+**event_at:** 2026-12-26T00:42:16Z. **recorded_at:** 2026-12-26T00:42:36Z.
+
 ## 2026-12-26T00:07:25Z — 23:45 scheduled CPU breach; cold-start attribution investigation opened
 
 **Production remains unchanged. CPU acceptance is FAILED for the 23:45 invocation; code-level cause is not yet established.**
