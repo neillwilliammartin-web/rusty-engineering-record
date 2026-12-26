@@ -125,9 +125,9 @@ export function parseLearningLedger(text) {
     } catch {
       fail('Malformed JSON at line ' + (index + 1) + '.');
     }
+    if (seen.has(event.event_id)) fail('Duplicate event_id at line ' + (index + 1) + ': ' + event.event_id);
     if (index > 0 && event.event_type === 'ledger_initialized') fail('ledger_initialized may appear only as the first record.');
     validateLearningEvent(event, { allowInitialization: index === 0 });
-    if (seen.has(event.event_id)) fail('Duplicate event_id at line ' + (index + 1) + ': ' + event.event_id);
     seen.add(event.event_id);
     return event;
   });
