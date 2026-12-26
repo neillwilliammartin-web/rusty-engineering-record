@@ -68,8 +68,12 @@ export function validateLearningEvent(event, options = {}) {
   for (const field of required) {
     if (!Object.hasOwn(event, field)) fail('Missing required field: ' + field);
   }
-  if (typeof event.event_id !== 'string' || !ID_PATTERN.test(event.event_id)) {
-    fail('event_id must be a stable lowercase identifier (3–128 characters).');
+  const legacyInitializationId = allowInitialization &&
+    event.event_type === 'ledger_initialized' &&
+    /^rusty-learning-ledger-init-\\d{8}T\\d{6}Z$/.test(event.event_id);
+  if (typeof event.event_id !== 'string' ||
+      (!ID_PATTERN.test(event.event_id) && !legacyInitializationId)) {
+    fail('event_id must be a stable identifier (3–128 characters); only the original initialization marker may retain its historical UTC T/Z suffix.');
   }
   if (!validUtcTimestamp(event.recorded_at)) {
     fail('recorded_at must be a valid UTC ISO-8601 timestamp ending in Z.');
