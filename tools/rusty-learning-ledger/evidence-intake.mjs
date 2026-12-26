@@ -388,6 +388,7 @@ export function buildEvidenceCandidates(manifest, options = {}) {
     return {
       candidate_id: candidateId,
       import_id: manifest.import_id,
+      measurement_policy_version: manifest.measurement_policy_version,
       claim_type: observation.claim_type,
       source_ref: {
         kind: manifest.source.kind,
@@ -411,6 +412,7 @@ export function buildEvidenceCandidates(manifest, options = {}) {
       rolling_30d_checks: observation.rolling_30d_checks,
       rolling_30d_completed: observation.rolling_30d_completed,
       rolling_30d_percent: observation.rolling_30d_percent,
+      rolling_30d_window_start: observation.rolling_30d_window_start,
       outcome_state: observation.outcome_state,
       public_verification: observation.public_verification,
       cpu_measurement: observation.cpu_measurement,
@@ -425,7 +427,7 @@ export function buildEvidenceCandidates(manifest, options = {}) {
       }
     };
   });
-  return { import_id: manifest.import_id, source_commit: manifest.source.commit, candidates };
+  return { import_id: manifest.import_id, measurement_policy_version: manifest.measurement_policy_version, source_commit: manifest.source.commit, candidates };
 }
 
 function usage() {
