@@ -881,7 +881,7 @@ test('first reviewed natural heartbeat packet validates and produces an unappend
   const ledgerText = readFileSync(ledgerPath, 'utf8');
   const candidate = createMeasurementCandidate(
     reviewedPacket,
-    '2026-12-26T04:17:52Z',
+    '2026-12-26T04:19:45Z',
     ledgerText
   );
 
@@ -889,6 +889,9 @@ test('first reviewed natural heartbeat packet validates and produces an unappend
   assert.equal(candidate.topic, 'heartbeat-measurement');
   assert.equal(candidate.packet_id, reviewedPacket.packet_id);
   assert.equal(candidate.heartbeat_id, reviewedPacket.heartbeat_id);
+  assert.equal(reviewedPacket.reviewed_at, '2026-12-26T04:17:52Z');
+  assert.equal(reviewedPacket.rolling_30d_window_start_at, reviewedPacket.reviewed_at);
+  assert.equal(candidate.recorded_at, '2026-12-26T04:19:45Z');
   assert.equal(candidate.departments.length, 17);
   assert.deepEqual(candidate.policy_violations, []);
 
