@@ -1,3 +1,13 @@
+## 2026-12-26T05:35:29Z — decision: continuation selection must use the post-step request budget
+
+- A completed research Workflow unit must pass its **post-execution** `subrequestBudgetSnapshot` into continuation selection. Never reuse the pre-step snapshot after a protected request has been consumed; otherwise the selector may schedule an extra discussion read and starve a due RSS task.
+- When the Profile B protected thread-read allowance is exhausted, select the due RSS/follow work next. Keep the existing request allocation and Cloudflare Free ceiling unchanged; do not add retries or extra requests.
+- Initial-discussion prompts must carry the exact extracted final question through all compact and fallback projections. The first sentence must answer the exact who/what/when/where/why/how/which question; topic overlap alone is not an answer. If source does not support an answer, hold/skip rather than invent.
+- Preserve bounded question-alignment evidence (matched tokens, counts, required matches and safe failure class) without storing the original question or making another AI call. Do not lower the 6/10 comment floor or weaken critic coverage.
+- PR #1409 is deployed; PR #1408 is the sole remaining candidate. Merge only after exact-head CI, first-pass writing, fast feedback, offline CPU profile, Free-resource checks and owner-gated controlled release all pass.
+
+---
+
 ## 2026-12-23T19:26:10Z — decision: serialize promotion only; keep monitoring out of the release lock
 
 - The protected release workflow now places `rusty-controlled-production-promotion` concurrency on the `validate-and-deploy` job only, with `cancel-in-progress: false`. The workflow-wide lock was removed so a post-release monitor cannot hold the next promotion.

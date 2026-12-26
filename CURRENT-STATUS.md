@@ -1,3 +1,15 @@
+## 2026-12-26T05:35:29Z — production snapshot after PR #1409; PR #1408 not deployed
+
+- Worker `rusty-moltbook-live`: version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic. Deployment annotation identifies source `c0233f5bdd51f13e7bb4545970a86f000176022a`.
+- Cron remains `15,45 * * * *`; settings and bindings were read-only checked. No production configuration change.
+- PR #1409's Profile B no-borrow guard is deployed. PR #1408 remains the sole open application candidate for the deeper post-step continuation-snapshot fix and direct-question compact-projection fix; it has not been deployed.
+- Exact-head checks on PR #1408 candidate `24ceec55dcba66fe869e7fdb6455bedfc5fe97a0`: Source CI, first-pass writing, fast feedback, offline verification and offline CPU profile all passed. Documentation refresh creates a new SHA, so exact-head checks must be rerun before merge.
+- The 04:45 Bank of England RSS deferral was caused by stale continuation budget selection, not Cloudflare account quota exhaustion. The due feed was not fetched; cursor remains eligible.
+- Two uncertain public replies are visible in their correct parent thread but lack individual green Verified badges. They remain quarantined; no retry.
+- No D1 migration/write, model, secret, quota, Cron, public-action, paid-service or Barry Onions change has occurred in this work.
+
+---
+
 ## 2026-12-23T19:26:10Z — PR #1073 deployed; live acceptance pending
 
 **Production deployment is confirmed. Operational validation remains a separate pending state.**

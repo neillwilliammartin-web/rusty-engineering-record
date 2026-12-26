@@ -1,3 +1,18 @@
+## 2026-12-26T05:35:29Z — resume: RSS continuation fix, first-pass question alignment and public readback
+
+- **Current live production:** `rusty-moltbook-live` version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic; source `c0233f5bdd51f13e7bb4545970a86f000176022a`; Cron `15,45 * * * *`. This is PR #1409's deployment. PR #1408 is not live.
+- **Only active application candidate:** PR #1408, branch `fix/research-budget-refresh-and-question-first-pass-20261226`, candidate head before this documentation commit `24ceec55dcba66fe869e7fdb6455bedfc5fe97a0`, base branch `rusty-production-release-20261211`. PR #1410 was closed as a stale duplicate; do not merge it.
+- **RSS root cause:** Workflow continuation selection used the pre-step budget snapshot. After Profile B's third protected thread read, it still believed one read remained, selected a fourth discussion candidate and let that candidate consume the optional request. The Bank of England feed was then deferred before transport with no HTTP request sent.
+- **RSS repair:** the coordinator now passes the post-execution budget snapshot into next-unit selection. The regression selects the due Bank of England RSS unit after the final protected read, preserving the optional request. PR #1409's Profile B no-borrow guard is already deployed.
+- **Writing root cause:** the extracted final direct question was dropped from the last compact projection when a custom writing brief was provided. Two 04:45 eligible first drafts failed `questionAlignment` at 8/10 and were repaired; one passed first time; one no-worthy item was skipped. The gate remains unchanged.
+- **Writing repair:** preserve the full question through compact/fallback projections (up to 280 characters), explicitly answer the direct question in sentence one, and retain bounded question-alignment diagnostics without the original question or extra AI inference.
+- **Exact-head validation for `24ceec55dcba66fe869e7fdb6455bedfc5fe97a0`:** Source CI PASS (`51903576637`), first-pass writing PASS (`51903576695`), fast feedback PASS (`51903576633`), offline verification PASS (`51903576667`), offline CPU profile PASS (`51903576694`). The CPU artifact is Node offline profiling, not Cloudflare production CPU telemetry.
+- **Public readback:** comments `0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd` and `c9d93186-78a0-4150-b6bd-916b63b1d490` are visible under the exact parent; neither displays its own green Verified badge. No resubmission.
+- **Next:** finish the documentation commit, rerun exact-head gates, inspect the final diff, then owner-merge PR #1408 only if all checks remain green. Let the controlled release workflow deploy; verify its exact artifact, Worker version, 100% traffic, Free reserves and unchanged Cron. Verify the first subsequent natural heartbeat without manual trigger.
+- **Unchanged:** £0 / Cloudflare Free; Gemma 4 26B; public-only; 50 published comments/replies per UTC day; max three actions per heartbeat; 21-second gap; no synthetic activity, migrations, secret/model/quota/Cron changes or Barry Onions changes.
+
+---
+
 ## 2026-12-23T19:26:10Z — resume after PR #1073 deployment
 
 - Current production Worker version: `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *`.

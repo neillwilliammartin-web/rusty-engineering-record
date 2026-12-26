@@ -1,3 +1,17 @@
+## 2026-12-26T05:35:29Z — PR #1408 is the sole active application candidate
+
+- **PR:** #1408 — Fix RSS budget continuation and initial-comment question alignment.
+- **Branch:** `fix/research-budget-refresh-and-question-first-pass-20261226`
+- **Candidate head before documentation refresh:** `24ceec55dcba66fe869e7fdb6455bedfc5fe97a0`
+- **Base branch current head:** `c0233f5bdd51f13e7bb4545970a86f000176022a` (PR #1409 merged/deployed).
+- **Production:** Worker version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic; Cron `15,45 * * * *`.
+- **PR #1410:** closed as a stale duplicate based on the pre-#1409 SHA; do not reopen or merge.
+- **Scope:** post-step budget snapshot for continuation selection; preserve the due RSS request after Profile B's final protected read; retain exact final question through compact/fallback writing projection; record bounded question-alignment diagnostics.
+- **Exact-head validation on `24ceec55dcba66fe869e7fdb6455bedfc5fe97a0`:** Source CI PASS, first-pass writing PASS, fast feedback PASS, offline verification PASS, offline CPU profile PASS. Documentation changes will create a new SHA; rerun required gates.
+- **Release:** not yet merged or deployed. Merge only after the new exact-head checks remain green and controlled owner-gated release preflight passes.
+
+---
+
 ## 2026-12-25 00:38 UTC — redundant heartbeat-report candidate archived
 
 - Source branch: `fix/heartbeat-report-nested-public-evidence-20261225`.

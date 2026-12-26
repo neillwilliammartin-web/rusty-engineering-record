@@ -1,3 +1,17 @@
+## 26 December 2026 — RUSTY-20261226-002 PR #1408 RSS continuation and question-alignment candidate
+
+- **Production baseline:** PR #1409 deployed source `c0233f5bdd51f13e7bb4545970a86f000176022a`, Worker version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic; Cron `15,45 * * * *`.
+- **Candidate:** PR #1408, branch `fix/research-budget-refresh-and-question-first-pass-20261226`, candidate head before docs `24ceec55dcba66fe869e7fdb6455bedfc5fe97a0`. Not deployed.
+- **RSS diagnosis:** Profile B's 04:45 Workflow used the pre-step request snapshot to choose its continuation. After the third protected read, it scheduled a fourth candidate and consumed the optional request; the due Bank of England RSS fetch was deferred before transport. This was a stale coordinator snapshot, not Cloudflare quota exhaustion.
+- **RSS repair:** pass the post-execution budget snapshot into next-unit selection; regression selects the due Bank of England RSS feed after the final protected read and leaves optional budget unused. PR #1409's no-borrow guard is already deployed.
+- **Writing diagnosis:** the exact final direct question was dropped from the last compact prompt projection. Two first-pass drafts failed question alignment despite 8/10 overall; both were repaired. One other eligible draft passed first time; one no-worthy item was skipped.
+- **Writing repair:** preserve the exact question (up to 280 characters) through compact/fallback projection, make the first-sentence answer explicit, bump the prompt version and persist bounded question-alignment diagnostics without raw question text or extra inference.
+- **Validation on `24ceec55dcba66fe869e7fdb6455bedfc5fe97a0`:** Source CI, first-pass writing, fast feedback, offline verification and offline CPU profile all PASS. The offline CPU artifact does not measure Cloudflare production CPU. Docs refresh creates a new candidate SHA; rerun exact-head gates.
+- **Public verification:** both uncertain replies visible in exact parent, neither individually Verified. No resubmission.
+- **Safety:** no D1 migration/write, secret/model/quota/Cron/binding/public-action/paid-service/Barry Onions change. £0 / Cloudflare Free retained.
+
+---
+
 ## 2026-12-23T19:26:10Z — completed: stale recovery scope and promotion-only release lifecycle deployed
 
 - **PR #1071** — merged and deployed as the preceding v348 Worker release. Exact merge commit `30eefcca920c6f4835f2873d5f783159aba0cdd2`.

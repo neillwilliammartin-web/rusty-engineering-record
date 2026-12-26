@@ -1,3 +1,13 @@
+## 2026-12-26T05:35:29Z — research continuation and direct-question writing rules
+
+- **Continuation budgets:** after every completed Workflow research unit, use the request-budget snapshot returned after that unit (or a fresh runtime snapshot taken after execution) for the next-unit selector. A pre-step snapshot is stale and must never be reused after a request is consumed.
+- **Profile B RSS fairness:** once its three protected fresh-thread reads are consumed, select due RSS/follow work next. PR #1409's deployed no-borrow guard prevents a fourth thread read from taking the one optional request. Keep the current discovery allocation and 50-request Free ceiling unchanged.
+- **Initial discussion writing:** preserve the exact final direct question through the complete compact/fallback prompt projection (up to 280 characters). The first sentence must answer that exact question directly; for who/what/when/where/why/how/which, name the requested person, thing, time, place, reason, method or option. Topic overlap is insufficient. If the source does not support an answer, skip/hold.
+- **Diagnostics:** persist only bounded question-alignment evidence (matched tokens, token counts, required matches, safe failure class); do not store the original question or add an AI call.
+- **Quality:** keep the existing editorial floor, critic and repair limits. Repaired acceptance is not first-pass success. Personality/wit remain advisory for comments.
+
+---
+
 ## 2026-12-23T19:26:10Z — operator addendum: promotion and validation are separate
 
 - **RELEASED** means the exact Worker version is deployed at 100% traffic and the existing production Cron is read back unchanged. Record operational validation separately as PENDING / PASS / FAILED.
