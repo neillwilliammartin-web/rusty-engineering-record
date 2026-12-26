@@ -475,3 +475,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Exact PR-head Source CI #51885637391 and post-merge Source CI #51885777809 both succeeded; post-merge run passed on the exact merge SHA.
 - Main's local-only validator is the sole canonical implementation. It emits candidates to stdout and does not append automatically. No real heartbeat packet imported and no production/live action.
 - Next natural proof point: 02:45 UTC Profile B, review 03:00 UTC. Prepare/validate one sanitised packet only from genuine evidence; do not append without separate approval.
+
+
+### 2026-12-26T02:50:04Z — PR #1396 merged: enforce green rendered badge evidence
+- PR #1396 merged at 02:49:42Z from exact tested head `bec52b4b2e580c5e1e558b40631cb91e63c52d3d` as merge commit `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`.
+- PR-head Source CI #51886208128 SUCCESS; post-merge Source CI #51886313683 SUCCESS on the exact merge SHA.
+- Exact output: release-approval fixtures 11/11, learning-ledger fixtures 18/18, heartbeat packet fixtures 42/42, committed learning ledger 1 event validated, workflow YAML/parity passed. The new tests reject missing and non-green badge colour; all visible public items retain individual readback references and badge-to-same-item matching.
+- Full offline suite, exact proof generation and production/isolated build stages were skipped by no-package-lock conditions; no runtime build/deployment is claimed.
+- PR changed only offline validator, its tests and contract. No live packet import, ledger append, automatic retrieval, production/runtime/Cloudflare/Moltbook/Notion change or paid service.
+- Superseded stale-base draft PR #1395 closed unmerged; PR #1396 is canonical hardening follow-up to merged v1.
+- **event_at:** `2026-12-26T02:49:42Z`; **recorded_at:** `2026-12-26T02:50:04Z`.
