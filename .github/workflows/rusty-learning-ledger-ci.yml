@@ -1,0 +1,46 @@
+name: Rusty learning ledger offline CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/rusty-learning-ledger/**"
+      - "tests/unit/rusty-learning-ledger.test.js"
+      - "learning-ledger/**"
+      - "RUSTY-DEVELOPMENT-BRAIN.md"
+      - ".github/workflows/rusty-learning-ledger-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/rusty-learning-ledger/**"
+      - "tests/unit/rusty-learning-ledger.test.js"
+      - "learning-ledger/**"
+      - "RUSTY-DEVELOPMENT-BRAIN.md"
+      - ".github/workflows/rusty-learning-ledger-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rusty-learning-ledger-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact pull-request head or pushed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run local fixture tests
+        run: node --test tests/unit/rusty-learning-ledger.test.js
+
+      - name: Validate the committed learning ledger
+        run: node tools/rusty-learning-ledger/ledger.mjs validate learning-ledger/2026-12.jsonl
