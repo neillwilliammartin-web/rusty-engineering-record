@@ -1,3 +1,11 @@
+## 2026-12-26T02:07:53Z — Rusty Evolution Development Brain foundation (docs-only)
+
+- Added `RUSTY-DEVELOPMENT-BRAIN.md` and the append-only learning ledger `learning-ledger/2026-12.jsonl` on documentation branch `docs/rusty-development-brain-ledger-20261226`.
+- The learning ledger stores distilled lessons, hypotheses and proposals with evidence references. The existing `ENGINEERING-EVENT-LEDGER.md` remains the canonical build/decision/test/merge/deployment history; do not duplicate those records.
+- Initial ledger record is setup metadata only, not a synthetic heartbeat, test, operational lesson or historical backfill.
+- This milestone changes no runtime source or production resources. £0 / Cloudflare Free, Gemma 4 26B, all public-action limits, secrets, D1, Workflow, Cron and deployment controls remain unchanged.
+- Next step is an offline-only ledger validator/append helper with local fixtures. No automatic ingestion or production connection yet.
+
 ## 2026-12-26T01:40:20Z — public-comment publishing fairness fix released as Worker v425
 
 - Natural 01:15 Profile A evidence: five accepted thread-participation jobs remained queued while both public-action preparation opportunities performed GET-only recovery of old visible-unverified notification replies; 49/50 shared daily actions remained. This was queue starvation, not daily cap exhaustion.
