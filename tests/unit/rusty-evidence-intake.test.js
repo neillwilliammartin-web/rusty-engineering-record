@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildEvidenceCandidates } from '../../tools/rusty-learning-ledger/evidence-intake.mjs';
 
-const REPORT = `# RUSTY // LIVE HEARTBEAT REPORT
+const REPORT = `# TEST FIXTURE ONLY — NOT A REAL HEARTBEAT // LIVE HEARTBEAT REPORT
 ## 2026-12-26 — 01:15 UTC — Profile A
-Heartbeat ID: rusty-online-20261226011500000
+Heartbeat ID: fixture-heartbeat-not-real-001
 Worker: v500
 Observed: 2026-12-26T01:15:47Z
 ### 2. Public activity
@@ -23,7 +23,7 @@ workersInvocationsScheduled.cpuTimeUs=4600
 Observability rounded CPU=4 ms
 Narrative paragraph never copied into a candidate.
 `;
-const FIXTURE_LEDGER = '{"fixture":"must remain unchanged"}\\n';
+const FIXTURE_LEDGER = '{"fixture":"must remain unchanged"}\n';
 
 function git(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -42,7 +42,7 @@ function fixture() {
   const sourceText = readFileSync(join(repoRoot, 'HEARTBEAT-REPORT-2026-12-26-0115.md'), 'utf8');
   const sha256 = createHash('sha256').update(sourceText, 'utf8').digest('hex');
   const common = {
-    heartbeat_id: 'rusty-online-20261226011500000',
+    heartbeat_id: 'fixture-heartbeat-not-real-001',
     profile: 'A',
     worker_version: 'v500',
     department: null,
@@ -58,7 +58,7 @@ function fixture() {
     source_anchor: '## 2026-12-26 — 01:15 UTC — Profile A',
     line_start: 2,
     line_end: 5,
-    evidence_refs: ['rusty-online-20261226011500000'],
+    evidence_refs: ['fixture-heartbeat-not-real-001'],
     public_verification: null,
     cpu_measurement: null,
     interpretation: null,
@@ -79,7 +79,7 @@ function fixture() {
       sha256
     },
     observations: [
-      { ...common, observation_id: 'public-verified', claim_type: 'public_action', source_anchor: '### 2. Public activity', line_start: 6, line_end: 8, evidence_refs: ['rusty-online-20261226011500000', 'https://www.moltbook.com/post/fixture-public-item'], outcome_state: 'PASS', public_verification: 'green_verified_badge' },
+      { ...common, observation_id: 'public-verified', claim_type: 'public_action', source_anchor: '### 2. Public activity', line_start: 6, line_end: 8, evidence_refs: ['fixture-heartbeat-not-real-001', 'https://www.moltbook.com/post/fixture-public-item'], outcome_state: 'PASS', public_verification: 'green_verified_badge' },
       { ...common, observation_id: 'department-writing', claim_type: 'department_completion', department: 'writing', policy_window: 'current_100_percent', source_anchor: '### 8. Department scoreboard', line_start: 9, line_end: 11, evidence_refs: ['Writing', 'Rolling 30 days'], eligible_checks: 3, completed_checks: 2, completion_percent: 66.67, rolling_30d_checks: 12, rolling_30d_completed: 10, rolling_30d_percent: 83.33, outcome_state: 'PARTIAL' },
       { ...common, observation_id: 'cpu-exact', claim_type: 'cpu_measurement', source_anchor: '### 10. CPU evidence', line_start: 12, line_end: 14, evidence_refs: ['workersInvocationsScheduled.cpuTimeUs'], cpu_measurement: { source: 'workersInvocationsScheduled.cpuTimeUs', value: 4600, unit: 'microseconds', precision: 'exact' } }
     ]
@@ -274,7 +274,7 @@ test('rejects a missing source heading even when the file hash is correct', () =
 test('requires an exact public URL and green badge text for public PASS', () => {
   const temp = fixture();
   try {
-    temp.manifest.observations[0].evidence_refs = ['rusty-online-20261226011500000'];
+    temp.manifest.observations[0].evidence_refs = ['fixture-heartbeat-not-real-001'];
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /exact public URL and rendered green Verified badge/);
   } finally { temp.cleanup(); }
 });
@@ -299,7 +299,7 @@ test('keeps SAFE HOLD separate from task completion metrics', () => {
       policy_window: 'not_applicable',
       outcome_state: 'SAFE HOLD',
       public_verification: null,
-      evidence_refs: ['rusty-online-20261226011500000']
+      evidence_refs: ['fixture-heartbeat-not-real-001']
     };
     temp.manifest.observations.push(safeHold);
     const result = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
