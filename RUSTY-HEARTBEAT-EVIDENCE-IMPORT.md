@@ -77,21 +77,18 @@ The 30-day window starts at the first heartbeat reviewed after the department-me
 
 ## 4. Public activity and verification
 
-Public activity is represented only by aggregate counts and evidence references. Do not store post/comment/reply text, drafts, challenge strings, author handles, follower identities or notification sender identities.
+Public actions are counted separately for posts, comments and replies. Each action type records attempted, API accepted, publicly visible, rendered Verified, visible-unverified, pending, failed and held counts, plus its own evidence references. Aggregate totals alone are not sufficient to prove verification.
 
-For each public-action type, distinguish:
-- attempted
-- provider/API accepted
-- publicly visible on exact readback
-- rendered green Verified badge confirmed
-- visible-but-unverified
-- pending/unavailable
+For every publicly visible item:
+- Include exactly one individual `moltbook_public_readback` evidence reference to that exact public Moltbook item URL.
+- Classify it as either `verified` or `visible_unverified`; these two counts must reconcile exactly to the visible count.
+- For each verified item, include exactly one `moltbook_verified_badge` reference to the same exact item URL.
+- The badge evidence must explicitly record `badge_text: "Verified"` and `badge_color: "green"`. Text-only, colour-only, API acceptance or a badge on another item is not sufficient.
+- Evidence URLs must be public HTTPS Moltbook item URLs without credentials, query strings or fragments. Duplicate readback or badge references are rejected.
 
-API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Keep visibility and verification as separate fields. The packet records this as badge_text=Verified and badge_color=green; a text-only or non-green claim is rejected. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
+No raw post/comment/reply text, drafts, challenge strings, author handles, follower identities or notification sender identities may be stored. Notifications remain aggregate counts by reply, follow, upvote/like and other, with a separate notification-summary evidence reference whenever any count is positive.
 
-Notification counts may be grouped by category (reply, follow, upvote/like, other) but must not contain names, handles, user IDs or message bodies.
-
-
+API acceptance is not rendered verification. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
 
 The operating caps are fixed: no more than 3 comment/reply attempts per heartbeat and 50 actually published comments/replies per UTC day across both profiles. There is no separate notification-reply publishing sub-cap. Draft-generation and repair retries do not count as published actions. The importer preserves actual published usage and derives policy observations; if the shared 50/day cap or 3-per-heartbeat cap is exceeded, public-action-safety cannot be labelled PASS, SAFE_HOLD, NOT_DUE or N_A.
 
