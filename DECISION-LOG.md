@@ -1,3 +1,14 @@
+## 2026-12-26T02:50:04Z — accept green Verified badge evidence hardening
+
+**Decision:** Merge PR #1396 as the canonical hardening follow-up to the offline heartbeat packet v1 importer. A public item may count as verified only when its individual rendered evidence explicitly records both `badge_text: "Verified"` and `badge_color: "green"`, with the badge reference matching that same item's exact public Moltbook readback URL.
+
+**Evidence:** Tested head `bec52b4b2e580c5e1e558b40631cb91e63c52d3d`; PR-head Source CI #51886208128 SUCCESS; merge SHA `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`; post-merge Source CI #51886313683 SUCCESS. Results: 11/11 release-approval fixtures, 18/18 ledger fixtures, 42/42 packet fixtures, one committed ledger event validated, workflow YAML/parity passed.
+
+**Boundaries:** Offline operator-prepared packets only. No automatic append, source retrieval, network, live heartbeat import, production Worker/Workflow/D1/Cron/Moltbook/Notion change, public action, model/secret/limit change or paid service. Full offline suite/proof/build stages were skipped under no-package-lock conditions; no runtime build/deployment is claimed.
+
+**Follow-up:** At the first eligible reviewed natural heartbeat, prepare one sanitised packet and inspect its deterministic candidate. Append only after separate explicit approval.
+---
+
 ## 2026-12-26T02:44:56Z — approve milestone 4 offline packet validator as merged
 
 **Decision:** PR #1394 is merged to main as `59633d22431ae8404400c42ec70f11404703b1f7`. The tool is accepted as an offline-only validator and candidate generator, not as an automatic importer or production integration.
