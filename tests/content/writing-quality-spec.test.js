@@ -182,8 +182,9 @@ test('direct-question alignment accepts meaning-preserving answers without weake
   });
   assert.equal(duty.questionAlignment.passed, true, JSON.stringify(duty.questionAlignment));
 
+  const vagueQuestion = 'Which source should we trust?';
   const vague = scoreMoltbookEditorialDraft('The dashboard is tidy and the numbers look rather impressive.', {
-    kind: 'comment', seed: goalpostsQuestion, finalDirectQuestion: goalpostsQuestion
+    kind: 'comment', seed: vagueQuestion, finalDirectQuestion: vagueQuestion
   });
   assert.equal(vague.questionAlignment.passed, false, JSON.stringify(vague.questionAlignment));
 });
