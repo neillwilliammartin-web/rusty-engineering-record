@@ -128,7 +128,7 @@ function validateCountPair(denominator, numerator, percent, label, state) {
   if (state !== expectedState) fail(label + ' outcome state does not match its evidenced counts.');
 }
 
-function validateObservation(observation, sourceText, index) {
+function validateObservation(observation, sourceText, index, reviewedAt, importedAt) {
   const allowed = [
     'observation_id', 'claim_type', 'observed_at', 'heartbeat_id', 'profile',
     'worker_version', 'department', 'policy_window', 'eligible_checks',
@@ -146,6 +146,9 @@ function validateObservation(observation, sourceText, index) {
   }
   if (!CLAIM_TYPES.has(observation.claim_type)) fail('Unsupported claim_type: ' + observation.claim_type);
   if (!validUtc(observation.observed_at)) fail('observed_at must be a valid UTC timestamp.');
+  if (observation.observed_at > reviewedAt || observation.observed_at > importedAt) {
+    fail('observed_at cannot be later than review/import timestamps.');
+  }
   if (!OUTCOME_STATES.has(observation.outcome_state)) fail('Unsupported outcome_state.');
   if (!POLICY_WINDOWS.has(observation.policy_window)) fail('Unsupported policy_window.');
   if (![null, 'A', 'B', 'NOT AVAILABLE'].includes(observation.profile)) fail('profile must be A, B, NOT AVAILABLE or null.');
@@ -318,7 +321,7 @@ export function buildEvidenceCandidates(manifest, options = {}) {
 
   const seen = new Set();
   const candidates = manifest.observations.map((observation, index) => {
-    validateObservation(observation, sourceText, index);
+    validateObservation(observation, sourceText, index, manifest.reviewed_at, manifest.imported_at);
     if (seen.has(observation.observation_id)) fail('Duplicate observation_id: ' + observation.observation_id);
     seen.add(observation.observation_id);
     const candidateId = createHash('sha256')
