@@ -198,7 +198,7 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
   const legacyAnonymousThreadEvidence =
     evidence?.readbackSource === 'anonymous-public-thread-comments' &&
     evidence?.threadListed === true &&
-    evidence?.verificationStatus === 'pending' &&
+    ['pending', 'unknown'].includes(evidence?.verificationStatus) &&
     evidence?.renderedVerificationStatus === 'unknown' &&
     evidence?.renderedBadgeEvidence?.source === 'public-post-page-html' &&
     evidence?.renderedBadgeEvidence?.found === false &&
@@ -223,6 +223,21 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
       receiptResult.answerSubmissionAttempted === false &&
       receiptResult.verificationAttemptCount === 0
     ));
+  // A challenge-verified API receipt is not proof of the rendered green badge.
+  // It is nevertheless safe to isolate this already-accepted comment from new
+  // work when the exact remote ID is also visible in the anonymous public thread
+  // and the rendered page explicitly failed to confirm its badge.
+  const acceptedVerifiedReceipt = submissionEvidence?.verificationRequired === true &&
+    submissionEvidence?.verificationStatus === 'verified' &&
+    submissionEvidence?.verified === true &&
+    submissionEvidence?.remoteId === remoteId &&
+    receiptResult?.accepted === true &&
+    receiptResult?.verified === true &&
+    receiptResult?.published === true &&
+    receiptResult?.remoteId === remoteId &&
+    receiptResult?.remoteKind === 'comment' &&
+    receiptResult?.verificationRequired === true &&
+    receiptResult?.verificationStatus === 'verified';
   return hasSafeAcceptedCommentIdentity(pending, remoteId) &&
     outcome?.publicReadback === 'visible-unverified' &&
     outcome?.resolution?.state === 'uncertain' &&
@@ -231,7 +246,7 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     evidence?.available === true &&
     evidence?.visible === true &&
     (canonicalThreadEvidence || legacyAnonymousThreadEvidence) &&
-    acceptedQuarantinedReceipt;
+    (acceptedQuarantinedReceipt || acceptedVerifiedReceipt);
 }
 
 function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
@@ -508,12 +523,41 @@ export async function runPublicActionPreparationStep({
     const pendingActionIds = new Set(pendingSubmissions
       .map(item => item?.submission?.actionId)
       .filter(id => typeof id === 'string' && id.trim()));
+    const canIsolatePendingPublicActions = pendingSubmissions.length > 0 &&
+      pendingSubmissions.length < 50 &&
+      pendingSubmissions.every(pending =>
+        isSafelyIsolatedQuarantinedPost(pending) ||
+        isSafelyIsolatedAcceptedComment(pending));
+    const permittedKinds = canIsolatePendingPublicActions
+      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+      : null;
+    const profilePermittedKinds = current.workProfile === 'b'
+      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
+      : PUBLIC_ACTION_KINDS;
+    let dueJobs = null;
     // The repository caps this read at 50. A full batch may be truncated,
     // so fail closed rather than assuming every unresolved marker was inspected.
     const pendingForRecovery = pendingSubmissions.length >= 50
       ? pendingSubmissions[0]
       : pendingSubmissions.find(item => pendingSubmissionNeedsRecovery(item, now));
-    if (pendingForRecovery) {
+    // Keep the first pass recovery-first. On the same-heartbeat continuation,
+    // however, a safely isolated uncertain item must not consume the only
+    // opportunity to progress independent due comments/replies. Its exact ID
+    // stays excluded below, so this never retries or resubmits that item.
+    let deferRecoveryForIndependentWork = false;
+    if (pendingForRecovery && leaseContinuationMatches &&
+        canIsolatePendingPublicActions && ['a', 'b'].includes(current.workProfile) &&
+        typeof runtime.repository.listDueJobs === 'function') {
+      dueJobs = await runtime.repository.listDueJobs(now, 500);
+      if (!Array.isArray(dueJobs)) {
+        throw new TypeError('public-action Workflow could not load due jobs');
+      }
+      deferRecoveryForIndependentWork = dueJobs.some(job =>
+        profilePermittedKinds.has(job?.kind) &&
+        !pendingActionIds.has(job?.id) &&
+        permittedKinds?.has(job?.kind));
+    }
+    if (pendingForRecovery && !deferRecoveryForIndependentWork) {
       const pending = pendingForRecovery;
       const marker = pending?.submission;
       const pendingJob = safeJob(pending?.job);
@@ -648,21 +692,10 @@ export async function runPublicActionPreparationStep({
     if (typeof runtime.repository.listDueJobs !== 'function') {
       throw new TypeError('public-action Workflow due-job selector is unavailable');
     }
-    const dueJobs = await runtime.repository.listDueJobs(now, 500);
+    if (dueJobs === null) dueJobs = await runtime.repository.listDueJobs(now, 500);
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
-    const canIsolatePendingPublicActions = pendingSubmissions.length > 0 &&
-      pendingSubmissions.length < 50 &&
-      pendingSubmissions.every(pending =>
-        isSafelyIsolatedQuarantinedPost(pending) ||
-        isSafelyIsolatedAcceptedComment(pending));
-    const permittedKinds = canIsolatePendingPublicActions
-      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
-      : null;
-    const profilePermittedKinds = current.workProfile === 'b'
-      ? new Set(['ordinary-comment', 'notification-reply', 'thread-participation'])
-      : PUBLIC_ACTION_KINDS;
     const jobs = dueJobs.filter(job => profilePermittedKinds.has(job?.kind) &&
       !pendingActionIds.has(job?.id) &&
       (!permittedKinds || permittedKinds.has(job?.kind)));
