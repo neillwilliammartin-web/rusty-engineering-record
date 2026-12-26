@@ -1,3 +1,28 @@
+## 2026-12-26T02:15:57Z — Resume: offline evidence-intake design
+
+**Current workstream:** Rusty Evolution milestone 3 — design a read-only, offline evidence intake path.  
+**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `docs/rusty-evidence-intake-design-20261226`.  
+**Base:** main merge SHA `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`.
+
+Completed:
+- PR #1375 merged the Development Brain charter and learning ledger.
+- Canonical helper `tools/rusty-learning-ledger/ledger.mjs` is on main.
+- PR #1377 merged 17 local fixture tests and the Source CI step as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`.
+- Exact-head CI run #51882537145 passed: 17/17 ledger tests, 11/11 release-approval tests, workflow YAML validation and workflow parity.
+- No production resources or runtime settings changed.
+
+Next:
+1. Add and review `RUSTY-EVIDENCE-INGESTION-DESIGN.md`.
+2. Define a strict allowlist for evidence from existing dated heartbeat reports and repository records.
+3. Implement only an offline read-only extractor that emits candidate JSON for human review.
+4. Preserve exact source SHA, timestamps, numerator/denominator, NOT AVAILABLE, NOT VERIFIED, N/A and SAFE HOLD.
+5. No automatic append, Cloudflare/D1/Moltbook/Notion connector, network call, scheduled job or production integration.
+
+The evidence importer must never ingest full posts/comments, private messages, handles, secrets or raw notification text. Public action success still requires the rendered green Verified badge. Per-department completion and rolling 30-day reliability use the owner-approved 100% target and must not backfill pre-policy history.
+
+Resume from this exact branch and base. No production changes or external resource access are authorised by this design.
+---
+
 ## 2026-12-26T02:13:10Z — Resume: test existing offline Development Brain ledger helper
 
 **Current workstream:** Rusty Evolution milestone 2 — fixture coverage for the canonical main-branch local/offline ledger helper.  
