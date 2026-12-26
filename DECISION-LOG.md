@@ -1,3 +1,19 @@
+## 2026-12-26T04:07:06Z — separate internal notification-drafting reserve from public-action policy
+
+**Decision:** The 15/day `internal_notification_replies_used/limit` metric is an internal Workers AI notification-drafting reservation, not a Moltbook publishing sub-cap. It must remain a separately measured resource limit and must not be treated as a public-action safety-policy breach.
+
+**Evidence and correction:**
+- PR #1399 merged to `main` at 04:04:36Z as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; post-merge Rusty Source CI #51894258698 passed on that exact SHA.
+- Review of the merged offline importer found that `derivePolicyObservations` still named the 15/day internal drafting reserve as `daily_notification_replies_exceeded`, and `validateSafetyPolicyConsistency` treated it as a public publishing-cap violation. This contradicted the owner's policy: shared 50/day public comments/replies, with no notification-only publishing sub-cap.
+- The follow-up keeps the 15/day resource limit and records it as `internal_notification_drafting_reserve_*`; it removes that resource metric from public-action policy violations. The shared 50/day and three-per-heartbeat public limits remain enforced.
+- Added a fixture regression proving that a 16/15 internal drafting-reserve observation is retained as a resource overrun without falsely failing public-action-safety.
+
+**Candidate:** `fix/rusty-internal-notification-budget-semantics-20261226`, based on exact `main` SHA `adf12eff41646b8b5ebdc5246d0e70d197cebaba`. Current edits are offline validator/tests/documentation only; exact-head CI is pending.
+
+**Safety:** No public action, natural heartbeat, challenge replay, Notion/Cloudflare/D1/Moltbook/Firecrawl access, production Worker/Workflow/Cron/configuration/secret/model/quota change, ledger append, paid service or plan change. The first measurement packet remains blocked by missing exact public URL and individual green Verified badge evidence.
+
+---
+
 ## 2026-12-26T02:52:37Z — harden department failure and unavailable-evidence semantics
 
 **Decision:** Treat PR #1394's merged offline packet validator as the v1 foundation, but add a focused hardening follow-up before the first measurement packet is prepared. The scorecard validator must represent the owner's 100% completion standard without hiding a demonstrably failed mandatory gate or silently scoring missing rolling evidence.
