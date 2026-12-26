@@ -283,7 +283,8 @@ function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
     evidence?.visible === false &&
     evidence?.readbackSource === 'anonymous-public-thread-comments' &&
     evidence?.evidence === 'anonymous-public-comment-read-failed' &&
-    Number.isFinite(Date.parse(evidence?.readbackAt ?? '')) &&
+    // Older D1 outcomes saved recordedAt but omitted readbackAt from the nested evidence.
+    Number.isFinite(Date.parse((evidence?.readbackAt ?? outcome?.recordedAt) ?? '')) &&
     submissionEvidence?.verificationRequired === true &&
     submissionEvidence?.verificationStatus === 'verified' &&
     submissionEvidence?.verified === true &&

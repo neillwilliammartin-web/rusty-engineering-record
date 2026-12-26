@@ -773,12 +773,17 @@ export function createMoltbookCommunityActionClient({
       if (!recovery && !inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getPublicPostPage === 'function') {
         try {
           const publicPage = await activeReadClient.getPublicPostPage(postId);
-          const pageMatch = findPublicPostComment(publicPage?.html, content, ownName, expectedCommentId);
+          const pageHtml = typeof publicPage?.html === 'string' ? publicPage.html : '';
+          const pageMatch = findPublicPostComment(pageHtml, content, ownName, expectedCommentId);
           if (pageMatch) {
             const renderedBadgeConfirmed = pageMatch.verified === true;
             const verificationStatus = submission?.verificationStatus === 'pending' ? 'pending' : 'unknown';
             const renderedBadgeEvidence = {
               source: 'public-post-page-html',
+              attempted: true,
+              htmlChars: pageHtml.length,
+              commentIdPresentInHtml: pageHtml.includes(String(pageMatch.commentId)),
+              visibleVerifiedTextPresent: /(?:✓|✔|✅)\\s*Verified\\b/iu.test(pageHtml),
               commentId: pageMatch.commentId,
               found: true,
               verified: renderedBadgeConfirmed,
@@ -796,6 +801,8 @@ export function createMoltbookCommunityActionClient({
               remoteId: expectedCommentId,
               commentId: expectedCommentId,
               verificationStatus,
+              submissionVerificationStatus: typeof submission?.verificationStatus === 'string'
+                ? submission.verificationStatus : 'unknown',
               renderedVerificationStatus: renderedBadgeConfirmed ? 'verified' : 'unverified',
               renderedBadgeEvidence,
               readbackSource: 'public-post-page-html',
@@ -855,14 +862,18 @@ export function createMoltbookCommunityActionClient({
         const apiVerificationStatus = typeof match.verification_status === 'string'
           ? match.verification_status : 'unknown';
         let renderedPageMatch = null;
+        let renderedPageAttempted = false;
+        let renderedPageHtml = '';
         if (typeof activeReadClient.getPublicPostPage === 'function') {
           const renderedBudget = typeof activeReadClient.getBudgetSnapshot === 'function'
             ? activeReadClient.getBudgetSnapshot() : null;
           const renderedReadAvailable = !Number.isFinite(renderedBudget?.remaining) || renderedBudget.remaining > 0;
           if (renderedReadAvailable) {
+            renderedPageAttempted = true;
             try {
               const publicPage = await activeReadClient.getPublicPostPage(postId);
-              renderedPageMatch = findPublicPostComment(publicPage?.html, content, ownName, match.id);
+              renderedPageHtml = typeof publicPage?.html === 'string' ? publicPage.html : '';
+              renderedPageMatch = findPublicPostComment(renderedPageHtml, content, ownName, match.id);
             } catch (error) {
               if (isHardReadbackBudgetExhaustion(error)) throw error;
               publicPostPageReadbackError = error;
@@ -879,10 +890,17 @@ export function createMoltbookCommunityActionClient({
           : apiVerificationConflict ? apiVerificationStatus : 'unknown';
         const renderedBadgeEvidence = {
           source: 'public-post-page-html',
+          attempted: renderedPageAttempted,
+          htmlChars: renderedPageAttempted ? renderedPageHtml.length : null,
+          commentIdPresentInHtml: renderedPageAttempted && match.id !== undefined && match.id !== null
+            ? renderedPageHtml.includes(String(match.id)) : false,
+          visibleVerifiedTextPresent: renderedPageAttempted && /(?:✓|✔|✅)\\s*Verified\\b/iu.test(renderedPageHtml),
           commentId: renderedPageMatch?.commentId ?? null,
           found: Boolean(renderedPageMatch),
           verified: renderedBadgeConfirmed,
-          evidence: renderedPageMatch?.evidence ?? 'rendered-green-verified-badge-not-confirmed'
+          evidence: renderedPageMatch?.evidence ?? (renderedPageAttempted
+            ? 'rendered-green-verified-badge-not-confirmed'
+            : 'rendered-public-post-page-not-attempted')
         };
         return {
           available: true,
@@ -893,6 +911,9 @@ export function createMoltbookCommunityActionClient({
           remoteId: match.id === undefined || match.id === null ? null : String(match.id),
           commentId: match.id ?? null,
           verificationStatus,
+          apiVerificationStatus,
+          submissionVerificationStatus: typeof submission?.verificationStatus === 'string'
+            ? submission.verificationStatus : 'unknown',
           renderedVerificationStatus: renderedBadgeConfirmed ? 'verified'
             : renderedPageMatch ? 'unverified' : 'unknown',
           renderedBadgeEvidence,

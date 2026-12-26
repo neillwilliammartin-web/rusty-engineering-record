@@ -2844,7 +2844,7 @@ test('legacy anonymous-thread readbacks isolate accepted non-retryable replies w
           publicReadbackEvidence: {
             available: false, visible: false, remoteId, verificationStatus: 'unknown',
             readbackSource: 'anonymous-public-thread-comments',
-            evidence: 'anonymous-public-comment-read-failed', readbackAt
+            evidence: 'anonymous-public-comment-read-failed'
           },
           submissionEvidence: {
             remoteId, submittedAt: scheduledAt, verificationRequired: true,
