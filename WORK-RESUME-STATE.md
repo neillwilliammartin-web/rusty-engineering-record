@@ -1,3 +1,13 @@
+
+
+## 2026-12-26T03:55:00Z — Canva report saved; evidence packet blocked on exact public item URL
+
+- User explicitly approved saving the nine-page 02:45 heartbeat report. Canva transaction `2851305004932375340` committed successfully. Saved design `DAHey5Ziw9c`, title `Rusty Moltbook Agent: Operations Report, 02:45 Heartbeat`, 9 pages. Saved view URL: `https://www.canva.com/d/QrWlPAZgZ09iqxz`; edit URL: `https://www.canva.com/d/HZYrn2rE3cQYJLh`. The original master `DAHehZ6S1pM` was not modified. Read-back after commit returned the saved nine-page content and the corrected shared 50/day publishing policy with no separate notification-reply publishing sub-cap.
+- Notion heartbeat report `44281aff-b0fd-81ab-a28a-c833ad02accd` was updated to link the saved Canva report. Notion update returned one fuzzy-match warning because the old bold phrase was normalised to HTML; the page update itself succeeded.
+- Next planned task was to prepare the first real reviewed-heartbeat evidence packet for `rusty-online-20261226024500000`. The exact public parent-thread/item URL for the one reply that read back as visible is still unavailable, and no individual green Verified badge evidence exists. The packet contract requires an exact public readback URL for every visible item and a matching green badge URL for each verified item. Do not invent an URL, misclassify the item, or weaken the contract. Therefore a valid packet cannot yet be prepared/validated; no candidate was generated.
+- No packet import, ledger append, correction or backfill occurred. `learning-ledger/2026-12.jsonl` remains unchanged; its only record is the original ledger-initialised event. No production runtime, D1, Worker, Workflow, Cron, secret, binding, model, quota, public-action limit or live Moltbook activity changed.
+- Resume: recover the exact public item URL from an authoritative read-only source if available; then prepare a sanitised packet, run the actual local CLI validator and candidate generator, inspect the candidate, and seek separate approval before any ledger append. If the URL cannot be recovered, retain the blocker and do not import an invalid packet.
+
 ## 2026-12-26T03:10:25Z — Resume: first natural heartbeat reviewed; evidence packet not appended
 
 **Repository main before this checkpoint:** `2cd10c1218e2dc8d7b180347c3dc1d03be9f822f`.  
