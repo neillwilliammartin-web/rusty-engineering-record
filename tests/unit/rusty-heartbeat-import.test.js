@@ -529,7 +529,7 @@ test('correction must reference the exact prior event and creates an append-only
 test('rolling 30-day window is established once and retained across later packets', () => {
   const first = createFixtureCandidate(packet(), time.recorded, '');
   const next = packet();
-  next.heartbeat_id = 'rusty-online-20990101004500000';
+  next.heartbeat_id = 'fixture-heartbeat-not-real-002';
   next.scheduled_at = '2099-01-01T00:45:00Z';
   next.started_at = '2099-01-01T00:45:01Z';
   next.finished_at = '2099-01-01T00:46:00Z';
