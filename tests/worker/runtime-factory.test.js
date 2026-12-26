@@ -960,7 +960,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     const response = makePremiseAlignedPost(input);
     aiCalls.push({ model, input, response });
     return { response, usage: { neurons: 23 } };
-  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now }, enforceEditorialScore: true });
   const h = createHarness({ now, visibleIds: ['ai-scheduled-post-1'] });
   await runtime.researchRepository.saveResearchRecord({
     id: 'writing-draft-learning:scheduled-post-feedback',
