@@ -2950,3 +2950,15 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - No production/runtime, Worker, Workflow, D1, secrets, Cron, model, quota, paid service or live Moltbook activity changed by this archive operation.
 
 **verified_at:** `2026-12-26T01:39Z`.
+
+
+## 2026-12-26T01:40:20Z — merged PR #1372 source branch snapshot preserved
+
+| PR outcome | Original source branch | Exact source SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1372 merged as `1d9f178e8d84bdfb9b8f829b519abd62527c7339` | `fix/public-action-readback-fairness-20261226` | `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` | `archive/recycle-bin/2026-12/branch-fix-public-action-readback-fairness-20261226` | Original source ref and archive ref independently read back at exact SHA. |
+
+- PR #1372's exact tested source snapshot is preserved for audit/recovery. Original source branch remains present and unchanged. No deletion, movement, rewrite or force-update.
+- No production/runtime change occurred by this archive operation.
+
+**verified_at:** `2026-12-26T01:40:20Z`.
