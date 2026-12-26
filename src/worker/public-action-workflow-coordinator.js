@@ -250,7 +250,7 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
     evidence?.available === true &&
     evidence?.visible === true &&
     (canonicalThreadEvidence || legacyAnonymousThreadEvidence) &&
-    acceptedQuarantinedReceipt;
+    (acceptedQuarantinedReceipt || acceptedVerifiedReceipt);
 }
 
 function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
