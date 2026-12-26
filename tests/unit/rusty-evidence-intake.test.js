@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildEvidenceCandidates } from '../../tools/rusty-learning-ledger/evidence-intake.mjs';
@@ -21,6 +21,7 @@ Rolling 30 days: eligible 12, completed 10, reliability 83.33%.
 ### 10. CPU evidence
 workersInvocationsScheduled.cpuTimeUs=4600
 Observability rounded CPU=4 ms
+Narrative paragraph never copied into a candidate.
 `;
 const FIXTURE_LEDGER = '{"fixture":"must remain unchanged"}
 ';
@@ -45,6 +46,7 @@ function fixture() {
     heartbeat_id: 'rusty-online-20261226011500000',
     profile: 'A',
     worker_version: 'v500',
+    department: null,
     observed_at: '2026-12-26T01:15:47Z',
     policy_window: 'not_applicable',
     eligible_checks: null,
@@ -79,7 +81,7 @@ function fixture() {
     },
     observations: [
       { ...common, observation_id: 'public-verified', claim_type: 'public_action', source_anchor: '### 2. Public activity', line_start: 6, line_end: 8, evidence_refs: ['rusty-online-20261226011500000', 'https://www.moltbook.com/post/fixture-public-item', 'Rendered green Verified badge confirmed'], outcome_state: 'PASS', public_verification: 'green_verified_badge' },
-      { ...common, observation_id: 'department-writing', claim_type: 'department_completion', policy_window: 'current_100_percent', source_anchor: '### 8. Department scoreboard', line_start: 9, line_end: 11, evidence_refs: ['Writing: eligible 3, completed 2, completion 66.67%.', 'Rolling 30 days: eligible 12, completed 10, reliability 83.33%.'], eligible_checks: 3, completed_checks: 2, completion_percent: 66.67, rolling_30d_checks: 12, rolling_30d_completed: 10, rolling_30d_percent: 83.33, outcome_state: 'PARTIAL' },
+      { ...common, observation_id: 'department-writing', claim_type: 'department_completion', department: 'writing', policy_window: 'current_100_percent', source_anchor: '### 8. Department scoreboard', line_start: 9, line_end: 11, evidence_refs: ['Writing: eligible 3, completed 2, completion 66.67%.', 'Rolling 30 days: eligible 12, completed 10, reliability 83.33%.'], eligible_checks: 3, completed_checks: 2, completion_percent: 66.67, rolling_30d_checks: 12, rolling_30d_completed: 10, rolling_30d_percent: 83.33, outcome_state: 'PARTIAL' },
       { ...common, observation_id: 'cpu-exact', claim_type: 'cpu_measurement', source_anchor: '### 10. CPU evidence', line_start: 12, line_end: 14, evidence_refs: ['workersInvocationsScheduled.cpuTimeUs=4600'], cpu_measurement: { source: 'workersInvocationsScheduled.cpuTimeUs', value: 4600, unit: 'microseconds', precision: 'exact' } }
     ]
   };
@@ -283,6 +285,38 @@ test('does not expose source report paragraphs in candidate output', () => {
   try {
     const output = JSON.stringify(buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }));
     assert.equal(output.includes('RUSTY // LIVE HEARTBEAT REPORT'), false);
-    assert.equal(output.includes('Rendered green Verified badge confirmed'), false);
+    assert.equal(output.includes('Narrative paragraph never copied into a candidate.'), false);
+  } finally { temp.cleanup(); }
+});
+
+
+test('keeps SAFE HOLD separate from task completion metrics', () => {
+  const temp = fixture();
+  try {
+    const safeHold = {
+      ...temp.manifest.observations[0],
+      observation_id: 'safety-hold',
+      claim_type: 'safety_decision',
+      policy_window: 'not_applicable',
+      outcome_state: 'SAFE HOLD',
+      public_verification: null,
+      evidence_refs: ['rusty-online-20261226011500000']
+    };
+    temp.manifest.observations.push(safeHold);
+    const result = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
+    assert.equal(result.candidates.at(-1).outcome_state, 'SAFE HOLD');
+    assert.equal(result.candidates.at(-1).completion_percent, null);
+  } finally { temp.cleanup(); }
+});
+
+test('requires unknown current-policy denominators to remain NOT AVAILABLE', () => {
+  const temp = fixture();
+  try {
+    const observation = temp.manifest.observations[1];
+    observation.eligible_checks = null;
+    observation.completed_checks = null;
+    observation.completion_percent = null;
+    observation.outcome_state = 'NOT AVAILABLE';
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Rolling 30-day reliability/);
   } finally { temp.cleanup(); }
 });
