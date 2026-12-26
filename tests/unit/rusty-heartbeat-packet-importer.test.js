@@ -51,6 +51,8 @@ function makePacket(overrides = {}) {
     ref('scheduled_cron_cpu', 'fixture:cron-cpu'),
     ref('public_readback', 'fixture:comment-readback'),
     ref('cloudflare_reserve', 'fixture:cloudflare-reserves'),
+    ref('d1_snapshot', 'fixture:d1-snapshot'),
+    ref('workflow_run', 'fixture:workflow-usage'),
     ref('internal_budget', 'fixture:internal-budgets')
   ];
   const packet = {
@@ -104,7 +106,10 @@ function makePacket(overrides = {}) {
       scheduled_cron_cpu_source_ref: 'fixture:cron-cpu',
       wall_time_ms: 1100,
       workflow_wall_time_ms: 90000,
+      workflow_step_count: null,
       workflow_step_errors: 0,
+      workflow_steps: null,
+      workflow_steps_unavailable_reason: 'Per-step CPU and step inventory are not exposed by this fixture source.',
       worker_version_id: 'fixture-worker-version',
       deployment_id: 'fixture-deployment',
       traffic_percent: 100
@@ -115,6 +120,22 @@ function makePacket(overrides = {}) {
         source_ref: 'fixture:cloudflare-reserves',
         metrics: [{
           metric_id: 'worker_requests', used: 12, limit: 100000, unit: 'requests',
+          state: 'observed', unavailable_reason: null
+        }]
+      },
+      d1: {
+        observed_at: reviewed,
+        source_ref: 'fixture:d1-snapshot',
+        metrics: [{
+          metric_id: 'd1_storage_bytes', used: 1024, limit: 134254592, unit: 'bytes',
+          state: 'observed', unavailable_reason: null
+        }]
+      },
+      workflow: {
+        observed_at: reviewed,
+        source_ref: 'fixture:workflow-usage',
+        metrics: [{
+          metric_id: 'workflow_daily_steps', used: 2352, limit: 3000, unit: 'steps',
           state: 'observed', unavailable_reason: null
         }]
       },
@@ -239,14 +260,49 @@ test('preserves visible-but-unverified public activity without calling it verifi
   assert.equal(comment.verified_badge_confirmed, 0);
 });
 
-test('requires an individual rendered-badge reference for verified public outcomes', () => {
-  const activity = {
-    ...fixturePacket.public_activity,
-    actions: fixturePacket.public_activity.actions.map((action, index) => index === 1
-      ? { ...action, verified_badge_confirmed: 1, visible_unverified: 0 }
-      : action)
+test('requires one readback and one rendered-badge reference per public item', () => {
+  const verified = {
+    ...fixturePacket.public_activity.actions[1],
+    verified_badge_confirmed: 1,
+    visible_unverified: 0,
+    evidence_refs: [
+      ref('public_readback', 'fixture:comment-readback'),
+      ref('public_verified_badge', 'fixture:comment-badge')
+    ]
   };
-  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, public_activity: activity }, { allowTestFixtures: true }), /public_verified_badge/);
+  const validActivity = {
+    ...fixturePacket.public_activity,
+    actions: [fixturePacket.public_activity.actions[0], verified, fixturePacket.public_activity.actions[2]]
+  };
+  assert.equal(validateHeartbeatPacket({ ...fixturePacket, public_activity: validActivity }, { allowTestFixtures: true }), true);
+
+  const twoVerified = {
+    ...verified,
+    publicly_visible: 2,
+    verified_badge_confirmed: 2,
+    evidence_refs: [
+      ref('public_readback', 'fixture:comment-readback'),
+      ref('public_readback', 'fixture:comment-readback-2'),
+      ref('public_verified_badge', 'fixture:comment-badge')
+    ]
+  };
+  const insufficientBadgeActivity = {
+    ...fixturePacket.public_activity,
+    actions: [fixturePacket.public_activity.actions[0], twoVerified, fixturePacket.public_activity.actions[2]]
+  };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, public_activity: insufficientBadgeActivity }, { allowTestFixtures: true }), /every verified item/);
+
+  const twoVisible = {
+    ...fixturePacket.public_activity.actions[1],
+    publicly_visible: 2,
+    visible_unverified: 2,
+    evidence_refs: [ref('public_readback', 'fixture:comment-readback')]
+  };
+  const insufficientReadbackActivity = {
+    ...fixturePacket.public_activity,
+    actions: [fixturePacket.public_activity.actions[0], twoVisible, fixturePacket.public_activity.actions[2]]
+  };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, public_activity: insufficientReadbackActivity }, { allowTestFixtures: true }), /every publicly visible item/);
 });
 
 test('requires exact Cron CPU microseconds to have a matching evidence reference', () => {
@@ -267,8 +323,9 @@ test('rejects unsupported evidence source kinds and unproven resource snapshots'
   assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, resources }, { allowTestFixtures: true }), /observed values require/);
 });
 
-test('keeps Cloudflare account reserves separate from internal budgets', () => {
-  const resources = {
+test('keeps Cloudflare, D1, Workflow and internal budgets in separate domains', () => {
+  assert.equal(validateHeartbeatPacket(fixturePacket, { allowTestFixtures: true }), true);
+  const cloudflareInternal = {
     ...fixturePacket.resources,
     cloudflare_account: {
       ...fixturePacket.resources.cloudflare_account,
@@ -278,18 +335,49 @@ test('keeps Cloudflare account reserves separate from internal budgets', () => {
       }]
     }
   };
-  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, resources }, { allowTestFixtures: true }), /unsupported or duplicated/);
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, resources: cloudflareInternal }, { allowTestFixtures: true }), /unsupported or duplicated/);
+
+  const cloudflareD1 = {
+    ...fixturePacket.resources,
+    cloudflare_account: {
+      ...fixturePacket.resources.cloudflare_account,
+      metrics: [{
+        metric_id: 'd1_storage_bytes', used: 1024, limit: 134254592, unit: 'bytes',
+        state: 'observed', unavailable_reason: null
+      }]
+    }
+  };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, resources: cloudflareD1 }, { allowTestFixtures: true }), /unsupported or duplicated/);
+
+  const d1Workflow = {
+    ...fixturePacket.resources,
+    d1: {
+      ...fixturePacket.resources.d1,
+      metrics: [{
+        metric_id: 'workflow_daily_steps', used: 2352, limit: 3000, unit: 'steps',
+        state: 'observed', unavailable_reason: null
+      }]
+    }
+  };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, resources: d1Workflow }, { allowTestFixtures: true }), /unsupported or duplicated/);
 });
 
-test('rejects sensitive fields, raw content and secret-like values', () => {
+test('rejects sensitive fields, raw content, prefixed secrets, signed URLs and phone values', () => {
   assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, api_key: 'secret' }, { allowTestFixtures: true }), /unsupported field/);
-  const claims = [{
-    epistemic_status: 'observed',
-    statement: 'api_key=abcdefghijklmnopqrstuvwxyz123456',
-    confidence: 'high',
-    evidence_refs: [ref('heartbeat_report', 'fixture:report')]
-  }];
-  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, claims }, { allowTestFixtures: true }), /secret-like content/);
+  for (const statement of [
+    'api_key=abcdefghijklmnopqrstuvwxyz123456',
+    'MOLTBOOK_API_KEY=abcdefghijklmnopqrstuvwxyz123456',
+    'https://example.invalid/path?token=abcdefghijklmnopqrstuvwxyz123456',
+    'Contact number +44 7700 900123'
+  ]) {
+    const claims = [{
+      epistemic_status: 'observed',
+      statement,
+      confidence: 'high',
+      evidence_refs: [ref('heartbeat_report', 'fixture:report')]
+    }];
+    assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, claims }, { allowTestFixtures: true }), /prohibited personal or secret-like content/);
+  }
   const actions = fixturePacket.public_activity.actions.map((action, index) => index === 1
     ? { ...action, comment_text: 'raw comment body' }
     : action);
@@ -337,6 +425,101 @@ test('candidate preparation is read-only and leaves existing ledger bytes unchan
 test('the packet importer contains no network or production clients', () => {
   const source = readFileSync(new URL('../../tools/rusty-learning-ledger/import-heartbeat-packet.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\bfetch\s*\(/);
-  assert.doesNotMatch(source, /https?:\/\//);
+  assert.doesNotMatch(source, /from\\s+['\"]node:(?:http|https|net|tls)['\"]/);
   assert.doesNotMatch(source, /CLOUDFLARE_API_TOKEN|MOLTBOOK_API_KEY|D1Database|wrangler/i);
+});
+
+
+test('requires a valid Notion page URL or immutable repository report reference', () => {
+  const invalid = {
+    ...fixturePacket,
+    report_source: { ...fixturePacket.report_source, source_kind: 'notion_page', url_or_id: 'https://evil.example.com/page/123' }
+  };
+  assert.throws(() => validateHeartbeatPacket(invalid, { allowTestFixtures: true }), /exact Notion page URL/);
+  const valid = {
+    ...fixturePacket,
+    report_source: {
+      ...fixturePacket.report_source,
+      source_kind: 'notion_page',
+      url_or_id: 'https://app.notion.com/p/43581affb0fd812abeb8ec0d543bf97b'
+    }
+  };
+  assert.equal(validateHeartbeatPacket(valid, { allowTestFixtures: true }), true);
+  const traversal = {
+    ...fixturePacket,
+    report_source: { ...fixturePacket.report_source, url_or_id: '../reports/heartbeat.md@' + 'a'.repeat(40) }
+  };
+  assert.throws(() => validateHeartbeatPacket(traversal, { allowTestFixtures: true }), /root-relative Markdown path/);
+});
+
+test('requires report retrieval to occur after heartbeat finish and before review', () => {
+  const report_source = { ...fixturePacket.report_source, retrieved_at: '2026-12-26T02:00:30Z' };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, report_source }, { allowTestFixtures: true }), /no earlier than heartbeat finish/);
+});
+
+test('requires exact Cron CPU evidence to use the scheduled_cron_cpu source kind', () => {
+  const evidence_refs = fixturePacket.evidence_refs.map(item => item.ref === 'fixture:cron-cpu'
+    ? { ...item, source_kind: 'workflow_run' }
+    : item);
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, evidence_refs }, { allowTestFixtures: true }), /scheduled_cron_cpu evidence reference/);
+});
+
+test('requires evidence capture timestamps to be no later than the heartbeat review', () => {
+  const evidence_refs = fixturePacket.evidence_refs.map((item, index) => index === 0
+    ? { ...item, captured_at: '2026-12-26T02:03:00Z' }
+    : item);
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, evidence_refs }, { allowTestFixtures: true }), /cannot be later than the heartbeat review/);
+});
+
+test('validates Workflow step count, errors and per-step CPU independently', () => {
+  const runtime = {
+    ...fixturePacket.runtime,
+    workflow_step_count: 1,
+    workflow_steps_unavailable_reason: null,
+    workflow_steps: [{
+      step_name: 'Discovery',
+      outcome: 'success',
+      wall_time_ms: 125,
+      cpu_time_us: null,
+      cpu_unavailable_reason: 'Per-step CPU is not exposed by the source.',
+      source_ref: null
+    }]
+  };
+  assert.equal(validateHeartbeatPacket({ ...fixturePacket, runtime }, { allowTestFixtures: true }), true);
+
+  const exactCpuRuntime = {
+    ...runtime,
+    workflow_steps: [{
+      step_name: 'Discovery',
+      outcome: 'success',
+      wall_time_ms: 125,
+      cpu_time_us: 850,
+      cpu_unavailable_reason: null,
+      source_ref: 'fixture:workflow-usage'
+    }]
+  };
+  assert.equal(validateHeartbeatPacket({ ...fixturePacket, runtime: exactCpuRuntime }, { allowTestFixtures: true }), true);
+
+  const missingReason = {
+    ...runtime,
+    workflow_steps: [{ ...runtime.workflow_steps[0], cpu_unavailable_reason: null }]
+  };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, runtime: missingReason }, { allowTestFixtures: true }), /cpu_unavailable_reason/);
+
+  const wrongCount = { ...runtime, workflow_step_count: 2 };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, runtime: wrongCount }, { allowTestFixtures: true }), /matching step count/);
+
+  const wrongErrors = { ...runtime, workflow_step_errors: 1 };
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, runtime: wrongErrors }, { allowTestFixtures: true }), /equal the number of failure outcomes/);
+});
+
+test('rejects non-integer traffic percentages and inconsistent rolling counts', () => {
+  assert.throws(() => validateHeartbeatPacket({
+    ...fixturePacket,
+    runtime: { ...fixturePacket.runtime, traffic_percent: 99.5 }
+  }, { allowTestFixtures: true }), /integer from 0 to 100/);
+  const departments = fixturePacket.departments.map(item => ({ ...item }));
+  departments[0].rolling_30d_eligible_checks = 0;
+  departments[0].rolling_30d_completed_checks = 0;
+  assert.throws(() => validateHeartbeatPacket({ ...fixturePacket, departments }, { allowTestFixtures: true }), /cannot be lower than this heartbeat counts/);
 });
