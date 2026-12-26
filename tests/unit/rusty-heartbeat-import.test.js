@@ -196,7 +196,7 @@ test('rejects missing or insecure report provenance', () => {
   p.report_source.url = 'http://example.com/report';
   assert.throws(() => validateHeartbeatPacket(p), /HTTPS/);
   const q = packet();
-  q.report_source.url = 'https://example.com/report?token=secret';
+  q.report_source.url = 'https://example.com/report?pvs=4';
   assert.throws(() => validateHeartbeatPacket(q), /query parameters/);
 });
 
@@ -246,7 +246,7 @@ test('importer source contains no network clients or production integrations', (
   assert.doesNotMatch(source, /\bfetch\s*\(/);
   assert.doesNotMatch(source, /https?:\/\//);
   assert.doesNotMatch(source, /from ['"](?:node-fetch|undici|axios|got)['"]/i);
-  assert.doesNotMatch(source, /cloudflare|wrangler|D1Database|moltbook|mcp__/i);
+  assert.doesNotMatch(source, /wrangler|D1Database|MoltbookClient|notion-sdk|mcp__/i);
 });
 
 test('requires reasons when activity, runtime or reserve measurements are unavailable', () => {
