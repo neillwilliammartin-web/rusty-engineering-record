@@ -1,3 +1,19 @@
+## 2026-12-26T02:32:34Z — offline reviewed-heartbeat packet candidate tool
+
+The v1 packet contract and candidate tool are documented in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. PR #1389 exact head 472a563d502d450826a184284d1f528500b0c908 passed Source CI run #51885545581 (41/41 heartbeat-import tests, 18/18 learning-ledger tests, 11/11 release-approval tests). The PR remains unmerged until the owner-approved merge.
+
+Commands (local files only):
+- `node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger.jsonl]`
+- `node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> <learning-ledger.jsonl>`
+
+`validate` checks the packet and optionally checks for duplicate heartbeat/packet IDs. `candidate` reads the packet and existing ledger, validates counts/statuses, policy dates, the rolling-window formula `max(first eligible reviewed_at, current reviewed_at - 30 days)`, rolling counts that include the current heartbeat, and duplicates/corrections, then prints a candidate JSON event to stdout. Neither command writes to the packet or ledger. The operator must inspect a candidate and separately use the existing ledger append helper only after approval.
+
+Use only a completed-reviewed natural heartbeat report, exact Notion page provenance, the pinned policy effective time and sanitised aggregate evidence. Do not import historic reports, raw posts/comments/replies/drafts/challenge strings, handles, user IDs, private messages, raw notification payloads, secrets or credentials. API acceptance is not a rendered green Verified badge. Every visible post/comment/reply needs its own public readback; each verified item also needs a matching exact URL and rendered badge text Verified. Counts are separate for posts, comments and replies. Rounded CPU milliseconds are not exact microseconds; wall time is not CPU. Cloudflare quotas and internal research/reply/public-comment budgets remain separate. The existing 50/day shared published comment/reply cap, 15/day notification-reply subcap and maximum three comment/reply attempts per heartbeat are unchanged; breaches are recorded as evidence, not hidden.
+
+No Notion fetch, network client, Cloudflare, D1, Moltbook, AI, scheduled job, Worker, Workflow, Cron, production write, public action or automatic append is part of this tool.
+
+---
+
 ## 2026-12-26T02:20:02Z — reviewed-heartbeat evidence packet contract
 
 - See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the v1 packet schema and validation rules.
@@ -1606,3 +1622,20 @@ Every build, decision, update, fix/patch, test, merge, deployment, verification 
 - After timeout, network failure or interrupted streaming, record `outcome=unknown` with the request time. Inspect remote state and exact SHA before retrying any write, test, merge, public action or deployment.
 - Every test result must identify the exact SHA tested. A successful test on another SHA does not qualify.
 - Maintain one authoritative resume checkpoint and one consolidated runtime candidate. A missing streamed response is neither proof of failure nor proof of success.
+
+
+## Rusty heartbeat evidence packet v1 — offline operation
+
+- See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the strict schema and evidence rules.
+- One packet represents one completed-reviewed natural heartbeat. It must use the pinned `department-completion-v1` policy effective at `2026-12-26T02:03:21.778Z`.
+- The rolling window begins at the first eligible heartbeat's `reviewed_at`; each later packet uses `max(first eligible reviewed_at, current reviewed_at minus 30 days)`. It advances after 30 days and never includes pre-policy history.
+- Public posts, comments and replies are counted separately. Public visibility and the individual rendered green Verified badge remain distinct. Exact Cron microseconds are separate from rounded milliseconds; Worker wall time and Workflow wall time/step CPU are separate.
+- Validate and preview locally:
+
+```sh
+node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger/2026-12.jsonl]
+node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> <learning-ledger/2026-12.jsonl>
+```
+
+- Both commands are read-only. Candidate output goes to stdout. The existing ledger is read-only for duplicate/correction/window checks. A human must review the complete candidate before separately invoking the append-only ledger helper.
+- The importer rejects test fixtures, personal identifiers, raw/private content, secrets and unknown fields. It has no network clients and no production integration. Do not connect Notion, Cloudflare, D1, Moltbook, Firecrawl or external AI.

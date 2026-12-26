@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage is merged and exact-SHA CI passed (PR #1377; 17/17 fixture tests).  
+**Status:** v0.4 ready for merge — the durable learning ledger and local/offline JSONL helper are on main; PR #1389 adds the reviewed-heartbeat packet validator/candidate generator and has passed exact-head Source CI at 472a563d502d450826a184284d1f528500b0c908. The PR remains unmerged. This is operator-prepared and manual; automatic heartbeat ingestion and autonomous production changes are not implemented.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -108,6 +108,18 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 **Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. No production connection is present. These remain separate milestones with their own safety review and tests.
 
+## Reviewed-heartbeat packet importer — PR #1389
+
+The detailed v1 packet contract is `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. The candidate implementation is `tools/rusty-heartbeat-import/packet.mjs` on branch `feature/rusty-heartbeat-import-hardening-20261226`, PR #1389.
+
+- The validator accepts one operator-prepared, sanitised packet from one completed-reviewed natural heartbeat.
+- It pins `department-completion-v1` effective at `2026-12-26T02:03:21.778Z`; both heartbeat scheduled and reviewed timestamps must be after that point.
+- It enforces all 17 department IDs and count/status rules, derives percentages, preserves unknowns, and keeps public visibility separate from the rendered green Verified badge.
+- It preserves exact CPU microseconds versus rounded milliseconds, wall time, Cloudflare resources and internal budgets as separate evidence.
+- It reads local packet/ledger files only. Candidate output goes to stdout; no automatic append, Notion fetch, network, production connection or live action exists.
+- Duplicate heartbeats are blocked; a correction must explicitly reference the prior event. The rolling-window start is max(first eligible reviewed_at, current reviewed_at minus 30 days): it begins at the first eligible heartbeat and advances once the dataset is older than 30 days.
+- Fixture tests are local test data only. No heartbeat was triggered or simulated and no packet has been imported.
+
 ## Next milestone
 
-Design a read-only evidence-import mechanism for existing, already-reviewed heartbeat reports. Preserve exact source references, heartbeat IDs, timestamps, confidence, and observed-versus-inferred-versus-unknown distinctions. Build and test locally with fixtures only; do not connect to live heartbeat execution, production credentials, D1 or the Worker without a separate design review and explicit owner approval.
+After PR #1389 passes exact-head Source CI and merges, review the first eligible completed-reviewed natural-heartbeat report, prepare one sanitised packet, inspect its candidate output, and ask for explicit approval before appending it to the local ledger. Do not backfill historic reports or connect any live source. Automatic ingestion, learning automation, research scheduling, proposal generation, offline experiment orchestration and all production actions remain separate future milestones requiring their own review and approval.

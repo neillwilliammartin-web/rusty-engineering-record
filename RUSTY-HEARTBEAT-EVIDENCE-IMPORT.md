@@ -1,36 +1,36 @@
-# Rusty heartbeat evidence import contract — v1 proposal
+# Rusty heartbeat evidence import contract — v1
 
-**Status:** design-only; not connected to any live source or execution path.  
-**Owner:** Neill.  
-**Purpose:** define a safe, auditable packet format for moving facts from an already-reviewed natural-heartbeat report into the Rusty Development Brain.
+**Status:** local/offline validator and candidate generator under exact-SHA Source CI review. No live source or production execution-path connection.  
+**Owner:** Neill.
 
-## 1. Scope and non-goals
+## Purpose and boundary
 
-The first importer is an offline file reader. An operator explicitly exports or prepares one sanitised packet from a completed, reviewed heartbeat report and runs the local validator. The tool may validate the packet and prepare proposed learning-ledger entries; it must not fetch Notion pages, call Cloudflare, query D1, read Worker logs, contact Moltbook, call an AI model, publish anything, or change production state.
+Move facts from one completed, operator-reviewed natural heartbeat report into the Rusty Development Brain without guessing, backfilling, or accessing production systems.
 
-No automatic heartbeat ingestion, scheduled job, connector, webhook, Worker binding, D1 table, production credential or network client is part of this milestone. Importing a packet does not authorise a production change.
+The operator prepares one sanitised JSON packet for exactly one natural heartbeat. The local CLI validates the packet and can generate one proposed measurement event. It does not append to the learning ledger. A human reviews the candidate and uses the existing ledger append helper separately.
 
-The importer is not a report generator and must not reinterpret missing facts as success.
+The v1 importer does not fetch Notion pages, call Cloudflare, query D1, read Worker logs, contact Moltbook, call an AI model, publish anything, or change production state. No connector, webhook, scheduled job, Worker binding, production credential or paid service is introduced.
 
-## 2. One packet per natural heartbeat
+## Packet identity and provenance
 
-A packet represents exactly one genuine scheduled heartbeat and its completed operator review.
+Required fields:
+- schema_version is exactly rusty-heartbeat-evidence/v1.
+- heartbeat_id is the exact natural Rusty online heartbeat identifier: rusty-online- followed by 17 digits.
+- profile is A or B.
+- packet_id is deterministic: hb-evidence- plus the first 24 lowercase hexadecimal characters of SHA-256 over heartbeat_id, a newline, and report_source.revision.
+- scheduled_at and reviewed_at are required canonical UTC ISO-8601 timestamps. started_at and finished_at may be null only with an explicit unavailable_reasons entry.
+- report_source contains the exact Notion page UUID, its matching Notion URL, title, retrieval timestamp, immutable revision, and optional export_sha256 only when the exact exported bytes are available.
+- report_source.retrieved_at must be no earlier than reviewed_at.
+- review_state must be completed-reviewed. In-progress, unreviewed, partial or unknown reports are rejected.
+- measurement_policy_version must match the owner-approved department-completion-v1 policy.
+- measurement_policy_effective_at must match the control-board policy timestamp, 2026-12-26T02:03:21.778Z.
+- rolling_30d_window_start_at records the first eligible heartbeat review in the new policy window.
 
-Required identity/provenance:
-- schema_version: fixed string rusty-heartbeat-evidence/v1.
-- packet_id: stable unique identifier derived from the exact heartbeat ID and report revision; never generated randomly on retry.
-- heartbeat_id: exact natural heartbeat ID from the authoritative record.
-- profile: A or B.
-- scheduled_at, started_at, finished_at, reviewed_at: UTC ISO-8601 timestamps with seconds and trailing Z; unavailable timestamps remain null with an explicit reason.
-- report_source: exact Notion report page URL/ID, report title, and retrieval timestamp. Include an export SHA-256 only when the exact exported bytes are available; never invent a digest.
-- review_state: must be completed-reviewed before import. in-progress, unreviewed, partial, or unknown reports are rejected or held, not imported as complete evidence.
-- measurement_policy_version: exact scorecard policy identifier used by the report.
+The CLI rejects test fixtures. Tests use test_fixture=true and an explicit fixture-heartbeat-not-real- identifier through a test-only API option. A fixture can never be imported as operational evidence.
 
-The packet must not be accepted twice. A duplicate packet_id or heartbeat_id is a hard stop unless a new explicit report revision is represented as a correction that references the earlier packet. Existing ledger entries are never overwritten.
+## Department measurements
 
-## 3. Department measurements
-
-Use the stable 17-department identifiers from the Heartbeat Control Board:
+The packet must contain exactly these 17 department IDs, once each, in this order:
 
 1. profile-identity
 2. scheduled-trigger-cpu
@@ -50,99 +50,78 @@ Use the stable 17-department identifiers from the Heartbeat Control Board:
 16. account-ai-worker-reserves
 17. d1-storage-workflow-reserves
 
-Each department entry carries:
-- department_id
-- status: PASS, PARTIAL, FAIL, SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING, or N_A
-- eligible_checks and completed_checks, as non-negative integers or null when not evidenced
-- rolling_30d_eligible_checks and rolling_30d_completed_checks, as non-negative integers or null when not evidenced
-- evidence_refs: one or more exact source references for any scored result
-- shortfall, corrective_action, and next_proof_point, when applicable
+Each department carries status, current eligible/completed counts, rolling 30-day eligible/completed counts, evidence references, and optional shortfall/corrective-action/next-proof-point.
 
-Percentages are derived from the integer counts, never trusted as free-form input:
-- This heartbeat: completed_checks / eligible_checks × 100.
-- Rolling 30 days: rolling_30d_completed_checks / rolling_30d_eligible_checks × 100.
+Percentages are derived from integer counts, never trusted as free-form input:
+- Current completion = completed_checks / eligible_checks × 100.
+- Rolling reliability = rolling_30d_completed_checks / rolling_30d_eligible_checks × 100.
 
-Consistency rules:
-- PASS requires a positive denominator and completed = eligible.
-- PARTIAL requires a positive denominator and 0 < completed < eligible.
-- FAIL requires a positive denominator and completed = 0, or a separately evidenced mandatory acceptance failure.
-- NOT_DUE means eligible = 0; it has no percentage.
-- NOT_AVAILABLE / PENDING means the evidence or denominator is missing; it has no percentage.
-- N_A is reserved for a department genuinely inapplicable to that profile/slot; it has no percentage.
-- SAFE_HOLD records a correct safety decision. Score the safety decision's own checks; do not count the unsafe action that was blocked as a failed completion.
-- If some eligible checks pass and some fail, use PARTIAL, not FAIL.
-- Do not infer counts from a historic PASS/PARTIAL label, a narrative sentence, an empty queue, or a missing item.
+Status rules:
+- PASS: positive denominator and completed equals eligible.
+- PARTIAL: positive denominator and some, but not all, checks completed.
+- FAIL: positive denominator and zero completed checks.
+- NOT_DUE: zero eligible and zero completed; no percentage.
+- NOT_AVAILABLE or PENDING: at least one count is missing, with an explicit shortfall/reason; no percentage.
+- N_A: both current counts and both rolling counts are null; use only when genuinely inapplicable.
+- SAFE_HOLD: only the public-action-safety department, with its own positive safety-check denominator fully completed. Do not count the unsafe action that was blocked as a failed task.
 
-The 30-day window starts at the first heartbeat reviewed after the department-measurement policy became effective. Do not backfill old heartbeat reports or invent historical denominators. Pre-policy reports may be referenced as qualitative context only and must not enter the new numerator or denominator.
+Rolling numerator and denominator must both be present or both null. Completed cannot exceed eligible. A zero rolling denominator requires zero completions. The first eligible heartbeat establishes rolling_30d_window_start_at at its reviewed_at timestamp; subsequent packets must retain the exact established window. Pre-policy reports cannot enter the new measurement window and historic PASS/PARTIAL labels must never be backfilled into numeric denominators.
 
-## 4. Public activity and verification
+## Public activity and notifications
 
-Public activity is represented only by aggregate counts and evidence references. Do not store post/comment/reply text, drafts, challenge strings, author handles, follower identities or notification sender identities.
-
-For each public-action type, distinguish:
+Public action counts are separate for post, comment and reply. Each type records:
 - attempted
-- provider/API accepted
-- publicly visible on exact readback
-- rendered green Verified badge confirmed
-- visible-but-unverified
-- pending/unavailable
+- api_accepted
+- publicly_visible
+- verified
+- visible_unverified
+- pending
+- failed
+- held
+- evidence_refs
 
-API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Keep visibility and verification as separate fields. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
+Every visible item must be classified as either verified or visible-unverified. A public item counts as verified only when an individual evidence reference points to the exact public Moltbook item and records the rendered badge text exactly as Verified. A visible item requires an individual public readback reference. API acceptance alone is never verification.
 
-Notification counts may be grouped by category (reply, follow, upvote/like, other) but must not contain names, handles, user IDs or message bodies.
+Evidence kinds for public items are limited to moltbook_public_readback and moltbook_verified_badge. URLs must be public HTTPS Moltbook item URLs without credentials, query strings or fragments. Each verified count requires a corresponding individual badge reference with badge_text=Verified and badge_color=green; a text-only badge claim is insufficient. Each visible item requires its own public readback reference.
 
-## 5. Runtime, CPU and resource evidence
+Notification counts are aggregate-only: reply, follow, upvote_like and other. No names, handles, user IDs, sender identities or message bodies may be included.
 
-Keep distinct measurement domains:
-- Scheduled Cron CPU is an exact integer cpu_time_us when the authoritative microsecond source is available. Derive milliseconds only for display. Do not substitute rounded whole-millisecond Observability values when exact microseconds are required.
-- Wall time is a separate wall_time_ms field and must never be treated as CPU.
-- Workflow wall duration, step count, step errors and per-step CPU are separate. Missing per-step CPU remains unavailable.
-- Worker identity includes exact version UUID, deployment ID and serving traffic percentage when independently read back.
-- Cloudflare account reserves, D1 rows/storage and Workflow daily-step projections are separate resource observations with their own source timestamp and unit. Never label an internal research/reply budget as a Cloudflare quota.
-- A Cloudflare quota failure may be asserted only when the exact Cloudflare counter/error proves it.
+## Runtime, CPU and resources
 
-Unavailable values are null with a reason and source state; they are not zero.
+Runtime evidence keeps distinct:
+- Worker version, deployment ID and traffic percentage.
+- Scheduled Cron CPU precision: exact_microseconds, rounded_milliseconds or not_available.
+- Exact CPU uses cron_cpu_us and its source. Rounded whole milliseconds remain cron_cpu_rounded_ms and must never be converted into an exact microsecond value.
+- Cron wall time, Workflow wall time, step counts, errors and per-step CPU are separate fields.
+- Missing values are null with an explicit unavailable reason.
 
-## 6. Evidence references and epistemic labels
+Resource domains remain separate:
+- Cloudflare account: Worker requests, Workers AI neurons, D1 rows read/written, D1 storage bytes and Workflow daily steps.
+- Internal budgets: research allowance, notification-reply allowance and shared published public-action allowance (50 per UTC day).
 
-Every material claim must be classified as:
-- observed: directly present in the cited source.
-- inferred: a reasoned interpretation, with the supporting observations and confidence stated.
-- unknown: the source does not establish the fact.
+Each resource value has evidence references. Values above a reported limit must be preserved as observed; do not clamp, hide or reinterpret an over-limit reading. An internal daily allowance is not a Cloudflare quota.
 
-Each evidence reference records a source kind, exact URL or immutable identifier, capture/retrieval timestamp, and optional exact SHA-256 when the bytes are available. Keep source references small and specific. Do not copy large report bodies into the packet.
+## Facts, inferences and unknowns
 
-A lesson or proposal generated from the packet must link back to the packet ID and the exact source references. The learning ledger remains append-only; corrections are new records with supersedes references.
+- observed_facts contain concise claims with exact evidence references.
+- inferences contain concise hypotheses, confidence and evidence references; they are not facts.
+- unknowns contain a topic and explicit reason.
+- No full post/comment/reply text, drafts, challenge strings, private messages, raw notifications, other people's identities, credentials or secret values are permitted.
+- The validator rejects sensitive field names, email/handle patterns and secret-like values. The operator must still sanitise the source before preparing a packet.
 
-## 7. Privacy and secret rejection
+## Duplicate handling and candidate generation
 
-The packet and importer must reject:
-- API keys, access/refresh tokens, passwords, bearer strings, secrets, credentials, private keys, cookies and signed URLs.
-- Raw post/comment/reply content, draft text, challenge text, prompt/response bodies and private messages.
-- Moltbook user IDs, handles, usernames, names, email addresses, phone numbers, addresses or other personal identifiers.
-- Full raw notification payloads, provider request/response bodies and unnecessary account-level data.
+- A duplicate packet_id is rejected.
+- A second measurement for the same heartbeat is rejected unless correction_of_event_id identifies the one exact prior event. A valid correction is append-only and lists the prior event in supersedes; no existing ledger entry is overwritten.
+- The first measurement establishes the rolling window at its reviewed_at. Later packets must use the same window start.
+- validate reads the packet and optionally the ledger; it makes no writes.
+- candidate validates the complete packet and existing ledger, then emits one review-required measurement event as JSON to stdout. It never writes to the ledger or creates a candidate file.
+- A human must review the complete candidate and evidence references. Only then may the existing ledger append helper be used as a separate action, followed by readback of the exact event ID.
 
-Allow only aggregate activity counts and minimum operational identifiers needed to prove provenance. Do not redact-and-continue when a prohibited field is found; reject the packet and leave the ledger unchanged.
+## Acceptance and safeguards
 
-## 8. Mapping to the learning ledger
+Offline fixture coverage must include all 17 departments, status/count consistency, rolling-window continuity, corrections, public visibility versus individual green Verified evidence, exact versus rounded CPU, unavailable resources, over-limit resource readings, privacy/secret rejection, duplicate handling and CLI no-write behaviour.
 
-A validated packet may produce:
-- one measurement event summarising the reviewed heartbeat's eligible department measurements and source packet; and
-- zero or more lesson / hypothesis / proposal events only when the report explicitly supports them.
+Acceptance requires exact-head Source CI, zero network calls, zero production credentials, zero Cloudflare/D1/KV/Workers AI/Moltbook/Notion API operations, zero ledger writes by the importer, and no public actions or synthetic heartbeats.
 
-Do not create a lesson merely because a department is below 100%. First distinguish a proven failure from a correct hold, not-due work, missing evidence or a one-off result. Repeated patterns require multiple independent natural-heartbeat references. A proposal must include benefit, risk, £0 feasibility, offline test plan and measurable acceptance criteria.
-
-The importer must validate the complete packet before appending anything. If any field, source reference, timestamp, privacy check, duplicate check or count/status consistency rule fails, append zero events. A successful append is read back and its exact event IDs recorded. Never rewrite or truncate existing ledger lines.
-
-## 9. Acceptance gates for the future local importer
-
-Before implementation is accepted:
-1. Schema and validator tests cover valid packets and every rejection rule above.
-2. Tests use temporary local fixture files only; fixtures are explicitly labelled test data, never heartbeat evidence.
-3. Duplicate import, malformed packet, invalid timestamps, missing source, pre-policy backfill, false PASS, percentage/count mismatch, raw content, PII and secret-like values all reject without changing ledger bytes.
-4. NOT_DUE, SAFE_HOLD, NOT_AVAILABLE, PENDING and N_A survive import without being coerced into PASS/FAIL.
-5. The importer has no network imports, connectors, Cloudflare/D1/Moltbook clients, AI calls, credentials or production paths.
-6. Exact-SHA tests pass and the diff is read back before merge.
-7. Automatic Notion retrieval, heartbeat ingestion, scheduled operation and production integration remain separate proposals requiring their own design review and explicit owner approval.
-
-**Current decision:** agree the packet contract first. Do not yet implement a live or automatic importer, and do not backfill historic reports.
+The £0 budget, Cloudflare Free plan, Gemma 4 26B default brain, public-only policy, 50/day published comment/reply cap, per-heartbeat limits, secrets and all existing production safeguards remain unchanged.
