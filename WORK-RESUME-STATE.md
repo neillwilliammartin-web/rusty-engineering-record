@@ -1,3 +1,16 @@
+## 2026-12-26T05:26:47Z — resume: RSS reserve, first-pass question alignment and read-only reply verification
+
+- **Production read-back:** Worker `rusty-moltbook-live` version `099ca7bf-3f1a-41c2-b322-7e94435eec7c`, deployment `b6363c49-3dd1-4358-8f8b-f36c58d8a47e`, 100% traffic; exact source annotation `035322dc65722c10dabba3fd382fe0c3f16af14e`; Cron `15,45 * * * *`. No candidate changes are live.
+- **Single candidate:** `fix/rss-reserve-and-first-pass-question-alignment-20261226`, based directly on the production release SHA above. Code/test head before this handover refresh: `0f5d270acfdc7a5150c6125921ad88705b3889b9`.
+- **RSS root cause:** Profile B's 04:45 diagnostic shows discovery 7/7, thread reads 4/4, optional research 1/1; Bank of England feed status deferred, error `PROTECTED_SUBREQUEST_LANE_EXHAUSTED`, `requestSent=false`. Both the thread-read borrower and final-submolt fallback could spend the only optional request. Candidate now preserves one request for due RSS/follow.
+- **Writing root cause:** two of three eligible first drafts were repaired after independent critic question-alignment revisions; one passed first time. The fourth item was skipped as no worthwhile contribution. Telemetry dropped the critic's `questionAlignment` category from its safe allow-list. Candidate preserves it and gives a clearer first-sentence direct-answer instruction.
+- **Tests:** focused offline regressions added for Profile A/B reserve behaviour, final-submolt fallback deferral, first-pass direct-question guidance, question-alignment repair and telemetry persistence. Exact-SHA CI and release gates still pending.
+- **Public readback:** older comment `0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd` and newer comment `c9d93186-78a0-4150-b6bd-916b63b1d490` both appear in the exact parent thread; neither has a green Verified badge. Both remain quarantined; no retry.
+- **Next:** open one consolidated PR, inspect the final diff, then require exact-head Source CI, first-pass writing regression, fast feedback, offline CPU profile and the controlled Free-resource/release checks. Merge only through the authorised owner-gated release path. No remote isolated deployment; the current release contract uses the existing local two-process persistence gate in Source CI.
+- **Unchanged restrictions:** £0, Cloudflare Free, Gemma 4 26B, public-only, max 50 published comments/replies per UTC day, max 3 per heartbeat, 21-second gap; no synthetic activity, D1 migrations, secrets, Cron, model, quota or Barry Onions changes.
+
+---
+
 ## 2026-12-23T19:26:10Z — resume after PR #1073 deployment
 
 - Current production Worker version: `010cd77c-3d33-4619-8328-3c1d4c5d86e2`; deployment `5a9a6c98-531f-456d-b713-e64fe9791436`; 100% traffic; Cron `15,45 * * * *`.
