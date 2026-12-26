@@ -2483,7 +2483,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   const writing = {
     async draftComment(input) {
       draftCalls += 1;
-      assert.equal(input.writingBrief.version, 'rusty-final-v5-edge-aligned-first-pass-2026-12-19');
+      assert.equal(input.writingBrief.version, 'rusty-final-v6-question-first-pass-2026-12-26');
       assert.match(input.writingBrief.instruction, /Previous automated draft QA findings:/);
       assert.match(input.writingBrief.instruction, /plain-spoken, cheeky British phrasing/);
       assert.match(input.writingBrief.instruction, /thread-specific dry comic turn/);
@@ -2496,7 +2496,15 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
           reasons: ['editorial-personality-needs-improvement', 'editorial-wit-and-edge-needs-improvement'],
           editorialReview: {
             scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
-            total: 6, passed: false, failedCategories: ['personality', 'witAndEdge']
+            total: 6, passed: false, failedCategories: ['personality', 'witAndEdge'],
+            questionAlignment: {
+              required: true,
+              passed: false,
+              matchedTokens: ['queue'],
+              questionTokenCount: 6,
+              requiredMatches: 2,
+              failure: 'direct-question-not-answered'
+            }
           }
         },
         aiWriting: {
@@ -2521,13 +2529,21 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   assert.equal(draftCalls, 1);
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
-  assert.equal(candidate.draftPromptVersion, 'rusty-final-v5-edge-aligned-first-pass-2026-12-19');
+  assert.equal(candidate.draftPromptVersion, 'rusty-final-v6-question-first-pass-2026-12-26');
   assert.equal(candidate.draftQaAttemptCount, 0, 'a successful fresh draft clears the old QA retry counter');
   assert.equal(candidate.draftQaFeedback, null, 'old QA feedback is consumed by the successful retry');
   assert.equal(candidate.firstDraftRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
   assert.deepEqual(candidate.firstDraftEditorialReview, {
     scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
-    total: 6, passed: false, failedCategories: ['personality', 'witAndEdge']
+    total: 6, passed: false, failedCategories: ['personality', 'witAndEdge'],
+    questionAlignment: {
+      required: true,
+      passed: false,
+      matchedTokens: ['queue'],
+      questionTokenCount: 6,
+      requiredMatches: 2,
+      failure: 'direct-question-not-answered'
+    }
   });
 });
 

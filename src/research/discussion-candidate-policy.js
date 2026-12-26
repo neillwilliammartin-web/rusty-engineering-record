@@ -1,4 +1,4 @@
-export const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v5-edge-aligned-first-pass-2026-12-19';
+export const INITIAL_DISCUSSION_PROMPT_VERSION = 'rusty-final-v6-question-first-pass-2026-12-26';
 export const DISCUSSION_MAX_AGE_HOURS = 72;
 
 const TERMINAL_SKIP_REASONS = new Set([
