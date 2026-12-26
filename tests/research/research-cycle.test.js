@@ -748,7 +748,7 @@ test('a budget-deferred RSS feed remains at the cursor and is retried before lat
   assert.deepEqual(feedCalls, ['arxiv-cs-ai', 'huggingface-blog']);
 });
 
-test('the fifth Rusty RSS feed is deferred before fetch when the four-request optional pool is full', async t => {
+test('the fourth Rusty RSS feed is deferred before fetch when the three-request optional pool is full', async t => {
   const { repository } = await temporaryRepository(t);
   const feeds = [
     { id: 'workers-sdk-releases', lane: 'rusty_self', url: 'https://example.com/workers.atom' },
@@ -757,7 +757,7 @@ test('the fifth Rusty RSS feed is deferred before fetch when the four-request op
     { id: 'arxiv-cs-ai', lane: 'rusty_self', url: 'https://example.com/arxiv.xml' },
     { id: 'huggingface-blog', lane: 'rusty_self', url: 'https://example.com/huggingface.xml' }
   ];
-  let remaining = 4;
+  let remaining = 3;
   const feedCalls = [];
   const result = await runAutonomousResearchCycle({
     now: '2026-12-20T23:15:00.000Z',
@@ -765,7 +765,7 @@ test('the fifth Rusty RSS feed is deferred before fetch when the four-request op
     settings: { interests: [], feeds, feedScanIntervalMs: 60 * 60_000 },
     sources: {
       getBudgetSnapshot: () => ({
-        name: 'research-optional', limit: 4, used: 4 - remaining, remaining
+        name: 'research-optional', limit: 3, used: 3 - remaining, remaining
       }),
       async readFeed({ id }) {
         feedCalls.push(id);
@@ -2807,14 +2807,15 @@ test('research follow-planning propagates nested D1 daily read exhaustion to the
 });
 
 
-test('Profile A checks three fresh discussions and still spends its fourth optional read on due RSS', async t => {
+test('Profile A checks four fresh discussions while preserving its separate optional RSS allowance', async t => {
   const { repository: baseRepository } = await temporaryRepository(t);
   const queued = [];
   const repository = { ...baseRepository, async saveJob(job) { queued.push(job); return job; } };
-  let remaining = 4;
+  let optionalRemaining = 3;
+  let threadReadRemaining = 4;
   let threadReads = 0;
   let feedReads = 0;
-  const discussions = Array.from({ length: 3 }, (_, index) => ({
+  const discussions = Array.from({ length: 4 }, (_, index) => ({
     id: 'one-call-thread-' + index,
     title: 'A practical agent reliability discussion ' + index,
     summary: 'A detailed discussion about agents recovering from failed tools, keeping useful context and avoiding repeated work.',
@@ -2832,8 +2833,8 @@ test('Profile A checks three fresh discussions and still spends its fourth optio
     workProfile: 'a',
     settings: {
       interests: ['AI', 'agents'],
-      maxInitialCommentsPerCycle: 3,
-      maxInitialDraftAttemptsPerCycle: 3,
+      maxInitialCommentsPerCycle: 4,
+      maxInitialDraftAttemptsPerCycle: 4,
       maxCommentReplyAttemptsPerDay: 45,
       feeds: [{ id: 'arxiv-cs-ai', name: 'arXiv CS AI', url: 'https://arxiv.org/rss/cs.AI', lane: 'rusty_self' }]
     },
@@ -2850,19 +2851,20 @@ test('Profile A checks three fresh discussions and still spends its fourth optio
       }
     },
     sources: {
-      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: 4 - remaining, remaining }),
-      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 7, used: 0, remaining: 7 }),
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 3, used: 3 - optionalRemaining, remaining: optionalRemaining }),
+      getDiscussionDiscoveryBudgetSnapshot: () => ({ name: 'research-discovery', limit: 4, used: 0, remaining: 4 }),
+      getDiscussionThreadBudgetSnapshot: () => ({ name: 'research-thread-reads', limit: 4, used: 4 - threadReadRemaining, remaining: threadReadRemaining }),
       async listDiscussions() { return discussions; },
       async getDiscussionComments(id) {
         assert.ok(discussions.some(item => item.id === id));
         threadReads += 1;
-        remaining -= 1;
+        threadReadRemaining -= 1;
         return { available: true, comments: [], complete: true };
       },
       async readFeed({ id }) {
         assert.equal(id, 'arxiv-cs-ai');
         feedReads += 1;
-        remaining -= 1;
+        optionalRemaining -= 1;
         return [];
       },
       async listAgents() { return []; },
@@ -2871,13 +2873,14 @@ test('Profile A checks three fresh discussions and still spends its fourth optio
     },
     repository
   });
-  assert.equal(threadReads, 3);
+  assert.equal(threadReads, 4);
   assert.equal(feedReads, 1);
-  assert.equal(result.initialThreadsChecked, 3);
-  assert.equal(result.initialCommentsQueued, 3);
-  assert.equal(queued.length, 3);
+  assert.equal(result.initialThreadsChecked, 4);
+  assert.equal(result.initialCommentsQueued, 4);
+  assert.equal(queued.length, 4);
   assert.equal(result.feedScans[0]?.status, 'checked');
-  assert.equal(remaining, 0);
+  assert.equal(threadReadRemaining, 0);
+  assert.equal(optionalRemaining, 2);
 });
 
 test('a thrown draft pipeline error is recorded safely and retried at the next natural wake', async t => {
@@ -3258,7 +3261,7 @@ test('a reserved source read is not repeated if durable result persistence fails
     version: 1, scopeId: heartbeatId, workProfile: 'a',
     lanes: {
       'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
-      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+      'research-optional': { name: 'research-optional', limit: 3, used: 0, remaining: 3 }
     }
   };
   let reads = 0;
@@ -3769,7 +3772,7 @@ test('completed source checkpoints are reused across heartbeats without carrying
     version: 1, scopeId: 'heartbeat-new', workProfile: 'a',
     lanes: {
       'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
-      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+      'research-optional': { name: 'research-optional', limit: 3, used: 0, remaining: 3 }
     }
   };
   let reads = 0;
@@ -3828,7 +3831,7 @@ test('an uncertain source reservation from an earlier heartbeat is never reread 
       version: 1, scopeId: 'heartbeat-old', workProfile: 'a',
       lanes: {
         'research-discovery': { name: 'research-discovery', limit: 4, used: 1, remaining: 3 },
-        'research-optional': { name: 'research-optional', limit: 4, used: 1, remaining: 3 }
+        'research-optional': { name: 'research-optional', limit: 3, used: 1, remaining: 2 }
       }
     }
   });
@@ -3836,7 +3839,7 @@ test('an uncertain source reservation from an earlier heartbeat is never reread 
     version: 1, scopeId: 'heartbeat-new', workProfile: 'a',
     lanes: {
       'research-discovery': { name: 'research-discovery', limit: 4, used: 0, remaining: 4 },
-      'research-optional': { name: 'research-optional', limit: 4, used: 0, remaining: 4 }
+      'research-optional': { name: 'research-optional', limit: 3, used: 0, remaining: 3 }
     }
   };
   let reads = 0;
