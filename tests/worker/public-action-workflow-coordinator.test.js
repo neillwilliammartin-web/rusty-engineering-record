@@ -2993,3 +2993,171 @@ test('public-submit refuses a comment intent attributed to the other profile',as
  await assert.rejects(()=>runPublicActionSubmissionStep({step,envelope:envelope({workProfile:'b',phase:'public-submit',workUnit:{kind:'public-submit',recordId:actionId,reservationId:null}}),env:{},runtimeFactory:()=>runtime}),/profile attribution does not match/u);
  assert.equal(step.calls.length,1);
 });
+
+
+// A passed Moltbook challenge and API receipt do not prove the rendered green
+// Verified badge. The exact accepted comment can still be isolated from fresh
+// work when anonymous thread readback confirms its remote ID and badge absence.
+function makeVerifiedVisibleUnverifiedPending({ actionId, remoteId, readbackAt }) {
+  const pendingJob = {
+    id: actionId, idempotencyKey: actionId, priority: 3, kind: 'notification-reply',
+    sourceId: 'post-visible-unverified-receipt', state: 'held',
+    payload: { notificationId: 'notification-visible-unverified', postId: 'post-visible-unverified', parentCommentId: 'parent-visible-unverified', text: 'Already accepted.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  return {
+    submission: {
+      actionId, jobId: actionId, idempotencyKey: actionId, state: 'receipt-saved',
+      receipt: {
+        transportOutcome: 'accepted',
+        submissionResult: {
+          accepted: true, verified: true, published: true, remoteId,
+          remoteKind: 'comment', verificationRequired: true, verificationStatus: 'verified'
+        }
+      }
+    },
+    job: pendingJob,
+    intent: {
+      id: actionId, idempotencyKey: actionId, kind: 'notification-reply',
+      sourceId: pendingJob.sourceId, payload: pendingJob.payload
+    },
+    outcome: {
+      transportOutcome: 'accepted',
+      publicReadback: 'visible-unverified',
+      publicReadbackEvidence: {
+        available: true, visible: true, remoteId, verificationStatus: 'unknown',
+        threadListed: true, renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: false, verified: false,
+          evidence: 'rendered-comment-or-green-badge-not-found'
+        },
+        readbackSource: 'anonymous-public-thread-comments',
+        evidence: 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed',
+        readbackAt
+      },
+      submissionEvidence: {
+        remoteId, verificationRequired: true, verificationStatus: 'verified', verified: true
+      },
+      resolution: {
+        state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending'
+      },
+      recordedAt: readbackAt
+    }
+  };
+}
+
+test('a visible-unverified verified-receipt comment remains GET-only on the first preparation pass', async () => {
+  const step = durableStep();
+  const actionId = 'notification-reply:verified-visible-first-pass';
+  const remoteId = 'remote-verified-visible-first-pass';
+  const readbackAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const pending = makeVerifiedVisibleUnverifiedPending({ actionId, remoteId, readbackAt });
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions() { return [pending]; },
+      async listDueJobs() { throw new Error('first pass must preserve recovery priority'); }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step, envelope: envelope(), env: {}, runtimeFactory: () => runtime,
+    heartbeatRunner: async () => { throw new Error('recovery must never submit'); }
+  });
+  assert.equal(result.status, 'readback-recovery-pending');
+  assert.equal(result.actionId, actionId);
+  assert.equal(result.readbackOnlyRecovery, true);
+  assert.equal(result.publicWrites, 0);
+});
+
+test('a visible-unverified verified-receipt recovery cannot starve independent comments on continuation', async () => {
+  const step = durableStep();
+  const calls = [];
+  const actionId = 'notification-reply:verified-visible-continuation';
+  const remoteId = 'remote-verified-visible-continuation';
+  const readbackAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const pending = makeVerifiedVisibleUnverifiedPending({ actionId, remoteId, readbackAt });
+  const independentComment = {
+    id: 'thread-participation:independent-continuation',
+    idempotencyKey: 'thread-participation:independent-continuation',
+    priority: 2, kind: 'thread-participation', sourceId: 'thread-independent-continuation',
+    state: 'queued', attempt: 0,
+    payload: { threadId: 'thread-independent-continuation', commentText: 'A separate public comment.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const unrelatedPost = {
+    id: 'scheduled-post:independent-continuation',
+    idempotencyKey: 'scheduled-post:independent-continuation',
+    priority: 1, kind: 'post', sourceId: 'post-slot-independent-continuation',
+    state: 'queued', attempt: 0, payload: { text: 'A separate post.' }, scheduledAt, createdAt: scheduledAt
+  };
+  const state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: heartbeatId, startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    }
+  };
+  const reservationId = 'usage-reservation:independent-continuation';
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [pending];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pending.job, independentComment, unrelatedPost];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        },
+        async submit() { calls.push(['POST']); throw new Error('preparation must not submit'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write', stepCount: 10 }),
+    env: {},
+    leaseContinuation: {
+      runId: heartbeatId, startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    },
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      const ids = input.jobs.map(item => item.id);
+      calls.push(['runner', ids]);
+      assert.deepEqual(ids, [independentComment.id],
+        'the pending reply stays quarantined and unrelated posts stay blocked');
+      return {
+        status: 'prepared',
+        job: independentComment,
+        preparedPublicAction: {
+          actionId: independentComment.id, kind: independentComment.kind,
+          reservationId, utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentComment.id);
+  assert.equal(result.readbackOnlyRecovery, false);
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['runner', [independentComment.id]],
+    ['save-preparation', independentComment.id, now, reservationId]
+  ]);
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+});
