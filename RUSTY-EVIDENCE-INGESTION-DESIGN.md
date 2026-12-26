@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design; the offline v1 heartbeat packet validator/candidate generator and scoring hardening are merged via PRs #1394/#1399. PR #1400 separates internal notification-drafting resource usage from public-action policy observations; PR #1403 corrects report/candidate timestamp chronology (merge SHA `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`, exact-head and post-merge Source CI passed). No automatic ingestion or production integration.  
+**Status:** v0.1 design; the offline v1 heartbeat packet validator/candidate generator and scoring hardening are merged via PRs #1394/#1399. PR #1400 separates internal notification-drafting resource usage from public-action policy observations; PR #1403's timestamp rule was superseded by PR #1405 (merge SHA `92fe73349be268cc649187e4d88c04c376c0b748`), restoring retrieval after review and candidate recording after retrieval. The first real packet is validated in draft PR #1406 and remains unappended pending owner approval. No automatic ingestion or production integration.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
