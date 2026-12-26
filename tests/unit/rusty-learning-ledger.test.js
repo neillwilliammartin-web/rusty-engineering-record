@@ -64,7 +64,7 @@ test('accepts the exact historical initialization ID already committed to the le
   assert.equal(validateLearningEvent(original, { allowInitialization: true }), true);
   const parsed = parseLearningLedger(JSON.stringify(original) + '\n');
   assert.equal(parsed[0].event_id, original.event_id);
-  assert.throws(() => validateLearningEvent(original), /reserved for the initial setup marker/);
+  assert.throws(() => validateLearningEvent(original), /stable identifier/);
 });
 
 test('parses valid JSONL and preserves event order', () => {
