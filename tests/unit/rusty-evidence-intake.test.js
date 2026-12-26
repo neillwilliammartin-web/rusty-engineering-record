@@ -268,6 +268,7 @@ test('rejects historical pre-policy metrics being backfilled', () => {
   const temp = fixture();
   try {
     const observation = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
+    observation.observed_at = '2026-12-26T02:03:21.778Z';
     observation.policy_window = 'pre_policy_historical';
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /cannot backfill/);
   } finally { temp.cleanup(); }
