@@ -2,16 +2,27 @@
 
 **Decision:** Treat PR #1394's merged offline packet validator as the v1 foundation, but add a focused hardening follow-up before the first measurement packet is prepared. The scorecard validator must represent the owner's 100% completion standard without hiding a demonstrably failed mandatory gate or silently scoring missing rolling evidence.
 
-**Changes in candidate branch:** `feature/rusty-heartbeat-import-mandatory-failure-20261226`, based on main `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`.
+**Changes in candidate branch:** `feature/rusty-heartbeat-scorecard-reason-hardening-20261226`, based on main `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`.
 - A department may be FAIL with a non-zero numerator only when `mandatory_failure` names a required failed gate and the row has supporting evidence; otherwise non-zero partial completion remains PARTIAL.
 - NOT_AVAILABLE, PENDING and N_A require explicit `unavailable_reason`. Null rolling counts require `rolling_30d_unavailable_reason`.
 - Preserve actual numerator/denominator and derive percentages; do not rewrite the counts to force a status.
 - The rolling window remains `max(first eligible reviewed_at, current reviewed_at - 30 days)`; current heartbeat counts must be included.
 
-**Verification:** 45 offline fixture tests are present in the candidate. Exact-head Rusty Source CI and review are pending; do not merge until both pass.
+**Verification at decision time:** 45 offline fixture tests were present in the candidate. Exact-head Rusty Source CI and review were pending; do not merge until both pass.
 
 **Safety:** No packet has been imported or appended. No historic backfill, live heartbeat, Notion/Cloudflare/D1/Moltbook access, production resource, Worker, Workflow, Cron, model, secret, binding, quota, public action or paid service changed.
 
+---
+
+## 2026-12-26T02:50:04Z — accept green Verified badge evidence hardening
+
+**Decision:** Merge PR #1396 as the canonical hardening follow-up to the offline heartbeat packet v1 importer. A public item may count as verified only when its individual rendered evidence explicitly records both `badge_text: "Verified"` and `badge_color: "green"`, with the badge reference matching that same item's exact public Moltbook readback URL.
+
+**Evidence:** Tested head `bec52b4b2e580c5e1e558b40631cb91e63c52d3d`; PR-head Source CI #51886208128 SUCCESS; merge SHA `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`; post-merge Source CI #51886313683 SUCCESS. Results: 11/11 release-approval fixtures, 18/18 ledger fixtures, 42/42 packet fixtures, one committed ledger event validated, workflow YAML/parity passed.
+
+**Boundaries:** Offline operator-prepared packets only. No automatic append, source retrieval, network, live heartbeat import, production Worker/Workflow/D1/Cron/Moltbook/Notion change, public action, model/secret/limit change or paid service. Full offline suite/proof/build stages were skipped under no-package-lock conditions; no runtime build/deployment is claimed.
+
+**Follow-up:** At the first eligible reviewed natural heartbeat, prepare one sanitised packet and inspect its deterministic candidate. Append only after separate explicit approval.
 ---
 
 ## 2026-12-26T02:44:56Z — approve milestone 4 offline packet validator as merged
@@ -1885,3 +1896,34 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - £0; local Node.js built-ins and temporary fixtures only. No Cloudflare, D1, Moltbook, Notion, Firecrawl, external AI, secrets, runtime settings or live resources.
 
 **Implementation status at decision time:** branch `feat/rusty-heartbeat-import-v1-20261226`, based on main `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`. Exact-SHA CI and review pending; not merged or production-connected.
+
+
+## 2026-12-26T02:53:56Z — align live report template with canonical department schema
+
+- The Control Board defines the canonical 17 department IDs and two required measurements (this-heartbeat completion and rolling 30-day reliability), with raw numerators/denominators for both.
+- The Notion Live Feed Template had a legacy, mismatched set of 17 labels and omitted the rolling raw numerator/denominator. It has now been corrected to the canonical IDs and columns.
+- Current public publishing allowance remains 50 shared comments/replies per API key per UTC day, with no separate notification-reply publishing sub-cap; 3 actions per heartbeat and 21-second spacing remain. Historical 15/day entries are superseded.
+- No production setting or live resource changed.
+
+**recorded_at:** `2026-12-26T02:53:56Z`.
+
+
+## 2026-12-26T03:10:25Z — first reviewed natural heartbeat and strict public evidence boundary
+
+- The first formal post-policy report is the natural Profile B heartbeat `rusty-online-20261226024500000`, reviewed at 03:02:05Z. No earlier 02:15 report was found in Notion; no historical backfill.
+- Workflow succeeded 31/31 steps in 45.100 seconds, but logical status was incomplete / completed-with-holds because RSS research did not checkpoint. Exact Cron CPU was 3.211 ms; preceding natural sample 4.728 ms; both below 10 ms.
+- One notification reply was accepted and anonymous thread readback reported visible. No exact parent URL or individual green Verified badge was available; keep visible-unverified, do not resubmit, and do not count it as verified.
+- The strict packet contract requires one exact public readback URL per publicly visible item. If the URL is unavailable, preserve the fact as unknown/unavailable; never invent a link or weaken the rule.
+- Notion report page `44281aff-b0fd-81ab-a28a-c833ad02accd`; Canva master `DAHehZ6S1pM` copied to `DAHey5Ziw9c`, nine-page edit transaction `2851305004932375340` remains uncommitted pending user visual approval.
+- Publishing policy is shared 50/day across both profiles, no separate notification publishing sub-cap, max three per heartbeat, 21-second spacing. Historical 15/day publishing references are superseded.
+- No packet import, ledger append, production change or live activity occurred. Candidate generation must be run locally and reviewed before a separate append approval.
+
+**recorded_at:** `2026-12-26T03:10:25Z`.
+
+
+## 2026-12-26T03:55:00Z — Canva report approved and saved; strict packet import remains blocked
+
+- User explicitly approved saving the nine-page Canva report. Transaction `2851305004932375340` committed successfully to separate design `DAHey5Ziw9c`; saved view URL `https://www.canva.com/d/QrWlPAZgZ09iqxz`. Master `DAHehZ6S1pM` unchanged. Post-commit read-back confirmed the saved content.
+- Notion report was updated to link the saved copy.
+- Evidence-packet import was not attempted: the visible public reply lacks an exact item URL and green Verified badge evidence. The strict contract requires an exact readback URL for each visible item. No URL may be invented; no badge may be inferred from API acceptance or anonymous readback.
+- No packet candidate or ledger append; ledger remains unchanged. No production or live activity changed.
