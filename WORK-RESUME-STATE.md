@@ -1,3 +1,15 @@
+## 2026-12-26T04:01:24Z — exact public-readback evidence checked; first packet remains blocked
+
+- Read-only Cloudflare Workflow instance inspection: `rusty-online-20261226024500000`, workflow `rusty-research-workflow`, step `rusty-online-20261226024500000:28:public-readback:public-readback:d61e5f03-1`, attempt 1; step status `complete`.
+- The stored readback evidence records `available=true`, `visible=true`, `verificationStatus=pending`, `threadListed=true`, `renderedVerificationStatus=unknown`, and rendered badge `found=false`, `verified=false`. Source: `anonymous-public-thread-comments`; action readback timestamp `2026-12-26T02:46:32.439Z`.
+- The step output contains no public item URL, permalink or parent-post URL. The related public-write step's profile snapshot did not list the target comment as verified. An exact-ID public web search also returned no result. Do not substitute unrelated profile post/comment URLs or construct a URL from the comment ID.
+- The item remains one accepted, visible-but-unverified reply. No resubmission or other public action. The exact public item URL remains unavailable, so the strict v1 packet requirement for an individual readback URL for every visible item cannot be met.
+- **Packet state: BLOCKED.** No packet was validated, no candidate generated, and no learning-ledger append/rewrite/backfill occurred. `learning-ledger/2026-12.jsonl` remains unchanged.
+- Canva companion is saved: nine-page copy `DAHey5Ziw9c`, view URL `https://www.canva.com/d/QrWlPAZgZ09iqxz`; master remains untouched. Notion 02:45 report links the saved copy.
+- Next: only resume packet preparation if an authoritative read-only source supplies the exact public item URL. Then run the actual local validator and candidate generator, inspect the candidate, and obtain separate explicit approval before any ledger append.
+
+---
+
 
 
 ## 2026-12-26T03:55:00Z — Canva report saved; evidence packet blocked on exact public item URL
