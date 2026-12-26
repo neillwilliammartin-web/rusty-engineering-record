@@ -1,3 +1,13 @@
+## 2026-12-26T02:39:00Z — preserve the existing append-only ledger initialization record
+
+**Decision:** Do not rewrite or reformat the committed Development Brain ledger to satisfy the lowercase event-ID rule. Its first and only initialization marker already uses the historical ID `rusty-learning-ledger-init-20261226T020651Z`.
+
+**Compatibility:** The canonical local ledger helper accepts this exact legacy timestamp-suffixed ID shape only when validating the first `ledger_initialized` event. New events still require lowercase stable identifiers; a later initialization event or the legacy form outside the first record is rejected. The JSONL file remains byte-for-byte unchanged.
+
+**Evidence:** Rusty Source CI #51884965091 on exact SHA `c61abedc1787bc947e2997ee46a6f35766f5498c` passed the 18 ledger fixtures, 27 packet fixtures, 11 release-approval fixtures and committed-ledger validation. The exact rolling-window guard/test were added afterwards; latest head still requires its own exact-SHA CI before merge.
+
+**Safety:** This is a local parser compatibility correction only. No ledger append, rewrite, heartbeat import, historical backfill, production integration or runtime/Cloudflare/Moltbook change.
+
 ## 2026-12-26T02:20:02Z — define the heartbeat evidence packet contract
 
 **Decision:** Before implementing evidence ingestion, define a v1 packet representing exactly one completed-reviewed natural heartbeat. The packet is operator-prepared and sanitised; the first importer is local/offline only.
@@ -1834,3 +1844,16 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No runtime or production state changed. Corrected Notion and repository records follow.
 
 **recorded_at:** `2026-12-25T16:11:05Z`.
+
+
+## 2026-12-26T02:26:52Z — v1 heartbeat evidence intake boundary and validator
+
+**Decision:** implement only an operator-prepared, sanitised local JSON packet validator and deterministic candidate generator. The detailed v1 packet contract supersedes the broader initial idea of automatically reading repository heartbeat reports. No source retrieval, automatic ingestion, scheduled work, or production integration is authorised.
+
+- Packet identity is deterministic from the exact heartbeat ID and report revision. Duplicate heartbeat imports are rejected; a correction must explicitly supersede the one prior event.
+- All 17 departments retain raw integer numerator/denominator counts and explicit status. Percentages are derived, never accepted as input. Missing values require reasons; no historic denominator backfill.
+- Public visibility and rendered green Verified remain separate. Cron CPU is exact integer microseconds or explicitly unavailable; wall time and Workflow metrics remain separate.
+- Candidate output is review-only JSON. No automatic ledger append. Any eventual append is a separate human-reviewed action using the existing append-only helper.
+- £0; local Node.js built-ins and temporary fixtures only. No Cloudflare, D1, Moltbook, Notion, Firecrawl, external AI, secrets, runtime settings or live resources.
+
+**Implementation status at decision time:** branch `feat/rusty-heartbeat-import-v1-20261226`, based on main `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`. Exact-SHA CI and review pending; not merged or production-connected.
