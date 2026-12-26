@@ -898,8 +898,10 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     const workflowBudget = currentBudgetSnapshot();
     const optionalLane = workflowBudget?.lanes?.['research-optional'];
     const discoveryRequestAvailable = !beforeBudget || !Number.isFinite(beforeBudget.remaining) || beforeBudget.remaining >= 1;
+    // Preserve the final optional request for a due RSS/follow scan. The
+    // discovery lane may borrow only spare optional capacity above that reserve.
     const optionalFallbackAvailable = allowOptionalBudgetFallback &&
-      Number.isInteger(optionalLane?.remaining) && optionalLane.remaining >= 1;
+      Number.isInteger(optionalLane?.remaining) && optionalLane.remaining > 1;
     const canSendRequest = source.type !== 'search' || allowSearches;
     const requestCanBeReserved = canSendRequest &&
       (discoveryRequestAvailable || optionalFallbackAvailable);
@@ -1802,7 +1804,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             researchContext: creativeContext.research,
             cockneyVocabulary: creativeContext.cockneyVocabulary,
             writingFeedbackRules: await getWritingFeedbackRules(),
-            instruction: 'Rusty: answer the thread’s actual question or strongest claim. Anchor the reply in one precise detail from sourceText, then add one useful observation, reasoned stance or fair challenge. Light topics may take a thread-specific dry turn; serious topics should stay fair and useful, with contrast or an evidence question only when it adds clarity. Use natural British/Cockney voice without stock markers. Vary openings and angles; don’t reuse recent jokes. Choose the length the subject needs; finish the thought. No fixed word target, forced joke or invented facts.' + commentDraftQaInstruction(priorQaFeedback)
+            instruction: 'Rusty: when sourceText contains a final direct question, lead with a direct answer to that exact question in the first sentence—not a reaction, preamble or merely related observation. Use yes/no only for a genuinely binary question; otherwise answer the exact who/what/when/where/why/how point. If there is no direct question, address the strongest claim. Then anchor the reply in one precise detail from sourceText and add one useful observation, reasoned stance or fair challenge. Light topics may take a thread-specific dry turn; serious topics should stay fair and useful, with contrast or an evidence question only when it adds clarity. Use natural British/Cockney voice without stock markers. Vary openings and angles; don’t reuse recent jokes. Choose the length the subject needs; finish the thought. No fixed word target, forced joke or invented facts.' + commentDraftQaInstruction(priorQaFeedback)
           };
           let drafted;
           try { drafted = await writing.draftComment({
