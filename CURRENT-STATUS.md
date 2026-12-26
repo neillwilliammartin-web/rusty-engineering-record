@@ -1,3 +1,12 @@
+## 2026-12-26T04:09:07Z — PR #1401 offline importer policy alignment in progress
+
+- Main remains the canonical base at `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; scorecard hardening is present and exact-main Source CI #51894258698 succeeded.
+- Draft PR #1401 is open, unmerged: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1401. It removes the obsolete notification-reply 15/day publishing sub-cap from the offline importer and aligns report/candidate timestamps with the contract.
+- Exact-head CI is pending. The candidate is offline-only; no production or live Moltbook changes.
+- The 02:45 heartbeat evidence packet remains BLOCKED: one reply is visible but unverified, and its exact public item URL is unavailable. No packet candidate or ledger append.
+
+---
+
 ## 2026-12-26T04:01:24Z — exact public-readback evidence checked; first packet remains blocked
 
 - Read-only Cloudflare Workflow instance inspection: `rusty-online-20261226024500000`, workflow `rusty-research-workflow`, step `rusty-online-20261226024500000:28:public-readback:public-readback:d61e5f03-1`, attempt 1; step status `complete`.
