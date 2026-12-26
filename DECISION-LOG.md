@@ -1,3 +1,14 @@
+## 2026-12-26T02:10:44Z — implement offline Rusty learning-ledger validator
+
+**Decision:** Implement a local-only validator/append helper as the next Development Brain milestone, on a feature branch from the merged documentation foundation. The tool is not connected to production.
+
+**Implementation:** `scripts/rusty-learning-ledger.mjs` uses Node.js built-ins only. It validates JSONL record shape, timestamps, evidence, confidence, safety boundaries, secret-like values and duplicate IDs; uses a cooperating-writer lock; and appends with fsync without rewriting existing records. Fixture tests are in `tests/unit/rusty-learning-ledger.test.js` and a dedicated Source CI step runs them.
+
+**Safety:** No network clients, Cloudflare/D1/Moltbook/AI clients or credentials. Tests use only temporary local fixtures. No production runtime source or settings changed; no public action, heartbeat, challenge replay, production data write/migration, paid service, quota/model/secret/cap change or deployment occurred.
+
+**Next:** Require exact-head Source CI and diff review before merge. Automatic heartbeat ingestion and production integration remain out of scope.
+
+
 ## 2026-12-26T02:07:53Z — establish Rusty Development Brain and learning ledger
 
 **Decision:** Start Rusty Evolution with a durable evidence-led Development Brain and append-only learning ledger. This first milestone is documentation-only; it does not connect to production or grant Rusty new production permissions.
