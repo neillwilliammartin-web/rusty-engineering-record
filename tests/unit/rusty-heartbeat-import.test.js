@@ -204,6 +204,30 @@ function tempFiles() {
     cleanup: () => rmSync(directory, { recursive: true, force: true })
   };
 }
+function lessonEventForHeartbeat(id) {
+  return {
+    event_id: 'lesson-for-' + id,
+    recorded_at: time.recorded,
+    event_type: 'lesson',
+    topic: 'writing-quality',
+    evidence: [{ kind: 'test_fixture', ref: 'fixture:lesson' }],
+    observed: 'Fixture-only: a separate learning note references this heartbeat.',
+    interpretation: 'This note is not a heartbeat measurement.',
+    lesson: 'A lesson can coexist with a measurement for the same heartbeat.',
+    confidence: { level: 'medium', rationale: 'Fixture-only lesson evidence.' },
+    next_step: 'No production action.',
+    safety: {
+      scope: 'offline fixture',
+      production_changed: false,
+      live_moltbook_actions: false,
+      d1_writes: false,
+      owner_approval_required_for_future_production_changes: true
+    },
+    supersedes: [],
+    heartbeat_id: id
+  };
+}
+
 function initEvent() {
   return {
     event_id: 'fixture-ledger-init',
@@ -364,6 +388,13 @@ test('public action counts are per type and cannot exceed visible items', () => 
   assert.equal(validateFixturePacket(packet()), true);
 });
 
+test('comment and reply action attempts cannot exceed three in one heartbeat', () => {
+  const input = packet();
+  input.public_activity.action_counts.comment.attempted = 3;
+  input.public_activity.action_counts.reply.attempted = 1;
+  assert.throws(() => validateFixturePacket(input), /cannot exceed three per heartbeat/);
+});
+
 test('every visible public item must be classified as Verified or visible-unverified', () => {
   const input = packet();
   input.public_activity.action_counts.comment.visible_unverified = 0;
@@ -393,6 +424,15 @@ test('records internal shared public-action usage separately without hiding over
   const candidate = createFixtureCandidate(input, time.recorded, '');
   assert.equal(candidate.resources.internal_budgets.internal_published_comment_replies_used, 51);
   assert.equal(candidate.resources.internal_budgets.internal_published_comment_replies_limit, 50);
+});
+
+test('published comment/reply and notification-reply daily limits cannot be raised', () => {
+  const shared = packet();
+  shared.resources.internal_budgets.internal_published_comment_replies_limit = 55;
+  assert.throws(() => validateFixturePacket(shared), /fixed at 50 per UTC day/);
+  const notification = packet();
+  notification.resources.internal_budgets.internal_notification_replies_limit = 16;
+  assert.throws(() => validateFixturePacket(notification), /fixed at 15 per UTC day/);
 });
 
 test('a verified public item requires its own rendered green Verified badge reference', () => {
@@ -452,6 +492,22 @@ test('unavailable Cron CPU stays null and requires an explicit reason', () => {
   assert.equal(validateFixturePacket(input), true);
   input.runtime.cron_cpu_us = 0;
   assert.throws(() => validateFixturePacket(input), /Unavailable Cron CPU must use null values/);
+});
+
+test('per-step Workflow CPU has one evidenced record per step', () => {
+  const input = packet();
+  input.runtime.workflow_steps_completed = 1;
+  input.runtime.workflow_steps_total = 1;
+  input.runtime.workflow_step_cpu = [{
+    step_name: 'fixture-step',
+    cpu_time_us: 120,
+    unavailable_reason: null,
+    evidence_refs: refs('workflow-step-cpu')
+  }];
+  delete input.runtime.unavailable_reasons.workflow_step_cpu;
+  assert.equal(validateFixturePacket(input), true);
+  input.runtime.workflow_step_cpu = [];
+  assert.throws(() => validateFixturePacket(input), /one entry per Workflow step/);
 });
 
 test('requires explicit reasons for unavailable resource counters and preserves internal budgets', () => {
@@ -514,16 +570,24 @@ test('duplicate heartbeat imports are blocked', () => {
   assert.throws(() => createFixtureCandidate(packet(), time.recorded, JSON.stringify(first) + '\n'), /Duplicate packet_id|Duplicate heartbeat import/);
 });
 
-test('correction must reference the exact prior event and creates an append-only correction', () => {
+test('correction must reference the exact prior measurement and remains append-only', () => {
   const first = createFixtureCandidate(packet(), time.recorded, '');
   const revised = packet();
   revised.report_source.revision = 'fixture-rev-2';
   revised.packet_id = 'hb-evidence-' +
     createHash('sha256').update(revised.heartbeat_id + '\n' + revised.report_source.revision).digest('hex').slice(0, 24);
   revised.correction_of_event_id = first.event_id;
-  const correction = createFixtureCandidate(revised, time.recorded, JSON.stringify(first) + '\n');
+  const lesson = lessonEventForHeartbeat(heartbeatId);
+  const existingLedger = JSON.stringify(first) + '\n' + JSON.stringify(lesson) + '\n';
+  const correction = createFixtureCandidate(revised, time.recorded, existingLedger);
   assert.equal(correction.event_type, 'correction');
   assert.deepEqual(correction.supersedes, [first.event_id]);
+});
+
+test('a separate lesson for the same heartbeat does not block its measurement', () => {
+  const lesson = lessonEventForHeartbeat(heartbeatId);
+  const candidate = createFixtureCandidate(packet(), time.recorded, JSON.stringify(lesson) + '\n');
+  assert.equal(candidate.event_type, 'measurement');
 });
 
 test('rolling 30-day window is established once and retained across later packets', () => {
