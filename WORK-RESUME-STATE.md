@@ -1,3 +1,28 @@
+## 2026-12-26T00:42:16Z — PR #1369 research budget fix RELEASED; await natural acceptance
+
+**Production deployment is complete; do not make another release before the next natural heartbeat is reviewed.**
+
+### Exact release
+- PR #1369: tested head `11c5a4b14167ac6758bde27e35a83e2209ecaae7`; merged at 00:40:10Z as `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
+- Controlled release #51872219605 SUCCESS at 00:42:16Z. Source CI #51872219677 and first-pass writing #51872219645 passed for the merge SHA; release-owned offline CPU profile and all release gates passed.
+- Worker version `81ed5cc4-8788-4430-9561-0dd94c6b5f14`; deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`; 100% traffic; deployed `index.js` SHA-256 `0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f`.
+- Existing Workflow resource/bindings retained; Cron `15,45 * * * *`; no D1 migration or row write, no paid service, no model/secret/public-action policy or quota change.
+
+### Fix semantics
+- The 00:15 Profile A run consumed all 3 dedicated thread reads; next discussion candidate was deferred, and research checkpoint stayed incomplete.
+- The merged fix lets thread reads borrow only unused `research-optional` capacity after the dedicated lane is exhausted. Borrowed requests debit optional usage; protected discovery is never borrowed. Per-profile research remains 11 requests; Worker total remains 50 including telemetry.
+- PR #1370 was closed unmerged as superseded. Its branch is retained. PR #1368 remains diagnostic-only and separate.
+
+### Next work — no manual trigger
+1. At 01:00 UTC, review natural 00:45 Profile B heartbeat. Check Cloudflare scheduled CPU, Workflow ID/state, completed work units, research checkpoint and lane usage. Verify no active/unknown instances before considering any later deployment.
+2. At 01:30 UTC, review natural 01:15 Profile A heartbeat — this is the first post-release Profile A test of the original failure pattern.
+3. For public activity, require rendered Moltbook green Verified badges; visible/API-accepted without badge stays unverified. Keep both uncertain replies quarantined; never resubmit.
+4. Continue separate CPU outlier investigation: 23:45 was 13 ms, 23:15 was 3 ms and pre-release 00:15 was 7 ms. No production CPU root cause has been established; PR #1368 remains draft/diagnostic.
+
+No manual heartbeat, restart, pause, challenge replay, synthetic activity or public test. Do not merge/deploy another candidate until post-release evidence and a real defect justify it.
+
+**event_at:** 2026-12-26T00:42:16Z. **recorded_at:** 2026-12-26T00:42:36Z.
+
 ## 2026-12-26T00:07:25Z — 23:45 scheduled CPU breach; cold-start attribution investigation opened
 
 **Production remains unchanged. CPU acceptance is FAILED for the 23:45 invocation; code-level cause is not yet established.**
