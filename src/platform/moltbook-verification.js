@@ -332,7 +332,7 @@ const NORMALIZE_EVIDENCE_PATTERNS = {
   thirty: /threety/gu,
   meters: /meeters/gu,
   second: /seecond/gu,
-  newtons: /(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu,
+  newtons: /(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|no{2,}tons?|noottons?|newtoons?)/gu,
   two: /twoo/gu,
   total: /totaal/gu,
   what: /whaat/gu,
@@ -368,7 +368,7 @@ function normalizeEvidence(value) {
   );
 }
 
-const NORMALIZE_EVIDENCE_SPECIAL_CORRECTION_TRIGGER = /(?:ga{2,}i+n+s+|gai{2,}n+s+|multipli{2,}e+s|multipli{2,}e+d|multipli+e{2,}d|totaal|whaat|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?|twoo|foorcee?|loobster|loobsteer|lobors?|lobsteer|neuwtoons?|foour|tootall|velawcitee|velawcitey|reduceespeedby|aceleratesby|increeases)/u;
+const NORMALIZE_EVIDENCE_SPECIAL_CORRECTION_TRIGGER = /(?:ga{2,}i+n+s+|gai{2,}n+s+|multipli{2,}e+s|multipli{2,}e+d|multipli+e{2,}d|totaal|whaat|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|no{2,}tons?|noottons?|newtoons?|twoo|foorcee?|loobster|loobsteer|lobors?|lobsteer|neuwtoons?|foour|tootall|velawcitee|velawcitey|reduceespeedby|aceleratesby|increeases)/u;
 const NONCANONICAL_VELOCITY_PATTERN = /v+e+l+o+c+i+t+y/gu;
 
 function hasNoncanonicalVelocityCorrection(value) {
@@ -1857,8 +1857,16 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   // exactly two force magnitudes; an attached plus is still not an operator.
   const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw');
   const plainAndOtherExertion = betweenUnits.includes('andtheotherexerts');
-  const explicitOtherClawPair = (plainAndOtherClaw || plainAndOtherExertion) &&
-    exertionCount >= 2 && !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
+  // A first clause explicitly naming a claw force ("one claw force is X")
+  // plus "the other claw exerts Y" is equally grounded: the noun identifies
+  // the first measured force, while the second clause identifies the distinct
+  // other claw. Do not widen this to "another", net force or resultant force.
+  const firstClawForceNoun = source.slice(0, firstUnit.index).includes('clawforce');
+  const firstClawNounAndOtherExertion = firstClawForceNoun &&
+    plainAndOtherClaw && betweenUnits.includes('andtheotherclawexerts') && exertionCount >= 1;
+  const explicitOtherClawPair = ((plainAndOtherClaw || plainAndOtherExertion) &&
+    exertionCount >= 2 || firstClawNounAndOtherExertion) &&
+    !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   if (!explicitStandalonePlus && !explicitOtherClawPair) return false;
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
