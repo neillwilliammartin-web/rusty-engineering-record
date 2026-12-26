@@ -2429,12 +2429,12 @@ test('joined conversation reads split the full post and comments across their ex
   await capturedSources.getDiscussionThread('optional-thread');
   assert.equal(capturedSources.getBudgetSnapshot().used, 1,
     'the full joined-conversation post snapshot uses one optional request');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
-    'live joined-conversation comments use one protected thread-read request');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 2,
+    'the effective thread-read capacity counts the optional full-post request and the protected comments request');
 
   await capturedSources.getFreshDiscussionComments('fresh-thread');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 2,
-    'fresh candidate comment reads also consume the protected thread-read pool');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 3,
+    'fresh candidate comment reads consume the dedicated thread-read pool within the effective combined capacity');
   assert.equal(capturedSources.getBudgetSnapshot().used, 1);
   assert.deepEqual(requests, [
     '/api/v1/posts/optional-thread',
@@ -2449,6 +2449,7 @@ test('fresh discussion reads borrow unused optional requests after the dedicated
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
     workProfile: 'a',
+    budgetScopeId: 'research-budget-test',
     fetchImpl: async input => {
       const url = typeof input === 'string' ? input : input.url;
       requests.push(new URL(url).pathname);
