@@ -1,3 +1,15 @@
+## 2026-12-26T02:44:56Z — PR #1394 merged: offline Evolution tooling only
+
+- PR #1394 merged at 02:44:37Z from exact tested head `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a` as merge SHA `59633d22431ae8404400c42ec70f11404703b1f7`.
+- Exact PR-head Source CI #51885637391 and post-merge Source CI #51885777809 both SUCCESS. Release approval 11/11, ledger 18/18, heartbeat packet 28/28; committed ledger validation and workflow parity passed.
+- Adds only offline reviewed-heartbeat packet validation/candidate generation, tests, local-ledger compatibility and operator/development documentation. No runtime Worker source, production release branch, D1, Workflow, Cron, bindings, secrets, model, quotas, public-action limits, deployment or live Moltbook activity changed.
+- Full offline suite and production/isolated build/proof steps were skipped by no-lockfile conditions; this was not a runtime build or deployment.
+- PR #1388 and #1393 closed unmerged as stale/superseded; branches and audit history preserved.
+- Production source line remains `rusty-production-release-20261211`; do not merge it with `main` as housekeeping.
+- PR #1368 remains the separate open draft CPU diagnostic candidate; unrelated to this Evolution tooling change.
+
+---
+
 ## 2026-12-26T01:40Z — PR #1372 merged and released
 
 - PR #1372 merged at 01:38:03Z from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` as release commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
