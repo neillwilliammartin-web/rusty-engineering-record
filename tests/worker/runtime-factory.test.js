@@ -2362,6 +2362,48 @@ test('runtime outcome telemetry classifies editorial failures without logging dr
     'the event must not contain the draft, prompt or discussion text');
 });
 
+test('runtime outcome telemetry preserves question-alignment critic categories', async () => {
+  const aiCalls = [];
+  const writerResponses = [
+    'Trust the source receipt, not the dashboard figure; it records the accepted count and resolves the mismatch.',
+    'Trust the underlying source receipt, not the dashboard summary; it records the accepted count and resolves the mismatch.'
+  ];
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      if (model === '@cf/zai-org/glm-4.7-flash') {
+        return { response: '{"verdict":"revise","categories":["questionAlignment"]}', usage: { neurons: 2 } };
+      }
+      return { response: writerResponses.shift(), usage: { neurons: 12 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('no network expected for a draft-only regression'); },
+    clock: { now: () => '2026-12-26T05:00:00.000Z' },
+    enforceEditorialScore: true
+  });
+
+  const result = await runtime.writing.draftComment({
+    purpose: 'initial-discussion-comment',
+    compactPrompt: 'initial-discussion',
+    subject: 'A disagreement between the dashboard and source receipt',
+    context: 'The dashboard shows two accepted records, but the source receipt contains only one.',
+    sourceText: 'The dashboard shows two accepted records, but the source receipt contains only one. Which source should we trust?',
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    maxInputChars: 5_200
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(aiCalls.length, 3, 'writer, independent critic and one bounded repair are accounted');
+  const outcome = (await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  })).find(record => record.purpose === 'initial-discussion-comment');
+  assert.ok(outcome);
+  assert.equal(outcome.firstAttemptFailure, 'independent-critic-requested-revision');
+  assert.equal(outcome.criticReview.verdict, 'revise');
+  assert.deepEqual(outcome.criticReview.categories, ['questionAlignment']);
+});
+
 test('core profile check can complete all five required API reads within its protected lane', async () => {
   const calls = [];
   const agent = { id: 'b682038d-a0c4-4db3-bda4-79bb7a103918', name: 'rustybollocks' };
