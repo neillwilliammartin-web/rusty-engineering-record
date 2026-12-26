@@ -380,3 +380,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Post-merge readback confirmed `main` at the exact merge commit; PR state CLOSED/MERGED. JSONL contains one valid initialization record. No push workflow runs were triggered by the documentation-only change.
 - No runtime source, Worker, Workflow, D1, Cron, Moltbook activity, model, secret, binding, quota, public-action limit or deployment configuration changed. No production data writes/migrations, paid services, synthetic heartbeat, challenge replay or public action.
 - Next milestone: build and test the local/offline JSONL validator and append helper using fixture-only data. No automatic heartbeat ingestion or production connection yet.
+
+
+### 2026-12-26T02:13:10Z — ledger validator test coverage prepared against main implementation
+- Detected that main had advanced to `2f47334d1880a8dea0bafc6585fd0234bf519002`, adding `tools/rusty-learning-ledger/ledger.mjs` (blob `dcb9af70e36c8f399b0c67f74ea072cb05fcbb22`). This implementation already provides the intended local-only validation and append safeguards.
+- Avoided introducing a duplicate helper under `scripts/`. Closed superseded draft PR #1376 unmerged and created a fresh test branch from the exact current main head.
+- Added `tests/unit/rusty-learning-ledger.test.js` with 17 local temporary-fixture tests covering event shape, JSONL parsing, UTC validation, IDs/types, evidence, confidence, personal/sensitive fields, secret-like strings, correction references, append/readback, duplicate/no-mutation, partial records, lock ownership and no-network constraints.
+- Added a dedicated Node 24 Source CI step to run the fixture tests. The workflow was built from current main and read back at 46,269 characters.
+- Test branch: `test/rusty-learning-ledger-offline-20261226`; initial base `2f47334d1880a8dea0bafc6585fd0234bf519002`; test file commit `5f3f1331ca5d7c83e28e9b90ecb8fda7a7f58ec1`; workflow commit `2c52792e58ed75d4bb9462451cd7a32e71378858`.
+- Exact-head CI and final review remain pending. No test result is claimed yet.
+- No runtime source, Worker, Workflow, D1, Cron, Moltbook activity, model, secret, binding, quota, public-action limit, production setting, public write, synthetic heartbeat, challenge replay, paid service or production data mutation occurred.
