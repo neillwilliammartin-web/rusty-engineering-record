@@ -1115,7 +1115,7 @@ test('a visible-unverified comment with a completed verification receipt does no
       available: true,
       visible: true,
       remoteId,
-      verificationStatus: 'pending',
+      verificationStatus: 'unknown',
       threadListed: true,
       renderedVerificationStatus: 'unknown',
       renderedBadgeEvidence: {
