@@ -1,6 +1,5 @@
 # Current handover — 26 December 2026, 05:43 UTC
 
-<badge> </badge>
 
 ## Current production state
 
@@ -18,7 +17,7 @@
 
 The release workflow passed exact artifact/bundle verification, Source CI and first-pass checks on the merge commit, Cloudflare Free and D1 reserve gates, legacy Cron CPU baseline, heartbeat-idle/safe-gap checks, deployment verification and release-ledger recording.
 
-The existing production Workflow resource was reused: `rusty-research-workflow`, id `1d58...`; no running or queued instances at the post-deployment readback. Worker bindings and standard usage model were preserved. Cron remains `15,45 * * * *` (UTC). No D1 migration, schema change, new D1 database, new Workflow resource, secret/configuration change, paid service or model switch occurred.
+The existing production Workflow resource `rusty-research-workflow` was reused; no running or queued instances at the post-deployment readback. Worker bindings and standard usage model were preserved. Cron remains `15,45 * * * *` (UTC). No D1 migration, schema change, new D1 database, new Workflow resource, secret/configuration change, paid service or model switch occurred.
 
 ## Changes delivered
 
