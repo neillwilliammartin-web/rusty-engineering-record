@@ -494,3 +494,16 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Updated the repository resume checkpoint, decision log and Development Brain/contract alignment. No runtime/production change, no ledger append, no live action, no paid service.
 
 **recorded_at:** `2026-12-26T02:53:56Z`.
+
+
+### 2026-12-26T03:10:25Z — 02:45 Profile B heartbeat reviewed; Canva report draft pending
+- Reviewed natural heartbeat `rusty-online-20261226024500000` at 03:02:05Z; first formal measurement under `department-completion-v1`. No 02:15 report found; no backfill.
+- Workflow 31/31 steps success, 45.100 sec; logical status incomplete / completed-with-holds because RSS work remained deferred. Discovery 7/7, thread reads 3/3, optional research 1/1, four candidate units completed.
+- Exact scheduled Cron CPU 3.211 ms at 02:45:46Z; prior natural sample 4.728 ms. Both below 10 ms.
+- Five reply notifications persisted, cursor advanced, hasMore=true, two pending. One reply accepted; anonymous thread readback visible, but exact parent URL and individual green Verified badge missing. No resubmission; readback-only.
+- PostHog event `rusty_heartbeat_summary` UUID `01a2b03c-bbe0-739a-b1ed-7825b5f9c32f` confirmed.
+- Notion report `44281aff-b0fd-81ab-a28a-c833ad02accd`; Canva master `DAHehZ6S1pM` copied to `DAHey5Ziw9c`, nine-page draft open/uncommitted pending approval. Text checked; thumbnail cache not treated as visual approval.
+- Shared 50/day publishing allowance, no separate notification publishing sub-cap, max3/heartbeat, 21-second spacing. Two Firecrawl credits used; 1,000 monthly plan cap retained.
+- No evidence packet imported or ledger appended; no production or live activity changed.
+
+**recorded_at:** `2026-12-26T03:10:25Z`.
