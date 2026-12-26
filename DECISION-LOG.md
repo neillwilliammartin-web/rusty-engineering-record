@@ -1,3 +1,15 @@
+## 2026-12-26T02:44:56Z — approve milestone 4 offline packet validator as merged
+
+**Decision:** PR #1394 is merged to main as `59633d22431ae8404400c42ec70f11404703b1f7`. The tool is accepted as an offline-only validator and candidate generator, not as an automatic importer or production integration.
+
+**Exact evidence:** PR-head Source CI #51885637391 passed on `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a`; post-merge Source CI #51885777809 passed on exact merge SHA `59633d22431ae8404400c42ec70f11404703b1f7`. Both had release approval 11/11, ledger fixtures 18/18, packet fixtures 28/28, committed-ledger validation and workflow parity all passing. Full offline suite and production/isolated build/proof steps were skipped under no-lockfile conditions.
+
+**Operational boundary:** one operator-prepared sanitised local packet, optional local ledger read-only, deterministic JSON candidate to stdout. No auto append, auto source retrieval, report scanning, schedule, network, production connection or historical backfill. A candidate must be reviewed and separately approved before the existing append helper is invoked.
+
+**Compatibility decision:** retain the exact committed first initialization marker and append-only ledger bytes. The helper now accepts the historical uppercase T/Z timestamp ID only for the first `ledger_initialized` record; new IDs remain lowercase and later use is rejected.
+
+**Next:** prepare and validate the first eligible natural heartbeat packet after policy-effective time (02:45 Profile B, review 03:00 UTC). Do not append without separate explicit approval.
+
 ## 2026-12-26T02:39:00Z — preserve the existing append-only ledger initialization record
 
 **Decision:** Do not rewrite or reformat the committed Development Brain ledger to satisfy the lowercase event-ID rule. Its first and only initialization marker already uses the historical ID `rusty-learning-ledger-init-20261226T020651Z`.
