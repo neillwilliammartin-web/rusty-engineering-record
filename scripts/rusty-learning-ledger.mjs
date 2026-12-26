@@ -9,10 +9,11 @@ const EVENT_TYPES = new Set([
 ]);
 const CONFIDENCE_LEVELS = new Set(['high', 'medium', 'low', 'not_assessed']);
 const ID_PATTERN = /^[a-z0-9][a-z0-9._:-]{2,127}$/;
-const UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
-const FORBIDDEN_KEYS = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|raw[_-]?(?:content|text)|draft[_-]?text|post[_-]?text|comment[_-]?text|private[_-]?message)/i;
+const UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+const FORBIDDEN_KEYS = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|private[_-]?data|private[_-]?message|raw[_-]?(?:content|text|prompt|draft|message|post|comment)|draft[_-]?(?:text|content)|post[_-]?text|comment[_-]?text|user[_-]?(?:id|handle|name)|username|handle|email|phone|address)/i;
 const SECRET_VALUE_PATTERNS = [
   /\bBearer\s+[A-Za-z0-9._~+\/-]{12,}/i,
+  /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|authorization)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i,
   /\b(?:sk|rk|ghp|gho|ghu|ghs|ghr|xox[baprs])-[-A-Za-z0-9_]{12,}\b/i,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
   /https?:\/\/[^\s?#]+\?[^\s#]*(?:token|api[_-]?key|secret|password)=/i
@@ -45,7 +46,9 @@ function assertSafeTree(value, path = 'event') {
 function validUtcTimestamp(value) {
   if (typeof value !== 'string' || !UTC_PATTERN.test(value)) return false;
   const parsed = new Date(value);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().replace('.000Z', 'Z') === value.replace(/\.0{1,3}Z$/, 'Z');
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().replace('.000Z', 'Z') === value;
+}
+
 }
 
 export function validateLearningEvent(event, options = {}) {
@@ -102,8 +105,10 @@ export function validateLearningEvent(event, options = {}) {
       typeof event.safety.owner_approval_required_for_future_production_changes !== 'boolean') {
     fail('safety must explicitly describe scope and production/action/write boundaries.');
   }
-  if (!Array.isArray(event.supersedes) || event.supersedes.some(id => typeof id !== 'string' || !ID_PATTERN.test(id))) {
-    fail('supersedes must be an array of valid event IDs.');
+  if (!Array.isArray(event.supersedes) ||
+      event.supersedes.some(id => typeof id !== 'string' || !ID_PATTERN.test(id)) ||
+      new Set(event.supersedes).size !== event.supersedes.length) {
+    fail('supersedes must be an array of unique valid event IDs.');
   }
   if (event.event_type === 'correction' && event.supersedes.length === 0) {
     fail('correction events must identify at least one superseded event ID.');
@@ -125,10 +130,9 @@ export function parseLearningLedger(text) {
     } catch {
       fail('Malformed JSON at line ' + (index + 1) + '.');
     }
-    if (seen.has(event.event_id)) fail('Duplicate event_id at line ' + (index + 1) + ': ' + event.event_id);
-    if (index > 0 && event.event_type === 'ledger_initialized') fail('ledger_initialized may appear only as the first record.');
     validateLearningEvent(event, { allowInitialization: index === 0 });
-    seen.add(event.event_id);
+    if (seen.has(event.event_id)) fail('Duplicate event_id at line ' + (index + 1) + ': ' + event.event_id);
+    seen.add(event.event_id);    seen.add(event.event_id);
     return event;
   });
 }
@@ -155,8 +159,14 @@ export function appendLearningEvent(filePath, event) {
     const line = JSON.stringify(event) + '\n';
     const fd = openSync(target, 'a', 0o600);
     try {
-      writeSync(fd, line, null, 'utf8');
-      fsyncSync(fd);
+      const bytes = Buffer.from(line, 'utf8');
+      let offset = 0;
+      while (offset < bytes.length) {
+        const written = writeSync(fd, bytes, offset, bytes.length - offset, null);
+        if (written <= 0) fail('Append stopped before the full event was written.');
+        offset += written;
+      }
+      fsyncSync(fd);      fsyncSync(fd);
     } finally {
       closeSync(fd);
     }
