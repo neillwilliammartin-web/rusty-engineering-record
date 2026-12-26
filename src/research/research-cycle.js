@@ -77,6 +77,26 @@ function captureDiscussionDraftDiagnostics(result) {
       ...(scores && Object.keys(scores).length ? { scores } : {}),
       ...(Number.isFinite(review.total) ? { total: review.total } : {}),
       ...(typeof review.passed === 'boolean' ? { passed: review.passed } : {}),
+      ...(review.questionAlignment && typeof review.questionAlignment === 'object' ? {
+        questionAlignment: {
+          ...(typeof review.questionAlignment.required === 'boolean'
+            ? { required: review.questionAlignment.required } : {}),
+          ...(typeof review.questionAlignment.passed === 'boolean'
+            ? { passed: review.questionAlignment.passed } : {}),
+          ...(Array.isArray(review.questionAlignment.matchedTokens) ? {
+            matchedTokens: [...new Set(review.questionAlignment.matchedTokens
+              .filter(item => typeof item === 'string' && /^[a-z0-9'-]{1,24}$/iu.test(item)))]
+              .slice(0, 8)
+          } : {}),
+          ...(Number.isInteger(review.questionAlignment.questionTokenCount)
+            ? { questionTokenCount: Math.max(0, Math.min(64, review.questionAlignment.questionTokenCount)) } : {}),
+          ...(Number.isInteger(review.questionAlignment.requiredMatches)
+            ? { requiredMatches: Math.max(0, Math.min(16, review.questionAlignment.requiredMatches)) } : {}),
+          ...(typeof review.questionAlignment.failure === 'string' &&
+            /^[a-z0-9-]{2,64}$/iu.test(review.questionAlignment.failure)
+            ? { failure: review.questionAlignment.failure } : {})
+        }
+      } : {}),
       ...(Array.isArray(review.failedCategories)
         ? { failedCategories: [...new Set(review.failedCategories.filter(item => typeof item === 'string'))].slice(0, 8) }
         : {})
