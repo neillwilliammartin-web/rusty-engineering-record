@@ -1858,6 +1858,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         : compactDiscussionPrompt
           ? {
               kind: 'comment',
+              ...(typeof brief.finalDirectQuestion === 'string' && brief.finalDirectQuestion.trim()
+                ? { finalDirectQuestion: briefText(brief.finalDirectQuestion, 280) } : {}),
               instruction: briefText(brief.instruction, 520),
               writingFeedbackRules: Array.isArray(brief.writingFeedbackRules)
                 ? brief.writingFeedbackRules.slice(0, 4).map(item => briefText(item, 80)) : [],
