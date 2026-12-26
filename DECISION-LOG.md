@@ -1,3 +1,11 @@
+## 2026-12-26T02:29:42Z — choose pinned-repository evidence intake for Rusty Evolution
+
+**Decision:** The first evidence intake implementation reads only owner-reviewed repository heartbeat reports at a pinned Git commit and emits reviewable candidate observations. It does not retrieve Notion/Cloudflare/Moltbook data, and it does not append automatically to the learning ledger.
+
+**Measurement:** require exactly 17 department observations per heartbeat report, raw numerator/denominator values, policy version department-completion-v1 effective 2026-12-26T02:03:21.778Z, and a rolling-window start no earlier than the policy-effective time. Historic reports remain qualitative only; no denominator backfill.
+
+**Safety:** exact source SHA, heading/line anchors, evidence refs, rendered public green Verified badge and CPU precision are preserved. Reject private/raw content, personal identifiers and secrets. Any validation failure emits no candidates and changes no ledger bytes.
+
 ## 2026-12-26T02:20:02Z — define the heartbeat evidence packet contract
 
 **Decision:** Before implementing evidence ingestion, define a v1 packet representing exactly one completed-reviewed natural heartbeat. The packet is operator-prepared and sanitised; the first importer is local/offline only.
