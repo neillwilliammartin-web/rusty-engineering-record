@@ -211,8 +211,8 @@ function validateDepartment(item, index) {
   }
 
   const scored = ['PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD'].includes(item.status);
-  const anyCountKnown = (item.eligible_checks !== null && item.eligible_checks > 0) ||\n    (item.completed_checks !== null && item.completed_checks > 0);
-  validateEvidenceRefs(item.evidence_refs, name + '.evidence_refs', scored || anyCountKnown);
+  const anyCountKnown = item.eligible_checks !== null || item.completed_checks !== null;\n  const zeroWork = item.status === 'NOT_DUE' && item.eligible_checks === 0 && item.completed_checks === 0;
+  validateEvidenceRefs(item.evidence_refs, name + '.evidence_refs', scored || (anyCountKnown && !zeroWork));
   for (const field of ['shortfall', 'corrective_action', 'next_proof_point']) {
     if (item[field] !== undefined) nullableText(item[field], name + '.' + field, 500);
   }
@@ -343,9 +343,6 @@ function validateResources(value) {
   ]) {
     if ((value[used] === null) !== (value[limit] === null)) {
       fail('Resource used/limit values must both be present or both be null: ' + used + '.');
-    }
-    if (value[used] !== null && value[used] > value[limit]) {
-      fail('Resource used value cannot exceed its reported limit: ' + used + '.');
     }
   }
   const anyResourceEvidence = fields.some(field => value[field] !== null);
