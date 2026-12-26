@@ -198,7 +198,7 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
   const legacyAnonymousThreadEvidence =
     evidence?.readbackSource === 'anonymous-public-thread-comments' &&
     evidence?.threadListed === true &&
-    evidence?.verificationStatus === 'pending' &&
+    ['pending', 'unknown'].includes(evidence?.verificationStatus) &&
     evidence?.renderedVerificationStatus === 'unknown' &&
     evidence?.renderedBadgeEvidence?.source === 'public-post-page-html' &&
     evidence?.renderedBadgeEvidence?.found === false &&
