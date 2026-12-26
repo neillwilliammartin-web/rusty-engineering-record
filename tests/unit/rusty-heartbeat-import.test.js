@@ -131,7 +131,7 @@ test('enforces department status and numerator/denominator consistency', () => {
   assert.throws(() => validateHeartbeatPacket(p), /PASS requires/);
   const q = packet();
   q.departments[0] = { ...q.departments[0], status: 'FAIL', completed_checks: 1 };
-  assert.throws(() => validateHeartbeatPacket(q), /FAIL requires/);
+  assert.throws(() => validateHeartbeatPacket(q), /mandatory_failure/);
   const r = packet();
   r.departments[0] = { ...r.departments[0], status: 'PARTIAL', eligible_checks: 2, completed_checks: 2 };
   assert.throws(() => validateHeartbeatPacket(r), /PARTIAL requires/);
@@ -263,4 +263,41 @@ test('requires reasons when activity, runtime or reserve measurements are unavai
   assert.throws(() => validateHeartbeatPacket(p), /explicit unavailable reason/);
   p.resources.unavailable_reasons.d1_rows_written = 'D1 write count unavailable.';
   assert.equal(validateHeartbeatPacket(p), true);
+});
+
+test('allows a separately evidenced mandatory FAIL with a non-zero numerator', () => {
+  const p = packet();
+  p.departments[0] = {
+    ...p.departments[0],
+    status: 'FAIL',
+    eligible_checks: 2,
+    completed_checks: 1,
+    mandatory_failure: 'A required release acceptance check failed.'
+  };
+  const candidate = createMeasurementCandidate(p, at);
+  assert.equal(candidate.departments[0].completion_percent, 50);
+});
+
+test('derives percentages from raw counts and leaves zero or missing denominators unscored', () => {
+  const p = packet();
+  p.departments[0] = { ...p.departments[0], status: 'PARTIAL', eligible_checks: 4, completed_checks: 3, rolling_30d_eligible_checks: 5, rolling_30d_completed_checks: 4 };
+  p.departments[1] = { ...p.departments[1], status: 'NOT_DUE', eligible_checks: 0, completed_checks: 0 };
+  p.departments[2] = { ...p.departments[2], status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null };
+  const candidate = createMeasurementCandidate(p, at);
+  assert.equal(candidate.departments[0].completion_percent, 75);
+  assert.equal(candidate.departments[0].rolling_30d_percent, 80);
+  assert.equal(candidate.departments[1].completion_percent, null);
+  assert.equal(candidate.departments[2].completion_percent, null);
+});
+
+test('rejects rolling-window unknowns without an explicit reason', () => {
+  const p = packet();
+  p.departments[0] = { ...p.departments[0], rolling_30d_eligible_checks: null, rolling_30d_completed_checks: null };
+  assert.throws(() => validateHeartbeatPacket(p), /rolling_30d_unavailable_reason/);
+  p.departments[0].rolling_30d_unavailable_reason = 'The rolling denominator is not available.';
+  assert.equal(validateHeartbeatPacket(p), true);
+});
+
+test('rejects heartbeat timestamps that run backwards', () => {
+  assert.throws(() => validateHeartbeatPacket(packet({ started_at: '2026-12-26T02:14:00Z' })), /timestamp.*order/);
 });
