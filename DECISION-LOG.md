@@ -1834,3 +1834,16 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No runtime or production state changed. Corrected Notion and repository records follow.
 
 **recorded_at:** `2026-12-25T16:11:05Z`.
+
+
+## 2026-12-26T02:26:52Z — v1 heartbeat evidence intake boundary and validator
+
+**Decision:** implement only an operator-prepared, sanitised local JSON packet validator and deterministic candidate generator. The detailed v1 packet contract supersedes the broader initial idea of automatically reading repository heartbeat reports. No source retrieval, automatic ingestion, scheduled work, or production integration is authorised.
+
+- Packet identity is deterministic from the exact heartbeat ID and report revision. Duplicate heartbeat imports are rejected; a correction must explicitly supersede the one prior event.
+- All 17 departments retain raw integer numerator/denominator counts and explicit status. Percentages are derived, never accepted as input. Missing values require reasons; no historic denominator backfill.
+- Public visibility and rendered green Verified remain separate. Cron CPU is exact integer microseconds or explicitly unavailable; wall time and Workflow metrics remain separate.
+- Candidate output is review-only JSON. No automatic ledger append. Any eventual append is a separate human-reviewed action using the existing append-only helper.
+- £0; local Node.js built-ins and temporary fixtures only. No Cloudflare, D1, Moltbook, Notion, Firecrawl, external AI, secrets, runtime settings or live resources.
+
+**Implementation status at decision time:** branch `feat/rusty-heartbeat-import-v1-20261226`, based on main `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`. Exact-SHA CI and review pending; not merged or production-connected.
