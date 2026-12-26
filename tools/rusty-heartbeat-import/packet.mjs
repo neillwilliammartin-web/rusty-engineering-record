@@ -654,9 +654,14 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   if (existing.some(event => event.packet_id === packet.packet_id)) {
     fail('Duplicate packet_id already exists in the learning ledger.');
   }
-  const prior = existing.filter(event => event.heartbeat_id === packet.heartbeat_id);
+  const isMeasurement = event =>
+    event.topic === 'heartbeat-measurement' &&
+    ['measurement', 'correction'].includes(event.event_type);
+  const priorForHeartbeat = existing.filter(event =>
+    event.heartbeat_id === packet.heartbeat_id && isMeasurement(event)
+  );
   const priorMeasurements = existing.filter(event =>
-    event.heartbeat_id && event.measurement_policy_version === MEASUREMENT_POLICY.version
+    isMeasurement(event) && event.measurement_policy_version === MEASUREMENT_POLICY.version
   );
   const priorWindowStart = priorMeasurements[0]?.rolling_30d_window_start_at ?? null;
   if (priorWindowStart === null && packet.rolling_30d_window_start_at !== packet.reviewed_at) {
@@ -668,15 +673,16 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
 
   let eventType = 'measurement';
   let supersedes = [];
-  if (prior.length > 0) {
-    if (!packet.correction_of_event_id || prior.length !== 1 ||
-        prior[0].event_id !== packet.correction_of_event_id) {
-      fail('Duplicate heartbeat import; an explicit correction must reference its one existing event.');
+  if (priorForHeartbeat.length > 0) {
+    const latestPriorMeasurement = priorForHeartbeat[priorForHeartbeat.length - 1];
+    if (!packet.correction_of_event_id ||
+        latestPriorMeasurement.event_id !== packet.correction_of_event_id) {
+      fail('Duplicate heartbeat measurement; a correction must reference the latest exact measurement event.');
     }
     eventType = 'correction';
-    supersedes = [prior[0].event_id];
+    supersedes = [latestPriorMeasurement.event_id];
   } else if (packet.correction_of_event_id) {
-    fail('correction_of_event_id does not identify an existing heartbeat event.');
+    fail('correction_of_event_id does not identify an existing measurement event for this heartbeat.');
   }
 
   const eventId = 'heartbeat-measurement-' +
@@ -771,8 +777,21 @@ async function main(argv) {
     validateHeartbeatPacket(packet);
     if (third) {
       const ledger = parseLearningLedger(readFileSync(resolve(third), 'utf8'));
-      if (ledger.some(event => event.heartbeat_id === packet.heartbeat_id || event.packet_id === packet.packet_id)) {
-        fail('Duplicate heartbeat or packet already exists in the learning ledger.');
+      if (ledger.some(event => event.packet_id === packet.packet_id)) {
+        fail('Duplicate packet already exists in the learning ledger.');
+      }
+      const priorMeasurements = ledger.filter(event =>
+        event.heartbeat_id === packet.heartbeat_id &&
+        event.topic === 'heartbeat-measurement' &&
+        ['measurement', 'correction'].includes(event.event_type)
+      );
+      const latestPriorMeasurement = priorMeasurements[priorMeasurements.length - 1];
+      if (latestPriorMeasurement &&
+          latestPriorMeasurement.event_id !== packet.correction_of_event_id) {
+        fail('Duplicate heartbeat measurement; an explicit correction must reference the latest exact measurement event.');
+      }
+      if (!latestPriorMeasurement && packet.correction_of_event_id) {
+        fail('correction_of_event_id does not identify an existing measurement event for this heartbeat.');
       }
     }
     process.stdout.write('PASS: reviewed heartbeat packet validated; no ledger write performed.\n');
