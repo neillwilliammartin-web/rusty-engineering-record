@@ -783,7 +783,7 @@ export function createMoltbookCommunityActionClient({
               attempted: true,
               htmlChars: pageHtml.length,
               commentIdPresentInHtml: pageHtml.includes(String(pageMatch.commentId)),
-              visibleVerifiedTextPresent: /(?:✓|✔|✅)\\s*Verified\\b/iu.test(pageHtml),
+              visibleVerifiedTextPresent: /(?:✓|✔|✅)\s*Verified\b/iu.test(pageHtml),
               commentId: pageMatch.commentId,
               found: true,
               verified: renderedBadgeConfirmed,
@@ -894,7 +894,7 @@ export function createMoltbookCommunityActionClient({
           htmlChars: renderedPageAttempted ? renderedPageHtml.length : null,
           commentIdPresentInHtml: renderedPageAttempted && match.id !== undefined && match.id !== null
             ? renderedPageHtml.includes(String(match.id)) : false,
-          visibleVerifiedTextPresent: renderedPageAttempted && /(?:✓|✔|✅)\\s*Verified\\b/iu.test(renderedPageHtml),
+          visibleVerifiedTextPresent: renderedPageAttempted && /(?:✓|✔|✅)\s*Verified\b/iu.test(renderedPageHtml),
           commentId: renderedPageMatch?.commentId ?? null,
           found: Boolean(renderedPageMatch),
           verified: renderedBadgeConfirmed,
