@@ -90,6 +90,8 @@ No raw post/comment/reply text, drafts, challenge strings, author handles, follo
 
 API acceptance is not rendered verification. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
 
+The operating caps are fixed: no more than 3 comment/reply attempts per heartbeat and 50 actually published comments/replies per UTC day across both profiles. There is no separate notification-reply publishing sub-cap. Draft-generation and repair retries do not count as published actions. Notification-reply usage may be retained as an observed count, but it must not be compared with a separate daily publishing limit. If the shared 50/day cap or 3-per-heartbeat cap is exceeded, public-action-safety cannot be labelled PASS, SAFE_HOLD, NOT_DUE or N_A.
+
 The operating caps are fixed: no more than 3 comment/reply attempts per heartbeat and 50 actually published comments/replies per UTC day across both profiles. There is no separate notification-reply publishing sub-cap. Draft-generation and repair retries do not count as published actions. The importer preserves actual published usage and derives policy observations; if the shared 50/day cap or 3-per-heartbeat cap is exceeded, public-action-safety cannot be labelled PASS, SAFE_HOLD, NOT_DUE or N_A.
 
 ## 5. Runtime, CPU and resource evidence
@@ -163,7 +165,7 @@ The deterministic packet ID is `hb-evidence-` plus the first 24 lowercase hexade
 
 Department entries carry raw integer counts only. `NOT_AVAILABLE`, `PENDING` and `N_A` require an explicit `unavailable_reason`; unknown rolling counts require `rolling_30d_unavailable_reason`. The candidate generator derives this-heartbeat and rolling percentages from the counts, rounded to two decimal places. A zero denominator or unavailable counts produce `null`, never 0% or 100%. A non-zero numerator with status FAIL requires a separate evidenced `mandatory_failure`.
 
-The validator accepts only exact UTC timestamps ending in Z, checks chronological order where timestamps are available, requires source retrieval after operator review, and requires candidate recording at or after source retrieval. The rolling-window start must equal `max(first eligible reviewed_at, current reviewed_at - 30 days)`; the first eligible reviewed heartbeat establishes that baseline. `reviewed_at` must be at or after the measurement-policy effective time. Public activity counts may be null only with an explicit reason; visible items and rendered Verified items remain distinct. Runtime Cron CPU accepts integer microseconds only, never rounded milliseconds.
+The validator accepts only exact UTC timestamps ending in Z and checks chronological order where timestamps are available. Report retrieval must be at or after heartbeat finish and at or before operator review; candidate recording must be at or after operator review. The rolling-window start must equal `max(first eligible reviewed_at, current reviewed_at - 30 days)`; the first eligible reviewed heartbeat establishes that baseline. `reviewed_at` must be at or after the measurement-policy effective time. Public activity counts may be null only with an explicit reason; visible items and rendered Verified items remain distinct. Runtime Cron CPU accepts integer microseconds only, never rounded milliseconds.
 
 The local CLI is:
 
