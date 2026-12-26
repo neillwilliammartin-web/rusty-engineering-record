@@ -274,17 +274,9 @@ function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
   const submissionEvidence = outcome?.submissionEvidence;
   const receiptResult = pending?.submission?.receipt?.submissionResult;
   const remoteId = evidence?.remoteId;
-  return hasSafeAcceptedCommentIdentity(pending, remoteId) &&
-    outcome?.publicReadback === 'unavailable' &&
-    outcome?.resolution?.state === 'uncertain' &&
-    outcome?.resolution?.retryable === false &&
-    outcome?.resolution?.reason === 'public-readback-unavailable' &&
-    evidence?.available === false &&
-    evidence?.visible === false &&
-    evidence?.readbackSource === 'anonymous-public-thread-comments' &&
-    evidence?.evidence === 'anonymous-public-comment-read-failed' &&
-    Number.isFinite(Date.parse(evidence?.readbackAt ?? '')) &&
-    submissionEvidence?.verificationRequired === true &&
+  const verificationReason = submissionEvidence?.verificationReason;
+  const verificationAttemptCount = submissionEvidence?.verificationAttemptCount;
+  const acceptedVerifiedReceipt = submissionEvidence?.verificationRequired === true &&
     submissionEvidence?.verificationStatus === 'verified' &&
     submissionEvidence?.verified === true &&
     receiptResult?.accepted === true &&
@@ -294,6 +286,37 @@ function isSafelyIsolatedAcceptedCommentWithUnavailableReadback(pending) {
     receiptResult?.remoteKind === 'comment' &&
     receiptResult?.verificationRequired === true &&
     receiptResult?.verificationStatus === 'verified';
+  // A quarantined challenge may be isolated from unrelated work only when
+  // Moltbook accepted the exact comment, no answer POST was attempted, and
+  // the saved receipt proves that this action cannot safely be resubmitted.
+  const acceptedQuarantinedReceipt = submissionEvidence?.verificationRequired === true &&
+    submissionEvidence?.verificationStatus === 'quarantined' &&
+    submissionEvidence?.verificationAnswerWasSubmitted === false &&
+    Number.isSafeInteger(verificationAttemptCount) &&
+    ((verificationReason === 'force-direction-ambiguous' && verificationAttemptCount === 0) ||
+      (verificationReason === 'challenge-solution-failed-local-checks' && verificationAttemptCount > 0)) &&
+    receiptResult?.accepted === true &&
+    receiptResult?.verified === false &&
+    receiptResult?.published === false &&
+    receiptResult?.remoteId === remoteId &&
+    receiptResult?.remoteKind === 'comment' &&
+    receiptResult?.verificationRequired === true &&
+    receiptResult?.verificationStatus === 'quarantined' &&
+    receiptResult?.verificationReason === verificationReason &&
+    receiptResult?.answerSubmissionAttempted === false &&
+    receiptResult?.verificationAttemptCount === verificationAttemptCount;
+  return hasSafeAcceptedCommentIdentity(pending, remoteId) &&
+    outcome?.publicReadback === 'unavailable' &&
+    outcome?.resolution?.state === 'uncertain' &&
+    outcome?.resolution?.retryable === false &&
+    outcome?.resolution?.reason === 'public-readback-unavailable' &&
+    evidence?.available === false &&
+    evidence?.visible === false &&
+    evidence?.readbackSource === 'anonymous-public-thread-comments' &&
+    evidence?.evidence === 'anonymous-public-comment-read-failed' &&
+    // Older D1 outcomes saved recordedAt but omitted readbackAt from nested evidence.
+    Number.isFinite(Date.parse((evidence?.readbackAt ?? outcome?.recordedAt) ?? '')) &&
+    (acceptedVerifiedReceipt || acceptedQuarantinedReceipt);
 }
 
 function isSafelyIsolatedAcceptedComment(pending) {

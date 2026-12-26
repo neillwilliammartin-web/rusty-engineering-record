@@ -159,7 +159,7 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
       const authorAnchor = anchors.at(-1);
       if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) continue;
       const header = prefix.slice(authorAnchor.index);
-      const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
+      const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|&#(?:10003|x0*2713);|✅|&#(?:9989|x0*2705);)(?:\uFE0F|&#(?:65039|x0*fe0f);)?\s*Verified\s*<\/span>/iu.test(header);
       matches.push({
         commentId: id,
         verified,
@@ -175,20 +175,29 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
   // Moltbook's current server-rendered comment cards omit comment-ID
   // attributes. Correlate the API's exact comment ID only when one unique
   // author+full-content card exists in this specific post's Comments section.
-  // If the page exposes comment ID markers but not this ID, fail closed.
-  const commentsHeading = /<h2\b[^>]*>\s*Comments(?:\s*\(\d+\))?\s*<\/h2>/iu.exec(html);
+  // Visible conflicting comment-card IDs remain fail-closed; hidden hydration payloads
+  // are ignored because only a unique visible author+content card can be correlated.
+  const headings = [...html.matchAll(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/giu)];
+  const commentsHeading = headings.find(heading =>
+    /^comments(?:\s*\(?\d+\)?)?$/iu.test(publicPageText(heading[1]))
+  );
   if (!commentsHeading) return null;
   const commentsStart = commentsHeading.index + commentsHeading[0].length;
-  const followingSection = /<h[2-4]\b[^>]*>\s*(?:Continue Reading\b|More from\b|↯\s*Up next\b)/iu.exec(html.slice(commentsStart));
-  const mainEnd = html.indexOf('</main>', commentsStart);
-  const commentsEnd = followingSection
-    ? commentsStart + followingSection.index
-    : mainEnd >= 0 ? mainEnd : html.length;
+  const followingSection = headings.find(heading =>
+    heading.index >= commentsStart &&
+    /^(?:continue reading|more from\b|↯\s*up next\b)/iu.test(publicPageText(heading[1]))
+  );
+  // Some Moltbook layouts close <main> after the heading and render the
+  // comment cards in a sibling section. Bound by the next section heading,
+  // not by </main>, and ignore hydration scripts when correlating visible cards.
+  const commentsEnd = followingSection ? followingSection.index : html.length;
   if (commentsEnd <= commentsStart) return null;
-  const commentsHtml = html.slice(commentsStart, commentsEnd);
-  // A parent comment may expose its own ID while a nested reply card does not.
-  // Refuse fallback only when the exact target ID is present in this section;
-  // unrelated ancestor/sibling IDs must not hide a unique nested reply card.
+  const commentsHtml = html.slice(commentsStart, commentsEnd)
+    .replace(/<script\b[\s\S]*?<\/script>/giu, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/giu, ' ');
+  // A hidden hydration payload may contain the API comment ID without
+  // rendering it as a card attribute. The unique visible author+content card
+  // remains safe to correlate; visible conflicting card IDs still fail closed.
   if (markers.some(marker => commentsHtml.includes(marker))) return null;
 
   const firstParagraph = content.split(/\n\s*\n/u)[0].replace(/\s+/gu, ' ').trim();
@@ -228,7 +237,7 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
           if (authorAnchor &&
               decodeHtmlEntities(authorAnchor[1]).toLowerCase() === String(ownName ?? '').toLowerCase()) {
             const header = prefix.slice(authorAnchor.index);
-          const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
+          const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|&#(?:10003|x0*2713);|✅|&#(?:9989|x0*2705);)(?:\uFE0F|&#(?:65039|x0*fe0f);)?\s*Verified\s*<\/span>/iu.test(header);
             candidates.push({ start: tagStart, end: containerEnd, verified });
           }
         }
@@ -773,12 +782,17 @@ export function createMoltbookCommunityActionClient({
       if (!recovery && !inspected.match && !inspected.mismatch && ownName && typeof activeReadClient.getPublicPostPage === 'function') {
         try {
           const publicPage = await activeReadClient.getPublicPostPage(postId);
-          const pageMatch = findPublicPostComment(publicPage?.html, content, ownName, expectedCommentId);
+          const pageHtml = typeof publicPage?.html === 'string' ? publicPage.html : '';
+          const pageMatch = findPublicPostComment(pageHtml, content, ownName, expectedCommentId);
           if (pageMatch) {
             const renderedBadgeConfirmed = pageMatch.verified === true;
             const verificationStatus = submission?.verificationStatus === 'pending' ? 'pending' : 'unknown';
             const renderedBadgeEvidence = {
               source: 'public-post-page-html',
+              attempted: true,
+              pageHtmlLength: pageHtml.length,
+              commentIdPresentInHtml: pageHtml.includes(String(pageMatch.commentId)),
+              visibleVerifiedTextPresent: /(?:✓|✔|✅)\s*Verified\b/iu.test(publicPageText(pageHtml)),
               commentId: pageMatch.commentId,
               found: true,
               verified: renderedBadgeConfirmed,
@@ -796,6 +810,8 @@ export function createMoltbookCommunityActionClient({
               remoteId: expectedCommentId,
               commentId: expectedCommentId,
               verificationStatus,
+              submissionVerificationStatus: typeof submission?.verificationStatus === 'string'
+                ? submission.verificationStatus : 'unknown',
               renderedVerificationStatus: renderedBadgeConfirmed ? 'verified' : 'unverified',
               renderedBadgeEvidence,
               readbackSource: 'public-post-page-html',
@@ -855,6 +871,7 @@ export function createMoltbookCommunityActionClient({
         const apiVerificationStatus = typeof match.verification_status === 'string'
           ? match.verification_status : 'unknown';
         let renderedPageMatch = null;
+        let renderedPageDiagnostics = null;
         if (typeof activeReadClient.getPublicPostPage === 'function') {
           const renderedBudget = typeof activeReadClient.getBudgetSnapshot === 'function'
             ? activeReadClient.getBudgetSnapshot() : null;
@@ -862,7 +879,19 @@ export function createMoltbookCommunityActionClient({
           if (renderedReadAvailable) {
             try {
               const publicPage = await activeReadClient.getPublicPostPage(postId);
-              renderedPageMatch = findPublicPostComment(publicPage?.html, content, ownName, match.id);
+              const publicPageHtml = typeof publicPage?.html === 'string' ? publicPage.html : '';
+              const expectedCommentText = publicPageText(content);
+              const renderedPageText = publicPageText(publicPageHtml);
+              renderedPageDiagnostics = {
+                attempted: true,
+                pageHtmlLength: publicPageHtml.length,
+                commentIdPresentInHtml: match.id !== undefined && match.id !== null
+                  ? publicPageHtml.includes(String(match.id)) : false,
+                visibleVerifiedTextPresent: /(?:✓|✔|✅)\s*Verified\b/iu.test(renderedPageText),
+                exactCommentTextPresent: Boolean(expectedCommentText) &&
+                  renderedPageText.includes(expectedCommentText)
+              };
+              renderedPageMatch = findPublicPostComment(publicPageHtml, content, ownName, match.id);
             } catch (error) {
               if (isHardReadbackBudgetExhaustion(error)) throw error;
               publicPostPageReadbackError = error;
@@ -882,7 +911,8 @@ export function createMoltbookCommunityActionClient({
           commentId: renderedPageMatch?.commentId ?? null,
           found: Boolean(renderedPageMatch),
           verified: renderedBadgeConfirmed,
-          evidence: renderedPageMatch?.evidence ?? 'rendered-green-verified-badge-not-confirmed'
+          evidence: renderedPageMatch?.evidence ?? 'rendered-green-verified-badge-not-confirmed',
+          ...(renderedPageDiagnostics ?? {})
         };
         return {
           available: true,
@@ -893,6 +923,9 @@ export function createMoltbookCommunityActionClient({
           remoteId: match.id === undefined || match.id === null ? null : String(match.id),
           commentId: match.id ?? null,
           verificationStatus,
+          apiVerificationStatus,
+          submissionVerificationStatus: typeof submission?.verificationStatus === 'string'
+            ? submission.verificationStatus : 'unknown',
           renderedVerificationStatus: renderedBadgeConfirmed ? 'verified'
             : renderedPageMatch ? 'unverified' : 'unknown',
           renderedBadgeEvidence,

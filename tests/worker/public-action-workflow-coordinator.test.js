@@ -2844,7 +2844,7 @@ test('legacy anonymous-thread readbacks isolate accepted non-retryable replies w
           publicReadbackEvidence: {
             available: false, visible: false, remoteId, verificationStatus: 'unknown',
             readbackSource: 'anonymous-public-thread-comments',
-            evidence: 'anonymous-public-comment-read-failed', readbackAt
+            evidence: 'anonymous-public-comment-read-failed'
           },
           submissionEvidence: {
             remoteId, submittedAt: scheduledAt, verificationRequired: true,
@@ -3321,6 +3321,155 @@ test('a visible-unverified local challenge failure does not starve independent c
       calls.push(['runner', ids]);
       assert.deepEqual(ids, [independentComment.id],
         'a no-answer local challenge failure stays quarantined while unrelated comments proceed');
+      return {
+        status: 'prepared',
+        job: independentComment,
+        preparedPublicAction: {
+          actionId: independentComment.id, kind: independentComment.kind,
+          reservationId, utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentComment.id);
+  assert.equal(result.readbackOnlyRecovery, false);
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['runner', [independentComment.id]],
+    ['save-preparation', independentComment.id, now, reservationId]
+  ]);
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+});
+
+test('an unavailable no-answer quarantined reply does not starve independent comments on continuation', async () => {
+  const step = durableStep();
+  const calls = [];
+  const actionId = 'notification-reply:quarantined-unavailable-continuation';
+  const remoteId = 'remote-quarantined-unavailable-continuation';
+  const readbackAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const pendingJob = {
+    id: actionId, idempotencyKey: actionId, priority: 3, kind: 'notification-reply',
+    sourceId: 'post-quarantined-unavailable', state: 'deferred',
+    reason: 'public-readback-unavailable', nextAttemptAt: readbackAt,
+    payload: {
+      notificationId: 'notification-quarantined-unavailable',
+      postId: 'post-quarantined-unavailable',
+      parentCommentId: null,
+      text: 'Accepted comment with an ambiguous challenge.'
+    },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const pending = {
+    submission: {
+      actionId, jobId: actionId, idempotencyKey: actionId, state: 'receipt-saved',
+      receipt: {
+        transportOutcome: 'accepted',
+        submissionResult: {
+          accepted: true, verified: false, published: false,
+          remoteId, remoteKind: 'comment', verificationRequired: true,
+          verificationStatus: 'quarantined',
+          verificationReason: 'force-direction-ambiguous',
+          verificationAttemptCount: 0, answerSubmissionAttempted: false
+        }
+      }
+    },
+    job: pendingJob,
+    intent: {
+      id: actionId, idempotencyKey: actionId, kind: 'notification-reply',
+      sourceId: pendingJob.sourceId, payload: pendingJob.payload
+    },
+    outcome: {
+      transportOutcome: 'accepted',
+      publicReadback: 'unavailable',
+      publicReadbackEvidence: {
+        available: false, visible: false, remoteId,
+        readbackSource: 'anonymous-public-thread-comments',
+        evidence: 'anonymous-public-comment-read-failed',
+        readbackAt
+      },
+      submissionEvidence: {
+        remoteId, verificationRequired: true, verificationStatus: 'quarantined',
+        verificationReason: 'force-direction-ambiguous',
+        verificationAttemptCount: 0, verificationAnswerWasSubmitted: false
+      },
+      resolution: {
+        state: 'uncertain', retryable: false,
+        reason: 'public-readback-unavailable'
+      },
+      recordedAt: readbackAt
+    }
+  };
+  const independentComment = {
+    id: 'thread-participation:independent-after-quarantined-unavailable',
+    idempotencyKey: 'thread-participation:independent-after-quarantined-unavailable',
+    priority: 2, kind: 'thread-participation',
+    sourceId: 'thread-independent-after-quarantined-unavailable',
+    state: 'queued', attempt: 0,
+    payload: {
+      threadId: 'thread-independent-after-quarantined-unavailable',
+      commentText: 'A separate public comment.'
+    },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const unrelatedPost = {
+    id: 'scheduled-post:unrelated-during-quarantined-unavailable',
+    idempotencyKey: 'scheduled-post:unrelated-during-quarantined-unavailable',
+    priority: 1, kind: 'post', sourceId: 'post-unrelated-during-quarantined-unavailable',
+    state: 'queued', attempt: 0, payload: { text: 'A separate post.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: heartbeatId, startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    }
+  };
+  const reservationId = 'usage-reservation:independent-after-quarantined-unavailable';
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [pending];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pendingJob, independentComment, unrelatedPost];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        },
+        async submit() { calls.push(['POST']); throw new Error('preparation must not submit'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write', stepCount: 10 }),
+    env: {},
+    commentOnlyContinuation: true,
+    leaseContinuation: {
+      runId: heartbeatId, startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    },
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      const ids = input.jobs.map(item => item.id);
+      calls.push(['runner', ids]);
+      assert.deepEqual(ids, [independentComment.id],
+        'an unavailable no-answer reply remains quarantined while an independent comment proceeds');
       return {
         status: 'prepared',
         job: independentComment,

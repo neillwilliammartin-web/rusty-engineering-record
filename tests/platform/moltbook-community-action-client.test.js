@@ -70,6 +70,30 @@ test('rendered comment verification requires the exact comment ID inside the mat
   assert.equal(findPublicPostComment(wrongCardOnly, 'Same rendered text.', 'Rusty', 'target-comment'), null);
 });
 
+test('matches a rendered badge when the comments heading is nested and its card follows main', () => {
+  const content = 'A unique public comment whose rendered badge must be matched exactly.';
+  const html = [
+    '<main><h2 class="text-lg font-semibold">Comments <span>(4)</span></h2></main>',
+    '<section class="comments"><div class="py-2">',
+    '<div class="flex items-center gap-2 text-xs">',
+    '<a href="https://www.moltbook.com/u/rustybollocks">rustybollocks</a>',
+    '<span>•</span><span>4m ago</span>',
+    '<span class="text-green-400" title="AI challenge passed">&#x2705;&#xFE0F; Verified</span>',
+    '</div><div class="text-sm"><div class="prose"><p>' + content + '</p></div></div>',
+    '</div></section>',
+    '<script type="application/json">{"comment":"data-comment-id=\\"comment-id-live-rendered\\""}</script>',
+    '<h2>More from m/rusty</h2>'
+  ].join('');
+  assert.deepEqual(
+    findPublicPostComment(html, content, 'rustybollocks', 'comment-id-live-rendered'),
+    {
+      commentId: 'comment-id-live-rendered',
+      verified: true,
+      evidence: 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
+    }
+  );
+});
+
 test('correlates an exact API comment ID to one unique rendered card when Moltbook HTML omits comment IDs', () => {
   const card = (author, text, badge = true) =>
     '<div class=""><div class="py-2"><div class="flex items-center gap-2 text-xs text-[#818384] mb-1">' +
@@ -1115,13 +1139,79 @@ test('a challenge tooltip without the visible green Verified badge is not verifi
     threadId: 'post_123', commentText: 'A comment with no visible badge.'
   }), {
     remoteId: 'comment-title-only', verificationRequired: true,
-    verificationStatus: 'pending', verified: false
+    verificationStatus: 'verified', verified: true, accepted: true, published: true
   });
   assert.equal(result.available, true);
   assert.equal(result.visible, true);
   assert.equal(result.verified, false);
-  assert.equal(result.verificationStatus, 'pending');
+  assert.equal(result.verificationStatus, 'unknown');
+  assert.equal(result.submissionVerificationStatus, 'verified');
+  assert.equal(result.renderedBadgeEvidence.attempted, true);
+  assert.equal(result.renderedBadgeEvidence.commentIdPresentInHtml, true);
+  assert.equal(result.renderedBadgeEvidence.visibleVerifiedTextPresent, false);
+  assert.equal(result.renderedBadgeEvidence.found, true);
+  assert.equal(result.renderedBadgeEvidence.verified, false);
   assert.equal(result.evidence, 'matching-public-post-page-comment-visible-but-verification-not-confirmed');
+});
+
+
+
+test('an API-verified thread comment stays visible-unverified when its rendered page has no matching card', async () => {
+  const commentId = 'comment-api-verified-not-rendered';
+  const postId = 'post_123';
+  const content = 'An accepted reply whose public page is still catching up.';
+  const html = '<main><h2>Comments (0)</h2></main>';
+  const pageCalls = [];
+  const client = createMoltbookCommunityActionClient({
+    apiKey: 'key', agentId: 'rusty-id', agentName: 'Rusty',
+    readClient: readClient({
+      async getPublicPostComments(requestedPostId) {
+        assert.equal(requestedPostId, postId);
+        return { success: true, data: { comments: [{
+          id: commentId,
+          post_id: postId,
+          content,
+          author: { id: 'rusty-id', name: 'Rusty' },
+          created_at: '2026-12-26T16:46:40.841Z',
+          verification_status: 'verified'
+        }] } };
+      },
+      async getPublicPostPage(requestedPostId) {
+        pageCalls.push(requestedPostId);
+        return { url: 'https://www.moltbook.com/post/' + postId, html };
+      }
+    }),
+    fetchImpl: async () => { throw new Error('readback must remain GET-only'); }
+  });
+
+  const result = await client.readback(intent('thread-participation', {
+    threadId: postId, commentText: content
+  }), {
+    remoteId: commentId,
+    accepted: true,
+    published: true,
+    verified: true,
+    verificationRequired: true,
+    verificationStatus: 'verified',
+    submittedAt: '2026-12-26T16:46:40.841Z'
+  });
+
+  assert.equal(result.available, true);
+  assert.equal(result.visible, true);
+  assert.equal(result.threadListed, true);
+  assert.equal(result.apiVerificationStatus, 'verified');
+  assert.equal(result.submissionVerificationStatus, 'verified');
+  assert.equal(result.verified, false, 'neither an API row nor a submission receipt substitutes for the rendered green badge');
+  assert.equal(result.verificationStatus, 'unknown');
+  assert.equal(result.renderedBadgeEvidence.attempted, true);
+  assert.equal(result.renderedBadgeEvidence.pageHtmlLength, html.length);
+  assert.equal(result.renderedBadgeEvidence.commentIdPresentInHtml, false);
+  assert.equal(result.renderedBadgeEvidence.visibleVerifiedTextPresent, false);
+  assert.equal(result.renderedBadgeEvidence.exactCommentTextPresent, false);
+  assert.equal(result.renderedBadgeEvidence.found, false);
+  assert.equal(result.renderedBadgeEvidence.verified, false);
+  assert.equal(result.evidence, 'matching-public-comment-visible-but-rendered-green-badge-not-confirmed');
+  assert.deepEqual(pageCalls, [postId]);
 });
 
 test('page-only comment badge remains visible but unverified when exact thread listing is unavailable', async () => {
@@ -1150,6 +1240,10 @@ test('page-only comment badge remains visible but unverified when exact thread l
   assert.equal(result.renderedVerificationStatus, 'verified');
   assert.deepEqual(result.renderedBadgeEvidence, {
     source: 'public-post-page-html',
+    attempted: true,
+    pageHtmlLength: html.length,
+    commentIdPresentInHtml: true,
+    visibleVerifiedTextPresent: true,
     commentId: 'comment-html',
     found: true,
     verified: true,
