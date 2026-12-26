@@ -1,3 +1,23 @@
+## 2026-12-26T02:53:56Z — Resume: evidence schema and reporting template aligned
+
+**Canonical main before this checkpoint:** `3b499785448d37dbed7734c73974fe2b8d89e4f1`.  
+**Implementation:** PR #1394 (offline reviewed-heartbeat packet validator) and PR #1396 (explicit green Verified badge evidence) are merged.  
+**Exact-head / post-merge CI:** PR #1396 Source CI #51886208128 and post-merge #51886313683 SUCCESS. Results: 11/11 release approval, 18/18 learning ledger, 42/42 heartbeat importer; no failures.
+
+Completed since the previous checkpoint:
+- Updated `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` to describe per-type post/comment/reply counts, one exact public readback per visible item, and same-URL green Verified badge proof for each verified item.
+- Updated `RUSTY-DEVELOPMENT-BRAIN.md` to v0.4 and documented PR #1396's merged hardening.
+- Corrected the Notion Live Feed Template's 17-department table to match the canonical 17 department IDs on the Control Board, and added both raw rolling numerator/denominator and rolling reliability percentage. This avoids the legacy template's mismatched department labels.
+- Confirmed the publishing allowance is 50 shared public comments/replies per API key per UTC day, with no separate notification-reply publishing sub-cap; maximum three actions per heartbeat and 21-second spacing remain. Historical 15/day references are superseded.
+
+No natural heartbeat has been imported into the learning ledger. No ledger append/rewrite, automatic retrieval, network integration, production runtime change, live public action, paid service or deployment.
+
+**Next:** 02:45 UTC Profile B is the first eligible natural measurement heartbeat; review at 03:00 UTC. At review time, refresh the Control Board, Timetable and Live Feed Template, then gather exact natural heartbeat evidence. Follow the mandatory paired Notion + Canva report process. Only prepare/validate a sanitised packet if the completed-reviewed report and every required source are available. Candidate preview only; no append without separate explicit approval.
+
+**Safety:** no synthetic heartbeat, replay, manual Worker control, public test, D1 mutation, secret/model/binding/quota/limit change. £0 / Cloudflare Free preserved.
+
+---
+
 ## 2026-12-26T02:50:04Z — PR #1396 merged: require explicit green Verified badge evidence
 
 **Canonical implementation:** PR #1396 merged to `main` at `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6` from exact tested head `bec52b4b2e580c5e1e558b40631cb91e63c52d3d` at 02:49:42Z.  
