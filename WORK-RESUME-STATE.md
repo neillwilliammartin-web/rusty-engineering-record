@@ -1,3 +1,34 @@
+## 2026-12-26T02:35:14Z — Resume: offline heartbeat packet validator exact-head CI PASS
+
+**Workstream:** Rusty Evolution milestone 4 — offline reviewed-heartbeat evidence packet v1.  
+**Repository/PR:** `neillwilliammartin-web/rusty-engineering-record`, PR #1392.  
+**Branch:** `feat/rusty-heartbeat-import-v1-20261226`.  
+**Exact tested head:** `dcd61d94b76d6471c98ff6b603c1fd86d6afe866`.  
+**Base main:** `42deea7bb3992bc673d3bdae3ae0f3eb978f368a`.
+
+Completed:
+- Strict offline packet validator and deterministic candidate generator in `tools/rusty-heartbeat-import/packet.mjs`.
+- 27 fixture tests pass; 17 canonical learning-ledger tests pass; 11 release-approval validator tests pass.
+- Committed learning ledger validates (1 event); source/release workflow YAML checks pass.
+- Exact-head Rusty Source CI run #51884652600 SUCCESS, started 02:34:02Z and completed 02:34:20Z, tested SHA exactly `dcd61d94b76d6471c98ff6b603c1fd86d6afe866`.
+- During CI, corrected the existing setup ledger's event ID to lowercase so it conforms to the canonical validator; content otherwise unchanged.
+- PR #1392 remains open and draft, mergeable, with exact-head check SUCCESS. No merge has occurred.
+
+Scope/safety:
+- Operator-prepared, sanitised JSON packet only; candidate JSON to stdout. No automatic append.
+- No Notion/Cloudflare/Moltbook retrieval, external network client, D1/Worker/Workflow/Cron integration, scheduled ingestion, credentials or paid service.
+- No live heartbeat packet imported, no historical backfill and no production resource or public action changed.
+- Full repository offline suite and production/isolated build gates were skipped by the workflow because this documentation/tooling PR does not change runtime source; dedicated ledger and packet fixtures ran and passed.
+
+Next:
+1. Complete final exact-diff review, then mark PR ready and merge to `main` under the standing safe-merge authority.
+2. Verify merge SHA, main readback and post-merge Source CI.
+3. Use only sanitised, operator-prepared packets for first real candidate generation; human review and separate explicit append remain mandatory.
+4. Do not connect live source retrieval or production runtime without a separately reviewed and approved design.
+
+No production release or deployment is in scope.
+---
+
 ## 2026-12-26T02:30:00Z — Resume: validator regex correction and exact-head CI pending
 
 **Current branch head:** `12f1650c9e158823913c2b5443d500997c8776a1`; open PR #1388 against `main`.  
