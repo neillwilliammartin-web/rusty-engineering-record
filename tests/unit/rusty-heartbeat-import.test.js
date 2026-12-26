@@ -365,6 +365,24 @@ test('allows a separately evidenced mandatory FAIL with a non-zero numerator', (
   assert.equal(candidate.departments[0].completion_percent, 50);
 });
 
+test('mandatory_failure is exclusive to evidenced FAIL rows with non-zero completion', () => {
+  const pass = packet();
+  pass.departments[0].mandatory_failure = 'This cannot accompany PASS.';
+  assert.throws(() => validateFixturePacket(pass), /allowed only for a separately evidenced FAIL/);
+
+  const fail = packet();
+  const row = fail.departments[0];
+  row.status = 'FAIL';
+  row.eligible_checks = 2;
+  row.completed_checks = 1;
+  row.rolling_30d_eligible_checks = 2;
+  row.rolling_30d_completed_checks = 1;
+  row.mandatory_failure = 'A required acceptance gate failed.';
+  row.shortfall = 'Fixture-only: mandatory gate failed.';
+  row.evidence_refs = [];
+  assert.throws(() => validateFixturePacket(fail), /requires at least one evidence reference/);
+});
+
 test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () => {
   const input = packet();
   const rss = input.departments.find(x => x.department_id === 'research-rss');
