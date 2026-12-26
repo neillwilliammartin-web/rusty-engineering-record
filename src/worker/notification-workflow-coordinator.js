@@ -1798,6 +1798,7 @@ export async function runNotificationInboxPageWorkflow({
           status: read.status,
           reason: read.reason ?? null,
           pageCursorAtStart,
+          error: read.status === 'failed' ? safeNotificationInboxReadError(read.error) : null,
           subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
         };
       }
@@ -1823,7 +1824,7 @@ export async function runNotificationInboxPageWorkflow({
     throw new TypeError('durable notification inbox page step returned an invalid checkpoint');
   }
   const pageCursorAtStart = pageOutcome.pageCursorAtStart;
-  const holdPageCursor = (status, reason) => {
+  const holdPageCursor = (status, reason, error = null) => {
     const heldEnvelope = advanceHeartbeatWorkflowEnvelope(active, {
       phase: 'notification-page',
       workUnit: null,
@@ -1835,6 +1836,7 @@ export async function runNotificationInboxPageWorkflow({
     return Object.freeze({
       status,
       reason: reason ?? null,
+      error: safeNotificationInboxReadError(error),
       envelope: heldEnvelope,
       processedItems: 0,
       pageReadStatus: pageOutcome.status,
@@ -1848,7 +1850,7 @@ export async function runNotificationInboxPageWorkflow({
     });
   };
   if (pageOutcome.status !== 'available') {
-    return holdPageCursor(pageOutcome.status, pageOutcome.reason);
+    return holdPageCursor(pageOutcome.status, pageOutcome.reason, pageOutcome.error);
   }
   if (!Array.isArray(pageOutcome.publicItems) || pageOutcome.publicItems.length > readLimit) {
     return holdPageCursor('page-overflow', 'inbox-page-exceeded-requested-work-unit-limit');

@@ -1448,6 +1448,10 @@ export function buildHeartbeatReport({
         ? true : workflowSummary.notificationInboxReadStatus === 'available' ? false : null,
       inboxReadDeferredForBudget: workflowSummary.notificationInboxReadStatus === 'deferred'
         ? true : ['available', 'failed', 'unavailable'].includes(workflowSummary.notificationInboxReadStatus) ? false : null,
+      error: workflowSummary.notificationInboxReadError &&
+        typeof workflowSummary.notificationInboxReadError === 'object' &&
+        !Array.isArray(workflowSummary.notificationInboxReadError)
+        ? structuredClone(workflowSummary.notificationInboxReadError) : null,
       homeActivityReadStatus: typeof workflowSummary.homeActivityStatus === 'string'
         ? workflowSummary.homeActivityStatus : 'not-recorded',
       homeActivityPostsAvailable: Number.isSafeInteger(workflowSummary.homeActivityPostsAvailable)

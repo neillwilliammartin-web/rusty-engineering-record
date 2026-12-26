@@ -1155,6 +1155,7 @@ async function runResearchWorkflowWork({
     notificationReplyDraftAttempts: replyOutcome.draftAttempts ?? 0,
     notificationReplyDraftAccepted: replyOutcome.draftAccepted ?? 0,
     notificationInboxReadStatus: notificationOutcome.pageReadStatus ?? notificationOutcome.status ?? 'not-recorded',
+    notificationInboxReadError: notificationOutcome.error ?? null,
     notificationReadAttempts: notificationOutcome.pageReadStatus === 'not-attempted' ? 0 : 1,
     notificationPagesRead: notificationOutcome.pageReadStatus === 'available' ? 1 : 0,
     notificationsSeen: notificationOutcome.pageItemCount ?? notificationOutcome.processedItems ?? 0,
@@ -1929,6 +1930,10 @@ async function runWorkflowHeartbeatReportStep({
       workflowStatus: typeof result?.status === 'string' ? result.status.slice(0, 64) : 'unknown',
       workflowStepCount: reportEnvelope.stepCount + 1,
       notificationInboxReadStatus: result?.notificationInboxReadStatus ?? 'not-recorded',
+      notificationInboxReadError: result?.notificationInboxReadError &&
+        typeof result.notificationInboxReadError === 'object' &&
+        !Array.isArray(result.notificationInboxReadError)
+        ? structuredClone(result.notificationInboxReadError) : null,
       notificationReadAttempts: Number.isSafeInteger(result?.notificationReadAttempts) ? result.notificationReadAttempts : 0,
       notificationPagesRead: Number.isSafeInteger(result?.notificationPagesRead) ? result.notificationPagesRead : null,
       notificationsSeen: Number.isSafeInteger(result?.notificationsSeen) ? result.notificationsSeen : null,

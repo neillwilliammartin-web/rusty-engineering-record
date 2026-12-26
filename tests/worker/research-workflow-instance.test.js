@@ -127,7 +127,7 @@ function createSubmittedContinuationOutcome({
   };
 }
 
-function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, includePostScheduling = false, now = scheduledAt, researchMetrics = null } = {}) {
+function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, includePostScheduling = false, now = scheduledAt, researchMetrics = null, inboxReadError = null } = {}) {
   const calls = [];
   calls.inboxLimits = [];
   calls.postQueueLimits = [];
@@ -195,6 +195,13 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
                 }
               }
             };
+            if (inboxReadError) {
+              return {
+                status: 'failed',
+                reason: 'notification-inbox-read-failed',
+                error: inboxReadError
+              };
+            }
             return {
               status: 'available',
               page: { publicItems: [], nextCursor: null, hasMore: false }
@@ -1745,6 +1752,69 @@ function publicActionReadyRuntimeFactory(runtime, researchCalls) {
     return instance;
   };
 }
+
+test('Workflow heartbeat report preserves safe notification inbox read diagnostics', async () => {
+  const step = durableStepStore();
+  const runId = 'rusty-online-20261226224500000';
+  const slot = '2026-12-26T22:45:00.000Z';
+  const upstreamError = {
+    name: 'MoltbookApiError',
+    code: 'GEO_BLOCKED',
+    endpoint: '/api/v1/notifications?cursor=private-cursor',
+    status: 403,
+    platformError: 'geo_blocked',
+    platformHint: 'PRIVATE_HINT_MUST_NOT_BE_RECORDED',
+    transportErrorName: 'FetchError',
+    transportErrorCode: 'HTTP_403',
+    transportErrorFingerprint: 'abcdef0123456789',
+    fallbackHostTried: true,
+    retryAttempts: 1,
+    message: 'PRIVATE_NOTIFICATION_TEXT_MUST_NOT_BE_RECORDED'
+  };
+  const runtime = runtimeFactoryCalls({
+    now: slot,
+    inboxReadError: upstreamError
+  });
+  const outcome = await runResearchWorkflowInstance({
+    event: {
+      payload: {
+        heartbeatId: runId,
+        scheduledAt: slot,
+        workProfile: 'b'
+      }
+    },
+    step,
+    env: {},
+    runtimeFactory: runtime.factory
+  });
+  const reportEvent = runtime.repository.events.find(event =>
+    event.type === 'heartbeat-report-updated'
+  );
+  const workflowSummary = reportEvent.details.workflowSummary;
+  const expectedError = {
+    name: 'MoltbookApiError',
+    code: 'GEO_BLOCKED',
+    endpoint: '/api/v1/notifications',
+    status: 403,
+    platformError: 'geo_blocked',
+    transportErrorName: 'FetchError',
+    transportErrorCode: 'HTTP_403',
+    transportErrorFingerprint: 'abcdef0123456789',
+    fallbackHostTried: true,
+    retryAttempts: 1
+  };
+  assert.equal(outcome.status, 'complete');
+  assert.equal(workflowSummary.notificationInboxReadStatus, 'failed');
+  assert.deepEqual(workflowSummary.notificationInboxReadError, expectedError);
+  assert.deepEqual(
+    runtime.repository.reports[0].proof.notificationInboxDiagnostics[0].error,
+    expectedError
+  );
+  const savedReport = JSON.stringify(runtime.repository.reports[0]);
+  assert.equal(savedReport.includes('private-cursor'), false);
+  assert.equal(savedReport.includes('PRIVATE_NOTIFICATION_TEXT'), false);
+  assert.equal(savedReport.includes('PRIVATE_HINT'), false);
+});
 
 test('Workflow heartbeat report preserves durable counters and separates completion from report-update time', async () => {
   const step = durableStepStore();
