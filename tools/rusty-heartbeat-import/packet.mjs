@@ -211,7 +211,8 @@ function validateDepartment(item, index) {
   }
 
   const scored = ['PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD'].includes(item.status);
-  const anyCountKnown = item.eligible_checks !== null || item.completed_checks !== null;\n  const zeroWork = item.status === 'NOT_DUE' && item.eligible_checks === 0 && item.completed_checks === 0;
+  const anyCountKnown = item.eligible_checks !== null || item.completed_checks !== null;
+  const zeroWork = item.status === 'NOT_DUE' && item.eligible_checks === 0 && item.completed_checks === 0;
   validateEvidenceRefs(item.evidence_refs, name + '.evidence_refs', scored || (anyCountKnown && !zeroWork));
   for (const field of ['shortfall', 'corrective_action', 'next_proof_point']) {
     if (item[field] !== undefined) nullableText(item[field], name + '.' + field, 500);
