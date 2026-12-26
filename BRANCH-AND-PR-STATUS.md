@@ -1,3 +1,14 @@
+## 2026-12-26T04:10:07Z — PRs #1399 and #1400 merged; offline Evolution validator hardened
+
+- PR #1399 merged as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; post-merge Source CI #51894258698 SUCCESS.
+- PR #1400 merged from exact tested head `7fc58569668ddd2dc2cdc31f6d231945ce8d2854` as `ce201da958e5a677e2e4c18c333b7828abd326cd`; exact-head Source CI #51894691491 and post-merge Source CI #51894779320 SUCCESS.
+- PR #1400 corrects the offline packet validator's classification of the internal 15/day notification-drafting reserve. It remains a separate resource limit and is no longer misclassified as a public publishing sub-cap. Shared 50/day and 3-per-heartbeat public limits remain unchanged.
+- 11/11 release approval, 18/18 ledger and 46/46 heartbeat-import fixtures passed on exact head and merge SHA; committed-ledger validation and workflow YAML/parity passed. Full suite/build/proof steps skipped under no-lockfile conditions; no runtime build/deployment.
+- PR #1397 remains open as an older documentation/contract candidate; do not merge it blindly. Reconcile or close only after checking its unique diff against the now-merged PRs #1399/#1400.
+- No production source line, Worker, Workflow, D1, Cron, secret, model, quota or live Moltbook activity changed.
+
+---
+
 ## 2026-12-26T02:44:56Z — PR #1394 merged: offline Evolution tooling only
 
 - PR #1394 merged at 02:44:37Z from exact tested head `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a` as merge SHA `59633d22431ae8404400c42ec70f11404703b1f7`.
