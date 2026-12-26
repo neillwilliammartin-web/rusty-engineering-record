@@ -2078,6 +2078,165 @@ test('a public-action readback lease outage does not starve independent research
 });
 
 
+test('Profile B continues after an accepted but unverified write without a completion receipt while its exact lease remains owned', async () => {
+  const step = durableStepStore();
+  const sleeps = [];
+  step.sleep = async (name, duration) => { sleeps.push({ name, duration }); };
+  const runtime = runtimeFactoryCalls();
+  const researchCalls = { count: 0 };
+  const runId = 'rusty-online-20261226144500000';
+  const slot = '2026-12-26T14:45:00.000Z';
+  const leaseExpiresAt = '2099-12-31T23:59:59.000Z';
+  const activeRun = { runId, startedAt: slot, leaseExpiresAt };
+  const profileCheckSummary = { available: true, checkedAt: slot, wakeSlot: slot };
+  const secondCompletion = {
+    finishedAt: '2026-12-26T14:47:51.000Z',
+    finalStatus: 'processed',
+    completionReason: 'public-action-processed',
+    deadlineReached: false
+  };
+  const firstActionId = 'thread-participation:accepted-unverified';
+  const secondActionId = 'thread-participation:independent-follow-on';
+  const firstWriteAt = '2026-12-26T14:47:30.000Z';
+  const secondWriteAt = '2026-12-26T14:47:51.000Z';
+  let preparationCalls = 0;
+  let readbackCalls = 0;
+  const baseRuntimeFactory = publicActionReadyRuntimeFactory(runtime, researchCalls);
+  const runtimeFactory = (env, options) => {
+    const instance = baseRuntimeFactory(env, options);
+    instance.repository.getHeartbeatState = async () => ({
+      activeRun,
+      nextHeartbeatAt: null,
+      lastPublicWriteAt: firstWriteAt
+    });
+    return instance;
+  };
+  const publicEvidence = remoteId => ({
+    available: true,
+    visible: true,
+    authoritative: true,
+    found: true,
+    verified: false,
+    remoteId,
+    commentId: remoteId,
+    threadListed: true,
+    verificationStatus: 'pending',
+    renderedVerificationStatus: 'unknown',
+    renderedBadgeEvidence: { source: 'public-post-page-html', found: false, verified: false }
+  });
+  const advancePublicWrite = (envelope, actionId, writtenAt) => {
+    const active = advanceHeartbeatWorkflowEnvelope(envelope, {
+      phase: 'public-write',
+      workUnit: { kind: 'public-action', recordId: actionId },
+      subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+    });
+    const lane = active.subrequestBudgetSnapshot.lanes['public-actions'];
+    const afterWrite = {
+      ...active.subrequestBudgetSnapshot,
+      lanes: {
+        ...active.subrequestBudgetSnapshot.lanes,
+        'public-actions': { ...lane, used: lane.used + 1, remaining: lane.remaining - 1 }
+      }
+    };
+    return advanceHeartbeatWorkflowEnvelope(active, {
+      phase: 'public-readback',
+      workUnit: { kind: 'public-readback', recordId: actionId },
+      completedWorkUnit: true,
+      publicWrites: active.publicWrites + 1,
+      lastPublicWriteAt: writtenAt,
+      subrequestBudgetSnapshot: afterWrite
+    });
+  };
+
+  const outcome = await runResearchWorkflowInstance({
+    event: { payload: { heartbeatId: runId, scheduledAt: slot, workProfile: 'b' } },
+    step,
+    env: {},
+    runtimeFactory,
+    publicActionPreparationStep: async ({
+      envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck,
+      commentOnlyContinuation
+    }) => {
+      preparationCalls += 1;
+      if (preparationCalls === 1) {
+        assert.equal(leaseContinuation, undefined);
+        assert.equal(commentOnlyContinuation, undefined);
+        return {
+          status: 'submitted',
+          job: { id: firstActionId, kind: 'thread-participation', state: 'held' },
+          actionId: firstActionId,
+          readbackOnlyRecovery: false,
+          transportOutcome: 'accepted',
+          resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+          publicReadback: 'visible-unverified',
+          publicReadbackEvidence: publicEvidence('remote-accepted-unverified'),
+          publicWrites: 1,
+          pendingHeartbeatCompletion: null,
+          heartbeatState: { activeRun, lastPublicWriteAt: firstWriteAt },
+          profileCheckSummary,
+          envelope: advancePublicWrite(envelope, firstActionId, firstWriteAt)
+        };
+      }
+
+      assert.ok(researchCalls.count > 0, 'the independent pass must follow protected research');
+      assert.deepEqual(leaseContinuation, { runId, startedAt: slot, leaseExpiresAt });
+      assert.equal(commentOnlyContinuation, true);
+      assert.deepEqual(reusedProfileCheck, profileCheckSummary);
+      assert.equal(envelope.phase, 'public-write');
+      assert.equal(envelope.publicWrites, 1);
+      assert.equal(sleeps.length, 1);
+      assert.equal(sleeps[0].duration, '11 seconds');
+      return {
+        status: 'submitted',
+        job: { id: secondActionId, kind: 'thread-participation', state: 'completed' },
+        actionId: secondActionId,
+        readbackOnlyRecovery: false,
+        transportOutcome: 'accepted',
+        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+        publicReadback: 'visible-unverified',
+        publicReadbackEvidence: publicEvidence('remote-independent-follow-on'),
+        publicWrites: 1,
+        pendingHeartbeatCompletion: secondCompletion,
+        heartbeatState: { activeRun, lastPublicWriteAt: secondWriteAt },
+        profileCheckSummary,
+        envelope: advancePublicWrite(envelope, secondActionId, secondWriteAt)
+      };
+    },
+    publicActionReadbackStep: async ({ envelope, heartbeatState, pendingHeartbeatCompletion }) => {
+      readbackCalls += 1;
+      assert.equal(heartbeatState.activeRun.runId, runId);
+      const first = readbackCalls === 1;
+      assert.equal(pendingHeartbeatCompletion, first ? null : secondCompletion);
+      const actionId = first ? firstActionId : secondActionId;
+      return {
+        status: 'visible-unverified',
+        actionId,
+        job: { id: actionId, kind: 'thread-participation', state: first ? 'held' : 'completed' },
+        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+        publicReadback: 'visible-unverified',
+        publicVerificationStatus: 'pending',
+        publicReadbackEvidence: publicEvidence(first ? 'remote-accepted-unverified' : 'remote-independent-follow-on'),
+        heartbeatState,
+        pendingHeartbeatCompletion,
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          completedWorkUnit: true,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        })
+      };
+    }
+  });
+
+  assert.equal(preparationCalls, 2);
+  assert.equal(readbackCalls, 2);
+  assert.equal(outcome.publicActionWrites, 2);
+  assert.deepEqual(outcome.publicActionJobIds, [firstActionId, secondActionId]);
+  assert.equal(outcome.envelope.publicWrites, 2);
+  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
+  assert.ok(outcome.envelope.stepCount <= 48, 'the second pass remains within the existing heartbeat step ceiling');
+});
+
 test('Profile B makes a comment-only continuation after its first public write with the full 21-second gap', async () => {
   const step = durableStepStore();
   const sleeps = [];

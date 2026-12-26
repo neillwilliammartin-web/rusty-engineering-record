@@ -724,14 +724,23 @@ async function runResearchWorkflowWork({
   const continuationActiveRun = continuationHeartbeatState?.activeRun;
   const leaseStartedAtMs = Date.parse(continuationActiveRun?.startedAt ?? '');
   const leaseExpiresAtMs = Date.parse(continuationActiveRun?.leaseExpiresAt ?? '');
-  const actionFinishedAtMs = Date.parse(publicActionCompletion?.finishedAt ?? '');
+  const actionFinishedAtMs = Date.parse(
+    publicActionCompletion?.finishedAt ??
+    initialPublicReadbackOutcome?.finishedAt ??
+    initialPublicActionOutcome?.finishedAt ??
+    workflowEnvelope.lastPublicWriteAt ??
+    ''
+  );
+  const leaseDeadlineStillValid = publicActionCompletion
+    ? publicActionCompletion.deadlineReached === false
+    : Date.now() < leaseExpiresAtMs;
   const leaseOwnedAtPublicActionCompletion = continuationActiveRun?.runId === payload.heartbeatId &&
     Number.isFinite(leaseStartedAtMs) &&
     Number.isFinite(leaseExpiresAtMs) &&
     Number.isFinite(actionFinishedAtMs) &&
     leaseStartedAtMs <= actionFinishedAtMs &&
     actionFinishedAtMs < leaseExpiresAtMs &&
-    publicActionCompletion?.deadlineReached === false;
+    leaseDeadlineStillValid;
   const readbackRecoveryContinuationEligible =
     (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
     initialPublicActionOutcome?.readbackOnlyRecovery === true &&
@@ -741,7 +750,6 @@ async function runResearchWorkflowWork({
     initialPublicActionOutcome?.readbackOnlyRecovery !== true;
   const canContinueAfterPublicAction = publicActionWorkflowAvailable &&
     (readbackRecoveryContinuationEligible || completedPublicActionContinuationEligible) &&
-    publicActionCompletion !== null &&
     leaseOwnedAtPublicActionCompletion &&
     workflowEnvelope.publicWrites < HEARTBEAT_WORKFLOW_LIMITS.maxPublicWritesPerHeartbeat;
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
