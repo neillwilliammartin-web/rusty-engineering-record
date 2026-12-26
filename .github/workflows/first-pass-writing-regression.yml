@@ -28,4 +28,4 @@ jobs:
       - name: Check writing service syntax
         run: node --check src/content/ai-writing-service.js
       - name: Run first-pass writing contract tests
-        run: node --test tests/unit/first-pass-writing-contract.test.js tests/content/ai-writing-service.test.js
+        run: node --test tests/unit/first-pass-writing-contract.test.js tests/content/ai-writing-service.test.js tests/content/writing-quality-spec.test.js
