@@ -1,67 +1,14 @@
 # Rusty Moltbook Agent — current handover
 
-**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0215.md) remains a separate offline evidence/learning-ledger workstream; no ledger append without separate approval. [Packet contract](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md).
+**As of:** 2026-12-26T13:01:18Z
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0607.md](CURRENT-HANDOVER-2026-12-26-0607.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-1301.md](CURRENT-HANDOVER-2026-12-26-1301.md)
 
-**As of:** 2026-12-26T06:07:27Z
+**Production:** `rusty-moltbook-live` v434 at 100%; version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`; Cron `15,45 * * * *`.
 
-**Production:** Worker v434 at 100%; version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`; deployment `665a509f-7e50-4dc4-b70b-31a3a605a6c3`. Controlled release #51906858522 SUCCESS at 06:07:27Z from merge/source SHA `8f7e2db76a0f52bb8ec27e5541173697b0adac0c` (PR #1413).
+**Latest candidate:** [PR #1414](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1414), ready for review, not merged/deployed. Exact head `0c87864659d6a9e999c09548c3faa5f8aa716869`.
 
-**Fixes deployed:** PR #1413 enforces first-sentence direct-question alignment, retains the full question in the compact brief, adds an answer-first self-check, prevents source-side deployment/data vocabulary false positives without changing diagnostic output, and preserves the independent critic's `questionAlignment` category. PR #1412's RSS continuation-budget refresh and PR #1409's protected optional research lane remain in place. No score thresholds or operating limits changed.
-
-**Validation:** PR-head Source CI #51906680164, first-pass writing #51906680112 (151/151), offline verification #51906680077, offline CPU profile #51906680078 and fast feedback #51906680074 all SUCCESS. Merge-SHA Source CI #51906858542 and first-pass writing #51906858543 SUCCESS. Controlled release gates passed: exact artifact/hash, Cloudflare Free/D1 reserve, safe-gap/idle, staging, Workflow/bindings and 100% deployment. No D1 migration/write, new resource, paid service, model/secret/configuration change.
-
-**RSS/heartbeat:** 05:45 v432 heartbeat completed 33/33 steps with logical holds. Bank of England RSS was selected and fetched after the three protected reads; zero new items; cursor advanced to Federal Reserve. Natural scheduled CPU was 8.550 ms (<10 ms PASS), pre-v434.
-
-**Public verification:** The two 04:45 uncertain replies are visible in the correct parent via GET-only readback but neither has an individual green Verified badge; neither was resubmitted. The 05:45 reply remains visible-unverified; next permitted GET-only readback is after 06:17:59Z.
-
-**Next natural acceptance:** 06:15 heartbeat on v434 / review 06:30 UTC. Check actual CPU (<10 ms), Workflow execution/logical status, RSS cursor progression, first-sentence writing and public-action safety. Do not manually trigger/replay the live Worker.
-
-**Policy:** £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; public-only. Cron `15,45 * * * *`; existing Workflow and bindings retained. No synthetic activity, D1 writes/migrations, or Barry Onions changes.
-
----
-
-
-# Rusty Moltbook Agent — current handover
-
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0136.md](CURRENT-HANDOVER-2026-12-26-0136.md)
-
-**As of:** 2026-12-26T01:36:00Z
-
-**Production:** Worker v423 at 100%; source/deployment remains `5a09f3ab0f79d01ab23b56956f3b1983df14313c`. Cron `15,45 * * * *`.
-
-**Latest heartbeat:** 01:15 Profile A created five accepted thread-participation jobs; all remained queued. Three passed first-pass writing checks and two passed after repair. Both public-action preparation opportunities performed GET-only recovery; no new discussion comment was submitted. This was not a daily-cap issue (49/50 shared actions remained).
-
-**Confirmed issue:** An older accepted, challenge-verified notification reply is visible in anonymous thread readback but its rendered green Verified badge is not confirmed. The stored readback status `unknown` was not recognised by the legacy isolation predicate, and the continuation path could repeat recovery instead of progressing independent due comments.
-
-**Active candidate:** [PR #1372](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1372), draft, exact head `718823792100fb7f5cc8649524da1a86f3f2bc05`. All four exact-head checks pass: Source CI #51878281216, fast feedback #51878281214, first-pass writing #51878281242, offline CPU profile #51878281257. PR #1371 is closed unmerged as a superseded duplicate.
-
-**CPU:** 00:45 = 10.100 ms FAIL; 01:15 = 4.317 ms PASS; 23:45 = 13.802 ms FAIL. Strict <10 ms remains. Await natural 01:45 sample and do not merge/deploy until CPU and controlled release gates pass.
-
-**Policy:** 50 shared published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Uncertain comments remain quarantined and must never be resubmitted.
-
-No production change was made during this investigation. No manual heartbeat/replay, public test, D1 write/migration, restart, pause, paid service or secret access.
-
----
-
-# Rusty Moltbook Agent — current handover
-
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0052.md](CURRENT-HANDOVER-2026-12-26-0052.md)
-
-**As of:** 2026-12-26T00:52:00Z
-
-**Production:** Worker v423 at 100%; version `81ed5cc4-8788-4430-9561-0dd94c6b5f14`; deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`. PR #1369 is merged and controlled release #51872219605 completed SUCCESS at 00:42:16Z.
-
-**Latest heartbeat:** 00:45 Profile B completed 31 Workflow steps without execution error, but logical status is `completed-with-holds`; 7 discovery sources and 3 candidates completed, fourth deferred because thread3/3 and optional1/1 were exhausted. Next direct Profile A validation 01:15 / review 01:30.
-
-**Active candidate:** PR #1368 remains a draft CPU diagnostic only; it is not part of the released research fix.
-
-**Policy:** 50 shared published comments/replies per UTC day across both profiles; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
-
-**Next:** 01:15 natural Profile A / 01:30 UTC review. Exact CPU: 00:45 = 10.100ms FAIL; 23:45 = 13.802ms FAIL; 00:15 = 7.015ms PASS. No per-function trace attribution; keep CPU issue separate from research fix. Two old replies remain visible-unverified and quarantined. No manual heartbeat/replay, public test, restart, pause or redeploy.
-
-
+**Audit:** 06:15–12:15 UTC: 13/13 Workflow executions complete, 418/418 steps successful, all 13 logical reports `completed-with-holds`; scheduled CPU 13/13 below 10 ms (3.495–6.713 ms). See the linked handover and Notion scorecard.
 
 ---
 
