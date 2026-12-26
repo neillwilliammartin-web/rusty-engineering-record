@@ -697,7 +697,7 @@ async function runResearchWorkflowWork({
   let publicActionEvidence = createWorkflowPublicActionEvidence(
     publicActionOutcome, publicReadbackOutcome, publicActionStatuses
   );
-  let publicActionEvidenceHistory = publicActionEvidence ? [publicActionEvidence] : [];
+  publicActionEvidenceHistory = publicActionEvidence ? [publicActionEvidence] : [];
   let publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
   const initialPublicActionOutcome = publicActionOutcome;
   const initialPublicReadbackOutcome = publicReadbackOutcome;
@@ -798,10 +798,9 @@ async function runResearchWorkflowWork({
 
   workflowEnvelope = outcome.envelope;
 
-  // A GET-only recovery can consume the first public-action pass before fresh
-  // discussion jobs are submitted. Continue the same exact heartbeat lease for
-  // either profile when the recovered item is a safely isolated comment/reply;
-  // Profile B remains restricted to comment/reply kinds by the public selector.
+  // After the first public action, make one bounded same-heartbeat pass for
+  // an independent comment/reply. The exact lease, pending-action exclusion,
+  // public-write ceiling and 21-second gap remain enforced by the coordinator.
   if (canContinueAfterPublicAction && workflowEnvelope.stepCount <= 44) {
     const lastPublicWriteAtMs = Date.parse(workflowEnvelope.lastPublicWriteAt ?? '');
     const remainingPublicWriteGapMs = Number.isFinite(lastPublicWriteAtMs) &&
