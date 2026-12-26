@@ -1282,7 +1282,8 @@ test('successful first-pass repair retains the original discussion failure diagn
   assert.equal(result.initialCommentsRepairedAccepted, 1);
   assert.deepEqual(result.initialCommentDraftFailureReasons, { 'comment-incomplete-or-unpunctuated': 1 });
   assert.deepEqual(result.initialCommentDraftQaFailures, { 'incomplete-final-word': 1 });
-  assert.deepEqual(queued[0].payload.firstDraftEditorialReview.questionAlignment, {
+  const savedCandidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
+  assert.deepEqual(savedCandidate.firstDraftEditorialReview.questionAlignment, {
     required: true,
     passed: false,
     matchedTokens: ['contributor'],
@@ -2507,7 +2508,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   const writing = {
     async draftComment(input) {
       draftCalls += 1;
-      assert.equal(input.writingBrief.version, 'rusty-final-v5-edge-aligned-first-pass-2026-12-19');
+      assert.equal(input.writingBrief.version, 'rusty-final-v6-question-first-pass-2026-12-26');
       assert.match(input.writingBrief.instruction, /Previous automated draft QA findings:/);
       assert.match(input.writingBrief.instruction, /plain-spoken, cheeky British phrasing/);
       assert.match(input.writingBrief.instruction, /thread-specific dry comic turn/);
@@ -2545,7 +2546,7 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   assert.equal(draftCalls, 1);
   assert.equal(result.initialCommentsQueued, 1);
   assert.equal(queued.length, 1);
-  assert.equal(candidate.draftPromptVersion, 'rusty-final-v5-edge-aligned-first-pass-2026-12-19');
+  assert.equal(candidate.draftPromptVersion, 'rusty-final-v6-question-first-pass-2026-12-26');
   assert.equal(candidate.draftQaAttemptCount, 0, 'a successful fresh draft clears the old QA retry counter');
   assert.equal(candidate.draftQaFeedback, null, 'old QA feedback is consumed by the successful retry');
   assert.equal(candidate.firstDraftRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
