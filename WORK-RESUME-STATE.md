@@ -1,3 +1,14 @@
+## 2026-12-26T04:09:07Z — PR #1401 opened for offline importer policy alignment; exact-head CI pending
+
+- Current canonical base: `main` at `adf12eff41646b8b5ebdc5246d0e70d197cebaba`. Scorecard hardening (mandatory failure and explicit unavailable reasons) is already present there; exact-main Source CI #51894258698 succeeded.
+- PR #1401: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1401. Draft, open, not merged. Candidate branch `fix/rusty-heartbeat-import-policy-alignment-20261226-v2`, initial PR head `58eb9bd0c4dfddfd78028bb8e4894c1a058d03c3`; this checkpoint update will advance the branch head, so re-read the final SHA before accepting CI.
+- Changes: remove obsolete notification-reply 15/day publishing sub-cap from the offline packet schema/observations/safety scoring; keep notification-reply usage as a count only; retain shared 50/day published cap and max three comment/reply attempts per heartbeat. Correct report retrieval to at/after heartbeat finish and at/before review; candidate recording at/after review.
+- Updated 46 offline fixture tests and the packet contract, handbook, Development Brain and evidence-intake design. No runtime Worker source, production integration, D1, Workflow, Cron, secrets, model, quotas, public-action switches, live actions, packet import or ledger append.
+- The earlier branch based on `5be3f521cc2faf82a5dcec176639c5bcc1b93ef8` is stale and remains unmerged/unrebased. No force-push, rebase or cherry-pick.
+- **State:** PR #1401 exact-head Source CI has not appeared yet. Do not merge until the final exact SHA passes and every relevant job is inspected. The 02:45 heartbeat packet remains blocked by missing exact public item URL; no candidate or ledger append.
+
+---
+
 ## 2026-12-26T04:01:24Z — exact public-readback evidence checked; first packet remains blocked
 
 - Read-only Cloudflare Workflow instance inspection: `rusty-online-20261226024500000`, workflow `rusty-research-workflow`, step `rusty-online-20261226024500000:28:public-readback:public-readback:d61e5f03-1`, attempt 1; step status `complete`.
