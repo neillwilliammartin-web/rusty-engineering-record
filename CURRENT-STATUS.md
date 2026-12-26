@@ -1,3 +1,13 @@
+## 2026-12-26T05:26:47Z — verified production snapshot; engineering candidate not deployed
+
+- Worker `rusty-moltbook-live`: version `099ca7bf-3f1a-41c2-b322-7e94435eec7c`, deployment `b6363c49-3dd1-4358-8f8b-f36c58d8a47e`, 100% traffic. Deployment annotation identifies source `035322dc65722c10dabba3fd382fe0c3f16af14e`. Cron remains `15,45 * * * *`.
+- Candidate `fix/rss-reserve-and-first-pass-question-alignment-20261226` is not deployed. It reserves one optional research request for due RSS/follow work and improves first-pass direct-question handling/diagnostics. Exact-SHA validation is pending.
+- The 04:45 Profile B Bank of England RSS attempt was deferred before transport because the shared optional lane was consumed; it was not a Cloudflare quota exhaustion event.
+- The two uncertain public replies are visible in their parent thread but lack their individual green Verified badges. They remain quarantined and were not resubmitted.
+- No production configuration, D1, model, secret, quota, Cron or public-action setting changed during this investigation.
+
+---
+
 ## 2026-12-23T19:26:10Z — PR #1073 deployed; live acceptance pending
 
 **Production deployment is confirmed. Operational validation remains a separate pending state.**
