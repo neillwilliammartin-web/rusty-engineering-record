@@ -1,12 +1,17 @@
-## 2026-12-26T02:50:04Z — accept green Verified badge evidence hardening
+## 2026-12-26T02:52:37Z — harden department failure and unavailable-evidence semantics
 
-**Decision:** Merge PR #1396 as the canonical hardening follow-up to the offline heartbeat packet v1 importer. A public item may count as verified only when its individual rendered evidence explicitly records both `badge_text: "Verified"` and `badge_color: "green"`, with the badge reference matching that same item's exact public Moltbook readback URL.
+**Decision:** Treat PR #1394's merged offline packet validator as the v1 foundation, but add a focused hardening follow-up before the first measurement packet is prepared. The scorecard validator must represent the owner's 100% completion standard without hiding a demonstrably failed mandatory gate or silently scoring missing rolling evidence.
 
-**Evidence:** Tested head `bec52b4b2e580c5e1e558b40631cb91e63c52d3d`; PR-head Source CI #51886208128 SUCCESS; merge SHA `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`; post-merge Source CI #51886313683 SUCCESS. Results: 11/11 release-approval fixtures, 18/18 ledger fixtures, 42/42 packet fixtures, one committed ledger event validated, workflow YAML/parity passed.
+**Changes in candidate branch:** `feature/rusty-heartbeat-import-mandatory-failure-20261226`, based on main `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`.
+- A department may be FAIL with a non-zero numerator only when `mandatory_failure` names a required failed gate and the row has supporting evidence; otherwise non-zero partial completion remains PARTIAL.
+- NOT_AVAILABLE, PENDING and N_A require explicit `unavailable_reason`. Null rolling counts require `rolling_30d_unavailable_reason`.
+- Preserve actual numerator/denominator and derive percentages; do not rewrite the counts to force a status.
+- The rolling window remains `max(first eligible reviewed_at, current reviewed_at - 30 days)`; current heartbeat counts must be included.
 
-**Boundaries:** Offline operator-prepared packets only. No automatic append, source retrieval, network, live heartbeat import, production Worker/Workflow/D1/Cron/Moltbook/Notion change, public action, model/secret/limit change or paid service. Full offline suite/proof/build stages were skipped under no-package-lock conditions; no runtime build/deployment is claimed.
+**Verification:** 45 offline fixture tests are present in the candidate. Exact-head Rusty Source CI and review are pending; do not merge until both pass.
 
-**Follow-up:** At the first eligible reviewed natural heartbeat, prepare one sanitised packet and inspect its deterministic candidate. Append only after separate explicit approval.
+**Safety:** No packet has been imported or appended. No historic backfill, live heartbeat, Notion/Cloudflare/D1/Moltbook access, production resource, Worker, Workflow, Cron, model, secret, binding, quota, public action or paid service changed.
+
 ---
 
 ## 2026-12-26T02:44:56Z — approve milestone 4 offline packet validator as merged
