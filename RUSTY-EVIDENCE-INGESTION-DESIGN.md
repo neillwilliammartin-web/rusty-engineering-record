@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design proposal; no importer or production integration implemented.  
+**Status:** v0.1 evidence-intake design; v1 offline packet validator/candidate generator implemented on the feature branch. Automatic source retrieval and production integration remain unimplemented and out of scope.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
