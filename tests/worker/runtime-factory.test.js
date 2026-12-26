@@ -960,7 +960,7 @@ test('real scheduled-post path uses Neuron-accounted AI, the creative library an
     const response = makePremiseAlignedPost(input);
     aiCalls.push({ model, input, response });
     return { response, usage: { neurons: 23 } };
-  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now }, enforceEditorialScore: true });
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
   const h = createHarness({ now, visibleIds: ['ai-scheduled-post-1'] });
   await runtime.researchRepository.saveResearchRecord({
     id: 'writing-draft-learning:scheduled-post-feedback',
@@ -1246,7 +1246,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
     return { response: 'Read the newest replies first, mate, then add one fresh detail that moves the argument on; otherwise Rusty is shouting yesterday’s news at today’s audience.', usage: { neurons: 19 } };
-  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
+  } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now }, enforceEditorialScore: true });
   const sources = {
     async listDiscussions() { return [{ id: 'runtime-first-comment', title: 'How should agents return to conversations?',
       summary: 'A thoughtful discussion about agent memory and keeping useful conversations going over several days.',
