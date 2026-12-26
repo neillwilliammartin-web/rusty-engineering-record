@@ -391,7 +391,7 @@ test('rejects a pre-policy report labelled as current 100 percent measurement', 
   const temp = fixture();
   try {
     const observation = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
-    observation.observed_at = '2026-12-26T01:15:47Z';
+    observation.observed_at = '2026-12-26T02:03:21.778Z';
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Pre-policy observations cannot be labelled current_100_percent/);
   } finally { temp.cleanup(); }
 });
@@ -407,6 +407,7 @@ test('rejects a post-policy report labelled as pre-policy historical', () => {
     observation.rolling_30d_checks = null;
     observation.rolling_30d_completed = null;
     observation.rolling_30d_percent = null;
+    observation.rolling_30d_window_start = null;
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Post-policy observations cannot be labelled pre-policy historical/);
   } finally { temp.cleanup(); }
 });
