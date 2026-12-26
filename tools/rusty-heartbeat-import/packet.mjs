@@ -377,7 +377,8 @@ function validateResources(value) {
     'd1_rows_read', 'd1_rows_written', 'd1_storage_bytes',
     'workflow_daily_steps_used', 'workflow_daily_steps_limit',
     'internal_research_used', 'internal_research_limit',
-    'internal_reply_used', 'internal_reply_limit'
+    'internal_reply_used', 'internal_reply_limit',
+    'internal_public_actions_used', 'internal_public_actions_limit'
   ];
   exactKeys(value, ['observed_at', ...fields, 'unavailable_reasons', 'evidence_refs'], [], 'resources');
   timestamp(value.observed_at, 'resources.observed_at');
@@ -389,7 +390,8 @@ function validateResources(value) {
     ['workers_ai_neurons_used', 'workers_ai_daily_limit'],
     ['workflow_daily_steps_used', 'workflow_daily_steps_limit'],
     ['internal_research_used', 'internal_research_limit'],
-    ['internal_reply_used', 'internal_reply_limit']
+    ['internal_reply_used', 'internal_reply_limit'],
+    ['internal_public_actions_used', 'internal_public_actions_limit']
   ]) {
     if ((value[used] === null) !== (value[limit] === null)) {
       fail('Resource used/limit values must both be present or both be null: ' + used + '.');
