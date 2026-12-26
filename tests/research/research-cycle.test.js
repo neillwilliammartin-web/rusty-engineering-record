@@ -3005,7 +3005,7 @@ test('discussion candidates borrow unused optional research capacity after the d
     sources: {
       getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: 0, remaining: 4 }),
       getDiscussionThreadBudgetSnapshot: () => ({
-        name: 'research-thread-reads', limit: 7, used: 3, remaining: 4
+        name: 'research-thread-reads', limit: 6, used: 3, remaining: 3
       }),
       async getFreshDiscussionComments(id) {
         freshReads += 1;
