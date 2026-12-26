@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design proposal; no importer or production integration implemented.  
+**Status:** historical high-level proposal. The heartbeat-specific source of truth is now `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`; do not implement the earlier free-form report-manifest approach. Retained for rationale only.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
