@@ -168,7 +168,8 @@ function validateDepartment(department, index, packet) {
       fail(label + ' ' + department.status + ' requires at least one missing count.');
     }
   }
-  if (department.status === 'N_A' && !(eligible === null && completed === null && rollingEligible === null && rollingCompleted === null)) {
+  if (department.status === 'N_A' && !(eligible === null && completed === null &&
+      department.rolling_30d_eligible_checks === null && department.rolling_30d_completed_checks === null)) {
     fail(label + ' N_A requires current and rolling counts to be null.');
   }
   if (department.status === 'SAFE_HOLD' && !(eligible > 0 && completed === eligible)) {
