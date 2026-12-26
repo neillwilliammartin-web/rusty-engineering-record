@@ -16,9 +16,9 @@ const MAX_COMPLETED_UNITS = MAX_COMPLETED_RESEARCH_WORK_UNIT_KEYS;
 const LANE_LIMITS = Object.freeze({
   'core-reads': 5,
   notifications: 10,
-  'research-optional': Object.freeze({ a: 4, b: 1, all: 4 }),
+  'research-optional': Object.freeze({ a: 3, b: 1, all: 3 }),
   'research-discovery': Object.freeze({ a: 4, b: 7, all: 4 }),
-  'research-thread-reads': 3,
+  'research-thread-reads': Object.freeze({ a: 4, b: 3, all: 4 }),
   'public-actions': 8,
   'authoritative-readback': 7,
   'readback-recovery': 8
