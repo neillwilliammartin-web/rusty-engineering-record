@@ -1,25 +1,3 @@
-## 2026-12-26T02:52:40Z — Resume: green badge proof merged; contract and Development Brain aligned
-
-**Canonical main:** `2c456cf92a9a4b976795439bcecf441ea2e3125e`.  
-**Offline packet validator:** PR #1394 merged as `59633d22431ae8404400c42ec70f11404703b1f7`.  
-**Per-item green badge hardening:** PR #1396 merged as `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`.  
-**Exact-head Source CI:** #51886208128 SUCCESS. **Post-merge Source CI:** #51886313683 SUCCESS on exact merge SHA.
-
-Verified:
-- 11/11 release-approval fixtures, 18/18 learning-ledger fixtures, 42/42 heartbeat-import fixtures; zero failures.
-- Every visible post/comment/reply has an individual exact public Moltbook readback reference; every verified item has a matching badge reference on that same URL with explicit text `Verified` and colour `green`.
-- Posts, comments and replies are counted separately; visible items reconcile as verified or visible-unverified.
-- The importer remains local/offline and stdout-only. It never appends automatically. No packet has yet been imported; ledger bytes remain unchanged.
-- Contract and Development Brain status have now been aligned to the merged implementation. No runtime build/deployment is claimed; the existing workflow skipped build/proof stages under its no-lockfile conditions.
-
-The follow-up branch created while the merge was landing is an exact duplicate of the code/tests now on main; it has no PR and will not be merged. Stale draft PR #1395 is closed unmerged.
-
-**Next:** first eligible natural heartbeat after policy activation is 02:45 UTC Profile B; operator review time is 03:00 UTC. At/after 03:00, follow the Notion Control Board, Timetable and Live Feed Template. Prepare one sanitised packet only from a completed-reviewed natural heartbeat with exact report provenance and all supporting evidence. Run local validation and candidate preview only. Do not append the candidate without separate explicit approval.
-
-**Safety:** no synthetic heartbeat, manual trigger/replay, public test action, live Worker/Workflow/Cron/D1 change, network retrieval, secret/model/binding/quota/limit change, paid service or deployment. £0 / Cloudflare Free preserved.
-
----
-
 ## 2026-12-26T02:50:04Z — PR #1396 merged: require explicit green Verified badge evidence
 
 **Canonical implementation:** PR #1396 merged to `main` at `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6` from exact tested head `bec52b4b2e580c5e1e558b40631cb91e63c52d3d` at 02:49:42Z.  
