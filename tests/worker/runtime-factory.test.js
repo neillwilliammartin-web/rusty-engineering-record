@@ -2444,7 +2444,7 @@ test('joined conversation reads split the full post and comments across their ex
 });
 
 
-test('fresh discussion reads borrow unused optional requests after the dedicated thread pool is exhausted', async () => {
+test('fresh discussion reads borrow optional capacity only above the one-request RSS reserve', async () => {
   let capturedSources = null;
   const requests = [];
   const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
@@ -2464,40 +2464,79 @@ test('fresh discussion reads borrow unused optional requests after the dedicated
     }
   });
 
-  await runtime.ports.research.runCycle({
-    now: '2026-12-26T00:30:00.000Z',
-    workProfile: 'a'
-  });
-
+  await runtime.ports.research.runCycle({ now: '2026-12-26T00:30:00.000Z', workProfile: 'a' });
   assert.ok(capturedSources);
   assert.deepEqual(capturedSources.getDiscussionThreadBudgetSnapshot(), {
-    name: 'research-thread-reads', limit: 7, used: 0, remaining: 7
+    name: 'research-thread-reads', limit: 6, used: 0, remaining: 6
   });
   for (let index = 0; index < 3; index += 1) {
     await capturedSources.getFreshDiscussionComments('dedicated-' + index);
   }
   assert.deepEqual(capturedSources.getDiscussionThreadBudgetSnapshot(), {
-    name: 'research-thread-reads', limit: 7, used: 3, remaining: 4
+    name: 'research-thread-reads', limit: 6, used: 3, remaining: 3
   });
-  assert.equal(capturedSources.getBudgetSnapshot().used, 0,
-    'the optional pool remains untouched while the dedicated thread allowance is available');
+  assert.equal(capturedSources.getBudgetSnapshot().remaining, 4,
+    'the optional lane starts with four requests and one must remain protected');
 
-  await capturedSources.getFreshDiscussionComments('borrowed-thread');
-
+  for (let index = 0; index < 3; index += 1) {
+    await capturedSources.getFreshDiscussionComments('borrowed-' + index);
+  }
+  await assert.rejects(capturedSources.getFreshDiscussionComments('rss-reserve-must-not-be-borrowed'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.notSent, true);
+    assert.equal(error.budgetName, 'research-thread-reads');
+    return true;
+  });
   assert.deepEqual(capturedSources.getDiscussionThreadBudgetSnapshot(), {
-    name: 'research-thread-reads', limit: 7, used: 4, remaining: 3
+    name: 'research-thread-reads', limit: 6, used: 6, remaining: 0
   });
   const persisted = runtime.getSubrequestBudgetSnapshot();
-  assert.equal(persisted.lanes['research-thread-reads'].used, 3,
-    'the durable envelope keeps the dedicated lane limit and usage separate');
-  assert.equal(persisted.lanes['research-optional'].used, 1,
-    'the borrowed request is charged to the optional pool, not hidden');
-  assert.deepEqual(requests, [
-    '/api/v1/posts/dedicated-0/comments',
-    '/api/v1/posts/dedicated-1/comments',
-    '/api/v1/posts/dedicated-2/comments',
-    '/api/v1/posts/borrowed-thread/comments'
-  ]);
+  assert.equal(persisted.lanes['research-thread-reads'].used, 3);
+  assert.equal(persisted.lanes['research-optional'].used, 3);
+  assert.equal(persisted.lanes['research-optional'].remaining, 1,
+    'the final optional request remains available for due RSS/follow work');
+  assert.equal(requests.length, 6);
+});
+
+test('Profile B fresh discussion reads cannot borrow its single optional RSS reserve', async () => {
+  let capturedSources = null;
+  const requests = [];
+  const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+    workProfile: 'b',
+    budgetScopeId: 'profile-b-rss-reserve-test',
+    fetchImpl: async input => {
+      const url = typeof input === 'string' ? input : input.url;
+      requests.push(new URL(url).pathname);
+      return new Response(JSON.stringify({
+        success: true,
+        data: { post: { id: 'profile-b-thread' }, comments: [] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+    researchCycle: async ({ sources }) => {
+      capturedSources = sources;
+      return { status: 'completed', warnings: [] };
+    }
+  });
+
+  await runtime.ports.research.runCycle({ now: '2026-12-26T00:45:00.000Z', workProfile: 'b' });
+  assert.ok(capturedSources);
+  for (let index = 0; index < 3; index += 1) {
+    await capturedSources.getFreshDiscussionComments('profile-b-dedicated-' + index);
+  }
+  await assert.rejects(capturedSources.getFreshDiscussionComments('profile-b-rss-reserve'), error => {
+    assert.equal(error.code, 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED');
+    assert.equal(error.notSent, true);
+    assert.equal(error.budgetName, 'research-thread-reads');
+    return true;
+  });
+  assert.deepEqual(capturedSources.getDiscussionThreadBudgetSnapshot(), {
+    name: 'research-thread-reads', limit: 3, used: 3, remaining: 0
+  });
+  assert.deepEqual(capturedSources.getBudgetSnapshot(), {
+    name: 'research-optional', limit: 1, used: 0, remaining: 1
+  });
+  assert.equal(runtime.getSubrequestBudgetSnapshot().lanes['research-optional'].used, 0);
+  assert.equal(requests.length, 3, 'the blocked fourth thread read must not reach Moltbook');
 });
 
 
