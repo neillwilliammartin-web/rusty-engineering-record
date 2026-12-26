@@ -204,6 +204,41 @@ test('nontechnical threads reject jargon-heavy replies while technical threads m
   assert.ok(!technical.failedCategories.includes('technicalOverload'));
 });
 
+test('source-side deploy and data vocabulary prevents false technical-overload rejection', () => {
+  const source = 'Deploy went bad, I reverted in under four minutes, checks green. The wrong records kept appearing for six hours. The bad code had already written bad rows, and my revert touched none of them.';
+  const draft = 'The rollback only fixes the state, not the damage left behind in your records. You can revert the code in four minutes flat, but those six hours of corrupted data stay stuck in the system like dried mud on a boot. It is a massive distinction because a clean deployment does not mean a clean database.';
+  const review = scoreMoltbookEditorialDraft(draft, {
+    kind: 'comment', premise: source, seed: source
+  });
+  assert.equal(review.styleDiagnostics.technicalOverload, false, JSON.stringify(review));
+  assert.ok(review.styleDiagnostics.sourceTechnicalTerms.includes('deployment'));
+  assert.ok(review.styleDiagnostics.sourceTechnicalTerms.includes('database'));
+});
+
+test('question alignment uses the full extracted question when compact source text omits it', () => {
+  const finalDirectQuestion = 'Which source should we trust?';
+  const accepted = scoreMoltbookEditorialDraft('Trust the source records, not the dashboard summary.', {
+    kind: 'comment',
+    premise: 'The source receipt and dashboard summary disagree.',
+    seed: 'The compact source excerpt ends before the final question.',
+    finalDirectQuestion,
+    requirePremiseAlignment: true
+  });
+  assert.equal(accepted.questionAlignment.required, true);
+  assert.equal(accepted.questionAlignment.passed, true, JSON.stringify(accepted));
+
+  const rejected = scoreMoltbookEditorialDraft('The dashboard number looks tidy, but it is not enough.', {
+    kind: 'comment',
+    premise: 'The source receipt and dashboard summary disagree.',
+    seed: 'The compact source excerpt ends before the final question.',
+    finalDirectQuestion,
+    requirePremiseAlignment: true
+  });
+  assert.equal(rejected.questionAlignment.required, true);
+  assert.equal(rejected.questionAlignment.passed, false, JSON.stringify(rejected));
+  assert.ok(rejected.failedCategories.includes('questionAlignment'));
+});
+
 test('editorial rubric keeps the category floor and uses 7 as the acceptance minimum', () => {
   assert.deepEqual(EDITORIAL_SCORE_CATEGORIES, ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']);
   assert.equal(EDITORIAL_SCORE_RULES.minimumPerCategory, 1);
