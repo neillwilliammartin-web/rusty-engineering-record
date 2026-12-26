@@ -1,3 +1,16 @@
+## 2026-12-26T01:40Z — PR #1372 RELEASED as Worker v425; natural acceptance pending
+
+- PR #1372 merged at 01:38:03Z. Tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d`; merge commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
+- Controlled release #51878615626 completed SUCCESS at 01:40:17Z. Production Worker `rusty-moltbook-live` v425 / `1fc1253e-3e0f-4bfa-a24d-cdf59721defd`, deployment `79a31681-3dd9-4b3a-ac07-7781fcde32c0`, 100% traffic. Exact artifact, account-wide Free/D1 reserves, no-D1-write/migration, Workflow/bindings, unchanged Cron, 100%-traffic and bundle-hash checks passed.
+- Existing Workflow `rusty-research-workflow`, ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, remains registered and bound. D1/AI/secret bindings and `standard` usage model retained; Cron `15,45 * * * *` unchanged.
+- Fix: accept the exact legacy anonymous public-thread evidence shape with status `pending` or `unknown` only when receipt identity, accepted/verified/published state, thread visibility and explicit missing rendered badge all match. First pass remains GET-only recovery. On a matching same-heartbeat continuation, safely isolated pending items cannot starve an independent due comment/reply; pending IDs remain excluded. Posts/follows stay blocked; Profile B allowlist unchanged.
+- Root-cause evidence: natural 01:15 Profile A created five accepted thread-participation jobs (three first-pass, two repaired); all remained queued while two preparation opportunities performed GET-only recovery of old notification replies. Shared allowance 49/50 remaining. Old replies remain visible-unverified; never resubmit.
+- Exact PR-head checks and merge-SHA Source CI/first-pass writing plus release-owned offline CPU profile all passed. PR #1371 closed unmerged as superseded.
+- CPU: 23:45 13.802ms FAIL; 00:45 10.100ms FAIL; 01:15 4.317ms PASS. Strict <10ms natural Cron and Workflow CPU acceptance remains under operational observation; do not infer full CPU acceptance from one pass.
+- **Operational validation pending:** next natural 01:45 Profile B; review 02:00 UTC. Verify v425 serves the run, independent comments/replies progress on continuation, uncertain old items remain GET-only/quarantined, and any new public item has rendered green Verified badge evidence before counting it as success. No manual heartbeat/replay.
+
+---
+
 ## 2026-12-26T01:40:20Z — PR #1372 RELEASED as Worker v425; natural acceptance pending
 
 - Root cause: natural Profile A heartbeat `rusty-online-20261226011500000` created five durable `thread-participation` jobs; three first-pass drafts and two repaired drafts passed editorial acceptance, but both public-action preparation passes performed GET-only recovery of older notification replies instead of preparing new comments. All five new jobs remained queued. The old replies have accepted/API-verified receipts and matching anonymous public-thread identities, but rendered green Verified badges remain unconfirmed. They remain visible-unverified and must never be resubmitted.
