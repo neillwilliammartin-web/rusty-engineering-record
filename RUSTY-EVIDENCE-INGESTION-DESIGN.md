@@ -1,9 +1,13 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design proposal; no importer or production integration implemented.  
+**Status:** v0.2 — the offline reviewed-heartbeat packet validator is merged; v1.1 per-action and rendered-badge evidence hardening is in progress. No live source or production integration exists.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
+
+## Current implementation boundary
+
+The merged v1 tool and the v1.1 hardening candidate consume only an operator-prepared, sanitised local JSON packet and a local ledger read for duplicate/correction/rolling-window checks. They do not retrieve Notion, scan repository reports, query Cloudflare, D1, Worker logs or Moltbook, or call external AI. Candidate JSON is stdout-only and never appended automatically. All future source retrieval, scheduled ingestion or production integration requires a separate design review and explicit owner approval.
 
 ## 1. Purpose
 
