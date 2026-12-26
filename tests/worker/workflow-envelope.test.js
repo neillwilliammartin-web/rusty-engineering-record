@@ -27,8 +27,9 @@ function budgetSnapshot({
 } = {}) {
   const limits = {
     ...LANE_LIMITS,
-    'research-optional': profile === 'b' ? 1 : 4,
-    'research-discovery': profile === 'b' ? 7 : 4
+    'research-optional': profile === 'b' ? 1 : 3,
+    'research-discovery': profile === 'b' ? 7 : 4,
+    'research-thread-reads': profile === 'b' ? 3 : 4
   };
   return {
     version: 1,
@@ -283,14 +284,16 @@ test('all Workflow step callbacks explicitly disable automatic retries', () => {
   assert.equal(getHeartbeatWorkflowStepOptions().retries.limit, 0);
 });
 
-test('Profile A and Profile B envelopes retain their distinct discovery and optional lane ceilings', () => {
+test('Profile A and Profile B envelopes retain their distinct research lane ceilings', () => {
   const profileA = envelope({
     workProfile: 'a',
     subrequestBudgetSnapshot: budgetSnapshot({ profile: 'a', scopeId: 'rusty-online-20261221201500000' })
   });
   const profileB = envelope();
   assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-discovery'].limit, 4);
-  assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-optional'].limit, 4);
+  assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-optional'].limit, 3);
+  assert.equal(profileA.subrequestBudgetSnapshot.lanes['research-thread-reads'].limit, 4);
   assert.equal(profileB.subrequestBudgetSnapshot.lanes['research-discovery'].limit, 7);
   assert.equal(profileB.subrequestBudgetSnapshot.lanes['research-optional'].limit, 1);
+  assert.equal(profileB.subrequestBudgetSnapshot.lanes['research-thread-reads'].limit, 3);
 });
