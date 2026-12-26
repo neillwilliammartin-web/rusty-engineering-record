@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.7 offline evidence hardening — validator/candidate generator merged via PR #1394; per-item green Verified badge proof via PR #1396; mandatory-failure/unavailable-reason scoring via PR #1399; and correct separation of internal notification-drafting reserve from public-action policy via PR #1400 (merge SHA `ce201da958e5a677e2e4c18c333b7828abd326cd`, exact-head and post-merge Source CI passed). No live heartbeat packet has been imported.  
+**Status:** v0.7 offline evidence hardening — validator/candidate generator merged via PR #1394; per-item green Verified badge proof via PR #1396; mandatory-failure/unavailable-reason scoring via PR #1399; correct separation of internal notification-drafting reserve from public-action policy via PR #1400 (merge SHA `ce201da958e5a677e2e4c18c333b7828abd326cd`, exact-head and post-merge Source CI passed); and report/candidate timestamp chronology correction via PR #1403 (merge SHA `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`, exact-head and post-merge Source CI passed). No live heartbeat packet has been imported.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
