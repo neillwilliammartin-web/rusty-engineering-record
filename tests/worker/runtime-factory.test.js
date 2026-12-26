@@ -2362,6 +2362,56 @@ test('runtime outcome telemetry classifies editorial failures without logging dr
     'the event must not contain the draft, prompt or discussion text');
 });
 
+test('writing outcome telemetry preserves the independent critic questionAlignment category', async () => {
+  const modelCalls = [];
+  const outputs = new Map([
+    ['@cf/google/gemma-4-26b-a4b-it', [
+      "That twelve-minute battery test looks tidy, but the phone still has to last all day; the final stretch is where the claim gets tested.",
+      "No — twelve minutes doesn't prove the phone will last all day. The test shows only that it ran for twelve minutes; the final stretch still needs checking."
+    ]],
+    ['@cf/zai-org/glm-4.7-flash', [
+      '{"verdict":"revise","categories":["questionAlignment"]}'
+    ]]
+  ]);
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      modelCalls.push({ model, input });
+      const queue = outputs.get(model);
+      if (!queue?.length) throw new Error('unexpected AI call for ' + model);
+      return { response: queue.shift(), usage: { neurons: 8 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-26T06:00:00.000Z' },
+    enforceEditorialScore: true
+  });
+
+  const result = await runtime.writing.draftComment({
+    purpose: 'initial-discussion-comment',
+    compactPrompt: 'initial-discussion',
+    subject: 'A phone battery test lasted twelve minutes',
+    context: 'The author asks whether a short battery test proves all-day performance.',
+    sourceText: 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?',
+    maxInputChars: 2_500
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(result.repairAttempts, 1);
+  assert.deepEqual(result.criticReview.categories, ['questionAlignment']);
+  assert.deepEqual(modelCalls.map(call => call.model), [
+    '@cf/google/gemma-4-26b-a4b-it',
+    '@cf/zai-org/glm-4.7-flash',
+    '@cf/google/gemma-4-26b-a4b-it'
+  ]);
+
+  const outcome = (await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  })).find(record => record.purpose === 'initial-discussion-comment');
+  assert.ok(outcome);
+  assert.deepEqual(outcome.criticReview.categories, ['questionAlignment']);
+  assert.equal(outcome.firstAttemptFailure, 'independent-critic-requested-revision');
+});
+
+
 test('core profile check can complete all five required API reads within its protected lane', async () => {
   const calls = [];
   const agent = { id: 'b682038d-a0c4-4db3-bda4-79bb7a103918', name: 'rustybollocks' };
