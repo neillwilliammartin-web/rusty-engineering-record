@@ -198,7 +198,7 @@ function validateCountPair(eligible, completed, name, status, departmentId) {
   }
 }
 
-function validateDepartment(item, index) {
+function validateDepartment(item, index, allowTestFixtures = false) {
   const name = 'departments[' + index + ']';
   exactKeys(item, [
     'department_id', 'status', 'eligible_checks', 'completed_checks',
@@ -228,7 +228,7 @@ function validateDepartment(item, index) {
   const scored = ['PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD'].includes(item.status);
   const anyCountKnown = item.eligible_checks !== null || item.completed_checks !== null;
   const zeroWork = item.status === 'NOT_DUE' && item.eligible_checks === 0 && item.completed_checks === 0;
-  validateEvidenceRefs(item.evidence_refs, name + '.evidence_refs', scored || (anyCountKnown && !zeroWork));
+  validateEvidenceRefs(item.evidence_refs, name + '.evidence_refs', scored || (anyCountKnown && !zeroWork), allowTestFixtures);
   for (const field of ['shortfall', 'corrective_action', 'next_proof_point']) {
     if (item[field] !== undefined) nullableText(item[field], name + '.' + field, 500);
   }
@@ -249,7 +249,7 @@ function validateUnavailable(values, reasons, fields, name) {
   }
 }
 
-function validatePublicActivity(value) {
+function validatePublicActivity(value, allowTestFixtures = false) {
   exactKeys(value, ['action_counts', 'notification_counts', 'unavailable_reasons'], [], 'public_activity');
   exactKeys(value.action_counts, ['post', 'comment', 'reply'], [], 'public_activity.action_counts');
   exactKeys(value.notification_counts, ['reply', 'follow', 'upvote_like', 'other'], [], 'public_activity.notification_counts');
@@ -291,7 +291,7 @@ function validatePublicActivity(value) {
       fail(label + ' every visible item must be classified as Verified or visible-unverified.');
     }
 
-    validateEvidenceRefs(action.evidence_refs, label + '.evidence_refs', false);
+    validateEvidenceRefs(action.evidence_refs, label + '.evidence_refs', false, allowTestFixtures);
     let readbacks = 0;
     let verifiedBadges = 0;
     for (const ref of action.evidence_refs) {
@@ -332,7 +332,7 @@ function validatePublicActivity(value) {
   validateUnavailable(unavailableValues, value.unavailable_reasons, unavailableFields, 'public_activity');
 }
 
-function validateRuntime(value) {
+function validateRuntime(value, allowTestFixtures = false) {
   exactKeys(value, [
     'worker_version', 'deployment_id', 'traffic_percent',
     'cron_cpu_precision', 'cron_cpu_us', 'cron_cpu_rounded_ms', 'cron_cpu_source',
@@ -382,18 +382,18 @@ function validateRuntime(value) {
   validateUnavailable(unavailableValues, value.unavailable_reasons, unavailableFields, 'runtime');
   const anyRuntimeEvidence = value.worker_version !== null || value.deployment_id !== null ||
     value.cron_cpu_us !== null || value.cron_cpu_rounded_ms !== null;
-  validateEvidenceRefs(value.evidence_refs, 'runtime.evidence_refs', anyRuntimeEvidence);
+  validateEvidenceRefs(value.evidence_refs, 'runtime.evidence_refs', anyRuntimeEvidence, allowTestFixtures);
 }
 
-function validateResources(value) {
+function validateResources(value, allowTestFixtures = false) {
   const fields = [
     'cloudflare_worker_requests_used', 'cloudflare_worker_requests_limit',
     'workers_ai_neurons_used', 'workers_ai_daily_limit',
     'd1_rows_read', 'd1_rows_written', 'd1_storage_bytes',
     'workflow_daily_steps_used', 'workflow_daily_steps_limit',
     'internal_research_used', 'internal_research_limit',
-    'internal_reply_used', 'internal_reply_limit',
-    'internal_public_actions_used', 'internal_public_actions_limit'
+    'internal_notification_replies_used', 'internal_notification_replies_limit',
+    'internal_published_comment_replies_used', 'internal_published_comment_replies_limit'
   ];
   exactKeys(value, ['observed_at', ...fields, 'unavailable_reasons', 'evidence_refs'], [], 'resources');
   timestamp(value.observed_at, 'resources.observed_at');
@@ -405,24 +405,24 @@ function validateResources(value) {
     ['workers_ai_neurons_used', 'workers_ai_daily_limit'],
     ['workflow_daily_steps_used', 'workflow_daily_steps_limit'],
     ['internal_research_used', 'internal_research_limit'],
-    ['internal_reply_used', 'internal_reply_limit'],
-    ['internal_public_actions_used', 'internal_public_actions_limit']
+    ['internal_notification_replies_used', 'internal_notification_replies_limit'],
+    ['internal_published_comment_replies_used', 'internal_published_comment_replies_limit']
   ]) {
     if ((value[used] === null) !== (value[limit] === null)) {
       fail('Resource used/limit values must both be present or both be null: ' + used + '.');
     }
   }
   const anyResourceEvidence = fields.some(field => value[field] !== null);
-  validateEvidenceRefs(value.evidence_refs, 'resources.evidence_refs', anyResourceEvidence);
+  validateEvidenceRefs(value.evidence_refs, 'resources.evidence_refs', anyResourceEvidence, allowTestFixtures);
 }
 
-function validateClaims(value, name, inference = false) {
+function validateClaims(value, name, inference = false, allowTestFixtures = false) {
   if (!Array.isArray(value)) fail(name + ' must be an array.');
   for (const [index, item] of value.entries()) {
     const keys = inference ? ['claim', 'confidence', 'evidence_refs'] : ['claim', 'evidence_refs'];
     exactKeys(item, keys, [], name + '[' + index + ']');
     text(item.claim, name + '[' + index + '].claim', 500);
-    validateEvidenceRefs(item.evidence_refs, name + '[' + index + '].evidence_refs');
+    validateEvidenceRefs(item.evidence_refs, name + '[' + index + '].evidence_refs', true, allowTestFixtures);
     if (inference && !CONFIDENCE.has(item.confidence)) fail(name + '[' + index + '].confidence is unsupported.');
   }
 }
@@ -532,12 +532,12 @@ export function validateHeartbeatPacket(packet, options = {}) {
   if (!Array.isArray(packet.departments) || packet.departments.length !== DEPARTMENT_IDS.length) {
     fail('departments must contain exactly 17 entries.');
   }
-  packet.departments.forEach((item, index) => validateDepartment(item, index));
-  validatePublicActivity(packet.public_activity);
-  validateRuntime(packet.runtime);
-  validateResources(packet.resources);
-  validateClaims(packet.observed_facts, 'observed_facts');
-  validateClaims(packet.inferences, 'inferences', true);
+  packet.departments.forEach((item, index) => validateDepartment(item, index, allowTestFixtures));
+  validatePublicActivity(packet.public_activity, allowTestFixtures);
+  validateRuntime(packet.runtime, allowTestFixtures);
+  validateResources(packet.resources, allowTestFixtures);
+  validateClaims(packet.observed_facts, 'observed_facts', false, allowTestFixtures);
+  validateClaims(packet.inferences, 'inferences', true, allowTestFixtures);
   validateUnknowns(packet.unknowns);
   return true;
 }
