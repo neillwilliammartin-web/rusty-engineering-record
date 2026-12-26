@@ -475,3 +475,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Exact PR-head Source CI #51885637391 and post-merge Source CI #51885777809 both succeeded; post-merge run passed on the exact merge SHA.
 - Main's local-only validator is the sole canonical implementation. It emits candidates to stdout and does not append automatically. No real heartbeat packet imported and no production/live action.
 - Next natural proof point: 02:45 UTC Profile B, review 03:00 UTC. Prepare/validate one sanitised packet only from genuine evidence; do not append without separate approval.
+
+
+### 2026-12-26T02:51:27Z — merged v1.1 evidence hardening; contract alignment underway
+- Main commit `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6` (PR #1396) adds per-action post/comment/reply counts and per-item rendered green Verified badge proof.
+- Exact Source CI run #51886313683 passed: 42 packet tests, 18 ledger tests, 11 release-approval tests, committed-ledger validation and workflow parity.
+- The original ledger JSONL record is unchanged; exact legacy marker compatibility is enforced in the helper.
+- Rolling reliability now uses max(first eligible reviewed_at, current reviewed_at minus 30 days); it advances after 30 days.
+- A documentation-only branch `docs/rusty-evidence-packet-v1-1-20261226` aligns contract, handbook, Development Brain, ingestion design, CI label and resume checkpoint. Its exact-head CI and review remain pending.
+- No real packet imported, no ledger append/rewrite, no historical backfill, no live source retrieval, no production integration or deployment.
+
