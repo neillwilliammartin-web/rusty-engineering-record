@@ -1,3 +1,19 @@
+## 2026-12-26T01:36Z — Public-action recovery fairness and visible-unverified isolation
+
+**Decision:** Keep the first public-action preparation pass recovery-first and GET-only. A safely isolated, accepted, challenge-verified comment whose public rendered green badge remains unconfirmed must not monopolise a same-heartbeat continuation when an independent due comment/reply exists.
+
+**Evidence:** Natural Profile A heartbeat `rusty-online-20261226011500000` created five accepted thread-participation jobs (three first-pass editorial acceptances, two repaired acceptances); all five remained queued. Both public-action preparation opportunities performed GET-only recovery of older replies. The shared allowance had 49/50 actions remaining. The repeatedly selected reply's immutable receipt says accepted/verified/published with two challenge attempts; anonymous public thread readback sees its exact remote comment but cannot confirm the rendered green badge. Its legacy readback status is `unknown`, not `pending`.
+
+**Root cause:** The safe-isolation classifier did not recognise the actual legacy anonymous readback status. In addition, recovery returned before selecting unrelated due jobs on the continuation pass.
+
+**Implementation candidate:** PR #1372, exact head `718823792100fb7f5cc8649524da1a86f3f2bc05`. It accepts only the exact identity-matched accepted/verified/published comment receipt plus anonymous public-thread visibility and explicit negative rendered-badge evidence. On continuation only, if all pending markers are safely isolatable and an independent due comment/reply exists, it defers that readback; pending IDs remain excluded. First pass still performs GET-only recovery. Posts/follows remain blocked; Profile B comment/reply allowlist and all caps remain unchanged.
+
+**Validation:** Exact-head Source CI #51878281216, fast feedback #51878281214, first-pass writing #51878281242 and offline CPU profile #51878281257 all SUCCESS. No production D1 write, public action, merge or deployment. PR #1371 was closed unmerged as superseded.
+
+**Release boundary:** PR #1372 remains DRAFT. Strict scheduled CPU ceiling remains <10ms. 00:45 was 10.100ms (FAIL), 01:15 was 4.317ms (PASS), and 23:45 was 13.802ms (FAIL). No merge/deploy until current CPU acceptance and every controlled release preflight gate pass. Uncertain comments are never resubmitted and never counted as green-badge success.
+
+---
+
 ## 2026-12-26T00:52Z — CPU evidence status
 
 Exact scheduled Cron samples are 3.956ms (23:15), 13.802ms (23:45), 7.015ms (00:15), and 10.100ms (00:45). Two samples breach the strict <10ms ceiling. The 23:45 breach predates the research-budget fix; the 00:45 sample is post-deploy but no function-level trace attribution is available. Do not infer causality from this sequence. Continue natural telemetry and offline CPU attribution; do not weaken the threshold or ship an arbitrary production change.
