@@ -19,7 +19,7 @@ const STATUSES = new Set([
   'PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD', 'NOT_DUE',
   'NOT_AVAILABLE', 'PENDING', 'N_A'
 ]);
-const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
 const MEASUREMENT_POLICY_VERSION = 'department-completion-v1';
 const MEASUREMENT_POLICY_EFFECTIVE_AT = '2026-12-26T02:03:21.778Z';
