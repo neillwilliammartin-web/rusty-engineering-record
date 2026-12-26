@@ -1,6 +1,6 @@
 # Current production snapshot — 26 December 2026, 22:57 UTC
 
-**Production: v449 LIVE at 100%; current 22:45 heartbeat completed-with-holds.** Worker version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`; Cron `15,45 * * * *`. The 22:45 Profile B scheduled invocation succeeded with 3 ms CPU and 1,459 ms wall time.
+**Production: v449 LIVE at 100%; current 22:45 heartbeat completed-with-holds.** Worker version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`; Cron `15,45 * * * *`. The 22:45 Profile B scheduled invocation succeeded with 3,428 µs (3.428 ms) CPU and 1,459 ms wall time.
 
 **22:45 outcome:** heartbeat `rusty-online-20261226224500000`; 25 Workflow steps; logical `completed-with-holds / FAIL`. Moltbook profile check returned HTTP 403 `geo_blocked`. One discussion-comment POST was attempted and rejected (`accepted:false`); zero visible, zero confirmed, no remote comment ID and no badge-verification success. `publicWrites:1` counts the attempted POST for the heartbeat write budget, not a successful publication.
 
