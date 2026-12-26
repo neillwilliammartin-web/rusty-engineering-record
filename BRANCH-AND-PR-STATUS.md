@@ -1,3 +1,12 @@
+## 2026-12-26T04:32:06Z — PR #1405 merged; PR #1406 canonical packet remains draft
+
+- PR #1405 merged at 2026-12-26T04:22:45Z; merge SHA `92fe73349be268cc649187e4d88c04c376c0b748`; exact-head CI #51895916191 and post-merge CI #51896182792 passed. It restores report retrieval after review and candidate recording at/after retrieval, superseding PR #1403's opposite chronology.
+- PR #1406 OPEN / DRAFT / NOT MERGED: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1406. Branch `evidence/heartbeat-20261226-0245-profile-b-review-v2`, tested head `fc12a634caa51ddccae3cfea5febfb57c412236b`, base SHA `92fe73349be268cc649187e4d88c04c376c0b748`. Candidate packet `hb-evidence-7fb25bbf681787b7fdb5e41a`, event `heartbeat-measurement-8663757a0db86e6355dd2e26`. Exact-head CI #51897019632 passed 47/47 packet tests, 11/11 release approval, 18/18 ledger, committed-ledger validation and workflow parity.
+- PR #1407 closed unmerged after duplicate offline validation; its alternate candidate is not canonical. PR #1401/#1402 also closed unmerged. PR #1403 remains merged but superseded by #1405.
+- No production/runtime source, Worker, Workflow, D1, Cron, secret, model, quota, public action, live heartbeat or learning-ledger append changed. Do not merge #1406 or append without separate owner approval.
+
+---
+
 ## 2026-12-26T04:17:03Z — PR #1403 merged; timestamp chronology correction complete
 
 - PR #1403 merged at 2026-12-26T04:15:53Z from exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a` as merge SHA `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`.
