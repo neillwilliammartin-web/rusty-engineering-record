@@ -1,8 +1,18 @@
+## 2026-12-26T02:52:37Z — department scoring hardening candidate
+
+PR #1399 candidate adds two explicit scorecard safeguards:
+- A non-zero numerator may be labelled FAIL only when `mandatory_failure` identifies a required failed gate and the department row has supporting evidence. Otherwise, some checks passed and some failed means PARTIAL.
+- NOT_AVAILABLE, PENDING and N_A require `unavailable_reason`; null rolling counts require `rolling_30d_unavailable_reason`.
+
+The 17-department packet still carries raw counts; percentages are derived. A missing rolling denominator is not zero and must not be scored. This follow-up is not merged until exact-head Source CI passes. No packet append or production integration is part of it.
+
+---
+
 ## Rusty heartbeat evidence packet — v1 offline operation
 
 - See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the strict packet schema and evidence rules.
 - One operator-prepared sanitised packet represents one completed-reviewed natural heartbeat, with exact provenance and all 17 department measurements.
-- Percentages are derived only from integer numerator/denominator values. The rolling 30-day window starts at max(policy effective time, packet reviewed_at minus 30 days); it advances as older checks age out and never includes pre-policy history.
+- Percentages are derived only from integer numerator/denominator values. The first eligible reviewed heartbeat establishes the measurement start. Each rolling 30-day window starts at max(first eligible reviewed_at, current reviewed_at minus 30 days); it advances as older checks age out and never includes pre-policy history.
 - Preserve SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A distinctly. Public visibility is not verified success without the individual rendered green Verified badge.
 - Validate and preview a candidate locally:
 

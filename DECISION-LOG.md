@@ -1,3 +1,19 @@
+## 2026-12-26T02:52:37Z — harden department failure and unavailable-evidence semantics
+
+**Decision:** Treat PR #1394's merged offline packet validator as the v1 foundation, but add a focused hardening follow-up before the first measurement packet is prepared. The scorecard validator must represent the owner's 100% completion standard without hiding a demonstrably failed mandatory gate or silently scoring missing rolling evidence.
+
+**Changes in candidate branch:** `feature/rusty-heartbeat-scorecard-reason-hardening-20261226`, based on main `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`.
+- A department may be FAIL with a non-zero numerator only when `mandatory_failure` names a required failed gate and the row has supporting evidence; otherwise non-zero partial completion remains PARTIAL.
+- NOT_AVAILABLE, PENDING and N_A require explicit `unavailable_reason`. Null rolling counts require `rolling_30d_unavailable_reason`.
+- Preserve actual numerator/denominator and derive percentages; do not rewrite the counts to force a status.
+- The rolling window remains `max(first eligible reviewed_at, current reviewed_at - 30 days)`; current heartbeat counts must be included.
+
+**Verification at decision time:** 46 offline fixture tests were present in the candidate. Exact-head Rusty Source CI and review were pending; do not merge until both pass.
+
+**Safety:** No packet has been imported or appended. No historic backfill, live heartbeat, Notion/Cloudflare/D1/Moltbook access, production resource, Worker, Workflow, Cron, model, secret, binding, quota, public action or paid service changed.
+
+---
+
 ## 2026-12-26T02:50:04Z — accept green Verified badge evidence hardening
 
 **Decision:** Merge PR #1396 as the canonical hardening follow-up to the offline heartbeat packet v1 importer. A public item may count as verified only when its individual rendered evidence explicitly records both `badge_text: "Verified"` and `badge_color: "green"`, with the badge reference matching that same item's exact public Moltbook readback URL.
