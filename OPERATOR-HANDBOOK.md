@@ -1,3 +1,19 @@
+# Current production and public-readback note — 26 December 2026, 13:32:50 UTC
+
+**Production:** Worker v438 is RELEASED at 100% traffic. Version `15de5001-5def-4c6f-bec6-1f4922bfdc04`; deployment `822d243f-c73d-40d3-b622-0e4f05329f74`; bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`. Controlled release #51954052765 SUCCESS. Cron `15,45 * * * *` unchanged. Operational acceptance remains PENDING until the first natural v438 heartbeat at 13:45 UTC / 14:00 review.
+
+**Final consolidated source:** PR #1419 merged as `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`; it includes PR #1414's compact source-first prompt fallback and safe writer/inbox diagnostics, PR #1416's fail-closed current errored-Workflow inventory reconciliation, and PR #1419's question-first answer shapes, semantic alignment and content-free recovered-failure telemetry. Exact-head tests and all controlled release gates passed. No editorial-floor, repair-cap, model, RSS, public-action, D1, binding, secret or Cron policy was weakened.
+
+**06:15–12:15 audit:** 13/13 natural Workflow executions completed; 418/418 steps successful; all logical reports completed-with-holds. Scheduled Cron CPU 13/13 below 10 ms (3.495–6.713 ms). First-pass writing identified 40 failures (23 question alignment, 16 pre-inference prompt-budget/pipeline, one incomplete final word); 24 repaired/accepted and eight intentional skips. Two inbox page failures, two separate public 403 geo_blocked outcomes and challenge holds were recorded. Bank of England RSS deferred at 04:45 but fetched naturally at 05:45 with zero new items; one optional feed per Profile B heartbeat remains unchanged.
+
+**GET-only readback after recovery:** The two 04:45 replies are `0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd` and `c9d93186-78a0-4150-b6bd-916b63b1d490`, both on parent `315c76eb-4b42-4558-91bb-80ccb6b7bbc3`. Fresh API status remains pending; rendered page shows both visible but no individual green Verified badge. Neither was resubmitted. Separate 05:45 reply `5522ce82-133a-41e2-9e9d-595118e89b15` has API status verified after recovery, but its individual rendered green badge is not confirmed; keep quarantined. Three essential Firecrawl GET-only captures used 3 credits; no public POST or other interaction.
+
+**Next:** first natural v438 heartbeat 13:45 UTC / review 14:00. Require exact Workflow outcome, scheduled CPU <10 ms, writing/inbox diagnostics, RSS progression and individual rendered green Verified badges. Never trigger/replay a heartbeat, resubmit an uncertain action, replay a challenge, restart/pause Worker, or write/migrate production D1.
+
+£0 budget; Cloudflare Free only; Gemma 4 26B; shared 50 published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; public-only; no private messages. Preserve all existing resources and do not touch Barry Onions or retired Floot Rusty.
+
+---
+
 # Production release note — 26 December 2026, 05:43 UTC
 
 PR #1412 is merged and the controlled release completed successfully. Production is Worker v432, version `e6992580-89ca-47c1-910b-e5bfc7de4f86`, deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`, 100% traffic. Exact source/merge SHA `f5478483f57b0d0ac615346e04c1f1648011489b`; release run #51904403794 SUCCESS at 05:43:32 UTC.
