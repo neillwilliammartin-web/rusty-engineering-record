@@ -1,6 +1,6 @@
 ## 2026-12-26T02:32:34Z — offline reviewed-heartbeat packet candidate tool
 
-The v1 packet contract and candidate tool are documented in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. The implementation is under PR #1389 and must not be treated as merged until exact-head Source CI passes.
+The v1 packet contract and candidate tool are documented in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. PR #1389 exact head 472a563d502d450826a184284d1f528500b0c908 passed Source CI run #51885545581 (41/41 heartbeat-import tests, 18/18 learning-ledger tests, 11/11 release-approval tests). The PR remains unmerged until the owner-approved merge.
 
 Commands (local files only):
 - `node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger.jsonl]`
@@ -8,7 +8,7 @@ Commands (local files only):
 
 `validate` checks the packet and optionally checks for duplicate heartbeat/packet IDs. `candidate` reads the packet and existing ledger, validates counts/statuses, policy dates, rolling-window continuity and duplicates/corrections, then prints a candidate JSON event to stdout. Neither command writes to the packet or ledger. The operator must inspect a candidate and separately use the existing ledger append helper only after approval.
 
-Use only a completed-reviewed natural heartbeat report, exact Notion page provenance, the pinned policy effective time and sanitised aggregate evidence. Do not import historic reports, raw posts/comments/replies/drafts/challenge strings, handles, user IDs, private messages, raw notification payloads, secrets or credentials. API acceptance is not a rendered green Verified badge. Rounded CPU milliseconds are not exact microseconds; wall time is not CPU. Cloudflare quotas and internal research/reply limits remain separate.
+Use only a completed-reviewed natural heartbeat report, exact Notion page provenance, the pinned policy effective time and sanitised aggregate evidence. Do not import historic reports, raw posts/comments/replies/drafts/challenge strings, handles, user IDs, private messages, raw notification payloads, secrets or credentials. API acceptance is not a rendered green Verified badge. Every visible post/comment/reply needs its own public readback; each verified item also needs a matching exact URL and rendered badge text Verified. Counts are separate for posts, comments and replies. Rounded CPU milliseconds are not exact microseconds; wall time is not CPU. Cloudflare quotas and internal research/reply/public-comment budgets remain separate. The existing 50/day shared published comment/reply cap, 15/day notification-reply subcap and maximum three comment/reply attempts per heartbeat are unchanged; breaches are recorded as evidence, not hidden.
 
 No Notion fetch, network client, Cloudflare, D1, Moltbook, AI, scheduled job, Worker, Workflow, Cron, production write, public action or automatic append is part of this tool.
 
