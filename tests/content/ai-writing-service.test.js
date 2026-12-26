@@ -2222,6 +2222,7 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   for (const frame of ['because-led explanation', 'which-means ending', 'means-led explanation']) assert.ok(brief.recentStyleGuard.avoidFrames.includes(frame));
   assert.ok(brief.recentStyleGuard.avoidOpenings.some(opening => opening.startsWith('that bit about recent')));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
+  assert.ok(prompt.includes('Answer shape: choose the specific source, item or option and explain why'));
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
@@ -2269,6 +2270,35 @@ test('compact initial-discussion prompts preserve long final questions and make 
   assert.match(prompt, /who\/what\/when\/where\/why\/how\/which questions/i);
   assert.match(prompt, /Do not default to yes\/no/i);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
+});
+
+test('first-pass discussion prompt gives a concrete answer shape for how questions', async () => {
+  const repo = repository();
+  const inputs = [];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return {
+        response: 'Freeze the acceptance criteria before delivery starts; both sides then measure against the same target.',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: shifting acceptance criteria',
+    context: 'The acceptance criteria keep shifting between planning and delivery.',
+    sourceText: 'The acceptance criteria keep shifting between planning and delivery. How do we stop the goalposts moving?',
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 5_200
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1, 'a meaning-preserving first answer should not need repair');
+  assert.ok(inputs[0].messages[0].content.includes('Answer shape: give the concrete method or steps'));
 });
 
 test('initial discussion alignment uses the full question even when compact source text truncates its opening', async () => {
