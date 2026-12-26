@@ -49,8 +49,6 @@ function validUtcTimestamp(value) {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().replace('.000Z', 'Z') === value;
 }
 
-}
-
 export function validateLearningEvent(event, options = {}) {
   const { allowInitialization = false } = options;
   if (!event || typeof event !== 'object' || Array.isArray(event)) fail('Each ledger event must be a JSON object.');
