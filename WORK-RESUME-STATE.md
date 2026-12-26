@@ -1,3 +1,33 @@
+## 2026-12-26T02:13:10Z — Resume: test existing offline Development Brain ledger helper
+
+**Current workstream:** Rusty Evolution milestone 2 — fixture coverage for the canonical main-branch local/offline ledger helper.  
+**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `test/rusty-learning-ledger-offline-20261226`.  
+**Base:** main SHA `2f47334d1880a8dea0bafc6585fd0234bf519002`.  
+**Latest confirmed commit before documentation checkpoint:** `2c52792e58ed75d4bb9462451cd7a32e71378858`.
+
+Reconciliation:
+- Main already contains `tools/rusty-learning-ledger/ledger.mjs` at blob SHA `dcb9af70e36c8f399b0c67f74ea072cb05fcbb22`, added by main commit `2f47334d1880a8dea0bafc6585fd0234bf519002`.
+- Do not add a second helper under `scripts/`. Draft PR #1376 was closed unmerged as a duplicate.
+- Canonical helper CLI: `node tools/rusty-learning-ledger/ledger.mjs validate <ledger.jsonl>` and `append <ledger.jsonl> <event.json>`.
+
+Completed:
+- Added `tests/unit/rusty-learning-ledger.test.js` with 17 tests using temporary local fixtures only.
+- Added dedicated Source CI step: `node --test tests/unit/rusty-learning-ledger.test.js`.
+- Branch created from current main head; helper itself was not modified.
+
+Important:
+- Exact-SHA CI is pending. Do not say the tests pass until the workflow result for the exact PR head is read back.
+- If CI fails, inspect and repair only the test branch. Do not change the canonical helper unless a test exposes a real bug.
+- Review the new test assertions against the exact main helper. No production data or live resources may be used.
+
+No Worker/runtime source, D1, Workflow, Cron, Moltbook action, model, secret, binding, quota, public-action limit, deployment, synthetic heartbeat, challenge replay or paid service changed.
+
+Next:
+1. Create/review a draft PR to main.
+2. Read the exact PR head and Source CI run.
+3. Fix test/CI failures and verify the full diff.
+4. Merge only after all exact-SHA checks pass.
+5. Keep automatic heartbeat ingestion and production integration out of scope pending separate owner approval.
 ## 2026-12-26T02:09:11Z — Resume: PR #1375 merged; next build offline ledger tooling
 
 **Milestone 1:** COMPLETE — documentation foundation merged to `main`.  
