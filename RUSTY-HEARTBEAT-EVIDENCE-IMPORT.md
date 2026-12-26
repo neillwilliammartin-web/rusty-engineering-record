@@ -77,42 +77,43 @@ The 30-day window starts at the first heartbeat reviewed after the department-me
 
 ## 4. Public activity and verification
 
-Public activity is represented only by aggregate counts and evidence references. Do not store post/comment/reply text, drafts, challenge strings, author handles, follower identities or notification sender identities.
-
-For each public-action type, distinguish:
+Public action counts are separated by type: `post`, `comment`, and `reply`. Each type records:
 - attempted
 - provider/API accepted
 - publicly visible on exact readback
-- rendered green Verified badge confirmed
+- rendered green Verified
 - visible-but-unverified
-- pending/unavailable
+- pending
+- failed
+- held
+- exact evidence references
 
-API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Keep visibility and verification as separate fields. The packet records this as badge_text=Verified and badge_color=green; a text-only or non-green claim is rejected. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
+Counts are non-negative integers or null with an explicit unavailable reason. API acceptance is not public visibility. Every publicly visible item requires exactly one exact public Moltbook readback URL. Every verified item requires an individual badge reference for that same URL with both `badge_text: "Verified"` and `badge_color: "green"`. Text-only claims, non-green badges, badge evidence for another item, or duplicate references do not count. Every visible item must be classified as either Verified or visible-unverified.
 
-Notification counts may be grouped by category (reply, follow, upvote/like, other) but must not contain names, handles, user IDs or message bodies.
+Notification counts remain separate and may be grouped as reply, follow, upvote/like, and other. Positive notification counts require notification-summary evidence. Do not store post/comment/reply text, drafts, challenge strings, author handles, follower identities or notification sender identities.
 
 ## 5. Runtime, CPU and resource evidence
 
 Keep distinct measurement domains:
-- Scheduled Cron CPU is an exact integer cpu_time_us when the authoritative microsecond source is available. Derive milliseconds only for display. Do not substitute rounded whole-millisecond Observability values when exact microseconds are required.
-- Wall time is a separate wall_time_ms field and must never be treated as CPU.
-- Workflow wall duration, step count, step errors and per-step CPU are separate. Missing per-step CPU remains unavailable.
+- Scheduled Cron CPU uses `cron_cpu_us` only when exact integer microseconds are available. If only rounded Observability milliseconds exist, store them in the separate rounded field; never place them in the microsecond field.
+- CPU precision is explicitly `exact_microseconds`, `rounded_milliseconds`, or `not_available`. Exact and rounded values cannot be substituted for each other.
+- Cron wall time is a separate `cron_wall_time_ms` field and must never be treated as CPU.
+- Workflow wall duration, completed/total steps, errors, and per-step CPU are separate. Per-step CPU uses exact microseconds and its own evidence; unavailable step CPU remains null with a reason.
 - Worker identity includes exact version UUID, deployment ID and serving traffic percentage when independently read back.
-- Cloudflare account reserves, D1 rows/storage and Workflow daily-step projections are separate resource observations with their own source timestamp and unit. Never label an internal research/reply budget as a Cloudflare quota.
+- Resource evidence is separated into Cloudflare account reserves, D1 rows/storage, Workflow daily steps and internal budgets. Each domain has its own observation time, source kind, units and evidence.
+- Internal budgets are not Cloudflare quotas. The shared published comment/reply cap is fixed at 50 per UTC day, the notification-reply subcap at 15 per UTC day, and public comment/reply attempts at no more than 3 per heartbeat. These limits are independently validated.
 - A Cloudflare quota failure may be asserted only when the exact Cloudflare counter/error proves it.
 
-Unavailable values are null with a reason and source state; they are not zero.
+Unavailable values are null with an explicit reason and source state; they are not zero. Above-limit measurements must be preserved, not clamped or silently normalised.
 
 ## 6. Evidence references and epistemic labels
 
 Every material claim must be classified as:
-- observed: directly present in the cited source.
-- inferred: a reasoned interpretation, with the supporting observations and confidence stated.
-- unknown: the source does not establish the fact.
+- observed fact: directly present in the cited source, with exact evidence references.
+- inference: a reasoned interpretation, with supporting observations, confidence, and evidence references.
+- unknown: the source does not establish the fact; record the topic and why it remains unknown.
 
-Each evidence reference records a source kind, exact URL or immutable identifier, capture/retrieval timestamp, and optional exact SHA-256 when the bytes are available. Keep source references small and specific. Do not copy large report bodies into the packet.
-
-A lesson or proposal generated from the packet must link back to the packet ID and the exact source references. The learning ledger remains append-only; corrections are new records with supersedes references.
+The packet carries separate `observed_facts`, `inferences`, and `unknowns` arrays. Do not convert an inference into an observed fact or fill an unknown with a guess. A lesson or proposal generated from the packet must link back to the packet ID and exact source references. The learning ledger remains append-only; corrections are new records with supersedes references.
 
 ## 7. Privacy and secret rejection
 
@@ -147,30 +148,34 @@ Before implementation is accepted:
 
 ## 10. Exact packet shape and offline command interface
 
-The v1 JSON packet uses a strict allowlist. Unknown fields reject the packet; do not silently ignore them.
+The v1.1 JSON packet uses a strict allowlist. Unknown fields reject the packet; do not silently ignore them.
 
 Top-level fields:
-- `schema_version`, `packet_id`, `heartbeat_id`, `profile`.
-- `scheduled_at`, `started_at`, `finished_at`, `reviewed_at`; unavailable values are `null` with a matching `unavailable_reasons` entry. A completed-reviewed packet must have `reviewed_at`.
-- `report_source`: `page_id` and/or canonical HTTPS `url`, `title`, `retrieved_at`, stable `revision`, optional `export_sha256` only when the exact exported bytes are available.
+- `schema_version`, deterministic `packet_id`, exact natural `heartbeat_id`, and profile A/B.
+- `scheduled_at`, `started_at`, `finished_at`, `reviewed_at`; unavailable timestamps remain null with explicit reasons. Both the scheduled heartbeat and its review must be after the policy effective time.
+- `report_source`: Notion `page_id` and canonical HTTPS page URL identifying that same page, title, revision and retrieval timestamp. Retrieval must be after operator review. Include `export_sha256` only when exact exported bytes are available.
 - `review_state` must be `completed-reviewed`.
-- `measurement_policy_version`, `measurement_policy_effective_at`, `rolling_30d_window_start_at`.
+- Pinned `measurement_policy_version = department-completion-v1` and `measurement_policy_effective_at = 2026-12-26T02:03:21.778Z`. Packets cannot override either value.
+- `rolling_30d_window_start_at`, exactly `max(first eligible heartbeat reviewed_at, current reviewed_at minus 30 days)`. If the ledger has no prior measurement, the first eligible heartbeat's reviewed_at starts the window. It remains there for the first 30 days, then advances on each later heartbeat. Never backfill pre-policy reports.
 - `departments`: exactly the 17 department IDs in the canonical order above.
-- `public_activity`, `runtime`, and `resources`, each with explicit evidence references and explicit reasons for null/unavailable values.
+- `public_activity`: per-type post/comment/reply action counts and evidence, notification-category counts and evidence, and explicit unavailable reasons.
+- `runtime`: exact-versus-rounded Cron CPU, wall time, Workflow totals and per-step CPU, Worker version/deployment/traffic, evidence and unavailable reasons.
+- `resources`: separate `cloudflare_account`, `d1`, `workflow`, and `internal_budgets` domains with typed evidence.
+- `observed_facts`, `inferences`, and `unknowns` as distinct arrays.
 
-The deterministic packet ID is `hb-evidence-` plus the first 24 lowercase hexadecimal characters of SHA-256 over `heartbeat_id + newline + report_source.revision`. A revision correction must identify the one prior ledger event using `correction_of_event_id`; it produces a correction candidate with a `supersedes` reference. A duplicate heartbeat without that exact reference is rejected.
+The deterministic packet ID is `hb-evidence-` plus the first 24 lowercase hexadecimal characters of SHA-256 over `heartbeat_id + newline + report_source.revision`. A revision correction must identify the exact latest event for that heartbeat using `correction_of_event_id`; it produces a correction candidate with a `supersedes` reference. A duplicate heartbeat without that exact reference is rejected.
 
-Department entries carry raw integer counts only. `NOT_AVAILABLE`, `PENDING` and `N_A` require an explicit `unavailable_reason`; unknown rolling counts require `rolling_30d_unavailable_reason`. The candidate generator derives this-heartbeat and rolling percentages from the counts, rounded to two decimal places. A zero denominator or unavailable counts produce `null`, never 0% or 100%. A non-zero numerator with status FAIL requires a separate evidenced `mandatory_failure`.
+Department entries carry raw integer counts only. `NOT_AVAILABLE`, `PENDING` and `N_A` require an explicit `unavailable_reason`; unknown rolling counts require `rolling_30d_unavailable_reason`. Percentages are derived from counts, rounded to two decimal places. A zero denominator or unavailable counts produce null, never 0% or 100%. A non-zero numerator with status FAIL requires a separate evidenced `mandatory_failure`.
 
-The validator accepts only exact UTC timestamps ending in Z, checks chronological order where timestamps are available, requires source retrieval to be between heartbeat finish and review, and requires candidate recording to be at or after review. The rolling-window start must equal the later of policy-effective time and `reviewed_at` minus exactly 30 days. `reviewed_at` must be at or after the measurement-policy effective time. Public activity counts may be null only with an explicit reason; visible items and rendered Verified items remain distinct. Runtime Cron CPU accepts integer microseconds only, never rounded milliseconds.
+Every visible post/comment/reply must have an exact Moltbook public readback. Every verified item must have a matching badge evidence record with literal text `Verified` and literal colour `green`. Exact Cron CPU microseconds, rounded Observability milliseconds, wall time and Workflow per-step CPU remain separate.
 
-The local CLI is:
+The candidate command requires the existing ledger as a read-only input so duplicate, correction and rolling-window checks cannot be bypassed. Neither command writes to the ledger:
 
 ```sh
 node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger.jsonl]
-node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> [learning-ledger.jsonl]
+node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> <learning-ledger.jsonl>
 ```
 
-`validate` checks the packet and optional duplicate history. `candidate` emits one deterministic ledger event as JSON to stdout using the supplied recorded-at timestamp. Neither command writes to the ledger. After human review, the existing ledger helper may be used as a separate explicit append step. No importer code is permitted to append automatically. The existing committed initialization marker has a historical uppercase `T/Z` suffix in its event ID; the ledger helper accepts that one exact legacy shape only for the first initialization record, without rewriting the append-only ledger.
+`validate` checks the packet and optional duplicate history. `candidate` emits one deterministic measurement/correction event as JSON to stdout. Candidate generation never appends. A human must review the complete candidate before a separate explicit append action using the append-only ledger helper. The exact original initialization marker is accepted only as the first initialization record; its bytes are preserved and all new event IDs remain lowercase.
 
-**Current decision:** the offline validator and candidate generator are implemented and merged. Next, use one operator-prepared sanitised packet from an eligible natural heartbeat, validate it and preview the candidate. Do not read Notion automatically, scan heartbeat reports, connect live telemetry, append automatically, schedule ingestion or backfill historic reports.
+**Current decision:** v1.1 hardening is merged as an offline-only validator. Next, use one operator-prepared sanitised packet from an eligible natural heartbeat, validate it and preview the candidate. Do not read Notion automatically, scan heartbeat reports, connect live telemetry, append automatically, schedule ingestion or backfill historic reports.
