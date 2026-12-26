@@ -1,3 +1,15 @@
+# Decision — 26 December 2026, 05:43 UTC: release PR #1412
+
+**Decision:** Ship the post-execution research-budget continuation fix and full direct-question preservation through the controlled production release. The fix changes selection correctness and prompt data preservation only; it does not increase research request limits, public-action caps, AI reservations or Cloudflare usage.
+
+**Evidence:** PR #1412 merged as `f5478483f57b0d0ac615346e04c1f1648011489b`; exact merge-commit Source CI #51904403760 and first-pass #51904403755 passed; controlled release #51904403794 succeeded. Production Worker v432 is at 100%. Exact deployed bundle hashes are recorded in CURRENT-HANDOVER-2026-12-26-0543.md.
+
+**Safety:** Existing Workflow resource, bindings and Cron schedule retained. No D1 migration/schema/write, no new resources, no paid service, no secret/configuration change, no model switch, no synthetic activity or public test. Gemma 4 26B and all current limits remain unchanged.
+
+**Verification rule:** The two quarantined replies are visible through GET-only public API readback but remain `verification_status=pending`; no green Verified badge is confirmed. Do not resubmit them. The first post-release natural acceptance is the 05:45 Profile B heartbeat, reviewed at 06:00 UTC. Production CPU must remain strictly below 10 ms.
+
+---
+
 ## 2026-12-26T05:30:07Z — reserve Profile B's optional request from candidate thread-read borrowing
 
 **Decision:** Following the 04:45 RSS deferral, Profile B's three dedicated fresh-thread reads are now a hard per-heartbeat limit for fresh discussion candidates. Do not borrow the single optional request for a fourth candidate read. Preserve that request for the next due RSS/follow unit. Profile A's existing optional borrowing remains unchanged.
