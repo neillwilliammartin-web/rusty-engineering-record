@@ -291,10 +291,10 @@
       "department_id": "new-public-discussion-comments"
     },
     {
-      "eligible_checks": 12,
-      "completed_checks": 13,
-      "rolling_30d_eligible_checks": 12,
-      "rolling_30d_completed_checks": 13,
+      "eligible_checks": 13,
+      "completed_checks": 12,
+      "rolling_30d_eligible_checks": 13,
+      "rolling_30d_completed_checks": 12,
       "status": "PARTIAL",
       "evidence_refs": [
         {
