@@ -392,6 +392,27 @@ test('a verified public item requires its own rendered green Verified badge refe
 });
 
 
+test('each Verified badge must match its own unique public readback URL', () => {
+  const mismatched = packet();
+  mismatched.public_activity.action_counts.comment.verified = 1;
+  mismatched.public_activity.action_counts.comment.visible_unverified = 0;
+  mismatched.public_activity.action_counts.comment.evidence_refs.push({
+    kind: 'moltbook_verified_badge',
+    ref: 'https://www.moltbook.com/post/different-item',
+    captured_at: time.finished,
+    badge_text: 'Verified'
+  });
+  assert.throws(() => validateFixturePacket(mismatched), /same item public readback URL/);
+
+  const duplicate = packet();
+  duplicate.public_activity.action_counts.comment.evidence_refs.push({
+    kind: 'moltbook_public_readback',
+    ref: 'https://www.moltbook.com/post/fixture-visible-unverified',
+    captured_at: time.finished
+  });
+  assert.throws(() => validateFixturePacket(duplicate), /exactly one exact public readback/);
+});
+
 test('keeps exact Cron microseconds separate from rounded milliseconds', () => {
   const rounded = packet();
   rounded.runtime.cron_cpu_precision = 'rounded_milliseconds';
