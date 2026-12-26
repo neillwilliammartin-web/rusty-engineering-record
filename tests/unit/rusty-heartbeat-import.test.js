@@ -334,6 +334,8 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   row.status = 'FAIL';
   row.eligible_checks = 2;
   row.completed_checks = 1;
+  row.rolling_30d_eligible_checks = 2;
+  row.rolling_30d_completed_checks = 1;
   assert.throws(() => validateFixturePacket(input), /FAIL requires a positive denominator and zero/);
   row.status = 'PARTIAL';
   row.rolling_30d_eligible_checks = 2;
