@@ -1963,7 +1963,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             newCommentsSinceJoin: 0,
             creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
             creativeResearchIds: creativeContext.research.map(item => item.id),
-            commentDraftEditorialReview: sanitiseWritingExampleReview(drafted)
+            commentDraftEditorialReview: sanitiseCommentDraftEditorialReview(drafted)
           } });
           await repository.saveJob(job);
           recordSavedJobId(job);
