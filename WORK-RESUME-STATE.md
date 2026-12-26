@@ -1,3 +1,21 @@
+## 2026-12-26T01:40Z — Resume after PR #1372 release; natural validation 01:45 / review 02:00
+
+Production Worker v425 (`1fc1253e-3e0f-4bfa-a24d-cdf59721defd`) is independently read back at 100% traffic; deployment `79a31681-3dd9-4b3a-ac07-7781fcde32c0`; merge commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`. Controlled release #51878615626 SUCCESS at 01:40:17Z. Existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, bindings, standard usage model, Cron `15,45 * * * *`, D1 and AI bindings preserved. No D1 row write/migration.
+
+PR #1372 fixes the actual comment-publishing starvation: legacy anonymous readback status `unknown` is safely isolated only with exact accepted/verified/published receipt identity and visible thread evidence plus explicit negative rendered badge; first pass remains GET-only, while a matching same-heartbeat continuation can progress an independent due comment/reply. Pending IDs remain excluded; posts/follows blocked; Profile B allowlist preserved. PR #1371 closed unmerged as superseded.
+
+01:15 Profile A created five accepted discussion jobs, all queued; both public-action preparation opportunities were GET-only recovery of older replies. Shared allowance 49/50 remaining. The old replies remain visible-unverified and must never be resubmitted.
+
+Exact PR-head Source CI, fast feedback, first-pass writing, offline CPU profile, merge-SHA Source CI/writing and release-owned offline CPU profile all PASS. No production public test or synthetic activity.
+
+CPU exact Cron samples: 23:45 13.802ms FAIL; 00:45 10.100ms FAIL; 01:15 4.317ms PASS. Strict <10ms operational acceptance remains under natural sampling; Workflow per-step CPU stays NOT AVAILABLE absent exact data.
+
+Next: natural 01:45 Profile B; review 02:00 UTC. Confirm v425 exact serving version, workflow step success, comment continuation fairness, no resubmission, rendered green badge for any new public success, and exact CPU microseconds. No manual heartbeat/replay, public test, D1 write/migration, restart, pause, paid service, secret/model/quota/cap change.
+
+Handover: `CURRENT-HANDOVER-2026-12-26-0140.md`.
+
+---
+
 ## 2026-12-26T01:40:20Z — PR #1372 RELEASED as Worker v425; natural acceptance pending
 
 - Root cause: natural Profile A heartbeat `rusty-online-20261226011500000` created five durable `thread-participation` jobs; three first-pass drafts and two repaired drafts passed editorial acceptance, but both public-action preparation passes performed GET-only recovery of older notification replies instead of preparing new comments. All five new jobs remained queued. The old replies have accepted/API-verified receipts and matching anonymous public-thread identities, but rendered green Verified badges remain unconfirmed. They remain visible-unverified and must never be resubmitted.
