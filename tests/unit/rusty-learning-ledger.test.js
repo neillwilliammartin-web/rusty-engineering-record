@@ -75,7 +75,7 @@ test('rejects missing final newline rather than accepting a partial record', () 
 
 test('rejects duplicate event IDs', () => {
   assert.throws(
-    () => parseLearningLedger(JSON.stringify(initEvent) + '\n' + JSON.stringify(initEvent) + '\n'),
+    () => parseLearningLedger(JSON.stringify(initEvent) + '\n' + JSON.stringify(event({ event_id: initEvent.event_id })) + '\n'),
     /Duplicate event_id/
   );
 });
