@@ -1,3 +1,13 @@
+## 2026-12-26T04:13:52Z — PR #1402 opened: evidence timestamp chronology correction (validation pending)
+
+- PR #1402 OPEN / DRAFT / NOT MERGED: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1402.
+- Base `main`: `72d3be2421ede9a32b53346e94a3aeca652c0f94`; initial head `52b77d8c1f2f558bd79c68ae8e83ed08ea4bfec6`.
+- Correct report retrieval chronology to at/after heartbeat finish and at/before review; require candidate recording at/after review. 46 packet fixtures updated.
+- Preserve PR #1400's 15/day internal Workers AI drafting reserve as resource telemetry, not a public-action cap. Shared 50/day, max3/heartbeat and 21-second spacing remain.
+- Exact-head Source CI pending; offline-only; no runtime change, packet import or ledger append.
+
+---
+
 ## 2026-12-26T01:40Z — PR #1372 RELEASED as Worker v425; operational acceptance pending
 
 - PR #1372 merged from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` as `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
