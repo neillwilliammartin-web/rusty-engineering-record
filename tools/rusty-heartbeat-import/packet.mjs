@@ -356,14 +356,14 @@ async function main(argv) {
   const [command, packetPath, third, fourth] = argv;
   if (!packetPath) return usage();
   const packet = JSON.parse(readFileSync(resolve(packetPath), 'utf8'));
-  if (command === 'validate' && (third === undefined || fourth === undefined)) {
+  if (command === 'validate' && argv.length >= 2 && argv.length <= 3) {
     const ledger = third ? readFileSync(resolve(third), 'utf8') : '';
     validateHeartbeatPacket(packet);
     createMeasurementCandidate(packet, packet.reviewed_at, ledger);
     process.stdout.write('PASS: reviewed heartbeat packet is valid; no ledger write performed.\n');
     return;
   }
-  if (command === 'candidate' && third && (fourth === undefined || typeof fourth === 'string')) {
+  if (command === 'candidate' && third && argv.length >= 3 && argv.length <= 4) {
     const ledger = fourth ? readFileSync(resolve(fourth), 'utf8') : '';
     const candidate = createMeasurementCandidate(packet, third, ledger);
     process.stdout.write(JSON.stringify(candidate, null, 2) + '\n');
