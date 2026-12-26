@@ -7,22 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildEvidenceCandidates } from '../../tools/rusty-learning-ledger/evidence-intake.mjs';
 
-const REPORT = `# RUSTY // LIVE HEARTBEAT REPORT
-## 2026-12-26 — 01:15 UTC — Profile A
-Heartbeat ID: rusty-online-20261226011500000
-Worker: v500
-Observed: 2026-12-26T01:15:47Z
-### 2. Public activity
-Public comment: https://www.moltbook.com/post/fixture-public-item
-Rendered green Verified badge confirmed for this exact public item.
-### 8. Department scoreboard
-Writing: eligible 3, completed 2, completion 66.67%.
-Rolling 30 days: eligible 12, completed 10, reliability 83.33%.
-### 10. CPU evidence
-workersInvocationsScheduled.cpuTimeUs=4600
-Observability rounded CPU=4 ms
-Narrative paragraph never copied into a candidate.
-`;
+const REPORT = "# FIXTURE ONLY — NOT OPERATIONAL EVIDENCE\n## 2026-12-26 — 02:15 UTC — Profile A\nHeartbeat ID: fixture-heartbeat-20261226-0215\nWorker: fixture-v1\nObserved: 2026-12-26T02:15:47Z\n### 2. Public activity\nPublic comment: https://www.moltbook.com/post/fixture-not-a-real-item\nRendered green Verified badge confirmed for this exact fixture item.\n### 8. Department scoreboard\nprofile-identity: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nscheduled-trigger-cpu: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nworker-deployment: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nworkflow-execution: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\ndiscussion-discovery: eligible 0, completed 0, status NOT DUE.\nnotification-ingestion: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\ninbox-cursor-continuity: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nnotification-comment-eligibility: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nnotification-reply-queue: eligible unavailable, completed unavailable, status NOT AVAILABLE.\npublic-action-safety: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\npublic-verification: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\noriginal-post-schedule: eligible 0, completed 0, status N/A.\nnew-public-discussion-comments: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nresearch-rss: eligible 1, completed 0, completion 0.00%, rolling eligible 1, completed 0, reliability 0.00%, status FAIL.\nwriting-quality-personality: eligible 3, completed 2, completion 66.67%, rolling eligible 3, completed 2, reliability 66.67%, status PARTIAL.\naccount-ai-worker-reserves: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nd1-storage-workflow-reserves: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\n### 10. CPU evidence\nworkersInvocationsScheduled.cpuTimeUs=4600\nObservability rounded CPU=4 ms\nNarrative paragraph never copied into a candidate.";
 const FIXTURE_LEDGER = '{"fixture":"must remain unchanged"}
 ';
 
@@ -30,24 +15,49 @@ function git(cwd, args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
+const DEPARTMENT_FIXTURES = [
+  ['profile-identity', 1, 1, 1, 1, 'PASS'],
+  ['scheduled-trigger-cpu', 1, 1, 1, 1, 'PASS'],
+  ['worker-deployment', 1, 1, 1, 1, 'PASS'],
+  ['workflow-execution', 1, 1, 1, 1, 'PASS'],
+  ['discussion-discovery', 0, 0, 0, 0, 'NOT DUE'],
+  ['notification-ingestion', 1, 1, 1, 1, 'PASS'],
+  ['inbox-cursor-continuity', 1, 1, 1, 1, 'PASS'],
+  ['notification-comment-eligibility', 1, 1, 1, 1, 'PASS'],
+  ['notification-reply-queue', null, null, null, null, 'NOT AVAILABLE'],
+  ['public-action-safety', 1, 1, 1, 1, 'PASS'],
+  ['public-verification', 1, 1, 1, 1, 'PASS'],
+  ['original-post-schedule', 0, 0, 0, 0, 'N/A'],
+  ['new-public-discussion-comments', 1, 1, 1, 1, 'PASS'],
+  ['research-rss', 1, 0, 1, 0, 'FAIL'],
+  ['writing-quality-personality', 3, 2, 3, 2, 'PARTIAL'],
+  ['account-ai-worker-reserves', 1, 1, 1, 1, 'PASS'],
+  ['d1-storage-workflow-reserves', 1, 1, 1, 1, 'PASS']
+];
+
 function fixture() {
   const repoRoot = mkdtempSync(join(tmpdir(), 'rusty-evidence-intake-'));
-  writeFileSync(join(repoRoot, 'HEARTBEAT-REPORT-2026-12-26-0115.md'), REPORT, 'utf8');
+  const reportPath = 'HEARTBEAT-REPORT-2026-12-26-0215.md';
+  writeFileSync(join(repoRoot, reportPath), REPORT, 'utf8');
   writeFileSync(join(repoRoot, 'learning-ledger.jsonl'), FIXTURE_LEDGER, 'utf8');
   git(repoRoot, ['init', '--initial-branch=main']);
   git(repoRoot, ['config', 'user.name', 'Rusty Fixture']);
   git(repoRoot, ['config', 'user.email', 'fixture@example.invalid']);
-  git(repoRoot, ['add', 'HEARTBEAT-REPORT-2026-12-26-0115.md', 'learning-ledger.jsonl']);
+  git(repoRoot, ['add', reportPath, 'learning-ledger.jsonl']);
   git(repoRoot, ['commit', '-m', 'fixture source report']);
   const commit = git(repoRoot, ['rev-parse', 'HEAD']);
-  const sourceText = readFileSync(join(repoRoot, 'HEARTBEAT-REPORT-2026-12-26-0115.md'), 'utf8');
+  const sourceText = readFileSync(join(repoRoot, reportPath), 'utf8');
   const sha256 = createHash('sha256').update(sourceText, 'utf8').digest('hex');
+  const lines = REPORT.split('\n');
+  const lineNumber = heading => lines.findIndex(line => line === heading) + 1;
+  const scoreboardStart = lineNumber('### 8. Department scoreboard');
+  const cpuStart = lineNumber('### 10. CPU evidence');
   const common = {
-    heartbeat_id: 'rusty-online-20261226011500000',
+    heartbeat_id: 'fixture-heartbeat-20261226-0215',
     profile: 'A',
-    worker_version: 'v500',
+    worker_version: 'fixture-v1',
     department: null,
-    observed_at: '2026-12-26T01:15:47Z',
+    observed_at: '2026-12-26T02:15:47Z',
     policy_window: 'not_applicable',
     eligible_checks: null,
     completed_checks: null,
@@ -56,14 +66,65 @@ function fixture() {
     rolling_30d_completed: null,
     rolling_30d_percent: null,
     outcome_state: 'PASS',
-    source_anchor: '## 2026-12-26 — 01:15 UTC — Profile A',
+    source_anchor: '## 2026-12-26 — 02:15 UTC — Profile A',
     line_start: 2,
     line_end: 5,
-    evidence_refs: ['rusty-online-20261226011500000'],
+    evidence_refs: ['fixture-heartbeat-20261226-0215'],
     public_verification: null,
     cpu_measurement: null,
     interpretation: null,
     candidate_lesson: null
+  };
+  const publicObservation = {
+    ...common,
+    observation_id: 'public-verified',
+    claim_type: 'public_action',
+    source_anchor: '### 2. Public activity',
+    line_start: lineNumber('### 2. Public activity'),
+    line_end: lineNumber('### 8. Department scoreboard') - 1,
+    evidence_refs: [
+      'fixture-heartbeat-20261226-0215',
+      'https://www.moltbook.com/post/fixture-not-a-real-item'
+    ],
+    outcome_state: 'PASS',
+    public_verification: 'green_verified_badge'
+  };
+  const departments = DEPARTMENT_FIXTURES.map(([department, eligible, completed, rollingEligible, rollingCompleted, state]) => {
+    const percent = eligible > 0 ? Number((completed / eligible * 100).toFixed(2)) : null;
+    const rollingPercent = rollingEligible > 0 ? Number((rollingCompleted / rollingEligible * 100).toFixed(2)) : null;
+    return {
+      ...common,
+      observation_id: 'department-' + department,
+      claim_type: 'department_completion',
+      department,
+      policy_window: 'current_100_percent',
+      eligible_checks: eligible,
+      completed_checks: completed,
+      completion_percent: percent,
+      rolling_30d_checks: rollingEligible,
+      rolling_30d_completed: rollingCompleted,
+      rolling_30d_percent: rollingPercent,
+      outcome_state: state,
+      source_anchor: '### 8. Department scoreboard',
+      line_start: scoreboardStart,
+      line_end: cpuStart - 1,
+      evidence_refs: ['fixture-heartbeat-20261226-0215', department]
+    };
+  });
+  const cpuObservation = {
+    ...common,
+    observation_id: 'cpu-exact',
+    claim_type: 'cpu_measurement',
+    source_anchor: '### 10. CPU evidence',
+    line_start: cpuStart,
+    line_end: cpuStart + 2,
+    evidence_refs: ['workersInvocationsScheduled.cpuTimeUs'],
+    cpu_measurement: {
+      source: 'workersInvocationsScheduled.cpuTimeUs',
+      value: 4600,
+      unit: 'microseconds',
+      precision: 'exact'
+    }
   };
   const manifest = {
     schema_version: '1.0',
@@ -75,15 +136,11 @@ function fixture() {
     redaction_checked: true,
     source: {
       kind: 'heartbeat_report',
-      path: 'HEARTBEAT-REPORT-2026-12-26-0115.md',
+      path: reportPath,
       commit,
       sha256
     },
-    observations: [
-      { ...common, observation_id: 'public-verified', claim_type: 'public_action', source_anchor: '### 2. Public activity', line_start: 6, line_end: 8, evidence_refs: ['rusty-online-20261226011500000', 'https://www.moltbook.com/post/fixture-public-item'], outcome_state: 'PASS', public_verification: 'green_verified_badge' },
-      { ...common, observation_id: 'department-writing', claim_type: 'department_completion', department: 'writing', policy_window: 'current_100_percent', source_anchor: '### 8. Department scoreboard', line_start: 9, line_end: 11, evidence_refs: ['Writing', 'Rolling 30 days'], eligible_checks: 3, completed_checks: 2, completion_percent: 66.67, rolling_30d_checks: 12, rolling_30d_completed: 10, rolling_30d_percent: 83.33, outcome_state: 'PARTIAL' },
-      { ...common, observation_id: 'cpu-exact', claim_type: 'cpu_measurement', source_anchor: '### 10. CPU evidence', line_start: 12, line_end: 14, evidence_refs: ['workersInvocationsScheduled.cpuTimeUs'], cpu_measurement: { source: 'workersInvocationsScheduled.cpuTimeUs', value: 4600, unit: 'microseconds', precision: 'exact' } }
-    ]
+    observations: [publicObservation, ...departments, cpuObservation]
   };
   return {
     repoRoot,
@@ -100,7 +157,7 @@ test('emits deterministic review candidates from a pinned owner-reviewed report'
     const first = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
     const second = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
     assert.deepEqual(first, second);
-    assert.equal(first.candidates.length, 3);
+    assert.equal(first.candidates.length, 19);\n    assert.equal(first.candidates.filter(item => item.claim_type === 'department_completion').length, 17);
     assert.match(first.candidates[0].candidate_id, /^[a-f0-9]{32}$/);
     assert.equal(first.candidates[0].public_verification, 'green_verified_badge');
     assert.equal(first.candidates[1].completion_percent, 66.67);
@@ -205,7 +262,7 @@ test('rejects rounded CPU presented as exact microseconds', () => {
 test('rejects historical pre-policy metrics being backfilled', () => {
   const temp = fixture();
   try {
-    const observation = temp.manifest.observations[1];
+    const observation = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
     observation.policy_window = 'pre_policy_historical';
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /cannot backfill/);
   } finally { temp.cleanup(); }
@@ -321,5 +378,56 @@ test('requires unknown current-policy denominators to remain NOT AVAILABLE', () 
     assert.equal(result.candidates[1].completion_percent, null);
     assert.equal(result.candidates[1].rolling_30d_percent, 83.33);
     assert.equal(result.candidates[1].outcome_state, 'NOT AVAILABLE');
+  } finally { temp.cleanup(); }
+});
+
+test('rejects a pre-policy report labelled as current 100 percent measurement', () => {
+  const temp = fixture();
+  try {
+    const observation = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
+    observation.observed_at = '2026-12-26T01:15:47Z';
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Pre-policy observations cannot be labelled current_100_percent/);
+  } finally { temp.cleanup(); }
+});
+
+test('rejects a post-policy report labelled as pre-policy historical', () => {
+  const temp = fixture();
+  try {
+    const observation = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
+    observation.policy_window = 'pre_policy_historical';
+    observation.eligible_checks = null;
+    observation.completed_checks = null;
+    observation.completion_percent = null;
+    observation.rolling_30d_checks = null;
+    observation.rolling_30d_completed = null;
+    observation.rolling_30d_percent = null;
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Post-policy observations cannot be labelled pre-policy historical/);
+  } finally { temp.cleanup(); }
+});
+
+test('requires all 17 departments exactly once for a heartbeat report', () => {
+  const temp = fixture();
+  try {
+    const index = temp.manifest.observations.findIndex(item => item.department === 'writing-quality-personality');
+    temp.manifest.observations.splice(index, 1);
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /each of the 17 departments exactly once/);
+  } finally { temp.cleanup(); }
+});
+
+test('rejects duplicate department IDs in a heartbeat report', () => {
+  const temp = fixture();
+  try {
+    const original = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
+    temp.manifest.observations.push({ ...original, observation_id: 'department-writing-duplicate' });
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /each of the 17 departments exactly once/);
+  } finally { temp.cleanup(); }
+});
+
+test('requires one exact heartbeat ID and profile across the report packet', () => {
+  const temp = fixture();
+  try {
+    const observation = temp.manifest.observations.find(item => item.claim_type === 'cpu_measurement');
+    observation.profile = 'B';
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /same exact heartbeat ID and profile/);
   } finally { temp.cleanup(); }
 });
