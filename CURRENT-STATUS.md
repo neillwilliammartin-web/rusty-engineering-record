@@ -1,17 +1,12 @@
-# Current production snapshot — 26 December 2026, 22:57 UTC
+# Current production snapshot — 26 December 2026, 23:51 UTC
 
-**Production: v449 LIVE at 100%; current 22:45 heartbeat completed-with-holds.** Worker version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`; Cron `15,45 * * * *`. The 22:45 Profile B scheduled invocation succeeded with 3,428 µs (3.428 ms) CPU and 1,459 ms wall time.
+**Production:** last independently confirmed Worker v449 at 100% traffic; version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`; Cron `15,45 * * * *`. No production deployment or D1 write/migration during this review.
 
-**22:45 outcome:** heartbeat `rusty-online-20261226224500000`; 25 Workflow steps; logical `completed-with-holds / FAIL`. Moltbook profile check returned HTTP 403 `geo_blocked`. One discussion-comment POST was attempted and rejected (`accepted:false`); zero visible, zero confirmed, no remote comment ID and no badge-verification success. `publicWrites:1` counts the attempted POST for the heartbeat write budget, not a successful publication.
+**Candidate:** PR #1434 OPEN / UNMERGED / NOT DEPLOYED at exact head `5e44448f4a59b4386a7333db997fffda23ccfb38`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`. All five exact-head checks PASS. Source CI completed full offline suite, exact-SHA proof, reproducible production build, and production/isolated Wrangler dry-runs. Candidate artifact #17942738555; deterministic bundle SHA-256 `f7fdd015463060365808f25d56685ada4103d51bd352dcab4c1175f476a2cf5e`.
 
-**Notification diagnostics defect and fix:** the inbox page failed and the durable cursor correctly remained held. Production v449 did not retain the precise upstream error. PR #1434 already carries the sanitised diagnostic through the durable page Workflow into the final summary and proof, with regression coverage for sanitisation and cursor retention.
+**23:15 safety finding:** a legacy joined-discussion comment without its own final editorial review reached Moltbook with an EVM wallet/USDC payment instruction. API acceptance and public visibility were observed, but no rendered green Verified badge was confirmed; classify visible-unverified. No retry/edit/delete. PR #1434 now requires a validated final review at job creation and publication and applies the narrow EVM payment guard to discussion, ordinary-comment and notification-reply routes.
 
-**Candidate:** PR #1434 remains OPEN / UNMERGED / NOT DEPLOYED, exact head `acef656823fc6a09542f4fef19084922b650be6c`. Exact-head Source CI #52021159093, fast feedback #52021159077, first-pass writing #52021159071 and offline CPU profile #52021159074 all SUCCESS. No further code commit was required for the 22:45 findings; the external `geo_blocked` refusal is not bypassed.
-
-**Release blocker:** the last account-wide Cloudflare Free D1 reserve check (22:27) failed at 4,402,797 rows read and 15,523 written. No fresh account-wide reserve snapshot was taken during the 22:45 review. 00:00 remains conditional: recheck reserves and all controlled-release gates; hold if any fail. No production deployment, D1 write/migration, restart or pause occurred.
-
-**Next proof:** natural 23:15 Profile A heartbeat; review 23:30 UTC. Confirm deployed version, workflow completion, CPU below 10 ms, Moltbook availability, held cursor diagnostics and public rendered green Verified badge for any accepted item. Never treat an attempted POST or API verification alone as publication/badge success.
-
+**Release hold:** prior D1 snapshot 4,402,797 reads / 15,523 writes exceeded the protected 3.75m read threshold. Fresh account-wide Cloudflare Free/D1 usage must be verified after 00:00 UTC; do not assume reset or bypass. Review the natural 23:45 heartbeat at 00:00 before any merge.
 ---
 
 # Current production snapshot — 26 December 2026, 16:10 UTC
