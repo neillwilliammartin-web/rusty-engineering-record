@@ -1,32 +1,35 @@
-# Current resume checkpoint — 26 December 2026, 06:07:27 UTC
+# Current resume checkpoint — 26 December 2026, 13:01 UTC
 
-PR #1413 is merged and production deployment is complete. Resume at the first natural post-v434 acceptance; do not trigger or replay anything manually.
+PR #1414 is the single consolidated runtime candidate and is READY FOR REVIEW. It is not merged or deployed. Production remains Worker v434 at 100%.
 
-**Exact production state**
-- Release/merge SHA: `8f7e2db76a0f52bb8ec27e5541173697b0adac0c` (PR #1413 tested head `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b`).
-- Release run #51906858522 SUCCESS at 06:07:27 UTC.
-- Worker v434 / version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`, deployment `665a509f-7e50-4dc4-b70b-31a3a605a6c3`, 100%.
-- `index.js` SHA-256 `6bdad078569abc9881058e3760feafc8cac5691277c45e71f1a1be239068c08b`.
-- Cron `15,45 * * * *`; existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; bindings and standard usage model retained; no D1 migration/write.
+## Audit result — 06:15–12:15 UTC
+- 13/13 natural scheduled Workflow instances complete.
+- All 13 logical reports are `completed-with-holds`; no clean PASS.
+- 418/418 Workflow steps successful; zero failed steps.
+- Scheduled CPU 13/13 below 10 ms; min 3.495 ms, max 6.713 ms.
+- 16 pre-inference draft-pipeline failures with provider not invoked; exact cause was not retained by v434. Eight `[SKIP]` outcomes are intentional.
+- Two notification inbox page reads failed at 09:45 and 10:45; safe upstream error detail was discarded by the Workflow step.
+- Public readback/action endpoints returned 403 `geo_blocked` at 09:45 and 10:45; some items remain visible-unverified. Keep quarantined.
+- Repeated ambiguous/failed challenge local checks were safely held.
+- RSS Bank of England deferral at 04:45 resolved by natural 05:45 fetch; subsequent Profile B feeds progressed one per eligible heartbeat. Do not alter one-feed-per-heartbeat pacing.
 
-**Delivered**
-- PR #1413: direct-question scorer receives the full extracted question; only the first sentence counts for alignment; concise system cue requires answer-first/self-check; critic `questionAlignment` category retained in outcome records; source-side deploy/data context aliases remain internal to scoring.
-- PR-head checks all passed: Source CI #51906680164, first-pass #51906680112 (151/151), offline verification #51906680077, offline CPU profile #51906680078, fast feedback #51906680074. Merge Source CI #51906858542 and first-pass #51906858543 passed. Controlled release #51906858522 passed.
-- PR #1412 RSS continuation fix is naturally accepted: 05:45 v432 heartbeat fetched Bank of England feed after three protected reads; no new items; cursor advanced to Federal Reserve.
-- 05:45 scheduled CPU was 8.550 ms (<10 ms PASS) on v432; measure v434 naturally.
-- Two 04:45 uncertain replies are visible in the correct parent via GET-only readback, no individual green Verified badge, never resubmit. The 05:45 reply's next permitted GET-only recovery is approximately 06:17:59Z.
+## Candidate #1414
+- Branch `rusty-one-release-candidate-20261226`; exact head `0c87864659d6a9e999c09548c3faa5f8aa716869`; base release SHA `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`.
+- Final minimal source-first prompt fallback; preserve safe failure stage/code/cause/numeric prompt-budget diagnostics; preserve safe notification inbox error details while retaining failed cursor.
+- All exact-head gates passed: Source CI #51951180465; first-pass writing #51951180448; offline verification #51951180456; offline CPU profile #51951180460; fast PR feedback #51951180588. Push checks #51951153154 and #51951153146 passed.
+- PR is ready for review; do not merge or deploy as part of this handover.
 
-**Next task**
-1. Let the 06:15 UTC heartbeat run naturally on v434.
-2. Review at 06:30 UTC using Cloudflare scheduled invocation, exact Workflow instance and D1 evidence.
-3. Confirm serving v434, logical status/holds, CPU strictly below 10 ms, RSS feed/cursor progression, first-pass question alignment, public-action safety and rendered public evidence.
-4. At/after 06:17:59Z, GET-read the 05:45 reply only; record visibility separately from the individual green Verified badge.
-5. Keep all uncertain replies quarantined; no resubmission. Next heartbeat 06:45 / review 07:00.
-6. Update the 17-department scorecard with exact denominators and PASS/PARTIAL/FAIL/NOT AVAILABLE; never infer unverified PASS.
+## Next
+1. Owner review/decision on PR #1414.
+2. If approved for production, use the normal controlled release workflow; no manual Worker action.
+3. Wait for the first natural post-release heartbeat and verify v-version, CPU <10 ms, first-pass writing, inbox error classification, RSS progression and rendered public green badges.
+4. GET-only recovery for uncertain public items; never resubmit.
+5. Next natural heartbeat 13:15 UTC; preferred review 13:30 UTC.
 
-Standing limits: £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies/day; max three per heartbeat; 21-second spacing; public-only; no synthetic activity, manual heartbeat/replay, restart/pause, D1 writes/migrations or Barry Onions changes.
+Standing limits: £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies/day; max three public actions/heartbeat; 21-second spacing; public-only; no synthetic activity, manual heartbeat/replay, restart/pause, D1 writes/migrations or Barry Onions changes.
 
 ---
+
 
 ## 2026-12-26T05:30:07Z — v430 released; next natural Profile B acceptance at 06:00 UTC
 
