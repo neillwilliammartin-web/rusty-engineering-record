@@ -777,21 +777,21 @@ test('the fourth Rusty RSS feed is deferred before fetch when the three-request 
   });
 
   assert.deepEqual(feedCalls, [
-    'workers-sdk-releases', 'technology-review-ai', 'the-verge-ai', 'arxiv-cs-ai'
+    'workers-sdk-releases', 'technology-review-ai', 'the-verge-ai'
   ]);
-  assert.equal(feedCalls.includes('huggingface-blog'), false,
-    'the exhausted local pool must defer the fifth feed without sending its HTTP request');
-  const deferred = result.feedScans.find(scan => scan.feedId === 'huggingface-blog');
+  assert.equal(feedCalls.includes('arxiv-cs-ai'), false,
+    'the exhausted local pool must defer the fourth feed without sending its HTTP request');
+  const deferred = result.feedScans.find(scan => scan.feedId === 'arxiv-cs-ai');
   assert.equal(deferred?.status, 'deferred');
   assert.equal(deferred?.errorCode, 'PROTECTED_SUBREQUEST_LANE_EXHAUSTED');
   assert.equal(deferred?.budgetName, 'research-optional');
-  assert.equal(deferred?.budgetLimit, 4);
-  assert.equal(deferred?.budgetUsed, 4);
+  assert.equal(deferred?.budgetLimit, 3);
+  assert.equal(deferred?.budgetUsed, 3);
   assert.equal(deferred?.requestSent, false);
   assert.ok(result.warnings.includes('feed-huggingface-blog:deferred-protected-subrequest-lane'));
   assert.equal(result.warnings.some(warning => warning.includes('deferred-worker-subrequest-budget')), false);
   const cursor = (await repository.listResearchRecords({ kind: 'feed-scan-cursor' }))[0];
-  assert.equal(cursor.nextFeedId, 'huggingface-blog',
+  assert.equal(cursor.nextFeedId, 'arxiv-cs-ai',
     'the deferred feed remains first for the next natural scan');
 });
 
