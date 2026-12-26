@@ -751,8 +751,7 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   const policyObservations = derivePolicyObservations(packet);
   const policyViolations = [
     ...(policyObservations.comment_reply_attempts_exceeded ? ['comment_reply_attempts_exceeded'] : []),
-    ...(policyObservations.daily_published_comment_replies_exceeded ? ['daily_published_comment_replies_exceeded'] : []),
-    ...(policyObservations.daily_notification_replies_exceeded ? ['daily_notification_replies_exceeded'] : [])
+    ...(policyObservations.daily_published_comment_replies_exceeded ? ['daily_published_comment_replies_exceeded'] : [])
   ];
   const departments = packet.departments.map(item => ({
     ...item,
