@@ -1,3 +1,12 @@
+## 2026-12-26T05:30:07Z — Current production state: Worker v430; Profile B RSS reserve
+
+- PR #1409 / release commit `c0233f5bdd51f13e7bb4545970a86f000176022a` deployed Worker v430 at 100% via controlled release #51902855058. Exact deployed `index.js` SHA-256: `a0310915fd59a1fd875889784f7d08089f37e005d7fd2a58fff0fd7c9064b8c7`.
+- Profile B fresh candidate thread reads stop at three dedicated requests and cannot borrow the sole optional request; preserve it for due RSS/follow work. Profile A retains existing borrowing. Discovery remains protected; 11 research requests/profile unchanged.
+- First-pass discussion prompts explicitly surface the exact thread question and require an answer in sentence one; rubric and critic thresholds unchanged.
+- Next natural acceptance: 05:45 Profile B / 06:00 review. No manual heartbeat/replay, forced RSS, uncertain resubmission, D1 mutation or production restart/pause.
+
+---
+
 ## 2026-12-26T04:32:06Z — canonical 02:45 evidence packet validated; owner approval required
 
 - PR #1405 restores the correct timestamp sequence: retrieve the reviewed report after operator review; record the candidate after retrieval. Exact-head and post-merge Source CI passed; PR #1403's opposite rule is superseded.
@@ -86,14 +95,14 @@ node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_a
 Exact Cloudflare scheduled CPU: 23:15 3.956ms PASS; 23:45 13.802ms FAIL; 00:15 7.015ms PASS; 00:45 10.100ms FAIL. 00:45 is Worker v423, trace `def1e0b3bb3b65f1c9b6a00c3534b2bb`, four spans/no errors, no function-level CPU breakdown. 23:45 predates PR #1369; no causal attribution to the research fix. The 48h p95 10.622ms/max13.802ms was baseline-only, not CPU acceptance. Keep strict <10ms and continue natural sampling/offline attribution.
 
 
-## 2026-12-26 — Research thread-read borrowing and scoped deployment authorization
+## 2026-12-26 — Research thread-read borrowing policy (Profile B reserve added by v430)
 
-- Fresh discussion-candidate thread reads use the dedicated three-request thread pool first. Once exhausted, they may borrow only from still-unused optional research capacity because candidates outrank lower-priority RSS/follow work.
-- Protected discovery capacity never lends; no borrowing across profiles. Borrowed requests are charged to the optional lane in the durable envelope. Aggregate research remains 11 requests/profile; overall Worker budget remains 49 plus the reserved PostHog 50th request.
-- This policy was implemented by PR #1369 and released as Worker v423. The prior 00:07 instruction holding deployment was superseded by the owner's later explicit request in this session to investigate, test and deploy this specific research fix; all exact-SHA and controlled release gates passed. This does not authorize unrelated production changes.
-- First natural Profile B run at 00:45 had optional capacity already exhausted (1/1), so it did not exercise borrowing. Direct Profile A validation remains pending at 01:15 / 01:30 review.
-- 00:45 event CPU summary is 10ms; exact microsecond readback pending. Keep strict <10ms CPU rule; do not mark PASS without exact evidence.
-
+- Historical PR #1369 allowed fresh discussion-candidate reads to borrow unused optional research capacity after their dedicated three-request pool. PR #1409 / Worker v430 narrows that rule: **Profile A may continue borrowing; Profile B may not borrow its sole optional request for fresh candidate reads.**
+- Profile B stops fresh candidate reads after three dedicated thread requests. Its one optional request is preserved against candidate borrowing so the next due RSS/follow unit can use it. A fourth candidate remains eligible for a later natural heartbeat. Other higher-priority optional work can still consume the optional lane; do not claim an RSS fetch if its request was not sent.
+- Protected discovery capacity never lends; no borrowing across profiles. Aggregate research remains 11 requests/profile; overall Worker budget remains 49 work requests plus the reserved no-retry PostHog 50th request.
+- PR #1409 was tested and merged as `c0233f5bdd51f13e7bb4545970a86f000176022a`; controlled release #51902855058 deployed Worker v430 at 100%. No unrelated production changes are authorised.
+- The 04:45 Profile B run proved the starvation path: three dedicated reads plus a fourth candidate borrowing the only optional request; the due Bank of England RSS fetch was then not sent. Offline regression now proves the fourth candidate read is held and the optional request can fetch a mocked Bank of England RSS fixture.
+- Next natural Profile B validation is 05:45 / 06:00 review. Keep strict natural CPU acceptance below 10ms; offline profile is not production CPU evidence.
 
 ## 2026-12-26T00:07:25Z — 23:45 scheduled CPU breach; cold-start attribution investigation opened
 

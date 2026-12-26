@@ -568,3 +568,16 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - `recorded_at`: 2026-12-26T04:32:06Z.
 - PR #1407 exact-head `441d622d757c841f404910ca959dcffd88bf582d`; Source CI #51896716950 passed 47/47 packet tests and offline ledger/release checks. It generated an alternate in-memory candidate but was a duplicate of canonical PR #1406; PR closed unmerged.
 - Alternate candidate `heartbeat-measurement-7e18dbcea9b706ccc1f73237` / packet `hb-evidence-7fcba37212376c2b1990532a` is non-canonical and must not be appended. No ledger write occurred.
+
+
+## 2026-12-26T05:28:44Z — PR #1409 released as Worker v430
+- `recorded_at`: 2026-12-26T05:30:07Z.
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; production branch: `rusty-production-release-20261211`; PR #1409.
+- Base SHA: `035322dc65722c10dabba3fd382fe0c3f16af14e`; tested head: `a87eeaf4e456af90e9ecad73490863fba4603c79`; merge/release SHA: `c0233f5bdd51f13e7bb4545970a86f000176022a`; PR merged at 05:26:37Z.
+- Runtime changes: Profile B fresh discussion candidates can no longer borrow the single optional research request after three dedicated thread reads; Profile A retains borrowing. First-pass discussion prompts now surface the exact final direct question as untrusted quoted data and require an explicit first-sentence answer. Existing editorial and critic thresholds unchanged.
+- PR-head checks SUCCESS: Source CI #51902692659; fast feedback #51902692663; first-pass writing #51902692682; offline verification #51902692703; offline CPU profile #51902692689. Merge-SHA checks SUCCESS: Source CI #51902855045; first-pass writing #51902855100; controlled production release #51902855058.
+- Source artifact #17893934240. Candidate archive SHA-256 `e799eccd99405f2d9131f118e73f43f41aba523d5d58b88b5b78ddd171071a7f`; deployed `index.js` SHA-256 `a0310915fd59a1fd875889784f7d08089f37e005d7fd2a58fff0fd7c9064b8c7`; source-map SHA-256 `2f8dcb91703452337c535b0aab047355ff0438dd6a04e1655035859b5c24b03c`.
+- Controlled release completed SUCCESS at 05:28:44Z. Worker `rusty-moltbook-live` v430 / version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic. Existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, D1/AI/Workflow bindings, standard usage model and Cron `15,45 * * * *` preserved.
+- Cloudflare Free/D1 reserve, exact proof/artifact, reproducible build, no-D1-write/no-migration, safe-gap/idle, staging, binding, bundle hash, 100%-traffic and Cron checks passed. No live Moltbook action, public write, D1 row write/migration, paid service, plan/quota, model, secret, public-action-limit or spacing change.
+- Public verification follow-up: older reply `0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd` and newer reply `c9d93186-78a0-4150-b6bd-916b63b1d490` are both visible in parent post `315c76eb-4b42-4558-91bb-80ccb6b7bbc3`; neither has an individual green Verified badge. No resubmission.
+- Next operational acceptance: natural 05:45 Profile B / 06:00 review; verify RSS fetch/cursor advance, deferred candidate eligibility, first-pass writing and strict natural CPU below 10ms.
