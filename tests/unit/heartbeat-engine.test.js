@@ -2565,8 +2565,8 @@ test('a ready community discussion takes priority over a waiting notification re
 });
 
 test('returns actual community submission time and heartbeat state to the Workflow coordinator', async () => {
-  const scheduledAt = '2026-12-07T13:00:00.000Z';
-  const submittedAt = '2026-12-07T13:00:08.469Z';
+  const scheduledAt = '2026-12-07T13:15:00.000Z';
+  const submittedAt = '2026-12-07T13:15:08.469Z';
   const h = createHarness({ now: submittedAt, visibleIds: ['discussion-state-handoff'] });
   h.heartbeatState.notificationReplyDailyLimitHold = {
     status: 'exhausted',

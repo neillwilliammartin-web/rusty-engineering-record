@@ -1768,6 +1768,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
       async completeHeartbeat(completedRunId, finishedAt, outcome, nextHeartbeatAt, statePatch) {
         const persistedPatch = structuredClone(statePatch);
         if (persistedPatch.notificationReplyDailyLimitHold === null) {
+          delete state.notificationReplyDailyLimitHold;
           delete persistedPatch.notificationReplyDailyLimitHold;
         }
         Object.assign(state, persistedPatch);
