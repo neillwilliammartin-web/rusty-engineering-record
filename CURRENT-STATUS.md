@@ -1,3 +1,15 @@
+## 2026-12-26T04:32:06Z — canonical 02:45 packet validated; awaiting owner approval
+
+- PR #1405 merged at 2026-12-26T04:22:45Z (merge SHA `92fe73349be268cc649187e4d88c04c376c0b748`) and restores the original packet chronology: report retrieval after operator review, candidate recording at/after report retrieval. Exact-head Source CI #51895916191 and post-merge Source CI #51896182792 passed 46/46 packet tests, 11/11 release-approval tests, 18/18 ledger tests, committed-ledger validation and workflow YAML/parity. PR #1403's opposite at/before-review rule is superseded.
+- Canonical evidence packet is in draft PR #1406: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1406, file `evidence-packets/2026-12-26/0245-profile-b.json`. Exact head `fc12a634caa51ddccae3cfea5febfb57c412236b`; exact-head Source CI #51897019632 passed 47/47 packet tests, 11/11 release-approval, 18/18 ledger, committed-ledger validation and workflow parity. Full suite/proof/build stages skipped because no npm lockfile.
+- Canonical packet ID `hb-evidence-7fb25bbf681787b7fdb5e41a`; candidate event ID `heartbeat-measurement-8663757a0db86e6355dd2e26`; candidate generated at `2026-12-26T04:30:58Z`. Report source revision `notion-last-edited:2026-12-26T04:10:15.745Z`, retrieved `04:23:57Z`; original review `03:02:05Z`.
+- Candidate scorecard: 9 PASS, 1 SAFE_HOLD, 1 FAIL, 1 PARTIAL, 4 NOT_AVAILABLE, 1 NOT_DUE. Public reply: 1 visible, 0 Verified, 1 visible-unverified; parentRelationConfirmed=false; no green badge; no resubmission. Public-action-safety SAFE_HOLD 1/1; public-verification FAIL 0/1.
+- Policy observations: 1/3 comment/reply attempts; shared daily public cap 50 with cumulative usage unavailable; internal notification-drafting reserve limit 15 with usage unavailable; no policy violations. Cloudflare/D1/Workflow reserve snapshot is stale at 01:56:49Z; optional research allowance 1/1.
+- PR #1406 remains OPEN / DRAFT / NOT MERGED. The candidate was generated in memory against the existing ledger; the test confirmed ledger bytes unchanged. **No ledger append. Separate explicit owner approval is required.**
+- PR #1407 was a secondary duplicate validation, closed unmerged; its alternate candidate is not canonical. PR #1401/#1402 also closed unmerged. No production/runtime or live Moltbook changes.
+
+---
+
 ## 2026-12-26T04:25:31Z — first heartbeat packet validated; awaiting separate ledger approval
 
 - PR #1405 merged to `main` as `92fe73349be268cc649187e4d88c04c376c0b748`. It supersedes PR #1403's timestamp ordering: report retrieval must follow operator review, and candidate recording must be at or after report retrieval. Exact-head Source CI #51895916191 and post-merge Source CI #51896182792 both passed. Offline-only; no runtime changes.
