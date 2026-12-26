@@ -1880,3 +1880,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - £0; local Node.js built-ins and temporary fixtures only. No Cloudflare, D1, Moltbook, Notion, Firecrawl, external AI, secrets, runtime settings or live resources.
 
 **Implementation status at decision time:** branch `feat/rusty-heartbeat-import-v1-20261226`, based on main `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`. Exact-SHA CI and review pending; not merged or production-connected.
+
+
+## 2026-12-26T02:53:56Z — align live report template with canonical department schema
+
+- The Control Board defines the canonical 17 department IDs and two required measurements (this-heartbeat completion and rolling 30-day reliability), with raw numerators/denominators for both.
+- The Notion Live Feed Template had a legacy, mismatched set of 17 labels and omitted the rolling raw numerator/denominator. It has now been corrected to the canonical IDs and columns.
+- Current public publishing allowance remains 50 shared comments/replies per API key per UTC day, with no separate notification-reply publishing sub-cap; 3 actions per heartbeat and 21-second spacing remain. Historical 15/day entries are superseded.
+- No production setting or live resource changed.
+
+**recorded_at:** `2026-12-26T02:53:56Z`.
