@@ -18,7 +18,7 @@ test('first reviewed natural heartbeat validates and produces an unappended meas
   const ledgerText = readFileSync(resolve('learning-ledger/2026-12.jsonl'), 'utf8');
   const candidate = createMeasurementCandidate(
     packet,
-    '2026-12-26T04:14:51Z',
+    '2026-12-26T04:17:52Z',
     ledgerText
   );
 
