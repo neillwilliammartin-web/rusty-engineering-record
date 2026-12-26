@@ -2185,7 +2185,7 @@ test('Profile B continues after an accepted but unverified write without a compl
       assert.equal(envelope.phase, 'public-write');
       assert.equal(envelope.publicWrites, 1);
       assert.equal(sleeps.length, 1);
-      assert.equal(sleeps[0].duration, '11 seconds');
+      assert.equal(sleeps[0].duration, '21 seconds');
       return {
         status: 'submitted',
         job: { id: secondActionId, kind: 'thread-participation', state: 'completed' },
