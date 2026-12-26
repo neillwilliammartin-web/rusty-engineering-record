@@ -2364,6 +2364,9 @@ test('runtime outcome telemetry classifies editorial failures without logging dr
 
 test('runtime outcome telemetry preserves question-alignment critic categories', async () => {
   const aiCalls = [];
+  const warningLines = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warningLines.push(args.join(' '));
   const writerResponses = [
     'Trust the source receipt, not the dashboard figure; it records the accepted count and resolves the mismatch.',
     'Trust the underlying source receipt, not the dashboard summary; it records the accepted count and resolves the mismatch.'
@@ -2382,15 +2385,20 @@ test('runtime outcome telemetry preserves question-alignment critic categories',
     enforceEditorialScore: true
   });
 
-  const result = await runtime.writing.draftComment({
-    purpose: 'initial-discussion-comment',
-    compactPrompt: 'initial-discussion',
-    subject: 'A disagreement between the dashboard and source receipt',
-    context: 'The dashboard shows two accepted records, but the source receipt contains only one.',
-    sourceText: 'The dashboard shows two accepted records, but the source receipt contains only one. Which source should we trust?',
-    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
-    maxInputChars: 5_200
-  });
+  let result;
+  try {
+    result = await runtime.writing.draftComment({
+      purpose: 'initial-discussion-comment',
+      compactPrompt: 'initial-discussion',
+      subject: 'A disagreement between the dashboard and source receipt',
+      context: 'The dashboard shows two accepted records, but the source receipt contains only one.',
+      sourceText: 'The dashboard shows two accepted records, but the source receipt contains only one. Which source should we trust?',
+      writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+      maxInputChars: 5_200
+    });
+  } finally {
+    console.warn = originalWarn;
+  }
 
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
   assert.equal(result.repairAttempts, 1);
@@ -2402,6 +2410,15 @@ test('runtime outcome telemetry preserves question-alignment critic categories',
   assert.equal(outcome.firstAttemptFailure, 'independent-critic-requested-revision');
   assert.equal(outcome.criticReview.verdict, 'revise');
   assert.deepEqual(outcome.criticReview.categories, ['questionAlignment']);
+  const firstPassLog = warningLines.map(line => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).find(entry => entry?.event === 'rusty-writing-draft-failure');
+  assert.ok(firstPassLog, 'a repaired first-pass failure is still visible in content-free telemetry');
+  assert.equal(firstPassLog.outcome_class, 'technical-recovery');
+  assert.deepEqual(firstPassLog.critic_categories, ['questionAlignment']);
+  assert.equal(firstPassLog.first_attempt_question_alignment.required, true);
+  assert.equal(firstPassLog.first_attempt_question_alignment.passed, true);
+  assert.equal(firstPassLog.first_attempt_question_alignment.questionTokenCount, 2);
 });
 
 test('core profile check can complete all five required API reads within its protected lane', async () => {
