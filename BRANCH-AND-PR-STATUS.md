@@ -1,3 +1,12 @@
+## 2026-12-26T04:17:03Z — PR #1403 merged; timestamp chronology correction complete
+
+- PR #1403 merged at 2026-12-26T04:15:53Z from exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a` as merge SHA `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`.
+- Exact-head Source CI #51895384869 and post-merge Source CI #51895458311 SUCCESS; 11/11 release approval, 18/18 ledger and 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity passed. Full suite/proof/build steps skipped because no npm lockfile; no runtime build/deployment.
+- PR #1403 changes only offline packet validation, 46 tests and contract chronology. PR #1401/#1402 closed unmerged and preserved; their stale branches must not be merged/rebased. PR #1399/#1400 remain merged.
+- No production source, Worker, Workflow, D1, Cron, model, secret, quota, public-action limit, live Moltbook activity or learning-ledger append changed.
+
+---
+
 ## 2026-12-26T04:12:16Z — PR #1397 closed unmerged as superseded
 
 - PR #1397 `docs: align Rusty Evolution evidence contract with v1.1` closed unmerged at 04:12:05Z. Its exact head was `6089b0763f7c0bd5d8faed27fb0850e0b072cab7`; its branch is preserved and was not deleted or rewritten.
