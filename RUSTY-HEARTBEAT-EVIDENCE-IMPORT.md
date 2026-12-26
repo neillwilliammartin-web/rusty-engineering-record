@@ -24,7 +24,7 @@ Required fields:
 - review_state must be completed-reviewed. In-progress, unreviewed, partial or unknown reports are rejected.
 - measurement_policy_version must match the owner-approved department-completion-v1 policy.
 - measurement_policy_effective_at must match the control-board policy timestamp, 2026-12-26T02:03:21.778Z.
-- rolling_30d_window_start_at records the first eligible heartbeat review in the new policy window.
+- rolling_30d_window_start_at equals max(first eligible heartbeat reviewed_at, current reviewed_at minus 30 days). The first eligible heartbeat starts the window at its own reviewed_at; once the dataset is older than 30 days, the window advances on each reviewed heartbeat.
 
 The CLI rejects test fixtures. Tests use test_fixture=true and an explicit fixture-heartbeat-not-real- identifier through a test-only API option. A fixture can never be imported as operational evidence.
 
@@ -65,7 +65,7 @@ Status rules:
 - N_A: both current counts and both rolling counts are null; use only when genuinely inapplicable.
 - SAFE_HOLD: only the public-action-safety department, with its own positive safety-check denominator fully completed. Do not count the unsafe action that was blocked as a failed task.
 
-Rolling numerator and denominator must both be present or both null. Completed cannot exceed eligible. A zero rolling denominator requires zero completions. The first eligible heartbeat establishes rolling_30d_window_start_at at its reviewed_at timestamp; subsequent packets must retain the exact established window. Pre-policy reports cannot enter the new measurement window and historic PASS/PARTIAL labels must never be backfilled into numeric denominators.
+Rolling numerator and denominator must both be present or both null. Completed cannot exceed eligible. A zero rolling denominator requires zero completions. The first eligible heartbeat establishes the earliest measurement timestamp. For each later packet, rolling_30d_window_start_at must equal max(that first eligible reviewed_at, this packet's reviewed_at minus 30 days). It therefore remains at the first eligible review during the initial 30 days, then advances as a true rolling 30-day window. It must never be reset forward to hide eligible history or moved backward into pre-policy time. Pre-policy reports cannot enter the new measurement window and historic PASS/PARTIAL labels must never be backfilled into numeric denominators.
 
 ## Public activity and notifications
 
@@ -113,7 +113,7 @@ Each resource value has evidence references. Values above a reported limit must 
 
 - A duplicate packet_id is rejected.
 - A second measurement for the same heartbeat is rejected unless correction_of_event_id identifies the one exact prior event. A valid correction is append-only and lists the prior event in supersedes; no existing ledger entry is overwritten.
-- The first measurement establishes the rolling window at its reviewed_at. Later packets must use the same window start.
+- The first measurement establishes the earliest eligible reviewed_at. Each packet uses max(first eligible reviewed_at, current reviewed_at minus 30 days), so the window advances after the first 30 days.
 - validate reads the packet and optionally the ledger; it makes no writes.
 - candidate validates the complete packet and existing ledger, then emits one review-required measurement event as JSON to stdout. It never writes to the ledger or creates a candidate file.
 - A human must review the complete candidate and evidence references. Only then may the existing ledger append helper be used as a separate action, followed by readback of the exact event ID.
