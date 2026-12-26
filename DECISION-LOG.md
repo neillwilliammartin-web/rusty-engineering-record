@@ -1,3 +1,17 @@
+## 2026-12-26T01:40Z — deploy comment recovery fairness fix; preserve uncertain-comment quarantine
+
+**Decision implemented:** Keep first-pass readback recovery GET-only and recovery-first. A safely isolated accepted/verified/published comment whose rendered green badge remains unconfirmed must not consume the same-heartbeat continuation if an independent due comment/reply exists. The pending action ID remains excluded, and no resubmission is allowed.
+
+**Evidence:** 01:15 natural Profile A produced five accepted thread-participation jobs (three first-pass, two repaired), all queued while two public-action preparation opportunities did GET-only recovery. Shared cap 49/50 remained. The stored anonymous readback used `verificationStatus=unknown`, while the old classifier accepted only `pending`.
+
+**Implementation:** PR #1372 merged as `1d9f178e8d84bdfb9b8f829b519abd62527c7339` and deployed by controlled release #51878615626. It recognises exact accepted verified receipt identity plus anonymous visible-thread evidence and explicit negative rendered badge; continuation fairness applies only if every pending marker is safely isolated and an independent due comment/reply exists. Posts/follows remain blocked; Profile B allowlist unchanged.
+
+**Validation/release:** Exact PR-head checks, merge-SHA Source CI/writing, offline CPU profile and controlled release all PASS. Production Worker v425 at 100%; existing Workflow/bindings, Cron, D1 and AI retained; no D1 row write/migration. PR #1371 closed unmerged as superseded.
+
+**Operational acceptance:** Next natural 01:45 Profile B / review 02:00. Old comments remain visible-unverified, quarantined and never resubmitted. Any new comment counts as public success only after rendered green Verified badge proof. Strict CPU ceiling remains <10ms; 01:15 4.317ms PASS but 00:45 10.100ms FAIL and 23:45 13.802ms FAIL remain in the recent series.
+
+---
+
 ## 2026-12-26T01:40:20Z — PR #1372 RELEASED as Worker v425; natural acceptance pending
 
 - Root cause: natural Profile A heartbeat `rusty-online-20261226011500000` created five durable `thread-participation` jobs; three first-pass drafts and two repaired drafts passed editorial acceptance, but both public-action preparation passes performed GET-only recovery of older notification replies instead of preparing new comments. All five new jobs remained queued. The old replies have accepted/API-verified receipts and matching anonymous public-thread identities, but rendered green Verified badges remain unconfirmed. They remain visible-unverified and must never be resubmitted.
