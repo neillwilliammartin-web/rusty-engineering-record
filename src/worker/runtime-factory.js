@@ -362,15 +362,30 @@ export function createRustyWorkerRuntime(env, {
     limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications',
     initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'notifications', WORKER_SUBREQUEST_BUDGET_PLAN.notifications)
   });
-  // Profile B's seven discovery sources and three thread-comment reads have
-  // separate protected pools. Its optional conversation-post/RSS/follow pool
-  // is capped at one; Profile A retains four optional, four discovery and three
-  // thread-comment requests. Neither profile can borrow from another lane.
+  // Profile B's seven discovery sources remain isolated from optional work.
+  // Both profiles use their dedicated three-request thread-read pool first;
+  // higher-priority discussion candidates may then borrow unused optional
+  // research capacity. Discovery never lends, and the aggregate per-profile
+  // research allowance remains eleven requests.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
-    threadReadFetch: researchThreadReadFetch
+    threadReadFetch: researchThreadReadBudgetedFetch
   } = createResearchSubrequestBudgetPools(runtimeFetch, { workProfile, budgetSnapshot: subrequestBudgetSnapshot });
+  // Fresh discussion candidates outrank RSS/follow work. Spend the dedicated
+  // thread-read allowance first, then borrow only still-unused optional research
+  // requests. The discovery pool and the aggregate 11-request research ceiling
+  // remain protected; no additional Cloudflare subrequest capacity is created.
+  const researchThreadReadFetch = async (...args) => {
+    try {
+      return await researchThreadReadBudgetedFetch(...args);
+    } catch (error) {
+      if (error?.code !== 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+          error?.budgetName !== 'research-thread-reads' ||
+          error?.notSent !== true) throw error;
+      return researchOptionalFetch(...args);
+    }
+  };
   const publicActionFetch = createSubrequestBudgetFetch(runtimeFetch, {
     limit: WORKER_SUBREQUEST_BUDGET_PLAN.publicActions, name: 'public-actions',
     initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'public-actions', WORKER_SUBREQUEST_BUDGET_PLAN.publicActions)
@@ -405,7 +420,8 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchThreadReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchThreadReadFetch,
-    // Each thread read has a dedicated request, independent of discovery and RSS.
+    // The dedicated thread pool is used first; only after it is exhausted can
+    // higher-priority discussion candidates borrow unused optional research requests.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
@@ -511,7 +527,16 @@ export function createRustyWorkerRuntime(env, {
       return researchThreadReadSources.getDiscussionThread(postId, { post });
     },
     getDiscussionDiscoveryBudgetSnapshot: () => researchDiscoverySources.getBudgetSnapshot(),
-    getDiscussionThreadBudgetSnapshot: () => researchThreadReadSources.getBudgetSnapshot(),
+    getDiscussionThreadBudgetSnapshot: () => {
+      const dedicated = researchThreadReadBudgetedFetch.getBudgetSnapshot();
+      const optional = researchOptionalFetch.getBudgetSnapshot();
+      return Object.freeze({
+        name: 'research-thread-reads',
+        limit: dedicated.limit + optional.limit,
+        used: dedicated.used + optional.used,
+        remaining: dedicated.remaining + optional.remaining
+      });
+    },
     listDiscussions: researchDiscoverySources.listDiscussions,
     readDiscussionDiscoverySourceWorkUnit: researchDiscoverySources.readDiscussionDiscoverySourceWorkUnit,
     combineDiscussionDiscoverySourceResults: researchDiscoverySources.combineDiscussionDiscoverySourceResults,
@@ -1460,7 +1485,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
     notifications: notificationFetch,
     'research-optional': researchOptionalFetch,
     'research-discovery': researchDiscoveryFetch,
-    'research-thread-reads': researchThreadReadFetch,
+    'research-thread-reads': researchThreadReadBudgetedFetch,
     'public-actions': publicActionFetch,
     'authoritative-readback': readbackFetch,
     'readback-recovery': readbackRecoveryFetch

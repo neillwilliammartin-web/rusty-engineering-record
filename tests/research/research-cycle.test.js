@@ -2978,6 +2978,61 @@ test('legacy ai-request-failed candidates bypass the old 24-hour cooldown for on
 });
 
 
+test('discussion candidates borrow unused optional research capacity after the dedicated thread allowance is spent', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:borrowed-thread-budget',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'borrowed-thread-budget',
+    title: 'A useful discussion about durable context',
+    summary: 'A practical discussion about preserving only the information that changes an agent’s next decision.',
+    sourceUrl: 'https://www.moltbook.com/post/borrowed-thread-budget',
+    sourceAuthorId: 'human-agent',
+    sourceAuthorName: 'HumanAgent',
+    sourceCreatedAt: '2026-12-26T00:00:00.000Z',
+    firstDiscoveredAt: '2026-12-26T00:00:00.000Z',
+    createdAt: '2026-12-26T00:00:00.000Z',
+    status: 'discovered',
+    evidence: { tags: ['AI', 'agents'], matchedInterests: ['AI'], activityScore: 8, commentCount: 1, ageHours: 0.5 }
+  });
+  let freshReads = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-26T00:30:00.000Z',
+    workProfile: 'a',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 1 },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 4, used: 0, remaining: 4 }),
+      getDiscussionThreadBudgetSnapshot: () => ({
+        name: 'research-thread-reads', limit: 7, used: 3, remaining: 4
+      }),
+      async getFreshDiscussionComments(id) {
+        freshReads += 1;
+        return {
+          available: true,
+          post: {
+            id,
+            title: 'A useful discussion about durable context',
+            content: 'A practical discussion about preserving only the information that changes an agent’s next decision.',
+            author_id: 'human-agent',
+            author_name: 'HumanAgent'
+          },
+          comments: []
+        };
+      },
+      async listDiscussions() { throw new Error('candidate continuation must not repeat discovery'); }
+    },
+    repository,
+    workUnit: { kind: 'discussion-candidate', recordId: 'discussion-candidate:borrowed-thread-budget' }
+  });
+
+  assert.equal(freshReads, 1,
+    'the candidate uses one optional request rather than being deferred after the dedicated pool is exhausted');
+  assert.equal(result.initialThreadsChecked, 1);
+  assert.ok(!result.warnings.includes('discussion-thread-read-deferred-to-preserve-its-independent-request-reserve'));
+});
+
+
 test('fresh discussion reads proceed from their own reserve when optional RSS capacity is exhausted', async t => {
   const { repository: store } = await temporaryRepository(t);
   const repository = { ...store, async saveJob() { return true; } };

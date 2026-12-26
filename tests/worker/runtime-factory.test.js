@@ -2429,17 +2429,74 @@ test('joined conversation reads split the full post and comments across their ex
   await capturedSources.getDiscussionThread('optional-thread');
   assert.equal(capturedSources.getBudgetSnapshot().used, 1,
     'the full joined-conversation post snapshot uses one optional request');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 1,
-    'live joined-conversation comments use one protected thread-read request');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 2,
+    'the effective thread-read capacity counts the optional full-post request and the protected comments request');
 
   await capturedSources.getFreshDiscussionComments('fresh-thread');
-  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 2,
-    'fresh candidate comment reads also consume the protected thread-read pool');
+  assert.equal(capturedSources.getDiscussionThreadBudgetSnapshot().used, 3,
+    'fresh candidate comment reads consume the dedicated thread-read pool within the effective combined capacity');
   assert.equal(capturedSources.getBudgetSnapshot().used, 1);
   assert.deepEqual(requests, [
     '/api/v1/posts/optional-thread',
     '/api/v1/posts/optional-thread/comments',
     '/api/v1/posts/fresh-thread/comments'
+  ]);
+});
+
+
+test('fresh discussion reads borrow unused optional requests after the dedicated thread pool is exhausted', async () => {
+  let capturedSources = null;
+  const requests = [];
+  const runtime = createTestRuntime(env({ RUSTY_PUBLIC_ACTIONS_ENABLED: 'true' }), {
+    workProfile: 'a',
+    budgetScopeId: 'research-budget-test',
+    fetchImpl: async input => {
+      const url = typeof input === 'string' ? input : input.url;
+      requests.push(new URL(url).pathname);
+      return new Response(JSON.stringify({
+        success: true,
+        data: { post: { id: 'thread-read' }, comments: [] }
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+    researchCycle: async ({ sources }) => {
+      capturedSources = sources;
+      return { status: 'completed', warnings: [] };
+    }
+  });
+
+  await runtime.ports.research.runCycle({
+    now: '2026-12-26T00:30:00.000Z',
+    workProfile: 'a'
+  });
+
+  assert.ok(capturedSources);
+  assert.deepEqual(capturedSources.getDiscussionThreadBudgetSnapshot(), {
+    name: 'research-thread-reads', limit: 7, used: 0, remaining: 7
+  });
+  for (let index = 0; index < 3; index += 1) {
+    await capturedSources.getFreshDiscussionComments('dedicated-' + index);
+  }
+  assert.deepEqual(capturedSources.getDiscussionThreadBudgetSnapshot(), {
+    name: 'research-thread-reads', limit: 7, used: 3, remaining: 4
+  });
+  assert.equal(capturedSources.getBudgetSnapshot().used, 0,
+    'the optional pool remains untouched while the dedicated thread allowance is available');
+
+  await capturedSources.getFreshDiscussionComments('borrowed-thread');
+
+  assert.deepEqual(capturedSources.getDiscussionThreadBudgetSnapshot(), {
+    name: 'research-thread-reads', limit: 7, used: 4, remaining: 3
+  });
+  const persisted = runtime.getSubrequestBudgetSnapshot();
+  assert.equal(persisted.lanes['research-thread-reads'].used, 3,
+    'the durable envelope keeps the dedicated lane limit and usage separate');
+  assert.equal(persisted.lanes['research-optional'].used, 1,
+    'the borrowed request is charged to the optional pool, not hidden');
+  assert.deepEqual(requests, [
+    '/api/v1/posts/dedicated-0/comments',
+    '/api/v1/posts/dedicated-1/comments',
+    '/api/v1/posts/dedicated-2/comments',
+    '/api/v1/posts/borrowed-thread/comments'
   ]);
 });
 
