@@ -658,12 +658,8 @@ export function validateHeartbeatPacket(packet, options = {}) {
   if (packet.report_source.export_sha256 !== undefined && !SHA256.test(packet.report_source.export_sha256)) {
     fail('report_source.export_sha256 must be a SHA-256 digest.');
   }
-  const reportRetrievedAt = timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at');
-  if (finished !== null && reportRetrievedAt < finished) {
-    fail('The report must be retrieved at or after heartbeat finish.');
-  }
-  if (reportRetrievedAt > timestamp(packet.reviewed_at, 'reviewed_at')) {
-    fail('The report must be retrieved at or before operator review.');
+  if (timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at') < timestamp(packet.reviewed_at, 'reviewed_at')) {
+    fail('The report must be retrieved after the operator review.');
   }
 
   if (packet.measurement_policy_version !== MEASUREMENT_POLICY.version ||
@@ -707,8 +703,8 @@ export function validateHeartbeatPacket(packet, options = {}) {
 export function createMeasurementCandidate(packet, recordedAt, existingLedgerText = '', options = {}) {
   validateHeartbeatPacket(packet, options);
   timestamp(recordedAt, 'recorded_at', true);
-  if (timestamp(recordedAt, 'recorded_at', true) < timestamp(packet.reviewed_at, 'reviewed_at')) {
-    fail('recorded_at cannot precede operator review.');
+  if (timestamp(recordedAt, 'recorded_at', true) < timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at')) {
+    fail('recorded_at cannot precede report retrieval.');
   }
   const existing = parseLearningLedger(existingLedgerText);
   if (existing.some(event => event.packet_id === packet.packet_id)) {
