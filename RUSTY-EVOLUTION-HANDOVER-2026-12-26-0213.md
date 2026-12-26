@@ -6,7 +6,7 @@
 - Main now contains the local/offline validator/append helper at `tools/rusty-learning-ledger/ledger.mjs`, commit `2f47334d1880a8dea0bafc6585fd0234bf519002`.
 - The helper is Node.js built-ins only; no production or network integration.
 
-## Current test milestone — pending CI
+## Test milestone — COMPLETE (PR #1377 merged)
 
 - Branch: `test/rusty-learning-ledger-offline-20261226`
 - Base: main SHA `2f47334d1880a8dea0bafc6585fd0234bf519002`
@@ -14,7 +14,7 @@
 - Workflow: dedicated Source CI step runs `node --test tests/unit/rusty-learning-ledger.test.js`.
 - Test file commit: `5f3f1331ca5d7c83e28e9b90ecb8fda7a7f58ec1`.
 - Workflow commit: `2c52792e58ed75d4bb9462451cd7a32e71378858`.
-- Exact-head CI is not yet verified. No test-pass claim.
+- Exact-head PR Source CI run #51882537145 passed: 17/17 ledger fixture tests, 0 failures; full Source CI succeeded for head `32c2fe7d58e65638d03263daadbd50e5a112ee25`.
 
 ## Coordination
 
