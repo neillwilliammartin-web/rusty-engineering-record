@@ -1,3 +1,16 @@
+## 2026-12-26T04:32:06Z — canonical candidate ready for owner review; no ledger append
+
+- PR #1405 merged at 2026-12-26T04:22:45Z (merge SHA `92fe73349be268cc649187e4d88c04c376c0b748`) and restores the original packet chronology: report retrieval after operator review, candidate recording at/after report retrieval. Exact-head Source CI #51895916191 and post-merge Source CI #51896182792 passed 46/46 packet tests, 11/11 release-approval tests, 18/18 ledger tests, committed-ledger validation and workflow YAML/parity. PR #1403's opposite at/before-review rule is superseded.
+- Canonical packet: PR #1406 (OPEN / DRAFT / NOT MERGED), exact head `fc12a634caa51ddccae3cfea5febfb57c412236b`, packet file `evidence-packets/2026-12-26/0245-profile-b.json`. Candidate event ID `heartbeat-measurement-8663757a0db86e6355dd2e26`, packet ID `hb-evidence-7fb25bbf681787b7fdb5e41a`, generated at `2026-12-26T04:30:58Z`.
+- Source chronology: report review `03:02:05Z`; corrected Notion revision `notion-last-edited:2026-12-26T04:10:15.745Z`; retrieved `04:23:57Z`; candidate generated `04:30:58Z`. Retrieval is after review; candidate is after retrieval.
+- Exact-head Source CI #51897019632: 47/47 heartbeat packet tests passed (including real packet and in-memory candidate generation), 11/11 release-approval, 18/18 ledger, committed-ledger validation and workflow parity passed. The test read the current ledger and asserted its bytes unchanged. Full suite/proof/build stages skipped due no npm lockfile.
+- Scorecard: 9 PASS, 1 SAFE_HOLD, 1 FAIL, 1 PARTIAL, 4 NOT_AVAILABLE, 1 NOT_DUE. The reply remains visible-unverified, no individual green Verified badge and parentRelationConfirmed=false; no resubmission.
+- PR #1407 was a separate duplicate validation, closed unmerged. Its alternate candidate IDs must not be appended. PR #1401/#1402 closed unmerged.
+- **Next:** present PR #1406 and the candidate to the owner. Do not append the learning ledger until separate explicit owner approval. If approved, regenerate the candidate with the actual append timestamp and verify the exact append/readback; otherwise leave PR #1406 draft and ledger unchanged.
+- No production/runtime change, live Moltbook action, packet import or ledger append occurred.
+
+---
+
 ## 2026-12-26T04:25:31Z — first heartbeat packet validated; awaiting separate ledger approval
 
 - PR #1405 merged to `main` as `92fe73349be268cc649187e4d88c04c376c0b748`. It supersedes PR #1403's timestamp ordering: report retrieval must follow operator review, and candidate recording must be at or after report retrieval. Exact-head Source CI #51895916191 and post-merge Source CI #51896182792 both passed. Offline-only; no runtime changes.
