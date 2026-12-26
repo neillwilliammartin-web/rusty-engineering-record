@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.3 candidate — durable learning record and local/offline JSONL helper are on main; the reviewed-heartbeat packet validator and measurement-candidate generator are under PR #1393. Exact-SHA Source CI is being completed; not yet merged.  
+**Status:** v0.3 — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394. The first live natural-heartbeat packet is still pending manual preparation and review.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -110,6 +110,6 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-**In progress:** implement the v1 offline reviewed-heartbeat packet validator and deterministic measurement-candidate generator described in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. It reads only an operator-prepared sanitised local JSON packet and the local ledger for duplicate/correction checks. It must preserve exact source references, timestamps, the 17 departments, raw numerator/denominator counts, unavailable states, public visibility versus green Verified status, exact Cron microseconds, and observed-versus-inferred-versus-unknown distinctions.
+**Next:** use the merged v1 offline validator on one eligible natural heartbeat after the measurement policy's effective time. The operator prepares a sanitised local packet from the completed-reviewed heartbeat report; ChatGPT validates it and previews a deterministic candidate. Review provenance, all 17 department counts, exact rolling-window boundaries, public rendered verification, Cron CPU microseconds and reserve evidence. Do not append automatically; any append remains a separate explicit decision.
 
-The candidate generator emits JSON to stdout and never appends automatically. Use fixture-only tests and exact-SHA Source CI. No automatic report scanning, Notion retrieval, connected telemetry, production credentials, D1, Worker, scheduled ingestion or production integration is in scope.
+No automatic report scanning, Notion retrieval, connected telemetry, production credentials, D1, Worker, scheduled ingestion, production integration or historical backfill is in scope.
