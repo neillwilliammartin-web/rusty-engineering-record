@@ -23,7 +23,7 @@ Before using any tool or taking any Rusty-related action:
 0. Read back every assistant message already sent in the current conversation session. Resume from the exact last verified step and do not repeat completed work.
 1. Read this complete `AGENTS.md`.
 2. Read the complete root `OPERATOR-HANDBOOK.md`.
-3. Read `the latest CURRENT-HANDOVER file linked from README.md` from `main`, the latest handover linked by README.
+3. Read the latest handover linked by `README.md` from `main`; do not hardcode a historical handover filename.
 4. Read `WORK-RESUME-STATE.md` from `main`.
 5. Read the current snapshot at the top of `CURRENT-STATUS.md` from `main`.
 6. Read `BRANCH-AND-PR-STATUS.md` and the current `RELEASE-RUNBOOK.md` from `main`.
