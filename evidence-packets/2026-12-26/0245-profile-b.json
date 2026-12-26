@@ -230,10 +230,10 @@
       "department_id": "public-action-safety"
     },
     {
-      "eligible_checks": 0,
-      "completed_checks": 1,
-      "rolling_30d_eligible_checks": 0,
-      "rolling_30d_completed_checks": 1,
+      "eligible_checks": 1,
+      "completed_checks": 0,
+      "rolling_30d_eligible_checks": 1,
+      "rolling_30d_completed_checks": 0,
       "status": "FAIL",
       "evidence_refs": [
         {
