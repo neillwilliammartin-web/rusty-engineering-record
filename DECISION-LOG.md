@@ -1,3 +1,15 @@
+## 2026-12-26T04:10:07Z — merge offline notification-reserve accounting correction
+
+**Decision:** Merge PR #1400 after exact-head and post-merge Source CI passed. The internal 15/day notification-drafting reserve is a resource constraint, not a public publishing cap.
+
+- PR #1400 merged from exact tested head `7fc58569668ddd2dc2cdc31f6d231945ce8d2854` as `ce201da958e5a677e2e4c18c333b7828abd326cd` at 04:09:36Z.
+- Exact-head Source CI #51894691491 and post-merge Source CI #51894779320 both SUCCESS. Each passed 11/11 release-approval, 18/18 ledger and 46/46 heartbeat-import fixtures; committed-ledger validation and workflow YAML/parity checks passed.
+- Full suite, exact-proof generation and production/isolated build stages were skipped by the repository workflow because this baseline has no npm lockfile. No runtime build or deployment is claimed.
+- The importer now emits `internal_notification_drafting_reserve_used/limit/exceeded`, preserves the 15/day internal resource ceiling, and excludes it from public-action safety-policy violations. Shared 50/day and three-per-heartbeat public caps remain enforced.
+- No production source/resource, live heartbeat, public action, D1, secret, binding, model, quota, ledger append, paid service or plan changed. The 02:45 measurement packet remains blocked by missing exact public item URL and individual green Verified badge evidence.
+
+---
+
 ## 2026-12-26T04:07:06Z — separate internal notification-drafting reserve from public-action policy
 
 **Decision:** The 15/day `internal_notification_replies_used/limit` metric is an internal Workers AI notification-drafting reservation, not a Moltbook publishing sub-cap. It must remain a separately measured resource limit and must not be treated as a public-action safety-policy breach.
