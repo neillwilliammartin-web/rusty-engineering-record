@@ -332,6 +332,11 @@ function validatePublicActivity(value, allowTestFixtures = false) {
     }
   }
 
+  const commentAttempts = value.action_counts.comment.attempted;
+  const replyAttempts = value.action_counts.reply.attempted;
+  if (commentAttempts !== null && replyAttempts !== null && commentAttempts + replyAttempts > 3) {
+    fail('Published comment/reply attempts cannot exceed three per heartbeat.');
+  }
   for (const [key, count] of Object.entries(value.notification_counts)) {
     nullableInteger(count, 'public_activity.notification_counts.' + key);
     const field = 'notification_' + key;
@@ -502,6 +507,15 @@ function validateResources(value, allowTestFixtures = false) {
     ['internal_notification_replies_used', 'internal_notification_replies_limit'],
     ['internal_published_comment_replies_used', 'internal_published_comment_replies_limit']
   ], 'internal_budget', allowTestFixtures);
+
+  if (value.internal_budgets.internal_notification_replies_limit !== null &&
+      value.internal_budgets.internal_notification_replies_limit !== 15) {
+    fail('The notification-reply subcap is fixed at 15 per UTC day.');
+  }
+  if (value.internal_budgets.internal_published_comment_replies_limit !== null &&
+      value.internal_budgets.internal_published_comment_replies_limit !== 50) {
+    fail('The shared published comment/reply cap is fixed at 50 per UTC day.');
+  }
 }
 
 function validateClaims(value, name, inference = false, allowTestFixtures = false) {
