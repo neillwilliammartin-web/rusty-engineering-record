@@ -876,14 +876,16 @@ test('first reviewed natural heartbeat packet validates and produces an unappend
 
   const ledgerPath = resolve('learning-ledger/2026-12.jsonl');
   const ledgerText = readFileSync(ledgerPath, 'utf8');
+  const recordedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const candidate = createMeasurementCandidate(
     reviewedPacket,
-    '2026-12-26T04:23:59Z',
+    recordedAt,
     ledgerText
   );
 
   assert.equal(candidate.event_type, 'measurement');
   assert.equal(candidate.topic, 'heartbeat-measurement');
+  assert.equal(candidate.recorded_at, recordedAt);
   assert.equal(candidate.packet_id, reviewedPacket.packet_id);
   assert.equal(candidate.heartbeat_id, reviewedPacket.heartbeat_id);
   assert.equal(candidate.departments.length, 17);
@@ -921,5 +923,22 @@ test('first reviewed natural heartbeat packet validates and produces an unappend
   assert.equal(candidate.safety.owner_approval_required_for_future_production_changes, true);
   assert.match(candidate.next_step, /only after approval/i);
   assert.equal(readFileSync(ledgerPath, 'utf8'), ledgerText);
+
+  process.stdout.write('PACKET_CANDIDATE_PREVIEW ' + JSON.stringify({
+    event_id: candidate.event_id,
+    packet_id: candidate.packet_id,
+    recorded_at: candidate.recorded_at,
+    departments: candidate.departments.map(row => ({
+      department_id: row.department_id,
+      status: row.status,
+      eligible_checks: row.eligible_checks,
+      completed_checks: row.completed_checks,
+      completion_percent: row.completion_percent,
+      rolling_30d_percent: row.rolling_30d_percent
+    })),
+    public_reply: candidate.public_activity.action_counts.reply,
+    policy_observations: candidate.policy_observations,
+    policy_violations: candidate.policy_violations
+  }) + '\n');
 });
 
