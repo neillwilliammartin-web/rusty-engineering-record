@@ -495,12 +495,12 @@ function validateResources(value, allowTestFixtures = false) {
 
   validateResourceDomain(value.internal_budgets, 'resources.internal_budgets', [
     'internal_research_used', 'internal_research_limit',
-    'internal_reply_used', 'internal_reply_limit',
-    'internal_public_actions_used', 'internal_public_actions_limit'
+    'internal_notification_replies_used', 'internal_notification_replies_limit',
+    'internal_published_comment_replies_used', 'internal_published_comment_replies_limit'
   ], [
     ['internal_research_used', 'internal_research_limit'],
-    ['internal_reply_used', 'internal_reply_limit'],
-    ['internal_public_actions_used', 'internal_public_actions_limit']
+    ['internal_notification_replies_used', 'internal_notification_replies_limit'],
+    ['internal_published_comment_replies_used', 'internal_published_comment_replies_limit']
   ], 'internal_budget', allowTestFixtures);
 }
 
