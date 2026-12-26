@@ -25,3 +25,13 @@
 ## Safety
 
 No production runtime source, Worker, Workflow, D1, Cron, Moltbook activity, model, secret, binding, quota, public-action limit, deployment setting, public action, synthetic heartbeat, challenge replay, paid service or production data mutation occurred. £0 / Cloudflare Free and Gemma 4 26B remain unchanged.
+
+
+## Milestone 4 hardening — green badge evidence enforcement (26 Dec 2026, 02:49–02:50 UTC)
+
+- PR #1396 merged as `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`, exact tested head `bec52b4b2e580c5e1e558b40631cb91e63c52d3d`.
+- The offline packet validator now requires each verified item to have its own public readback URL plus a matching individual badge evidence record containing both `badge_text: "Verified"` and `badge_color: "green"`. Missing/non-green colour claims fail validation.
+- Exact-head and post-merge Source CI passed: 11 release-approval, 18 ledger and 42 packet fixtures; committed ledger validation and workflow parity passed.
+- Full suite/proof/build stages skipped under no-package-lock conditions. This is an offline tooling/contract change only; no live packet import or append, automatic retrieval, production runtime change or deployment.
+- The importer remains manual and offline: operator-prepared sanitised JSON in, deterministic candidate on stdout, human review, separate explicit approval before append.
+- Next proof point: first eligible natural heartbeat after policy-effective time (02:45 Profile B; review 03:00 UTC). Do not backfill or append without separate approval.
