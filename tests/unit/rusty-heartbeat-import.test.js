@@ -392,7 +392,7 @@ test('candidate generation is deterministic and does not invent a lesson', () =>
 
 test('duplicate heartbeat imports are blocked', () => {
   const first = createMeasurementCandidate(packet(), time.recorded, '');
-  assert.throws(() => createMeasurementCandidate(packet(), time.recorded, JSON.stringify(first) + '\n'), /Duplicate heartbeat import/);
+  assert.throws(() => createMeasurementCandidate(packet(), time.recorded, JSON.stringify(first) + '\n'), /Duplicate packet_id|Duplicate heartbeat import/);
 });
 
 test('correction must reference the exact prior event and creates an append-only correction', () => {
