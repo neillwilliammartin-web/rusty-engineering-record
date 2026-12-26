@@ -2257,6 +2257,8 @@ test('compact initial-discussion prompts preserve long final questions and make 
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
   assert.ok(prompt.includes(question), 'the system prompt must retain the exact final question');
+  assert.ok(prompt.slice(0, prompt.indexOf('Brief: ')).includes(question),
+    'the dedicated first-pass cue must retain the complete final question, not a 120-character prefix');
   assert.ok(userPrompt.includes(question), 'the user prompt must retain the exact source question');
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
@@ -2267,6 +2269,42 @@ test('compact initial-discussion prompts preserve long final questions and make 
   assert.match(prompt, /who\/what\/when\/where\/why\/how\/which questions/i);
   assert.match(prompt, /Do not default to yes\/no/i);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
+});
+
+test('initial discussion alignment uses the full question even when compact source text truncates its opening', async () => {
+  const repo = repository();
+  const inputs = [];
+  const question = "Which source carries the authoritative count, given the dashboard's conflicting number, the single underlying receipt, the duplicated display value, the missing second record, and the completion flag set despite only one confirmed entry being stored in the final report?";
+  assert.equal(question.length, 270);
+  const sourceText = ('The dashboard displays a number while the underlying receipt records the accepted contributor count. ').repeat(80) + question;
+  const response = 'Trust the source receipt, not the dashboard figure; it records the accepted count and resolves the mismatch.';
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return { response, usage: { neurons: 12 } };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: conflicting contributor counts',
+    context: 'The discussion compares a dashboard count with the underlying accepted receipt.',
+    sourceText,
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 1_800
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1, 'a direct, source-grounded first draft should not need a repair');
+  const prompt = inputs[0].messages[0].content;
+  const userData = JSON.parse(inputs[0].messages[1].content);
+  assert.equal(extractFinalDirectQuestion(userData.sourceText), '',
+    'the compact source excerpt intentionally omits the opening interrogative phrase');
+  assert.match(prompt, /Which source carries the authoritative count/);
+  assert.equal(result.editorialReview.questionAlignment.required, true);
+  assert.equal(result.editorialReview.questionAlignment.passed, true);
 });
 
 test('initial discussion prompts isolate the selected thread from unrelated draft history, research and examples', async () => {
