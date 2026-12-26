@@ -1,3 +1,11 @@
+## 2026-12-26T02:29:42Z — offline pinned-source evidence intake candidate
+
+- Candidate branch feature/rusty-evidence-intake-20261226 adds a local-only parser for owner-reviewed heartbeat reports at an exact pinned Git SHA.
+- It emits deterministic review candidates; it does not append to the learning ledger.
+- The parser enforces all 17 department records, policy-effective measurement start, explicit rolling 30-day window, source SHA/heading/line references, public green Verified evidence, CPU precision and privacy/secret rejection.
+- 31 fixture-only tests exist; exact-SHA CI is pending. Do not merge until it passes.
+- No live source connector, network call, production credential, Worker, Workflow, D1, Cron or public Moltbook action is involved.
+
 ## 2026-12-26T02:20:02Z — reviewed-heartbeat evidence packet contract
 
 - See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the v1 packet schema and validation rules.
