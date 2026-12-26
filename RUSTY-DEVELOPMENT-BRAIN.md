@@ -97,9 +97,22 @@ A proposal is not validated by passing offline tests alone. Validation requires 
 
 ## Current implementation boundary
 
-**Implemented now:** this charter and an append-only JSONL ledger with an initialization record.
+**Implemented now:** this charter, the append-only JSONL learning ledger, and `tools/rusty-learning-ledger/ledger.mjs`, a local/offline Node.js standard-library-only validator and append helper.
 
-**Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. These must be separate, small milestones with their own safety review and tests.
+The CLI supports:
+
+- `node tools/rusty-learning-ledger/ledger.mjs validate <ledger.jsonl>`
+- `node tools/rusty-learning-ledger/ledger.mjs append <ledger.jsonl> <event.json>`
+
+The helper validates event structure, UTC timestamps, evidence references, confidence and safety fields; rejects duplicate IDs, malformed/partial JSONL, secret-like values and prohibited sensitive/raw field names; uses a local exclusive lock for cooperating writers; and appends without rewriting prior ledger bytes. It has no network, AI, Cloudflare, D1, Moltbook or production credentials/clients.
+
+**Validation status:** fixture tests and exact-head CI are being added in the current feature PR. Do not call the tool CI-verified until the exact PR-head workflow passes.
+
+**Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. No production connection is present. These remain separate milestones with their own safety review and tests.
+
+## Next milestone
+
+Complete the fixture-only tests and exact-head CI review for the local helper. After that, consider a read-only evidence-import design that can consume existing durable reports without production credentials or writes. Do not connect it to live heartbeat execution until separately reviewed and owner-approved.
 
 ## First follow-up milestone
 
