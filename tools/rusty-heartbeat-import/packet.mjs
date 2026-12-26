@@ -219,6 +219,10 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   nullableInteger(rollingCompleted, name + '.rolling_30d_completed_checks');
   if (rollingEligible !== null && rollingCompleted !== null) {
     if (rollingCompleted > rollingEligible) fail(name + ' rolling completed count cannot exceed eligible.');
+    if (item.eligible_checks !== null && item.completed_checks !== null &&
+        (rollingEligible < item.eligible_checks || rollingCompleted < item.completed_checks)) {
+      fail(name + ' rolling 30-day counts cannot be lower than this heartbeat counts.');
+    }
     if (rollingEligible === 0 && rollingCompleted !== 0) fail(name + ' zero rolling denominator requires zero completions.');
   }
   if (item.status === 'N_A' && (rollingEligible !== null || rollingCompleted !== null)) {
