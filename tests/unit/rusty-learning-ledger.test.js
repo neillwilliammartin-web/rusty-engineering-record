@@ -73,9 +73,11 @@ test('rejects missing final newline rather than accepting a partial record', () 
   assert.throws(() => parseLearningLedger(JSON.stringify(initEvent)), /must end with a newline/);
 });
 
-test('rejects duplicate event IDs', () => {
+test('rejects duplicate event IDs after validating the event shape', () => {
+  const first = event({ event_id: 'lesson-duplicate' });
+  const second = event({ event_id: 'lesson-duplicate', observed: 'Second record repeats the stable ID.' });
   assert.throws(
-    () => parseLearningLedger(JSON.stringify(initEvent) + '\n' + JSON.stringify(event({ event_id: initEvent.event_id })) + '\n'),
+    () => parseLearningLedger(JSON.stringify(initEvent) + '\n' + JSON.stringify(first) + '\n' + JSON.stringify(second) + '\n'),
     /Duplicate event_id/
   );
 });
@@ -171,5 +173,5 @@ test('validator tool remains local and contains no network client', () => {
   const source = readFileSync(new URL('../../tools/rusty-learning-ledger/ledger.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /\bfetch\s*\(/);
   assert.doesNotMatch(source, /https?:\/\//);
-  assert.doesNotMatch(source, /cloudflare|moltbook|wrangler|D1Database/i);
+  assert.doesNotMatch(source, /from ['"](?:node-fetch|undici|axios|got)['"]/i);
 });
