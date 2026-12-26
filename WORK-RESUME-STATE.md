@@ -1,3 +1,28 @@
+## 2026-12-26 — Resume: heartbeat evidence import contract drafted
+
+**Current workstream:** Rusty Evolution milestone 4 — local/offline packet validator and importer, based on the new evidence-import contract.  
+**Repository:** neillwilliammartin-web/rusty-engineering-record.  
+**Documentation branch:** docs/rusty-heartbeat-evidence-import-20261226.  
+**Base main SHA:** 4d29aaf3424b796858b80647d55934341201dcb9.  
+**Initial contract commit:** ecac650d054e419657b986872683d7be3f1700c0.
+
+Completed:
+- Read the mandatory current operator instructions, handbook, handover, resume state, status snapshot, branch/PR status and release runbook before proceeding.
+- Added RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md as a design-only contract.
+- Contract covers one packet per completed-reviewed natural heartbeat, exact provenance, all 17 department IDs, integer numerator/denominator scoring, 30-day policy start, public visibility versus rendered green Verified badge, exact Cron CPU microseconds versus wall time, Cloudflare versus internal budgets, observed/inferred/unknown, privacy/secret rejection, append-only ledger mapping and no-mutation failure semantics.
+- No packet was imported and no historical scorecard denominators were backfilled.
+- No Notion/Cloudflare/D1/Moltbook connector, production credentials, Worker, Workflow, Cron or live activity used or changed.
+
+Next:
+1. Review the exact evidence packet contract and keep the importer local/offline.
+2. Implement validation and import-to-ledger using local files and fixture-only tests.
+3. Reject duplicates, incomplete/unreviewed reports, pre-policy metric backfill, false PASS, count/status mismatches, missing evidence, PII, raw content and secrets without changing ledger bytes.
+4. Run exact-SHA CI and read back all changes before merge.
+5. Do not add automatic Notion retrieval, scheduled ingestion, Worker/D1 integration or production action.
+
+The offline ledger helper/test milestone remains complete: PR #1377 merge SHA 314d4ff7146c8b7bcdc2d48ed88da67c9f437238; 17/17 exact-head fixture tests passed; post-merge Source CI #51882625235 succeeded.
+---
+
 ## 2026-12-26T02:15:51Z — Resume: offline ledger validator tests merged and verified
 
 **Current workstream:** Rusty Evolution milestone 3 — design a read-only evidence-import format from existing reviewed heartbeat reports. The offline ledger helper and its fixture tests are complete.  
