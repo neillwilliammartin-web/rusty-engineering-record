@@ -1,3 +1,11 @@
+## 2026-12-26T02:16:40Z — define the heartbeat evidence import boundary
+
+**Decision:** The next Rusty Evolution milestone is a local/offline packet validator and importer, preceded by the contract in RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md. It consumes only an operator-prepared packet from a completed-reviewed natural-heartbeat report. It does not retrieve Notion/Cloudflare/Moltbook data itself.
+
+**Measurement integrity:** use raw eligible/completed counts, derive percentages, preserve NOT_DUE/SAFE_HOLD/NOT_AVAILABLE/PENDING/N_A, and start the rolling 30-day measurement only at the policy-effective heartbeat. No historical denominator backfill.
+
+**Safety:** no raw post/comment/draft/challenge text, user identifiers, API payloads, credentials or secrets. No network, production clients, scheduled ingestion, Worker, Workflow or D1 integration. A failed validation must append zero ledger events and leave existing bytes unchanged.
+
 ## 2026-12-26T02:15:51Z — Development Brain offline ledger tooling milestone completed\n\nPR #1377 merged to `main` as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238` from exact tested head `32c2fe7d58e65638d03263daadbd50e5a112ee25`. Exact-head Source CI run #51882537145 passed all 17 ledger fixture tests; post-merge Source CI run #51882625235 also succeeded. The canonical local/offline helper was tested without duplicating or changing its implementation. No production/runtime resources or live activity changed. Next milestone is a read-only local/offline evidence-import format; no automatic heartbeat ingestion or production integration without separate approval.\n\n## 2026-12-26T02:13:10Z — test the existing main-branch Development Brain ledger helper
 
 **Decision:** Reconcile with the helper already present on main rather than keep two competing implementations. The main-branch implementation at `tools/rusty-learning-ledger/ledger.mjs` is the canonical local/offline tool for this milestone.
