@@ -2,13 +2,15 @@
 
 - See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the strict packet schema and evidence rules.
 - One operator-prepared sanitised packet represents one completed-reviewed natural heartbeat, with exact provenance and all 17 department measurements.
-- Percentages are derived only from integer numerator/denominator values. The rolling 30-day window begins at the approved policy-effective heartbeat; no historic backfill.
+- Percentages derive only from integer numerator/denominator values. The rolling window is `max(first eligible reviewed_at, current reviewed_at minus 30 days)`; it advances after 30 days and never backfills pre-policy history.
 - Preserve SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A distinctly. Public visibility is not verified success without the individual rendered green Verified badge.
+- Public action counts are separate for posts, comments and replies. Every visible item needs its exact public readback; every verified item needs its own matching badge evidence with `badge_text: Verified` and `badge_color: green`.
+- Exact Cron CPU microseconds, rounded Observability milliseconds, wall time and per-step Workflow CPU are separate. Cloudflare, D1, Workflow and internal budgets remain separate evidence domains.
 - Validate and preview a candidate locally:
 
 ```sh
 node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger/2026-12.jsonl]
-node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> [learning-ledger/2026-12.jsonl]
+node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> <learning-ledger/2026-12.jsonl>
 ```
 
 - Both commands are read-only. The candidate command writes JSON to stdout; a human must review it before separately invoking the existing learning-ledger append helper. Never pipe an unreviewed candidate directly into append.
