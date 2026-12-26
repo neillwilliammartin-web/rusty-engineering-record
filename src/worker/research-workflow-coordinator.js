@@ -420,7 +420,8 @@ export async function runResearchWorkflowUnitStep({
       ...current,
       completedWorkUnitKeys: [...current.completedWorkUnitKeys, completedKey],
       // Continuation selection must see the budget consumed by this unit.
-      // Reusing the pre-step snapshot can schedule a fourth protected read and
+      // This is a state-transition invariant, not just reporting metadata:
+      // reusing the pre-step snapshot can schedule a fourth protected read and
       // consume the optional lane before a due RSS feed gets its reserved turn.
       subrequestBudgetSnapshot: budgetAfterExecution
     });
