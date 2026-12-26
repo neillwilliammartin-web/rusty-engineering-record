@@ -168,6 +168,7 @@ function validateObservation(observation, sourceText, index) {
   const lines = sourceText.split('\n');
   if (observation.line_end > lines.length) fail('Source line range exceeds the pinned report.');
   const range = lines.slice(observation.line_start - 1, observation.line_end);
+  const rangeText = range.join('\n');
   if (!range.some(line => line.trim() === observation.source_anchor)) {
     fail('source_anchor is not present inside the supplied source line range.');
   }
@@ -195,6 +196,7 @@ function validateObservation(observation, sourceText, index) {
     'rolling_30d_checks', 'rolling_30d_completed', 'rolling_30d_percent'
   ];
   if (observation.claim_type === 'department_completion') {
+    if (typeof observation.department !== 'string') fail('department_completion requires an approved department slug.');
     if (!['pre_policy_historical', 'current_100_percent'].includes(observation.policy_window)) {
       fail('department_completion must declare its historical/current measurement policy window.');
     }
@@ -229,10 +231,10 @@ function validateObservation(observation, sourceText, index) {
     if (!PUBLIC_STATES.has(observation.public_verification)) {
       fail('public_action must declare its verification evidence state.');
     }
-    const hasPublicUrl = observation.evidence_refs.some(ref => /^https?:\/\/www\.moltbook\.com\//i.test(ref));
+    const hasPublicUrl = observation.evidence_refs.some(ref => /^https?:\/\/(?:www\.)?moltbook\.com\//i.test(ref));
     if (observation.public_verification === 'green_verified_badge') {
       if (observation.outcome_state !== 'PASS' || !hasPublicUrl ||
-          !/green\s+Verified|Verified badge/i.test(sourceText)) {
+          !/green\s+Verified|Verified badge/i.test(rangeText)) {
         fail('Public PASS requires an exact public URL and rendered green Verified badge evidence.');
       }
     } else if (observation.public_verification === 'visible_unverified' ||
@@ -263,7 +265,7 @@ function validateObservation(observation, sourceText, index) {
     } else {
       fail('Unknown CPU evidence source.');
     }
-    if (!sourceText.includes(String(cpu.value))) fail('CPU value is not present in the pinned source.');
+    if (!rangeText.includes(String(cpu.value))) fail('CPU value is not present in the cited source line range.');
   } else if (observation.cpu_measurement !== null) {
     fail('cpu_measurement is only valid for cpu_measurement claims.');
   }
