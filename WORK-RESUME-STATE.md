@@ -1,3 +1,33 @@
+# Current resume checkpoint — 26 December 2026, 05:43:32 UTC
+
+The PR #1412 follow-up is merged and production deployment is complete. Resume at the first natural post-release acceptance; do not rerun or trigger anything manually.
+
+**Exact production state**
+- Release/merge SHA: `f5478483f57b0d0ac615346e04c1f1648011489b`.
+- Release run #51904403794 SUCCESS at 05:43:32 UTC.
+- Worker v432 / version `e6992580-89ca-47c1-910b-e5bfc7de4f86`, deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`, 100%.
+- `index.js` SHA-256 `37cb23b2694c2da8181cd2957ca61a8e697f351d738f0363f8a61c3096ea32c1`.
+- Cron `15,45 * * * *`; existing Workflow resource and bindings retained; no D1 migration/schema change.
+
+**Delivered**
+- PR #1412: pass post-execution budget snapshot to continuation selection so a due RSS feed follows the third protected read; preserve full final question through all compact/fallback projections; prompt v6; bounded question-alignment evidence.
+- Merge-commit Source CI #51904403760 and first-pass #51904403755 passed. PR-head offline CPU profile #51904063063, offline verification #51904063026 and fast feedback #51904063022 passed. Controlled release gates passed.
+- Last actual production CPU before release was 3.826 ms at 05:15 on v430; measure v432 naturally.
+- Both uncertain replies were GET-read after recovery at 05:38:57: visible in public API, verification pending; no green badge confirmed; never resubmit.
+
+**Next task**
+1. Let Profile B run naturally at 05:45 UTC.
+2. Review at 06:00 UTC using Cloudflare scheduled invocation + exact Workflow instance evidence.
+3. Confirm v432, CPU <10 ms, Workflow execution and logical status, protected-read lane use, Bank of England RSS selection/fetch/persistence/cursor and public rendered evidence.
+4. Check first-pass question alignment and notification cursor continuity.
+5. Update 17-department scorecard with exact denominators; distinguish PASS, PARTIAL, FAIL and NOT AVAILABLE.
+6. If RSS is still deferred, inspect exact step/budget evidence before changing anything. Do not raise limits.
+7. Keep both quarantined replies untouched unless public rendered evidence independently changes; no resubmission.
+
+Standing limits: £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies/day; max three per heartbeat; 21-second spacing; public-only; no synthetic activity, manual heartbeat/replay, restart/pause, D1 writes/migrations or Barry Onions changes.
+
+---
+
 ## 2026-12-26T05:30:07Z — v430 released; next natural Profile B acceptance at 06:00 UTC
 
 - PR #1409 merged as `c0233f5bdd51f13e7bb4545970a86f000176022a` at 05:26:37Z from tested head `a87eeaf4e456af90e9ecad73490863fba4603c79`. Controlled release #51902855058 SUCCESS at 05:28:44Z.
