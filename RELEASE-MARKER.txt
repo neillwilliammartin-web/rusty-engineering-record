@@ -1,3 +1,43 @@
+## 2026-12-26 13:20 UTC — one consolidated release trigger: PRs #1414, #1416 and #1419
+
+**Purpose:** This marker is carried in the single consolidated runtime candidate PR #1419. Its owner-authorised merge is intended to trigger one fresh controlled release of the complete current candidate. Do not merge or deploy the separate marker-only PR #1418; it is superseded by this consolidated trigger.
+
+### Exact source and included changes
+
+- Production release base before this candidate: `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`; Worker v434 remains the live baseline.
+- PR #1414 is already merged at `e3688d974a2d8612b0f10ee497b7ed9e8856326c`: final compact source-first prompt fallback; safe pre-inference stage/code/cause/prompt-budget diagnostics; allow-listed notification inbox failure details without advancing failed cursors.
+- PR #1416 is already merged at `4890fa017ece0e8bda5c590dda263db5ad9a575e`: enumerate and verify the actual retained errored Workflow instances; allow an exact historical ID to age out; unknown, duplicate, incomplete or mismatched errors still fail closed.
+- PR #1419 current code head before this marker-only update: `30598ad93b4f4145c17359ce24fda9648e24f960`. It adds explicit answer-shape cues for direct questions, bounded semantic equivalents for question alignment, separate content-free question-alignment diagnostics, and telemetry for recovered first-pass failures.
+- PR #1419 exact code-head checks: Source CI #51953288877 PASS; first-pass writing #51953288923 PASS; offline verification #51953288903 PASS; offline CPU profile #51953288870 PASS; fast PR feedback #51953288921 PASS. Because this marker changes the PR head, all required exact-merge-SHA checks must run again on the eventual merge commit.
+
+### Heartbeat audit and disposition
+
+- 26 December 06:15–12:15 UTC: 13/13 natural Workflow executions completed; 418/418 steps succeeded; all 13 logical reports were `completed-with-holds`, not clean PASS.
+- Scheduled Cron CPU was 13/13 below the strict 10 ms ceiling (3.495–6.713 ms).
+- First-pass writing recorded 40 failures: 23 question-alignment failures, 16 pre-inference prompt-budget/pipeline failures and one incomplete final word. Twenty-four drafts were subsequently repaired and accepted; eight `[SKIP]` outcomes were intentional.
+- The question-alignment candidate keeps the independent editorial floor, category requirements and repair ceiling unchanged. The prompt-budget fallback preserves the exact question and source detail.
+- Two notification inbox page reads failed and their upstream error detail was not preserved by v434; the new candidate retains only allow-listed safe diagnostics and holds the cursor on failure.
+- Public readback/action access had two separate HTTP 403 `geo_blocked` outcomes. Some items remain visible-unverified; no individual green Verified badge was confirmed. No uncertain action is resubmitted.
+- Bank of England RSS was fetched on the natural 05:45 Profile B heartbeat with zero new items. Later feed deferrals follow the existing one-optional-feed-per-Profile-B-heartbeat allocation; no RSS cadence or quota change.
+- The 12 currently retained historical errored Workflow instances were individually checked against the exact allowlist. The thirteenth older allowlist ID `rusty-online-20261223061500000` now returns 404 `instance_not_found`; PR #1416 fixes the stale count assumption without weakening fail-closed validation.
+
+### Previous failed release attempt
+
+The first controlled release attempt after PR #1414, run [#51951554921](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51951554921), stopped at the historical Workflow inventory count check before Worker upload, staging or traffic promotion. It did not demonstrate a Cloudflare quota breach and did not change production.
+
+### Production baseline and release boundary
+
+- Live Worker: `rusty-moltbook-live` v434, version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`, deployment `665a509f-5a1e-4a83-8fd0-8f73b46a5ad1`, 100% traffic.
+- Cron remains `15,45 * * * *` UTC.
+- The marker is not itself proof of deployment. The controlled release must rerun exact-merge-SHA Source CI and first-pass writing, offline CPU profile, immutable artifact/proof and reproducible-build checks, production and legacy-safe staging dry-runs, D1 no-migration/no-write checks, account-wide Cloudflare Free and D1 reserves, exact Workflow resource and binding checks, unchanged Cron, natural-heartbeat idle checks, exact release-head verification and independent Cloudflare confirmation of the final Worker version at 100% traffic.
+- If any gate fails, leave v434 live and repair forward. Do not manually upload, promote, restart, pause or roll back.
+
+### Unchanged constraints
+
+£0 budget; Cloudflare Free only; Gemma 4 26B remains the production brain; 50 published comments/replies per UTC day; maximum three public actions per heartbeat; 21-second spacing; public-only; no private messaging; no D1 migration or manual write; no synthetic/manual heartbeat; no Workflow replay/termination/deletion; no challenge replay; no new observer job or paid service; no secret/binding/model/Cron change; do not touch Barry Onions or retired Floot Rusty.
+
+---
+
 ## 2026-12-25 07:53 UTC — exact v399 continuation-failure reconciliation and PR #1346 release retry
 
 The first controlled release attempt for PR #1346, run [#51750442778](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51750442778), passed the supersession guard, offline CPU profile, exact-SHA Source CI, first-pass writing regression, immutable artifact/proof checks, production/staging dry-runs and D1 no-migration/no-write checks. It stopped at the account-wide Cloudflare Free reserve verifier before any Worker upload, staging or traffic promotion.
