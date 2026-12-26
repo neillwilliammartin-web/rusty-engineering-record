@@ -193,12 +193,13 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
       (evidence?.profileListed === true && evidence?.parentRelationConfirmed === true));
   // Older anonymous Moltbook readbacks persist threadListed + remoteId and
   // the rendered badge result, but do not emit the newer authoritative/found/
-  // commentId aliases. Require the exact public thread source and a negative
-  // rendered badge result before treating that legacy shape as isolatable.
+  // commentId aliases. Some persisted records use verificationStatus=pending;
+  // others use unknown. Require the exact public thread source and a negative
+  // rendered badge result before treating either legacy shape as isolatable.
   const legacyAnonymousThreadEvidence =
     evidence?.readbackSource === 'anonymous-public-thread-comments' &&
     evidence?.threadListed === true &&
-    evidence?.verificationStatus === 'pending' &&
+    ['pending', 'unknown'].includes(evidence?.verificationStatus) &&
     evidence?.renderedVerificationStatus === 'unknown' &&
     evidence?.renderedBadgeEvidence?.source === 'public-post-page-html' &&
     evidence?.renderedBadgeEvidence?.found === false &&
