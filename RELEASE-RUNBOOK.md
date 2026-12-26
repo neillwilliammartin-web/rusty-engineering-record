@@ -1,3 +1,14 @@
+## 2026-12-26T01:40:17Z — PR #1372 RELEASED; v425 independently read back
+
+- PR #1372 merged at 01:38:03Z from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` as release commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
+- Controlled release workflow #51878615626 completed SUCCESS at 01:40:17Z; all validation, Free/D1 reserve, no-migration/no-write, exact artifact/proof, safe-gap, Workflow/binding, bundle hash, 100%-traffic and Cron checks passed.
+- Production Worker v425 / version `1fc1253e-3e0f-4bfa-a24d-cdf59721defd`, deployment `79a31681-3dd9-4b3a-ac07-7781fcde32c0`, 100% traffic. Existing Workflow `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` retained; Cron `15,45 * * * *` unchanged.
+- Root cause: 01:15 Profile A's five accepted thread-participation jobs remained queued because both preparation opportunities performed GET-only recovery of old visible-unverified replies. Actual legacy anonymous readback status `unknown` was not recognised by the isolation predicate; continuation could repeat recovery.
+- Fix preserves first-pass GET-only recovery and safely allows an independent due comment/reply on a matching continuation while excluding every pending uncertain action ID. Posts/follows remain blocked; Profile B allowlist unchanged; no uncertain item is resubmitted.
+- Next natural validation: 01:45 Profile B / review 02:00. Verify v425 serving version, continuation fairness, no duplicate public action, rendered green Verified badge for any new public success, and exact CPU. Old visible-unverified replies remain quarantined.
+
+---
+
 ## 2026-12-26T01:40:20Z — PR #1372 RELEASED as Worker v425; natural acceptance pending
 
 - Root cause: natural Profile A heartbeat `rusty-online-20261226011500000` created five durable `thread-participation` jobs; three first-pass drafts and two repaired drafts passed editorial acceptance, but both public-action preparation passes performed GET-only recovery of older notification replies instead of preparing new comments. All five new jobs remained queued. The old replies have accepted/API-verified receipts and matching anonymous public-thread identities, but rendered green Verified badges remain unconfirmed. They remain visible-unverified and must never be resubmitted.
