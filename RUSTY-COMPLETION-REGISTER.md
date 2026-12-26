@@ -1,14 +1,15 @@
-# Completion record — 26 December 2026, 05:43 UTC — PR #1412 RELEASED
+# Completion record — 26 December 2026, 06:07 UTC — PR #1413 RELEASED
 
-- **Merged source SHA:** `f5478483f57b0d0ac615346e04c1f1648011489b`.
-- **Release run:** #51904403794 SUCCESS at 05:43:32 UTC.
-- **Production:** Worker v432, version `e6992580-89ca-47c1-910b-e5bfc7de4f86`, deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`, 100% traffic.
-- **Exact bundle:** `index.js` SHA-256 `37cb23b2694c2da8181cd2957ca61a8e697f351d738f0363f8a61c3096ea32c1`; source map `c06e4f6a093a892855be2570644909f52551ec3b8d3167aa69e37d048000aae2`; candidate bundle `6f99cd8608e2cb49b51042c2943694e0452af96455dd9608c0060152089f37f3`.
-- **Delivered:** post-execution research-budget snapshot used for continuation selection; due RSS feed selected after the three protected reads; full 280-character final question preserved through compact/fallback prompt; question-first answer guidance; bounded question-alignment diagnostics; prompt v6.
-- **Checks:** merge Source CI #51904403760 PASS; merge first-pass writing #51904403755 PASS; PR-head offline CPU profile #51904063063 PASS (40 offline profiles); offline verification #51904063026 PASS; fast feedback #51904063022 PASS; controlled release #51904403794 PASS.
-- **Safety:** Cloudflare Free/D1 reserve, legacy Cron CPU baseline, exact artifact, safe idle gap, Workflow/bindings and 100% traffic gates passed. No D1 migration/schema/write, no new resource, no paid service, no model/secret/configuration change or public action.
-- **Post-recovery replies:** both uncertain replies visible via public GET at 05:38:57, `verification_status=pending`; neither resubmitted; green badge not confirmed.
-- **Next:** 05:45 natural Profile B / 06:00 review. Confirm Worker v432 CPU <10 ms, RSS progression and first-pass writing.
+- **Merged source SHA:** `8f7e2db76a0f52bb8ec27e5541173697b0adac0c` (PR head `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b`).
+- **Release run:** #51906858522 SUCCESS at 06:07:27 UTC.
+- **Production:** Worker v434, version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`, deployment `665a509f-7e50-4dc4-b70b-31a3a605a6c3`, 100% traffic.
+- **Exact bundle:** `index.js` SHA-256 `6bdad078569abc9881058e3760feafc8cac5691277c45e71f1a1be239068c08b`.
+- **Delivered:** first-sentence direct-question scoring; full 280-character question retained in compact brief; answer-first self-check; internal-only deployment/data context aliases; critic `questionAlignment` category retained in outcome telemetry.
+- **Checks:** PR-head Source CI #51906680164 PASS; first-pass writing #51906680112 PASS (151/151); offline verification #51906680077 PASS; offline CPU profile #51906680078 PASS; fast feedback #51906680074 PASS; merge Source CI #51906858542 PASS; merge first-pass #51906858543 PASS; controlled release #51906858522 PASS.
+- **Safety:** Cloudflare Free/D1 reserve, exact artifact, no-migration/no-write, safe-gap, Workflow/bindings, standard usage model, Cron and 100%-traffic gates passed. No new resource, paid service, model/secret/configuration change or public action.
+- **Pre-release operational evidence:** 05:45 v432 heartbeat fetched the due Bank of England RSS feed after three protected reads; zero new items; cursor advanced to Federal Reserve. Natural scheduled CPU 8.550 ms (<10 ms PASS), not a v434 sample.
+- **Public verification:** both uncertain 04:45 replies visible via GET-only readback but no individual green Verified badge; neither resubmitted. 05:45 reply visible-unverified; next GET-only recovery after 06:17:59Z.
+- **Next:** 06:15 natural heartbeat on v434 / 06:30 review. Confirm CPU <10 ms, Workflow status, RSS cursor, first-pass writing and public rendered verification.
 
 ---
 
