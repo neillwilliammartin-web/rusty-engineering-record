@@ -51,7 +51,7 @@ Candidate scope:
 | First-pass writing regression | [#52021159071](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52021159071) | 22:54:52 | 22:55:03 | PASS |
 | Offline CPU profile | [#52021159074](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52021159074) | 22:54:52 | 22:55:31 | PASS |
 
-The offline CPU profile is not a substitute for natural production CPU telemetry; the 22:45 natural CPU sample was 3 ms.
+The offline CPU profile is not a substitute for natural production CPU telemetry; the 22:45 natural CPU sample was 3,428 µs (3.428 ms).
 
 ## Release gate and 00:00 UTC target
 
