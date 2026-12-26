@@ -618,6 +618,7 @@ async function runResearchWorkflowWork({
   let publicActionOutcome = null;
   let publicReadbackOutcome = null;
   let publicActionRecoveryEvidenceCarry = [];
+  let publicActionEvidenceHistory = [];
   let researchDeferredWorkUnit = null;
 
   // Leave enough durable steps for a public submission, its separate GET-only
@@ -696,6 +697,7 @@ async function runResearchWorkflowWork({
   let publicActionEvidence = createWorkflowPublicActionEvidence(
     publicActionOutcome, publicReadbackOutcome, publicActionStatuses
   );
+  publicActionEvidenceHistory = publicActionEvidence ? [publicActionEvidence] : [];
   let publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
   const initialPublicActionOutcome = publicActionOutcome;
   const initialPublicReadbackOutcome = publicReadbackOutcome;
@@ -715,29 +717,35 @@ async function runResearchWorkflowWork({
     typeof readbackRecoveryReceipt.remoteId === 'string' &&
     readbackRecoveryReceipt.remoteId.trim().length > 0 &&
     readbackRecoveryReceipt.remoteId === readbackRecoveryEvidence?.remoteId;
-  const readbackRecoveryCompletion = initialPublicReadbackOutcome?.pendingHeartbeatCompletion ??
+  const publicActionCompletion = initialPublicReadbackOutcome?.pendingHeartbeatCompletion ??
     initialPublicActionOutcome?.pendingHeartbeatCompletion ?? null;
   const continuationHeartbeatState = initialPublicReadbackOutcome?.heartbeatState ??
     initialPublicActionOutcome?.heartbeatState ?? null;
   const continuationActiveRun = continuationHeartbeatState?.activeRun;
   const leaseStartedAtMs = Date.parse(continuationActiveRun?.startedAt ?? '');
   const leaseExpiresAtMs = Date.parse(continuationActiveRun?.leaseExpiresAt ?? '');
-  const recoveryFinishedAtMs = Date.parse(readbackRecoveryCompletion?.finishedAt ?? '');
-  const leaseOwnedAtRecoveryCompletion = continuationActiveRun?.runId === payload.heartbeatId &&
+  const actionFinishedAtMs = Date.parse(publicActionCompletion?.finishedAt ?? '');
+  const leaseOwnedAtPublicActionCompletion = continuationActiveRun?.runId === payload.heartbeatId &&
     Number.isFinite(leaseStartedAtMs) &&
     Number.isFinite(leaseExpiresAtMs) &&
-    Number.isFinite(recoveryFinishedAtMs) &&
-    leaseStartedAtMs <= recoveryFinishedAtMs &&
-    recoveryFinishedAtMs < leaseExpiresAtMs &&
-    readbackRecoveryCompletion?.deadlineReached === false;
-  const canContinueAfterReadbackRecovery = publicActionWorkflowAvailable &&
+    Number.isFinite(actionFinishedAtMs) &&
+    leaseStartedAtMs <= actionFinishedAtMs &&
+    actionFinishedAtMs < leaseExpiresAtMs &&
+    publicActionCompletion?.deadlineReached === false;
+  const readbackRecoveryContinuationEligible =
     (recoveredActionKind === 'thread-participation' || safeNotificationReplyRecovery) &&
-    initialPublicActionOutcome.readbackOnlyRecovery === true &&
-    Number(initialPublicActionOutcome.publicWrites ?? 0) === 0 &&
-    readbackRecoveryCompletion !== null &&
-    leaseOwnedAtRecoveryCompletion;
+    initialPublicActionOutcome?.readbackOnlyRecovery === true &&
+    Number(initialPublicActionOutcome?.publicWrites ?? 0) === 0;
+  const completedPublicActionContinuationEligible =
+    Number(initialPublicActionOutcome?.publicWrites ?? 0) > 0 &&
+    initialPublicActionOutcome?.readbackOnlyRecovery !== true;
+  const canContinueAfterPublicAction = publicActionWorkflowAvailable &&
+    (readbackRecoveryContinuationEligible || completedPublicActionContinuationEligible) &&
+    publicActionCompletion !== null &&
+    leaseOwnedAtPublicActionCompletion &&
+    workflowEnvelope.publicWrites < HEARTBEAT_WORKFLOW_LIMITS.maxPublicWritesPerHeartbeat;
   const researchStepsAvailable = HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat - workflowEnvelope.stepCount;
-  const researchStepReserve = canContinueAfterReadbackRecovery && researchStepsAvailable >= 4 ? 4 : 1;
+  const researchStepReserve = canContinueAfterPublicAction && researchStepsAvailable >= 5 ? 5 : 1;
   const researchStepBudget = Math.max(0, researchStepsAvailable - researchStepReserve);
   if (researchStepsAvailable <= 1) {
     return Object.freeze({
@@ -790,11 +798,32 @@ async function runResearchWorkflowWork({
 
   workflowEnvelope = outcome.envelope;
 
-  // A GET-only recovery can consume the first public-action pass before fresh
-  // discussion jobs are submitted. Continue the same exact heartbeat lease for
-  // either profile when the recovered item is a safely isolated comment/reply;
-  // Profile B remains restricted to comment/reply kinds by the public selector.
-  if (canContinueAfterReadbackRecovery && workflowEnvelope.stepCount <= 44) {
+  // After the first public action, make one bounded same-heartbeat pass for
+  // an independent comment/reply. The exact lease, pending-action exclusion,
+  // public-write ceiling and 21-second gap remain enforced by the coordinator.
+  if (canContinueAfterPublicAction && workflowEnvelope.stepCount <= 43) {
+    const lastPublicWriteAtMs = Date.parse(workflowEnvelope.lastPublicWriteAt ?? '');
+    const remainingPublicWriteGapMs = Number.isFinite(lastPublicWriteAtMs) &&
+      Number.isFinite(actionFinishedAtMs)
+      ? Math.max(0, lastPublicWriteAtMs + HEARTBEAT_WORKFLOW_LIMITS.minimumPublicWriteGapMs - actionFinishedAtMs)
+      : 0;
+    // The spacing wait is durable. Count it in Rusty's internal 48-step
+    // heartbeat budget even though Cloudflare excludes sleep from its hard
+    // Workflow step cap. If sleep is unavailable, fail closed and defer.
+    const canRespectPublicWriteGap = remainingPublicWriteGapMs === 0 ||
+      typeof step.sleep === 'function';
+    if (canRespectPublicWriteGap) {
+      if (remainingPublicWriteGapMs > 0) {
+        const sleepSeconds = Math.ceil(remainingPublicWriteGapMs / 1000);
+        await step.sleep(
+          'public-action-minimum-gap:' + payload.heartbeatId + ':' + workflowEnvelope.publicWrites,
+          sleepSeconds + ' seconds'
+        );
+        workflowEnvelope = createHeartbeatWorkflowEnvelope({
+          ...workflowEnvelope,
+          stepCount: workflowEnvelope.stepCount + 1
+        });
+      }
     if (workflowEnvelope.workUnit !== null) {
       const released = releaseResearchWorkUnitForNotifications(
         workflowEnvelope,
@@ -808,7 +837,7 @@ async function runResearchWorkflowWork({
       phase: 'public-write',
       workUnit: null
     });
-    const activeRun = initialPublicActionOutcome.heartbeatState.activeRun;
+    const activeRun = continuationActiveRun;
     let continuationOutcome = await publicActionPreparationStep({
       step,
       envelope: workflowEnvelope,
@@ -824,6 +853,7 @@ async function runResearchWorkflowWork({
         leaseExpiresAt: activeRun.leaseExpiresAt
       },
       profileCheckSummary: initialPublicActionOutcome.profileCheckSummary ?? null,
+      commentOnlyContinuation: true,
       runtimeFactory
     });
     workflowEnvelope = continuationOutcome.envelope;
@@ -866,6 +896,18 @@ async function runResearchWorkflowWork({
           continuationOutcome.preparedPublicAction !== undefined ||
         continuationOutcome.readbackOnlyRecovery === true);
     if (continuationFoundWork) {
+      const continuationStatuses = derivePublicActionWorkflowStatuses(
+        continuationOutcome, continuationReadbackOutcome
+      );
+      const continuationEvidence = createWorkflowPublicActionEvidence(
+        continuationOutcome, continuationReadbackOutcome, continuationStatuses
+      );
+      if (continuationEvidence) {
+        publicActionEvidenceHistory = [...publicActionEvidenceHistory, continuationEvidence]
+          .filter((item, index, items) =>
+            items.findIndex(candidate => candidate.actionId === item.actionId) === index)
+          .slice(0, 3);
+      }
       publicActionOutcome = {
         ...continuationOutcome,
         pendingHeartbeatCompletion: continuationReadbackOutcome?.pendingHeartbeatCompletion ??
@@ -895,6 +937,7 @@ async function runResearchWorkflowWork({
       publicActionOutcome, publicReadbackOutcome, publicActionStatuses
     );
     publicActionRecoveryEvidence = publicActionRecoveryEvidenceCarry;
+    }
   }
 
   if (workflowEnvelope.workUnit === null && workflowEnvelope.phase !== 'complete') {
@@ -943,9 +986,11 @@ async function runResearchWorkflowWork({
     notificationPageCursorStatus: pageCursorOutcome.status,
     publicActionStatus: publicActionStatuses.publicActionStatus,
     publicActionJobId: publicActionOutcome?.job?.id ?? null,
-    publicActionWrites: publicActionOutcome?.publicWrites ?? 0,
+    publicActionJobIds: publicActionEvidenceHistory.map(item => item.jobId),
+    publicActionWrites: workflowEnvelope.publicWrites,
     publicActionReadbackStatus: publicActionStatuses.publicActionReadbackStatus,
     publicActionEvidence,
+    publicActionEvidenceHistory,
     publicActionRecoveryEvidence,
     heartbeatCompletionStatus: pendingHeartbeatCompletion ? 'pending-research' : 'not-pending',
     pendingHeartbeatCompletion,
