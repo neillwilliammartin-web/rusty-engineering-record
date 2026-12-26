@@ -418,7 +418,11 @@ export async function runResearchWorkflowUnitStep({
     const completedKey = workUnit.kind + ':' + workUnit.recordId;
     const selectionEnvelope = Object.freeze({
       ...current,
-      completedWorkUnitKeys: [...current.completedWorkUnitKeys, completedKey]
+      completedWorkUnitKeys: [...current.completedWorkUnitKeys, completedKey],
+      // Continuation selection must see the budget consumed by this unit.
+      // A stale snapshot can schedule a fourth protected read and consume the
+      // optional lane before a due RSS feed gets its reserved turn.
+      subrequestBudgetSnapshot: budgetAfterExecution
     });
     if (deferredDiscoveryScanId !== undefined) {
       // The protected search reserve could not be met. End this heartbeat's
