@@ -1,3 +1,15 @@
+## 2026-12-26T13:27:21Z — PR #1419 RELEASED as Worker v438
+
+- PR #1419 merge SHA `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`; controlled release #51954052765 SUCCESS.
+- Worker version v438: `15de5001-5def-4c6f-bec6-1f4922bfdc04`; deployment `822d243f-c73d-40d3-b622-0e4f05329f74`; 100% traffic.
+- Deployed bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`.
+- Cron `15,45 * * * *` unchanged; existing Workflow resource reused; exact Workflow/AI/D1 bindings verified; live actions true and test mode false.
+- Exact release gates passed: exact-SHA Source CI #51954052737, first-pass writing #51954052719, offline CPU profile, artifact/provenance, production/legacy-safe dry-runs, D1 and Cloudflare Free reserves, idle window, bundle hash, binding and 100%-traffic/Cron checks.
+- PR #1419 includes compact prompt fallback and safe writer/inbox diagnostics from PR #1414; exact current errored Workflow inventory verification from PR #1416; first-sentence question-type answer shapes, semantic equivalents and content-free recovered first-pass telemetry.
+- Historical gate defect: run #51951554921 stopped before upload/promotion because an exact-count check expected a historical Workflow instance already aged out by Cloudflare. PR #1416 corrected this by enumerating current errored instances and exact-verifying each retained ID; unknown/mismatched/incomplete errors still fail closed. PR #1416 merge SHA `4890fa017ece0e8bda5c590dda263db5ad9a575e`; exact merge Source CI #51952666927 and first-pass #51952666922 passed.
+- Intermediate PR #1418 release run #51953103624 deployed v436 at 100%; final PR #1419 superseded that marker and deployed v438.
+- Post-release operational acceptance remains PENDING until first natural post-v438 heartbeat at 13:45 UTC is reviewed at 14:00. No synthetic/manual heartbeat or replay.
+- No production D1 row write/migration, secret change, paid service, quota increase, model change, Cron change or public-action policy change.
 ## 2026-12-26T13:01:18Z — 06:15–12:15 heartbeat audit and PR #1414 candidate
 
 - 13/13 natural Workflow instances completed; 418/418 steps succeeded; all 13 logical reports `completed-with-holds`.
