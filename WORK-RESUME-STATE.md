@@ -1,34 +1,40 @@
-## 2026-12-26T02:20:02Z — Resume: implement offline heartbeat evidence packet validator
+## 2026-12-26T02:43:39Z — Resume: offline reviewed-heartbeat evidence importer
 
-**Current workstream:** Rusty Evolution milestone 4 — local/offline validator and importer for the v1 reviewed-heartbeat evidence packet.  
-**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `docs/rusty-heartbeat-evidence-import-contract-20261226`.  
-**Base main SHA:** `4146ef326c878eb67848b1c80099b1fd01ecd7b3`.  
-**Contract file:** `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`.
+**Current workstream:** Rusty Evolution milestone 4 — strict v1 packet validation and deterministic, review-only measurement candidates.  
+**Repository:** `neillwilliammartin-web/rusty-engineering-record`  
+**Branch / PR:** `feature/rusty-heartbeat-import-hardening-20261226` / [PR #1389](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1389).  
+**Current branch head before this checkpoint:** `965d6658c597ff35ec7d64484cfdbf4b6b336351`.  
+**Main head inspected:** `743c6a3de8f577e34165735382fcc4600e96673a`.
 
-Completed:
-- Development Brain charter and learning ledger merged.
-- Canonical local ledger helper `tools/rusty-learning-ledger/ledger.mjs` on main.
-- 17/17 ledger fixture tests passed in exact-head Source CI #51882537145; post-merge Source CI #51882625235 passed.
-- Broad read-only intake design is on main at `RUSTY-EVIDENCE-INGESTION-DESIGN.md`.
-- Detailed v1 packet contract is being added in this branch.
+Implemented in this candidate:
+- Strict allowlisted v1 packet validator and deterministic measurement/correction candidate generator.
+- All 17 departments, raw integer counts, status semantics, derived percentages, per-type post/comment/reply counts, visible versus green Verified evidence, typed resource evidence, exact Cron CPU microseconds versus rounded milliseconds, Workflow per-step CPU, and separate internal versus Cloudflare budgets.
+- Facts, inferences and unknowns are kept separate; raw/private content, personal identifiers and secret-like values are rejected.
+- Pinned policy: `department-completion-v1`, effective `2026-12-26T02:03:21.778Z`. Rolling start is `max(first eligible reviewed_at, current reviewed_at - 30 days)`; it advances after 30 days and never backfills pre-policy history.
+- Duplicate measurements are blocked; corrections must supersede the exact latest measurement. Candidate generation emits JSON to stdout and never appends.
+- The original `learning-ledger/2026-12.jsonl` bytes are unchanged. The ledger helper now accepts only the exact legacy initialization event ID as a first-record compatibility exception; all new event IDs remain lowercase. A fixture test verifies append preserves the original bytes.
+- Source CI includes 41 heartbeat-import fixture tests, 18 learning-ledger tests, 11 release-approval tests, and a direct validation step for the committed ledger.
 
-Contract requirements:
-- Exactly one packet per completed-reviewed natural heartbeat, with exact heartbeat ID, profile, timestamps, report provenance and measurement policy version.
-- Stable IDs for all 17 departments; raw integer eligible/completed counts; derive percentages; rolling 30-day window begins only at policy-effective heartbeat.
-- Preserve SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A; never coerce missing evidence to PASS/FAIL.
-- Public visibility and rendered green Verified badge are separate fields. API acceptance is not verified success.
-- Exact scheduled Cron CPU microseconds remain separate from wall time; internal budget and Cloudflare quota are distinct.
-- Reject raw posts/comments/drafts/challenge text, private messages, user identifiers, raw notification payloads, secrets and credentials.
-- Validate whole packet before any append. Any failure appends zero events and preserves existing ledger bytes.
+Latest exact-head Source CI before the most recent documentation/workflow update:
+- Run [#51885545581](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51885545581): success.
+- Heartbeat importer: 41 passed, 0 failed.
+- Learning ledger: 18 passed, 0 failed.
+- Release approval validator: 11 passed, 0 failed.
+- The final docs/workflow change added the committed-ledger validation step; its exact-head rerun is still required.
+
+Safety boundary:
+- Local packet and local ledger reads only; no network clients, Notion retrieval, Cloudflare, D1, Workers AI, Moltbook, Firecrawl, external AI, scheduled ingestion or production integration.
+- No real heartbeat packet imported; no historical denominator backfill; no ledger append or rewrite.
+- No Worker/Workflow/Cron, secrets, bindings, model, quota, public-action limit, deployment or live activity changed. £0.
 
 Next:
-1. Review and merge the contract documentation.
-2. Implement packet schema validation and offline candidate generation/import using local files only.
-3. Use temporary fixtures for valid/invalid packets, duplicate import, policy-window rejection, status/count mismatch, privacy/secret rejection and no-mutation-on-failure.
-4. Emit candidate records for review; no automatic source retrieval, scheduled polling, Notion connector or production integration.
-5. Run exact-SHA Source CI and inspect the full diff before merge.
+1. Run and inspect exact-head Source CI after the final docs/workflow change.
+2. Review the full PR diff and verify the ledger file has no diff.
+3. Update PR #1389 with final evidence, mark ready for review, and merge only after exact checks pass.
+4. Close the superseded packet-only PR #1392 after #1389 is accepted.
+5. Keep the first real packet separate: prepare it from a completed-reviewed natural heartbeat, inspect the candidate, and obtain explicit approval before a separate append. Do not automate ingestion or connect production sources.
 
-No live packet was imported and no historic denominators were backfilled. No production resources, credentials, network clients or live activity were used.
+
 ---
 
 ## 2026-12-26T02:15:51Z — Resume: offline ledger validator tests merged and verified
