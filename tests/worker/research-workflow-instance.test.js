@@ -24,7 +24,7 @@ function budgetSnapshot(scopeId, workProfile = 'b') {
     'core-reads': 5,
     notifications: 10,
     ...profile,
-    'research-thread-reads': workProfile === 'a' ? 4 : 3,
+    'research-thread-reads': workProfile === 'b' ? 3 : 4,
     'public-actions': 8,
     'authoritative-readback': 7,
     'readback-recovery': 8
