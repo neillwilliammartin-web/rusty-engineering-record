@@ -1868,6 +1868,19 @@ function isExplicitTwoClawScalarTotal(challengeText) {
     exertionCount >= 2 || firstClawNounAndOtherExertion) &&
     !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   if (!explicitStandalonePlus && !explicitOtherClawPair) return false;
+
+  // Never accept a suffix number if another number word remains in the
+  // same second-force clause (for example, "twenty two one" -> "one").
+  const secondNumber = matchTrailingChallengeNumber(betweenUnits);
+  if (!secondNumber) return false;
+  const secondRemainder = betweenUnits.slice(0, betweenUnits.length - secondNumber.phrase.length);
+  const secondRemainderHasNumber = /[0-9]/u.test(secondRemainder) ||
+    [...NUMBER_WORD_VALUES.keys()].some(phrase => {
+      const normalizedPhrase = normalizeEvidence(phrase);
+      return normalizedPhrase.length > 0 && secondRemainder.includes(normalizedPhrase);
+    });
+  if (secondRemainderHasNumber) return false;
+
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
   const otherClawIndex = otherTokenIndex >= 0
