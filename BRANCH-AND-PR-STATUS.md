@@ -1,3 +1,19 @@
+# Branch / PR status — 26 December 2026, 05:43 UTC
+
+**Release branch:** `rusty-production-release-20261211` at `f5478483f57b0d0ac615346e04c1f1648011489b`.
+
+| PR | State | Classification / result |
+|---|---|---|
+| #1412 | MERGED | Runtime fix deployed as Worker v432; release #51904403794 SUCCESS. |
+| #1409 | MERGED | Prior runtime fix deployed as Worker v430. |
+| #1408 | CLOSED | Superseded by #1412; do not reopen. |
+| #1406 | OPEN | Evidence-only; not a runtime candidate. |
+| #1368 | OPEN | CPU diagnostic-only; not a runtime candidate. |
+
+There is no open runtime-candidate PR. Do not alter the evidence-only or diagnostic-only PRs as part of this release. Next acceptance is the natural 05:45 Profile B heartbeat / 06:00 review.
+
+---
+
 ## 2026-12-26T05:30:07Z — PR #1409 merged and released as Worker v430
 
 - PR #1409: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1409 — MERGED 05:26:37Z. Tested head `a87eeaf4e456af90e9ecad73490863fba4603c79`; merge SHA `c0233f5bdd51f13e7bb4545970a86f000176022a`.
