@@ -13,6 +13,7 @@ node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_a
 
 - Both commands are read-only. The candidate command writes JSON to stdout; a human must review it before separately invoking the existing learning-ledger append helper. Never pipe an unreviewed candidate directly into append.
 - No automatic Notion/Cloudflare/D1/Moltbook retrieval, scheduled ingestion, external AI call or production integration.
+- The validator requires explicit reasons for `NOT_AVAILABLE`, `PENDING` and `N_A`; it checks the exact rolling 30-day window start and report/candidate timestamp order. The canonical ledger helper narrowly accepts the already-committed historical initialization ID format at the first record only; existing ledger bytes are not rewritten.
 
 ## 2026-12-26T02:15:51Z — offline Development Brain ledger tests merged\n\n- PR #1377 merged as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`; exact tested head `32c2fe7d58e65638d03263daadbd50e5a112ee25`.\n- 17/17 local fixture tests passed in exact-head Source CI run #51882537145; post-merge Source CI run #51882625235 passed.\n- Canonical helper remains `tools/rusty-learning-ledger/ledger.mjs`; no duplicate helper was added.\n- No production/runtime resources or live Moltbook activity changed.\n- Next: design a read-only offline import format for existing reviewed heartbeat reports; no live ingestion or production integration.\n\n## 2026-12-26T02:13:10Z — Rusty Development Brain ledger helper and tests
 
