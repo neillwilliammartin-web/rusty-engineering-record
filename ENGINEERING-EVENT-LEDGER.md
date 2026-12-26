@@ -467,3 +467,11 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Next action is review of natural 02:45 Profile B at 03:00 UTC, followed by one sanitised packet validation and candidate preview only. No append without separate explicit approval.
 
 **event_at:** `2026-12-26T02:47:40Z`; **recorded_at:** `2026-12-26T02:47:40Z`.
+
+
+### 2026-12-26T02:47:35Z — superseded heartbeat-import PRs closed; canonical v1 remains on main
+- PR #1389 closed unmerged at 02:46:20Z; PR #1392 closed unmerged at 02:46:22Z. Both are duplicate/superseded packet-validator branches; no changes from them were merged.
+- Canonical PR #1394 remains merged as commit 59633d22431ae8404400c42ec70f11404703b1f7, from exact tested head 9b16ac5dc2e9f83684d9ec095b70cdd72cee413a.
+- Exact PR-head Source CI #51885637391 and post-merge Source CI #51885777809 both succeeded; post-merge run passed on the exact merge SHA.
+- Main's local-only validator is the sole canonical implementation. It emits candidates to stdout and does not append automatically. No real heartbeat packet imported and no production/live action.
+- Next natural proof point: 02:45 UTC Profile B, review 03:00 UTC. Prepare/validate one sanitised packet only from genuine evidence; do not append without separate approval.
