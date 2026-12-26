@@ -9,6 +9,7 @@ import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budg
 import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
+import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
 import { containsMoltbookSecret } from '../content/moltbook-comment-draft.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
