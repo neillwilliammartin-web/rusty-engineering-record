@@ -2796,6 +2796,43 @@ test('independent critic can request one bounded repair from the specialist mode
   assert.equal(calls.length, 3, 'repair is not sent through a second critic loop');
 });
 
+test('initial-discussion critic question-alignment feedback triggers one focused repair', async () => {
+  const repo = repository();
+  const calls = [];
+  const outputs = [
+    { response: "That twelve-minute battery test looks tidy, but the phone still has to last all day; the final stretch is where the claim gets tested.", usage: { neurons: 12 } },
+    { response: '{"verdict":"revise","categories":["questionAlignment"]}', usage: { neurons: 3 } },
+    { response: "No — twelve minutes doesn't prove the phone will last all day. The test shows only that it ran for twelve minutes; the final stretch still needs checking.", usage: { neurons: 11 } }
+  ];
+  const writer = createAccountedAiWritingService({
+    ai: { async run(model, input) { calls.push({ model, input }); return outputs.shift(); } },
+    repository: repo, clock, enforceEditorialScore: true,
+    modelsByPurpose: {
+      'initial-discussion-comment': '@cf/google/gemma-4-26b-a4b-it',
+      'initial-discussion-comment-repair': '@cf/google/gemma-4-26b-a4b-it',
+      'writing-critic': '@cf/zai-org/glm-4.7-flash'
+    }
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'A phone battery test lasted twelve minutes',
+    context: 'The author asks whether a short battery test proves all-day performance.',
+    sourceText: 'The latest battery test ran for twelve minutes. Does that prove the phone can last all day?',
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(result.criticReview.verdict, 'revise');
+  assert.deepEqual(result.criticReview.categories, ['questionAlignment']);
+  assert.equal(calls.length, 3);
+  assert.match(calls[0].input.messages[0].content, /first sentence must answer/i);
+  assert.match(calls[2].input.messages[0].content, /finalDirectQuestion/i);
+});
+
+
 test('invalid critic JSON is classified safely and cannot block a locally accepted draft', async () => {
   const repo = repository();
   const calls = [];
