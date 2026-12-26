@@ -22,6 +22,16 @@ const OUTCOME_STATES = new Set([
 const POLICY_WINDOWS = new Set([
   'pre_policy_historical', 'current_100_percent', 'not_applicable'
 ]);
+const MEASUREMENT_POLICY_EFFECTIVE_AT = '2026-12-26T02:03:21.778Z';
+const DEPARTMENT_IDS = new Set([
+  'profile-identity', 'scheduled-trigger-cpu', 'worker-deployment',
+  'workflow-execution', 'discussion-discovery', 'notification-ingestion',
+  'inbox-cursor-continuity', 'notification-comment-eligibility',
+  'notification-reply-queue', 'public-action-safety', 'public-verification',
+  'original-post-schedule', 'new-public-discussion-comments', 'research-rss',
+  'writing-quality-personality', 'account-ai-worker-reserves',
+  'd1-storage-workflow-reserves'
+]);
 const PUBLIC_STATES = new Set([
   'green_verified_badge', 'visible_unverified', 'api_only', 'not_available'
 ]);
@@ -158,8 +168,8 @@ function validateObservation(observation, sourceText, index, reviewedAt, importe
     }
   }
   if (observation.department !== null &&
-      (typeof observation.department !== 'string' || !/^[a-z0-9][a-z0-9-]{1,63}$/.test(observation.department))) {
-    fail('department must be null or a lowercase approved department slug.');
+      (typeof observation.department !== 'string' || !DEPARTMENT_IDS.has(observation.department))) {
+    fail('department must be null or one of the 17 approved department IDs.');
   }
   if (typeof observation.source_anchor !== 'string' || !observation.source_anchor.startsWith('#')) {
     fail('source_anchor must be an exact Markdown heading.');
@@ -204,10 +214,16 @@ function validateObservation(observation, sourceText, index, reviewedAt, importe
       fail('department_completion must declare its historical/current measurement policy window.');
     }
     if (observation.policy_window === 'pre_policy_historical') {
+      if (Date.parse(observation.observed_at) > Date.parse(MEASUREMENT_POLICY_EFFECTIVE_AT)) {
+        fail('Post-policy observations cannot be labelled pre-policy historical.');
+      }
       if (metricFields.some(field => observation[field] !== null)) {
         fail('Pre-policy historical observations cannot backfill the new 100% completion metrics.');
       }
     } else {
+      if (Date.parse(observation.observed_at) <= Date.parse(MEASUREMENT_POLICY_EFFECTIVE_AT)) {
+        fail('Pre-policy observations cannot be labelled current_100_percent or backfill the new measurement window.');
+      }
       validateCountPair(
         observation.eligible_checks, observation.completed_checks,
         observation.completion_percent, 'This-heartbeat completion', observation.outcome_state
@@ -317,6 +333,21 @@ export function buildEvidenceCandidates(manifest, options = {}) {
   const actualSha = createHash('sha256').update(sourceText, 'utf8').digest('hex');
   if (actualSha !== manifest.source.sha256.toLowerCase()) {
     fail('Pinned source SHA-256 mismatch; refusing to create candidates.');
+  }
+
+  if (rule.kind === 'heartbeat_report') {
+    const departmentObservations = manifest.observations.filter(item => item?.claim_type === 'department_completion');
+    const observedDepartments = departmentObservations.map(item => item.department);
+    if (departmentObservations.length !== DEPARTMENT_IDS.size ||
+        new Set(observedDepartments).size !== DEPARTMENT_IDS.size ||
+        [...DEPARTMENT_IDS].some(id => !observedDepartments.includes(id))) {
+      fail('A heartbeat report must include each of the 17 departments exactly once.');
+    }
+    const heartbeatIds = new Set(manifest.observations.map(item => item?.heartbeat_id));
+    const profiles = new Set(manifest.observations.map(item => item?.profile));
+    if (heartbeatIds.size !== 1 || heartbeatIds.has(null) || profiles.size !== 1 || !['A', 'B'].includes([...profiles][0])) {
+      fail('All heartbeat report observations must identify the same exact heartbeat ID and profile.');
+    }
   }
 
   const seen = new Set();
