@@ -1485,6 +1485,8 @@ export function createAccountedAiWritingService({ ai, repository, clock,
         const guard = brief.recentStyleGuard;
         brief = {
           kind: brief.kind,
+          ...(typeof brief.finalDirectQuestion === 'string' && brief.finalDirectQuestion.trim()
+            ? { finalDirectQuestion: briefText(brief.finalDirectQuestion, 280) } : {}),
           instruction: briefText(brief.instruction, 300),
           rules: briefStrings(brief.rules, 2, 200),
           writingFeedbackRules: retainedWritingFeedbackRules.slice(0, 4)
