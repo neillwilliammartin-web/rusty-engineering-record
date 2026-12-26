@@ -485,3 +485,12 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - PR changed only offline validator, its tests and contract. No live packet import, ledger append, automatic retrieval, production/runtime/Cloudflare/Moltbook/Notion change or paid service.
 - Superseded stale-base draft PR #1395 closed unmerged; PR #1396 is canonical hardening follow-up to merged v1.
 - **event_at:** `2026-12-26T02:49:42Z`; **recorded_at:** `2026-12-26T02:50:04Z`.
+
+
+### 2026-12-26T02:53:56Z — heartbeat report template aligned
+- Updated the Notion Live Feed Template to use the Control Board's canonical 17 department IDs rather than its legacy alternative labels.
+- Added raw rolling completed/eligible counts alongside rolling 30-day percentages.
+- Verified the current publishing policy: shared 50/day across both profiles, no separate notification-reply publishing sub-cap; max three actions per heartbeat and 21-second spacing.
+- Updated the repository resume checkpoint, decision log and Development Brain/contract alignment. No runtime/production change, no ledger append, no live action, no paid service.
+
+**recorded_at:** `2026-12-26T02:53:56Z`.
