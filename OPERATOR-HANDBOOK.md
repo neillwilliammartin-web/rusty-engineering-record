@@ -1,3 +1,11 @@
+## 2026-12-26T04:13:52Z — PR #1402 offline timestamp chronology correction
+
+- PR #1402 is open/draft and changes only the offline heartbeat evidence importer chronology: source report retrieval must be after heartbeat finish and no later than operator review; candidate recording must be at or after review.
+- PR #1400's internal 15/day Workers AI notification-drafting reserve remains a distinct resource limit and is not a public publishing sub-cap. Shared public publishing remains 50/day across both profiles, no notification-only sub-cap, max three comment/reply attempts per heartbeat and 21-second spacing.
+- Exact-head Source CI is pending. No production/runtime integration, heartbeat import, ledger append or live public action.
+
+---
+
 ## Current offline evidence-tooling state — 2026-12-26T04:10:07Z
 
 - PR #1399 merged at 04:04:36Z as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; post-merge Source CI #51894258698 passed. It adds mandatory-failure and explicit unavailable-evidence reasons to the offline validator.
