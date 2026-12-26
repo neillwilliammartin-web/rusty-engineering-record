@@ -1,3 +1,13 @@
+## 2026-12-26T04:17:03Z — PR #1403 merged: offline timestamp chronology corrected
+
+- PR #1403 merge SHA `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`; exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a`.
+- Exact-head Source CI #51895384869 and post-merge Source CI #51895458311 both passed: 11/11 release approval, 18/18 ledger, 46/46 heartbeat packet fixtures, committed-ledger validation and workflow YAML/parity. Full suite/proof/build stages skipped under no-npm-lockfile baseline; no runtime build or deployment.
+- Offline packet chronology now matches contract: retrieve after heartbeat finish and no later than operator review; record candidate at/after review.
+- PR #1400's internal 15/day notification-drafting reserve remains separate resource telemetry. Public publishing remains shared 50/day, no notification-only publishing sub-cap, max3 per heartbeat and 21-second spacing.
+- No production or live Moltbook change. The 02:45 reply remains visible-unverified; prepare and validate its packet offline only, and obtain separate approval before ledger append.
+
+---
+
 ## Current offline evidence-tooling state — 2026-12-26T04:10:07Z
 
 - PR #1399 merged at 04:04:36Z as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; post-merge Source CI #51894258698 passed. It adds mandatory-failure and explicit unavailable-evidence reasons to the offline validator.
