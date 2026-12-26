@@ -1,3 +1,13 @@
+## 2026-12-26T04:13:52Z — PR #1402 timestamp chronology correction in progress
+
+- PR #1402 OPEN / DRAFT / NOT MERGED: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1402.
+- It corrects only the offline packet validator's evidence chronology: retrieval at/after heartbeat finish and at/before operator review; candidate recorded at/after review.
+- Preserves PR #1400's internal 15/day Workers AI drafting reserve as a separate resource measure, not a public publishing cap. Shared 50/day public allowance and max3/heartbeat remain unchanged.
+- Exact-head CI pending. No production or live Moltbook changes.
+- The 02:45 heartbeat packet remains BLOCKED; no candidate or ledger append.
+
+---
+
 ## 2026-12-26T04:01:24Z — exact public-readback evidence checked; first packet remains blocked
 
 - Read-only Cloudflare Workflow instance inspection: `rusty-online-20261226024500000`, workflow `rusty-research-workflow`, step `rusty-online-20261226024500000:28:public-readback:public-readback:d61e5f03-1`, attempt 1; step status `complete`.
