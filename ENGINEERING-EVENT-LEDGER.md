@@ -514,3 +514,11 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Notion report updated with saved-design link.
 - Packet import deferred: visible reply's exact public item URL and green Verified badge evidence are unavailable. Strict packet contract not weakened. No candidate generated, no ledger append.
 - No production runtime or live activity changed.
+
+### 2026-12-26T04:01:24Z — exact Workflow public-readback evidence inspected
+- Repository `neillwilliammartin-web/rusty-engineering-record`, branch `main`; read-only Cloudflare GET of Workflow `rusty-research-workflow`, instance `rusty-online-20261226024500000`.
+- Exact step: `rusty-online-20261226024500000:28:public-readback:public-readback:d61e5f03-1`, attempt 1, status complete. Stored event readback time: `2026-12-26T02:46:32.439Z`.
+- Evidence: visible=true; verificationStatus=pending; threadListed=true; renderedVerificationStatus=unknown; renderedBadgeEvidence found=false / verified=false. The step output has no public item URL or permalink. Public profile snapshot did not list the target comment as verified.
+- Result: exact item URL remains unavailable. The reviewed 02:45 heartbeat cannot pass the strict visible-item URL requirement; no packet candidate, ledger append, rewrite or backfill. Existing learning ledger remains unchanged. No live action or production mutation.
+- Canva nine-page report copy was saved after owner approval; master untouched.
+- `recorded_at` is the observation/checkpoint time. Cloudflare did not expose a separate timestamp for this later GET inspection.
