@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design; the offline v1 heartbeat packet validator/candidate generator is merged via PR #1394. A v0.4 hardening follow-up is testing mandatory-failure scoring and explicit unavailable reasons. No automatic ingestion or production integration.  
+**Status:** v0.1 design; the offline v1 heartbeat packet validator/candidate generator and scoring hardening are merged via PRs #1394/#1399. A focused offline follow-up separates internal notification-drafting resource usage from public-action policy observations. No automatic ingestion or production integration.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.

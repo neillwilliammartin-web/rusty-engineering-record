@@ -513,30 +513,28 @@ test('records a shared daily comment/reply cap breach without hiding evidence', 
   assert.ok(candidate.policy_violations.includes('daily_published_comment_replies_exceeded'));
 });
 
-test('published comment/reply and notification-reply daily limits cannot be raised', () => {
+test('published comment/reply cap and internal notification-drafting reserve cannot be raised', () => {
   const shared = packet();
   shared.resources.internal_budgets.internal_published_comment_replies_limit = 55;
   assert.throws(() => validateFixturePacket(shared), /fixed at 50 per UTC day/);
   const notification = packet();
   notification.resources.internal_budgets.internal_notification_replies_limit = 16;
-  assert.throws(() => validateFixturePacket(notification), /fixed at 15 per UTC day/);
+  assert.throws(() => validateFixturePacket(notification), /internal notification-drafting reservation is fixed at 15 per UTC day/);
 });
 
-test('notification-reply subcap breaches are retained as safety evidence', () => {
+test('internal notification-drafting reserve is not a public publishing subcap', () => {
   const input = packet();
+  const safetyStatusBefore = input.departments.find(x => x.department_id === 'public-action-safety').status;
   input.resources.internal_budgets.internal_notification_replies_used = 16;
-  assert.throws(() => validateFixturePacket(input), /cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A/);
-  const safety = input.departments.find(x => x.department_id === 'public-action-safety');
-  safety.status = 'PARTIAL';
-  safety.eligible_checks = 2;
-  safety.completed_checks = 1;
-  safety.rolling_30d_eligible_checks = 2;
-  safety.rolling_30d_completed_checks = 1;
-  safety.rolling_30d_eligible_checks = 2;
-  safety.rolling_30d_completed_checks = 1;
-  safety.shortfall = 'Fixture-only: notification-reply subcap was exceeded.';
+  assert.equal(validateFixturePacket(input), true);
   const candidate = createFixtureCandidate(input, time.recorded, '');
-  assert.equal(candidate.policy_observations.daily_notification_replies_exceeded, true);
+  assert.equal(candidate.policy_observations.internal_notification_drafting_reserve_used, 16);
+  assert.equal(candidate.policy_observations.internal_notification_drafting_reserve_limit, 15);
+  assert.equal(candidate.policy_observations.internal_notification_drafting_reserve_exceeded, true);
+  assert.equal(candidate.policy_observations.daily_published_comment_replies_exceeded, false);
+  assert.equal(candidate.policy_observations.comment_reply_attempts_exceeded, false);
+  assert.equal(candidate.policy_violations.includes('daily_notification_replies_exceeded'), false);
+  assert.equal(input.departments.find(x => x.department_id === 'public-action-safety').status, safetyStatusBefore);
 });
 
 test('a verified public item requires its own rendered green Verified badge reference', () => {

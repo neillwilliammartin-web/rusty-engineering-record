@@ -1,3 +1,18 @@
+## 2026-12-26T04:07:38Z — PR #1400 opened: separate internal drafting reserve from public-action policy
+
+- Current `main` base: `adf12eff41646b8b5ebdc5246d0e70d197cebaba` (PR #1399 merge). PR #1399 merged at 04:04:36Z; post-merge Source CI #51894258698 completed SUCCESS on that exact merge SHA.
+- Review found a defect in the merged offline packet validator: the internal `internal_notification_replies_used/limit` metric (the separate 15/day Workers AI notification-drafting reservation) was also treated as a public publishing sub-cap by `derivePolicyObservations` and `validateSafetyPolicyConsistency`. That conflicts with the owner-approved shared 50/day published comment/reply limit and no notification-only publishing sub-cap.
+- Opened draft PR #1400: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1400
+- Candidate branch: `fix/rusty-internal-notification-budget-semantics-20261226`; exact head `dea98f600db0ccd903f9b605a5df08d7f4ee30c3`, 10 commits ahead of `main`, zero commits behind.
+- Offline code change retains the internal 15/day reservation as `internal_notification_drafting_reserve_used/limit/exceeded`, but no longer includes it in public-action-safety breach checks or public-action policy violations. The shared 50/day and 3-per-heartbeat limits remain enforced.
+- Regression fixture updated: a 16/15 internal drafting-reserve observation is preserved as an internal resource overrun while public-action-safety remains PASS when public caps are respected. Contract, Development Brain, ingestion design, operator handbook and decision log aligned.
+- Exact-head Source CI has not yet appeared in the workflow-run readback. PR #1400 remains DRAFT / OPEN / NOT MERGED; do not merge until the exact candidate SHA's required checks and diff review pass.
+- No runtime source, Worker, Workflow, Cron, D1, secret, binding, model, quota, public action, live heartbeat, ledger append, paid service or plan changed. First measurement packet remains BLOCKED on the missing exact public item URL and individual green Verified badge evidence.
+
+**Next:** obtain exact-head Source CI for `dea98f600db0ccd903f9b605a5df08d7f4ee30c3`; inspect all jobs and any failures. Then review PR #1400's complete diff and update this checkpoint with the actual result. Do not import or append the 02:45 packet while public evidence is incomplete.
+
+---
+
 ## 2026-12-26T04:01:24Z — exact public-readback evidence checked; first packet remains blocked
 
 - Read-only Cloudflare Workflow instance inspection: `rusty-online-20261226024500000`, workflow `rusty-research-workflow`, step `rusty-online-20261226024500000:28:public-readback:public-readback:d61e5f03-1`, attempt 1; step status `complete`.
