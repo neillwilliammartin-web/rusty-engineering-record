@@ -32,6 +32,7 @@ const DEPARTMENT_STATUSES = new Set([
   'NOT_AVAILABLE', 'PENDING', 'N_A'
 ]);
 const CONFIDENCE = new Set(['high', 'medium', 'low', 'not_assessed']);
+const EVIDENCE_KINDS = new Set(['heartbeat_report', 'reporting_standard', 'engineering_event', 'public_readback', 'public_verified_badge', 'scheduled_cron_cpu', 'cloudflare_reserve', 'internal_budget', 'worker_version', 'workflow_run', 'notion_page', 'repository_report', 'report_section']);
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const ID = /^[a-z0-9][a-z0-9._:-]{2,127}$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
@@ -104,6 +105,7 @@ function evidenceRefs(value, label, allowEmpty = false) {
   return value.map((item, index) => {
     exactKeys(item, ['source_kind', 'ref', 'captured_at'], ['sha256'], label + '[' + index + ']');
     textValue(item.source_kind, label + '[' + index + '].source_kind', 80);
+    if (!EVIDENCE_KINDS.has(item.source_kind)) fail(label + '[' + index + '].source_kind is not an approved evidence kind.');
     textValue(item.ref, label + '[' + index + '].ref', 1000);
     if (!validUtc(item.captured_at)) fail(label + '[' + index + '].captured_at must be a valid UTC timestamp.');
     if (item.sha256 !== undefined && !SHA256.test(item.sha256)) {
@@ -209,7 +211,7 @@ function validateAction(action, index) {
   }
 }
 
-function validateResourceDomain(domain, label, allowedMetrics) {
+function validateResourceDomain(domain, label, allowedMetrics, allowedEvidenceRefs) {
   exactKeys(domain, ['observed_at', 'source_ref', 'metrics'], [], label);
   timestampOrNull(domain.observed_at, label + '.observed_at');
   if (domain.source_ref !== null) textValue(domain.source_ref, label + '.source_ref', 1000);
@@ -225,7 +227,7 @@ function validateResourceDomain(domain, label, allowedMetrics) {
     numberOrNull(metric.limit, mlabel + '.limit');
     textValue(metric.unit, mlabel + '.unit', 40);
     if (metric.state === 'observed') {
-      if (metric.used === null || domain.observed_at === null || domain.source_ref === null || metric.unavailable_reason !== null) {
+      if (metric.used === null || domain.observed_at === null || domain.source_ref === null || !allowedEvidenceRefs.has(domain.source_ref) || metric.unavailable_reason !== null) {
         fail(mlabel + ' observed values require used, source timestamp/reference and no unavailable reason.');
       }
     } else if (metric.used !== null || metric.limit !== null || typeof metric.unavailable_reason !== 'string' || !metric.unavailable_reason.trim()) {
@@ -346,10 +348,11 @@ export function validateHeartbeatPacket(packet, options = {}) {
   }
 
   exactKeys(packet.resources, ['cloudflare_account', 'internal_budgets'], [], 'resources');
+  const evidenceRefSet = new Set(packet.evidence_refs.map(ref => ref.ref));
   validateResourceDomain(packet.resources.cloudflare_account, 'resources.cloudflare_account',
-    new Set(['worker_requests', 'workers_ai_neurons', 'd1_rows_read', 'd1_rows_written', 'd1_storage_bytes', 'workflow_steps']));
+    new Set(['worker_requests', 'workers_ai_neurons', 'd1_rows_read', 'd1_rows_written', 'd1_storage_bytes', 'workflow_steps']), evidenceRefSet);
   validateResourceDomain(packet.resources.internal_budgets, 'resources.internal_budgets',
-    new Set(['research_budget', 'notification_reply_budget', 'shared_public_actions', 'rss_budget', 'posthog_reserved_request']));
+    new Set(['research_budget', 'notification_reply_budget', 'shared_public_actions', 'rss_budget', 'posthog_reserved_request']), evidenceRefSet);
 
   if (!Array.isArray(packet.claims)) fail('claims must be an array.');
   for (const [index, claim] of packet.claims.entries()) {
@@ -376,6 +379,10 @@ export function buildMeasurementCandidate(packet, recordedAt, packetSha256, opti
     kind: 'reviewed_heartbeat_packet',
     ref: 'packet:' + packet.packet_id,
     sha: packetSha256
+  }, {
+    kind: packet.report_source.source_kind,
+    ref: packet.report_source.url_or_id,
+    ...(packet.report_source.export_sha256 ? { sha: packet.report_source.export_sha256 } : {})
   }];
   for (const item of packet.evidence_refs) {
     evidence.push({ kind: item.source_kind, ref: item.ref, ...(item.sha256 ? { sha: item.sha256 } : {}) });
