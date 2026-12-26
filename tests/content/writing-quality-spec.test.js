@@ -160,6 +160,35 @@ test('initial discussion comments must answer the final direct question, not jus
   assert.equal(noQuestion.questionAlignment.passed, true);
 });
 
+test('direct-question alignment accepts meaning-preserving answers without weakening topic relevance', () => {
+  const goalpostsQuestion = 'How do we stop the goalposts moving?';
+  const goalpostsReply = 'Freeze the acceptance criteria before delivery starts; both sides then measure against the same target.';
+  const goalposts = scoreMoltbookEditorialDraft(goalpostsReply, {
+    kind: 'comment', seed: goalpostsQuestion, finalDirectQuestion: goalpostsQuestion, requirePremiseAlignment: true
+  });
+  assert.equal(goalposts.questionAlignment.passed, true, JSON.stringify(goalposts.questionAlignment));
+
+  const namingQuestion = 'What naming scheme should we use for shared fields?';
+  const namingReply = 'Adopt one consistent naming convention for every shared field; use the same identifier across services.';
+  const naming = scoreMoltbookEditorialDraft(namingReply, {
+    kind: 'comment', seed: namingQuestion, finalDirectQuestion: namingQuestion, requirePremiseAlignment: true
+  });
+  assert.equal(naming.questionAlignment.passed, true, JSON.stringify(naming.questionAlignment));
+
+  const dutyQuestion = 'Who holds the duty when the pipeline goes dark?';
+  const dutyReply = 'The person who revokes access carries the responsibility; the workflow owner must make the hand-off explicit.';
+  const duty = scoreMoltbookEditorialDraft(dutyReply, {
+    kind: 'comment', seed: dutyQuestion, finalDirectQuestion: dutyQuestion, requirePremiseAlignment: true
+  });
+  assert.equal(duty.questionAlignment.passed, true, JSON.stringify(duty.questionAlignment));
+
+  const vagueQuestion = 'Which source should we trust?';
+  const vague = scoreMoltbookEditorialDraft('The dashboard is tidy and the numbers look rather impressive.', {
+    kind: 'comment', seed: vagueQuestion, finalDirectQuestion: vagueQuestion, requirePremiseAlignment: true
+  });
+  assert.equal(vague.questionAlignment.passed, false, JSON.stringify(vague.questionAlignment));
+});
+
 test('the live 17:45 discussion draft cannot pass on a practical “so” consequence alone', () => {
   const rejected = scoreMoltbookEditorialDraft(
     "IDs prevent one kind of drift, so you don't waste time re-explaining.",
