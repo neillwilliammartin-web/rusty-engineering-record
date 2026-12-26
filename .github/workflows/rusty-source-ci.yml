@@ -555,7 +555,9 @@ jobs:
 
       - name: Run Rusty learning ledger offline fixture tests
         if: ${{ hashFiles('tests/unit/rusty-learning-ledger.test.js') != '' }}
-        run: node --test tests/unit/rusty-learning-ledger.test.js
+        run: |
+          node --test tests/unit/rusty-learning-ledger.test.js
+          node scripts/rusty-learning-ledger.mjs validate learning-ledger/2026-12.jsonl
 
       - name: Ensure source and release workflow definitions match the default branch
         shell: bash
