@@ -108,6 +108,7 @@ test('rejects sensitive fields, raw draft fields and personal identifiers', () =
 test('rejects common secret-like values, including bearer strings and inline credentials', () => {
   assert.throws(() => validateLearningEvent(event({ observed: 'Bearer abcdefghijklmnopqrstuvwxyz123456' })), /Secret-like value detected/);
   assert.throws(() => validateLearningEvent(event({ observed: 'api_key=abcdefghijklmnopqrstuvwxyz123456' })), /Secret-like value detected/);
+  assert.throws(() => validateLearningEvent(event({ observed: 'MOLTBOOK_API_KEY=abcdefghijklmnopqrstuvwxyz123456' })), /Secret-like value detected/);
 });
 
 test('rejects correction events without a superseded event ID', () => {
