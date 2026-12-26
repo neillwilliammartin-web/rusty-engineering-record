@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.1 — durable learning record established; automated collection and analysis are not yet implemented.  
+**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage and exact-SHA CI are being added in a separate test-only PR.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -97,19 +97,17 @@ A proposal is not validated by passing offline tests alone. Validation requires 
 
 ## Current implementation boundary
 
-**Implemented now:** this charter and an append-only JSONL ledger with an initialization record.
+**Implemented now:** this charter; the append-only JSONL learning ledger; and `tools/rusty-learning-ledger/ledger.mjs`, a Node.js standard-library-only local validator/append helper. It validates required event fields, strict UTC timestamps, event types, evidence references, confidence, safety boundaries, correction references and duplicate IDs; rejects sensitive/raw field names and common secret-like values; uses a local exclusive lock for cooperating writers; and appends with fsync without rewriting prior ledger bytes.
 
-**Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. These must be separate, small milestones with their own safety review and tests.
+The CLI supports:
 
-## First follow-up milestone
+- `node tools/rusty-learning-ledger/ledger.mjs validate <ledger.jsonl>`
+- `node tools/rusty-learning-ledger/ledger.mjs append <ledger.jsonl> <event.json>`
 
-Define and test a small offline-only ledger validator/append helper that:
-- parses every JSONL line and rejects malformed records;
-- requires stable event IDs and UTC timestamps;
-- refuses duplicate IDs and mutation of existing entries;
-- validates evidence/uncertainty fields;
-- redacts or rejects secret-like values and prohibited raw content;
-- writes only to a local test fixture during tests;
-- has no Cloudflare, D1, Moltbook, AI or network credentials or clients.
+The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002`. A separate test-only branch adds 17 local fixture tests and a Source CI step; exact-head CI is pending and must pass before the validator milestone is accepted.
 
-Do not connect it to production heartbeats until the offline tool is proven, reviewed and separately approved through the existing release process.
+**Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. No production connection is present. These remain separate milestones with their own safety review and tests.
+
+## Next milestone
+
+Complete exact-SHA Source CI for the fixture tests and review the exact diff. After that, design a read-only evidence-import mechanism that consumes already-recorded reports without production credentials or writes. Do not connect to live heartbeat execution until separately reviewed and explicitly approved.
