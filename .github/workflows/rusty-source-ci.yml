@@ -557,7 +557,7 @@ jobs:
         if: ${{ hashFiles('tests/unit/rusty-learning-ledger.test.js') != '' }}
         run: node --test tests/unit/rusty-learning-ledger.test.js
 
-      - name: Run Rusty heartbeat packet offline fixture tests (28 cases)
+      - name: Run Rusty heartbeat packet offline fixture tests (42 cases, including per-item green badge proof)
         if: ${{ hashFiles('tests/unit/rusty-heartbeat-import.test.js') != '' }}
         run: node --test tests/unit/rusty-heartbeat-import.test.js
 
