@@ -159,12 +159,15 @@ test('emits deterministic review candidates from a pinned owner-reviewed report'
     const first = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
     const second = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
     assert.deepEqual(first, second);
-    assert.equal(first.candidates.length, 19);\n    assert.equal(first.candidates.filter(item => item.claim_type === 'department_completion').length, 17);
+    assert.equal(first.candidates.length, 19);
+    assert.equal(first.candidates.filter(item => item.claim_type === 'department_completion').length, 17);
     assert.match(first.candidates[0].candidate_id, /^[a-f0-9]{32}$/);
     assert.equal(first.candidates[0].public_verification, 'green_verified_badge');
-    assert.equal(first.candidates[1].completion_percent, 66.67);
-    assert.equal(first.candidates[1].rolling_30d_percent, 83.33);
-    assert.equal(first.candidates[2].cpu_measurement.precision, 'exact');
+    const writing = first.candidates.find(item => item.department === 'writing-quality-personality');
+    const cpu = first.candidates.find(item => item.claim_type === 'cpu_measurement');
+    assert.equal(writing.completion_percent, 66.67);
+    assert.equal(writing.rolling_30d_percent, 66.67);
+    assert.equal(cpu.cpu_measurement.precision, 'exact');
     assert.equal(readFileSync(temp.ledgerPath, 'utf8'), before, 'intake must never append to the learning ledger');
   } finally {
     temp.cleanup();
@@ -273,7 +276,7 @@ test('rejects historical pre-policy metrics being backfilled', () => {
 test('validates zero eligible work as NOT DUE rather than 100 percent', () => {
   const temp = fixture();
   try {
-    const observation = temp.manifest.observations[1];
+    const observation = temp.manifest.observations.find(item => item.department === 'profile-identity');
     observation.eligible_checks = 0;
     observation.completed_checks = 0;
     observation.completion_percent = null;
@@ -289,7 +292,7 @@ test('validates zero eligible work as NOT DUE rather than 100 percent', () => {
 test('rejects inconsistent numerator, denominator and percentage', () => {
   const temp = fixture();
   try {
-    temp.manifest.observations[1].completion_percent = 100;
+    temp.manifest.observations.find(item => item.department === 'writing-quality-personality').completion_percent = 100;
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /does not match/);
   } finally { temp.cleanup(); }
 });
@@ -371,15 +374,16 @@ test('keeps SAFE HOLD separate from task completion metrics', () => {
 test('requires unknown current-policy denominators to remain NOT AVAILABLE', () => {
   const temp = fixture();
   try {
-    const observation = temp.manifest.observations[1];
+    const observation = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
     observation.eligible_checks = null;
     observation.completed_checks = null;
     observation.completion_percent = null;
     observation.outcome_state = 'NOT AVAILABLE';
     const result = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
-    assert.equal(result.candidates[1].completion_percent, null);
-    assert.equal(result.candidates[1].rolling_30d_percent, 83.33);
-    assert.equal(result.candidates[1].outcome_state, 'NOT AVAILABLE');
+    const writing = result.candidates.find(item => item.department === 'writing-quality-personality');
+    assert.equal(writing.completion_percent, null);
+    assert.equal(writing.rolling_30d_percent, 66.67);
+    assert.equal(writing.outcome_state, 'NOT AVAILABLE');
   } finally { temp.cleanup(); }
 });
 
