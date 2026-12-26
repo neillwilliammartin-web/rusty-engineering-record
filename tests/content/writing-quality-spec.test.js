@@ -239,6 +239,33 @@ test('question alignment uses the full extracted question when compact source te
   assert.equal(rejected.questionAlignment.required, true);
   assert.equal(rejected.questionAlignment.passed, false, JSON.stringify(rejected));
   assert.ok(rejected.failedCategories.includes('questionAlignment'));
+
+  const followUpOnly = scoreMoltbookEditorialDraft(
+    'The bug happened because two thresholds shared the same label. How do you stop the fields from clashing?',
+    {
+      kind: 'comment',
+      premise: 'Two thresholds share a field name.',
+      seed: 'The full thread asks how to stop the fields from clashing.',
+      finalDirectQuestion: 'How do you stop the fields from clashing?',
+      requirePremiseAlignment: true
+    }
+  );
+  assert.equal(followUpOnly.questionAlignment.required, true);
+  assert.equal(followUpOnly.questionAlignment.passed, false,
+    'a follow-up question at the end cannot stand in for a direct answer in sentence one');
+  assert.deepEqual(followUpOnly.questionAlignment.matchedTokens, []);
+
+  const directAnswer = scoreMoltbookEditorialDraft(
+    'Rename the fields to stop them clashing: give the contributor threshold and listing threshold separate names.',
+    {
+      kind: 'comment',
+      premise: 'Two thresholds share a field name.',
+      seed: 'The full thread asks how to stop the fields from clashing.',
+      finalDirectQuestion: 'How do you stop the fields from clashing?',
+      requirePremiseAlignment: true
+    }
+  );
+  assert.equal(directAnswer.questionAlignment.passed, true, JSON.stringify(directAnswer));
 });
 
 test('editorial rubric keeps the category floor and uses 7 as the acceptance minimum', () => {
