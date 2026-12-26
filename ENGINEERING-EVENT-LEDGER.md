@@ -423,3 +423,16 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - No real heartbeat packet import, ledger append, production integration, Worker/Workflow/D1/Cron/Cloudflare/Moltbook action, public activity, or paid service occurred.
 
 **recorded_at:** `2026-12-26T02:30:00Z`.
+
+
+## 2026-12-26T02:37:15Z — exact-SHA packet and ledger fixtures passed
+- PR #1393, branch `feat/rusty-heartbeat-import-v1-review-20261226`, base main `42deea7bb3992bc673d3bdae3ae0f3eb978f368a`.
+- Rusty Source CI run #51884965091 succeeded on exact SHA `c61abedc1787bc947e2997ee46a6f35766f5498c`.
+- Exact-head targeted fixtures: release approval 11/11; learning ledger 18/18; heartbeat packet 27/27. Committed `learning-ledger/2026-12.jsonl` validation passed; workflow YAML and default-branch parity checks passed.
+- The CI run exposed a pre-existing mismatch: the committed first initialization event ID contains uppercase UTC markers `T/Z`, while the canonical helper accepted only lowercase IDs. Added a narrow compatibility exception for that exact historical initialization ID shape, allowed only for the first initialization record. Existing ledger bytes remain unchanged. The helper fixture proves this compatibility and rejects the legacy form elsewhere.
+- Subsequent exact rolling 30-day window validation and boundary test were added in commits `a4f67041dfd758430488efa092a19b4fee8a50b1` and `963928b20aceffa6375923d16568043b16db4f58`. Latest candidate SHA at this checkpoint: `1c1290021be3c9a38346caa1217b4f4531b8f730` (resume-doc update after the code changes). A new exact-head Source CI run has not yet been observed for this latest SHA; earlier pass does not transfer.
+- Full offline suite and production/isolated build/proof steps were skipped under the workflow's no-lockfile conditions. This is a targeted offline tooling pass, not a production build or deployment acceptance.
+- PR #1388 closed unmerged as stale; branch and 23/27 failed earlier test run retained. PR #1393 remains open/draft.
+- No heartbeat imported, no learning-ledger append/backfill, no production resource/runtime change, no live Moltbook activity, no paid service.
+
+**event_at:** `2026-12-26T02:37:15Z`; **recorded_at:** `2026-12-26T02:39:00Z`.
