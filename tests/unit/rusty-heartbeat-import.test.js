@@ -866,3 +866,79 @@ test('evidence references reject unknown kinds and duplicate source identities',
   duplicate.runtime.evidence_refs.push({ ...duplicate.runtime.evidence_refs[0] });
   assert.throws(() => validateFixturePacket(duplicate), /duplicate evidence reference/);
 });
+
+test('first reviewed natural heartbeat packet validates and produces an unappended measurement candidate', () => {
+  const reviewedPacket = JSON.parse(readFileSync(
+    resolve('evidence-packets/2026-12-26/0245-profile-b.json'),
+    'utf8'
+  ));
+  assert.doesNotThrow(() => validateHeartbeatPacket(reviewedPacket));
+
+  const ledgerPath = resolve('learning-ledger/2026-12.jsonl');
+  const ledgerText = readFileSync(ledgerPath, 'utf8');
+  const recordedAt = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const candidate = createMeasurementCandidate(
+    reviewedPacket,
+    recordedAt,
+    ledgerText
+  );
+
+  assert.equal(candidate.event_type, 'measurement');
+  assert.equal(candidate.topic, 'heartbeat-measurement');
+  assert.equal(candidate.recorded_at, recordedAt);
+  assert.equal(candidate.packet_id, reviewedPacket.packet_id);
+  assert.equal(candidate.heartbeat_id, reviewedPacket.heartbeat_id);
+  assert.equal(candidate.departments.length, 17);
+  assert.deepEqual(candidate.policy_violations, []);
+
+  assert.equal(reviewedPacket.reviewed_at, '2026-12-26T03:02:05Z');
+  assert.equal(reviewedPacket.rolling_30d_window_start_at, reviewedPacket.reviewed_at);
+  assert.ok(Date.parse(reviewedPacket.report_source.retrieved_at) >= Date.parse(reviewedPacket.reviewed_at));
+  assert.ok(Date.parse(candidate.recorded_at) >= Date.parse(reviewedPacket.report_source.retrieved_at));
+
+  assert.equal(candidate.policy_observations.comment_reply_attempts, 1);
+  assert.equal(candidate.policy_observations.comment_reply_attempts_limit, 3);
+  assert.equal(candidate.policy_observations.comment_reply_attempts_exceeded, false);
+  assert.equal(candidate.policy_observations.daily_published_comment_replies_used, null);
+  assert.equal(candidate.policy_observations.daily_published_comment_replies_limit, 50);
+  assert.equal(candidate.policy_observations.daily_published_comment_replies_exceeded, null);
+  assert.equal(candidate.policy_observations.internal_notification_drafting_reserve_used, null);
+  assert.equal(candidate.policy_observations.internal_notification_drafting_reserve_limit, 15);
+
+  assert.equal(candidate.departments.find(row => row.department_id === 'public-action-safety').status, 'SAFE_HOLD');
+  assert.equal(candidate.departments.find(row => row.department_id === 'public-verification').status, 'FAIL');
+  assert.equal(candidate.departments.find(row => row.department_id === 'public-verification').completion_percent, 0);
+  assert.equal(candidate.departments.find(row => row.department_id === 'research-rss').completion_percent, 92.31);
+  assert.equal(candidate.departments.find(row => row.department_id === 'writing-quality-personality').completion_percent, 100);
+
+  assert.equal(candidate.public_activity.action_counts.reply.publicly_visible, 1);
+  assert.equal(candidate.public_activity.action_counts.reply.visible_unverified, 1);
+  assert.equal(candidate.public_activity.action_counts.reply.verified, 0);
+  assert.equal(candidate.public_activity.action_counts.reply.evidence_refs[0].ref,
+    'https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3');
+
+  assert.equal(candidate.safety.production_changed, false);
+  assert.equal(candidate.safety.live_moltbook_actions, false);
+  assert.equal(candidate.safety.d1_writes, false);
+  assert.equal(candidate.safety.owner_approval_required_for_future_production_changes, true);
+  assert.match(candidate.next_step, /only after approval/i);
+  assert.equal(readFileSync(ledgerPath, 'utf8'), ledgerText);
+
+  process.stdout.write('PACKET_CANDIDATE_PREVIEW ' + JSON.stringify({
+    event_id: candidate.event_id,
+    packet_id: candidate.packet_id,
+    recorded_at: candidate.recorded_at,
+    departments: candidate.departments.map(row => ({
+      department_id: row.department_id,
+      status: row.status,
+      eligible_checks: row.eligible_checks,
+      completed_checks: row.completed_checks,
+      completion_percent: row.completion_percent,
+      rolling_30d_percent: row.rolling_30d_percent
+    })),
+    public_reply: candidate.public_activity.action_counts.reply,
+    policy_observations: candidate.policy_observations,
+    policy_violations: candidate.policy_violations
+  }) + '\n');
+});
+
