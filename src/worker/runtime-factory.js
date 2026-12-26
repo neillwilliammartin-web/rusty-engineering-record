@@ -144,11 +144,12 @@ export const WORKER_SUBREQUEST_BUDGET_PLAN = Object.freeze({
   telemetrySubrequests: 1,
   coreReads: 5,
   notifications: 10,
-  researchOptional: 4,
+  researchOptional: 3,
   researchOptionalProfileB: 1,
   researchDiscovery: 7,
   researchDiscoveryProfileA: 4,
   researchThreadReads: 3,
+  researchThreadReadsProfileA: 4,
   researchProfileMax: 11,
   publicActions: 8,
   authoritativeReadback: 7,
@@ -163,6 +164,9 @@ export function createResearchSubrequestBudgetPools(fetchImpl, { workProfile = '
   const discoveryLimit = profileB
     ? WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscovery
     : WORKER_SUBREQUEST_BUDGET_PLAN.researchDiscoveryProfileA;
+  const threadReadLimit = profileB
+    ? WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads
+    : WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReadsProfileA;
   return Object.freeze({
     optionalFetch: createSubrequestBudgetFetch(fetchImpl, {
       limit: optionalLimit, name: 'research-optional',
@@ -173,8 +177,8 @@ export function createResearchSubrequestBudgetPools(fetchImpl, { workProfile = '
       initialUsed: restoredBudgetUsage(budgetSnapshot, workProfile, 'research-discovery', discoveryLimit)
     }),
     threadReadFetch: createSubrequestBudgetFetch(fetchImpl, {
-      limit: WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads, name: 'research-thread-reads',
-      initialUsed: restoredBudgetUsage(budgetSnapshot, workProfile, 'research-thread-reads', WORKER_SUBREQUEST_BUDGET_PLAN.researchThreadReads)
+      limit: threadReadLimit, name: 'research-thread-reads',
+      initialUsed: restoredBudgetUsage(budgetSnapshot, workProfile, 'research-thread-reads', threadReadLimit)
     })
   });
 }
