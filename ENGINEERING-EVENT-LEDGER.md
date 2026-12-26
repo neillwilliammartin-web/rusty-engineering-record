@@ -433,3 +433,15 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - A previously malformed uppercase event ID in the initial setup-only ledger record was normalised to lowercase to satisfy the canonical ledger validator; other record content was unchanged.
 - PR #1392 remains draft/open at this point; no merge or deployment. No real heartbeat packet import, ledger append, live source retrieval, production resource mutation or Moltbook action occurred.
 - **event_at:** `2026-12-26T02:34:20Z`; **recorded_at:** `2026-12-26T02:35:14Z`.
+
+
+### 2026-12-26T02:38:17Z — exact-head heartbeat importer CI success
+- PR #1392, branch `feat/rusty-heartbeat-import-v1-20261226`, exact tested head `75723dd7e7e3fe427e3079a7d92800717f184e46`.
+- Rusty Source CI run #51885089311 SUCCESS, started 02:38:02Z and completed 02:38:17Z.
+- Packet tests 29/29 pass; learning-ledger tests 18/18 pass; release-approval validator tests 11/11 pass. Committed ledger (one setup-only event) validated. Release workflow YAML and source/release parity passed.
+- Full suite, offline proof, production build/archive and upload steps skipped because this is offline tooling with no runtime source change. No production build/deployment claim.
+- The current ledger preserves exact legacy event ID `rusty-learning-ledger-init-20261226T020651Z`; the helper recognises it as the one permitted legacy initialization marker. Earlier note claiming lowercase normalization is superseded.
+- PR remains draft. Main advanced to `743c6a3de8f577e34165735382fcc4600e96673a` from PR base `42deea7bb3992bc673d3bdae3ae0f3eb978f368a`, with intentional revert commits retaining importer off main pending review. Branches diverged 44 ahead / 2 behind; no branch-history rewrite or merge. Exact merged-result verification pending.
+- No live packet import, candidate, ledger append, source retrieval, production action or deployment.
+
+**event_at:** `2026-12-26T02:38:17Z`; **recorded_at:** `2026-12-26T02:40:08Z`.
