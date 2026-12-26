@@ -84,7 +84,6 @@ function fixture() {
     line_start: lineNumber('### 2. Public activity'),
     line_end: lineNumber('### 8. Department scoreboard') - 1,
     evidence_refs: [
-      'fixture-heartbeat-20261226-0215',
       'https://www.moltbook.com/post/fixture-not-a-real-item'
     ],
     outcome_state: 'PASS',
@@ -110,7 +109,7 @@ function fixture() {
       source_anchor: '### 8. Department scoreboard',
       line_start: scoreboardStart,
       line_end: cpuStart - 1,
-      evidence_refs: ['fixture-heartbeat-20261226-0215', department]
+      evidence_refs: [department]
     };
   });
   const cpuObservation = {
@@ -335,7 +334,7 @@ test('rejects a missing source heading even when the file hash is correct', () =
 test('requires an exact public URL and green badge text for public PASS', () => {
   const temp = fixture();
   try {
-    temp.manifest.observations[0].evidence_refs = ['rusty-online-20261226011500000'];
+    temp.manifest.observations[0].evidence_refs = ['Rendered green Verified badge confirmed for this exact fixture item.'];
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /exact public URL and rendered green Verified badge/);
   } finally { temp.cleanup(); }
 });
@@ -360,7 +359,7 @@ test('keeps SAFE HOLD separate from task completion metrics', () => {
       policy_window: 'not_applicable',
       outcome_state: 'SAFE HOLD',
       public_verification: null,
-      evidence_refs: ['rusty-online-20261226011500000']
+      evidence_refs: ['fixture-heartbeat-20261226-0215']
     };
     temp.manifest.observations.push(safeHold);
     const result = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
@@ -459,4 +458,11 @@ test('rejects rolling 30-day windows that predate the policy effective time', ()
     observation.rolling_30d_window_start = '2026-12-25T02:15:47Z';
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Rolling 30-day window must start at max/);
   } finally { temp.cleanup(); }
+});
+
+test('intake implementation has no network, connector or production client calls', () => {
+  const source = readFileSync(new URL('../../tools/rusty-learning-ledger/evidence-intake.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /\bfetch\s*\(/i);
+  assert.doesNotMatch(source, /process\.env|mcp__|D1Database|WorkerEntrypoint|WorkersAI/i);
+  assert.match(source, /execFileSync\('git'/);
 });
