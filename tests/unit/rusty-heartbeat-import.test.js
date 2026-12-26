@@ -17,7 +17,7 @@ const time = {
   started: '2099-01-01T00:15:01Z',
   finished: '2099-01-01T00:16:00Z',
   reviewed: '2099-01-01T00:30:00Z',
-  retrieved: '2099-01-01T00:30:30Z',
+  retrieved: '2099-01-01T00:29:30Z',
   recorded: '2099-01-01T00:31:00Z'
 };
 const heartbeatId = 'fixture-heartbeat-not-real-001';
@@ -60,13 +60,17 @@ function packet(overrides = {}) {
   Object.assign(postSchedule, {
     status: 'N_A', eligible_checks: null, completed_checks: null,
     rolling_30d_eligible_checks: null, rolling_30d_completed_checks: null,
+    unavailable_reason: 'Original-post scheduling is not applicable to this profile.',
+    rolling_30d_unavailable_reason: 'No rolling window applies to this not-applicable department.',
     evidence_refs: []
   });
   const writing = departments.find(x => x.department_id === 'writing-quality-personality');
   Object.assign(writing, {
     status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null,
     rolling_30d_eligible_checks: null, rolling_30d_completed_checks: null,
-    evidence_refs: [], shortfall: 'Fixture-only: writing evidence was not supplied.'
+    evidence_refs: [], shortfall: 'Fixture-only: writing evidence was not supplied.',
+    unavailable_reason: 'Writing evidence was not supplied by the reviewed source.',
+    rolling_30d_unavailable_reason: 'Rolling writing evidence was not available.'
   });
 
   const value = {
@@ -163,7 +167,6 @@ function packet(overrides = {}) {
         internal_research_used: 1,
         internal_research_limit: 1,
         internal_notification_replies_used: 0,
-        internal_notification_replies_limit: 15,
         internal_published_comment_replies_used: 4,
         internal_published_comment_replies_limit: 50,
         unavailable_reasons: {},
@@ -336,9 +339,7 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   row.completed_checks = 1;
   row.rolling_30d_eligible_checks = 2;
   row.rolling_30d_completed_checks = 1;
-  row.rolling_30d_eligible_checks = 2;
-  row.rolling_30d_completed_checks = 1;
-  assert.throws(() => validateFixturePacket(input), /FAIL requires a positive denominator and zero/);
+  assert.throws(() => validateFixturePacket(input), /non-zero numerator needs a separately evidenced mandatory_failure/);
   row.status = 'PARTIAL';
   row.rolling_30d_eligible_checks = 2;
   row.rolling_30d_completed_checks = 1;
@@ -346,6 +347,39 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   assert.equal(validateFixturePacket(input), true);
   row.completed_checks = 0;
   assert.throws(() => validateFixturePacket(input), /PARTIAL requires 0 < completed/);
+});
+
+test('allows a separately evidenced mandatory FAIL with a non-zero numerator', () => {
+  const input = packet();
+  const row = input.departments[0];
+  row.status = 'FAIL';
+  row.eligible_checks = 2;
+  row.completed_checks = 1;
+  row.rolling_30d_eligible_checks = 2;
+  row.rolling_30d_completed_checks = 1;
+  row.mandatory_failure = 'A required acceptance check failed.';
+  row.shortfall = 'Fixture-only: a mandatory gate failed despite another check passing.';
+  assert.equal(validateFixturePacket(input), true);
+  const candidate = createFixtureCandidate(input, time.recorded, '');
+  assert.equal(candidate.departments[0].completion_percent, 50);
+});
+
+test('mandatory_failure is exclusive to evidenced FAIL rows with non-zero completion', () => {
+  const pass = packet();
+  pass.departments[0].mandatory_failure = 'This cannot accompany PASS.';
+  assert.throws(() => validateFixturePacket(pass), /allowed only for a separately evidenced FAIL/);
+
+  const fail = packet();
+  const row = fail.departments[0];
+  row.status = 'FAIL';
+  row.eligible_checks = 2;
+  row.completed_checks = 1;
+  row.rolling_30d_eligible_checks = 2;
+  row.rolling_30d_completed_checks = 1;
+  row.mandatory_failure = 'A required acceptance gate failed.';
+  row.shortfall = 'Fixture-only: mandatory gate failed.';
+  row.evidence_refs = [];
+  assert.throws(() => validateFixturePacket(fail), /must be a non-empty array/);
 });
 
 test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () => {
@@ -368,6 +402,16 @@ test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () 
   assert.equal(validateFixturePacket(pending), true);
 });
 
+test('NOT_AVAILABLE, PENDING and N_A require explicit current and rolling reasons', () => {
+  const input = packet();
+  const row = input.departments.find(x => x.department_id === 'writing-quality-personality');
+  delete row.unavailable_reason;
+  assert.throws(() => validateFixturePacket(input), /unavailable_reason/);
+  row.unavailable_reason = 'Writing evidence unavailable.';
+  delete row.rolling_30d_unavailable_reason;
+  assert.throws(() => validateFixturePacket(input), /rolling_30d_unavailable_reason/);
+});
+
 test('SAFE_HOLD is only a fully completed public-action safety decision', () => {
   const input = packet();
   const row = input.departments.find(x => x.department_id === 'public-action-safety');
@@ -385,6 +429,16 @@ test('rolling 30-day numerator and denominator must be paired and consistent', (
   assert.throws(() => validateFixturePacket(input), /rolling numerator and denominator/);
   input.departments[0].rolling_30d_completed_checks = 2;
   assert.throws(() => validateFixturePacket(input), /rolling completed count cannot exceed/);
+});
+
+test('rolling-window unknowns require an explicit reason', () => {
+  const input = packet();
+  const row = input.departments[0];
+  row.rolling_30d_eligible_checks = null;
+  row.rolling_30d_completed_checks = null;
+  assert.throws(() => validateFixturePacket(input), /rolling_30d_unavailable_reason/);
+  row.rolling_30d_unavailable_reason = 'The rolling source did not expose these counts.';
+  assert.equal(validateFixturePacket(input), true);
 });
 
 test('public action counts are per type and cannot exceed visible items', () => {
@@ -458,30 +512,26 @@ test('records a shared daily comment/reply cap breach without hiding evidence', 
   assert.ok(candidate.policy_violations.includes('daily_published_comment_replies_exceeded'));
 });
 
-test('published comment/reply and notification-reply daily limits cannot be raised', () => {
+test('the shared published comment/reply daily cap cannot be raised', () => {
   const shared = packet();
   shared.resources.internal_budgets.internal_published_comment_replies_limit = 55;
   assert.throws(() => validateFixturePacket(shared), /fixed at 50 per UTC day/);
-  const notification = packet();
-  notification.resources.internal_budgets.internal_notification_replies_limit = 16;
-  assert.throws(() => validateFixturePacket(notification), /fixed at 15 per UTC day/);
 });
 
-test('notification-reply subcap breaches are retained as safety evidence', () => {
+test('notification replies have no separate publishing subcap', () => {
   const input = packet();
   input.resources.internal_budgets.internal_notification_replies_used = 16;
-  assert.throws(() => validateFixturePacket(input), /cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A/);
-  const safety = input.departments.find(x => x.department_id === 'public-action-safety');
-  safety.status = 'PARTIAL';
-  safety.eligible_checks = 2;
-  safety.completed_checks = 1;
-  safety.rolling_30d_eligible_checks = 2;
-  safety.rolling_30d_completed_checks = 1;
-  safety.rolling_30d_eligible_checks = 2;
-  safety.rolling_30d_completed_checks = 1;
-  safety.shortfall = 'Fixture-only: notification-reply subcap was exceeded.';
+  input.resources.internal_budgets.internal_published_comment_replies_used = 16;
+  assert.equal(validateFixturePacket(input), true);
   const candidate = createFixtureCandidate(input, time.recorded, '');
-  assert.equal(candidate.policy_observations.daily_notification_replies_exceeded, true);
+  assert.equal(candidate.policy_observations.daily_notification_replies_used, 16);
+  assert.equal(candidate.policy_observations.daily_published_comment_replies_limit, 50);
+  assert.equal(Object.hasOwn(candidate.policy_observations, 'daily_notification_replies_limit'), false);
+  assert.equal(Object.hasOwn(candidate.policy_observations, 'daily_notification_replies_exceeded'), false);
+
+  const obsolete = packet();
+  obsolete.resources.internal_budgets.internal_notification_replies_limit = 15;
+  assert.throws(() => validateFixturePacket(obsolete), /Unknown resources.internal_budgets field/);
 });
 
 test('a verified public item requires its own rendered green Verified badge reference', () => {
@@ -603,16 +653,20 @@ test('preserves resource usage above a reported limit instead of hiding a quota 
   assert.equal(validateFixturePacket(input), true);
 });
 
-test('rejects non-Notion, mismatched and retrieved-before-review source references', () => {
+test('report retrieval must follow heartbeat finish and precede operator review', () => {
   const external = packet();
   external.report_source.url = 'https://example.com/report';
   assert.throws(() => validateFixturePacket(external), /Notion page URL/);
   const mismatch = packet();
   mismatch.report_source.url = 'https://app.notion.com/p/22222222222242228222222222222222';
   assert.throws(() => validateFixturePacket(mismatch), /must identify the supplied Notion page_id/);
-  const stale = packet();
-  stale.report_source.retrieved_at = '2099-01-01T00:20:00Z';
-  assert.throws(() => validateFixturePacket(stale), /retrieved after the operator review/);
+  const beforeFinish = packet();
+  beforeFinish.report_source.retrieved_at = '2099-01-01T00:15:30Z';
+  assert.throws(() => validateFixturePacket(beforeFinish), /at or after heartbeat finish/);
+  const afterReview = packet();
+  afterReview.report_source.retrieved_at = '2099-01-01T00:30:30Z';
+  assert.throws(() => validateFixturePacket(afterReview), /at or before operator review/);
+  assert.throws(() => createFixtureCandidate(packet(), '2099-01-01T00:29:45Z', ''), /cannot precede operator review/);
 });
 
 test('rejects personal identifiers, raw content fields and prefixed secrets', () => {
@@ -676,7 +730,7 @@ test('rolling 30-day window begins at first eligible heartbeat and advances afte
   next.started_at = '2099-01-01T00:45:01Z';
   next.finished_at = '2099-01-01T00:46:00Z';
   next.reviewed_at = '2099-01-01T01:00:00Z';
-  next.report_source.retrieved_at = '2099-01-01T01:00:30Z';
+  next.report_source.retrieved_at = '2099-01-01T00:59:30Z';
   next.packet_id = 'hb-evidence-' +
     createHash('sha256').update(next.heartbeat_id + newline + next.report_source.revision).digest('hex').slice(0, 24);
   next.rolling_30d_window_start_at = time.reviewed;
@@ -691,7 +745,7 @@ test('rolling 30-day window begins at first eligible heartbeat and advances afte
   later.started_at = '2099-02-05T00:15:01Z';
   later.finished_at = '2099-02-05T00:16:00Z';
   later.reviewed_at = '2099-02-05T00:30:00Z';
-  later.report_source.retrieved_at = '2099-02-05T00:30:30Z';
+  later.report_source.retrieved_at = '2099-02-05T00:29:30Z';
   later.packet_id = 'hb-evidence-' +
     createHash('sha256').update(later.heartbeat_id + newline + later.report_source.revision).digest('hex').slice(0, 24);
   later.rolling_30d_window_start_at = '2099-01-06T00:30:00Z';
