@@ -539,3 +539,10 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Exact-head Source CI run #51895384869: SUCCESS. Post-merge Source CI run #51895458311: SUCCESS. Both passed 11/11 release-approval fixtures, 18/18 ledger fixtures, 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity checks.
 - Full offline suite, exact-proof generation, production/isolated builds and artifact stages were skipped because this baseline has no npm lockfile. No runtime build or deployment is claimed.
 - No Worker/runtime source, production Workflow/D1/Cron, secret, model, quota, public-action setting, live Moltbook activity or learning-ledger append changed.
+
+### 2026-12-26T04:25:31Z — first reviewed heartbeat packet validated; ledger append held for approval
+- PR #1405 merged as `92fe73349be268cc649187e4d88c04c376c0b748`; exact-head Source CI #51895916191 and post-merge Source CI #51896182792 passed. Timestamp contract is now source retrieval after operator review and candidate recording at/after retrieval.
+- PR #1406 draft: `evidence/heartbeat-20261226-0245-profile-b-review-v2`, packet ID `hb-evidence-7fb25bbf681787b7fdb5e41a`, heartbeat `rusty-online-20261226024500000`. Exact-head Source CI #51896387676 passed on `b2bf7b1918044125683490fdae66fe8416e8e782`; 47/47 packet tests passed, candidate generated in memory against the existing ledger, and ledger bytes confirmed unchanged.
+- Source chronology: first review/window start 03:02:05Z; corrected Notion revision last edited 04:10:15.745Z and retrieved 04:23:57Z; in-memory candidate validation timestamp 04:23:59Z. A future approved append must regenerate with the actual append timestamp.
+- Scorecard: 9 PASS, 1 SAFE_HOLD, 1 FAIL, 1 PARTIAL, 4 NOT_AVAILABLE, 1 NOT_DUE. Public reply visible-unverified; exact parent-thread URL recovered; no individual green Verified badge and parentRelationConfirmed=false. No resubmission.
+- PR #1404 closed unmerged as superseded by #1406. No learning-ledger append and no production/runtime/live Moltbook changes. Separate owner approval required before append.
