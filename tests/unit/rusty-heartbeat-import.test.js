@@ -946,7 +946,7 @@ test('validates the real 02:45 reviewed heartbeat packet and emits an offline ca
     2
   );
   setDepartment('public-action-safety', 'SAFE_HOLD', 1, 1, 1, 1);
-  setDepartment('public-verification', 'FAIL', 0, 1, 0, 1, {
+  setDepartment('public-verification', 'FAIL', 1, 0, 1, 0, {
     shortfall: 'The individual reply has no rendered green Verified badge; verification remains pending and parentRelationConfirmed=false.',
     corrective_action: 'Retain visible-unverified status; use GET-only readback; do not resubmit.',
     next_proof_point: 'A same-item rendered green Verified badge and confirmed public parent relation, if Moltbook later supplies them.',
