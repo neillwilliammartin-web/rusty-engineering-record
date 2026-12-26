@@ -1833,7 +1833,10 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   const raw = String(challengeText ?? '');
   const source = normalizeEvidence(raw);
   const question = normalizeEvidence(deriveQuestionEvidence(raw) ?? '');
-  if (physicalDimension(raw) !== 'force' || !/(?:totalforce|totalclawforce)/u.test(question)) return false;
+  const hasTotalForceQuestion = /(?:totalforce|totalclawforce)/u.test(question) ||
+    /(?:totalforce|totalclawforce)/u.test(source);
+  if ((physicalDimension(raw) !== 'force' && !source.includes('newtons')) ||
+      !hasTotalForceQuestion) return false;
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return false;
   const forceUnits = [...source.matchAll(/newtons?/gu)];
   if (forceUnits.length !== 2) return false;
@@ -1890,7 +1893,7 @@ function matchTrailingChallengeNumber(value) {
 }
 
 function normalizeEvidenceWords(value) {
-  const words = String(value ?? '').split(/\\s+/u)
+  const words = String(value ?? '').split(/\s+/u)
     .map(word => normalizeEvidence(word))
     .filter(Boolean);
   const normalized = [];
@@ -1922,7 +1925,7 @@ function trailingNumberTokenCount(tokens, phrase) {
 
 function containsUnconsumedNumberWords(tokens) {
   const joined = tokens.join('');
-  if (/\\d/u.test(joined)) return true;
+  if (/\d/u.test(joined)) return true;
   if (tokens.some(token => NUMBER_WORD_VALUES.has(token))) return true;
   return [...NUMBER_WORD_VALUES.keys()].some(phrase => {
     const normalizedPhrase = normalizeEvidence(phrase);
@@ -1979,7 +1982,7 @@ function deriveExplicitTwoClawScalarTotal(challengeText) {
   if (!question) return null;
   const aE = first.display + ' newtons';
   const bE = second.display + ' newtons';
-  const opE = raw.match(/\\band\\s+the\\s+other(?:\\s+claw)?\\s+exerts?\\b/iu)?.[0] ??
+  const opE = raw.match(/\band\s+the\s+other(?:\s+claw)?\s+exerts?\b/iu)?.[0] ??
     'and the other claw exerts';
   if (!evidenceOccursInSource(raw, aE) || !evidenceOccursInSource(raw, bE) ||
       !evidenceOccursInSource(raw, opE) ||
