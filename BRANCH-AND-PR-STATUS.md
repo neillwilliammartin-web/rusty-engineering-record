@@ -1,17 +1,15 @@
-# Branch / PR status — 26 December 2026, 13:27 UTC
+# Branch / PR status — 26 December 2026, 16:10 UTC
 
-**Release branch:** `rusty-production-release-20261211` at `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`.
+**Production release branch:** `rusty-production-release-20261211` at `c2a16245157941509a65fea0aea31b7466effa68`.
 
 | PR | State | Classification / result |
 |---|---|---|
-| #1419 | MERGED / RELEASED | Final consolidated runtime candidate and release marker; Worker v438 at 100%; operational acceptance pending next natural heartbeat. |
-| #1418 | MERGED / SUPERSEDED | Marker-only retry; its controlled release #51953103624 deployed intermediate v436 successfully. Superseded by #1419; do not trigger a second release from it. |
-| #1416 | MERGED | Release-gate fix: enumerate and exact-verify currently retained errored Workflow instances; allow expired historical IDs to age out; fail closed for unknown/mismatched errors. |
-| #1414 | MERGED | Source-first compact prompt fallback, writer failure diagnostics and notification inbox safe error persistence; included in final consolidated release. |
-| #1413 | MERGED | First-pass direct-question alignment and telemetry. |
-| #1412 | MERGED | RSS continuation-budget refresh; Bank of England feed naturally fetched at 05:45 on 26 Dec. |
-| #1409 | MERGED | Protected optional research lane. |
+| #1428 | MERGED / RELEASED | Consolidated public-action state handoff and RSS checkpoint recovery; exact tested head `9fef2c60f1299071fc12f68fef33fe155280b075`; controlled release #51972906143 SUCCESS; Worker v446 at 100%. |
 | #1406 | OPEN / DRAFT | Evidence-only packet; not a runtime candidate. |
 | #1368 | OPEN / DRAFT | CPU diagnostic-only; not a runtime candidate. |
 
-No open consolidated runtime candidate remains for the 06:15–12:15 audit. The final release is PR #1419, merge SHA `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`. Production v438 is live at 100%. First post-v438 natural heartbeat 13:45 UTC; preferred review 14:00 UTC.
+No open consolidated runtime candidate remains. PR #1428 includes the earlier deployed continuation/readback/challenge safeguards from its exact production base and adds actual POST-time/state handoff, legacy notification-hold clearing, durable RSS cursor refresh and safe mismatch checkpointing.
+
+**Production:** Worker v446, version `63287b05-b8b7-4af3-9049-489553e4af52`, deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`, 100% traffic; bundle SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`. Cron unchanged at `15,45 * * * *`. Existing Workflow resource reused; no D1 write/migration.
+
+**Operational validation pending:** natural 16:15 Profile A / review 16:30 UTC, then 16:45 Profile B / review 17:00 UTC. See [current handover](CURRENT-HANDOVER-2026-12-26-1610.md) and [Notion heartbeat report](https://app.notion.com/p/44281affb0fd81859323fe26c747b034).
