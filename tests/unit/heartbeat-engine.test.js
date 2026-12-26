@@ -2428,7 +2428,7 @@ test('notification replies and ordinary comments share the full 50/day pool', as
   assert.equal(result.status, 'processed');
   assert.equal(result.job.kind, 'notification-reply');
   assert.equal(result.publicWrites, 1);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
   assert.equal(h.platform.writes.length, 1);
 
   h.clock.advanceBy(21_000);
@@ -2444,7 +2444,7 @@ test('notification replies and ordinary comments share the full 50/day pool', as
   assert.equal(spillover.status, 'processed');
   assert.equal(spillover.publicWrites, 1);
   assert.equal(h.platform.writes.length, 2);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
 });
 
 test('a legacy 15/day notification-only hold is cleared so replies use the shared pool', async () => {
@@ -2466,7 +2466,7 @@ test('a legacy 15/day notification-only hold is cleared so replies use the share
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
   assert.equal(result.job.kind, 'notification-reply');
   assert.equal(result.status, 'processed');
   assert.equal(h.platform.writes.length, 1);
@@ -2562,6 +2562,83 @@ test('a ready community discussion takes priority over a waiting notification re
   assert.equal(result.job.state, 'completed');
   assert.equal(h.heartbeatState.commentActionsByHeartbeat.count, 1);
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
+});
+
+test('returns actual community submission time and heartbeat state to the Workflow coordinator', async () => {
+  const scheduledAt = '2026-12-07T13:15:00.000Z';
+  const submittedAt = '2026-12-07T13:15:08.469Z';
+  const h = createHarness({ now: submittedAt, visibleIds: ['discussion-state-handoff'] });
+  h.heartbeatState.notificationReplyDailyLimitHold = {
+    status: 'exhausted',
+    dayUtc: '2026-12-06',
+    resetAt: '2026-12-07T00:00:00.000Z'
+  };
+  h.storage.getCommunityActionReservation = async () => null;
+  h.storage.reserveCommunityAction = async ({ idempotencyKey }) => ({
+    ok: true, reservation: { idempotencyKey }
+  });
+  h.storage.markCommunityActionUncertain = async () => true;
+  h.storage.settleCommunityAction = async () => true;
+  h.storage.releaseCommunityAction = async () => true;
+  h.storage.saveResearchRecord = async () => true;
+  h.ports.communityActions = {
+    async submit(intent) {
+      const result = await h.platform.submit(intent);
+      return { ...result, submittedAt, result: { data: { comment: { id: 'remote-state-handoff' } } } };
+    },
+    async readback(intent) {
+      const result = await h.platform.readPublic(intent.id, intent);
+      return {
+        ...result,
+        verified: false,
+        remoteId: 'remote-state-handoff',
+        commentId: 'remote-state-handoff',
+        verificationStatus: 'pending',
+        renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', commentId: 'remote-state-handoff', found: false, verified: false
+        }
+      };
+    }
+  };
+  const discussion = createJob({
+    id: 'discussion-state-handoff',
+    idempotencyKey: 'moltbook:discussion-state-handoff',
+    priority: 2,
+    reason: 'queued thread-participation',
+    kind: 'thread-participation',
+    sourceId: 'discussion-state-handoff',
+    payload: {
+      postId: 'discussion-state-handoff-post',
+      parentCommentId: 'discussion-state-handoff-parent',
+      text: 'A useful source-grounded comment with a clear next step for this discussion.'
+    },
+    createdAt: submittedAt,
+    scheduledAt
+  });
+
+  const result = await engine.runHeartbeat({
+    runId: 'discussion-state-handoff',
+    logicalHeartbeatId: 'discussion-state-handoff',
+    scheduledAt,
+    scheduledTime: Date.parse(scheduledAt),
+    leaseMs: 60_000,
+    jobs: [discussion],
+    heartbeatState: h.heartbeatState,
+    deferResearchToCoordinator: true
+  }, h.ports);
+
+  assert.equal(result.publicWrites, 1);
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(result.heartbeatState.lastPublicWriteAt, submittedAt,
+    'the conservative gap must start at the actual POST time, not the scheduled slot');
+  assert.deepEqual(result.heartbeatState.commentActionsByHeartbeat, {
+    heartbeatId: 'discussion-state-handoff', count: 1
+  });
+  assert.equal(result.heartbeatState.lastCommentLane.lane, 'discussion');
+  assert.equal(result.heartbeatState.lastCommentLane.at, submittedAt);
+  assert.equal(result.heartbeatState.notificationReplyDailyLimitHold, null,
+    'the retired notification-only hold is explicitly cleared for the Workflow handoff');
 });
 
 test('fresh discussion work gets the action slot before an older readback-only reservation', async () => {
@@ -5248,8 +5325,8 @@ test('parent comment-reply temporary hold remains separate from the shared daily
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined,
-    'a shared parent hold must not be persisted as the notification-only daily sublimit');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null,
+    'the explicit clear marker must survive in memory for the durable Workflow handoff');
 
   // A later wake re-reads the shared parent budget. It must not reuse an old
   // shared snapshot as a notification-only hold.

@@ -2591,9 +2591,13 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       ? workUnit.recordId.slice(workProfile.length + 1) : null;
     const rssFeedScan = rssFeedId
       ? summary.feedScans.find(scan => scan.feedId === rssFeedId) ?? null : null;
-    const rssFeedDeferredForBudget = feedCursorCheckpointSaved &&
+    const rssFeedDeferredForCheckpoint = feedCursorCheckpointSaved &&
       rssFeedScan?.status === 'deferred' && rssFeedScan.requestSent === false &&
-      ['PROTECTED_SUBREQUEST_LANE_EXHAUSTED', 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED'].includes(rssFeedScan.errorCode);
+      [
+        'PROTECTED_SUBREQUEST_LANE_EXHAUSTED',
+        'WORKER_SUBREQUEST_BUDGET_EXHAUSTED',
+        'RSS_WORK_UNIT_CURSOR_MISMATCH'
+      ].includes(rssFeedScan.errorCode);
     summary.workUnit = {
       kind: workUnit.kind,
       recordId: workUnit.recordId,
@@ -2602,9 +2606,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         : workUnit.kind === 'discussion-candidate'
           ? summary.initialCommentsQueued > 0 || summary.initialCommentsSkipped > 0 || summary.discussionCandidatesExpired > 0
           : workUnit.kind === 'rss-feed'
-            ? Boolean(rssFeedScan && (rssFeedScan.status !== 'deferred' || rssFeedDeferredForBudget))
+            ? Boolean(rssFeedScan && (rssFeedScan.status !== 'deferred' || rssFeedDeferredForCheckpoint))
             : summary.discussionDiscoveryCompleted === true,
-      ...(rssFeedDeferredForBudget ? { deferredRssFeedId: rssFeedId } : {})
+      ...(rssFeedDeferredForCheckpoint ? { deferredRssFeedId: rssFeedId } : {})
     };
   }
   return summary;

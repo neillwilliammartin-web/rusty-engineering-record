@@ -447,7 +447,7 @@ export async function runResearchWorkflowUnitStep({
       // Reuse the selection projection for conversation/candidate completion.
       // Discovery can create new candidates, so only that unit requires a fresh
       // projection before selecting its continuation.
-      if (!selectionContext || ['discussion-discovery', 'discussion-candidate', 'conversation'].includes(workUnit.kind)) {
+      if (!selectionContext || ['discussion-discovery', 'discussion-candidate', 'conversation', 'rss-feed'].includes(workUnit.kind)) {
         selectionContext = await loadResearchSelectionContext({
           repository: runtime.researchRepository,
           envelope: selectionEnvelope,

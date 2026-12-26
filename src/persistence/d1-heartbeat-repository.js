@@ -1907,6 +1907,10 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       const updated={...state,...clone(statePatch),
         lastRun:{runId:id,status:outcome.status,finishedAt:timestamp,reason:outcome.reason??null},
         activeRun:null,nextHeartbeatAt:next,recoveryAlarm:next??null};
+      if (Object.prototype.hasOwnProperty.call(statePatch, 'notificationReplyDailyLimitHold') &&
+          statePatch.notificationReplyDailyLimitHold === null) {
+        delete updated.notificationReplyDailyLimitHold;
+      }
       const result=await run(`UPDATE rusty_runtime_records SET payload_json=?,updated_at=?
         WHERE record_type='heartbeat_state' AND record_id='singleton'
         AND json_extract(payload_json,'$.activeRun.runId')=?`,JSON.stringify(updated),timestamp,id);

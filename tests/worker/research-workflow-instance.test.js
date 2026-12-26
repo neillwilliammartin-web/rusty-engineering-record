@@ -1723,6 +1723,12 @@ test('Workflow heartbeat report preserves durable counters and separates complet
     postCountByUtcDate: { '2026-12-21': 0 },
     lastPublicWriteAt: null,
     lastPostAttemptAt: null,
+    lastCommentLane: {
+      dayUtc: '2026-12-21', lane: 'notification', at: '2026-12-21T20:15:00.000Z'
+    },
+    notificationReplyDailyLimitHold: {
+      status: 'exhausted', dayUtc: '2026-12-20', resetAt: '2026-12-21T00:00:00.000Z'
+    },
     commentActionsByHeartbeat: { heartbeatId: runId, count: 1 },
     notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
   };
@@ -1731,6 +1737,8 @@ test('Workflow heartbeat report preserves durable counters and separates complet
     postCountByUtcDate: { '2026-12-21': 1 },
     lastPublicWriteAt: publicWriteAt,
     lastPostAttemptAt: publicWriteAt,
+    lastCommentLane: { dayUtc: '2026-12-21', lane: 'discussion', at: publicWriteAt },
+    notificationReplyDailyLimitHold: null,
     commentActionsByHeartbeat: { heartbeatId: runId, count: 2 },
     notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 1 }
   };
@@ -1758,7 +1766,12 @@ test('Workflow heartbeat report preserves durable counters and separates complet
       async getPendingUsageReservationForJob() { return { status: 'not-found', reservation: null }; },
       async markUsageUncertain() { return true; },
       async completeHeartbeat(completedRunId, finishedAt, outcome, nextHeartbeatAt, statePatch) {
-        Object.assign(state, structuredClone(statePatch));
+        const persistedPatch = structuredClone(statePatch);
+        if (persistedPatch.notificationReplyDailyLimitHold === null) {
+          delete state.notificationReplyDailyLimitHold;
+          delete persistedPatch.notificationReplyDailyLimitHold;
+        }
+        Object.assign(state, persistedPatch);
         state.activeRun = null;
         state.lastRun = {
           runId: completedRunId,
@@ -1868,6 +1881,10 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(state.postCountByUtcDate['2026-12-21'], 1,
     'the durable post submission must survive heartbeat finalization');
   assert.equal(state.lastPostAttemptAt, publicWriteAt);
+  assert.equal(state.lastCommentLane.lane, 'discussion');
+  assert.equal(state.lastCommentLane.at, publicWriteAt);
+  assert.equal(Object.prototype.hasOwnProperty.call(state, 'notificationReplyDailyLimitHold'), false,
+    'the retired notification-only hold is removed from durable heartbeat state');
   assert.equal(state.lastPublicWriteAt, publicWriteAt);
   assert.equal(state.commentActionsByHeartbeat.count, 2,
     'per-heartbeat comment actions must not be lost during finalization');

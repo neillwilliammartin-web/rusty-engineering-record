@@ -1588,6 +1588,11 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
     merged.notificationReplyActionsByHeartbeat = notificationReplyActions;
   }
 
+  if (Object.prototype.hasOwnProperty.call(workflowState, 'notificationReplyDailyLimitHold') &&
+      workflowState.notificationReplyDailyLimitHold === null) {
+    merged.notificationReplyDailyLimitHold = null;
+  }
+
   return merged;
 }
 
