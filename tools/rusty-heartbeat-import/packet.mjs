@@ -294,6 +294,8 @@ function validatePublicActivity(value, allowTestFixtures = false) {
     validateEvidenceRefs(action.evidence_refs, label + '.evidence_refs', false, allowTestFixtures);
     let readbacks = 0;
     let verifiedBadges = 0;
+    const readbackUrls = new Set();
+    const verifiedBadgeUrls = new Set();
     for (const ref of action.evidence_refs) {
       if (!['moltbook_public_readback', 'moltbook_verified_badge'].includes(ref.kind)) {
         fail(label + ' evidence kind must be moltbook_public_readback or moltbook_verified_badge.');
@@ -304,22 +306,29 @@ function validatePublicActivity(value, allowTestFixtures = false) {
       }
       if (ref.kind === 'moltbook_public_readback') {
         if (ref.badge_text !== undefined) fail(label + ' public readback must not claim badge text.');
+        if (readbackUrls.has(ref.ref)) fail(label + ' contains a duplicate public readback URL.');
+        readbackUrls.add(ref.ref);
         readbacks++;
       } else {
         if (ref.badge_text !== 'Verified') {
           fail(label + ' verified badge evidence must explicitly record the rendered text Verified.');
         }
+        if (verifiedBadgeUrls.has(ref.ref)) fail(label + ' contains a duplicate Verified badge URL.');
+        verifiedBadgeUrls.add(ref.ref);
         verifiedBadges++;
       }
     }
-    if (action.publicly_visible !== null && action.publicly_visible > 0 && readbacks < action.publicly_visible) {
-      fail(label + ' requires one exact public readback reference per visible item.');
+    if (action.publicly_visible !== null && readbacks !== action.publicly_visible) {
+      fail(label + ' requires exactly one exact public readback reference per visible item.');
+    }
+    for (const badgeUrl of verifiedBadgeUrls) {
+      if (!readbackUrls.has(badgeUrl)) fail(label + ' Verified badge evidence must match the same item public readback URL.');
     }
     if (action.visible_unverified !== null && action.visible_unverified > readbacks) {
       fail(label + ' visible-unverified count exceeds public readback evidence.');
     }
-    if (action.verified !== null && action.verified > verifiedBadges) {
-      fail(label + ' verified count requires an individual rendered green Verified badge reference per item.');
+    if (action.verified !== null && action.verified !== verifiedBadges) {
+      fail(label + ' verified count requires exactly one individual rendered green Verified badge reference per item.');
     }
   }
 
