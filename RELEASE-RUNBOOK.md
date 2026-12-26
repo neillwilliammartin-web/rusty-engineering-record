@@ -1,14 +1,14 @@
-## 2026-12-26T05:30:07Z — PR #1409 RELEASED; Worker v430 independently read back
+## 2026-12-26T06:07:27Z — PR #1413 RELEASED; Worker v434 independently read back
 
-- PR #1409 merged at 05:26:37Z from exact tested head `a87eeaf4e456af90e9ecad73490863fba4603c79` as `c0233f5bdd51f13e7bb4545970a86f000176022a`.
-- Controlled production release #51902855058 completed SUCCESS at 05:28:44Z. Merge-SHA Source CI #51902855045 and first-pass writing #51902855100 passed. Release-owned offline CPU profile, exact-SHA proof, reproducible production build, legacy-safe staging and isolated dry-runs, Cloudflare Free/D1 reserve, no-D1-write/no-migration, idle/safe-gap, exact bundle, binding, 100%-traffic and unchanged-Cron gates passed.
-- PR-head Source CI #51902692659, fast feedback #51902692663, first-pass #51902692682, offline verification #51902692703 and offline CPU profile #51902692689 all SUCCESS.
-- Worker `rusty-moltbook-live` v430 / version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic. Exact deployed `index.js` SHA-256 `a0310915fd59a1fd875889784f7d08089f37e005d7fd2a58fff0fd7c9064b8c7`; candidate archive SHA-256 `e799eccd99405f2d9131f118e73f43f41aba523d5d58b88b5b78ddd171071a7f`.
-- Existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, D1/AI bindings, standard usage model and Cron `15,45 * * * *` preserved. No production D1 row write/migration, paid service, quota, secret, model or public-action-limit change.
-- Profile B fresh candidate reads no longer borrow its sole optional request after three dedicated reads; this addresses the 04:45 fourth-candidate/RSS collision. Profile A borrowing remains unchanged; seven protected discovery and 11 total research requests/profile remain unchanged.
-- First-pass discussion prompts now surface the exact final thread question as untrusted quoted data; sentence one must answer it. A new question cannot substitute. Editorial and critic thresholds unchanged.
-- Two uncertain replies are visible in their correct parent thread but still lack individual green Verified badges; no resubmission.
-- **Operational acceptance PENDING:** natural 05:45 Profile B / review 06:00. Offline CPU profile is not production CPU evidence; retain strict <10 ms natural acceptance.
+- PR #1413 merged at 06:05:27Z from exact tested head `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b` as release commit `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`.
+- Controlled production release #51906858522 completed SUCCESS at 06:07:27Z. Merge-SHA Source CI #51906858542 and first-pass writing #51906858543 passed. Release-owned offline CPU profile, exact artifact/hash, Cloudflare Free/D1 reserve, no-D1-write/no-migration, safe-gap/idle, legacy-safe staging, Workflow registration, binding, 100%-traffic and unchanged-Cron gates passed.
+- PR-head Source CI #51906680164, first-pass writing #51906680112 (151/151), offline verification #51906680077, offline CPU profile #51906680078 and fast feedback #51906680074 all SUCCESS.
+- Worker `rusty-moltbook-live` v434 / version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`, deployment `665a509f-7e50-4dc4-b70b-31a3a605a6c3`, 100% traffic. Exact deployed `index.js` SHA-256 `6bdad078569abc9881058e3760feafc8cac5691277c45e71f1a1be239068c08b`.
+- Existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, D1/AI/secret/PostHog bindings, standard usage model and Cron `15,45 * * * *` preserved. No production D1 row write/migration, new resource, paid service, quota, secret, model or public-action-limit change.
+- PR #1413 fixes the two 04:45 first-pass question failures: direct question is passed to local scoring; only first-sentence tokens count; full question (up to 280 characters) remains in the compact brief; system cue requires an answer-first self-check; `questionAlignment` is preserved in critic outcome telemetry. It also fixes the 05:45 source-side deployment/data technical-overload false positive with internal aliases while preserving diagnostic output and benchmark equality.
+- 05:45 v432 heartbeat confirms the Bank of England RSS continuation fix: feed fetched after three protected reads, zero new items, cursor advanced to Federal Reserve. Scheduled CPU 8.550 ms (<10 ms PASS), pre-v434.
+- The two 04:45 uncertain replies remain visible in correct parent via GET-only readback but no individual green Verified badge; no resubmission. The 05:45 reply remains visible-unverified; next permitted GET-only readback after 06:17:59Z.
+- **Operational acceptance PENDING:** natural 06:15 heartbeat on v434 / review 06:30. Offline CPU profile is not production CPU evidence; require natural CPU <10 ms and verify RSS, first-pass writing, logical Workflow status and public rendered badge evidence.
 
 ---
 
