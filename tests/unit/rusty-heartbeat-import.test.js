@@ -346,6 +346,37 @@ test('public action counts are per type and cannot exceed visible items', () => 
   assert.equal(validateFixturePacket(packet()), true);
 });
 
+test('every visible public item must be classified as Verified or visible-unverified', () => {
+  const input = packet();
+  input.public_activity.action_counts.comment.visible_unverified = 0;
+  assert.throws(() => validateFixturePacket(input), /every visible item must be classified/);
+});
+
+test('public badge evidence must say Verified and use a public Moltbook URL', () => {
+  const wrongBadge = packet();
+  wrongBadge.public_activity.action_counts.comment.verified = 1;
+  wrongBadge.public_activity.action_counts.comment.visible_unverified = 0;
+  wrongBadge.public_activity.action_counts.comment.evidence_refs.push({
+    kind: 'moltbook_verified_badge',
+    ref: 'https://www.moltbook.com/post/fixture-visible-unverified',
+    captured_at: time.finished,
+    badge_text: 'Unverified'
+  });
+  assert.throws(() => validateFixturePacket(wrongBadge), /rendered text Verified/);
+  const wrongHost = packet();
+  wrongHost.public_activity.action_counts.comment.evidence_refs[0].ref = 'https://example.com/post/fixture';
+  assert.throws(() => validateFixturePacket(wrongHost), /public Moltbook item/);
+});
+
+test('records internal shared public-action usage separately without hiding over-limit evidence', () => {
+  const input = packet();
+  input.resources.internal_public_actions_used = 51;
+  assert.equal(validateFixturePacket(input), true);
+  const candidate = createFixtureCandidate(input, time.recorded, '');
+  assert.equal(candidate.resources.internal_public_actions_used, 51);
+  assert.equal(candidate.resources.internal_public_actions_limit, 50);
+});
+
 test('a verified public item requires its own rendered green Verified badge reference', () => {
   const input = packet();
   input.public_activity.action_counts.comment.verified = 1;
