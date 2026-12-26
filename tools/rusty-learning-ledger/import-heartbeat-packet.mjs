@@ -255,6 +255,11 @@ export function validateHeartbeatPacket(packet, options = {}) {
   if (packet.schema_version !== 'rusty-heartbeat-evidence/v1') fail('Unsupported schema_version.');
   textValue(packet.heartbeat_id, 'heartbeat_id', 128);
   if (!ID.test(packet.heartbeat_id)) fail('heartbeat_id must be a stable identifier.');
+  if (allowTestFixtures) {
+    if (!packet.heartbeat_id.startsWith('fixture-heartbeat-not-real-')) fail('Test fixtures must use the explicit fixture heartbeat ID prefix.');
+  } else if (!/^rusty-online-\\d{17}$/.test(packet.heartbeat_id)) {
+    fail('heartbeat_id must be an exact natural Rusty online heartbeat ID.');
+  }
   if (!['A', 'B'].includes(packet.profile)) fail('profile must be A or B.');
   textValue(packet.report_revision, 'report_revision', 160);
   if (packet.packet_id !== expectedPacketId(packet.heartbeat_id, packet.report_revision)) {
@@ -264,6 +269,9 @@ export function validateHeartbeatPacket(packet, options = {}) {
   textValue(packet.measurement_policy_version, 'measurement_policy_version', 120);
   if (!validUtc(packet.measurement_policy_effective_at)) fail('measurement_policy_effective_at must be a valid UTC timestamp.');
   if (!ID.test(packet.measurement_window_start_heartbeat_id)) fail('measurement_window_start_heartbeat_id must be a stable identifier.');
+  if (!allowTestFixtures && !/^rusty-online-\\d{17}$/.test(packet.measurement_window_start_heartbeat_id)) {
+    fail('measurement_window_start_heartbeat_id must reference a natural Rusty online heartbeat.');
+  }
   if (!validUtc(packet.measurement_window_start_reviewed_at)) fail('measurement_window_start_reviewed_at must be a valid UTC timestamp.');
 
   for (const key of ['scheduled_at', 'started_at', 'finished_at', 'reviewed_at']) {
