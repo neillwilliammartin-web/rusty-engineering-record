@@ -484,18 +484,15 @@ async function main(argv) {
   validateHeartbeatPacket(packet);
   const ledgerPath = parsed.options.ledger ? resolve(parsed.options.ledger) : null;
   if (command === 'prepare' && !ledgerPath) fail('prepare requires --ledger for duplicate-heartbeat checking.');
-  if (ledgerPath) {
-    const ledgerText = existsSync(ledgerPath) ? readFileSync(ledgerPath, 'utf8') : '';
-    assertPacketNotAlreadyImported(packet, ledgerText);
-  }
+  const ledgerText = ledgerPath && existsSync(ledgerPath) ? readFileSync(ledgerPath, 'utf8') : '';
   if (command === 'validate') {
+    if (ledgerPath) assertPacketNotAlreadyImported(packet, ledgerText);
     process.stdout.write('PASS: packet ' + packet.packet_id + ' is structurally valid; no ledger changes made.\n');
     return;
   }
   const output = parsed.options.output;
   const recordedAt = parsed.options['recorded-at'];
   if (!output || !recordedAt) fail('prepare requires --output and --recorded-at.');
-  const ledgerText = readFileSync(ledgerPath, 'utf8');
   const candidate = prepareMeasurementCandidate(
     packet, recordedAt, createHash('sha256').update(raw).digest('hex'), ledgerText
   );
