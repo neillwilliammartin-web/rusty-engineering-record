@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage is merged and exact-SHA CI passed (PR #1377; 17/17 fixture tests).  
+**Status:** v0.3 candidate — durable learning record and offline ledger helper are on main; pinned-source evidence intake is under exact-SHA fixture testing on feature/rusty-evidence-intake-20261226. No live ingestion or production integration.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -110,4 +110,4 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-Design a read-only evidence-import mechanism for existing, already-reviewed heartbeat reports. Preserve exact source references, heartbeat IDs, timestamps, confidence, and observed-versus-inferred-versus-unknown distinctions. Build and test locally with fixtures only; do not connect to live heartbeat execution, production credentials, D1 or the Worker without a separate design review and explicit owner approval.
+Complete the local/offline pinned-repository evidence intake candidate, validate all 17 department records and policy-window rules, and emit deterministic reviewable candidates only. Do not append automatically or connect to production. Preserve exact source references, heartbeat IDs, timestamps, confidence, and observed-versus-inferred-versus-unknown distinctions. Build and test locally with fixtures only; do not connect to live heartbeat execution, production credentials, D1 or the Worker without a separate design review and explicit owner approval.
