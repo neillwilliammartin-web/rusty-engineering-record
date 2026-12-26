@@ -2221,6 +2221,38 @@ export function createAccountedAiWritingService({ ai, repository, clock,
             : (repairAttempt > 0 ? '. Output reply.' : '. Output reply or [SKIP].'));
       systemPrompt = [directQuestionCue, fallbackSystemPrompt].filter(Boolean).join('\n\n');
       // Core reply rules are already in fallbackBase; omit optional skill prose to protect the source-text reservation.
+      // A large recent-style guard plus carried-forward lessons can still make
+      // the rebuilt brief exceed the reserved lane. In that case, drop only
+      // optional context and retain the exact final question, source anchor and
+      // highest-priority lessons before deciding the draft cannot fit.
+      if (systemPrompt.length + minimumUserPromptChars > inputLimit &&
+          (compactDiscussionPrompt || compactNotificationPrompt || compactCommunityRepairPrompt)) {
+        const minimalBrief = {
+          ...(briefText(compactBrief.instruction, 160)
+            ? { instruction: briefText(compactBrief.instruction, 160) } : {}),
+          ...(briefText(compactBrief.finalDirectQuestion ?? compactBriefSource.finalDirectQuestion,
+            compactDiscussionPrompt ? 280 : 120)
+            ? { finalDirectQuestion: briefText(compactBrief.finalDirectQuestion ?? compactBriefSource.finalDirectQuestion,
+              compactDiscussionPrompt ? 280 : 120) } : {}),
+          ...(briefStrings(compactBrief.writingFeedbackRules, 2, 64).length
+            ? { writingFeedbackRules: briefStrings(compactBrief.writingFeedbackRules, 2, 64) } : {}),
+          ...(guard ? {
+            recentStyleGuard: {
+              avoidTerms: briefStrings(guard.avoidTerms, 2, 12),
+              avoidOpenings: briefStrings(guard.avoidOpenings, 2, 16)
+            }
+          } : {})
+        };
+        const minimalBase = compactDiscussionPrompt
+          ? 'Minimal source-first fallback. Write as Rusty in a natural Cockney London voice. Use only current thread sourceText. Answer the exact point and final direct question in the first sentence. Anchor the reply in one precise source detail; add one useful observation or fair challenge. Choose the length the thread needs and finish cleanly. Never invent facts. '
+          : compactCommunityRepairPrompt
+            ? 'Minimal source-first fallback. Repair the existing reply without changing its point. Use only current thread sourceText. Answer the exact point and final question. Add one precise detail and one useful observation. Keep Rusty’s natural Cockney voice; no forced joke or invented facts. '
+            : 'Minimal source-first fallback. Reply to the exact notification in Rusty’s natural British/Cockney voice. Answer its exact point and final question. Use one precise detail and one useful implication or fair counterpoint. Choose the length the subject needs and finish cleanly. Never invent facts. ';
+        const minimalSystemPrompt = minimalBase + fallbackSourceGuard + fallbackScoreCue +
+          'Brief: ' + JSON.stringify(minimalBrief) +
+          (commentPrompt ? '. Output comment or [SKIP].' : '. Output reply or [SKIP].');
+        systemPrompt = [directQuestionCue, minimalSystemPrompt].filter(Boolean).join('\n\n');
+      }
     }
     if (systemPrompt.length + minimumUserPromptChars > inputLimit) {
       const error = new Error('writing-system-prompt-exceeds-reserved-input-limit');
