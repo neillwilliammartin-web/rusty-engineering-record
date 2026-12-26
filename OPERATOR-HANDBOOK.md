@@ -1,3 +1,38 @@
+## 2026-12-26T00:07:25Z — 23:45 scheduled CPU breach; cold-start attribution investigation opened
+
+**Production remains unchanged. CPU acceptance is FAILED for the 23:45 invocation; code-level cause is not yet established.**
+
+### Exact production evidence
+- Natural heartbeat: `rusty-online-20261225234500000`, Profile B. Scheduled Worker invocation request ID `60c9616c009bfb25335cdec63ae4973d`, trace ID `19a4287ad138357b7771822c54aebb1c`, event timestamp `2026-12-25T23:45:48.645Z`.
+- Cloudflare Workers Observability dataset `cloudflare-workers`, service `rusty-moltbook-live`, Worker version `323b61e1-5162-49e5-ae5f-0e38553e2e1b`, eventType `scheduled`, entrypoint `default`, executionModel `stateless`, Cron `15,45 * * * *`.
+- Exact available telemetry field `$workers.cpuTimeMs`: **13 ms**; wall time **1,259 ms**; outcome `ok`. This exceeds the owner-approved strict <10 ms CPU ceiling. This Observability field is integer milliseconds, not a microsecond-level measurement.
+- Same-version 23:15 comparison: request ID `24f4bb43ee3094a4483ad3b366e1a8a1`, trace `c57c4e31f4aaa5a8efe964f4c0080f3d`, event timestamp `2026-12-25T23:15:47.904Z`, CPU **3 ms**, wall **940 ms**, outcome `ok`.
+- 23:45 trace summary: root span `scheduled`, four spans, 1,403 ms trace duration, no errors. The trace response exposes no per-span CPU breakdown, so it does not identify which JavaScript function consumed the 13 ms.
+- Both invocations used the same Worker version. The 23:45 outlier is a real acceptance breach, but a single high sample does not establish a persistent code regression.
+
+### Source and offline-profile attribution
+- PR #1366's merged production source did not change `src/worker/index.js` or `src/worker/scheduled-handler.js`. Both files have identical blob SHAs at base `f4f6719fb15ebfd9c4d15e1353ac0fafb660d401` and merge commit `653619df738126b384a022aef9a789383d0c9a3a`: index `6b85dcf88dc158bbb9a9a9c140d413e5cb00e587`; scheduled handler `42a70b96358ff7877114be1e54c4355d2bdd8fe9`.
+- Inspected offline CPU artifact from profile run `51861183978`, artifact ID `17877443505`, ZIP SHA-256 `6a819316191bea7a9c0a50ced4e50a7a0f5e743443920fb94bd9a340a6cc5118`; 40 profiles.
+- Scheduled test profiles are dominated by Node/test-runner internals. The only sampled application function in one scheduled test was `recordScheduledError` on an error-path test (2.19 ms cumulative); other scheduled tests did not sample an application hotspot.
+- The warmed launcher benchmark ran 250 warm-ups plus 2,000 measured iterations. Offline Node process CPU averages: production-default fake-D1/fake-Workflow path **5.58 µs/call**, preflight-only **2.45 µs/call**, launch without preflight **4.26 µs/call**. In the profile, `createScheduledWorkflowPayload` accounts for 10.73 ms cumulative across 2,250 calls (about 4.8 µs/call), not 10.73 ms per invocation. These figures are Node/fake-binding timings, not Cloudflare CPU evidence.
+- Conclusion: no expensive JavaScript Cron function has been proven. The existing offline benchmark misses cold module evaluation/first invocation and does not emulate Cloudflare's Workflow RPC. Cold isolate/module startup and platform Workflow-binding overhead remain hypotheses only.
+
+### Diagnostic candidate
+- Draft PR #1368: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1368
+- Branch `diagnostic/rusty-cron-cold-start-cpu-20261226`, base `653619df738126b384a022aef9a789383d0c9a3a`, exact head `3d3513d14ecd9da884dbc407157480286bc4aae1`.
+- Adds a fresh-process offline benchmark for module import plus the first Workflow-backed scheduled invocation, using only a production-shaped in-memory D1 record and an in-memory Workflow stub; adds a subprocess regression test and three cold-start profiles to the existing offline CPU workflow.
+- No production runtime module, Cron, binding, Workflow, D1, model, secret, quota, or public-action setting changes. Exact-SHA CI/profile runs have **not yet been observed**; PR remains DRAFT / unmerged.
+
+### Safety and next step
+- Production Worker remains version `323b61e1-5162-49e5-ae5f-0e38553e2e1b` at 100% traffic; Cron unchanged. No restart, manual heartbeat, deployment, D1 write/migration, live test, or public action occurred.
+- The two uncertain replies remain quarantined and non-retryable. Do not resubmit.
+- Next evidence: the next genuine natural 00:15 scheduled invocation. Compare its CPU with the 23:15 and 23:45 invocations. Do not infer a fix or change production until cold-start profiling and repeat natural samples establish a specific cause.
+- Owner instruction in this session explicitly prohibited deployment; no deployment is authorised by this investigation checkpoint.
+
+**event_at:** 2026-12-25T23:45:48.645Z. **recorded_at:** 2026-12-26T00:07:25Z.
+
+---
+
 ## 2026-12-25T23:06:05Z — PR #1366 RELEASED; independent production readback complete
 
 - PR #1366 merged from exact tested candidate head `4726175e3f9dfd4eff73573f60a160035aedc899` as merge commit `653619df738126b384a022aef9a789383d0c9a3a`.
