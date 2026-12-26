@@ -591,6 +591,7 @@ test('a separate lesson for the same heartbeat does not block its measurement', 
 });
 
 test('rolling 30-day window begins at first eligible heartbeat and advances after 30 days', () => {
+  const newline = String.fromCharCode(10);
   const first = createFixtureCandidate(packet(), time.recorded, '');
   const next = packet();
   next.heartbeat_id = 'fixture-heartbeat-not-real-002';
@@ -600,12 +601,12 @@ test('rolling 30-day window begins at first eligible heartbeat and advances afte
   next.reviewed_at = '2099-01-01T01:00:00Z';
   next.report_source.retrieved_at = '2099-01-01T01:00:30Z';
   next.packet_id = 'hb-evidence-' +
-    createHash('sha256').update(next.heartbeat_id + '\\n' + next.report_source.revision).digest('hex').slice(0, 24);
+    createHash('sha256').update(next.heartbeat_id + newline + next.report_source.revision).digest('hex').slice(0, 24);
   next.rolling_30d_window_start_at = time.reviewed;
-  const nextEvent = createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\\n');
+  const nextEvent = createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + newline);
   assert.equal(nextEvent.heartbeat_id, next.heartbeat_id);
   next.rolling_30d_window_start_at = next.reviewed_at;
-  assert.throws(() => createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + '\\n'), /first eligible reviewed_at/);
+  assert.throws(() => createFixtureCandidate(next, '2099-01-01T01:01:00Z', JSON.stringify(first) + newline), /first eligible reviewed_at/);
 
   const later = packet();
   later.heartbeat_id = 'fixture-heartbeat-not-real-003';
@@ -615,9 +616,9 @@ test('rolling 30-day window begins at first eligible heartbeat and advances afte
   later.reviewed_at = '2099-02-05T00:30:00Z';
   later.report_source.retrieved_at = '2099-02-05T00:30:30Z';
   later.packet_id = 'hb-evidence-' +
-    createHash('sha256').update(later.heartbeat_id + '\\n' + later.report_source.revision).digest('hex').slice(0, 24);
+    createHash('sha256').update(later.heartbeat_id + newline + later.report_source.revision).digest('hex').slice(0, 24);
   later.rolling_30d_window_start_at = '2099-01-06T00:30:00Z';
-  const ledger = JSON.stringify(first) + '\\n' + JSON.stringify(nextEvent) + '\\n';
+  const ledger = JSON.stringify(first) + newline + JSON.stringify(nextEvent) + newline;
   const laterEvent = createFixtureCandidate(later, '2099-02-05T00:31:00Z', ledger);
   assert.equal(laterEvent.rolling_30d_window_start_at, '2099-01-06T00:30:00Z');
   later.rolling_30d_window_start_at = time.reviewed;
