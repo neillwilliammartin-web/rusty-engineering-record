@@ -1,3 +1,15 @@
+## 2026-12-26 — superseded heartbeat candidate snapshots preserved (3 exact PR-head SHAs)
+
+| Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-26 | `fix/rusty-bounded-readback-and-comment-progress-20261226` | `cae66027b75bc18cfa14f3343d305c4d8161ae45` | `archive/recycle-bin/2026-12/branch-fix-rusty-bounded-readback-and-comment-progress-20261226-cae66027` | PR #1425 closed unmerged; superseded by the later consolidated heartbeat work in PRs #1431/#1432 | Its bounded comment continuation, research checkpoint and rendered Verified readback work was carried forward or superseded by later consolidated candidates. Exact PR-head SHA/archive comparison: identical (0 ahead / 0 behind). | Original source ref retained; no deletion, force-update or rewrite |
+| 2026-12-26 | `fix/rusty-heartbeat-fairness-rss-badge-20261226` | `a0556adf9b63a214863b5493cb7d71ec317c81c6` | `archive/recycle-bin/2026-12/branch-fix-rusty-heartbeat-fairness-rss-badge-20261226-a0556adf` | PR #1422 closed unmerged; earlier implementation superseded by PR #1425 and later consolidated heartbeat candidates | Exact PR-head SHA/archive comparison: identical (0 ahead / 0 behind). The original branch ref had moved since the PR snapshot, so the immutable PR head—not the moved branch tip—was archived and verified. | Original source ref retained; branch tip not changed by this operation |
+| 2026-12-26 | `fix/rusty-comment-continuation-verification-20261226` | `04ccb9ae1829316c97af5698933981df2a14df81` | `archive/recycle-bin/2026-12/branch-fix-rusty-comment-continuation-verification-20261226-04ccb9ae` | PR #1421 closed unmerged; superseded by PR #1422/#1425 and later consolidated heartbeat candidates | Exact PR-head SHA/archive comparison: identical (0 ahead / 0 behind). The original branch ref had advanced beyond this PR head, so the exact reviewed PR head was snapshotted rather than the later branch tip. | Original source ref retained; no deletion, force-update or rewrite |
+
+**Disposition:** These are historical snapshots, not deletion. PR #1426 (the separate ambiguous force-operand safety guard) remains outside the recycle bin pending explicit proof that its specific parser protection is present in the current candidate or deployed source. Active PR #1434 and protected production, recovery, evidence and diagnostic resources remain untouched.
+
+---
+
 ## 2026-12-25T16:03:13Z — duplicate PR #1367 branch archived after exact source preservation
 
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
