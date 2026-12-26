@@ -1,3 +1,29 @@
+## 2026-12-26T02:40:08Z — Resume: latest importer head verified; merge held for branch review
+
+**Workstream:** Rusty Evolution milestone 4 — offline reviewed-heartbeat evidence packet v1.  
+**PR:** #1392 (OPEN / DRAFT). **Branch:** `feat/rusty-heartbeat-import-v1-20261226`.  
+**Exact current/tested head:** `75723dd7e7e3fe427e3079a7d92800717f184e46`.  
+**PR base SHA at review:** `42deea7bb3992bc673d3bdae3ae0f3eb978f368a`.  
+**Current main SHA observed:** `743c6a3de8f577e34165735382fcc4600e96673a`.
+
+Latest exact-head verification:
+- Rusty Source CI PR run #51885089311, tested SHA `75723dd7e7e3fe427e3079a7d92800717f184e46`, SUCCESS; started `2026-12-26T02:38:02Z`, completed `2026-12-26T02:38:17Z`.
+- Heartbeat packet fixtures: 29/29 passed; learning-ledger fixtures: 18/18 passed; release-approval validator fixtures: 11/11 passed.
+- Committed one-event learning ledger validated; release workflow YAML and source/release workflow parity passed.
+- Full repository test suite, proof generation, production build/archive and upload steps were skipped by this tooling-only CI path (no npm lockfile / no runtime source changes). Do not claim those gates passed or a production build occurred.
+- Earlier handover note saying the initial setup event ID was normalised to lowercase is superseded: the current committed ledger retains the original exact uppercase-T event ID and the ledger helper explicitly recognises that legacy initialization marker. No operational evidence was altered.
+
+Merge decision:
+- Do not merge this draft PR yet. `main` advanced after the PR base and includes explicit revert commits keeping the importer tests off main pending review. GitHub comparison reports the branches have diverged (feature branch 44 commits ahead, 2 behind); although GitHub reports the PR mergeable, exact merged-result CI has not been run against current main.
+- Do not rebase, cherry-pick, force-push or merge branch histories as housekeeping. Keep PR #1392 draft until the owner/reviewer decides how to reconcile the intentional main-branch revert and obtain exact merged-result verification.
+- No packet has been built from a real heartbeat, no candidate has been generated from operational evidence, and no ledger append has occurred.
+
+Safety unchanged: offline local-tooling scope only; £0; no Worker, Workflow, D1, Cron, Cloudflare, Moltbook, Notion, Firecrawl, secrets, model, quota, public action or deployment changes.
+
+**recorded_at:** `2026-12-26T02:40:08Z`.
+
+---
+
 ## 2026-12-26T02:35:14Z — Resume: offline heartbeat packet validator exact-head CI PASS
 
 **Workstream:** Rusty Evolution milestone 4 — offline reviewed-heartbeat evidence packet v1.  
