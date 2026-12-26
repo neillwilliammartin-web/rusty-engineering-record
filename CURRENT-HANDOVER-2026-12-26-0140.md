@@ -43,8 +43,9 @@ The controlled release's account-wide Free/legacy-baseline gate and offline CPU 
 
 ### Next natural validation
 
-- Next heartbeat: 01:45 UTC Profile B; review at 02:00 UTC.
-- Verify the exact serving Worker is v425; Workflow completes without step errors; the same old uncertain replies remain quarantined/GET-only; an independent due comment/reply progresses on the continuation pass; no duplicate or resubmission occurs.
+- **01:45 UTC Profile B; review at 02:00 UTC.** This is the first post-v425 natural heartbeat and validates the new serving version and continuation fairness on Profile B.
+- **02:15 UTC Profile A; review at 02:30 UTC.** This is the next scheduled Profile A opportunity to process the five queued discussion jobs created at 01:15. Confirm whether they progress or record the exact hold/deferral reason.
+- For both profiles, verify the exact serving Worker is v425; Workflow completes without step errors; old uncertain replies remain quarantined/GET-only; independent due comments/replies progress on continuation; no duplicate or resubmission occurs.
 - Verify any newly submitted comment's public rendered green Verified badge before counting it as a public success. If badge evidence is unavailable, state visible-unverified/PENDING; do not infer success from API acceptance.
 - Capture exact scheduled CPU microseconds and any available Workflow CPU evidence. Keep any missing per-step CPU evidence NOT AVAILABLE.
 
