@@ -1,11 +1,18 @@
-## 2026-12-26T02:20:02Z — reviewed-heartbeat evidence packet contract
+## Rusty heartbeat evidence packet — v1 offline operation
 
-- See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the v1 packet schema and validation rules.
-- One packet represents one completed-reviewed natural heartbeat and must carry exact provenance and all 17 department measurements.
-- Percentages derive only from integer numerator/denominator values. The rolling 30-day window begins at the approved policy-effective heartbeat; no historic backfill.
+- See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the strict packet schema and evidence rules.
+- One operator-prepared sanitised packet represents one completed-reviewed natural heartbeat, with exact provenance and all 17 department measurements.
+- Percentages are derived only from integer numerator/denominator values. The rolling 30-day window begins at the approved policy-effective heartbeat; no historic backfill.
 - Preserve SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A distinctly. Public visibility is not verified success without the individual rendered green Verified badge.
-- The first importer must be local/offline, consume an operator-prepared sanitised packet, and emit candidates for review. Any validation failure must append zero events and preserve existing ledger bytes.
-- No automatic Notion/Cloudflare/D1/Moltbook retrieval, scheduled ingestion or production integration.
+- Validate and preview a candidate locally:
+
+```sh
+node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger/2026-12.jsonl]
+node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> [learning-ledger/2026-12.jsonl]
+```
+
+- Both commands are read-only. The candidate command writes JSON to stdout; a human must review it before separately invoking the existing learning-ledger append helper. Never pipe an unreviewed candidate directly into append.
+- No automatic Notion/Cloudflare/D1/Moltbook retrieval, scheduled ingestion, external AI call or production integration.
 
 ## 2026-12-26T02:15:51Z — offline Development Brain ledger tests merged\n\n- PR #1377 merged as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`; exact tested head `32c2fe7d58e65638d03263daadbd50e5a112ee25`.\n- 17/17 local fixture tests passed in exact-head Source CI run #51882537145; post-merge Source CI run #51882625235 passed.\n- Canonical helper remains `tools/rusty-learning-ledger/ledger.mjs`; no duplicate helper was added.\n- No production/runtime resources or live Moltbook activity changed.\n- Next: design a read-only offline import format for existing reviewed heartbeat reports; no live ingestion or production integration.\n\n## 2026-12-26T02:13:10Z — Rusty Development Brain ledger helper and tests
 
