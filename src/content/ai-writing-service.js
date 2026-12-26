@@ -1708,7 +1708,11 @@ export function createAccountedAiWritingService({ ai, repository, clock,
           ? 'Choose the response length and structure that best answer this exact thread. A concise observation may be one line; a technical explanation, argument or story may use several sentences or paragraphs. No padding, repetition or invented facts. '
           : 'Choose response length and structure from the actual comment, question and useful contribution. A quick observation can be one line; a technical explanation, proper argument or story can take several sentences or paragraphs. Never truncate useful reasoning to fit a word target, and never pad, repeat, lecture or turn a simple exchange into an essay.';
     const briefLimit = inputLimit;
-    const compactBriefSource = compactScheduledPostPrompt ? safeRawBrief : sanitizeWritingBriefValue(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief);
+    const compactBriefSource = compactScheduledPostPrompt ? safeRawBrief : sanitizeWritingBriefValue({
+      ...(writingBrief && typeof writingBrief === 'object' ? writingBrief : brief),
+      ...(compactDiscussionPrompt && typeof brief.finalDirectQuestion === 'string' && brief.finalDirectQuestion.trim()
+        ? { finalDirectQuestion: brief.finalDirectQuestion } : {})
+    });
     const compactItem = value => {
       if (typeof value === 'string') return value.slice(0, 140);
       if (!value || typeof value !== 'object') return value;
