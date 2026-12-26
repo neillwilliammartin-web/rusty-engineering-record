@@ -4170,12 +4170,51 @@ test('RSS Workflow unit leaves a budget-deferred feed at the durable cursor', as
   });
   assert.equal(calls, 0);
   assert.equal(result.feedScans[0]?.status, 'deferred');
-  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'b:openai-news', completed: false });
+  assert.deepEqual(result.workUnit, {
+    kind: 'rss-feed', recordId: 'b:openai-news', completed: true,
+    deferredRssFeedId: 'openai-news'
+  }, 'a not-sent budget deferral is a completed checkpoint for this heartbeat, not a failed research unit');
   const cursor = await repository.getResearchRecord('feed-scan-cursor:b');
   assert.equal(cursor.nextFeedId, 'openai-news');
   assert.equal(cursor.status, 'active');
 });
 
+
+
+test('a budget-deferred RSS feed is not checkpoint-complete if its cursor save fails', async t => {
+  const { repository } = await temporaryRepository(t);
+  await repository.saveResearchRecord({
+    id: 'feed-scan-cursor:b', kind: 'feed-scan-cursor', lane: 'owner_other',
+    subjectId: 'b', status: 'active', nextFeedId: 'openai-news',
+    createdAt: '2026-12-21T00:00:00.000Z'
+  });
+  const failingRepository = new Proxy(repository, {
+    get(target, property, receiver) {
+      if (property === 'saveResearchRecord') {
+        return async record => {
+          if (record.kind === 'feed-scan-cursor') throw new Error('cursor persistence unavailable');
+          return target.saveResearchRecord(record);
+        };
+      }
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    }
+  });
+  let calls = 0;
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-21T22:00:00.000Z', workProfile: 'b',
+    settings: { feeds: [{ id: 'openai-news', url: 'https://example.com/news.xml', lane: 'owner_factory' }] },
+    sources: {
+      getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
+      async readFeed() { calls += 1; throw new Error('request must not be sent'); }
+    },
+    repository: failingRepository, heartbeatId: 'heartbeat-rss-b-cursor-save-fails',
+    workUnit: { kind: 'rss-feed', recordId: 'b:openai-news' }
+  });
+  assert.equal(calls, 0);
+  assert.equal(result.feedScans[0]?.status, 'deferred');
+  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'b:openai-news', completed: false });
+});
 
 test('a mismatched RSS work-unit identity cannot complete or advance the durable cursor', async t => {
   const { repository } = await temporaryRepository(t);

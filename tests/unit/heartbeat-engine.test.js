@@ -525,6 +525,14 @@ test('shared public action selector preserves notification fairness and cross-la
     isReadbackRecoveryJob: noRecovery,
     lastServedLane: 'discussion'
   }).id, 'aged-notification');
+  assert.equal(engine.selectRunnablePublicActionJob({
+    jobs: [agedNotification, thread],
+    nowMs: now,
+    isRunnableNow: eligible,
+    isReadbackRecoveryJob: noRecovery,
+    lastServedLane: 'notification'
+  }).id, 'joined-thread',
+  'an aged notification reply must yield the next equal-priority slot to discussion after notification was last served');
 
   assert.equal(engine.selectRunnablePublicActionJob({
     jobs: [agedNotification, ordinary],
