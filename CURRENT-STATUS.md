@@ -1,3 +1,38 @@
+## 2026-12-26T00:42:16Z — PR #1369 RELEASED; research thread-read budget fix live
+
+**Production release is complete and independently read back. Operational acceptance is pending natural heartbeat evidence.** This supersedes the 00:07:25Z investigation checkpoint below; the separate 23:45 CPU breach investigation remains open.
+
+### Finding and correction
+- Natural 00:15 Profile A heartbeat rusty-online-20261226001500000 completed at Cloudflare level, but its research checkpoint remained incomplete. The durable snapshot showed the protected research-thread-reads lane at 3/3 while Profile A research-optional remained 0/4 and protected discovery remained 0/4.
+- The runtime treated the dedicated thread-read and optional research pools as completely isolated. A higher-priority discussion candidate was deferred even though optional request capacity remained unused.
+- PR #1369 changes src/worker/runtime-factory.js: fresh discussion reads spend the dedicated three-request lane first, then may borrow only from unused research-optional capacity. The protected discovery lane cannot lend. Borrowed requests are charged to the optional lane and remain visible in the durable budget snapshot.
+- The combined effective thread-read snapshot accounts for dedicated plus remaining optional capacity. Aggregate research capacity remains 11 requests per profile; the 49 work-request budget and reserved 50th PostHog request remain unchanged. No Cloudflare subrequest capacity was added.
+
+### Exact source and validation
+- PR #1369 merged from exact tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7 as release merge commit 5a09f3ab0f79d01ab23b56956f3b1983df14313c.
+- Exact-head PR checks all passed: Source CI #51872057985, fast feedback #51872058077, offline CPU profile #51872058021, offline verification #51872057957 and first-pass writing #51872058043.
+- Merge-SHA checks passed: Source CI #51872219677, first-pass writing #51872219645 and release-owned offline CPU profile within controlled release #51872219605.
+- Merge-SHA immutable source artifact #17882795339, ZIP SHA-256 4aa3cf4ba98c40fe109b99090a190f6c39558fed956504d5d79584ea97d43c05.
+- Release-owned offline CPU profile artifact #17881874343, SHA-256 6586b0c69541021650f6f4444ac5024fa9c99848b9ddad5bcaa7c3268b6a4136.
+- Exact deployable bundle archive SHA-256 f2343cacd09fe1a7e30cc93cc13a4858268ea5222ea05dd7625ed9b940b7388f; deployed index.js SHA-256 0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f.
+
+### Production readback
+- Controlled production release workflow #51872219605 completed SUCCESS at 2026-12-26T00:42:16Z.
+- Worker rusty-moltbook-live version 81ed5cc4-8788-4430-9561-0dd94c6b5f14, deployment a8254b38-e6c6-4af5-ba01-4809a4b09dc1, created 00:42:09.232Z; Cloudflare independently confirms 100% traffic.
+- Existing Workflow rusty-research-workflow, ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8, class RustyResearchWorkflow, was reused without updating it. Independent inventory: queued 0, running 0, paused 0, unknown 0; 13 historical errored instances and 111 complete.
+- Cron independently remains 15,45 * * * *. Worker usage model remains standard; RUSTY_WORKFLOW_REQUIRED=true, RUSTY_LIVE_TEST_MODE=false, RUSTY_PUBLIC_ACTIONS_ENABLED=true. Existing D1 and AI bindings remain; secret values were not read.
+- Account-wide Cloudflare Free and D1 reserve gates passed. No D1 migration or production D1 row write. No paid service, plan/quota, model, public-action cap, shared 50/day comment ceiling, secret, or Cron change.
+
+### Operational validation and remaining work
+- Release status is RELEASED; operational acceptance is PENDING until natural Workflow evidence confirms the borrowed-lane path and checkpoint outcome.
+- Next natural heartbeat: 00:45 UTC Profile B; review at 01:00 UTC. Next Profile A: 01:15 UTC; review at 01:30 UTC. Do not manually trigger or replay either heartbeat.
+- CPU remains a separate open issue: 23:45 scheduled Cron was 13 ms (breach); 00:15 was 7 ms (pass). This research-budget change does not claim to fix CPU. PR #1368 remains DRAFT/open for offline cold-start attribution; no CPU root cause has been established.
+- Existing uncertain public replies remain quarantined and non-retryable. Do not resubmit.
+
+event_at: 2026-12-26T00:42:09.232Z. recorded_at: 2026-12-26T00:42:16Z.
+
+---
+
 ## 2026-12-26T00:42:16Z — research checkpoint fix RELEASED; post-release acceptance pending
 
 **The research-budget fix is deployed. The first post-release natural heartbeat has not yet occurred.** This supersedes the 00:07:25Z snapshot below, which predates the explicit investigation/deployment instruction and PR #1369.
