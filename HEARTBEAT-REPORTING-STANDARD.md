@@ -143,9 +143,27 @@ The owner explicitly approved the 23:15 UTC chat report presentation and request
 Do not invent a new layout, rename sections, remove sections, reorder sections, or drift back into technical prose. For every future heartbeat, copy the presentation style and structure of the canonical 23:15 report; change only the heartbeat's actual data, evidence, status and repair notes.
 
 
-### Departmental success-rate scoreboard — 16 December 2026
+### Current departmental completion and rolling 30-day reliability standard — owner-approved 26 December 2026
 
-Every heartbeat report must include a compact department scoreboard in section 8 or section 10, without changing the approved ten-section order.
+This policy supersedes the 16 December 2026 departmental 99% target and minimum-100-outcome gate below. The older text is retained for historical context only; do not use it for current scoring.
+
+- **Target: 100% per department** on every heartbeat where eligible work exists. Score each department independently; do not average departments into one overall percentage.
+- **This-heartbeat completion** = fully completed eligible checks ÷ all eligible checks × 100. Always show the raw numerator and denominator.
+- **Rolling 30-day reliability** = fully completed eligible checks during the previous 30 days ÷ all eligible checks during that window × 100. Always show the raw numerator and denominator.
+- **PASS = 100%** only when every eligible check completes successfully with supporting evidence.
+- **PARTIAL** when some, but not all, eligible checks complete. Show the exact fraction and percentage.
+- **FAIL** when the denominator is greater than zero and no eligible checks complete, or a required check demonstrably fails. If at least one check passes and another fails, use PARTIAL rather than FAIL.
+- **NOT DUE** when no work was scheduled or eligible. Show no percentage and exclude it from the denominator.
+- **NOT AVAILABLE / PENDING** when the evidence or denominator is missing. Do not guess a percentage; exclude it until evidence is available.
+- **N/A** when the department genuinely does not apply. Show no percentage and exclude it from the denominator.
+- Record a correct **SAFE HOLD** as a separate safety decision. Score the safety decision's own checks; do not count the unsafe action that was blocked as a failed completion or as completed task work.
+- A public action is complete only when its live public item has the green **Verified** badge. API acceptance or public visibility alone is not a PASS.
+- Preserve CPU precision: exact scheduled Cron CPU from `workersInvocationsScheduled.cpuTimeUs` remains exact microseconds; rounded Workers Observability milliseconds remain rounded milliseconds and must never be presented as exact microseconds.
+- The new 30-day measurement window begins with the first heartbeat reviewed after this policy was added to the Notion control board. Record that first eligible heartbeat explicitly. Do not backfill older heartbeats into the new 100% or rolling 30-day metrics. Older reports may support qualitative historical lessons only and must be marked `pre_policy_historical` with new-policy metric fields left null.
+
+### Historical departmental success-rate scoreboard — 16 December 2026 (superseded 26 December 2026)
+
+Every heartbeat report must include a compact department scoreboard in section 8 or section 10, without changing the approved ten-section order. This historical 16 December section is retained for context only; its 99% target and 100-outcome gate are superseded by the current 26 December policy above.
 
 - The target is **99% success for each department**, measured separately. Show the numerator, denominator, percentage and measurement window (for example, `3/7 = 42.9%`).
 - For writing, show first-pass acceptance and final acceptance after no more than two bounded repairs. A final accepted draft is not a successful public action until authoritative public readback confirms it.
@@ -176,6 +194,6 @@ Evidence hierarchy:
 Heartbeat and department reporting:
 - Show published count, verified count, visible-but-unverified count, failed count and safely held count separately.
 - PASS requires every public action counted as completed to have its green badge confirmed. A published-but-unverified required action makes the heartbeat **FAIL** if the challenge failed, or **NOT VERIFIED** while badge evidence is unavailable/pending.
-- Never count public visibility alone as a successful public action in departmental success rates or the 99% live SLO.
+- Never count public visibility alone as a successful public action in departmental completion or rolling 30-day reliability metrics.
 - When a later live profile refresh shows the badge, update the evidence trail with the new observation timestamp. Do not backdate that confirmation to an earlier profile read.
 - Apply this standard equally to original posts, comments and replies.
