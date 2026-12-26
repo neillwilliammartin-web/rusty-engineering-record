@@ -13,26 +13,26 @@ The intake stage should turn durable evidence into a small, structured **candida
 
 ## 2. First implementation boundary
 
-The first intake implementation, if approved after this design, should run locally or in ordinary repository CI against files already present in a pinned Git commit.
+The detailed `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` v1 packet contract is authoritative for the first implementation and narrows this broader design.
 
-Allowed initial sources:
-- Dated, owner-reviewed `HEARTBEAT-REPORT-*.md` files in this repository.
-- `HEARTBEAT-REPORTING-STANDARD.md` for definitions and interpretation rules.
-- Explicit, durable source references already present in a report (heartbeat ID, exact Worker version/commit, public item URL, CI run ID, evidence timestamp).
-- `ENGINEERING-EVENT-LEDGER.md` only for linking engineering actions; do not duplicate its full entries into the learning ledger.
-- `RUSTY-DEVELOPMENT-BRAIN.md` and the current learning-ledger schema.
+Version 1 is an **operator-prepared, sanitised JSON packet** from exactly one completed-reviewed natural heartbeat. The machine reads only that packet from a local file. It does not scan repository heartbeat reports, retrieve Notion, scrape public pages, or call any connector. This explicit packet boundary prevents accidental ingestion of unreviewed narrative, private content or unsupported claims.
 
-Do not treat `CURRENT-HANDOVER-*.md` as a primary outcome source. A handover can describe a state or next step, but is not a substitute for the underlying heartbeat evidence.
+The only v1 machine inputs are:
+- One local packet file prepared and reviewed by the operator.
+- The local learning-ledger JSONL file, read-only, for duplicate/correction checks.
+- The schema and validator source code pinned to the checked-out Git commit.
 
-Not allowed in the first phase:
+Not allowed in v1:
+- Automatic discovery or parsing of `HEARTBEAT-REPORT-*.md` files.
 - Cloudflare APIs or Observability queries.
 - Production D1/KV/Workers AI access or writes.
 - Moltbook API, private inbox or public-page scraping.
 - Firecrawl, external browsing, paid services or external AI calls.
 - Notion or other connector calls.
 - Scheduled jobs, automatic polling, background workers or new production bindings.
+- Automatic learning-ledger append.
 
-This keeps the first version £0 and independent of production credentials and platform quotas.
+The earlier idea of reading reviewed report files directly from a pinned repository commit is deferred. It may be reconsidered only in a separately reviewed design after the packet validator is proven. This keeps v1 £0 and independent of production credentials and platform quotas.
 
 ## 3. Evidence hierarchy
 

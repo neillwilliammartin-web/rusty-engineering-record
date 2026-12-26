@@ -56,6 +56,17 @@ test('accepts the documented initialization record shape', () => {
   assert.equal(validateLearningEvent(initEvent, { allowInitialization: true }), true);
 });
 
+test('accepts the exact historical initialization ID already committed to the ledger', () => {
+  const original = {
+    ...initEvent,
+    event_id: 'rusty-learning-ledger-init-20261226T020651Z'
+  };
+  assert.equal(validateLearningEvent(original, { allowInitialization: true }), true);
+  const parsed = parseLearningLedger(JSON.stringify(original) + '\n');
+  assert.equal(parsed[0].event_id, original.event_id);
+  assert.throws(() => validateLearningEvent(original), /stable identifier/);
+});
+
 test('parses valid JSONL and preserves event order', () => {
   const parsed = parseLearningLedger(
     JSON.stringify(initEvent) + '\n' +
@@ -84,7 +95,7 @@ test('rejects duplicate event IDs after validating the event shape', () => {
 
 test('rejects invalid UTC timestamps and unstable IDs', () => {
   assert.throws(() => validateLearningEvent(event({ recorded_at: '2026-12-26 02:01:00' })), /valid UTC ISO-8601/);
-  assert.throws(() => validateLearningEvent(event({ event_id: 'UPPER CASE ID' })), /stable lowercase identifier/);
+  assert.throws(() => validateLearningEvent(event({ event_id: 'UPPER CASE ID' })), /stable identifier/);
   assert.throws(() => validateLearningEvent(event({ recorded_at: '2026-02-30T02:01:00Z' })), /valid UTC ISO-8601/);
 });
 

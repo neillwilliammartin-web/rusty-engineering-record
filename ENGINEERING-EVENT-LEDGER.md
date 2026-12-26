@@ -400,3 +400,39 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Superseded stale draft PR #1383 unmerged after main advanced; contract copied to a fresh branch from current main. No competing implementation was merged.
 - No packet was imported, no historical denominator backfill, no production resource access, network call, connector, Worker, Workflow, D1, Cron, Moltbook activity, public action or paid service occurred.
 - Next: review/merge this contract, then implement a local/offline packet validator/importer with temporary fixture tests only.
+
+
+### 2026-12-26T02:26:52Z — offline heartbeat packet validator candidate prepared
+- Created `tools/rusty-heartbeat-import/packet.mjs`: strict allowlisted v1 packet validation, evidence/provenance checks, explicit null reasons, canonical 17-department order, integer score consistency, derived percentages, public visibility versus green Verified, exact Cron CPU microseconds, runtime/resource separation, policy-window checks, deterministic packet IDs and duplicate/correction checks.
+- Created `tests/unit/rusty-heartbeat-import.test.js` with fixture-only cases for valid packets, invalid counts/states, source provenance, timestamps, privacy/secrets, duplicate/correction behaviour, unavailable reasons, CPU precision and deterministic candidate generation.
+- Added the packet test suite and committed-ledger validation to Rusty Source CI.
+- Updated the v1 contract, evidence-intake design, Development Brain, operator handbook and resume checkpoint. The detailed packet contract is now the v1 authority; automatic report scanning is deferred.
+- Branch `feat/rusty-heartbeat-import-v1-20261226`, based on main `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`. Latest recorded checkpoint commit `8ff99399326566fb5c1546893df3f606780b6bec`.
+- Exact-head Source CI not yet run; no test result claimed. PR/merge pending.
+- No real heartbeat packet imported, no learning-ledger append, no historical backfill, no network/connector/production access, no runtime or live Moltbook action, no D1/Worker/Workflow/Cron/secret/model/quota/limit change and no paid service.
+
+**prepared_at:** `2026-12-26T02:26:52Z`; persisted commit time is authoritative in GitHub metadata.
+
+
+### 2026-12-26T02:30:00Z — validator regex correction; exact-head verification pending
+- Code review found the initial offline packet validator had double-escaped regular expressions for UTC timestamps, HTTPS URL detection and secret scanning. Corrected these expressions in the feature branch before acceptance.
+- Corrected the privacy-source assertion in the fixture test.
+- PR #1388 head at review: `12f1650c9e158823913c2b5443d500997c8776a1`; resume checkpoint updated in the same branch.
+- GitHub check-runs and PR workflow-run queries returned zero for that exact head. Exact-head Rusty Source CI has not been observed running or passing; no test pass is claimed.
+- Local execution was unavailable because the container could not resolve github.com. This is an environment limitation, not evidence of success.
+- No real heartbeat packet import, ledger append, production integration, Worker/Workflow/D1/Cron/Cloudflare/Moltbook action, public activity, or paid service occurred.
+
+**recorded_at:** `2026-12-26T02:30:00Z`.
+
+
+## 2026-12-26T02:37:15Z — exact-SHA packet and ledger fixtures passed
+- PR #1393, branch `feat/rusty-heartbeat-import-v1-review-20261226`, base main `42deea7bb3992bc673d3bdae3ae0f3eb978f368a`.
+- Rusty Source CI run #51884965091 succeeded on exact SHA `c61abedc1787bc947e2997ee46a6f35766f5498c`.
+- Exact-head targeted fixtures: release approval 11/11; learning ledger 18/18; heartbeat packet 27/27. Committed `learning-ledger/2026-12.jsonl` validation passed; workflow YAML and default-branch parity checks passed.
+- The CI run exposed a pre-existing mismatch: the committed first initialization event ID contains uppercase UTC markers `T/Z`, while the canonical helper accepted only lowercase IDs. Added a narrow compatibility exception for that exact historical initialization ID shape, allowed only for the first initialization record. Existing ledger bytes remain unchanged. The helper fixture proves this compatibility and rejects the legacy form elsewhere.
+- Subsequent exact rolling 30-day window validation and boundary test were added in commits `a4f67041dfd758430488efa092a19b4fee8a50b1` and `963928b20aceffa6375923d16568043b16db4f58`. Latest candidate SHA at this checkpoint: `1c1290021be3c9a38346caa1217b4f4531b8f730` (resume-doc update after the code changes). A new exact-head Source CI run has not yet been observed for this latest SHA; earlier pass does not transfer.
+- Full offline suite and production/isolated build/proof steps were skipped under the workflow's no-lockfile conditions. This is a targeted offline tooling pass, not a production build or deployment acceptance.
+- PR #1388 closed unmerged as stale; branch and 23/27 failed earlier test run retained. PR #1393 remains open/draft.
+- No heartbeat imported, no learning-ledger append/backfill, no production resource/runtime change, no live Moltbook activity, no paid service.
+
+**event_at:** `2026-12-26T02:37:15Z`; **recorded_at:** `2026-12-26T02:39:00Z`.

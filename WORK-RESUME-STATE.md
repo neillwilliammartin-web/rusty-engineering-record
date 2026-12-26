@@ -1,34 +1,50 @@
-## 2026-12-26T02:20:02Z — Resume: implement offline heartbeat evidence packet validator
+## 2026-12-26T02:41:00Z — Resume: refreshed against latest main for final review
 
-**Current workstream:** Rusty Evolution milestone 4 — local/offline validator and importer for the v1 reviewed-heartbeat evidence packet.  
-**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `docs/rusty-heartbeat-evidence-import-contract-20261226`.  
-**Base main SHA:** `4146ef326c878eb67848b1c80099b1fd01ecd7b3`.  
-**Contract file:** `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`.
+**Workstream:** Rusty Evolution milestone 4 — reviewed-heartbeat evidence packet validator and deterministic measurement-candidate generator.  
+**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `feat/rusty-heartbeat-import-v1-current-main-20261226`.  
+**Base main SHA:** `743c6a3de8f577e34165735382fcc4600e96673a`.  
+**Prior reviewed PR:** #1393 (draft; exact-head Source CI passed on `7b7ebc3f5af5e418107ac5b648e836e0ae192f39`); its base fell six commits behind current main during parallel test/revert activity. This refreshed branch preserves the tested implementation on the latest main; old PR/branch are retained until the new PR is confirmed.
 
-Completed:
-- Development Brain charter and learning ledger merged.
-- Canonical local ledger helper `tools/rusty-learning-ledger/ledger.mjs` on main.
-- 17/17 ledger fixture tests passed in exact-head Source CI #51882537145; post-merge Source CI #51882625235 passed.
-- Broad read-only intake design is on main at `RUSTY-EVIDENCE-INGESTION-DESIGN.md`.
-- Detailed v1 packet contract is being added in this branch.
+**Implementation and test status from the prior exact code head:**
+- Offline validator and candidate generator; no automatic ledger append.
+- Exact provenance/timestamps, 17 departments, count-derived percentages, explicit unavailable reasons, exact 30-day window, public visibility vs rendered green Verified, exact Cron microseconds, runtime/resource separation.
+- Duplicate/correction-chain protection; local ledger read-only.
+- Canonical ledger helper narrowly accepts the existing first initialization event ID with historical uppercase T/Z markers; append-only ledger bytes unchanged.
+- Exact Source CI #51885354239 on `7b7ebc3f5af5e418107ac5b648e836e0ae192f39` passed: release-approval 11/11, learning-ledger 18/18, heartbeat packet 28/28, committed-ledger validation and default-branch parity. Full suite/build/proof steps skipped by no-lockfile conditions.
+- No production/runtime/live Moltbook activity, D1/Workflow/Cron, credentials, secrets, model, limits, paid services, real heartbeat import, ledger append or historical backfill changed.
 
-Contract requirements:
-- Exactly one packet per completed-reviewed natural heartbeat, with exact heartbeat ID, profile, timestamps, report provenance and measurement policy version.
-- Stable IDs for all 17 departments; raw integer eligible/completed counts; derive percentages; rolling 30-day window begins only at policy-effective heartbeat.
-- Preserve SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A; never coerce missing evidence to PASS/FAIL.
-- Public visibility and rendered green Verified badge are separate fields. API acceptance is not verified success.
-- Exact scheduled Cron CPU microseconds remain separate from wall time; internal budget and Cloudflare quota are distinct.
-- Reject raw posts/comments/drafts/challenge text, private messages, user identifiers, raw notification payloads, secrets and credentials.
-- Validate whole packet before any append. Any failure appends zero events and preserves existing ledger bytes.
+**Next:** create PR from this current-main-based branch, verify its head and base; obtain exact-head Source CI; inspect full diff and mergeability. Merge only after exact-head checks pass. This offline tool has no deployment step.
+
+## 2026-12-26T02:26:52Z — Resume: implement offline heartbeat packet validator
+
+**Current workstream:** Rusty Evolution milestone 4 — v1 offline validator and deterministic measurement-candidate generator.  
+**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `feat/rusty-heartbeat-import-v1-20261226`.  
+**Base main SHA:** `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`.  
+**Current branch checkpoint before this note:** `d07320735b321da246fb0032e75e4deb131c62ae`.
+
+Completed in this candidate:
+- Strict v1 packet validator in `tools/rusty-heartbeat-import/packet.mjs`.
+- Fixture-only tests in `tests/unit/rusty-heartbeat-import.test.js`.
+- Source CI step for the packet test suite and committed-ledger validation.
+- Contract, evidence-intake design, Development Brain and operator handbook reconciled to the operator-prepared packet boundary.
+- Candidate output is deterministic for a fixed packet and recorded-at timestamp. It validates the full packet, preserves the 17 department states, derives percentages only from raw counts, distinguishes visible from green Verified, and uses exact Cron CPU microseconds.
+- Candidate generation emits JSON only; it does not append. Duplicate heartbeat import is blocked unless a correction explicitly references the one prior event.
+
+Important implementation boundary:
+- Inputs are local sanitised packet JSON and, optionally, the local learning ledger for duplicate/correction checks.
+- No automatic Notion retrieval, repository report scanning, Cloudflare, D1, Moltbook, Firecrawl, external AI, scheduled ingestion or production integration.
+- Tests use synthetic fixture data only; no historical heartbeat has been imported and no denominator backfill has occurred.
+- No runtime source, Worker, Workflow, D1, Cron, secrets, bindings, limits, model, deployment or live public activity changed.
 
 Next:
-1. Review and merge the contract documentation.
-2. Implement packet schema validation and offline candidate generation/import using local files only.
-3. Use temporary fixtures for valid/invalid packets, duplicate import, policy-window rejection, status/count mismatch, privacy/secret rejection and no-mutation-on-failure.
-4. Emit candidate records for review; no automatic source retrieval, scheduled polling, Notion connector or production integration.
-5. Run exact-SHA Source CI and inspect the full diff before merge.
+1. Read back the complete diff and verify the branch head.
+2. Open a PR against `main` and run exact-head Rusty Source CI.
+3. Fix any fixture or validator failures on this branch only; do not change the canonical ledger helper unless a real defect is demonstrated.
+4. Require all exact-SHA checks and post-merge readback before declaring this milestone complete.
+5. After merge, prepare a separate explicit proposal before importing any real heartbeat packet. Do not append automatically.
 
-No live packet was imported and no historic denominators were backfilled. No production resources, credentials, network clients or live activity were used.
+**prepared_at:** `2026-12-26T02:26:52Z`; persisted commit time must be taken from GitHub metadata.
+
 ---
 
 ## 2026-12-26T02:15:51Z — Resume: offline ledger validator tests merged and verified
