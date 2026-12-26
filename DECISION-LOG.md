@@ -1,12 +1,16 @@
-# Decision — 26 December 2026, 05:43 UTC: release PR #1412
+# Decision — 26 December 2026, 06:07 UTC: release PR #1413
 
-**Decision:** Ship the post-execution research-budget continuation fix and full direct-question preservation through the controlled production release. The fix changes selection correctness and prompt data preservation only; it does not increase research request limits, public-action caps, AI reservations or Cloudflare usage.
+**Decision:** Ship the first-pass editorial reliability fix after exact-head checks and controlled release gates passed. The change enforces the existing requirement that sentence one answer the final direct question; it does not relax the rubric, disable the critic, increase model/AI budgets or alter public-action policy.
 
-**Evidence:** PR #1412 merged as `f5478483f57b0d0ac615346e04c1f1648011489b`; exact merge-commit Source CI #51904403760 and first-pass #51904403755 passed; controlled release #51904403794 succeeded. Production Worker v432 is at 100%. Exact deployed bundle hashes are recorded in CURRENT-HANDOVER-2026-12-26-0543.md.
+**Evidence:** PR #1413 merged as `8f7e2db76a0f52bb8ec27e5541173697b0adac0c` from tested head `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b`; PR-head Source CI #51906680164, first-pass #51906680112 (151/151), offline verification #51906680077, offline CPU profile #51906680078 and fast feedback #51906680074 passed. Merge Source CI #51906858542 and first-pass #51906858543 passed; controlled release #51906858522 succeeded. Production Worker v434 is at 100%.
 
-**Safety:** Existing Workflow resource, bindings and Cron schedule retained. No D1 migration/schema/write, no new resources, no paid service, no secret/configuration change, no model switch, no synthetic activity or public test. Gemma 4 26B and all current limits remain unchanged.
+**Root causes:** The two 04:45 first drafts scored 8/10 but discussed the topic rather than answering the final question; the independent critic correctly requested revision. The local scorer counted tokens across the entire draft, so a trailing follow-up question could mask an unanswered first sentence. The outcome serializer also filtered `questionAlignment` from critic categories. A 05:45 false technical-overload classification showed source-side deploy/data vocabulary needed internal context-family recognition.
 
-**Verification rule:** The two quarantined replies are visible through GET-only public API readback but remain `verification_status=pending`; no green Verified badge is confirmed. Do not resubmit them. The first post-release natural acceptance is the 05:45 Profile B heartbeat, reviewed at 06:00 UTC. Production CPU must remain strictly below 10 ms.
+**Fix:** Pass the exact final question into the local scorer; count alignment only in sentence one; preserve the 280-character question in the compact brief and add a concise answer-first self-check; retain `questionAlignment` in saved critic evidence; use internal source-context aliases without changing public diagnostic output or benchmark results.
+
+**Safety:** Editorial floors, independent critic, two-repair maximum, Gemma 4 26B, £0/Cloudflare Free, 50/day shared public cap, max three actions/heartbeat, 21-second spacing, Cron and Workflow resources remain unchanged. No D1 migration/write, new resource, paid service, secret/model/configuration change or synthetic/live test.
+
+**Verification rule:** The two uncertain 04:45 replies remain visible but lack individual green Verified badges; no resubmission. The 05:45 reply's next recovery is approximately 06:17:59Z; GET-only readback after that time. First natural v434 acceptance is the 06:15 heartbeat, reviewed 06:30 UTC; production CPU must remain strictly below 10 ms.
 
 ---
 
