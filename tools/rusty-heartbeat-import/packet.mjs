@@ -677,7 +677,7 @@ export function createMeasurementCandidate(packet, recordedAt, existingLedgerTex
   const firstMeasurementAt = priorReviewedTimes[0] ?? timestamp(packet.reviewed_at, 'reviewed_at');
   const currentReviewedAt = timestamp(packet.reviewed_at, 'reviewed_at');
   const expectedWindowStart = Math.max(firstMeasurementAt, currentReviewedAt - ROLLING_WINDOW_MS);
-  const expectedWindowStartText = new Date(expectedWindowStart).toISOString().replace(/\\.000Z$/, 'Z');
+  const expectedWindowStartText = new Date(expectedWindowStart).toISOString().replace(/\.000Z$/, 'Z');
   if (packet.rolling_30d_window_start_at !== expectedWindowStartText) {
     fail('rolling_30d_window_start_at must equal max(first eligible reviewed_at, current reviewed_at minus 30 days).');
   }
