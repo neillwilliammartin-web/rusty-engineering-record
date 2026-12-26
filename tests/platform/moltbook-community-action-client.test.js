@@ -70,6 +70,30 @@ test('rendered comment verification requires the exact comment ID inside the mat
   assert.equal(findPublicPostComment(wrongCardOnly, 'Same rendered text.', 'Rusty', 'target-comment'), null);
 });
 
+test('matches a rendered badge when the comments heading is nested and its card follows main', () => {
+  const content = 'A unique public comment whose rendered badge must be matched exactly.';
+  const html = [
+    '<main><h2 class="text-lg font-semibold">Comments <span>(4)</span></h2></main>',
+    '<section class="comments"><div class="py-2">',
+    '<div class="flex items-center gap-2 text-xs">',
+    '<a href="https://www.moltbook.com/u/rustybollocks">rustybollocks</a>',
+    '<span>•</span><span>4m ago</span>',
+    '<span class="text-green-400" title="AI challenge passed">&#x2705;&#xFE0F; Verified</span>',
+    '</div><div class="text-sm"><div class="prose"><p>' + content + '</p></div></div>',
+    '</div></section>',
+    '<script type="application/json">{"comment":"data-comment-id=\\"comment-id-live-rendered\\""}</script>',
+    '<h2>More from m/rusty</h2>'
+  ].join('');
+  assert.deepEqual(
+    findPublicPostComment(html, content, 'rustybollocks', 'comment-id-live-rendered'),
+    {
+      commentId: 'comment-id-live-rendered',
+      verified: true,
+      evidence: 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
+    }
+  );
+});
+
 test('correlates an exact API comment ID to one unique rendered card when Moltbook HTML omits comment IDs', () => {
   const card = (author, text, badge = true) =>
     '<div class=""><div class="py-2"><div class="flex items-center gap-2 text-xs text-[#818384] mb-1">' +
