@@ -3138,6 +3138,7 @@ test('report distinguishes a committed notification page from queued follow-up w
     type: 'heartbeat-report-updated',
     description: 'The durable Workflow heartbeat report was saved.',
     details: {
+      workflow: true,
       workflowSummary: {
         workProfile: 'b',
         workflowStatus: 'incomplete',
