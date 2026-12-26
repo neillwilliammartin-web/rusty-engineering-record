@@ -660,7 +660,7 @@ test('candidate CLI rejects test fixtures and leaves the ledger bytes unchanged'
   const files = tempFiles();
   try {
     writeFileSync(files.packet, JSON.stringify(packet()), 'utf8');
-    const original = JSON.stringify(initEvent()) + '\\n';
+    const original = JSON.stringify(initEvent()) + String.fromCharCode(10);
     writeFileSync(files.ledger, original, 'utf8');
     const script = resolve('tools/rusty-heartbeat-import/packet.mjs');
     const result = spawnSync(process.execPath, [script, 'candidate', files.packet, time.recorded, files.ledger], { encoding: 'utf8' });
