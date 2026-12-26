@@ -1,3 +1,21 @@
+# Production release note — 26 December 2026, 05:43 UTC
+
+PR #1412 is merged and the controlled release completed successfully. Production is Worker v432, version `e6992580-89ca-47c1-910b-e5bfc7de4f86`, deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`, 100% traffic. Exact source/merge SHA `f5478483f57b0d0ac615346e04c1f1648011489b`; release run #51904403794 SUCCESS at 05:43:32 UTC.
+
+The coordinator now passes the post-execution subrequest budget into continuation selection. This prevents stale selection from scheduling a fourth Profile B discussion candidate after the three protected thread reads and lets a due RSS feed such as Bank of England news receive the next optional request. No lane limit or daily cap was increased.
+
+The full extracted final discussion question (up to 280 characters) now survives the initial brief, compact discussion projection and small fallback. Prompt v6 explicitly maps who/what/when/where/why/how/which questions to the answer expected in the first sentence. Existing question-alignment and editorial gates remain. Bounded question-alignment evidence is retained without storing source text or adding AI calls.
+
+Exact merge-commit Source CI #51904403760 and first-pass writing #51904403755 passed. PR-head offline CPU profile #51904063063 passed with 40 offline profiles; comparisons without matching baseline scopes were skipped and must not be described as completed. Offline verification #51904063026 and fast feedback #51904063022 passed. Release checks for exact artifact/bundle, Cloudflare Free and D1 reserve, legacy Cron CPU baseline, safe idle gap, Workflow/bindings and 100% traffic passed.
+
+The existing Workflow resource and bindings were retained; Cron remains `15,45 * * * *`. No D1 schema/migration/write, new resource, paid service, secret/configuration change or model switch occurred. Gemma 4 26B remains the default. The last actual natural CPU before deployment was 3.826 ms at 05:15 on v430; wait for v432's 05:45 natural sample to confirm the <10 ms criterion.
+
+At 05:38:57 UTC, a GET-only public comments API readback found both uncertain replies visible with `verification_status=pending`. Neither has an independently confirmed green Verified badge. Do not resubmit either reply. One essential Firecrawl capture did not render the dynamic comments; remaining monthly balance is unavailable, so avoid further duplicate captures.
+
+Next acceptance: natural Profile B 05:45 UTC / review 06:00 UTC. Do not manually trigger, replay, pause or restart the Worker/Workflow.
+
+---
+
 ## 2026-12-26T05:30:07Z — Current production state: Worker v430; Profile B RSS reserve
 
 - PR #1409 / release commit `c0233f5bdd51f13e7bb4545970a86f000176022a` deployed Worker v430 at 100% via controlled release #51902855058. Exact deployed `index.js` SHA-256: `a0310915fd59a1fd875889784f7d08089f37e005d7fd2a58fff0fd7c9064b8c7`.
