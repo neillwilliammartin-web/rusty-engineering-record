@@ -1,6 +1,6 @@
 ## 2026-12-26T02:52:37Z — department scoring hardening candidate
 
-PR #1397 candidate adds two explicit scorecard safeguards:
+PR #1399 candidate adds two explicit scorecard safeguards:
 - A non-zero numerator may be labelled FAIL only when `mandatory_failure` identifies a required failed gate and the department row has supporting evidence. Otherwise, some checks passed and some failed means PARTIAL.
 - NOT_AVAILABLE, PENDING and N_A require `unavailable_reason`; null rolling counts require `rolling_30d_unavailable_reason`.
 
