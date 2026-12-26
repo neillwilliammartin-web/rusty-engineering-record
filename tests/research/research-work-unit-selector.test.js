@@ -101,6 +101,40 @@ test('Profile B returns to joined conversations after its three protected fresh-
   assert.deepEqual(selected, { kind: 'conversation', recordId: 'conversation:due' });
 });
 
+test('does not dispatch Profile A discussion candidates after the protected thread-read lane is exhausted', () => {
+  const candidate = {
+    id: 'discussion-candidate:budget-exhausted',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 10
+  };
+  assert.equal(selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'a',
+    candidates: [candidate],
+    freshThreadReadsRemaining: 0,
+    discoveryDue: false
+  }), null);
+});
+
+test('does not dispatch Profile B discussion candidates after the protected thread-read lane is exhausted', () => {
+  const candidate = {
+    id: 'discussion-candidate:budget-exhausted-b',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 10
+  };
+  assert.equal(selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'b',
+    candidates: [candidate],
+    freshThreadReadsRemaining: 0,
+    discoveryDue: false
+  }), null);
+});
+
 test('skips closed, muted, not-yet-due and already-completed conversations', () => {
   const selected = selectNextResearchWorkUnit({
     now,
