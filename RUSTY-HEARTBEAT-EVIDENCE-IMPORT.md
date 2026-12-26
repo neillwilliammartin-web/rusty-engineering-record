@@ -94,7 +94,7 @@ For each public-action type, distinguish:
 - visible-but-unverified
 - pending/unavailable
 
-API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Keep visibility and verification as separate fields. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
+API acceptance is not rendered verification. A public item counts as platform-verified only when the individual rendered item has the green Verified badge. Require one exact public-readback reference per visible item and one individual rendered-badge reference per verified item. Keep visibility and verification as separate fields. Uncertain writes remain quarantined; import must never trigger a retry or a new public action.
 
 Notification counts may be grouped by category (reply, follow, upvote/like, other) but must not contain names, handles, user IDs or message bodies.
 
@@ -103,9 +103,9 @@ Notification counts may be grouped by category (reply, follow, upvote/like, othe
 Keep distinct measurement domains:
 - Scheduled Cron CPU is an exact integer cpu_time_us when the authoritative microsecond source is available. Derive milliseconds only for display. Do not substitute rounded whole-millisecond Observability values when exact microseconds are required.
 - Wall time is a separate wall_time_ms field and must never be treated as CPU.
-- Workflow wall duration, step count, step errors and per-step CPU are separate. Missing per-step CPU remains unavailable.
+- Workflow wall duration, step count, step errors and per-step CPU are separate. The packet records a per-step array when available; each step's CPU is exact microseconds or null with an explicit unavailable reason. If the per-step inventory is unavailable, the packet records a null array and an explicit reason. Never substitute scheduled Cron CPU or workflow wall time for per-step CPU.
 - Worker identity includes exact version UUID, deployment ID and serving traffic percentage when independently read back.
-- Cloudflare account reserves, D1 rows/storage and Workflow daily-step projections are separate resource observations with their own source timestamp and unit. Never label an internal research/reply budget as a Cloudflare quota.
+- Cloudflare account reserves, D1 rows/storage, Workflow daily-step projections and internal budgets are four separate resource domains, each with its own source timestamp, typed evidence reference and unit. Never label an internal research/reply budget as a Cloudflare quota.
 - A Cloudflare quota failure may be asserted only when the exact Cloudflare counter/error proves it.
 
 Unavailable values are null with a reason and source state; they are not zero.
@@ -117,14 +117,14 @@ Every material claim must be classified as:
 - inferred: a reasoned interpretation, with the supporting observations and confidence stated.
 - unknown: the source does not establish the fact.
 
-Each evidence reference records an allowlisted source kind (heartbeat_report, reporting_standard, engineering_event, public_readback, public_verified_badge, scheduled_cron_cpu, cloudflare_reserve, internal_budget, worker_version, workflow_run, notion_page, repository_report or report_section), exact URL or immutable identifier, capture/retrieval timestamp, and optional exact SHA-256 when the bytes are available. Resource-domain source references must also appear in the packet's top-level evidence_refs. Keep source references small and specific. Do not copy large report bodies into the packet.
+Each evidence reference records an allowlisted source kind (heartbeat_report, reporting_standard, engineering_event, public_readback, public_verified_badge, scheduled_cron_cpu, cloudflare_reserve, d1_snapshot, internal_budget, worker_version, workflow_run, notion_page, repository_report or report_section), exact URL or immutable identifier, capture/retrieval timestamp no later than reviewed_at, and optional exact SHA-256 when the bytes are available. Duplicate source-kind/reference pairs are rejected. Resource-domain source references must also appear in the packet's top-level evidence_refs. Keep source references small and specific. Do not copy large report bodies into the packet.
 
 A lesson or proposal generated from the packet must link back to the packet ID and the exact source references. The learning ledger remains append-only; corrections are new records with supersedes references.
 
 ## 7. Privacy and secret rejection
 
 The packet and importer must reject:
-- API keys, access/refresh tokens, passwords, bearer strings, secrets, credentials, private keys, cookies and signed URLs.
+- API keys (including prefixed environment-variable names such as MOLTBOOK_API_KEY), access/refresh tokens, passwords, bearer strings, secrets, credentials, private keys, cookies, signed URLs and phone numbers.
 - Raw post/comment/reply content, draft text, challenge text, prompt/response bodies and private messages.
 - Moltbook user IDs, handles, usernames, names, email addresses, phone numbers, addresses or other personal identifiers.
 - Full raw notification payloads, provider request/response bodies and unnecessary account-level data.
