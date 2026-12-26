@@ -332,7 +332,7 @@ const NORMALIZE_EVIDENCE_PATTERNS = {
   thirty: /threety/gu,
   meters: /meeters/gu,
   second: /seecond/gu,
-  newtons: /(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?)/gu,
+  newtons: /(?:neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|no{2,}tons?|noottons?|newtoons?)/gu,
   two: /twoo/gu,
   total: /totaal/gu,
   what: /whaat/gu,
@@ -368,7 +368,7 @@ function normalizeEvidence(value) {
   );
 }
 
-const NORMALIZE_EVIDENCE_SPECIAL_CORRECTION_TRIGGER = /(?:ga{2,}i+n+s+|gai{2,}n+s+|multipli{2,}e+s|multipli{2,}e+d|multipli+e{2,}d|totaal|whaat|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|nootons?|noottons?|newtoons?|twoo|foorcee?|loobster|loobsteer|lobors?|lobsteer|neuwtoons?|foour|tootall|velawcitee|velawcitey|reduceespeedby|aceleratesby|increeases)/u;
+const NORMALIZE_EVIDENCE_SPECIAL_CORRECTION_TRIGGER = /(?:ga{2,}i+n+s+|gai{2,}n+s+|multipli{2,}e+s|multipli{2,}e+d|multipli+e{2,}d|totaal|whaat|twenenty|tweenty|seveen|seeven|threety|meeters|seecond|neuwtons?|neutons?|neeutons?|oneeutons?|neutoons?|neootons?|neowotons?|neewtons?|newotons?|no{2,}tons?|noottons?|newtoons?|twoo|foorcee?|loobster|loobsteer|lobors?|lobsteer|neuwtoons?|foour|tootall|velawcitee|velawcitey|reduceespeedby|aceleratesby|increeases)/u;
 const NONCANONICAL_VELOCITY_PATTERN = /v+e+l+o+c+i+t+y/gu;
 
 function hasNoncanonicalVelocityCorrection(value) {
@@ -1857,8 +1857,14 @@ function isExplicitTwoClawScalarTotal(challengeText) {
   // exactly two force magnitudes; an attached plus is still not an operator.
   const plainAndOtherClaw = betweenUnits.includes('andtheotherclaw');
   const plainAndOtherExertion = betweenUnits.includes('andtheotherexerts');
-  const explicitOtherClawPair = (plainAndOtherClaw || plainAndOtherExertion) &&
-    exertionCount >= 2 && !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
+  // A first clause explicitly naming a claw force ("one claw force is X")
+  // plus "the other claw exerts Y" is grounded when both operands parse fully.
+  const firstClawForceNoun = source.slice(0, firstUnit.index).includes('clawforce');
+  const firstClawNounAndOtherExertion = firstClawForceNoun &&
+    plainAndOtherClaw && betweenUnits.includes('andtheotherclawexerts') && exertionCount >= 1;
+  const explicitOtherClawPair = ((plainAndOtherClaw || plainAndOtherExertion) &&
+    exertionCount >= 2 || firstClawNounAndOtherExertion) &&
+    !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   if (!explicitStandalonePlus && !explicitOtherClawPair) return false;
   const clawIndex = source.indexOf('claw');
   const otherTokenIndex = betweenUnits.indexOf('theother');
@@ -1883,9 +1889,40 @@ function matchTrailingChallengeNumber(value) {
   return numeric ? { phrase: numeric[1], number: Number(numeric[1]), display: numeric[1] } : null;
 }
 
+function hasGroundedTwoClawScalarOperands(challengeText) {
+  const raw = String(challengeText ?? '');
+  if (!isExplicitTwoClawScalarTotal(raw)) return false;
+  const source = normalizeEvidence(raw);
+  const forceUnits = [...source.matchAll(/newtons?/gu)];
+  if (forceUnits.length !== 2) return false;
+  const firstSegment = source.slice(0, forceUnits[0].index);
+  const secondStart = forceUnits[0].index + forceUnits[0][0].length;
+  const secondSegment = source.slice(secondStart, forceUnits[1].index);
+  const first = matchTrailingChallengeNumber(firstSegment);
+  const second = matchTrailingChallengeNumber(secondSegment);
+  if (!first || !second || first.number <= 0 || second.number <= 0) return false;
+
+  const containsUnconsumedNumber = value =>
+    /\\d/u.test(value) || [...NUMBER_WORD_VALUES.keys()].some(phrase => {
+      const normalizedPhrase = normalizeEvidence(phrase);
+      return normalizedPhrase.length > 0 && value.includes(normalizedPhrase);
+    });
+  const firstPrefix = firstSegment.slice(0, firstSegment.length - first.phrase.length);
+  const firstCues = ['clawforce', 'clawexerts', 'clawexert', 'exerts', 'exert', 'exerting'];
+  const firstCueEnd = firstCues.reduce((latest, cue) => {
+    const index = firstPrefix.lastIndexOf(cue);
+    return index >= 0 ? Math.max(latest, index + cue.length) : latest;
+  }, -1);
+  if (firstCueEnd < 0 || containsUnconsumedNumber(firstPrefix.slice(firstCueEnd))) return false;
+
+  const secondRemainder = secondSegment.slice(0, secondSegment.length - second.phrase.length);
+  if (containsUnconsumedNumber(secondRemainder)) return false;
+  return true;
+}
+
 function deriveExplicitTwoClawScalarTotal(challengeText) {
   const raw = String(challengeText ?? '');
-  if (!isExplicitTwoClawScalarTotal(raw)) return null;
+  if (!hasGroundedTwoClawScalarOperands(raw)) return null;
   const source = normalizeEvidence(raw);
   const question = deriveQuestionEvidence(raw);
   const forceUnits = [...source.matchAll(/newtons?/gu)];
@@ -1919,7 +1956,7 @@ function isUnanswerableTotalForceDirection(challengeText) {
   const asksTotalForce = /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(normalizeEvidence(question ?? '')) ||
     /(?:totalforce|totalclawforce|netforce|resultantforce)/u.test(source);
   if (physicalDimension(challengeText) !== 'force' || !asksTotalForce) return false;
-  if (isExplicitTwoClawScalarTotal(challengeText)) return false;
+  if (hasGroundedTwoClawScalarOperands(challengeText)) return false;
   if (/(?:samedirection|oppositedirection|actinginoppositedirections|actinginthesamedirection)/u.test(source)) return false;
   // Net/resultant force is a vector question: a plus cue cannot replace direction.
   if (/(?:netforce|resultantforce|vectorresultant)/u.test(source)) return true;
