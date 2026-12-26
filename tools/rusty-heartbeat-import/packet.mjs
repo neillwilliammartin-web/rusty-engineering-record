@@ -250,7 +250,7 @@ function validateUnavailable(values, reasons, fields, name) {
 }
 
 function validatePublicActivity(value, allowTestFixtures = false) {
-  exactKeys(value, ['action_counts', 'notification_counts', 'unavailable_reasons'], [], 'public_activity');
+  exactKeys(value, ['action_counts', 'notification_counts', 'notification_evidence_refs', 'unavailable_reasons'], [], 'public_activity');
   exactKeys(value.action_counts, ['post', 'comment', 'reply'], [], 'public_activity.action_counts');
   exactKeys(value.notification_counts, ['reply', 'follow', 'upvote_like', 'other'], [], 'public_activity.notification_counts');
 
@@ -337,6 +337,12 @@ function validatePublicActivity(value, allowTestFixtures = false) {
     const field = 'notification_' + key;
     unavailableValues[field] = count;
     unavailableFields.push(field);
+  }
+  const anyNotifications = Object.values(value.notification_counts).some(count => count !== null && count > 0);
+  validateEvidenceRefs(value.notification_evidence_refs, 'public_activity.notification_evidence_refs', anyNotifications, allowTestFixtures);
+  if (anyNotifications && !value.notification_evidence_refs.some(ref =>
+      ['notification_summary', 'report_section', 'test_fixture'].includes(ref.kind))) {
+    fail('Positive notification counts require notification-summary evidence.');
   }
   validateUnavailable(unavailableValues, value.unavailable_reasons, unavailableFields, 'public_activity');
 }
