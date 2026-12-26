@@ -561,6 +561,9 @@ jobs:
         if: ${{ hashFiles('tests/unit/rusty-heartbeat-import.test.js') != '' }}
         run: node --test tests/unit/rusty-heartbeat-import.test.js
 
+      - name: Validate committed learning ledger without rewriting it
+        run: node tools/rusty-learning-ledger/ledger.mjs validate learning-ledger/2026-12.jsonl
+
       - name: Ensure source and release workflow definitions match the default branch
         shell: bash
         run: |
