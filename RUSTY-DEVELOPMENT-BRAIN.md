@@ -110,4 +110,4 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-Complete exact-SHA Source CI for the fixture tests and review the exact diff. After that, design a read-only evidence-import mechanism that consumes already-recorded reports without production credentials or writes. Do not connect to live heartbeat execution until separately reviewed and explicitly approved.
+Design a read-only evidence-import mechanism for existing, already-reviewed heartbeat reports. Preserve exact source references, heartbeat IDs, timestamps, confidence, and observed-versus-inferred-versus-unknown distinctions. Build and test locally with fixtures only; do not connect to live heartbeat execution, production credentials, D1 or the Worker without a separate design review and explicit owner approval.
