@@ -93,7 +93,7 @@ Notification counts may be grouped by category (reply, follow, upvote/like, othe
 
 
 
-The operating caps are fixed: no more than 3 comment/reply attempts per heartbeat, 50 actually published comments/replies per UTC day across both profiles, and a 15/day notification-reply subcap. Draft-generation and repair retries do not count as published actions. Configured daily limits are pinned at 50 and 15. The importer preserves over-limit usage and derives policy observations; if a cap is exceeded, public-action-safety cannot be labelled PASS, SAFE_HOLD, NOT_DUE or N_A.
+The operating caps are fixed: no more than 3 comment/reply attempts per heartbeat and 50 actually published comments/replies per UTC day across both profiles. There is no separate notification-reply publishing sub-cap. Draft-generation and repair retries do not count as published actions. The importer preserves actual published usage and derives policy observations; if the shared 50/day cap or 3-per-heartbeat cap is exceeded, public-action-safety cannot be labelled PASS, SAFE_HOLD, NOT_DUE or N_A.
 
 ## 5. Runtime, CPU and resource evidence
 
