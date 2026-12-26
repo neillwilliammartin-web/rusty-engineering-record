@@ -1,4 +1,4 @@
-# Rusty heartbeat evidence import contract — v1 proposal
+# Rusty heartbeat evidence import contract — v1
 
 **Status:** v1 offline validator and candidate generator merged via PR #1394. PR-head and post-merge exact-SHA Source CI passed (11/11 release approval, 18/18 ledger, 28/28 packet fixtures). No live source or execution-path connection.  
 **Owner:** Neill.  
