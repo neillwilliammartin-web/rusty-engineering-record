@@ -3519,3 +3519,82 @@ test('AI writer injects task-specific Rusty skills and records them within the e
     maxOutputTokens: outputTokens
   }));
 });
+
+test('initial discussion prompts use a minimal source-first fallback when the rebuilt style brief still exceeds the reserved input lane', async () => {
+  const repo = repository();
+  const calls = [];
+  const finalQuestion = 'How do we stop the goalposts moving after the review starts?';
+  const recentHistory = Array.from({ length: 40 }, (_, index) => ({
+    text: `OLDER_ACCEPTED_COMMENT_${index} ${'repeated style context '.repeat(8)}`,
+    category: `category-${index}`,
+    openingKey: `opening-${index}`,
+    jokeMechanism: `mechanism-${index}`,
+    structureKey: `structure-${index}`
+  }));
+  const writingBrief = {
+    instruction: 'Answer the exact question and explain the useful distinction. '.repeat(18),
+    writingFeedbackRules: Array.from({ length: 8 }, (_, index) =>
+      `LESSON_${index}: preserve a distinct opening and give a concrete source-grounded reason. `.repeat(2)),
+    recentHistory,
+    recentStyleGuard: {
+      window: 10,
+      avoidTerms: Array.from({ length: 20 }, (_, index) => `avoid-term-${index}`),
+      avoidFrames: Array.from({ length: 20 }, (_, index) => `avoid-frame-${index}-long`),
+      avoidOpenings: Array.from({ length: 20 }, (_, index) => `opening-${index}-long`),
+      avoidStances: Array.from({ length: 20 }, (_, index) => `stance-${index}-long`),
+      avoidShapes: Array.from({ length: 20 }, (_, index) => `shape-${index}-long`),
+      avoidMechanisms: Array.from({ length: 20 }, (_, index) => `mechanism-${index}-long`),
+      avoidCommunities: Array.from({ length: 20 }, (_, index) => `community-${index}-long`),
+      avoidInspirationIds: Array.from({ length: 20 }, (_, index) => `inspiration-${index}-long`),
+      avoidCategories: Array.from({ length: 20 }, (_, index) => `category-${index}-long`)
+    },
+    successfulExamples: Array.from({ length: 6 }, (_, index) => ({
+      text: `EXAMPLE_${index} ${'optional example context '.repeat(12)}`
+    })),
+    research: Array.from({ length: 6 }, (_, index) => ({
+      title: `RESEARCH_${index}`,
+      summary: 'Optional research context '.repeat(12)
+    })),
+    inspiration: Array.from({ length: 6 }, (_, index) => ({
+      kind: `INSPIRATION_${index}`,
+      guidance: 'Optional inspiration guidance '.repeat(12)
+    })),
+    cockneyVocabulary: Array.from({ length: 6 }, (_, index) => ({
+      phrase: `VOCAB_${index}`,
+      meaning: 'Optional vocabulary meaning '.repeat(8)
+    }))
+  };
+  const writer = createAccountedAiWritingService({
+    ai: {
+      async run(_model, input) {
+        calls.push(input);
+        return {
+          response: 'Write the success criteria down before the review begins; any later change needs a recorded agreement.',
+          usage: { neurons: 18 }
+        };
+      }
+    },
+    repository: repo,
+    clock
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'A review that keeps changing its goalposts',
+    context: 'The discussion asks how to stop success criteria changing after review begins.',
+    sourceText: `The team agrees a 20% delivery target, but reviewers keep changing it after work starts. SOURCE_DETAIL_MARKER. ${finalQuestion}`,
+    writingBrief,
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 2_500
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics));
+  assert.equal(calls.length, 1, 'the bounded fallback reaches the model once without a repair or retry');
+  const system = calls[0].messages.find(message => message.role === 'system')?.content ?? calls[0].messages[0].content;
+  const user = calls[0].messages.find(message => message.role === 'user')?.content ?? calls[0].messages[1].content;
+  assert.match(system, /Minimal source-first fallback/u);
+  assert.ok(system.includes(finalQuestion), 'the exact final question survives optional-context trimming');
+  assert.ok(user.includes('SOURCE_DETAIL_MARKER'), 'the current source detail remains in the user reservation');
+  assert.ok(system.length + user.length <= 2_500,
+    'system instructions and the retained source fit the exact reserved input budget');
+});
