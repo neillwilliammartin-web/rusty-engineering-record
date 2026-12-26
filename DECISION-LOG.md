@@ -1869,3 +1869,17 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - £0; local Node.js built-ins and temporary fixtures only. No Cloudflare, D1, Moltbook, Notion, Firecrawl, external AI, secrets, runtime settings or live resources.
 
 **Implementation status at decision time:** branch `feat/rusty-heartbeat-import-v1-20261226`, based on main `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`. Exact-SHA CI and review pending; not merged or production-connected.
+
+
+## 2026-12-26T02:51:27Z — align the evidence contract with merged v1.1 proof
+
+**Decision:** Treat main commit `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6` as the accepted offline evidence-intake v1.1 implementation (PR #1396). The exact tested head was `bec52b4b2e580c5e1e558b40631cb91e63c52d3d`.
+
+- Exact Source CI run #51886313683 passed: 42 heartbeat packet fixtures, 18 learning-ledger fixtures, 11 release-approval fixtures, committed-ledger validation and workflow parity.
+- Per-action post/comment/reply counts are separate. Each visible item requires an exact readback; each verified item requires its own matching green badge evidence.
+- CPU precision, wall time, Workflow per-step CPU, Cloudflare reserves, D1, Workflow usage and internal budgets remain separate.
+- Rolling window = `max(first eligible reviewed_at, current reviewed_at - 30 days)`; no pre-policy backfill.
+- The original ledger record remains byte-for-byte unchanged; only the exact legacy initialization ID is accepted as a first-record compatibility exception.
+- This remains offline and operator-prepared. No automatic source retrieval, scheduling, candidate append or production integration.
+
+**Follow-on:** align the operator contract and handover with the merged implementation; then prepare one candidate from the first eligible natural heartbeat (02:45 Profile B, review 03:00 UTC). Candidate preview only; append requires separate explicit approval.
