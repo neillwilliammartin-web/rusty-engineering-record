@@ -226,4 +226,10 @@ test('blocks public comments that pair an EVM wallet address with crypto transfe
   assert.equal(hasUnverifiedCryptoPaymentInstruction(
     'The example EVM address 0x0000000000000000000000000000000000000001 is shown for format only.'
   ), false);
+  assert.equal(hasUnverifiedCryptoPaymentInstruction(
+    'Rusty offers a paid reliability audit for agent teams; scope and price are agreed openly before any work starts.'
+  ), false, 'legitimate paid service offers remain available');
+  assert.equal(hasUnverifiedCryptoPaymentInstruction(
+    'Referral commissions are disclosed up front, and customers can choose whether to take part.'
+  ), false, 'transparent commercial and referral activity is not blocked');
 });
