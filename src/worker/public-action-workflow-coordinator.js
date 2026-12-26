@@ -223,6 +223,25 @@ function isSafelyIsolatedVisibleUnverifiedComment(pending) {
       receiptResult.answerSubmissionAttempted === false &&
       receiptResult.verificationAttemptCount === 0
     ));
+  // Older accepted replies can have completed Moltbook's challenge successfully
+  // while the later anonymous/rendered readback still cannot confirm the green
+  // Verified badge. They are safe to isolate only when the saved receipt and
+  // outcome agree on the exact published comment identity and verified result.
+  const acceptedVerifiedReceipt = submissionEvidence?.verificationRequired === true &&
+    submissionEvidence?.verificationStatus === 'verified' &&
+    submissionEvidence?.verified === true &&
+    Number.isSafeInteger(submissionEvidence?.verificationAttemptCount) &&
+    submissionEvidence.verificationAttemptCount > 0 &&
+    receiptResult?.accepted === true &&
+    receiptResult?.verified === true &&
+    receiptResult?.published === true &&
+    receiptResult?.remoteId === remoteId &&
+    receiptResult?.remoteKind === 'comment' &&
+    receiptResult?.verificationRequired === true &&
+    receiptResult?.verificationStatus === 'verified' &&
+    receiptResult?.answerSubmissionAttempted === true &&
+    Number.isSafeInteger(receiptResult?.verificationAttemptCount) &&
+    receiptResult.verificationAttemptCount > 0;
   return hasSafeAcceptedCommentIdentity(pending, remoteId) &&
     outcome?.publicReadback === 'visible-unverified' &&
     outcome?.resolution?.state === 'uncertain' &&
