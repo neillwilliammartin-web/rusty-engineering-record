@@ -135,7 +135,7 @@ function validateEvidenceRefs(value, name, required = true) {
     fail(name + ' must be ' + (required ? 'a non-empty' : 'an') + ' array.');
   }
   for (const [index, ref] of value.entries()) {
-    exactKeys(ref, ['kind', 'ref', 'captured_at'], ['sha256'], name + '[' + index + ']');
+    exactKeys(ref, ['kind', 'ref', 'captured_at'], ['sha256', 'badge_text'], name + '[' + index + ']');
     text(ref.kind, name + '[' + index + '].kind', 80);
     text(ref.ref, name + '[' + index + '].ref', 1000);
     if (/^https?:\/\//i.test(ref.ref)) httpsReference(ref.ref, name + '[' + index + '].ref');
@@ -235,37 +235,86 @@ function validateUnavailable(values, reasons, fields, name) {
 }
 
 function validatePublicActivity(value) {
-  exactKeys(value, ['action_counts', 'notification_counts', 'unavailable_reasons', 'evidence_refs'], [], 'public_activity');
-  exactKeys(value.action_counts, [
-    'attempted', 'api_accepted', 'publicly_visible', 'verified',
-    'visible_unverified', 'pending'
-  ], [], 'public_activity.action_counts');
+  exactKeys(value, ['action_counts', 'notification_counts', 'unavailable_reasons'], [], 'public_activity');
+  exactKeys(value.action_counts, ['post', 'comment', 'reply'], [], 'public_activity.action_counts');
   exactKeys(value.notification_counts, ['reply', 'follow', 'upvote_like', 'other'], [], 'public_activity.notification_counts');
 
-  const values = {};
-  const fields = [];
-  for (const [key, count] of Object.entries(value.action_counts)) {
-    nullableInteger(count, 'public_activity.action_counts.' + key);
-    values[key] = count;
-    fields.push(key);
+  const countFields = [
+    'attempted', 'api_accepted', 'publicly_visible', 'verified',
+    'visible_unverified', 'pending', 'failed', 'held'
+  ];
+  const unavailableValues = {};
+  const unavailableFields = [];
+
+  for (const actionType of ['post', 'comment', 'reply']) {
+    const label = 'public_activity.action_counts.' + actionType;
+    const action = value.action_counts[actionType];
+    exactKeys(action, [...countFields, 'evidence_refs'], [], label);
+    for (const field of countFields) {
+      nullableInteger(action[field], label + '.' + field);
+      const key = actionType + '.' + field;
+      unavailableValues[key] = action[field];
+      unavailableFields.push(key);
+    }
+
+    for (const field of ['api_accepted', 'publicly_visible', 'pending', 'failed', 'held']) {
+      if (action[field] !== null && action.attempted !== null && action[field] > action.attempted) {
+        fail(label + '.' + field + ' cannot exceed attempted actions.');
+      }
+    }
+    if (action.verified !== null && action.publicly_visible !== null &&
+        action.verified > action.publicly_visible) {
+      fail(label + '.verified cannot exceed publicly_visible.');
+    }
+    if (action.visible_unverified !== null && action.publicly_visible !== null &&
+        action.visible_unverified > action.publicly_visible) {
+      fail(label + '.visible_unverified cannot exceed publicly_visible.');
+    }
+    if (action.verified !== null && action.visible_unverified !== null &&
+        action.publicly_visible !== null &&
+        action.verified + action.visible_unverified > action.publicly_visible) {
+      fail(label + ' verified and visible-unverified counts cannot exceed publicly visible items.');
+    }
+
+    validateEvidenceRefs(action.evidence_refs, label + '.evidence_refs', false);
+    let readbacks = 0;
+    let verifiedBadges = 0;
+    for (const ref of action.evidence_refs) {
+      if (!['moltbook_public_readback', 'moltbook_verified_badge'].includes(ref.kind)) {
+        fail(label + ' evidence kind must be moltbook_public_readback or moltbook_verified_badge.');
+      }
+      const url = httpsReference(ref.ref, label + '.evidence_refs URL');
+      if (!['moltbook.com', 'www.moltbook.com'].includes(url.hostname.toLowerCase())) {
+        fail(label + ' evidence URL must point to a public Moltbook item.');
+      }
+      if (ref.kind === 'moltbook_public_readback') {
+        if (ref.badge_text !== undefined) fail(label + ' public readback must not claim badge text.');
+        readbacks++;
+      } else {
+        if (ref.badge_text !== 'Verified') {
+          fail(label + ' verified badge evidence must explicitly record the rendered text Verified.');
+        }
+        verifiedBadges++;
+      }
+    }
+    if (action.publicly_visible !== null && action.publicly_visible > 0 && readbacks < action.publicly_visible) {
+      fail(label + ' requires one exact public readback reference per visible item.');
+    }
+    if (action.visible_unverified !== null && action.visible_unverified > readbacks) {
+      fail(label + ' visible-unverified count exceeds public readback evidence.');
+    }
+    if (action.verified !== null && action.verified > verifiedBadges) {
+      fail(label + ' verified count requires an individual rendered green Verified badge reference per item.');
+    }
   }
+
   for (const [key, count] of Object.entries(value.notification_counts)) {
     nullableInteger(count, 'public_activity.notification_counts.' + key);
-    values['notification_' + key] = count;
-    fields.push('notification_' + key);
+    const field = 'notification_' + key;
+    unavailableValues[field] = count;
+    unavailableFields.push(field);
   }
-  validateUnavailable(values, value.unavailable_reasons, fields, 'public_activity');
-
-  const counts = value.action_counts;
-  if (counts.verified !== null && counts.visible_unverified !== null && counts.publicly_visible !== null &&
-      counts.verified + counts.visible_unverified > counts.publicly_visible) {
-    fail('Verified and visible-unverified counts cannot exceed publicly visible items.');
-  }
-  if (counts.verified > 0 || counts.visible_unverified > 0) {
-    validateEvidenceRefs(value.evidence_refs, 'public_activity.evidence_refs');
-  } else {
-    validateEvidenceRefs(value.evidence_refs, 'public_activity.evidence_refs', false);
-  }
+  validateUnavailable(unavailableValues, value.unavailable_reasons, unavailableFields, 'public_activity');
 }
 
 function validateRuntime(value) {
