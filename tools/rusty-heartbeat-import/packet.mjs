@@ -188,7 +188,7 @@ function validateCountPair(eligible, completed, name, status, departmentId, mand
   if (status === 'PARTIAL' && (eligible === 0 || completed === 0 || completed >= eligible)) {
     fail(name + ' PARTIAL requires 0 < completed < eligible.');
   }
-  if (status === 'FAIL' && (eligible === 0 || completed !== 0)) {
+  if (status === 'FAIL' && (eligible === 0 || (completed !== 0 && !mandatoryFailure))) {
     fail(name + ' FAIL requires a positive denominator and zero completed checks.');
   }
   if (status === 'NOT_DUE' && (eligible !== 0 || completed !== 0)) {
@@ -205,7 +205,7 @@ function validateDepartment(item, index, allowTestFixtures = false) {
   exactKeys(item, [
     'department_id', 'status', 'eligible_checks', 'completed_checks',
     'rolling_30d_eligible_checks', 'rolling_30d_completed_checks', 'evidence_refs'
-  ], ['shortfall', 'corrective_action', 'next_proof_point'], name);
+  ], ['shortfall', 'corrective_action', 'next_proof_point', 'mandatory_failure', 'unavailable_reason', 'rolling_30d_unavailable_reason'], name);
   if (item.department_id !== DEPARTMENT_IDS[index]) {
     fail(name + '.department_id must be ' + DEPARTMENT_IDS[index] + ' in canonical order.');
   }
