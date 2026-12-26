@@ -1,3 +1,26 @@
+## 2026-12-26T02:50:53Z — Resume: item-level public verification hardening in progress
+
+**Canonical main base:** `c0186ae2f6103e9886a9dc9ff200fa07226b8f67`.  
+**Follow-up branch:** `feat/rusty-heartbeat-evidence-hardening-20261226`.  
+**Reference only:** draft PR #1395 contains a richer validator, but is 27 commits behind main and is not mergeable. Its code/tests were selectively ported onto this fresh branch; do not merge PR #1395 or its stale branch.  
+**Canonical v1 remains:** PR #1394 merge `59633d22431ae8404400c42ec70f11404703b1f7`; no production deployment.
+
+Implemented in this follow-up candidate:
+- Separate post, comment and reply action counts.
+- Every visible item requires its own exact public Moltbook readback URL.
+- Every verified item requires a matching badge evidence record on the same URL with explicit `badge_text: "Verified"` and `badge_color: "green"`.
+- Every visible item is reconciled as verified or visible-unverified; duplicate/mismatched item references reject.
+- Keeps the merged validator's broader policy/resource/CPU/privacy protections and adds expanded fixture coverage (42 importer tests expected from the reference implementation).
+- Candidate remains local/offline and stdout-only; no automatic ledger append, network clients, Notion/Cloudflare/D1/Moltbook/Firecrawl integration or production execution.
+
+**Current status:** implementation and documentation ported; exact-head Source CI has not yet run. Must inspect exact SHA and run all tests before deciding whether to open/merge a follow-up PR. Reference PR #1395 remains draft/stale; no attempt to rebase or merge it.
+
+**First natural measurement:** 02:45 UTC Profile B heartbeat, scheduled operator review at 03:00 UTC. It is not yet time to treat the report as reviewed. At/after 03:00, first retrieve the exact report and supporting evidence using the agreed process, then prepare a sanitised packet only if all evidence is available. Validate and preview only; do not append without separate explicit approval.
+
+**Safety:** no heartbeat triggered; no live Moltbook posts/comments/replies; no Worker/Workflow/Cron/D1 changes; no secrets, bindings, model, quota or limits changed; no paid services; £0.
+
+---
+
 ## 2026-12-26T02:47:35Z — Resume: packet validator merged; duplicate PRs closed
 
 **Canonical main:** e02edd3c7dafc94c7b4a36adf6262efee3f0364f.  
