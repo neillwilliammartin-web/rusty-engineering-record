@@ -802,4 +802,7 @@ test('comment draft publication review preserves the comment-specific 6/10 pass 
   assert.equal(sanitiseCommentDraftEditorialReview({
     ...review, scores: { ...review.scores, specificity: 1 }
   }), null, 'required comment-specific categories remain enforced');
+  assert.equal(sanitiseCommentDraftEditorialReview({
+    firstAttemptDiagnostics: { editorialReview: review }
+  }), null, 'a passing review of a rejected first draft cannot authorise a different final draft');
 });
