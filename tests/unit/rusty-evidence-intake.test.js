@@ -366,6 +366,9 @@ test('keeps SAFE HOLD separate from task completion metrics', () => {
       policy_window: 'not_applicable',
       outcome_state: 'SAFE HOLD',
       public_verification: null,
+      source_anchor: '## 2026-12-26 — 02:15 UTC — Profile A',
+      line_start: 2,
+      line_end: 5,
       evidence_refs: ['fixture-heartbeat-20261226-0215']
     };
     temp.manifest.observations.push(safeHold);
