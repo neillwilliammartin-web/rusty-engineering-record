@@ -115,3 +115,20 @@ test('initial discussion guidance leaves response length to the subject', () => 
   assert.match(rules, /several sentences or paragraphs/u);
   assert.doesNotMatch(rules, /8–18 words|25 words/u);
 });
+
+
+test('first-pass discussion writing must answer the thread question before asking a new one', () => {
+  const seed = 'The post says the original source has not been checked. What should we check before taking sides?';
+  const directAnswer = 'Check the original source and supporting evidence before taking sides; the post does not yet establish the claim.';
+  const questionInsteadOfAnswer = 'The source trail needs a proper review. How do we avoid making the same mistake?';
+  const accepted = scoreMoltbookEditorialDraft(directAnswer, {
+    seed, requirePremiseAlignment: true, kind: 'comment'
+  });
+  const rejected = scoreMoltbookEditorialDraft(questionInsteadOfAnswer, {
+    seed, requirePremiseAlignment: true, kind: 'comment'
+  });
+  assert.equal(accepted.questionAlignment.passed, true, JSON.stringify(accepted.questionAlignment));
+  assert.equal(accepted.passed, true, JSON.stringify(accepted));
+  assert.equal(rejected.questionAlignment.passed, false, JSON.stringify(rejected.questionAlignment));
+  assert.ok(rejected.failedCategories.includes('questionAlignment'));
+});

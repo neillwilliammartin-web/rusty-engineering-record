@@ -363,24 +363,26 @@ export function createRustyWorkerRuntime(env, {
     initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'notifications', WORKER_SUBREQUEST_BUDGET_PLAN.notifications)
   });
   // Profile B's seven discovery sources remain isolated from optional work.
-  // Both profiles use their dedicated three-request thread-read pool first;
-  // higher-priority discussion candidates may then borrow unused optional
-  // research capacity. Discovery never lends, and the aggregate per-profile
-  // research allowance remains eleven requests.
+  // Profile A may borrow unused optional capacity for higher-priority discussion
+  // candidates. Profile B's single optional request is not borrowable by a fourth
+  // candidate read, preserving it for due RSS/follow work after three thread reads.
+  // The aggregate per-profile research allowance remains eleven requests.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
     threadReadFetch: researchThreadReadBudgetedFetch
   } = createResearchSubrequestBudgetPools(runtimeFetch, { workProfile, budgetSnapshot: subrequestBudgetSnapshot });
-  // Fresh discussion candidates outrank RSS/follow work. Spend the dedicated
-  // thread-read allowance first, then borrow only still-unused optional research
-  // requests. The discovery pool and the aggregate 11-request research ceiling
-  // remain protected; no additional Cloudflare subrequest capacity is created.
+  // Fresh discussion candidates use the dedicated thread-read allowance first.
+  // Profile A may borrow its larger optional pool. Profile B must stop at three:
+  // its sole optional request is left available for the next due RSS/follow unit.
+  // Discovery and the aggregate 11-request research ceiling remain protected.
+  const allowOptionalThreadBorrow = workProfile !== 'b';
   const researchThreadReadFetch = async (...args) => {
     try {
       return await researchThreadReadBudgetedFetch(...args);
     } catch (error) {
-      if (error?.code !== 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
+      if (!allowOptionalThreadBorrow ||
+          error?.code !== 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
           error?.budgetName !== 'research-thread-reads' ||
           error?.notSent !== true) throw error;
       return researchOptionalFetch(...args);
@@ -530,11 +532,14 @@ export function createRustyWorkerRuntime(env, {
     getDiscussionThreadBudgetSnapshot: () => {
       const dedicated = researchThreadReadBudgetedFetch.getBudgetSnapshot();
       const optional = researchOptionalFetch.getBudgetSnapshot();
+      const borrowableOptional = allowOptionalThreadBorrow
+        ? optional
+        : { limit: 0, used: 0, remaining: 0 };
       return Object.freeze({
         name: 'research-thread-reads',
-        limit: dedicated.limit + optional.limit,
-        used: dedicated.used + optional.used,
-        remaining: dedicated.remaining + optional.remaining
+        limit: dedicated.limit + borrowableOptional.limit,
+        used: dedicated.used + borrowableOptional.used,
+        remaining: dedicated.remaining + borrowableOptional.remaining
       });
     },
     listDiscussions: researchDiscoverySources.listDiscussions,
