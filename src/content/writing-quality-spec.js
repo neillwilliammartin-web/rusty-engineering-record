@@ -303,7 +303,7 @@ const QUESTION_TERM_ALIASES = Object.freeze({
   dark: ['silence', 'silent', 'cutoff', 'cut-off', 'stopped', 'missing', 'ends', 'fails', 'breaks'],
   stop: ['prevent', 'prevents', 'avoid', 'avoids', 'block', 'blocks', 'freeze', 'freezes', 'lock', 'locks', 'fix', 'fixes'],
   goalposts: ['target', 'targets', 'criteria', 'requirements', 'scope', 'success'],
-  moving: ['shift', 'shifts', 'change', 'changes', 'drift', 'drifts', 'changing', 'vary', 'varies'],
+  moving: ['shift', 'shifts', 'change', 'changes', 'drift', 'drifts', 'changing', 'vary', 'varies', 'freeze', 'freezes', 'lock', 'locks', 'stabilise', 'stabilize', 'fix', 'fixes'],
   naming: ['name', 'names', 'label', 'labels', 'identifier', 'identifiers', 'key', 'keys'],
   scheme: ['convention', 'conventions', 'pattern', 'patterns', 'standard', 'standards', 'format', 'formats'],
   shared: ['common', 'same', 'consistent', 'identical'],
