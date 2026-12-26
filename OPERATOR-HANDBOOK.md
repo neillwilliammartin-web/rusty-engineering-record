@@ -1,3 +1,10 @@
+## 2026-12-26T02:16:40Z — heartbeat evidence import contract drafted
+
+- Added RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md as a design-only local/offline packet contract.
+- It preserves exact report/heartbeat provenance, 17-department integer checks, policy-effective 30-day measurement, public visibility versus rendered green Verified badge, exact CPU microseconds versus wall time, observed/inferred/unknown, and strict privacy/secret rejection.
+- It forbids historic denominator backfill and any automatic Notion, Cloudflare, D1, Moltbook, Worker or Workflow integration.
+- Next: local/offline packet validator/importer with fixture-only tests.
+
 ## 2026-12-26T02:15:51Z — offline Development Brain ledger tests merged\n\n- PR #1377 merged as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`; exact tested head `32c2fe7d58e65638d03263daadbd50e5a112ee25`.\n- 17/17 local fixture tests passed in exact-head Source CI run #51882537145; post-merge Source CI run #51882625235 passed.\n- Canonical helper remains `tools/rusty-learning-ledger/ledger.mjs`; no duplicate helper was added.\n- No production/runtime resources or live Moltbook activity changed.\n- Next: design a read-only offline import format for existing reviewed heartbeat reports; no live ingestion or production integration.\n\n## 2026-12-26T02:13:10Z — Rusty Development Brain ledger helper and tests
 
 - Canonical helper: `tools/rusty-learning-ledger/ledger.mjs` (already on main). Do not create a duplicate copy under `scripts/`.
