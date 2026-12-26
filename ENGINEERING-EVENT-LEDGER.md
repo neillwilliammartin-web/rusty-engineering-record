@@ -546,3 +546,25 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Source chronology: first review/window start 03:02:05Z; corrected Notion revision last edited 04:10:15.745Z and retrieved 04:23:57Z; in-memory candidate validation timestamp 04:23:59Z. A future approved append must regenerate with the actual append timestamp.
 - Scorecard: 9 PASS, 1 SAFE_HOLD, 1 FAIL, 1 PARTIAL, 4 NOT_AVAILABLE, 1 NOT_DUE. Public reply visible-unverified; exact parent-thread URL recovered; no individual green Verified badge and parentRelationConfirmed=false. No resubmission.
 - PR #1404 closed unmerged as superseded by #1406. No learning-ledger append and no production/runtime/live Moltbook changes. Separate owner approval required before append.
+
+
+## 2026-12-26T04:22:45Z — PR #1405 merged: restore reviewed-report retrieval chronology
+- `recorded_at`: 2026-12-26T04:32:06Z.
+- Repository: `neillwilliammartin-web/rusty-engineering-record`; PR #1405; base SHA `a5fbc576e0f56ba410d9d69d6deab61932a68912`; tested head `92a9a5bafe4a648453c69b48dd8a36faa454189b`; merge SHA `92fe73349be268cc649187e4d88c04c376c0b748`.
+- Change: restore the source contract that report retrieval occurs after operator review and candidate recording occurs at/after source retrieval. PR #1403's opposite chronology was superseded because the corrected report revision was added after its original review.
+- Exact-head Source CI #51895916191 and post-merge Source CI #51896182792 both SUCCESS; 46/46 heartbeat packet tests, 11/11 release-approval fixtures, 18/18 ledger fixtures, committed-ledger validation and workflow YAML/parity passed. Full suite/proof/build stages skipped because no npm lockfile.
+- Offline-only; no production/runtime or live Moltbook change.
+
+## 2026-12-26T04:30:58Z — canonical 02:45 Profile B packet candidate generated and validated
+- `recorded_at`: 2026-12-26T04:32:06Z.
+- Canonical packet in draft PR #1406: `evidence-packets/2026-12-26/0245-profile-b.json`; PR head `fc12a634caa51ddccae3cfea5febfb57c412236b`; base `92fe73349be268cc649187e4d88c04c376c0b748`.
+- Source: Notion page `44281aff-b0fd-81ab-a28a-c833ad02accd`; report revision `notion-last-edited:2026-12-26T04:10:15.745Z`; retrieved `2026-12-26T04:23:57Z`; original operator review `2026-12-26T03:02:05Z`.
+- Candidate event ID `heartbeat-measurement-8663757a0db86e6355dd2e26`; packet ID `hb-evidence-7fb25bbf681787b7fdb5e41a`; candidate recorded_at `2026-12-26T04:30:58Z`.
+- Exact-head Source CI #51897019632 SUCCESS: 47/47 heartbeat packet tests including real packet and in-memory candidate generation, 11/11 release-approval, 18/18 ledger, committed-ledger validation and workflow YAML/parity. Test read existing ledger and asserted its bytes unchanged. Full suite/proof/build stages skipped because no npm lockfile.
+- Scorecard: 9 PASS, 1 SAFE_HOLD, 1 FAIL, 1 PARTIAL, 4 NOT_AVAILABLE, 1 NOT_DUE. Reply remains visible-unverified; zero Verified; parent relation unconfirmed; no resubmission. Policy violations empty.
+- PR #1406 remains OPEN / DRAFT / NOT MERGED. No ledger append, no packet import, no production or live action.
+
+## 2026-12-26T04:28:13Z — PR #1407 duplicate packet validation closed unmerged
+- `recorded_at`: 2026-12-26T04:32:06Z.
+- PR #1407 exact-head `441d622d757c841f404910ca959dcffd88bf582d`; Source CI #51896716950 passed 47/47 packet tests and offline ledger/release checks. It generated an alternate in-memory candidate but was a duplicate of canonical PR #1406; PR closed unmerged.
+- Alternate candidate `heartbeat-measurement-7e18dbcea9b706ccc1f73237` / packet `hb-evidence-7fcba37212376c2b1990532a` is non-canonical and must not be appended. No ledger write occurred.
