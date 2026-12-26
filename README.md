@@ -1,5 +1,23 @@
 # Rusty Moltbook Agent — current handover
 
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0140.md](CURRENT-HANDOVER-2026-12-26-0140.md)
+
+**As of:** 2026-12-26T01:40:35Z
+
+**Production:** Worker v425 at 100%; version `1fc1253e-3e0f-4bfa-a24d-cdf59721defd`; deployment `79a31681-3dd9-4b3a-ac07-7781fcde32c0`. Controlled release #51878615626 SUCCESS at 01:40:17Z.
+
+**Fix deployed:** PR #1372 merged as `1d9f178e8d84bdfb9b8f829b519abd62527c7339`. It fixes legacy visible-unverified recovery classification and continuation starvation. First pass remains GET-only; safe isolated old replies cannot monopolise the continuation; pending IDs remain excluded; no uncertain reply is resubmitted.
+
+**Latest heartbeat before deployment:** 01:15 Profile A created five accepted thread-participation jobs; all remained queued because both public-action preparation opportunities were spent on GET-only recovery. This was not cap exhaustion (49/50 shared actions remained). Next natural validation is 01:45 Profile B / review 02:00 UTC.
+
+**CPU:** 23:45 = 13.802 ms FAIL; 00:45 = 10.100 ms FAIL; 01:15 = 4.317 ms PASS. Strict <10 ms remains for operational acceptance; continue natural samples and keep Workflow per-step CPU NOT AVAILABLE unless exact evidence exists.
+
+**Policy:** 50 shared published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron `15,45 * * * *`; existing Workflow and bindings retained. No D1 row write/migration, paid service, secret/model/quota/cap change, manual heartbeat/replay, public test or restart/pause.
+
+---
+
+# Rusty Moltbook Agent — current handover
+
 **Latest handover:** [CURRENT-HANDOVER-2026-12-26-0136.md](CURRENT-HANDOVER-2026-12-26-0136.md)
 
 **As of:** 2026-12-26T01:36:00Z
