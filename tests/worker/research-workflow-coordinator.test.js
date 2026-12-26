@@ -17,16 +17,16 @@ function snapshot({
   used = {}
 } = {}) {
   const profileLimits = {
-    a: { 'research-optional': 4, 'research-discovery': 4 },
+    a: { 'research-optional': 3, 'research-discovery': 4 },
     b: { 'research-optional': 1, 'research-discovery': 7 },
-    all: { 'research-optional': 4, 'research-discovery': 4 }
+    all: { 'research-optional': 3, 'research-discovery': 4 }
   }[workProfile];
   const limits = {
     'core-reads': 5,
     notifications: 10,
     'research-optional': profileLimits['research-optional'],
     'research-discovery': profileLimits['research-discovery'],
-    'research-thread-reads': 3,
+    'research-thread-reads': workProfile === 'a' || workProfile === 'all' ? 4 : 3,
     'public-actions': 8,
     'authoritative-readback': 7,
     'readback-recovery': 8
