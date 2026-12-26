@@ -1,3 +1,17 @@
+## 2026-12-26T04:25:31Z — first heartbeat packet validated; awaiting separate ledger approval
+
+- PR #1405 merged to `main` as `92fe73349be268cc649187e4d88c04c376c0b748`. It supersedes PR #1403's timestamp ordering: report retrieval must follow operator review, and candidate recording must be at or after report retrieval. Exact-head Source CI #51895916191 and post-merge Source CI #51896182792 both passed. Offline-only; no runtime changes.
+- First packet is in draft PR #1406, based on current main at `92fe733`, head `b2bf7b1918044125683490fdae66fe8416e8e782`. Exact-head Source CI #51896387676 passed: 47/47 heartbeat packet tests, ledger validator, release-approval validator and workflow YAML/parity checks. Full offline suite and build stages were skipped because this repository baseline has no npm lockfile.
+- Packet `hb-evidence-7fb25bbf681787b7fdb5e41a` represents heartbeat `rusty-online-20261226024500000`, Profile B. Scorecard: 9 PASS, 1 SAFE_HOLD, 1 FAIL, 1 PARTIAL, 4 NOT_AVAILABLE, 1 NOT_DUE. No blended percentage.
+- First eligible review/window start remains `2026-12-26T03:02:05Z`. Corrected Notion source revision last edited at `04:10:15.745Z`, retrieved at `04:23:57Z`; the in-memory candidate test uses `04:23:59Z` as its validation recording time. A later approved append must regenerate the candidate with the actual append timestamp.
+- The single public reply remains visible-unverified: exact parent-thread URL recovered, but no individual green Verified badge and `parentRelationConfirmed=false`. Public verification remains FAIL 0/1; public-action safety remains SAFE_HOLD 1/1. No resubmission.
+- The candidate has no policy violations. Shared 50/day published comment/reply cap, max three attempts per heartbeat and 21-second spacing remain unchanged. The 15/day notification-drafting reserve remains internal resource telemetry, not a public publishing sub-cap.
+- The canonical CI test reads the existing learning ledger and confirms its bytes remain unchanged. No ledger append, production Worker/Workflow/Cron/D1 change, live Moltbook action, model/secret/binding/quota change or paid service.
+- PR #1404 is closed as superseded by #1406. The nine-page Canva copy remains saved after approval but has not been refreshed with the corrected evidence; the Notion report has the addendum.
+- **Next:** show the validated packet and seek separate explicit approval before any append. Do not merge the draft or write to the learning ledger without that approval.
+
+---
+
 ## 2026-12-26T04:17:03Z — PR #1403 merged; offline evidence timestamps corrected
 
 - PR #1403 merged at 2026-12-26T04:15:53Z from exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a` as merge commit `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`. Exact-head Source CI #51895384869 and post-merge Source CI #51895458311 both SUCCESS. Each passed 11/11 release-approval, 18/18 learning-ledger and 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity checks. Full suite, exact-proof generation and production/isolated build stages were skipped because this repository baseline has no npm lockfile; no runtime build or deployment is claimed.
