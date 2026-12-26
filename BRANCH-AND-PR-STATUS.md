@@ -1,3 +1,15 @@
+## 2026-12-26T05:26:47Z — single candidate: RSS reserve and question-alignment repair
+
+- **Branch:** `fix/rss-reserve-and-first-pass-question-alignment-20261226`
+- **Base:** `rusty-production-release-20261211` at `035322dc65722c10dabba3fd382fe0c3f16af14e`
+- **Candidate code/test head before handover docs:** `0f5d270acfdc7a5150c6125921ad88705b3889b9`
+- **PR:** to be opened after the documentation refresh; this is the sole coherent application candidate.
+- **Scope:** reserve one optional request for due RSS/follow work; constrain thread and final-submolt borrowing; retain `questionAlignment` in safe writing telemetry; strengthen first-pass direct-question instruction; focused offline regressions.
+- **Validation:** pending exact final PR head. Require Source CI, first-pass writing regression, fast feedback, offline CPU profile, Free-resource checks and controlled owner-gated release. No remote isolated Worker deployment is part of the current release contract.
+- **Production:** unchanged at Worker version `099ca7bf-3f1a-41c2-b322-7e94435eec7c`, deployment `b6363c49-3dd1-4358-8f8b-f36c58d8a47e`, 100% traffic, Cron `15,45 * * * *`.
+
+---
+
 ## 2026-12-25 00:38 UTC — redundant heartbeat-report candidate archived
 
 - Source branch: `fix/heartbeat-report-nested-public-evidence-20261225`.
