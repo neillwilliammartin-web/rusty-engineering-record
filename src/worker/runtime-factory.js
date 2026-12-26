@@ -911,6 +911,26 @@ function actionableWritingLessonReasons(reasons, contentType) {
       : null;
     const firstEditorialReview = result?.firstAttemptDiagnostics?.editorialReview ??
       (repairAttempts === 0 ? editorialReview : null);
+    const captureQuestionAlignment = review => {
+      const alignment = review?.questionAlignment;
+      if (!alignment || typeof alignment !== 'object') return null;
+      return {
+        ...(typeof alignment.required === 'boolean' ? { required: alignment.required } : {}),
+        ...(typeof alignment.passed === 'boolean' ? { passed: alignment.passed } : {}),
+        ...(Array.isArray(alignment.matchedTokens) ? {
+          matchedTokens: [...new Set(alignment.matchedTokens
+            .filter(token => typeof token === 'string' && /^[a-z0-9'-]{1,24}$/iu.test(token)))].slice(0, 8)
+        } : {}),
+        ...(Number.isInteger(alignment.questionTokenCount)
+          ? { questionTokenCount: Math.max(0, Math.min(64, alignment.questionTokenCount)) } : {}),
+        ...(Number.isInteger(alignment.requiredMatches)
+          ? { requiredMatches: Math.max(0, Math.min(16, alignment.requiredMatches)) } : {}),
+        ...(typeof alignment.failure === 'string' && /^[a-z0-9-]{2,64}$/iu.test(alignment.failure)
+          ? { failure: alignment.failure } : {})
+      };
+    };
+    const questionAlignment = captureQuestionAlignment(editorialReview);
+    const firstAttemptQuestionAlignment = captureQuestionAlignment(firstEditorialReview);
     const firstAttemptEditorialScores = firstEditorialReview?.scores && typeof firstEditorialReview.scores === 'object'
       ? Object.fromEntries(['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge']
           .filter(key => Number.isFinite(firstEditorialReview.scores[key]))
@@ -954,6 +974,8 @@ function actionableWritingLessonReasons(reasons, contentType) {
       rejection: unscoredAccepted ? 'editorial-review-missing' : result?.accepted === true ? null : String(result?.reason ?? 'draft-not-accepted').slice(0, 100),
       editorialTotal: Number.isFinite(editorialReview?.total) ? editorialReview.total : null,
       editorialScores,
+      questionAlignment,
+      firstAttemptQuestionAlignment,
       criticReview: result?.criticReview && typeof result.criticReview === 'object' ? {
         status: ['completed', 'invalid-response', 'provider-error', 'budget-unavailable'].includes(result.criticReview.status)
           ? result.criticReview.status : 'unknown',
@@ -1032,7 +1054,11 @@ function actionableWritingLessonReasons(reasons, contentType) {
       sharedCommentHistory = [record, ...(sharedCommentHistory ?? [])]
         .filter((item, index, all) => (item.text ?? item.openingText) && all.findIndex(other => (other.text ?? other.openingText) === (item.text ?? item.openingText)) === index).slice(0, 40);
     }
-    if (result?.accepted !== true && (record.responseDiagnostics || record.repairDiagnostics)) {
+    // Emit a content-free event for repaired first-pass failures as well as
+    // terminal failures. This makes the first-pass quality SLO observable
+    // without logging draft text, prompts, source material or credentials.
+    if ((result?.accepted !== true || record.firstAttemptFailure) &&
+        (record.responseDiagnostics || record.repairDiagnostics || record.firstAttemptFailure)) {
       const response = record.responseDiagnostics ?? {};
       const repair = record.repairDiagnostics ?? {};
       const reservation = record.reservationDiagnostics ?? {};
@@ -1054,10 +1080,12 @@ function actionableWritingLessonReasons(reasons, contentType) {
       const safeMetric = value => Number.isFinite(value) && value >= 0
         ? Math.min(10_000_000, Math.trunc(value)) : null;
       const critic = record.criticReview ?? {};
-      const safeOutcomeClass = [
-        'passed', 'quality-failure', 'technical-recovery', 'technical-failure',
-        'skipped', 'unscored-accepted'
-      ].includes(record.outcomeClass) ? record.outcomeClass : 'unknown';
+      const safeOutcomeClass = record.status === 'accepted' && record.firstAttemptFailure
+        ? 'technical-recovery'
+        : [
+            'passed', 'quality-failure', 'technical-recovery', 'technical-failure',
+            'skipped', 'unscored-accepted'
+          ].includes(record.outcomeClass) ? record.outcomeClass : 'unknown';
       console.warn(JSON.stringify({
         event: 'rusty-writing-draft-failure',
         content_type: kind,
@@ -1087,8 +1115,10 @@ function actionableWritingLessonReasons(reasons, contentType) {
         critic_verdict: ['pass', 'revise'].includes(critic.verdict) ? critic.verdict : null,
         critic_categories: Array.isArray(critic.categories)
           ? [...new Set(critic.categories.filter(item =>
-              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment'].includes(item)))].slice(0, 6)
+              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment', 'questionAlignment'].includes(item)))].slice(0, 7)
           : [],
+        question_alignment: record.questionAlignment,
+        first_attempt_question_alignment: record.firstAttemptQuestionAlignment,
         response_failure_class: safeWritingCode(response.failureClass),
         repair_failure_class: safeWritingCode(repair.failureClass),
         response_completion_state: safeWritingCode(response.completionState),
