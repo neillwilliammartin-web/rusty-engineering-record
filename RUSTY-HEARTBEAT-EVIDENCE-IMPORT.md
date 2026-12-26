@@ -1,6 +1,6 @@
 # Rusty heartbeat evidence import contract — v1
 
-**Status:** v1 offline validator and candidate generator merged via PR #1394; mandatory-failure/unavailable-reason hardening via PR #1399; internal notification-drafting reserve/public-action accounting correction via PR #1400 (merge commit `ce201da958e5a677e2e4c18c333b7828abd326cd`, exact-head and post-merge Source CI passed). Offline-only; no live source or execution-path connection.  
+**Status:** v1 offline validator and candidate generator merged via PR #1394; mandatory-failure/unavailable-reason hardening via PR #1399; internal notification-drafting reserve/public-action accounting correction via PR #1400 (merge commit `ce201da958e5a677e2e4c18c333b7828abd326cd`, exact-head and post-merge Source CI passed); report/candidate timestamp chronology correction via PR #1403 (merge commit `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`, exact-head and post-merge Source CI passed). Offline-only; no live source or execution-path connection.  
 **Owner:** Neill.  
 **Purpose:** define a safe, auditable packet format for moving facts from an already-reviewed natural-heartbeat report into the Rusty Development Brain.
 
