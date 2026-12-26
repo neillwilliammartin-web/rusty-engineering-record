@@ -1,3 +1,12 @@
+## 2026-12-26T04:12:16Z — PR #1397 closed unmerged as superseded
+
+- PR #1397 `docs: align Rusty Evolution evidence contract with v1.1` closed unmerged at 04:12:05Z. Its exact head was `6089b0763f7c0bd5d8faed27fb0850e0b072cab7`; its branch is preserved and was not deleted or rewritten.
+- Exact comparison against current `main` showed the PR branch was 50 commits behind and contained superseded contract state: it still described a 15/day notification-reply publishing sub-cap, labelled the heartbeat suite 42 cases instead of the current 46, omitted PR #1399's mandatory-failure/unavailable-reason rules, and required a ledger argument in the CLI where the actual validator interface keeps it optional.
+- The useful evidence distinctions and per-item green Verified rules are already present in current `main` through PRs #1394/#1396/#1399/#1400. Do not reopen or merge the stale branch. Original branch/history retained.
+- No source/runtime/production resources or live activity changed.
+
+---
+
 ## 2026-12-26T04:10:07Z — PRs #1399 and #1400 merged; offline Evolution validator hardened
 
 - PR #1399 merged as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; post-merge Source CI #51894258698 SUCCESS.
