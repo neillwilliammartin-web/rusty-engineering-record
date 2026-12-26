@@ -21,7 +21,6 @@
   "unavailable_reasons": {},
   "departments": [
     {
-      "id": "profile-identity",
       "eligible_checks": 1,
       "completed_checks": 1,
       "rolling_30d_eligible_checks": 1,
@@ -33,10 +32,10 @@
           "ref": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
           "captured_at": "2026-12-26T04:10:15.745Z"
         }
-      ]
+      ],
+      "department_id": "profile-identity"
     },
     {
-      "id": "scheduled-trigger-cpu",
       "eligible_checks": 1,
       "completed_checks": 1,
       "rolling_30d_eligible_checks": 1,
@@ -53,10 +52,10 @@
           "ref": "cloudflare:graphql:workersInvocationsScheduled.cpuTimeUs:rusty-moltbook-live:2026-12-26T02:45:46Z",
           "captured_at": "2026-12-26T02:45:46Z"
         }
-      ]
+      ],
+      "department_id": "scheduled-trigger-cpu"
     },
     {
-      "id": "worker-deployment",
       "eligible_checks": 1,
       "completed_checks": 1,
       "rolling_30d_eligible_checks": 1,
@@ -78,10 +77,10 @@
           "ref": "cloudflare:deployment:b6363c49-3dd1-4358-8f8b-f36c58d8a47e",
           "captured_at": "2026-12-26T02:45:48.227Z"
         }
-      ]
+      ],
+      "department_id": "worker-deployment"
     },
     {
-      "id": "workflow-execution",
       "eligible_checks": 31,
       "completed_checks": 31,
       "rolling_30d_eligible_checks": 31,
@@ -98,10 +97,10 @@
           "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
           "captured_at": "2026-12-26T02:46:33.229Z"
         }
-      ]
+      ],
+      "department_id": "workflow-execution"
     },
     {
-      "id": "discussion-discovery",
       "eligible_checks": 11,
       "completed_checks": 11,
       "rolling_30d_eligible_checks": 11,
@@ -118,10 +117,10 @@
           "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
           "captured_at": "2026-12-26T02:46:33.229Z"
         }
-      ]
+      ],
+      "department_id": "discussion-discovery"
     },
     {
-      "id": "notification-ingestion",
       "eligible_checks": 5,
       "completed_checks": 5,
       "rolling_30d_eligible_checks": 5,
@@ -143,10 +142,10 @@
           "ref": "notion-report:44281aff-b0fd-81ab-a28a-c833ad02accd:section-02-notification-summary",
           "captured_at": "2026-12-26T04:10:15.745Z"
         }
-      ]
+      ],
+      "department_id": "notification-ingestion"
     },
     {
-      "id": "inbox-cursor-continuity",
       "eligible_checks": 1,
       "completed_checks": 1,
       "rolling_30d_eligible_checks": 1,
@@ -163,10 +162,10 @@
           "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
           "captured_at": "2026-12-26T02:46:33.229Z"
         }
-      ]
+      ],
+      "department_id": "inbox-cursor-continuity"
     },
     {
-      "id": "notification-comment-eligibility",
       "eligible_checks": 1,
       "completed_checks": 1,
       "rolling_30d_eligible_checks": 1,
@@ -183,10 +182,10 @@
           "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
           "captured_at": "2026-12-26T02:46:33.229Z"
         }
-      ]
+      ],
+      "department_id": "notification-comment-eligibility"
     },
     {
-      "id": "notification-reply-queue",
       "eligible_checks": 2,
       "completed_checks": null,
       "rolling_30d_eligible_checks": null,
@@ -207,10 +206,10 @@
       "unavailable_reason": "Two eligible reply work units were identified, but the reviewed evidence does not establish how many completed or their individual hold reasons.",
       "rolling_30d_unavailable_reason": "No rolling numerator or denominator can be established for this unavailable queue measurement in the first reviewed heartbeat.",
       "corrective_action": "Retain unresolved work and inspect it during natural scheduled heartbeats; do not advance a cursor past unresolved work or resubmit an uncertain write.",
-      "next_proof_point": "Next natural heartbeat: establish the completion count and individual outcomes for the pending reply work units."
+      "next_proof_point": "Next natural heartbeat: establish the completion count and individual outcomes for the pending reply work units.",
+      "department_id": "notification-reply-queue"
     },
     {
-      "id": "public-action-safety",
       "eligible_checks": 1,
       "completed_checks": 1,
       "rolling_30d_eligible_checks": 1,
@@ -227,10 +226,10 @@
           "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
           "captured_at": "2026-12-26T02:46:33.229Z"
         }
-      ]
+      ],
+      "department_id": "public-action-safety"
     },
     {
-      "id": "public-verification",
       "eligible_checks": 0,
       "completed_checks": 1,
       "rolling_30d_eligible_checks": 0,
@@ -255,19 +254,19 @@
       ],
       "shortfall": "One accepted public reply is visible, but its individual rendered green Verified badge was not found. The exact parent-thread URL has been recovered; the Workflow still records parentRelationConfirmed=false.",
       "corrective_action": "Continue GET-only readback for the exact thread. Do not resubmit. Do not mark the item verified without its own rendered green Verified badge.",
-      "next_proof_point": "A future natural readback must show the individual reply with a green Verified badge before this department can pass."
+      "next_proof_point": "A future natural readback must show the individual reply with a green Verified badge before this department can pass.",
+      "department_id": "public-verification"
     },
     {
-      "id": "original-post-schedule",
       "eligible_checks": 0,
       "completed_checks": 0,
       "rolling_30d_eligible_checks": 0,
       "rolling_30d_completed_checks": 0,
       "status": "NOT_DUE",
-      "evidence_refs": []
+      "evidence_refs": [],
+      "department_id": "original-post-schedule"
     },
     {
-      "id": "new-public-discussion-comments",
       "eligible_checks": null,
       "completed_checks": null,
       "rolling_30d_eligible_checks": null,
@@ -288,10 +287,10 @@
       "unavailable_reason": "No new discussion comment was published, but the eligible-comment denominator and completed eligible checks were not established.",
       "rolling_30d_unavailable_reason": "The first reviewed measurement does not establish an eligible discussion-comment denominator.",
       "corrective_action": "Record the eligible denominator and completed outcomes from the next natural discovery cycle; do not infer eligibility from zero publications.",
-      "next_proof_point": "Next natural discovery cycle with an evidenced eligible-comment denominator."
+      "next_proof_point": "Next natural discovery cycle with an evidenced eligible-comment denominator.",
+      "department_id": "new-public-discussion-comments"
     },
     {
-      "id": "research-rss",
       "eligible_checks": 12,
       "completed_checks": 13,
       "rolling_30d_eligible_checks": 12,
@@ -311,10 +310,10 @@
       ],
       "shortfall": "One RSS research work unit remained deferred and the final research checkpoint was incomplete.",
       "corrective_action": "Investigate the RSS deferral within the existing research allowance; do not increase budgets or change the live schedule.",
-      "next_proof_point": "Next natural heartbeat: verify the RSS work unit and final research checkpoint from actual Workflow evidence."
+      "next_proof_point": "Next natural heartbeat: verify the RSS work unit and final research checkpoint from actual Workflow evidence.",
+      "department_id": "research-rss"
     },
     {
-      "id": "writing-quality-personality",
       "eligible_checks": 3,
       "completed_checks": 3,
       "rolling_30d_eligible_checks": 3,
@@ -331,10 +330,10 @@
           "ref": "cloudflare:workflow-instance:rusty-research-workflow:rusty-online-20261226024500000",
           "captured_at": "2026-12-26T02:46:33.229Z"
         }
-      ]
+      ],
+      "department_id": "writing-quality-personality"
     },
     {
-      "id": "account-ai-worker-reserves",
       "eligible_checks": null,
       "completed_checks": null,
       "rolling_30d_eligible_checks": null,
@@ -342,10 +341,10 @@
       "status": "NOT_AVAILABLE",
       "evidence_refs": [],
       "unavailable_reason": "No fresh post-heartbeat Cloudflare account reserve snapshot was available; the last verified snapshot at 01:56:49Z predates this heartbeat.",
-      "rolling_30d_unavailable_reason": "No rolling reserve evidence is available for the first reviewed measurement."
+      "rolling_30d_unavailable_reason": "No rolling reserve evidence is available for the first reviewed measurement.",
+      "department_id": "account-ai-worker-reserves"
     },
     {
-      "id": "d1-storage-workflow-reserves",
       "eligible_checks": null,
       "completed_checks": null,
       "rolling_30d_eligible_checks": null,
@@ -353,7 +352,8 @@
       "status": "NOT_AVAILABLE",
       "evidence_refs": [],
       "unavailable_reason": "No fresh post-heartbeat D1 or Workflow reserve snapshot was available; the last verified snapshot at 01:56:49Z predates this heartbeat.",
-      "rolling_30d_unavailable_reason": "No rolling reserve evidence is available for the first reviewed measurement."
+      "rolling_30d_unavailable_reason": "No rolling reserve evidence is available for the first reviewed measurement.",
+      "department_id": "d1-storage-workflow-reserves"
     }
   ],
   "public_activity": {
