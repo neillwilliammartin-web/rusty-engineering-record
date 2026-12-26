@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.3 — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394. The first live natural-heartbeat packet is still pending manual preparation and review.  
+**Status:** v0.4 — the offline reviewed-heartbeat validator is merged; the v1.1 per-action and individual green Verified badge proof hardening is now on main at `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6`, with exact Source CI passed. The first live natural-heartbeat packet is still pending manual preparation and review.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -110,6 +110,6 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-**Next:** use the merged v1 offline validator on one eligible natural heartbeat after the measurement policy's effective time. The operator prepares a sanitised local packet from the completed-reviewed heartbeat report; ChatGPT validates it and previews a deterministic candidate. Review provenance, all 17 department counts, exact rolling-window boundaries, public rendered verification, Cron CPU microseconds and reserve evidence. Do not append automatically; any append remains a separate explicit decision.
+**Next:** prepare one sanitised local packet from an eligible completed-reviewed natural heartbeat. Validate it and preview a deterministic candidate using the existing ledger as a read-only input. Review per-type post/comment/reply counts, each exact public readback, every individual green Verified badge, all 17 department counts, rolling-window boundaries, exact/rounded CPU separation, per-step Workflow CPU and separate resource/budget domains. Do not append automatically; any append remains a separate explicit decision.
 
 No automatic report scanning, Notion retrieval, connected telemetry, production credentials, D1, Worker, scheduled ingestion, production integration or historical backfill is in scope.
