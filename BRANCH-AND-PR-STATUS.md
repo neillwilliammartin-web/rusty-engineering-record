@@ -1,3 +1,15 @@
+## 2026-12-26T01:40Z — PR #1372 merged and released
+
+- PR #1372 merged at 01:38:03Z from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` as release commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
+- Controlled release #51878615626 SUCCESS at 01:40:17Z. Worker v425 / `1fc1253e-3e0f-4bfa-a24d-cdf59721defd`, deployment `79a31681-3dd9-4b3a-ac07-7781fcde32c0`, 100% traffic.
+- PR-head Source CI #51878406449, fast feedback #51878406488, first-pass writing #51878406431, offline CPU profile #51878406453 all SUCCESS. Merge-SHA Source CI #51878615625, first-pass writing #51878615648 and release-owned offline CPU profile in #51878615626 all SUCCESS.
+- Existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, D1/AI/secret bindings, standard usage model and Cron `15,45 * * * *` preserved; no D1 write/migration. Bundle hash, 100% traffic and production readback gates passed.
+- PR #1371 closed unmerged as superseded; retain archive branch/history.
+- PR #1368 remains separate draft CPU diagnostic candidate; do not conflate it with this deployed comment fairness fix.
+- Next operational acceptance: natural 01:45 Profile B / review 02:00. Verify continuation comment progression and rendered public badge; keep uncertain old replies GET-only and never resubmit.
+
+---
+
 ## 2026-12-26T01:40:20Z — PR #1372 RELEASED as Worker v425; natural acceptance pending
 
 - Root cause: natural Profile A heartbeat `rusty-online-20261226011500000` created five durable `thread-participation` jobs; three first-pass drafts and two repaired drafts passed editorial acceptance, but both public-action preparation passes performed GET-only recovery of older notification replies instead of preparing new comments. All five new jobs remained queued. The old replies have accepted/API-verified receipts and matching anonymous public-thread identities, but rendered green Verified badges remain unconfirmed. They remain visible-unverified and must never be resubmitted.
