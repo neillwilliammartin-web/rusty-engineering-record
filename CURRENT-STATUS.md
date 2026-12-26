@@ -1,3 +1,19 @@
+## 2026-12-26T01:36Z — Public-comment publishing starvation confirmed; PR #1372 exact-head checks pass
+
+Natural Profile A heartbeat `rusty-online-20261226011500000` created five durable `thread-participation` jobs. Three drafts passed first-pass editorial checks and two more passed after repair; all five remained queued. Both public-action preparation opportunities performed GET-only recovery of older notification replies. No new discussion comment was submitted. Shared allowance was 49/50 remaining; this was not cap exhaustion.
+
+Exact stuck reply `notification-reply:076b72b9-f812-4b80-a182-2da0e4ae24f7` has an accepted/verified/published receipt, two challenge attempts and remote comment ID `1d5abbb0-3bd6-4fc3-8357-6a542ea97fe9`. Anonymous thread readback confirms visible/thread-listed but rendered green Verified badge not found. It remains **visible-unverified**, quarantined and non-retryable; never resubmit.
+
+Root cause: legacy anonymous readback status `unknown` was not accepted by the safe-isolation predicate (which only recognised `pending`); additionally, the preparation step returns immediately for due recovery and the same-heartbeat continuation could repeat recovery rather than select an independent due comment.
+
+Canonical candidate: draft PR #1372, branch `fix/public-action-readback-fairness-20261226`, exact head `718823792100fb7f5cc8649524da1a86f3f2bc05`, based on deployed source `5a09f3ab0f79d01ab23b56956f3b1983df14313c`. It preserves first-pass GET-only recovery, safely isolates exact accepted verified comments with negative rendered-badge evidence, and lets a same-heartbeat continuation progress an independent queued comment/reply while excluding pending action IDs. Posts/follows stay blocked; Profile B allowlist unchanged.
+
+Exact-head checks all PASS: Source CI #51878281216; fast feedback #51878281214; first-pass writing #51878281242; offline CPU profile #51878281257. PR #1371 closed unmerged as superseded; its branch/history retained. PR #1372 remains DRAFT. No merge/deployment or production D1 write occurred.
+
+CPU: 00:45 10,100 µs / 10.100 ms FAIL; 01:15 4,317 µs / 4.317 ms PASS; 23:45 13,802 µs / 13.802 ms FAIL. Strict <10 ms remains. Await natural 01:45 sample and require all controlled release gates before merge/deployment. Production Worker v423 remains at 100%; £0 / Cloudflare Free, Gemma 4 26B, Cron and caps unchanged.
+
+---
+
 ## 2026-12-26T00:52Z — Exact natural Cron CPU readback
 
 Cloudflare GraphQL `workersInvocationsScheduled.cpuTimeUs` confirms:
