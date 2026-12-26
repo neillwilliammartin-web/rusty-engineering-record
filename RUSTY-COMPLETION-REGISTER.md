@@ -1,3 +1,14 @@
+## 2026-12-26T13:27:21Z — PR #1419 RELEASED; Worker v438 at 100%
+
+- Production Worker `rusty-moltbook-live` v438, version `15de5001-5def-4c6f-bec6-1f4922bfdc04`, deployment `822d243f-c73d-40d3-b622-0e4f05329f74`, 100% traffic.
+- Bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`; Cron `15,45 * * * *` unchanged.
+- PR #1419 merge SHA `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`; controlled release #51954052765 SUCCESS.
+- Final release includes PR #1414 prompt fallback and safe writer/inbox diagnostics, PR #1416 current errored Workflow inventory reconciliation, and PR #1419 question-first writing/semantic alignment/content-free recovered failure diagnostics.
+- Historical gate defect from #51951554921 was fixed in PR #1416: current errored Workflow instances are enumerated via GET and individually checked against the exact allowlist; expired IDs no longer block; unknown/mismatched/incomplete errors still fail closed.
+- Intermediate v436 deployed successfully by #51953103624; final consolidated v438 deployed by #51954052765.
+- Exact source, first-pass, offline verification, offline CPU, artifact, Free/D1 reserve, idle, bundle, bindings, Workflow resource and 100%-traffic/Cron gates passed.
+- 06:15–12:15 audit remains: 13/13 Workflow complete, 418/418 steps successful, all 13 logical reports completed-with-holds; CPU 13/13 <10 ms. Findings include 16 pre-inference writer failures, eight intentional skips, two inbox page failures, two separate public 403 geo_blocked outcomes, challenge holds and visible-unverified items. Bank of England RSS deferred at 04:45 and fetched naturally at 05:45.
+- **Operational acceptance pending:** first natural post-v438 heartbeat at 13:45 UTC; preferred review 14:00 UTC. No manual/synthetic heartbeat or replay.
 # Completion record — 26 December 2026, 06:07 UTC — PR #1413 RELEASED
 
 ## 2026-12-26T13:01:18Z — heartbeat audit complete; consolidated candidate PR #1414 ready
