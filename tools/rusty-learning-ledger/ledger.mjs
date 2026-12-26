@@ -12,6 +12,8 @@ const EVENT_TYPES = new Set([
 ]);
 const CONFIDENCE_LEVELS = new Set(['high', 'medium', 'low', 'not_assessed']);
 const ID_PATTERN = /^[a-z0-9][a-z0-9._:-]{2,127}$/;
+// Preserve the exact original append-only initialization marker; all new IDs remain lowercase.
+const LEGACY_INITIALIZATION_EVENT_ID = 'rusty-learning-ledger-init-20261226T020651Z';
 const UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const FORBIDDEN_KEYS = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|private[_-]?data|private[_-]?message|raw[_-]?(?:content|text|prompt|draft|message|post|comment)|draft[_-]?(?:text|content)|post[_-]?text|comment[_-]?text|user[_-]?(?:id|handle|name)|username|handle|email|phone|address)/i;
 const SECRET_VALUE_PATTERNS = [
@@ -68,8 +70,13 @@ export function validateLearningEvent(event, options = {}) {
   for (const field of required) {
     if (!Object.hasOwn(event, field)) fail('Missing required field: ' + field);
   }
-  if (typeof event.event_id !== 'string' || !ID_PATTERN.test(event.event_id)) {
-    fail('event_id must be a stable lowercase identifier (3–128 characters).');
+  const validEventId = typeof event.event_id === 'string' && (
+    ID_PATTERN.test(event.event_id) ||
+    (allowInitialization && event.event_type === 'ledger_initialized' &&
+      event.event_id === LEGACY_INITIALIZATION_EVENT_ID)
+  );
+  if (!validEventId) {
+    fail('event_id must be a stable lowercase identifier (3–128 characters), except for the exact original initialization marker.');
   }
   if (!validUtcTimestamp(event.recorded_at)) {
     fail('recorded_at must be a valid UTC ISO-8601 timestamp ending in Z.');
