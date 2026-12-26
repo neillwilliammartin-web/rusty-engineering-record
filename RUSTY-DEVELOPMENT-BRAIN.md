@@ -1,9 +1,9 @@
 # Rusty Development Brain
 
-**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage is merged and exact-SHA CI passed (PR #1377; 17/17 fixture tests).  
+**Status:** v0.3 — durable learning record, local/offline JSONL validator, append helper and evidence-intake candidate validator are implemented or under exact-head verification. PR #1377 merged the 17/17 ledger fixture suite; PR #1380 merged the prefixed-secret regression and post-merge Source CI passed. Evidence intake remains fixture-only until its own CI and review complete.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
-**Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
+**Scope:** documentation, the append-only learning ledger, and local/offline developer tooling plus fixture tests. The GitHub CI workflows only run local tests; no production Worker/Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
 
 ## Purpose
 
@@ -106,7 +106,7 @@ The CLI supports:
 
 The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002`. PR #1377 merged the 17 local fixture tests and Source CI step. Exact-head Source CI passed 17/17, and post-merge Source CI also passed. The validator milestone is complete.
 
-**Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. No production connection is present. These remain separate milestones with their own safety review and tests.
+**Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. The evidence-intake tool only emits reviewed candidates to stdout; it does not append to the learning ledger. No production connection is present. These remain separate milestones with their own safety review and tests.
 
 ## Next milestone
 
