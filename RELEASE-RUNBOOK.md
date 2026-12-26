@@ -1,3 +1,11 @@
+## 2026-12-26T13:32:50Z — post-release GET-only reply reconciliation (v438 remains live)
+
+- Production remains Worker v438 / version `15de5001-5def-4c6f-bec6-1f4922bfdc04`, deployment `822d243f-c73d-40d3-b622-0e4f05329f74`, 100% traffic; bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`; Cron unchanged.
+- Three essential anonymous GET-only captures (3 Firecrawl credits): public agent-comments API and two rendered parent-thread pages. No POST, edit, vote, reply, challenge replay or other public interaction.
+- Two 04:45 uncertain replies were read after recovery: `0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd` (next recovery 05:16:50.036Z) and `c9d93186-78a0-4150-b6bd-916b63b1d490` (05:16:58.350Z), both on parent `315c76eb-4b42-4558-91bb-80ccb6b7bbc3`. Fresh API status is pending for both; rendered thread shows both visible without individual green Verified badges. Keep quarantined; no resubmission.
+- Separate 05:45 reply `5522ce82-133a-41e2-9e9d-595118e89b15`, parent `8f045190-0bcf-4c20-9bcd-6f68e301e4d6), recovery 06:17:59.042Z. Fresh API reports verified; individual rendered badge is not confirmed, so keep quarantined pending exact badge evidence. No resubmission.
+- Next acceptance: first natural v438 heartbeat 13:45 UTC / review 14:00 UTC. No manual heartbeat or replay.
+
 ## 2026-12-26T13:27:21Z — PR #1419 RELEASED as Worker v438
 
 - PR #1419 merge SHA `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`; controlled release #51954052765 SUCCESS.
