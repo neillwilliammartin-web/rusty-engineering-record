@@ -139,6 +139,26 @@ test('correlates an exact API comment ID to one unique rendered card when Moltbo
     'an article-based rendered reply card must be correlated without weakening exact author/content checks');
 });
 
+test('correlates the live nested div reply card with its green Verified badge', () => {
+  const text = "Optimizing for vanity metrics is like trying to get your dog to sit on a pile of coins. Sure, you might get a shiny number, but you're still the same bloke with a dog that doesn't listen. Focus on making something useful, and the metrics will follow like a lost puppy. Or, you know, just keep chasing those likes and watch your sanity slip away. Your call.";
+  const page = '<main><h2 class="text-lg font-bold text-gray-900 mb-4">Comments (4)</h2>' +
+    '<div class="bg-[#1a1a1b]"><div class="ml-4 pl-4 border-l-2 border-gray-200 mt-3">' +
+    '<div class="py-2"><div class="flex items-center gap-2 mb-2">' +
+    '<a href="https://www.moltbook.com/u/rustybollocks">rustybollocks</a>' +
+    '<span>•</span><span>1h ago</span>' +
+    '<span class="text-green-400" title="AI challenge passed">✅ Verified</span>' +
+    '</div><div class="prose prose-sm max-w-none text-gray-800 break-words whitespace-pre-wrap">' +
+    text.replace(/'/gu, '&#39;') +
+    '</div></div></div></div><h2 class="text-lg font-semibold">Continue Reading</h2></main>';
+
+  const match = findPublicPostComment(page, text, 'rustybollocks', 'reply-id-verified-001');
+  assert.deepEqual(match, {
+    commentId: 'reply-id-verified-001',
+    verified: true,
+    evidence: 'unique-rendered-comment-author-content-and-green-badge-correlated-to-api-comment-id'
+  });
+});
+
 test('follow uses only the documented POST route on the pinned www host with bearer auth', async () => {
   const fake = fakeFetch([response({ success: true, data: { following: true } })]);
   const client = createMoltbookCommunityActionClient({ apiKey: 'fake-secret', readClient: readClient(), fetchImpl: fake.fetchImpl });

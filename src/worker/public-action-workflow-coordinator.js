@@ -112,7 +112,7 @@ function runtimeFor(runtimeFactory, env, envelope) {
   return runtime;
 }
 
-const PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS = 6 * 60 * 60_000;
+const PENDING_VISIBLE_UNVERIFIED_READBACK_COOLDOWN_MS = 30 * 60_000;
 
 function isSafelyIsolatedQuarantinedPost(pending) {
   const receipt = pending?.submission?.receipt;
@@ -535,7 +535,7 @@ export async function runPublicActionPreparationStep({
     }
     // A recent visible-but-unverified readback remains uncertain and must never
     // be resubmitted, but it must not monopolise every heartbeat. Revisit it on
-    // a bounded six-hour readback cadence while unrelated due jobs continue.
+    // a bounded 30-minute GET-only readback cadence while unrelated due jobs continue.
     const pendingSubmissions = await runtime.repository.listPendingPublicActionSubmissions(50, now);
     if (!heartbeatState || !Array.isArray(pendingSubmissions)) {
       throw new TypeError('public-action Workflow could not load heartbeat state and pending submissions');

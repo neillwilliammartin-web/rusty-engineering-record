@@ -2960,11 +2960,11 @@ test('legacy anonymous-thread readbacks isolate accepted non-retryable replies w
   ]);
 });
 
-test('an accepted comment with a verified receipt remains readback-only after its recovery cooldown expires', async () => {
+test('an accepted comment with a verified receipt remains readback-only after its 30-minute recovery cooldown expires', async () => {
   const step = durableStep();
   const actionId = 'notification-reply:verified-readback-cooldown';
   const remoteId = 'remote-comment-verified-readback';
-  const readbackAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const readbackAt = new Date(Date.parse(now) - 31 * 60 * 1000).toISOString();
   const job = {
     id: actionId, idempotencyKey: actionId, priority: 3, kind: 'notification-reply',
     sourceId: 'post-verified-readback', state: 'held',
