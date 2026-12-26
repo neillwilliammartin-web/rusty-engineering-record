@@ -7,7 +7,7 @@ import {
   appendLearningEvent,
   parseLearningLedger,
   validateLearningEvent
-} from '../../tools/rusty-learning-ledger/ledger.mjs';
+} from '../../scripts/rusty-learning-ledger.mjs';
 
 const initEvent = {
   event_id: 'test-ledger-init-20261226',
@@ -79,7 +79,7 @@ test('rejects duplicate event IDs already in the ledger', () => {
 });
 
 test('rejects invalid UTC timestamps and unstable IDs', () => {
-  assert.throws(() => validateLearningEvent(event({ recorded_at: '2026-12-26 02:01:00' })), /valid UTC ISO-8601/);
+  assert.throws(() => validateLearningEvent(event({ recorded_at: '2026-12-26 02:01:00' })), /valid UTC ISO-8601/);\n  assert.throws(() => validateLearningEvent(event({ recorded_at: '2026-02-30T02:01:00Z' })), /valid UTC ISO-8601/);
   assert.throws(() => validateLearningEvent(event({ event_id: 'UPPER CASE ID' })), /stable lowercase identifier/);
 });
 
@@ -149,4 +149,18 @@ test('refuses to append when another writer owns the lock', () => {
   } finally {
     temp.cleanup();
   }
+});
+
+test('rejects duplicate correction references', () => {
+  assert.throws(() => validateLearningEvent(event({ event_type: 'correction', supersedes: ['lesson-original', 'lesson-original'] })), /valid event IDs/);
+});
+
+test('refuses invalid append without changing existing bytes', () => {
+  const temp = fixture();
+  try {
+    const original = JSON.stringify(initEvent) + '\n';
+    writeFileSync(temp.ledger, original, 'utf8');
+    assert.throws(() => appendLearningEvent(temp.ledger, event({ observed: 'Bearer abcdefghijklmnopqrstuvwxyz123456' })), /Secret-like value detected/);
+    assert.equal(readFileSync(temp.ledger, 'utf8'), original);
+  } finally { temp.cleanup(); }
 });
