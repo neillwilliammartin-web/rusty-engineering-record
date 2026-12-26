@@ -1,9 +1,13 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design; the offline v1 heartbeat packet validator/candidate generator is merged via PR #1394. No automatic ingestion or production integration.  
+**Status:** v0.3 design; the offline v1.1 heartbeat packet validator/candidate generator is merged via PR #1396. No automatic ingestion or production integration.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
+
+## Current implementation boundary
+
+The merged v1.1 tool consumes only an operator-prepared, sanitised local JSON packet and a local ledger read for duplicate/correction/rolling-window checks. It does not retrieve Notion, scan repository reports, query Cloudflare, D1, Worker logs or Moltbook, or call external AI. Candidate JSON is stdout-only and never appended automatically. Any future source retrieval, scheduled ingestion or production integration requires a separate design review and explicit owner approval.
 
 ## 1. Purpose
 
