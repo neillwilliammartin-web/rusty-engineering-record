@@ -1,3 +1,12 @@
+## 2026-12-26T04:10:16Z — PR #1401 test correction in progress
+
+- PR #1401 is OPEN / READY FOR REVIEW / NOT MERGED.
+- Initial exact-head Source CI #51894755884: release approval 11/11 PASS; ledger 18/18 PASS; heartbeat packet 45/46 PASS. One pre-policy fixture had a retrieval timestamp before its simulated heartbeat finish; the new chronology guard correctly caught it.
+- Fixture corrected at commit `7b2db58f4bb90163e0b18c2fab9044a390a0be02`; final-head CI rerun is pending.
+- No production/runtime changes. The 02:45 evidence packet remains blocked; no packet candidate or ledger append.
+
+---
+
 ## 2026-12-26T04:09:07Z — PR #1401 offline importer policy alignment in progress
 
 - Main remains the canonical base at `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; scorecard hardening is present and exact-main Source CI #51894258698 succeeded.
