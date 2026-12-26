@@ -1,3 +1,21 @@
+## 2026-12-26T02:50:04Z — PR #1396 merged: require explicit green Verified badge evidence
+
+**Canonical implementation:** PR #1396 merged to `main` at `d2703e527a8c1580c4fc9b405e5a5fe9f00064c6` from exact tested head `bec52b4b2e580c5e1e558b40631cb91e63c52d3d` at 02:49:42Z.  
+**Exact-head Source CI:** run #51886208128 SUCCESS.  
+**Post-merge Source CI:** run #51886313683 SUCCESS on the exact merge SHA at 02:50:04Z.
+
+Hardening:
+- A `moltbook_verified_badge` record must now explicitly carry both `badge_text: "Verified"` and `badge_color: "green"`.
+- Missing or non-green colour claims are rejected; badge-only fields are rejected on other evidence kinds.
+- Every visible item still needs its own exact public readback URL; a badge must match that same item's readback.
+- Packet fixture suite: 42/42 passed, including missing/non-green badge-colour rejection. Learning-ledger fixtures: 18/18. Release-approval validator: 11/11. Committed ledger: 1 event validated. Workflow YAML/parity checks passed.
+- Source CI skipped full offline suite, exact proof generation and production/isolated build stages under the no-package-lock conditions. No runtime build or deployment is claimed.
+
+Scope: three files only (offline packet validator, its fixtures, packet contract). No live packet imported, no ledger append, no automatic retrieval, no network integration, no Notion/Cloudflare/Moltbook/D1/Worker/Workflow/Cron change, no live action, no model/secret/binding/limit change and no paid service.
+
+**Next:** first eligible natural heartbeat after policy-effective time is 02:45 UTC Profile B, review at 03:00 UTC. Prepare one sanitised packet from genuine reviewed evidence; validate and inspect the candidate only. Do not append to the learning ledger without separate explicit approval.
+---
+
 ## 2026-12-26T02:47:35Z — Resume: packet validator merged; duplicate PRs closed
 
 **Canonical main:** e02edd3c7dafc94c7b4a36adf6262efee3f0364f.  
