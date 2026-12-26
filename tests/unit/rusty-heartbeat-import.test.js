@@ -94,12 +94,26 @@ function packet(overrides = {}) {
     departments,
     public_activity: {
       action_counts: {
-        attempted: 2, api_accepted: 2, publicly_visible: 1,
-        verified: 0, visible_unverified: 1, pending: 1
+        post: {
+          attempted: 0, api_accepted: 0, publicly_visible: 0, verified: 0,
+          visible_unverified: 0, pending: 0, failed: 0, held: 0, evidence_refs: []
+        },
+        comment: {
+          attempted: 2, api_accepted: 2, publicly_visible: 1, verified: 0,
+          visible_unverified: 1, pending: 1, failed: 0, held: 0,
+          evidence_refs: [{
+            kind: 'moltbook_public_readback',
+            ref: 'https://www.moltbook.com/post/fixture-visible-unverified',
+            captured_at: time.finished
+          }]
+        },
+        reply: {
+          attempted: 0, api_accepted: 0, publicly_visible: 0, verified: 0,
+          visible_unverified: 0, pending: 0, failed: 0, held: 0, evidence_refs: []
+        }
       },
       notification_counts: { reply: 2, follow: 1, upvote_like: 3, other: 0 },
-      unavailable_reasons: {},
-      evidence_refs: refs('public-activity')
+      unavailable_reasons: {}
     },
     runtime: {
       worker_version: 'fixture-version',
@@ -133,6 +147,8 @@ function packet(overrides = {}) {
       internal_research_limit: 1,
       internal_reply_used: 0,
       internal_reply_limit: 15,
+      internal_public_actions_used: 4,
+      internal_public_actions_limit: 50,
       unavailable_reasons: {},
       evidence_refs: refs('resources')
     },
@@ -210,8 +226,9 @@ test('creates one structured measurement candidate and derives department percen
   assert.equal(candidate.departments.find(x => x.department_id === 'public-verification').completion_percent, 50);
   assert.equal(candidate.departments.find(x => x.department_id === 'writing-quality-personality').completion_percent, null);
   assert.equal(candidate.departments.find(x => x.department_id === 'research-rss').completion_percent, null);
-  assert.equal(candidate.public_activity.verified, undefined);
-  assert.equal(candidate.public_activity.action_counts.visible_unverified, 1);
+  assert.equal(candidate.public_activity.action_counts.comment.verified, 0);
+  assert.equal(candidate.public_activity.action_counts.comment.visible_unverified, 1);
+  assert.equal(candidate.resources.internal_public_actions_limit, 50);
   assert.equal(candidate.runtime.cron_cpu_us, 4300);
   assert.equal(candidate.runtime.cron_wall_time_ms, 1000);
   assert.equal(candidate.safety.production_changed, false);
@@ -322,11 +339,27 @@ test('rolling 30-day numerator and denominator must be paired and consistent', (
   assert.throws(() => validateFixturePacket(input), /rolling completed count cannot exceed/);
 });
 
-test('public Verified and visible-unverified counts cannot exceed visible items', () => {
+test('public action counts are per type and cannot exceed visible items', () => {
   const input = packet();
-  input.public_activity.action_counts.verified = 2;
-  assert.throws(() => validateFixturePacket(input), /cannot exceed publicly visible/);
+  input.public_activity.action_counts.comment.verified = 2;
+  assert.throws(() => validateFixturePacket(input), /cannot exceed publicly_visible/);
+  assert.equal(validateFixturePacket(packet()), true);
 });
+
+test('a verified public item requires its own rendered green Verified badge reference', () => {
+  const input = packet();
+  input.public_activity.action_counts.comment.verified = 1;
+  input.public_activity.action_counts.comment.visible_unverified = 0;
+  assert.throws(() => validateFixturePacket(input), /individual rendered green Verified badge reference/);
+  input.public_activity.action_counts.comment.evidence_refs.push({
+    kind: 'moltbook_verified_badge',
+    ref: 'https://www.moltbook.com/post/fixture-visible-unverified',
+    captured_at: time.finished,
+    badge_text: 'Verified'
+  });
+  assert.equal(validateFixturePacket(input), true);
+});
+
 
 test('keeps exact Cron microseconds separate from rounded milliseconds', () => {
   const rounded = packet();
