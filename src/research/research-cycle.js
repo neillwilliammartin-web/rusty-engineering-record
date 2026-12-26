@@ -9,7 +9,6 @@ import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budg
 import { buildInspirationContext, buildRecentStyleGuard } from '../content/inspiration-context.js';
 import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidance.js';
 import { buildWritingQualityFeedbackRules } from '../content/writing-quality-feedback.js';
-import { sanitiseCommentDraftEditorialReview } from '../content/writing-quality-spec.js';
 import { containsMoltbookSecret } from '../content/moltbook-comment-draft.js';
 import { PUBLIC_ACTION_MIN_GAP_MS } from '../domain/public-actions.js';
 import { buildRecommendationRecord, parseStructuredRecommendation, selectRecommendationSources } from './recommendation-engine.js';
@@ -1954,7 +1953,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         recordInitialDiscussionEditorialScores(summary, draftDiagnostics);
           const baseJob = createThreadParticipationJob({
             discussion, ownAgentId: settings.ownAgentId ?? null,
-            commentDraft: commentText, draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
+            commentDraft: commentText, commentDraftEditorialReview: drafted,
+            draftSelfChecked: true, aiWriting: drafted.aiWriting, now: observedAt
           });
           const job = createJob({ ...baseJob, payload: {
             ...baseJob.payload,
@@ -1962,8 +1962,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             lastCommentIds: snapshot.comments.slice(0, 500).map(comment => comment.id ?? comment.comment_id).filter(id => typeof id === 'string'),
             newCommentsSinceJoin: 0,
             creativeInspirationIds: creativeContext.inspiration.map(item => item.id),
-            creativeResearchIds: creativeContext.research.map(item => item.id),
-            commentDraftEditorialReview: sanitiseCommentDraftEditorialReview(drafted)
+            creativeResearchIds: creativeContext.research.map(item => item.id)
           } });
           await repository.saveJob(job);
           recordSavedJobId(job);
