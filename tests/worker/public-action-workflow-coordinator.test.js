@@ -3162,3 +3162,147 @@ test('a visible-unverified verified-receipt recovery cannot starve independent c
   ]);
   assert.equal(calls.some(call => call[0] === 'POST'), false);
 });
+
+
+test('a visible-unverified local challenge failure does not starve independent comments on continuation', async () => {
+  const step = durableStep();
+  const calls = [];
+  const actionId = 'notification-reply:local-challenge-failure-continuation';
+  const remoteId = 'remote-local-challenge-failure-continuation';
+  const readbackAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const pendingJob = {
+    id: actionId, idempotencyKey: actionId, priority: 3, kind: 'notification-reply',
+    sourceId: 'post-local-challenge-failure', state: 'deferred',
+    reason: 'comment-visible-verification-pending', nextAttemptAt: readbackAt,
+    payload: { notificationId: 'notification-local-failure', postId: 'post-local-failure', parentCommentId: 'parent-local-failure', text: 'Already visible, challenge held locally.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const pending = {
+    submission: {
+      actionId, jobId: actionId, idempotencyKey: actionId, state: 'receipt-saved',
+      receipt: {
+        transportOutcome: 'accepted',
+        submissionResult: {
+          accepted: true, verified: false, published: false,
+          remoteId, remoteKind: 'comment', verificationRequired: true,
+          verificationStatus: 'quarantined',
+          verificationReason: 'challenge-solution-failed-local-checks',
+          verificationAttemptCount: 4, answerSubmissionAttempted: false
+        }
+      }
+    },
+    job: pendingJob,
+    intent: {
+      id: actionId, idempotencyKey: actionId, kind: 'notification-reply',
+      sourceId: pendingJob.sourceId, payload: pendingJob.payload
+    },
+    outcome: {
+      transportOutcome: 'accepted',
+      publicReadback: 'visible-unverified',
+      publicReadbackEvidence: {
+        available: true, visible: true, remoteId, verificationStatus: 'pending',
+        threadListed: true, renderedVerificationStatus: 'unknown',
+        renderedBadgeEvidence: {
+          source: 'public-post-page-html', found: false, verified: false,
+          evidence: 'rendered-comment-or-green-badge-not-found'
+        },
+        readbackSource: 'anonymous-public-thread-comments',
+        evidence: 'anonymous-public-comment-visible-but-rendered-green-badge-not-confirmed',
+        readbackAt
+      },
+      submissionEvidence: {
+        remoteId, verificationRequired: true, verificationStatus: 'quarantined',
+        verificationReason: 'challenge-solution-failed-local-checks',
+        verificationAttemptCount: 4, verificationAnswerWasSubmitted: false
+      },
+      resolution: {
+        state: 'uncertain', retryable: false,
+        reason: 'comment-visible-verification-pending'
+      },
+      recordedAt: readbackAt
+    }
+  };
+  const independentComment = {
+    id: 'thread-participation:independent-after-local-failure',
+    idempotencyKey: 'thread-participation:independent-after-local-failure',
+    priority: 2, kind: 'thread-participation', sourceId: 'thread-independent-after-local-failure',
+    state: 'queued', attempt: 0,
+    payload: { threadId: 'thread-independent-after-local-failure', commentText: 'A separate public comment.' },
+    scheduledAt, createdAt: scheduledAt
+  };
+  const unrelatedPost = {
+    id: 'scheduled-post:unrelated-during-local-failure',
+    idempotencyKey: 'scheduled-post:unrelated-during-local-failure',
+    priority: 1, kind: 'post', sourceId: 'post-unrelated-during-local-failure',
+    state: 'queued', attempt: 0, payload: { text: 'A separate post.' }, scheduledAt, createdAt: scheduledAt
+  };
+  const state = {
+    ...heartbeatState(),
+    activeRun: {
+      runId: heartbeatId, startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    }
+  };
+  const reservationId = 'usage-reservation:independent-after-local-failure';
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return state; },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending', limit]);
+        return [pending];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pendingJob, independentComment, unrelatedPost];
+      }
+    },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async savePublicActionPreparation(id, preparedAt, usageReservationId) {
+          calls.push(['save-preparation', id, preparedAt, usageReservationId]);
+          return { status: 'prepared', submission: { actionId: id, jobId: id, usageReservationId } };
+        },
+        async submit() { calls.push(['POST']); throw new Error('preparation must not submit'); }
+      }
+    },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write', stepCount: 10 }),
+    env: {},
+    leaseContinuation: {
+      runId: heartbeatId, startedAt: scheduledAt,
+      leaseExpiresAt: '2026-12-22T01:00:00.000Z'
+    },
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      const ids = input.jobs.map(item => item.id);
+      calls.push(['runner', ids]);
+      assert.deepEqual(ids, [independentComment.id],
+        'a no-answer local challenge failure stays quarantined while unrelated comments proceed');
+      return {
+        status: 'prepared',
+        job: independentComment,
+        preparedPublicAction: {
+          actionId: independentComment.id, kind: independentComment.kind,
+          reservationId, utcDate: '2026-12-22'
+        },
+        publicWrites: 0
+      };
+    }
+  });
+
+  assert.equal(result.status, 'prepared');
+  assert.equal(result.actionId, independentComment.id);
+  assert.equal(result.readbackOnlyRecovery, false);
+  assert.equal(result.publicWrites, 0);
+  assert.deepEqual(calls, [
+    ['pending', 50],
+    ['due-jobs', now, 500],
+    ['runner', [independentComment.id]],
+    ['save-preparation', independentComment.id, now, reservationId]
+  ]);
+  assert.equal(calls.some(call => call[0] === 'POST'), false);
+});
