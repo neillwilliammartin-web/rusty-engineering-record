@@ -2,7 +2,7 @@
 
 - See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the strict packet schema and evidence rules.
 - One operator-prepared sanitised packet represents one completed-reviewed natural heartbeat, with exact provenance and all 17 department measurements.
-- Percentages are derived only from integer numerator/denominator values. The rolling 30-day window begins at the approved policy-effective heartbeat; no historic backfill.
+- Percentages are derived only from integer numerator/denominator values. The rolling 30-day window starts at max(policy effective time, packet reviewed_at minus 30 days); it advances as older checks age out and never includes pre-policy history.
 - Preserve SAFE_HOLD, NOT_DUE, NOT_AVAILABLE, PENDING and N_A distinctly. Public visibility is not verified success without the individual rendered green Verified badge.
 - Validate and preview a candidate locally:
 
