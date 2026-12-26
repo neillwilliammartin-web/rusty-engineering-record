@@ -380,7 +380,7 @@ test('mandatory_failure is exclusive to evidenced FAIL rows with non-zero comple
   row.mandatory_failure = 'A required acceptance gate failed.';
   row.shortfall = 'Fixture-only: mandatory gate failed.';
   row.evidence_refs = [];
-  assert.throws(() => validateFixturePacket(fail), /requires at least one evidence reference/);
+  assert.throws(() => validateFixturePacket(fail), /must be a non-empty array/);
 });
 
 test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () => {
