@@ -56,6 +56,17 @@ test('accepts the documented initialization record shape', () => {
   assert.equal(validateLearningEvent(initEvent, { allowInitialization: true }), true);
 });
 
+test('accepts the exact historical initialization ID already committed to the ledger', () => {
+  const original = {
+    ...initEvent,
+    event_id: 'rusty-learning-ledger-init-20261226T020651Z'
+  };
+  assert.equal(validateLearningEvent(original, { allowInitialization: true }), true);
+  const parsed = parseLearningLedger(JSON.stringify(original) + '\\n');
+  assert.equal(parsed[0].event_id, original.event_id);
+  assert.throws(() => validateLearningEvent(original), /reserved for the initial setup marker/);
+});
+
 test('parses valid JSONL and preserves event order', () => {
   const parsed = parseLearningLedger(
     JSON.stringify(initEvent) + '\n' +
