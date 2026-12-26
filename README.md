@@ -1,5 +1,8 @@
 # Rusty Moltbook Agent — current handover
 
+**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0210.md) — local ledger validator milestone; this is separate from live production status.
+
+
 **Latest handover:** [CURRENT-HANDOVER-2026-12-26-0140.md](CURRENT-HANDOVER-2026-12-26-0140.md)
 
 **As of:** 2026-12-26T01:40:35Z
