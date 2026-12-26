@@ -1,35 +1,25 @@
-## 2026-12-26T02:44:56Z — Resume: offline heartbeat evidence packet v1 merged and verified
+## 2026-12-26T02:47:00Z — Resume: Evolution milestone 4 complete; first manual packet pending
 
-**Current workstream:** Rusty Evolution milestone 4 — first reviewed-heartbeat evidence packet validator and deterministic measurement-candidate generator.  
-**Canonical branch:** `main` at `59633d22431ae8404400c42ec70f11404703b1f7`.  
+**Current workstream:** Rusty Evolution — durable Development Brain and offline reviewed-heartbeat evidence intake.  
+**Canonical branch:** `main`; implementation merge commit `59633d22431ae8404400c42ec70f11404703b1f7` (PR #1394). Latest known main documentation commit before this checkpoint: `630645b551736ff84c9699b13fa9644ee651871d`.  
 **PR #1394:** merged from exact tested head `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a` at `2026-12-26T02:44:37Z`.  
-**Post-merge Source CI:** run #51885777809 SUCCESS on exact merge SHA, completed `2026-12-26T02:44:56Z`.
+**Post-merge Source CI:** #51885777809 SUCCESS on exact merge SHA, completed `2026-12-26T02:44:56Z`.
 
-Merged implementation:
-- `tools/rusty-heartbeat-import/packet.mjs`: strict v1 offline packet validator and deterministic measurement-candidate generator.
-- `tests/unit/rusty-heartbeat-import.test.js`: 28 fixture tests.
-- Source CI steps for packet tests and committed-ledger validation.
-- Contract, evidence-intake design, Development Brain, operator handbook, decision log, event ledger and this handover updated.
-- Narrow compatibility in the canonical ledger helper for the already-committed first initialization ID with uppercase UTC T/Z markers. The append-only ledger file was not changed.
+Implemented and merged:
+- Durable append-only learning ledger and local validator/append helper.
+- Strict offline v1 heartbeat packet validator and deterministic measurement-candidate generator.
+- 28 packet fixture tests, 18 learning-ledger tests, 11 release-approval fixtures; exact PR-head and post-merge Source CI all passed. Committed ledger validation and workflow parity passed.
+- Strict source provenance, timestamps, all 17 departments, raw numerator/denominator counts, derived percentages, explicit unavailable reasons, exact rolling 30-day window, public visibility versus green Verified badge, exact Cron CPU microseconds, runtime/resource separation, duplicate and correction-chain protection.
+- One narrow compatibility exception for the original first ledger initialization ID with historical uppercase T/Z markers; append-only ledger bytes were not rewritten.
+- Current contract, evidence-intake design, operator handbook, Development Brain, decision log, branch/PR status and event ledger updated.
 
-Exact post-merge Source CI evidence:
-- Release approval fixtures: 11/11.
-- Learning-ledger fixtures: 18/18.
-- Heartbeat packet fixtures: 28/28.
-- Committed `learning-ledger/2026-12.jsonl` validation: PASS.
-- Workflow YAML validation and default-branch parity: PASS.
-- Full repository offline suite and production/isolated build/proof steps skipped by the repository's no-lockfile conditions; this was an offline tooling change, not a runtime build/deployment.
-
-Safety:
-- The tool reads only an operator-prepared sanitised local packet and optional local ledger JSONL.
-- It emits a candidate to stdout; it never appends automatically.
-- No real heartbeat packet imported, no ledger append or historical backfill.
-- No Notion/Cloudflare/D1/Moltbook/Firecrawl/network/external AI retrieval, scheduled ingestion, production credentials or runtime integration.
+Limitations:
+- Full repository offline suite and production/isolated build/proof steps are skipped by no-lockfile conditions. This was an offline tooling change, not a runtime build or deployment.
+- No real heartbeat packet has been imported; no ledger append or historical backfill.
+- No automatic Notion/Cloudflare/D1/Moltbook/Firecrawl/network/AI retrieval, scheduled ingestion, production credentials or runtime integration.
 - No Worker/Workflow/D1/Cron/binding/secret/model/limit/deployment change, no live Moltbook activity and no paid service. £0 / Cloudflare Free preserved.
 
-PR #1388 and #1393 were closed unmerged as stale/superseded; their branches and test histories remain available. PR #1394 is the canonical merged implementation.
-
-**Next milestone:** after the next eligible natural heartbeat (02:45 UTC Profile B; review at 03:00 UTC), prepare one sanitised operator-reviewed packet, run `validate` and `candidate` locally, inspect the JSON candidate and source references, and report it. Do not append the candidate unless a separate explicit approval is given. No historical backfill.
+**Next action:** review the natural 02:45 UTC Profile B heartbeat at 03:00 UTC. If its report is complete and reviewed, prepare one sanitised local packet, run the validator and candidate preview, check exact provenance and all evidence, then report the result. Do not append the candidate without separate explicit approval. No synthetic heartbeat, historic backfill, automatic source retrieval or manual production control.
 
 ---
 
