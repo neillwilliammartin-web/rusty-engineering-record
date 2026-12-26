@@ -141,9 +141,9 @@ test('preserves NOT_DUE, SAFE_HOLD and unavailable department states', () => {
   const p = packet();
   p.departments[0] = { ...p.departments[0], status: 'NOT_DUE', eligible_checks: 0, completed_checks: 0, evidence_refs: [] };
   p.departments[1] = { ...p.departments[1], status: 'SAFE_HOLD', eligible_checks: 1, completed_checks: 1 };
-  p.departments[2] = { ...p.departments[2], status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null, evidence_refs: [] };
-  p.departments[3] = { ...p.departments[3], status: 'PENDING', eligible_checks: null, completed_checks: null, evidence_refs: [] };
-  p.departments[4] = { ...p.departments[4], status: 'N_A', eligible_checks: null, completed_checks: null, evidence_refs: [] };
+  p.departments[2] = { ...p.departments[2], status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null, unavailable_reason: 'Source evidence was not available.', evidence_refs: [] };
+  p.departments[3] = { ...p.departments[3], status: 'PENDING', eligible_checks: null, completed_checks: null, unavailable_reason: 'Verification is still pending.', evidence_refs: [] };
+  p.departments[4] = { ...p.departments[4], status: 'N_A', eligible_checks: null, completed_checks: null, unavailable_reason: 'No scheduled post was due in this heartbeat.', evidence_refs: [] };
   assert.equal(validateHeartbeatPacket(p), true);
 });
 
@@ -316,4 +316,22 @@ test('allows successive report corrections only when each supersedes the current
   thirdPacket.correction_of_event_id = second.event_id;
   const third = createMeasurementCandidate(thirdPacket, at, JSON.stringify(first) + '\n' + JSON.stringify(second) + '\n');
   assert.deepEqual(third.supersedes, [second.event_id]);
+});
+
+test('requires explicit reasons for NOT_AVAILABLE, PENDING and N_A departments', () => {
+  const p = packet();
+  p.departments[2] = { ...p.departments[2], status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null };
+  assert.throws(() => validateHeartbeatPacket(p), /unavailable_reason/);
+  p.departments[2].unavailable_reason = 'Source evidence was not available.';
+  assert.equal(validateHeartbeatPacket(p), true);
+});
+
+test('enforces report retrieval and candidate recording chronology', () => {
+  assert.throws(() => validateHeartbeatPacket(packet({
+    report_source: { ...packet().report_source, retrieved_at: '2026-12-26T02:31:00Z' }
+  })), /later than reviewed_at/);
+  assert.throws(() => validateHeartbeatPacket(packet({
+    report_source: { ...packet().report_source, retrieved_at: '2026-12-26T02:15:00Z' }
+  })), /cannot precede finished_at/);
+  assert.throws(() => createMeasurementCandidate(packet(), '2026-12-26T02:29:59Z'), /cannot precede the completed review/);
 });
