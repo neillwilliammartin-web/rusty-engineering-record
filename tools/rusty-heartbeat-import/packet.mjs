@@ -280,7 +280,8 @@ export function validateHeartbeatPacket(packet) {
   const windowStart = timestamp(packet.rolling_30d_window_start_at, 'rolling_30d_window_start_at');
   const reviewed = reviewedAt;
   if (reviewed < effective) fail('Pre-policy heartbeat reports cannot enter the measurement window.');
-  if (windowStart < effective || windowStart > reviewed) fail('rolling_30d_window_start_at must be within the effective policy window.');
+  const expectedWindowStart = Math.max(effective, reviewed - 30 * 24 * 60 * 60 * 1000);
+  if (windowStart !== expectedWindowStart) fail('rolling_30d_window_start_at must equal the exact effective 30-day measurement window start.');
   const expectedId = 'hb-evidence-' + createHash('sha256').update(packet.heartbeat_id + '\n' + packet.report_source.revision).digest('hex').slice(0, 24);
   if (packet.packet_id !== expectedId) fail('packet_id does not match the deterministic heartbeat ID and report revision.');
   if (packet.correction_of_event_id !== undefined && !/^[a-z0-9][a-z0-9._:-]{2,127}$/.test(packet.correction_of_event_id)) fail('correction_of_event_id is invalid.');
