@@ -1,3 +1,19 @@
+## 2026-12-26T02:32:34Z — offline reviewed-heartbeat packet candidate tool
+
+The v1 packet contract and candidate tool are documented in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. The implementation is under PR #1389 and must not be treated as merged until exact-head Source CI passes.
+
+Commands (local files only):
+- `node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger.jsonl]`
+- `node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> <learning-ledger.jsonl>`
+
+`validate` checks the packet and optionally checks for duplicate heartbeat/packet IDs. `candidate` reads the packet and existing ledger, validates counts/statuses, policy dates, rolling-window continuity and duplicates/corrections, then prints a candidate JSON event to stdout. Neither command writes to the packet or ledger. The operator must inspect a candidate and separately use the existing ledger append helper only after approval.
+
+Use only a completed-reviewed natural heartbeat report, exact Notion page provenance, the pinned policy effective time and sanitised aggregate evidence. Do not import historic reports, raw posts/comments/replies/drafts/challenge strings, handles, user IDs, private messages, raw notification payloads, secrets or credentials. API acceptance is not a rendered green Verified badge. Rounded CPU milliseconds are not exact microseconds; wall time is not CPU. Cloudflare quotas and internal research/reply limits remain separate.
+
+No Notion fetch, network client, Cloudflare, D1, Moltbook, AI, scheduled job, Worker, Workflow, Cron, production write, public action or automatic append is part of this tool.
+
+---
+
 ## 2026-12-26T02:20:02Z — reviewed-heartbeat evidence packet contract
 
 - See `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` for the v1 packet schema and validation rules.
