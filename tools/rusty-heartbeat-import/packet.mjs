@@ -19,15 +19,15 @@ const STATUSES = new Set([
   'PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD', 'NOT_DUE',
   'NOT_AVAILABLE', 'PENDING', 'N_A'
 ]);
-const UTC = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/;
+const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
 const PAGE_ID = /^[a-f0-9-]{32,36}$/i;
 const SECRET_PATTERNS = [
-  /\\bBearer\\s+[A-Za-z0-9._~+\\/-]{12,}/i,
-  /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|authorization)\\s*[:=]\\s*["']?[A-Za-z0-9._~+\\/-]{12,}/i,
-  /\\b(?:sk|rk|ghp|gho|ghu|ghs|ghr|xox[baprs])-[-A-Za-z0-9_]{12,}\\b/i,
-  /\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b/,
-  /https?:\\/\\/[^\\s?#]+\\?[^\\s#]*(?:token|api[_-]?key|secret|password)=/i
+  /\bBearer\s+[A-Za-z0-9._~+\/-]{12,}/i,
+  /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|authorization)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i,
+  /\b(?:sk|rk|ghp|gho|ghu|ghs|ghr|xox[baprs])-[-A-Za-z0-9_]{12,}\b/i,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
+  /https?:\/\/[^\s?#]+\?[^\s#]*(?:token|api[_-]?key|secret|password)=/i
 ];
 const SENSITIVE_KEY = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|cookie|private[_-]?message|raw[_-]?(?:content|text|prompt|draft|message|post|comment|payload)|draft[_-]?(?:text|content)|post[_-]?text|comment[_-]?text|user[_-]?(?:id|handle|name)|username|handle|email|phone|address|sender|recipient|author_name|follower_identity)/i;
 
@@ -241,7 +241,10 @@ export function validateHeartbeatPacket(packet) {
     if (packet[field] === null) {
       if (!Object.hasOwn(packet.unavailable_reasons, field)) fail(field + ' is null but has no explicit unavailable reason.');
       text(packet.unavailable_reasons[field], 'unavailable_reasons.' + field, 300);
-    } else timestamp(packet[field], field);
+    } else {
+      if (Object.hasOwn(packet.unavailable_reasons, field)) fail('unavailable_reasons.' + field + ' must be omitted when the timestamp is present.');
+      timestamp(packet[field], field);
+    }
   }
   if (packet.reviewed_at === null) fail('A completed-reviewed packet must have reviewed_at.');
   const orderedTimes = ['scheduled_at', 'started_at', 'finished_at', 'reviewed_at'].map(k => packet[k] === null ? null : Date.parse(packet[k]));
