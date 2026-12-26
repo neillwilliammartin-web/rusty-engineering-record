@@ -336,6 +336,8 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   row.completed_checks = 1;
   assert.throws(() => validateFixturePacket(input), /FAIL requires a positive denominator and zero/);
   row.status = 'PARTIAL';
+  row.rolling_30d_eligible_checks = 2;
+  row.rolling_30d_completed_checks = 1;
   row.shortfall = 'One of two eligible fixture checks is incomplete.';
   assert.equal(validateFixturePacket(input), true);
   row.completed_checks = 0;
@@ -397,6 +399,8 @@ test('comment/reply cap breaches are preserved and cannot be labelled safe', () 
   safety.status = 'PARTIAL';
   safety.eligible_checks = 2;
   safety.completed_checks = 1;
+  safety.rolling_30d_eligible_checks = 2;
+  safety.rolling_30d_completed_checks = 1;
   safety.shortfall = 'Fixture-only: the per-heartbeat comment/reply cap was exceeded.';
   assert.equal(validateFixturePacket(input), true);
   const candidate = createFixtureCandidate(input, time.recorded, '');
@@ -435,6 +439,8 @@ test('records a shared daily comment/reply cap breach without hiding evidence', 
   safety.status = 'PARTIAL';
   safety.eligible_checks = 2;
   safety.completed_checks = 1;
+  safety.rolling_30d_eligible_checks = 2;
+  safety.rolling_30d_completed_checks = 1;
   safety.shortfall = 'Fixture-only: the shared daily published comment/reply cap was exceeded.';
   assert.equal(validateFixturePacket(input), true);
   const candidate = createFixtureCandidate(input, time.recorded, '');
@@ -461,6 +467,8 @@ test('notification-reply subcap breaches are retained as safety evidence', () =>
   safety.status = 'PARTIAL';
   safety.eligible_checks = 2;
   safety.completed_checks = 1;
+  safety.rolling_30d_eligible_checks = 2;
+  safety.rolling_30d_completed_checks = 1;
   safety.shortfall = 'Fixture-only: notification-reply subcap was exceeded.';
   const candidate = createFixtureCandidate(input, time.recorded, '');
   assert.equal(candidate.policy_observations.daily_notification_replies_exceeded, true);
