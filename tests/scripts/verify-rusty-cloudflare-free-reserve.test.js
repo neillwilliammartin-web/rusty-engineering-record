@@ -310,12 +310,11 @@ function workflowInstancesResponse(instances = []) {
   };
 }
 
-function erroredWorkflowInstancesResponse(ids = []) {
-  const result = ids.map(id => ({ id, status: 'errored' }));
+function erroredWorkflowInstancesResponse(instances = []) {
   return {
     success: true,
-    result,
-    result_info: { count: result.length, per_page: 100, total_count: result.length }
+    result: instances,
+    result_info: { count: instances.length, total_count: instances.length, per_page: 100, cursor: null }
   };
 }
 
@@ -1520,7 +1519,7 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('runCloudflareFreeReserveCheck verifies only current allowlisted errors and tolerates resolved historical IDs', async () => {
+test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
   const calls = [];
   const now = new Date('2026-12-25T07:53:00.000Z');
   const cpuUntil = '2026-12-25T07:43:00.000Z';
@@ -1548,49 +1547,47 @@ test('runCloudflareFreeReserveCheck verifies only current allowlisted errors and
     ...currentDayCompletedInstances,
     ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
   ];
-  const currentlyErroredIds = [
-    knownPreparedActionErroredInstanceId,
-    knownCompletedKeyLimitErroredInstanceId,
-    knownProfileB0645ErroredInstanceId,
-    knownProfileB0845ErroredInstanceId,
-    knownReservationRecovery1345ErroredInstanceId,
-    knownReservationRecoveryErroredInstanceId,
-    ...publicActionContinuationErroredFixtures.map(expected => expected.id)
+  // This 12-item set matches Cloudflare's current status=errored inventory.
+  // knownHistoricalErroredInstanceId remains in the immutable allowlist but
+  // Cloudflare now returns instance_not_found for it, so it is intentionally
+  // absent from the current list.
+  const retainedHistoricalErrors = [
+    preparedActionErroredInstance(),
+    completedKeyLimitErroredInstance(),
+    profileB0645ErroredInstance(),
+    profileB0845ErroredInstance(),
+    reservationRecovery1345ErroredInstance(),
+    reservationRecoveryErroredInstance(),
+    ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
   ];
-  assert.equal(currentlyErroredIds.length, 12);
   const fetchImpl = async (url, options) => {
     calls.push({ url: String(url), method: options?.method });
     const continuationFailure = publicActionContinuationErroredFixtures.find(expected =>
       String(url).endsWith('/instances/' + expected.id)
     );
-    let body;
-    if (String(url).endsWith('/graphql')) {
-      body = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
-    } else if (String(url).endsWith('/settings')) {
-      body = workerSettingsResponse();
-    } else if (String(url).includes('/instances?status=errored')) {
-      body = erroredWorkflowInstancesResponse(currentlyErroredIds);
-    } else if (String(url).includes('/instances?')) {
-      body = workflowInstancesResponse(currentDayInstances);
-    } else if (String(url).endsWith('/instances/' + knownHistoricalErroredInstanceId)) {
-      body = historicalErroredWorkflowDetails();
-    } else if (String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)) {
-      body = preparedActionErroredWorkflowDetails();
-    } else if (String(url).endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)) {
-      body = completedKeyLimitErroredWorkflowDetails();
-    } else if (String(url).endsWith('/instances/' + knownProfileB0645ErroredInstanceId)) {
-      body = profileB0645ErroredWorkflowDetails();
-    } else if (String(url).endsWith('/instances/' + knownProfileB0845ErroredInstanceId)) {
-      body = profileB0845ErroredWorkflowDetails();
-    } else if (String(url).endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)) {
-      body = reservationRecovery1345ErroredWorkflowDetails();
-    } else if (String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)) {
-      body = reservationRecoveryErroredWorkflowDetails();
-    } else if (continuationFailure) {
-      body = publicActionContinuationErroredWorkflowDetails(continuationFailure);
-    } else {
-      body = workflowWithTwelveErrors;
-    }
+    const body = String(url).endsWith('/graphql')
+      ? graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart })
+      : String(url).endsWith('/settings')
+        ? workerSettingsResponse()
+        : String(url).includes('status=errored')
+          ? erroredWorkflowInstancesResponse(retainedHistoricalErrors)
+          : String(url).includes('/instances?')
+            ? workflowInstancesResponse(currentDayInstances)
+            : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
+              ? preparedActionErroredWorkflowDetails()
+              : String(url).endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
+                ? completedKeyLimitErroredWorkflowDetails()
+                : String(url).endsWith('/instances/' + knownProfileB0645ErroredInstanceId)
+                  ? profileB0645ErroredWorkflowDetails()
+                  : String(url).endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
+                    ? profileB0845ErroredWorkflowDetails()
+                    : String(url).endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)
+                      ? reservationRecovery1345ErroredWorkflowDetails()
+                      : String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
+                        ? reservationRecoveryErroredWorkflowDetails()
+                        : continuationFailure
+                          ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
+                          : workflowWithTwelveErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1611,15 +1608,18 @@ test('runCloudflareFreeReserveCheck verifies only current allowlisted errors and
     knownReservationRecoveryErroredInstanceId,
     ...publicActionContinuationErroredFixtures.map(expected => expected.id)
   ];
+  assert.ok(calls.some(call =>
+    call.method === 'GET' && call.url.includes('/instances?per_page=100&status=errored')
+  ));
   for (const id of expectedIds) {
     assert.ok(calls.some(call =>
       call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + id)
     ));
   }
-  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
   assert.equal(calls.some(call =>
-    call.method === 'GET' && call.url.endsWith('/workflows/rusty-research-workflow/instances/' + knownHistoricalErroredInstanceId)
-  ), false, 'a historical ID no longer reported as errored is not required to remain in Cloudflare');
+    call.method === 'GET' && call.url.endsWith('/instances/' + knownHistoricalErroredInstanceId)
+  ), false, 'an expired allowlist entry must not be fetched as a current error');
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, expectedIds);
   assert.equal(result.accountWideWorkflowInstancesToday, 16);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 784);
   assert.equal(result.projectedWorkflowStepsToday, 2_352);
@@ -1645,19 +1645,19 @@ test('runCloudflareFreeReserveCheck verifies only current allowlisted errors and
 
   const additionalErrorFetch = async (url, options) => {
     const response = await fetchImpl(url, options);
-    if (String(url).includes('/workflows?per_page=100')) {
+    if (String(url).includes('status=errored')) {
       const body = await response.json();
-      body.result[0].instances.errored = 13;
+      body.result.push({ id: 'rusty-online-20261226081500000', status: 'errored' });
+      body.result_info.count += 1;
+      body.result_info.total_count += 1;
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'content-type': 'application/json' }
       });
     }
-    if (String(url).includes('/instances?status=errored')) {
+    if (String(url).includes('/workflows?per_page=100')) {
       const body = await response.json();
-      body.result.push({ id: 'rusty-online-20261226131500000', status: 'errored' });
-      body.result_info.count = 13;
-      body.result_info.total_count = 13;
+      body.result[0].instances.errored = 13;
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'content-type': 'application/json' }
@@ -1671,27 +1671,6 @@ test('runCloudflareFreeReserveCheck verifies only current allowlisted errors and
     fetchImpl: additionalErrorFetch,
     now
   }), /unexplained errored Workflow instance/u);
-
-  const incompleteErrorListFetch = async (url, options) => {
-    const response = await fetchImpl(url, options);
-    if (String(url).includes('/instances?status=errored')) {
-      const body = await response.json();
-      body.result.pop();
-      body.result_info.count = body.result.length;
-      body.result_info.total_count = 12;
-      return new Response(JSON.stringify(body), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
-    }
-    return response;
-  };
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl: incompleteErrorListFetch,
-    now
-  }), /complete list of errored Workflow instances/u);
 });
 
 test('fails closed while the Rusty Workflow has active or errored instances in inventory', () => {

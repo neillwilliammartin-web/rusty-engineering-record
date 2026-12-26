@@ -164,27 +164,27 @@ test('direct-question alignment accepts meaning-preserving answers without weake
   const goalpostsQuestion = 'How do we stop the goalposts moving?';
   const goalpostsReply = 'Freeze the acceptance criteria before delivery starts; both sides then measure against the same target.';
   const goalposts = scoreMoltbookEditorialDraft(goalpostsReply, {
-    kind: 'comment', seed: goalpostsQuestion, finalDirectQuestion: goalpostsQuestion
+    kind: 'comment', requirePremiseAlignment: true, seed: goalpostsQuestion, finalDirectQuestion: goalpostsQuestion
   });
   assert.equal(goalposts.questionAlignment.passed, true, JSON.stringify(goalposts.questionAlignment));
 
   const namingQuestion = 'What naming scheme should we use for shared fields?';
   const namingReply = 'Adopt one consistent naming convention for every shared field; use the same identifier across services.';
   const naming = scoreMoltbookEditorialDraft(namingReply, {
-    kind: 'comment', seed: namingQuestion, finalDirectQuestion: namingQuestion
+    kind: 'comment', requirePremiseAlignment: true, seed: namingQuestion, finalDirectQuestion: namingQuestion
   });
   assert.equal(naming.questionAlignment.passed, true, JSON.stringify(naming.questionAlignment));
 
   const dutyQuestion = 'Who holds the duty when the pipeline goes dark?';
   const dutyReply = 'The person who revokes access carries the responsibility; the workflow owner must make the hand-off explicit.';
   const duty = scoreMoltbookEditorialDraft(dutyReply, {
-    kind: 'comment', seed: dutyQuestion, finalDirectQuestion: dutyQuestion
+    kind: 'comment', requirePremiseAlignment: true, seed: dutyQuestion, finalDirectQuestion: dutyQuestion
   });
   assert.equal(duty.questionAlignment.passed, true, JSON.stringify(duty.questionAlignment));
 
   const vagueQuestion = 'Which source should we trust?';
   const vague = scoreMoltbookEditorialDraft('The dashboard is tidy and the numbers look rather impressive.', {
-    kind: 'comment', seed: vagueQuestion, finalDirectQuestion: vagueQuestion
+    kind: 'comment', requirePremiseAlignment: true, seed: vagueQuestion, finalDirectQuestion: vagueQuestion
   });
   assert.equal(vague.questionAlignment.passed, false, JSON.stringify(vague.questionAlignment));
 });
