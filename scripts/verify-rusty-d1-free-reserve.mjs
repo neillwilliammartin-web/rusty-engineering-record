@@ -1247,9 +1247,33 @@ export async function runCloudflareFreeReserveCheck({
     : 0;
   const verifiedHistoricalErroredWorkflowInstanceIds = [];
   if (erroredCount > 0) {
-    requireCondition(erroredCount === KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.length,
-      'Cloudflare reports an unexplained errored Workflow instance; release reserve check fails closed.');
-    for (const expected of KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES) {
+    // The inventory count is cumulative, while individual historical instances
+    // can disappear from Cloudflare's errored list after retention/cleanup.
+    // Enumerate the instances that are still errored and verify each exact ID
+    // against the reviewed allowlist; never require resolved historical IDs to
+    // remain present, and never accept an unrecognised current error.
+    const erroredInstancesResponse = await requestCloudflareJson(fetchImpl,
+      CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+        '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) +
+        '/instances?status=errored&per_page=100',
+      { method: 'GET', headers },
+      'errored Rusty Workflow instances');
+    requireCondition(
+      erroredInstancesResponse?.success === true &&
+      Array.isArray(erroredInstancesResponse.result) &&
+      erroredInstancesResponse.result_info &&
+      safeAnalyticsInteger(erroredInstancesResponse.result_info.total_count, 'errored Workflow list') ===
+        erroredInstancesResponse.result.length &&
+      erroredInstancesResponse.result.length === erroredCount,
+      'Cloudflare did not return a complete list of errored Workflow instances; release reserve check fails closed.'
+    );
+    const knownHistoricalById = new Map(
+      KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.map(expected => [expected.id, expected])
+    );
+    for (const listedInstance of erroredInstancesResponse.result) {
+      const expected = knownHistoricalById.get(listedInstance?.id);
+      requireCondition(expected && listedInstance?.status === 'errored',
+        'Cloudflare reports an unexplained errored Workflow instance; release reserve check fails closed.');
       const detail = await requestCloudflareJson(fetchImpl,
         CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
           '/workflows/' + encodeURIComponent(EXPECTED_WORKFLOW_NAME) + '/instances/' +
