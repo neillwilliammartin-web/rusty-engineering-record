@@ -1,3 +1,13 @@
+## 2026-12-26T04:17:03Z — PR #1403 merged; offline evidence timestamps corrected
+
+- PR #1403 merged at 2026-12-26T04:15:53Z from exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a` as merge commit `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`. Exact-head Source CI #51895384869 and post-merge Source CI #51895458311 both SUCCESS. Each passed 11/11 release-approval, 18/18 learning-ledger and 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity checks. Full suite, exact-proof generation and production/isolated build stages were skipped because this repository baseline has no npm lockfile; no runtime build or deployment is claimed.
+- Corrected only the offline packet chronology: report retrieval must be at/after heartbeat finish and at/before operator review; candidate recording must be at/after review.
+- PR #1400's 15/day internal Workers AI notification-drafting reserve remains separate resource telemetry; shared public publishing remains 50/day across both profiles, no notification-only publishing sub-cap, max three comment/reply attempts per heartbeat and 21-second spacing.
+- No Worker/runtime source, Workflow, D1, Cron, model, secret, binding, quota, public-action switch, live heartbeat, Moltbook action, packet import or learning-ledger append changed.
+- 02:45 reply evidence: corrected source chain and exact parent thread URL are now in the Notion report. The reply remains visible-unverified: rendered badge not found/verified and parent relation not confirmed. No resubmission. Packet may now be prepared and validated offline; ledger append remains separately approval-gated.
+
+---
+
 ## 2026-12-26T04:13:27Z — validator hardening merged; 02:45 evidence URL recovered
 
 - PR #1399 merged to `main` as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`. Exact-head Source CI passed on `1ccb26ca5d78952c0eab9d0b3889cfdb641b1a44`; post-merge Source CI run `51894258698` passed on the merge commit. The 46 heartbeat-import tests, ledger tests and release-approval tests passed. The full offline/build steps that require a package lock remain skipped by this repository baseline.
