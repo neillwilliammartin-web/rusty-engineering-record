@@ -1,3 +1,12 @@
+## 2026-12-26T00:52Z — CPU evidence correction
+
+Exact scheduled CPU microseconds: 23:15 3.956ms PASS; 23:45 13.802ms FAIL; 00:15 7.015ms PASS; 00:45 10.100ms FAIL. The 00:45 run is Worker v423, request `d342712a2710123bba4f853750494329`, trace `def1e0b3bb3b65f1c9b6a00c3534b2bb`; four spans/no errors, no per-function attribution. The 23:45 breach predates PR #1369; no causal link established.
+
+Research fix PR #1369 is deployed as v423 at 100%. 00:45 Profile B completed seven discovery sources and three candidates; fourth deferred because dedicated thread3/3 and optional1/1 were exhausted, so no borrowing was possible. Direct Profile A test remains next at 01:15 / review 01:30. Two old replies remain visible-unverified and quarantined; no new public writes.
+
+Do not mark CPU PASS. Strict <10ms remains. Next natural CPU samples 01:15 and 01:45; no manual heartbeat, replay, restart, pause, or speculative production change.
+
+
 ## 2026-12-26T00:49:00Z — Resume from released PR #1369
 
 Current production: Worker v423 (`81ed5cc4-8788-4430-9561-0dd94c6b5f14`) at 100%, deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`, merge `5a09f3ab0f79d01ab23b56956f3b1983df14313c`. Controlled release #51872219605 SUCCESS at 00:42:16Z. Cron `15,45 * * * *`; existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; no D1 write/migration.

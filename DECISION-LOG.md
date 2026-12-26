@@ -1,3 +1,8 @@
+## 2026-12-26T00:52Z — CPU evidence status
+
+Exact scheduled Cron samples are 3.956ms (23:15), 13.802ms (23:45), 7.015ms (00:15), and 10.100ms (00:45). Two samples breach the strict <10ms ceiling. The 23:45 breach predates the research-budget fix; the 00:45 sample is post-deploy but no function-level trace attribution is available. Do not infer causality from this sequence. Continue natural telemetry and offline CPU attribution; do not weaken the threshold or ship an arbitrary production change.
+
+
 ## 2026-12-26T00:49Z — Research request-budget priority decision
 
 Decision implemented in PR #1369: fresh discussion-candidate thread reads use the dedicated thread-read pool first. If it is exhausted, they may borrow only remaining `research-optional` capacity because candidate reading outranks lower-priority RSS/follow work. The protected discovery pool and other profiles never lend.

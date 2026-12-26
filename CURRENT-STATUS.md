@@ -1,3 +1,14 @@
+## 2026-12-26T00:52Z — Exact natural Cron CPU readback
+
+Cloudflare GraphQL `workersInvocationsScheduled.cpuTimeUs` confirms:
+- 23:15 — 3,956 µs / 3.956 ms (PASS).
+- 23:45 — 13,802 µs / 13.802 ms (FAIL).
+- 00:15 — 7,015 µs / 7.015 ms (PASS).
+- 00:45 — 10,100 µs / 10.100 ms (FAIL).
+
+The 00:45 sample ran on Worker v423; request ID `d342712a2710123bba4f853750494329`, trace ID `def1e0b3bb3b65f1c9b6a00c3534b2bb`. Trace summary: four spans, no errors, 1,656 ms duration; no function-level CPU attribution is exposed. The 23:45 breach predates PR #1369, so do not attribute the 00:45 breach to the research fix from these samples. The 48-hour p95 10.622 ms / max 13.802 ms remained explicitly legacy baseline-only in release preflight, not a CPU PASS. Strict CPU requirement remains <10 ms. Continue natural sampling and offline attribution; no arbitrary production fix.
+
+
 ## 2026-12-26T00:49Z — PR #1369 RELEASED; research acceptance pending
 
 - Runtime release PR #1369 merged at 00:40:10Z; merge SHA `5a09f3ab0f79d01ab23b56956f3b1983df14313c`; exact candidate `11c5a4b14167ac6758bde27e35a83e2209ecaae7`.

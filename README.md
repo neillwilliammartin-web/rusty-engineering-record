@@ -1,8 +1,8 @@
 # Rusty Moltbook Agent — current handover
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0049.md](CURRENT-HANDOVER-2026-12-26-0049.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0052.md](CURRENT-HANDOVER-2026-12-26-0049.md)
 
-**As of:** 2026-12-26T00:49:00Z
+**As of:** 2026-12-26T00:52:00Z
 
 **Production:** Worker v423 at 100%; version `81ed5cc4-8788-4430-9561-0dd94c6b5f14`; deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`. PR #1369 is merged and controlled release #51872219605 completed SUCCESS at 00:42:16Z.
 
@@ -12,7 +12,7 @@
 
 **Policy:** 50 shared published comments/replies per UTC day across both profiles; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Cron remains `15,45 * * * *`.
 
-**Next:** 01:15 natural Profile A / 01:30 UTC review. CPU 00:45 event summary is 10ms; exact microsecond readback pending. Two old replies remain visible-unverified and quarantined. No manual heartbeat/replay, public test, restart, pause or redeploy.
+**Next:** 01:15 natural Profile A / 01:30 UTC review. Exact CPU: 00:45 = 10.100ms FAIL; 23:45 = 13.802ms FAIL; 00:15 = 7.015ms PASS. No per-function trace attribution; keep CPU issue separate from research fix. Two old replies remain visible-unverified and quarantined. No manual heartbeat/replay, public test, restart, pause or redeploy.
 
 
 

@@ -1,3 +1,8 @@
+## 2026-12-26T00:52Z — CPU evidence correction
+
+Exact Cloudflare scheduled CPU: 23:15 3.956ms PASS; 23:45 13.802ms FAIL; 00:15 7.015ms PASS; 00:45 10.100ms FAIL. 00:45 is Worker v423, trace `def1e0b3bb3b65f1c9b6a00c3534b2bb`, four spans/no errors, no function-level CPU breakdown. 23:45 predates PR #1369; no causal attribution to the research fix. The 48h p95 10.622ms/max13.802ms was baseline-only, not CPU acceptance. Keep strict <10ms and continue natural sampling/offline attribution.
+
+
 ## 2026-12-26 — Research thread-read borrowing and scoped deployment authorization
 
 - Fresh discussion-candidate thread reads use the dedicated three-request thread pool first. Once exhausted, they may borrow only from still-unused optional research capacity because candidates outrank lower-priority RSS/follow work.
