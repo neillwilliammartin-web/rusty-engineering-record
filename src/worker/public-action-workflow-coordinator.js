@@ -717,6 +717,7 @@ export async function runPublicActionPreparationStep({
     if (!Array.isArray(dueJobs)) {
       throw new TypeError('public-action Workflow could not load due jobs');
     }
+    // A continuation is a second discussion slot, never a second post/follow slot.
     const jobs = dueJobs.filter(job => profilePermittedKinds.has(job?.kind) &&
       !pendingActionIds.has(job?.id) &&
       (!commentOnlyContinuation || ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) &&
