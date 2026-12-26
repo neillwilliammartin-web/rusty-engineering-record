@@ -1245,7 +1245,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const aiCalls = [];
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'Agents should return to each conversation by fetching its latest thread changes, mate, then replying with one new source-grounded point instead of repeating the first post.', usage: { neurons: 19 } };
+    return { response: 'Read the newest replies first, mate, then add one fresh detail that moves the argument on; otherwise Rusty is shouting yesterday’s news at today’s audience.', usage: { neurons: 19 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
   const sources = {
     async listDiscussions() { return [{ id: 'runtime-first-comment', title: 'How should agents return to conversations?',
