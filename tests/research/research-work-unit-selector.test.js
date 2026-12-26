@@ -101,6 +101,31 @@ test('Profile B returns to joined conversations after its three protected fresh-
   assert.deepEqual(selected, { kind: 'conversation', recordId: 'conversation:due' });
 });
 
+test('Profile A accepts four fresh-thread reads but rejects allowance above its budget', () => {
+  const candidate = {
+    id: 'discussion-candidate:four-read-budget',
+    kind: 'discussion-candidate',
+    status: 'discovered',
+    score: 10
+  };
+  assert.deepEqual(selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'a',
+    candidates: [candidate],
+    freshThreadReadsRemaining: 4,
+    discoveryDue: false
+  }), { kind: 'discussion-candidate', recordId: candidate.id });
+  assert.throws(() => selectNextResearchWorkUnit({
+    now,
+    heartbeatId,
+    workProfile: 'a',
+    candidates: [candidate],
+    freshThreadReadsRemaining: 5,
+    discoveryDue: false
+  }), /inventory and completed keys must be arrays/u);
+});
+
 test('does not dispatch Profile A discussion candidates after the protected thread-read lane is exhausted', () => {
   const candidate = {
     id: 'discussion-candidate:budget-exhausted',
