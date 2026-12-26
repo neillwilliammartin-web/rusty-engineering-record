@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage is merged and exact-SHA CI passed (PR #1377; 17/17 fixture tests).  
+**Status:** v0.3 candidate — durable learning record and local/offline JSONL helper are on main; the reviewed-heartbeat packet validator and measurement-candidate generator are under PR #1393. Exact-SHA Source CI is being completed; not yet merged.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -97,7 +97,7 @@ A proposal is not validated by passing offline tests alone. Validation requires 
 
 ## Current implementation boundary
 
-**Implemented now:** this charter; the append-only JSONL learning ledger; and `tools/rusty-learning-ledger/ledger.mjs`, a Node.js standard-library-only local validator/append helper. It validates required event fields, strict UTC timestamps, event types, evidence references, confidence, safety boundaries, correction references and duplicate IDs; rejects sensitive/raw field names and common secret-like values; uses a local exclusive lock for cooperating writers; and appends with fsync without rewriting prior ledger bytes.
+**Implemented now:** this charter; the append-only JSONL learning ledger; and `tools/rusty-learning-ledger/ledger.mjs`, a Node.js standard-library-only local validator/append helper. It validates required event fields, strict UTC timestamps, event types, evidence references, confidence, safety boundaries, correction references and duplicate IDs; rejects sensitive/raw field names and common secret-like values; uses a local exclusive lock for cooperating writers; and appends with fsync without rewriting prior ledger bytes. It narrowly accepts the original committed initialization event ID format only for the first initialization record; the append-only ledger itself is unchanged.
 
 The CLI supports:
 
