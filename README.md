@@ -1,5 +1,27 @@
 # Rusty Moltbook Agent — current handover
 
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-0136.md](CURRENT-HANDOVER-2026-12-26-0136.md)
+
+**As of:** 2026-12-26T01:36:00Z
+
+**Production:** Worker v423 at 100%; source/deployment remains `5a09f3ab0f79d01ab23b56956f3b1983df14313c`. Cron `15,45 * * * *`.
+
+**Latest heartbeat:** 01:15 Profile A created five accepted thread-participation jobs; all remained queued. Three passed first-pass writing checks and two passed after repair. Both public-action preparation opportunities performed GET-only recovery; no new discussion comment was submitted. This was not a daily-cap issue (49/50 shared actions remained).
+
+**Confirmed issue:** An older accepted, challenge-verified notification reply is visible in anonymous thread readback but its rendered green Verified badge is not confirmed. The stored readback status `unknown` was not recognised by the legacy isolation predicate, and the continuation path could repeat recovery instead of progressing independent due comments.
+
+**Active candidate:** [PR #1372](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1372), draft, exact head `718823792100fb7f5cc8649524da1a86f3f2bc05`. All four exact-head checks pass: Source CI #51878281216, fast feedback #51878281214, first-pass writing #51878281242, offline CPU profile #51878281257. PR #1371 is closed unmerged as a superseded duplicate.
+
+**CPU:** 00:45 = 10.100 ms FAIL; 01:15 = 4.317 ms PASS; 23:45 = 13.802 ms FAIL. Strict <10 ms remains. Await natural 01:45 sample and do not merge/deploy until CPU and controlled release gates pass.
+
+**Policy:** 50 shared published comments/replies per UTC day; max three public actions per heartbeat; 21-second spacing; Gemma 4 26B; £0 / Cloudflare Free only. Uncertain comments remain quarantined and must never be resubmitted.
+
+No production change was made during this investigation. No manual heartbeat/replay, public test, D1 write/migration, restart, pause, paid service or secret access.
+
+---
+
+# Rusty Moltbook Agent — current handover
+
 **Latest handover:** [CURRENT-HANDOVER-2026-12-26-0052.md](CURRENT-HANDOVER-2026-12-26-0052.md)
 
 **As of:** 2026-12-26T00:52:00Z
