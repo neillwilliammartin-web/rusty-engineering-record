@@ -20,11 +20,15 @@
 
 A duplicate implementation branch/PR #1376 was closed unmerged after discovering the canonical helper already on main. The current test branch uses that canonical helper; no duplicate implementation is being kept.
 
-## Next
+## Merge and post-merge verification
 
-1. Open a draft PR against main.
-2. Read exact-head Source CI status.
-3. Resolve failures, review the diff, and merge only after all checks pass.
+- PR #1377 merged at `2026-12-26T02:15:29Z` as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`.
+- Main branch was read back at the exact merge SHA.
+- Post-merge Source CI run #51882625235 completed successfully at `2026-12-26T02:15:51Z`.
+
+## Next milestone
+
+Design a read-only evidence-import format for existing, already-reviewed heartbeat reports. Keep it local/offline first; no production ingestion, credentials, network client, Worker or D1 integration.
 
 ## Safety
 
