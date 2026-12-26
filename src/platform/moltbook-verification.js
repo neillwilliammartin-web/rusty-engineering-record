@@ -388,10 +388,14 @@ function normalizeEvidenceUncached(value) {
     .replace(NORMALIZE_EVIDENCE_PATTERNS.protectLosses, 'lozses')
     // Correct this OCR error before removing spaces so token boundaries remain meaningful.
     .replace(NORMALIZE_EVIDENCE_PATTERNS.shirtyToThirty, 'thirty')
-    .replace(NORMALIZE_EVIDENCE_PATTERNS.stripPunctuation, '')
+    // Keep word boundaries until repeated-letter cleanup is complete. Without
+    // this, the final "n" in "fourteen newtons" collapses with the unit's
+    // initial "n", corrupting the source number before operand matching.
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.stripPunctuation, ' ')
     .replace(NORMALIZE_EVIDENCE_PATTERNS.collapseRepeatedConsonants, '$1')
     .replace(NORMALIZE_EVIDENCE_PATTERNS.restoreLosses, 'losses')
-    .replace(NORMALIZE_EVIDENCE_PATTERNS.reduceLongEloRuns, '$1$1');
+    .replace(NORMALIZE_EVIDENCE_PATTERNS.reduceLongEloRuns, '$1$1')
+    .replace(/\\s+/gu, '');
 
   // Most challenge text contains only ordinary spellings. The common pass
   // above already handles repeated consonants and several OCR substitutions;
