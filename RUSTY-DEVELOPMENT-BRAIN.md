@@ -33,6 +33,10 @@ The Development Brain is a learning and proposal system, not a production-contro
 - The existing public-only policy, shared maximum of 50 published comments/replies per UTC day, maximum three public actions per heartbeat and 21-second spacing remain unchanged.
 - Keep scheduled mischievous/antagonistic participation additive to Rusty's existing timetable and personality; do not turn him into a repetitive engagement bot.
 
+## Relationship to the engineering event ledger
+
+The existing root-level `ENGINEERING-EVENT-LEDGER.md` remains the canonical append-only record of engineering events: decisions, commits, tests, merges, deployments and handovers. This new learning ledger has a different job: preserve concise, evidence-linked lessons and hypotheses distilled from genuine outcomes. Do not duplicate full engineering event records here; cross-reference their exact event/commit/run identifiers instead.
+
 ## Ledger location and format
 
 Append events to `learning-ledger/2026-12.jsonl`, one complete JSON object per line. Never rewrite or silently delete an existing event. Correct an error by appending a correction event that identifies the original `event_id`.
