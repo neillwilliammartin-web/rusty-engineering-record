@@ -440,6 +440,12 @@ export function assertPacketNotAlreadyImported(packet, ledgerText) {
   return true;
 }
 
+export function prepareMeasurementCandidate(packet, recordedAt, packetSha256, ledgerText = '') {
+  validateHeartbeatPacket(packet);
+  assertPacketNotAlreadyImported(packet, ledgerText);
+  return buildMeasurementCandidate(packet, recordedAt, packetSha256);
+}
+
 function parseOptions(argv) {
   const result = { positionals: [], options: {} };
   for (let i = 0; i < argv.length; i++) {
@@ -489,8 +495,9 @@ async function main(argv) {
   const output = parsed.options.output;
   const recordedAt = parsed.options['recorded-at'];
   if (!output || !recordedAt) fail('prepare requires --output and --recorded-at.');
-  const candidate = buildMeasurementCandidate(
-    packet, recordedAt, createHash('sha256').update(raw).digest('hex')
+  const ledgerText = readFileSync(ledgerPath, 'utf8');
+  const candidate = prepareMeasurementCandidate(
+    packet, recordedAt, createHash('sha256').update(raw).digest('hex'), ledgerText
   );
   const target = resolve(output);
   mkdirSync(dirname(target), { recursive: true });
