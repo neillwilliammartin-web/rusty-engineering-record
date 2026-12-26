@@ -1,3 +1,33 @@
+## 2026-12-26T03:10:25Z — Resume: first natural heartbeat reviewed; evidence packet not appended
+
+**Repository main before this checkpoint:** `2cd10c1218e2dc8d7b180347c3dc1d03be9f822f`.  
+**Runtime:** unchanged. PR #1396 (per-item green Verified badge evidence) is merged; its post-merge Source CI passed. No production Worker deployment was made for the Evolution tooling.
+
+### First reviewed measurement under department-completion-v1
+- Natural heartbeat: `rusty-online-20261226024500000`, Profile B, 26 Dec 2026 02:45 UTC.
+- Reviewed at `2026-12-26T03:02:05Z`; this is the first formal post-policy report located in Notion. No earlier 02:15 report was found; no historical denominator backfill.
+- Workflow `rusty-research-workflow`: success=true, 31/31 steps, 45.100 seconds (02:45:48.142–02:46:33.242Z). Logical status `incomplete`; report status `completed-with-holds`; heartbeat completion step `completed`.
+- Worker `rusty-moltbook-live`: version `099ca7bf-3f1a-41c2-b322-7e94435eec7c`, deployment `b6363c49-3dd1-4358-8f8b-f36c58d8a47e`, 100% traffic; Cron `15,45 * * * *` unchanged.
+- Exact Cron CPU: 3,211 µs (3.211 ms) at 02:45:46Z; preceding 02:15 sample 4,728 µs (4.728 ms). Both natural samples below the 10 ms ceiling.
+- Discovery 7/7, thread reads 3/3, optional research 1/1, four candidate work units completed. RSS work unit `b:bank-of-england-news` deferred; research checkpoint incomplete.
+- Five reply notifications persisted; cursor advanced, more pages remain, two work units pending. One notification-reply action accepted; anonymous thread readback reported visible, but the exact parent URL and individual green Verified badge were not available. It remains visible-unverified and readback-only; no resubmission.
+- PostHog event `rusty_heartbeat_summary` received: `01a2b03c-bbe0-739a-b1ed-7825b5f9c32f`.
+- Fresh post-run resource reserves unavailable. Last reserve snapshot (01:56:49Z) is pre-heartbeat and must not be reported as current.
+
+### Reports and visual companion
+- Notion report: [02:45 UTC — Profile B — 26 December 2026](https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd), page ID `44281aff-b0fd-81ab-a28a-c833ad02accd`.
+- Scorecard: 9 PASS, 1 SAFE HOLD, 1 FAIL, 1 PARTIAL, 4 NOT AVAILABLE and 1 NOT DUE. Per-department raw counts and rolling 30-day counts are included; no blended average.
+- Canva master `DAHehZ6S1pM` copied to `DAHey5Ziw9c` (nine pages). The copy's text has been updated and checked; master untouched. Canva edit transaction `2851305004932375340` remains open and uncommitted. Edit link: `https://www.canva.com/d/aZl4CGumgLknk_m`. Await explicit user visual approval before saving/committing. Thumbnail previews may be cached; do not claim visual approval.
+- Correct publishing policy: shared 50 published comments/replies per API key per UTC day across both profiles; no separate notification-reply publishing sub-cap; maximum three public actions per heartbeat; 21-second spacing. Historical 15/day publishing sub-cap entries are superseded.
+- Two Firecrawl credits used for profile inspection; maintain the 1,000-credit monthly plan ceiling. No further scrape until the exact thread URL is known.
+
+### Evidence-packet / ledger state
+- PR #1394 and PR #1396 are merged offline tooling only. No real heartbeat packet has been imported.
+- The original `learning-ledger/2026-12.jsonl` remains unchanged; no append, rewrite or historical backfill.
+- The public item has no exact parent-thread URL. The strict packet contract requires one exact public readback URL per publicly visible item, so do not fabricate a link or count it as verified. Preserve the observed visible-unverified fact and mark exact public-item evidence unavailable until recovered.
+- Next: obtain explicit user approval for the Canva draft; then prepare the sanitised packet from the reviewed Notion report, run the actual local CLI validator and candidate generator, inspect the candidate, and ask separately before any append. If the local repository/CLI cannot be executed, record that limitation and do not claim validation or append.
+- No Worker, Workflow, Cron, D1 row, secret, binding, model, quota, public-action limit or live activity was changed during this review.
+
 ## 2026-12-26T02:53:56Z — Resume: evidence schema and reporting template aligned
 
 **Canonical main before this checkpoint:** `3b499785448d37dbed7734c73974fe2b8d89e4f1`.  
