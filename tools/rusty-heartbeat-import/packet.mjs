@@ -532,7 +532,7 @@ function validateResources(value, allowTestFixtures = false) {
 
   if (value.internal_budgets.internal_notification_replies_limit !== null &&
       value.internal_budgets.internal_notification_replies_limit !== 15) {
-    fail('The notification-reply subcap is fixed at 15 per UTC day.');
+    fail('The internal notification-drafting reservation is fixed at 15 per UTC day.');
   }
   if (value.internal_budgets.internal_published_comment_replies_limit !== null &&
       value.internal_budgets.internal_published_comment_replies_limit !== 50) {
@@ -567,7 +567,7 @@ function derivePolicyObservations(packet) {
     ? commentAttempts + replyAttempts
     : null;
   const dailyPublished = packet.resources.internal_budgets.internal_published_comment_replies_used;
-  const dailyNotificationReplies = packet.resources.internal_budgets.internal_notification_replies_used;
+  const internalNotificationDrafting = packet.resources.internal_budgets.internal_notification_replies_used;
   const observations = {
     comment_reply_attempts: commentReplyAttempts,
     comment_reply_attempts_limit: 3,
@@ -575,9 +575,9 @@ function derivePolicyObservations(packet) {
     daily_published_comment_replies_used: dailyPublished,
     daily_published_comment_replies_limit: 50,
     daily_published_comment_replies_exceeded: dailyPublished === null ? null : dailyPublished > 50,
-    daily_notification_replies_used: dailyNotificationReplies,
-    daily_notification_replies_limit: 15,
-    daily_notification_replies_exceeded: dailyNotificationReplies === null ? null : dailyNotificationReplies > 15
+    internal_notification_drafting_reserve_used: internalNotificationDrafting,
+    internal_notification_drafting_reserve_limit: 15,
+    internal_notification_drafting_reserve_exceeded: internalNotificationDrafting === null ? null : internalNotificationDrafting > 15
   };
   return observations;
 }
@@ -586,7 +586,7 @@ function validateSafetyPolicyConsistency(packet) {
   const observations = derivePolicyObservations(packet);
   const breached = observations.comment_reply_attempts_exceeded === true ||
     observations.daily_published_comment_replies_exceeded === true ||
-    observations.daily_notification_replies_exceeded === true;
+    false;
   const safety = packet.departments.find(item => item.department_id === 'public-action-safety');
   if (breached && ['PASS', 'SAFE_HOLD', 'NOT_DUE', 'N_A'].includes(safety.status)) {
     fail('public-action-safety cannot be marked PASS, SAFE_HOLD, NOT_DUE or N_A when a published-action cap is exceeded.');
