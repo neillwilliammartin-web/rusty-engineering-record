@@ -40,7 +40,7 @@ const SECRET_PATTERNS = [
   /\b[A-Z0-9_]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|REFRESH[_-]?TOKEN|PASSWORD|PASSWD|SECRET|AUTHORIZATION)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i,
   /\b(?:sk|rk|ghp|gho|ghu|ghs|ghr|xox[baprs])-[-A-Za-z0-9_]{12,}\b/i,
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
-  /https?:\/\/[^\s?#]+\?[^\s#]*(?:token|api[_-]?key|secret|password)=/i
+  /https?:\/\/[^\s?#]+\?[^\s#]*(?:token|api[_-]?key|secret|password|signature|sig|x-amz-[a-z0-9-]+)=/i
 ];
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
 const HANDLE_PATTERN = /(?:^|\s)@[A-Z0-9_]{2,32}\b/i;
