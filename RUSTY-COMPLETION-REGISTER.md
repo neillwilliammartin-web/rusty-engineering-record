@@ -1,3 +1,17 @@
+# Completion record — 26 December 2026, 05:43 UTC — PR #1412 RELEASED
+
+- **Merged source SHA:** `f5478483f57b0d0ac615346e04c1f1648011489b`.
+- **Release run:** #51904403794 SUCCESS at 05:43:32 UTC.
+- **Production:** Worker v432, version `e6992580-89ca-47c1-910b-e5bfc7de4f86`, deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`, 100% traffic.
+- **Exact bundle:** `index.js` SHA-256 `37cb23b2694c2da8181cd2957ca61a8e697f351d738f0363f8a61c3096ea32c1`; source map `c06e4f6a093a892855be2570644909f52551ec3b8d3167aa69e37d048000aae2`; candidate bundle `6f99cd8608e2cb49b51042c2943694e0452af96455dd9608c0060152089f37f3`.
+- **Delivered:** post-execution research-budget snapshot used for continuation selection; due RSS feed selected after the three protected reads; full 280-character final question preserved through compact/fallback prompt; question-first answer guidance; bounded question-alignment diagnostics; prompt v6.
+- **Checks:** merge Source CI #51904403760 PASS; merge first-pass writing #51904403755 PASS; PR-head offline CPU profile #51904063063 PASS (40 offline profiles); offline verification #51904063026 PASS; fast feedback #51904063022 PASS; controlled release #51904403794 PASS.
+- **Safety:** Cloudflare Free/D1 reserve, legacy Cron CPU baseline, exact artifact, safe idle gap, Workflow/bindings and 100% traffic gates passed. No D1 migration/schema/write, no new resource, no paid service, no model/secret/configuration change or public action.
+- **Post-recovery replies:** both uncertain replies visible via public GET at 05:38:57, `verification_status=pending`; neither resubmitted; green badge not confirmed.
+- **Next:** 05:45 natural Profile B / 06:00 review. Confirm Worker v432 CPU <10 ms, RSS progression and first-pass writing.
+
+---
+
 ## 2026-12-26T05:30:07Z — PR #1409 RELEASED: RSS reserve and first-pass writing repair
 
 - PR #1409 merged as `c0233f5bdd51f13e7bb4545970a86f000176022a` from exact tested head `a87eeaf4e456af90e9ecad73490863fba4603c79`.
