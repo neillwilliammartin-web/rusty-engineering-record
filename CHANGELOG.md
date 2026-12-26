@@ -1,3 +1,17 @@
+## RUSTY-20261226-001 — RSS reserve and first-pass question-alignment repair (candidate only)
+
+- **Recorded:** 2026-12-26T05:26:47Z. **Production base:** `rusty-production-release-20261211` at `035322dc65722c10dabba3fd382fe0c3f16af14e`. **Candidate code/test head at diagnosis:** `0f5d270acfdc7a5150c6125921ad88705b3889b9`; branch `fix/rss-reserve-and-first-pass-question-alignment-20261226`.
+- **Live baseline read-back:** Worker `rusty-moltbook-live`, version `099ca7bf-3f1a-41c2-b322-7e94435eec7c`, deployment `b6363c49-3dd1-4358-8f8b-f36c58d8a47e`, 100% traffic; deployed source annotation `035322dc65722c10dabba3fd382fe0c3f16af14e`; Cron `15,45 * * * *`. This candidate is not deployed.
+- **RSS diagnosis:** the 04:45 Profile B diagnostic recorded seven of seven discovery requests, four of four thread reads and one of one optional requests. The Bank of England RSS fetch was deferred locally with `PROTECTED_SUBREQUEST_LANE_EXHAUSTED`; `requestSent=false`. Discussion-thread borrowing and the final-submolt discovery fallback could consume the same single optional request before the due feed scan. This was not Cloudflare account quota exhaustion.
+- **RSS repair:** protect one optional request for due RSS/follow work. Thread reads and the final-submolt fallback may borrow only optional capacity above that reserve. Profile B's single optional request is never borrowed; Profile A may borrow at most three of four. The 11-request research allocation and 50-request Worker ceiling remain unchanged; no new requests or quota.
+- **Writing diagnosis:** three eligible first drafts included one first-pass pass and two independent-critic revisions; a fourth candidate was correctly skipped as no-worthy-contribution. Both repaired records carried the question-alignment lesson. The persisted critic-category allow-list omitted `questionAlignment`, hiding that diagnostic category. The first-pass discussion brief is sharpened to lead with the exact direct answer in sentence one when a question exists.
+- **Writing repair:** persist `questionAlignment` in both safe outcome and failure telemetry; strengthen the initial-discussion instruction. No editorial floor, critic coverage, model assignment, Neuron allowance or repair limit is weakened.
+- **Tests added/updated:** Profile A/B optional-reserve borrowing, Profile B final-submolt deferral, direct-question prompt instruction, critic question-alignment repair, and persisted critic-category telemetry. Exact-SHA Source CI, first-pass writing, fast feedback and offline CPU profile are pending on the final PR head.
+- **Public verification:** the two uncertain replies were checked read-only on the rendered parent thread. Both are visible, neither displays its individual green Verified badge. Both remain quarantined; no resubmission.
+- **Safety:** no production Worker/D1/Workflow/Cron/model/secret/binding/quota change; no D1 migration or production write; no public action, heartbeat replay, challenge replay, synthetic activity, paid service or Barry Onions change. £0 / Cloudflare Free retained.
+
+---
+
 ## 2026-12-23 — consolidated reliability candidate (PR #1050, not yet deployed)
 
 - Repair-forward release policy: automatic Worker rollback and Workflow termination/deletion removed from the live release workflow; emergency rollback retained only in a separate owner-triggered manual workflow with exact-version confirmation.
