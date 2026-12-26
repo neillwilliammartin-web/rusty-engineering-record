@@ -1,3 +1,18 @@
+## 2026-12-26T04:10:07Z — PR #1400 merged; internal drafting reserve semantics corrected
+
+- PR #1400 merged at `2026-12-26T04:09:36Z` from exact tested head `7fc58569668ddd2dc2cdc31f6d231945ce8d2854` as merge commit `ce201da958e5a677e2e4c18c333b7828abd326cd`.
+- Exact-head Rusty Source CI #51894691491 SUCCESS on `7fc58569668ddd2dc2cdc31f6d231945ce8d2854`; post-merge Source CI #51894779320 SUCCESS on merge SHA `ce201da958e5a677e2e4c18c333b7828abd326cd`.
+- Both runs passed 11/11 release-approval fixtures, 18/18 learning-ledger fixtures, 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity checks. Full suite, exact-proof generation and production/isolated build stages were skipped under the repository's no-npm-lockfile conditions; no runtime build or deployment is claimed.
+- Corrected the offline importer: `internal_notification_replies_used/limit` remains the 15/day internal Workers AI notification-drafting reservation and is recorded as `internal_notification_drafting_reserve_*`. It is no longer treated as a public publishing sub-cap or included in public-action-safety violations.
+- Owner-approved public policy remains unchanged: shared 50 published comments/replies per UTC day across both profiles, no separate notification-reply publishing sub-cap, maximum three comment/reply actions per heartbeat and 21-second spacing.
+- Updated evidence contract, Development Brain, ingestion design, operator handbook, decision log, regression fixture and Source CI fixture label. The regression proves a 16/15 internal drafting-reserve observation is retained without changing the fixture's public-action-safety status.
+- No runtime source, production Worker/Workflow/Cron, D1, secrets, bindings, model, quota, live heartbeat, public action, ledger append, paid service or plan changed.
+- The first natural measurement packet remains BLOCKED: the 02:45 reply is visible-unverified, its exact public item URL is unavailable and there is no individual green Verified badge evidence. No URL was invented and no reply was resubmitted.
+
+**Next:** continue the Evolution foundation using offline evidence only. Revisit the 02:45 packet only if an authoritative read-only source supplies the exact public item URL and the required individual rendered verification evidence; otherwise leave the packet and ledger untouched.
+
+---
+
 ## 2026-12-26T04:07:38Z — PR #1400 opened: separate internal drafting reserve from public-action policy
 
 - Current `main` base: `adf12eff41646b8b5ebdc5246d0e70d197cebaba` (PR #1399 merge). PR #1399 merged at 04:04:36Z; post-merge Source CI #51894258698 completed SUCCESS on that exact merge SHA.
