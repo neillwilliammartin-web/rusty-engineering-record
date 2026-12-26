@@ -1292,6 +1292,36 @@ export async function runNotificationReplyDraftStep({
  * The request-budget snapshot is returned alongside the page so every later
  * fresh runtime restores the same heartbeat-scoped notification allowance.
  */
+function safeNotificationInboxReadError(value) {
+  if (!value || typeof value !== 'object') return null;
+  const safeToken = input => typeof input === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(input) ? input : null;
+  const safeName = input => typeof input === 'string' &&
+    /^[A-Za-z][A-Za-z0-9]{0,47}$/u.test(input) ? input : null;
+  const endpoint = typeof value.endpoint === 'string'
+    ? value.endpoint.split('?')[0].slice(0, 120) : null;
+  const status = Number.isInteger(value.status) && value.status >= 100 && value.status <= 599
+    ? value.status : null;
+  const retryAttempts = Number.isInteger(value.retryAttempts) && value.retryAttempts >= 0
+    ? Math.min(10, value.retryAttempts) : null;
+  const result = {
+    name: safeName(value.name),
+    code: safeToken(value.code),
+    endpoint: endpoint?.startsWith('/') ? endpoint : null,
+    status,
+    platformError: safeToken(value.platformError),
+    transportErrorName: safeName(value.transportErrorName),
+    transportErrorCode: safeToken(value.transportErrorCode),
+    transportErrorFingerprint: typeof value.transportErrorFingerprint === 'string' &&
+      /^[a-f0-9]{16}$/iu.test(value.transportErrorFingerprint)
+      ? value.transportErrorFingerprint.toLowerCase() : null,
+    fallbackHostTried: value.fallbackHostTried === true,
+    retryAttempts
+  };
+  return Object.values(result).some(item => item !== null && item !== false)
+    ? Object.freeze(result) : null;
+}
+
 export async function runNotificationInboxPageReadStep({
   step,
   envelope,
@@ -1352,6 +1382,7 @@ export async function runNotificationInboxPageReadStep({
       status: result.status,
       reason: result.reason ?? null,
       notSent: result.notSent === true,
+      error: result.status === 'failed' ? safeNotificationInboxReadError(result.error) : null,
       page: result.status === 'available' ? {
         items: publicItems,
         nextCursor: result.page.nextCursor ?? null,
@@ -1377,6 +1408,7 @@ export async function runNotificationInboxPageReadStep({
       status: persisted.status,
       reason: persisted.reason,
       notSent: persisted.notSent,
+      error: persisted.error ?? null,
       envelope: held,
       page: null,
       stepName

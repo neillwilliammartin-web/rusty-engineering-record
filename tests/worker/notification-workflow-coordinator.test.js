@@ -2405,3 +2405,62 @@ test('completed prioritised notification retries restore the page phase before r
   assert.equal(outcome.envelope.phase, 'notification-page');
   assert.equal(scanCursorCommits, 0, 'a prioritised retry must not advance the normal post scan cursor');
 });
+
+test('failed inbox page preserves safe upstream diagnostics without advancing its durable cursor', async () => {
+  const upstreamError = {
+    name: 'MoltbookApiError',
+    code: 'GEO_BLOCKED',
+    endpoint: '/api/v1/notifications?cursor=private-cursor',
+    status: 403,
+    platformError: 'geo_blocked',
+    platformHint: 'This raw hint is deliberately not retained.',
+    transportErrorName: 'FetchError',
+    transportErrorCode: 'HTTP_403',
+    transportErrorFingerprint: 'abcdef0123456789',
+    fallbackHostTried: true,
+    retryAttempts: 1,
+    message: 'PRIVATE_NOTIFICATION_TEXT_MUST_NOT_BE_RECORDED'
+  };
+  const outcome = await runNotificationInboxPageReadStep({
+    step: durableStep(),
+    envelope: pageEnvelope({ subrequestBudgetSnapshot: snapshot({ notificationUsed: 1 }) }),
+    cursor: 'page-current',
+    limit: 10,
+    env: {},
+    runtimeFactory(_env, options) {
+      return {
+        getSubrequestBudgetSnapshot: () => snapshot({
+          scopeId: options.budgetScopeId,
+          workProfile: options.workProfile,
+          notificationUsed: 2
+        }),
+        ports: {
+          notifications: {
+            async readInboxPageWorkUnit() {
+              return {
+                status: 'failed',
+                reason: 'notification-inbox-read-failed',
+                notSent: false,
+                error: upstreamError
+              };
+            }
+          }
+        }
+      };
+    }
+  });
+
+  assert.equal(outcome.status, 'failed');
+  assert.equal(outcome.reason, 'notification-inbox-read-failed');
+  assert.equal(outcome.error.status, 403);
+  assert.equal(outcome.error.platformError, 'geo_blocked');
+  assert.equal(outcome.error.endpoint, '/api/v1/notifications');
+  assert.equal(outcome.error.transportErrorFingerprint, 'abcdef0123456789');
+  assert.equal(outcome.error.message, undefined);
+  assert.equal(outcome.error.platformHint, undefined);
+  assert.equal(outcome.envelope.cursor.pageCursor, 'page-current');
+  assert.equal(outcome.envelope.completedWorkUnitKeys.length, 0);
+  assert.equal(outcome.envelope.subrequestBudgetSnapshot.lanes.notifications.used, 2);
+  assert.equal(JSON.stringify(outcome).includes('private-cursor'), false);
+  assert.equal(JSON.stringify(outcome).includes('PRIVATE_NOTIFICATION_TEXT'), false);
+});
