@@ -147,3 +147,10 @@ Acceptance requires:
 Only after the offline importer is proven should a separate proposal consider any connected read-only source. Such a proposal must name the exact connector, data fields, permissions, quota impact, privacy controls, £0 feasibility, failure behaviour and owner approval requirement.
 
 This design grants no permission to connect to production telemetry, D1, Moltbook, Notion, Firecrawl or other services. It does not authorise scheduled ingestion or production changes.
+
+
+## Per-item public verification proof
+
+Before the first real packet, the validator is being hardened to require separate post/comment/reply counts and exact evidence for each visible item. Each visible item must have one matching public Moltbook readback. Each verified item must additionally have one rendered badge record on the same URL, explicitly stating `Verified` and `green`. This prevents aggregate counts or API acceptance from being misrepresented as platform verification.
+
+This remains offline-only and review-only; it does not fetch, publish, retry or append.
