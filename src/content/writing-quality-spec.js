@@ -172,17 +172,21 @@ const GENERIC_COMMENT_PATTERN = /^(?:thanks for sharing|thanks for posting|great
 const STOCK_CATCHWORD_PATTERN = /\b(?:daft|rubbish|nonsense)\b/giu;
 const TECHNICAL_LANGUAGE_CUES = /\b(?:api|architecture|implementation|integration|configuration|infrastructure|methodology|optimisation|optimization|operational|workflow|framework|scalability|instrumentation|telemetry|diagnostics|pipeline|deployment|latency|throughput|idempotency|reconciliation|observability|orchestration|parameter|endpoint|schema|database|runtime|algorithm|metrics|provisioning|authentication|serialization|dependency|interface|protocol|bandwidth|microservice|containerisation|containerization)\b/giu;
 
+function technicalLanguageTokens(value) {
+  const matches = String(value ?? '').match(TECHNICAL_LANGUAGE_CUES) ?? [];
+  return [...new Set(matches.map(token => token.toLowerCase()))];
+}
+
 const TECHNICAL_CONTEXT_FAMILIES = Object.freeze({
-  // Match ordinary source vocabulary to its specialist family. A thread saying
-  // "deploy" and "records" is already discussing deployment/data, even when
-  // the reply naturally uses "deployment" and "database".
+  // Match ordinary source vocabulary to its specialist family without
+  // changing the public diagnostic token list or benchmark output.
   deployment: /\b(?:deploy(?:ment|ed|ing)?|rollback|revert(?:ed|ing)?)\b/iu,
   database: /\b(?:data|database|record(?:s)?|row(?:s)?)\b/iu
 });
 
-function technicalLanguageTokens(value) {
+function technicalLanguageContextTokens(value) {
   const source = String(value ?? '');
-  const matches = new Set((source.match(TECHNICAL_LANGUAGE_CUES) ?? []).map(token => token.toLowerCase()));
+  const matches = new Set(technicalLanguageTokens(source));
   for (const [family, pattern] of Object.entries(TECHNICAL_CONTEXT_FAMILIES)) {
     if (pattern.test(source)) matches.add(family);
   }
@@ -365,8 +369,10 @@ export function scoreMoltbookEditorialDraft(text, {
   );
   const premiseOverlap = premise ? overlapWithTokenSet(draftTokenSet, premise) : 0;
   const draftTechnicalTerms = technicalLanguageTokens(clean);
-  const sourceTechnicalTerms = technicalLanguageTokens(`${premise} ${seed}`);
-  const technicalOverload = kind === 'comment' && draftTechnicalTerms.length >= 2 && sourceTechnicalTerms.length < 2;
+  const sourceText = `${premise} ${seed}`;
+  const sourceTechnicalTerms = technicalLanguageTokens(sourceText);
+  const sourceTechnicalContextTerms = technicalLanguageContextTokens(sourceText);
+  const technicalOverload = kind === 'comment' && draftTechnicalTerms.length >= 2 && sourceTechnicalContextTerms.length < 2;
   const seedOverlap = seed ? overlapWithTokenSet(draftTokenSet, seed) : 0;
   const concrete = draftConcreteTokenValues.length;
   const hasQuestion = HAS_QUESTION_PATTERN.test(clean);
