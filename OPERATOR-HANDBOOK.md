@@ -12,10 +12,11 @@
 
 - PR #1399 merged at 04:04:36Z as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; post-merge Source CI #51894258698 passed. It adds mandatory-failure and explicit unavailable-evidence reasons to the offline validator.
 - PR #1400 merged at 04:09:36Z as `ce201da958e5a677e2e4c18c333b7828abd326cd`; exact-head Source CI #51894691491 and post-merge Source CI #51894779320 both passed. The internal 15/day notification-drafting reserve is now correctly separated from public publishing policy.
+- PR #1405 merged at 04:22:46Z as `92fe73349be268cc649187e4d88c04c376c0b748`; exact-head Source CI #51895916191 and post-merge Source CI #51896182792 passed. It restores the intended timestamp chronology: report retrieval after operator review, candidate recording at/after retrieval.
 - Public publishing policy remains one shared 50 published comments/replies per UTC day across both profiles, no notification-only publishing sub-cap, maximum three comment/reply actions per heartbeat and 21-second spacing.
 - The internal 15/day Workers AI notification-drafting reservation remains a separate resource limit. Its overrun is not a public-action cap breach and must not mark public-action-safety FAIL; report it under account-AI-worker-reserves.
 - Both PRs changed offline tooling/documentation only. Full suite and runtime build/proof stages were skipped by Source CI because this baseline has no npm lockfile; no runtime build or deployment is claimed.
-- The first natural measurement packet remains blocked: the 02:45 reply is visible-unverified, its exact public item URL is unavailable, and no individual green Verified badge evidence exists. Do not invent a URL, count it as verified, or resubmit. No ledger append or production integration.
+- The first reviewed 02:45 Profile B packet is validated in draft PR #1406 (47/47 packet tests passed). Its exact parent-thread URL is recovered and included, but the reply remains visible-unverified because no individual green Verified badge was found and `parentRelationConfirmed=false`. Public verification remains FAIL 0/1; public-action safety is SAFE_HOLD 1/1. PR #1404 is closed as superseded. No ledger append or production integration; separate owner approval is required.
 
 ---
 
