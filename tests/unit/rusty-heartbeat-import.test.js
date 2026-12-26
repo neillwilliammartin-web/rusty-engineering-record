@@ -957,7 +957,7 @@ test('validates the real 02:45 reviewed heartbeat packet and emits an offline ca
     'new-public-discussion-comments',
     'The report does not establish a positive eligible discussion-comment denominator.'
   );
-  setDepartment('research-rss', 'PARTIAL', 12, 13, 12, 13, {
+  setDepartment('research-rss', 'PARTIAL', 13, 12, 13, 12, {
     shortfall: 'One RSS work unit remained deferred; the final research checkpoint was not reached.',
     corrective_action: 'Retain the deferred RSS work unit for the next eligible natural run; do not force a retry.',
     next_proof_point: 'A later natural heartbeat completes the remaining RSS checkpoint.'
