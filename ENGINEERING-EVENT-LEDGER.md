@@ -412,3 +412,14 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - No real heartbeat packet imported, no learning-ledger append, no historical backfill, no network/connector/production access, no runtime or live Moltbook action, no D1/Worker/Workflow/Cron/secret/model/quota/limit change and no paid service.
 
 **prepared_at:** `2026-12-26T02:26:52Z`; persisted commit time is authoritative in GitHub metadata.
+
+
+### 2026-12-26T02:30:00Z — validator regex correction; exact-head verification pending
+- Code review found the initial offline packet validator had double-escaped regular expressions for UTC timestamps, HTTPS URL detection and secret scanning. Corrected these expressions in the feature branch before acceptance.
+- Corrected the privacy-source assertion in the fixture test.
+- PR #1388 head at review: `12f1650c9e158823913c2b5443d500997c8776a1`; resume checkpoint updated in the same branch.
+- GitHub check-runs and PR workflow-run queries returned zero for that exact head. Exact-head Rusty Source CI has not been observed running or passing; no test pass is claimed.
+- Local execution was unavailable because the container could not resolve github.com. This is an environment limitation, not evidence of success.
+- No real heartbeat packet import, ledger append, production integration, Worker/Workflow/D1/Cron/Cloudflare/Moltbook action, public activity, or paid service occurred.
+
+**recorded_at:** `2026-12-26T02:30:00Z`.
