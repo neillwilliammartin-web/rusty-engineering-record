@@ -1245,7 +1245,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const aiCalls = [];
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
-    return { response: 'A lasting memory needs the latest thread change, mate; saving only the first post is yesterday’s kettle.', usage: { neurons: 19 } };
+    return { response: 'Agents should return to each conversation by fetching its latest thread changes, mate, then replying with one new source-grounded point instead of repeating the first post.', usage: { neurons: 19 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now } });
   const sources = {
     async listDiscussions() { return [{ id: 'runtime-first-comment', title: 'How should agents return to conversations?',
@@ -2360,6 +2360,48 @@ test('runtime outcome telemetry classifies editorial failures without logging dr
   assert.equal(JSON.stringify(failureLog).includes('Not quite yet.'), false);
   assert.equal(JSON.stringify(failureLog).includes('queue arrival times'), false,
     'the event must not contain the draft, prompt or discussion text');
+});
+
+test('runtime outcome telemetry preserves question-alignment critic categories', async () => {
+  const aiCalls = [];
+  const writerResponses = [
+    'Trust the source receipt, not the dashboard figure; it records the accepted count and resolves the mismatch.',
+    'Trust the underlying source receipt, not the dashboard summary; it records the accepted count and resolves the mismatch.'
+  ];
+  const runtime = createTestRuntime(env({
+    AI: { async run(model, input) {
+      aiCalls.push({ model, input });
+      if (model === '@cf/zai-org/glm-4.7-flash') {
+        return { response: '{"verdict":"revise","categories":["questionAlignment"]}', usage: { neurons: 2 } };
+      }
+      return { response: writerResponses.shift(), usage: { neurons: 12 } };
+    } }
+  }), {
+    fetchImpl: async () => { throw new Error('no network expected for a draft-only regression'); },
+    clock: { now: () => '2026-12-26T05:00:00.000Z' },
+    enforceEditorialScore: true
+  });
+
+  const result = await runtime.writing.draftComment({
+    purpose: 'initial-discussion-comment',
+    compactPrompt: 'initial-discussion',
+    subject: 'A disagreement between the dashboard and source receipt',
+    context: 'The dashboard shows two accepted records, but the source receipt contains only one.',
+    sourceText: 'The dashboard shows two accepted records, but the source receipt contains only one. Which source should we trust?',
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    maxInputChars: 5_200
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(result.repairAttempts, 1);
+  assert.equal(aiCalls.length, 3, 'writer, independent critic and one bounded repair are accounted');
+  const outcome = (await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  })).find(record => record.purpose === 'initial-discussion-comment');
+  assert.ok(outcome);
+  assert.equal(outcome.firstAttemptFailure, 'independent-critic-requested-revision');
+  assert.equal(outcome.criticReview.verdict, 'revise');
+  assert.deepEqual(outcome.criticReview.categories, ['questionAlignment']);
 });
 
 test('core profile check can complete all five required API reads within its protected lane', async () => {

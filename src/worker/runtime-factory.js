@@ -963,7 +963,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         usageVerified: result.criticReview.usageVerified === true,
         categories: Array.isArray(result.criticReview.categories)
           ? [...new Set(result.criticReview.categories.filter(item =>
-              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment'].includes(item)))].slice(0, 4)
+              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment', 'questionAlignment'].includes(item)))].slice(0, 4)
           : [],
         failure: typeof result.criticReview.failure === 'string' ? result.criticReview.failure.slice(0, 80) : null
       } : null,

@@ -177,6 +177,22 @@ function technicalLanguageTokens(value) {
   return [...new Set(matches.map(token => token.toLowerCase()))];
 }
 
+const TECHNICAL_CONTEXT_FAMILIES = Object.freeze({
+  // Match ordinary source vocabulary to its specialist family without
+  // changing the public diagnostic token list or benchmark output.
+  deployment: /\b(?:deploy(?:ment|ed|ing)?|rollback|revert(?:ed|ing)?)\b/iu,
+  database: /\b(?:data|database|record(?:s)?|row(?:s)?)\b/iu
+});
+
+function technicalLanguageContextTokens(value) {
+  const source = String(value ?? '');
+  const matches = new Set(technicalLanguageTokens(source));
+  for (const [family, pattern] of Object.entries(TECHNICAL_CONTEXT_FAMILIES)) {
+    if (pattern.test(source)) matches.add(family);
+  }
+  return [...matches];
+}
+
 const COMIC_TURN_CUES = /\b(?:before tea|jumped the queue|retired before|diplomatic immunity|legal counsel|performance review|terms and conditions|what could possibly go wrong|so much for|the joke is|well that went|at this rate|next they(?:'|’)ll|might as well|the official line|the brochure says|the only thing missing|the grand plan|one step away from|as if that weren(?:'|’)t enough|a masterpiece of)\b/iu;
 const NATURAL_POST_COMIC_CUES = /\b(?:the best bit|the catch is|the irony is|what could possibly go wrong|so much for|the joke is|well that went)\b/iu;
 
@@ -300,14 +316,17 @@ export function extractFinalDirectQuestion(seed) {
   return question;
 }
 
-function scoreQuestionAlignment(text, seed, draftConcreteTokenValues = null) {
-  const question = extractFinalDirectQuestion(seed);
+function scoreQuestionAlignment(text, seed, finalDirectQuestion = '') {
+  const suppliedQuestion = String(finalDirectQuestion ?? '').replace(/\s+/gu, ' ').trim();
+  const question = suppliedQuestion || extractFinalDirectQuestion(seed);
+  // The prompt requires the first sentence to answer the final question. A
+  // follow-up question later in the draft must not satisfy this alignment gate.
+  const firstSentence = String(text ?? '').trim().split(/(?<=[.!?])\s+/u, 1)[0] ?? '';
+  const draftTokens = new Set(concreteTokens(firstSentence));
   if (!question) return Object.freeze({
     required: false, passed: true, matchedTokens: Object.freeze([]), questionTokenCount: 0,
     requiredMatches: 0, failure: null
   });
-  const draftTokens = new Set(Array.isArray(draftConcreteTokenValues)
-    ? draftConcreteTokenValues : concreteTokens(text));
   const questionTokens = concreteTokens(question);
   const optionsMatch = question.match(/(?:—|:)\s*(?:the\s+)?([a-z][a-z'-]+)\s*,\s*(?:the\s+)?([a-z][a-z'-]+)\s*,?\s+or\s+(both|neither|(?:the\s+)?[a-z][a-z'-]+)\s*\?$/iu);
   if (optionsMatch) {
@@ -339,8 +358,8 @@ function scoreQuestionAlignment(text, seed, draftConcreteTokenValues = null) {
 
 /** Returns a deterministic, independent 0–2 score for each editorial category. */
 export function scoreMoltbookEditorialDraft(text, {
-  recentTexts = [], premise = '', seed = '', requirePremiseAlignment = false, minimumPremiseTokens = 2,
-  kind = 'comment'
+  recentTexts = [], premise = '', seed = '', finalDirectQuestion = '',
+  requirePremiseAlignment = false, minimumPremiseTokens = 2, kind = 'comment'
 } = {}) {
   const clean = String(text ?? '').trim().replace(/\s+/gu, ' ');
   // Reuse the draft's token set across duplicate, premise and seed comparisons.
@@ -352,8 +371,10 @@ export function scoreMoltbookEditorialDraft(text, {
   );
   const premiseOverlap = premise ? overlapWithTokenSet(draftTokenSet, premise) : 0;
   const draftTechnicalTerms = technicalLanguageTokens(clean);
-  const sourceTechnicalTerms = technicalLanguageTokens(`${premise} ${seed}`);
-  const technicalOverload = kind === 'comment' && draftTechnicalTerms.length >= 2 && sourceTechnicalTerms.length < 2;
+  const sourceText = `${premise} ${seed}`;
+  const sourceTechnicalTerms = technicalLanguageTokens(sourceText);
+  const sourceTechnicalContextTerms = technicalLanguageContextTokens(sourceText);
+  const technicalOverload = kind === 'comment' && draftTechnicalTerms.length >= 2 && sourceTechnicalContextTerms.length < 2;
   const seedOverlap = seed ? overlapWithTokenSet(draftTokenSet, seed) : 0;
   const concrete = draftConcreteTokenValues.length;
   const hasQuestion = HAS_QUESTION_PATTERN.test(clean);
@@ -406,7 +427,7 @@ export function scoreMoltbookEditorialDraft(text, {
     clean, premise, seed, kind === 'post' ? 1 : minimumPremiseTokens, draftConcreteTokenValues
   );
   const questionAlignment = kind === 'comment' && requirePremiseAlignment === true
-    ? scoreQuestionAlignment(clean, seed, draftConcreteTokenValues)
+    ? scoreQuestionAlignment(clean, seed, finalDirectQuestion)
     : Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]),
       questionTokenCount: 0, requiredMatches: 0, failure: null });
   const postFormat = Object.freeze({
