@@ -888,6 +888,8 @@ function compactWritingBrief(value, kind, { compactNotificationPrompt = false, c
   const compact = {
     version: briefText(source.version, 48) || 'rusty-writing-v1',
     kind,
+    ...(compactDiscussionPrompt && typeof source.finalDirectQuestion === 'string' && source.finalDirectQuestion.trim()
+      ? { finalDirectQuestion: briefText(source.finalDirectQuestion, 280) } : {}),
     ...(source.recentStyleGuard && typeof source.recentStyleGuard === 'object' ? { recentStyleGuard: source.recentStyleGuard } : {}),
     // Compact prompts already state Rusty's voice in their system instruction.
     ...(compactMode ? {} : { voice: briefStrings(source.voice, 3, 80) }),
