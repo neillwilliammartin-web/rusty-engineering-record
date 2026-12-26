@@ -1614,3 +1614,10 @@ Every build, decision, update, fix/patch, test, merge, deployment, verification 
 - After timeout, network failure or interrupted streaming, record `outcome=unknown` with the request time. Inspect remote state and exact SHA before retrying any write, test, merge, public action or deployment.
 - Every test result must identify the exact SHA tested. A successful test on another SHA does not qualify.
 - Maintain one authoritative resume checkpoint and one consolidated runtime candidate. A missing streamed response is neither proof of failure nor proof of success.
+
+
+## Public item verification evidence — follow-up hardening
+
+The merged v1 importer is being strengthened before the first real packet is prepared. The follow-up candidate records post, comment and reply counts separately. Every visible item requires its own exact public Moltbook readback URL. A verified item additionally requires a rendered badge record on that same URL with exact text `Verified` and colour `green`. Aggregate counts or API acceptance alone cannot prove verification.
+
+The candidate remains local/offline and review-only. It does not fetch public items, retry actions, append to the ledger automatically or connect to production. Do not prepare the first real packet until this follow-up has passed exact-head Source CI and is merged.
