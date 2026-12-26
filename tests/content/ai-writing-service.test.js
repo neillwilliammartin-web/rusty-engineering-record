@@ -2256,9 +2256,9 @@ test('compact initial-discussion prompts preserve long final questions and make 
   assert.equal(inputs.length, 1, 'a direct, source-grounded answer should pass on the first draft');
   const prompt = inputs[0].messages[0].content;
   const userPrompt = inputs[0].messages[1].content;
-  assert.ok(prompt.includes(question), 'the system prompt must retain the exact final question');
-  assert.ok(prompt.slice(0, prompt.indexOf('Brief: ')).includes(question),
-    'the dedicated first-pass cue must retain the complete final question, not a 120-character prefix');
+  assert.ok(prompt.includes(question), 'the system prompt brief must retain the complete final question');
+  assert.ok(prompt.slice(0, prompt.indexOf('Brief: ')).includes('Brief.finalDirectQuestion is the exact target'),
+    'the dedicated first-pass cue must explicitly direct the model to answer the full question in the brief');
   assert.ok(userPrompt.includes(question), 'the user prompt must retain the exact source question');
   const briefStart = prompt.lastIndexOf('Brief: ') + 7;
   const briefTail = prompt.slice(briefStart);
