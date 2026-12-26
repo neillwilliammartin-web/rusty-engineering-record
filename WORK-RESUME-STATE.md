@@ -1,3 +1,30 @@
+## 2026-12-26T02:30:00Z — Resume: validator regex correction and exact-head CI pending
+
+**Current branch head:** `12f1650c9e158823913c2b5443d500997c8776a1`; open PR #1388 against `main`.  
+**Scope remains:** offline, operator-prepared sanitised JSON only; candidate output to stdout; no automatic append, external retrieval, production integration or live activity.
+
+Review correction:
+- Exact source review found double-escaped regular expressions in the initial validator draft. The UTC timestamp, URL and secret-detection expressions have been corrected in `tools/rusty-heartbeat-import/packet.mjs`.
+- The test privacy assertion was also corrected in the subsequent exact-head test commit.
+- This is a meaningful validation correction; do not treat earlier unexecuted fixture expectations as proof of correctness.
+
+Verification state:
+- The PR contains the validator, 304-line fixture suite, Source CI test step, and operator/design/handover documentation.
+- GitHub currently reports zero check runs for the latest PR head. Exact-SHA Rusty Source CI has **not** been observed running or passing. No test pass is claimed.
+- Local execution was unavailable because the working container could not resolve github.com; this is an environment limitation, not a passing test.
+- No real heartbeat packet imported and no learning-ledger append occurred.
+
+Next:
+1. Re-read the complete current diff at the exact PR head.
+2. Obtain an exact-head CI run or another reproducible local execution path; investigate why GitHub Actions has not created a run before assuming it is queued.
+3. Fix any demonstrated validator/test defect on this feature branch only.
+4. Merge only after exact-head Source CI and all required gates pass; no deployment follows because this tool is offline-only.
+5. Update this checkpoint and the engineering event ledger with exact test evidence.
+
+No Worker/runtime source, D1, Workflow, Cron, secrets, bindings, limits, model, deployment configuration, production resources, public Moltbook activity, or paid service changed.
+
+---
+
 ## 2026-12-26T02:26:52Z — Resume: implement offline heartbeat packet validator
 
 **Current workstream:** Rusty Evolution milestone 4 — v1 offline validator and deterministic measurement-candidate generator.  
