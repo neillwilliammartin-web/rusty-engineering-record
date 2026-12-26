@@ -1,3 +1,13 @@
+## 2026-12-26T16:10:00Z — PR #1428 RELEASED; Worker v446
+
+- PR #1428 merged at `16:07:58Z` from tested head `9fef2c60f1299071fc12f68fef33fe155280b075`; merge SHA `c2a16245157941509a65fea0aea31b7466effa68`.
+- Controlled release #51972906143 SUCCESS at `16:09:58Z`. Exact-head Source CI, offline verification, first-pass writing, fast feedback and offline CPU profile passed. Merge-SHA Source CI and first-pass passed.
+- Cloudflare GET read-back: Worker v446 / version `63287b05-b8b7-4af3-9049-489553e4af52`, deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`, 100% traffic; deployed `index.js` SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`; Cron unchanged `15,45 * * * *`.
+- PR #1428 fixes actual POST-time and heartbeat-state handoff, explicit legacy notification-only hold clearing, durable RSS cursor refresh and safe no-request cursor-mismatch checkpointing.
+- Pre-release 15:15 Profile A and 15:45 Profile B CPU: 4.503 ms and 4.704 ms. 15:15 comment remains visible-unverified after a `force-direction-ambiguous` challenge (zero answer attempts; no answer POST). 15:45 attempt rejected by HTTP 403 `geo_blocked`, no remote ID.
+- The third issue is not safely forceable: retain the challenge quarantine and exact green Verified badge requirement. GET-only recovery is the next permitted check; no resubmission/replay.
+- **Operational acceptance PENDING:** next natural 16:15 Profile A / review 16:30, then 16:45 Profile B / review 17:00. No manual/synthetic heartbeat, challenge replay, D1 write/migration, paid service or resource/configuration change.
+
 ## 2026-12-26T13:32:50Z — GET-only public reply reconciliation after v438 release
 
 - v438 remains live at 100%: version `15de5001-5def-4c6f-bec6-1f4922bfdc04`, deployment `822d243f-c73d-40d3-b622-0e4f05329f74`, bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`; Cron unchanged.

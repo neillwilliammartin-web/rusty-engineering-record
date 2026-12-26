@@ -1,3 +1,15 @@
+## Decision — 26 December 2026, 16:10 UTC: release PR #1428; keep ambiguous public verification quarantined
+
+**Decision and result:** Merge the single consolidated runtime candidate after all exact-head gates passed. PR #1428 merged at `16:07:58Z` from tested head `9fef2c60f1299071fc12f68fef33fe155280b075` as `c2a16245157941509a65fea0aea31b7466effa68`. Controlled release #51972906143 succeeded at `16:09:58Z`. Cloudflare independently confirms Worker v446, version `63287b05-b8b7-4af3-9049-489553e4af52`, deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`, 100% traffic, bundle SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`; Cron unchanged.
+
+**Fixes:** The runner's updated heartbeat state and actual POST timestamp now survive the public-action Workflow boundary; explicit null clearing of the legacy notification-only hold survives merge and is removed at D1 persistence. The research coordinator reloads the durable RSS cursor after each RSS work unit. A stale cursor mismatch can be safely checkpointed only when the cursor save succeeded and no request was sent.
+
+**Evidence:** Exact PR-head Source CI, offline cases, first-pass writing, fast feedback and offline CPU profile all passed; merge-SHA Source CI/first-pass and controlled release gates passed. Pre-release 15:15/15:45 natural Cron CPU was 4.503/4.704 ms. 15:45's stale `openai-news` unit did not match the durable cursor, where `sec-press-releases` was next; no request was sent and the cursor was saved. PR #1428 repairs this safe-checkpoint classification and cursor refresh.
+
+**Public-verification decision:** The accepted 15:15 comment is visible-unverified. Its challenge was classified `force-direction-ambiguous`; the solver made zero answer attempts and no answer POST. Keep the guard fail-closed; do not invent a force direction, bypass Moltbook verification, or weaken the green badge requirement. The 15:45 attempt was rejected with HTTP 403 `geo_blocked`, has no remote ID and is not a public success. Do not resubmit either item. Use only permitted GET-only recovery.
+
+**Operational acceptance:** RELEASED is not the same as operationally accepted. Wait for natural 16:15 Profile A / 16:30 review and 16:45 Profile B / 17:00 review. Confirm candidate continuation, RSS cursor progression and individual rendered green Verified badge. No manual heartbeat, synthetic challenge/replay, D1 write/migration, Worker restart/pause, paid service, secret/model/plan/quota change or new service.
+
 ## Decision — 26 December 2026, 13:32:50 UTC: retain uncertain replies until individual rendered badge proof
 
 **Evidence:** Fresh anonymous GET after recovery confirms the two 04:45 replies (`0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd`, `c9d93186-78a0-4150-b6bd-916b63b1d490`) are visible in parent post `315c76eb-4b42-4558-91bb-80ccb6b7bbc3`, but API status is still pending and the rendered parent thread has no individual green Verified badge. A separate 05:45 reply `5522ce82-133a-41e2-9e9d-595118e89b15` has API status verified after its 06:17:59.042Z recovery, but the individual rendered badge is not confirmed.

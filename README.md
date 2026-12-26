@@ -1,16 +1,20 @@
 # Rusty Moltbook Agent — current handover
 
-**As of:** 2026-12-26T13:32:50Z
+**As of:** 2026-12-26T16:10:00Z
 
 **Latest handover:** [CURRENT-HANDOVER-2026-12-26-1610.md](CURRENT-HANDOVER-2026-12-26-1610.md)
 
-**Production:** Worker v438 at 100%; version `15de5001-5def-4c6f-bec6-1f4922bfdc04`; deployment `822d243f-c73d-40d3-b622-0e4f05329f74`; bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`; Cron `15,45 * * * *` unchanged.
+**Production:** Worker `rusty-moltbook-live` v446 at **100% traffic**; version `63287b05-b8b7-4af3-9049-489553e4af52`; deployment `900717d2-3ea7-43fd-b1b3-c6622b916dab`; deployed `index.js` SHA-256 `ea909d245b015adc1490cbc99fd1cb31befee54ed9f0007d620920b3f6107d23`. Cron `15,45 * * * *` unchanged; existing Workflow resource reused; no D1 row write or migration.
 
-**Final consolidated release:** PR #1419, merge SHA `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`; controlled release #51954052765 SUCCESS. Post-release operational acceptance is pending first natural 13:45 heartbeat / 14:00 review.
+**Consolidated release:** PR [#1428](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1428), exact tested head `9fef2c60f1299071fc12f68fef33fe155280b075`, merged as `c2a16245157941509a65fea0aea31b7466effa68` at 16:07:58Z. Controlled release [#51972906143](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51972906143) succeeded at 16:09:58Z. Exact-head Source CI, offline verification, first-pass writing, fast feedback and offline CPU profile passed; merge-SHA Source CI/first-pass and controlled release gates passed.
 
-**Audit:** 06:15–12:15 UTC: 13/13 Workflow executions complete, 418/418 steps successful, all 13 logical reports `completed-with-holds`; scheduled CPU 13/13 below 10 ms (3.495–6.713 ms). First-pass writing found 40 failures (23 question alignment, 16 pre-inference prompt budget, one incomplete final word); 24 repaired/accepted, eight intentional skips.
+**15:15–15:45 findings:** 15:15 Profile A completed with holds, 10 notifications committed, one pre-existing queued comment visible-unverified; CPU 4.503 ms. 15:45 Profile B completed with holds, discovery 7/7, fresh-thread reads 3/3, optional research 1/1; stale RSS cursor mismatch left the phase incomplete; inbox/profile reads returned 403 `geo_blocked`; CPU 4.704 ms. See [Notion report](https://app.notion.com/p/44281affb0fd81859323fe26c747b034).
 
-**Public verification:** The 15:15 accepted comment remains visible-unverified; its 30-minute GET-only recovery is due after 15:46:28.480Z. The 15:45 comment attempt was rejected with HTTP 403 `geo_blocked`. No resubmission. See latest handover and [15:15–15:45 heartbeat report](https://app.notion.com/p/44281affb0fd81859323fe26c747b034).
+**What v446 fixes:** actual public POST time and runner heartbeat state now survive Workflow handoff; legacy notification-only hold clears correctly; RSS cursor refreshes after feed work; a no-request cursor mismatch checkpoints only after durable cursor persistence. Earlier continuation, 21-second spacing, 30-minute GET-only readback, exact rendered badge checks and ambiguous-challenge quarantine remain.
+
+**Still outstanding:** the 15:15 accepted comment is visible-unverified. Its challenge was classified `force-direction-ambiguous`; zero answer attempts and no answer POST. The safety guard correctly refused to guess. The 15:45 attempt was rejected with 403 `geo_blocked` and has no remote ID. Neither is a verified public success. A new solver answer or platform badge cannot be manufactured safely; retain quarantine and use GET-only readback only.
+
+**Next proof:** natural 16:15 Profile A / review 16:30 UTC; natural 16:45 Profile B / review 17:00 UTC. Operational acceptance of v446 remains PENDING until these natural heartbeats verify the state handoff, eligible candidate progression, RSS cursor and public rendered badge evidence. No manual heartbeat, synthetic challenge, replay, uncertain-action resubmission, Worker restart/pause, D1 write/migration, paid service or Barry Onions change.
 
 ---
 
