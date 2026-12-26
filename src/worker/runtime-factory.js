@@ -372,17 +372,18 @@ export function createRustyWorkerRuntime(env, {
     discoveryFetch: researchDiscoveryFetch,
     threadReadFetch: researchThreadReadBudgetedFetch
   } = createResearchSubrequestBudgetPools(runtimeFetch, { workProfile, budgetSnapshot: subrequestBudgetSnapshot });
-  // Fresh discussion candidates outrank RSS/follow work. Spend the dedicated
-  // thread-read allowance first, then borrow only still-unused optional research
-  // requests. The discovery pool and the aggregate 11-request research ceiling
-  // remain protected; no additional Cloudflare subrequest capacity is created.
+  // Fresh discussion candidates use the dedicated thread-read allowance first.
+  // They may borrow only optional capacity above a one-request reserve, which
+  // remains available for a due RSS/follow scan. Profile B's single optional
+  // request is therefore never borrowed; the aggregate 11-request ceiling stays fixed.
   const researchThreadReadFetch = async (...args) => {
     try {
       return await researchThreadReadBudgetedFetch(...args);
     } catch (error) {
       if (error?.code !== 'WORKER_SUBREQUEST_BUDGET_EXHAUSTED' ||
           error?.budgetName !== 'research-thread-reads' ||
-          error?.notSent !== true) throw error;
+          error?.notSent !== true ||
+          researchOptionalFetch.getBudgetSnapshot().remaining <= 1) throw error;
       return researchOptionalFetch(...args);
     }
   };
@@ -420,8 +421,8 @@ export function createRustyWorkerRuntime(env, {
   });
   const researchThreadReadClient = createMoltbookReadClient({
     apiKey, fetchImpl: researchThreadReadFetch,
-    // The dedicated thread pool is used first; only after it is exhausted can
-    // higher-priority discussion candidates borrow unused optional research requests.
+    // The dedicated thread pool is used first; discussion candidates may borrow
+    // optional capacity only above the one-request RSS/follow reserve.
     connectionRetries: 0
   });
   const researchDiscoveryReadClient = createMoltbookReadClient({
@@ -530,11 +531,17 @@ export function createRustyWorkerRuntime(env, {
     getDiscussionThreadBudgetSnapshot: () => {
       const dedicated = researchThreadReadBudgetedFetch.getBudgetSnapshot();
       const optional = researchOptionalFetch.getBudgetSnapshot();
+      const borrowableOptional = Math.max(0, optional.limit - 1);
+      const limit = dedicated.limit + borrowableOptional;
+      // Optional requests may belong to RSS/follow work rather than thread
+      // reads. Counting them conservatively prevents the resumed Workflow from
+      // overestimating thread capacity after any optional request was spent.
+      const used = dedicated.used + Math.min(optional.used, borrowableOptional);
       return Object.freeze({
         name: 'research-thread-reads',
-        limit: dedicated.limit + optional.limit,
-        used: dedicated.used + optional.used,
-        remaining: dedicated.remaining + optional.remaining
+        limit,
+        used,
+        remaining: Math.max(0, limit - used)
       });
     },
     listDiscussions: researchDiscoverySources.listDiscussions,
@@ -958,7 +965,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
         usageVerified: result.criticReview.usageVerified === true,
         categories: Array.isArray(result.criticReview.categories)
           ? [...new Set(result.criticReview.categories.filter(item =>
-              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment'].includes(item)))].slice(0, 4)
+              ['originality', 'specificity', 'personality', 'readerValue', 'witAndEdge', 'premiseAlignment', 'questionAlignment'].includes(item)))].slice(0, 4)
           : [],
         failure: typeof result.criticReview.failure === 'string' ? result.criticReview.failure.slice(0, 80) : null
       } : null,
