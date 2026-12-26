@@ -1,3 +1,10 @@
+## 2026-12-26T02:15:57Z — Rusty Development Brain helper validated
+
+- Canonical offline tool: `tools/rusty-learning-ledger/ledger.mjs`.
+- Exact-head Source CI run #51882537145 passed for PR #1377: 17/17 learning-ledger fixture tests and 11/11 release-approval tests. The workflow YAML and parity checks also passed.
+- Tests use temporary local files only. The helper is not connected to heartbeat execution or production resources.
+- The next proposed milestone is described in `RUSTY-EVIDENCE-INGESTION-DESIGN.md`. It is read-only/offline and emits candidate observations for review; it must not append automatically or access production credentials.
+
 ## 2026-12-26T02:13:10Z — Rusty Development Brain ledger helper and tests
 
 - Canonical helper: `tools/rusty-learning-ledger/ledger.mjs` (already on main). Do not create a duplicate copy under `scripts/`.
