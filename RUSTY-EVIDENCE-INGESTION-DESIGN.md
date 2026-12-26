@@ -1,9 +1,15 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design proposal; no importer or production integration implemented.  
+**Status:** v0.2 — offline manifest validator/candidate emitter implemented on a feature branch; exact-head fixture CI pending. No live report has been imported and no production integration exists.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
+
+## Implementation status — 26 December 2026
+
+The first implementation is `tools/rusty-learning-ledger/evidence-intake.mjs`. It validates a manually curated, owner-reviewed JSON manifest against an allowlisted Markdown source pinned to a Git commit and SHA-256. It verifies the source heading/line range and exact evidence references, checks the 100% department-count arithmetic, keeps pre-policy metrics null, distinguishes green Verified badges from API-only/visible-unverified items, and preserves exact Cron microseconds versus rounded Observability milliseconds.
+
+It emits structured candidate observations to stdout only. It does not parse arbitrary report prose, write files, append to the learning ledger, schedule itself, call the network, or connect to production. Its tests use temporary local Git repositories and fixture reports only. No real heartbeat report is imported in this milestone.
 
 ## 1. Purpose
 
