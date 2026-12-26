@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design; the offline v1 heartbeat packet validator/candidate generator is merged via PR #1394. A v0.4 hardening follow-up is testing mandatory-failure scoring and explicit unavailable reasons. No automatic ingestion or production integration.  
+**Status:** v0.1 design; the offline v1 heartbeat packet validator/candidate generator and mandatory-failure/unavailable-reason hardening are present on main at `adf12eff41646b8b5ebdc5246d0e70d197cebaba` (exact-main Source CI #51894258698 succeeded). A follow-on offline correction aligns the shared 50/day publishing policy and packet timestamp chronology; exact-head CI is pending. No automatic ingestion or production integration.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
