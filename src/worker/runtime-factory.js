@@ -322,6 +322,53 @@ function createLimits() {
   });
 }
 
+const SAFE_PIPELINE_ERROR_CODES = new Set([
+  'writing-system-prompt-exceeds-reserved-input-limit',
+  'writing-context-exceeds-reserved-input-limit',
+  'approved-post-source-does-not-fit-reserved-input',
+  'ai-quota-lock-read-failed',
+  'ai-quota-lock-persist-failed',
+  'ai-usage-settlement-failed'
+]);
+const SAFE_PIPELINE_ERROR_STAGES = new Set([
+  'writing-prompt-budget',
+  'pre-inference-reservation',
+  'workers-ai-inference',
+  'workers-ai-response',
+  'usage-settlement',
+  'writing-pipeline',
+  'repair-pipeline'
+]);
+
+function safePipelineErrorCode(value) {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  if (SAFE_PIPELINE_ERROR_CODES.has(normalized)) return normalized;
+  return /^[A-Z][A-Z0-9_]{1,48}$/u.test(value) ? value : null;
+}
+
+function safePipelineErrorStage(value) {
+  return typeof value === 'string' && SAFE_PIPELINE_ERROR_STAGES.has(value) ? value : null;
+}
+
+function safePipelineErrorName(value) {
+  return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(value) ? value : null;
+}
+
+function safePromptBudgetDiagnostics(value) {
+  if (!value || typeof value !== 'object') return null;
+  const metric = key => Number.isFinite(value[key]) && value[key] >= 0
+    ? Math.min(10_000_000, Math.trunc(value[key])) : null;
+  const result = {
+    systemPromptChars: metric('systemPromptChars'),
+    inputLimit: metric('inputLimit'),
+    minimumUserPromptChars: metric('minimumUserPromptChars'),
+    briefChars: metric('briefChars'),
+    skillInstructionChars: metric('skillInstructionChars')
+  };
+  return Object.values(result).some(item => item !== null) ? Object.freeze(result) : null;
+}
+
 /** Build Rusty's real adapters around Cloudflare Worker bindings. */
 export function createRustyWorkerRuntime(env, {
   clock = { now: () => new Date().toISOString() },
@@ -974,13 +1021,14 @@ function actionableWritingLessonReasons(reasons, contentType) {
         ? input.appliedWritingFeedbackRules : []).slice(0, 6)
         .filter(rule => typeof rule === 'string').map(rule => rule.slice(0, 240)),
       repairDiagnostics: result?.repairDiagnostics && typeof result.repairDiagnostics === 'object' ? {
-        failureClass: result.repairDiagnostics.failureClass === 'pipeline-error' ? 'pipeline-error' : 'unknown',
-        failureStage: ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement', 'writing-pipeline', 'repair-pipeline'].includes(result.repairDiagnostics.failureStage)
-          ? result.repairDiagnostics.failureStage : null,
-        pipelineErrorName: typeof result.repairDiagnostics.pipelineErrorName === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(result.repairDiagnostics.pipelineErrorName)
-          ? result.repairDiagnostics.pipelineErrorName : null,
-        pipelineErrorCode: typeof result.repairDiagnostics.pipelineErrorCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(result.repairDiagnostics.pipelineErrorCode)
-          ? result.repairDiagnostics.pipelineErrorCode : null,
+        failureClass: ['pipeline-error', 'prompt-budget'].includes(result.repairDiagnostics.failureClass)
+          ? result.repairDiagnostics.failureClass : 'unknown',
+        failureStage: safePipelineErrorStage(result.repairDiagnostics.failureStage),
+        pipelineErrorName: safePipelineErrorName(result.repairDiagnostics.pipelineErrorName),
+        pipelineErrorCode: safePipelineErrorCode(result.repairDiagnostics.pipelineErrorCode),
+        pipelineErrorCauseName: safePipelineErrorName(result.repairDiagnostics.pipelineErrorCauseName),
+        pipelineErrorCauseCode: safePipelineErrorCode(result.repairDiagnostics.pipelineErrorCauseCode),
+        promptBudget: safePromptBudgetDiagnostics(result.repairDiagnostics.promptBudget),
         providerInvoked: typeof result.repairDiagnostics.providerInvoked === 'boolean' ? result.repairDiagnostics.providerInvoked : null
       } : null,
       responseDiagnostics: result?.responseDiagnostics ? {
@@ -990,15 +1038,15 @@ function actionableWritingLessonReasons(reasons, contentType) {
         // storing raw provider messages, prompts or credentials.
         providerCode: typeof result.responseDiagnostics.providerCode === 'string'
           ? result.responseDiagnostics.providerCode.slice(0, 64) : null,
-        failureStage: ['workers-ai-inference', 'workers-ai-response', 'writing-pipeline', 'usage-settlement', 'pre-inference-reservation'].includes(result.responseDiagnostics.failureStage)
-          ? result.responseDiagnostics.failureStage : null,
+        failureStage: safePipelineErrorStage(result.responseDiagnostics.failureStage),
         providerInvoked: typeof result.responseDiagnostics.providerInvoked === 'boolean' ? result.responseDiagnostics.providerInvoked : null,
         providerErrorName: typeof result.responseDiagnostics.providerErrorName === 'string'
           ? result.responseDiagnostics.providerErrorName.slice(0, 32) : null,
-        pipelineErrorName: typeof result.responseDiagnostics.pipelineErrorName === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(result.responseDiagnostics.pipelineErrorName)
-          ? result.responseDiagnostics.pipelineErrorName : null,
-        pipelineErrorCode: typeof result.responseDiagnostics.pipelineErrorCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(result.responseDiagnostics.pipelineErrorCode)
-          ? result.responseDiagnostics.pipelineErrorCode : null,
+        pipelineErrorName: safePipelineErrorName(result.responseDiagnostics.pipelineErrorName),
+        pipelineErrorCode: safePipelineErrorCode(result.responseDiagnostics.pipelineErrorCode),
+        pipelineErrorCauseName: safePipelineErrorName(result.responseDiagnostics.pipelineErrorCauseName),
+        pipelineErrorCauseCode: safePipelineErrorCode(result.responseDiagnostics.pipelineErrorCauseCode),
+        promptBudget: safePromptBudgetDiagnostics(result.responseDiagnostics.promptBudget),
         providerHttpStatus: Number.isInteger(result.responseDiagnostics.providerHttpStatus) && result.responseDiagnostics.providerHttpStatus >= 400 && result.responseDiagnostics.providerHttpStatus <= 599
           ? result.responseDiagnostics.providerHttpStatus : null,
         providerCauseCode: typeof result.responseDiagnostics.providerCauseCode === 'string' && /^[A-Z0-9_]{2,48}$/u.test(result.responseDiagnostics.providerCauseCode)
@@ -1112,6 +1160,9 @@ function actionableWritingLessonReasons(reasons, contentType) {
         provider_error_name: safeProviderErrorName,
         pipeline_error_name: response.pipelineErrorName ?? repair.pipelineErrorName ?? null,
         pipeline_error_code: response.pipelineErrorCode ?? repair.pipelineErrorCode ?? null,
+        pipeline_error_cause_name: response.pipelineErrorCauseName ?? repair.pipelineErrorCauseName ?? null,
+        pipeline_error_cause_code: response.pipelineErrorCauseCode ?? repair.pipelineErrorCauseCode ?? null,
+        prompt_budget: response.promptBudget ?? repair.promptBudget ?? null,
         provider_http_status: response.providerHttpStatus ?? null,
         provider_message_class: response.providerMessageClass ?? null,
         reservation_stage: ['pre-inference-reservation', 'workers-ai-inference', 'workers-ai-response', 'usage-settlement', 'writing-pipeline', 'repair-pipeline'].includes(reservation.stage)
@@ -1245,19 +1296,24 @@ function actionableWritingLessonReasons(reasons, contentType) {
     });
     } catch (error) {
       if (isD1DailyResourceLimitError(error)) throw error;
-      const pipelineErrorName = typeof error?.name === 'string' && /^[A-Za-z][A-Za-z0-9]{0,31}$/u.test(error.name)
-        ? error.name : 'Error';
-      const pipelineErrorCode = typeof error?.code === 'string' && /^[A-Z0-9_]{2,48}$/u.test(error.code.toUpperCase())
-        ? error.code.toUpperCase() : null;
+      const pipelineErrorName = safePipelineErrorName(error?.name) ?? 'Error';
+      const pipelineErrorCode = safePipelineErrorCode(error?.code);
+      const pipelineErrorCauseName = safePipelineErrorName(error?.cause?.name);
+      const pipelineErrorCauseCode = safePipelineErrorCode(error?.cause?.code);
+      const failureStage = safePipelineErrorStage(error?.stage) ?? 'writing-pipeline';
+      const promptBudget = safePromptBudgetDiagnostics(error?.draftDiagnostics?.promptBudget);
       drafted = {
         accepted: false,
         reason: 'draft-pipeline-failed',
         responseDiagnostics: {
-          failureClass: 'pipeline-error',
-          failureStage: 'writing-pipeline',
+          failureClass: error?.draftDiagnostics?.failureClass === 'prompt-budget' ? 'prompt-budget' : 'pipeline-error',
+          failureStage,
           providerInvoked: typeof error?.providerInvoked === 'boolean' ? error.providerInvoked : null,
           pipelineErrorName,
-          pipelineErrorCode
+          pipelineErrorCode,
+          pipelineErrorCauseName,
+          pipelineErrorCauseCode,
+          promptBudget
         }
       };
     }
