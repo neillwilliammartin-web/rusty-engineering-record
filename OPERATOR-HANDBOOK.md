@@ -1,3 +1,14 @@
+## 2026-12-26T01:40:20Z — public-comment publishing fairness fix released as Worker v425
+
+- Natural 01:15 Profile A evidence: five accepted thread-participation jobs remained queued while both public-action preparation opportunities performed GET-only recovery of old visible-unverified notification replies; 49/50 shared daily actions remained. This was queue starvation, not daily cap exhaustion.
+- Root cause combined an anonymous readback status mismatch (`unknown` was not accepted by the legacy safe-isolation predicate) and a continuation path that returned for readback recovery rather than allowing independent due comments to progress.
+- PR #1372 merged as `1d9f178e8d84bdfb9b8f829b519abd62527c7339` from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d`; deployed by controlled release #51878615626 as Worker v425, version `1fc1253e-3e0f-4bfa-a24d-cdf59721defd`, 100% traffic. Exact deployed index SHA-256 `9031c701b1be17d31565af4dde9b59ac394e6c47bd225cf8d7ed2a4968c3fd9c`.
+- First pass remains recovery-first and GET-only. A verified API receipt with matching visible anonymous thread identity and explicit missing rendered badge can be safely isolated, but is not reported as publicly verified. On matching same-heartbeat continuation, independent due comments/replies may progress only when every pending marker is safely isolated; pending action IDs stay excluded. No uncertain item is resubmitted. Posts/follows remain blocked; Profile B allowlist unchanged.
+- Existing Workflow, D1/AI/secret bindings, standard usage model and Cron `15,45 * * * *` preserved. Cloudflare Free/D1 reserve, exact artifact/proof, configuration dry-runs, no-migration/no-write, idle-gap, exact bundle and 100%-traffic gates passed. No paid service, plan/quota, model, secret, public-action limit or spacing change.
+- PR #1371 closed unmerged as superseded; exact tested head and later source tip are preserved in RECYCLE-BIN. PR #1372's tested source branch is also archived at its exact SHA.
+- **Operational acceptance remains pending** the next natural 01:45 Profile B / 02:00 review and 02:15 Profile A / 02:30 review. Verify independent comment progression, no duplicate/resubmission, rendered green Verified badges and exact CPU. Keep old visible-unverified replies quarantined. Strict natural CPU acceptance remains <10ms; one 01:15 pass does not erase prior breaches.
+
+
 ## 2026-12-26T00:52Z — CPU evidence correction
 
 Exact Cloudflare scheduled CPU: 23:15 3.956ms PASS; 23:45 13.802ms FAIL; 00:15 7.015ms PASS; 00:45 10.100ms FAIL. 00:45 is Worker v423, trace `def1e0b3bb3b65f1c9b6a00c3534b2bb`, four spans/no errors, no function-level CPU breakdown. 23:45 predates PR #1369; no causal attribution to the research fix. The 48h p95 10.622ms/max13.802ms was baseline-only, not CPU acceptance. Keep strict <10ms and continue natural sampling/offline attribution.
