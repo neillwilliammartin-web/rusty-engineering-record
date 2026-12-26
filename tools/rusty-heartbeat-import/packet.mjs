@@ -194,8 +194,8 @@ function validateCountPair(eligible, completed, name, status, departmentId, mand
   if (status === 'PARTIAL' && (eligible === 0 || completed === 0 || completed >= eligible)) {
     fail(name + ' PARTIAL requires 0 < completed < eligible.');
   }
-  if (status === 'FAIL' && (eligible === 0 || completed !== 0)) {
-    fail(name + ' FAIL requires a positive denominator and zero completed checks.');
+  if (status === 'FAIL' && (eligible === 0 || (completed !== 0 && !mandatoryFailure))) {
+    fail(name + ' FAIL requires a positive denominator; a non-zero numerator needs a separately evidenced mandatory_failure.');
   }
   if (status === 'NOT_DUE' && (eligible !== 0 || completed !== 0)) {
     fail(name + ' NOT_DUE requires eligible = completed = 0.');
