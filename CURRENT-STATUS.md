@@ -1,3 +1,15 @@
+## 2026-12-26T04:13:27Z — validator hardening merged; 02:45 evidence URL recovered
+
+- PR #1399 merged to `main` as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`. Exact-head Source CI passed on `1ccb26ca5d78952c0eab9d0b3889cfdb641b1a44`; post-merge Source CI run `51894258698` passed on the merge commit. The 46 heartbeat-import tests, ledger tests and release-approval tests passed. The full offline/build steps that require a package lock remain skipped by this repository baseline.
+- PR #1399 changes only the offline heartbeat evidence validator, its tests and operator documentation. No Worker, Workflow, Cron, D1 row, live Moltbook action, model, secret, binding, quota or paid service changed.
+- The 02:45 Profile B Notion report now has an evidence correction addendum. Correct action ID: `notification-reply:d8837465-0323-4265-8c58-e0c6bb2ad956`; remote comment ID: `0dbc390c-cf4e-4917-896e-6905f2613c07`. The earlier action ID printed in the report did not match the Workflow step or a D1 intent record.
+- A read-only D1 SELECT on the matching action-intent record recovered parent post ID `dcb270da-99d6-4db0-89fe-23f1fad4cdc3`; zero rows written. The canonical URL builder at release commit `035322dc65722c10dabba3fd382fe0c3f16af14e` maps it to `https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3`.
+- Workflow readback remains visible=true, threadListed=true, verificationStatus=pending, rendered badge found=false, verified=false, parentRelationConfirmed=false. The public-verification department remains FAIL 0/1; no resubmission.
+- The first 02:45 packet can now be prepared with an exact thread URL and the corrected source chain. It has not yet been validated or appended. The learning ledger remains unchanged; separate owner approval is still required before any append.
+- The nine-page Canva copy was saved after approval; master untouched. The Notion report has the correction; Canva has not yet been refreshed with that correction.
+
+---
+
 ## 2026-12-26T04:01:24Z — exact public-readback evidence checked; first packet remains blocked
 
 - Read-only Cloudflare Workflow instance inspection: `rusty-online-20261226024500000`, workflow `rusty-research-workflow`, step `rusty-online-20261226024500000:28:public-readback:public-readback:d61e5f03-1`, attempt 1; step status `complete`.
