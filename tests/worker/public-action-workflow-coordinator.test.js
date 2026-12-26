@@ -3345,3 +3345,84 @@ test('a visible-unverified local challenge failure does not starve independent c
   ]);
   assert.equal(calls.some(call => call[0] === 'POST'), false);
 });
+
+
+test('normal public-action Workflow result carries the runner heartbeat state instead of stale D1 state', async () => {
+  const step = durableStep();
+  const submittedAt = '2026-12-22T00:31:08.469Z';
+  const staleState = {
+    ...heartbeatState(),
+    lastPublicWriteAt: '2026-12-22T00:30:30.000Z',
+    lastCommentLane: {
+      dayUtc: '2026-12-22', lane: 'notification', at: '2026-12-22T00:30:30.000Z'
+    },
+    commentActionsByHeartbeat: { heartbeatId, count: 0 },
+    notificationReplyDailyLimitHold: {
+      status: 'exhausted', dayUtc: '2026-12-20', resetAt: '2026-12-21T00:00:00.000Z'
+    }
+  };
+  const runnerState = {
+    ...staleState,
+    lastPublicWriteAt: submittedAt,
+    lastCommentLane: { dayUtc: '2026-12-22', lane: 'discussion', at: submittedAt },
+    commentActionsByHeartbeat: { heartbeatId, count: 1 },
+    notificationReplyDailyLimitHold: null
+  };
+  const threadJob = {
+    ...job,
+    id: 'thread-participation:state-handoff',
+    idempotencyKey: 'moltbook:thread-participation:state-handoff',
+    kind: 'thread-participation',
+    state: 'queued',
+    payload: { postId: 'post-state-handoff', parentCommentId: 'parent-state-handoff', text: 'A public discussion reply.' }
+  };
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return structuredClone(staleState); },
+      async listPendingPublicActionSubmissions() { return []; },
+      async listDueJobs() { return [threadJob]; },
+      async listPublicActionStatesForJobs() { return []; }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot({ workProfile: 'b' })
+  };
+  const pendingHeartbeatCompletion = {
+    finishedAt: now,
+    finalStatus: 'held',
+    completionReason: 'public-action-held',
+    deadlineReached: false
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write', workProfile: 'b' }),
+    env: {},
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      assert.equal(input.deferResearchToCoordinator, true);
+      return {
+        status: 'held',
+        job: threadJob,
+        publicWrites: 1,
+        pendingHeartbeatCompletion,
+        heartbeatState: runnerState,
+        publicReadbackEvidence: {
+          available: true, visible: true, threadListed: true,
+          parentRelationConfirmed: false, remoteId: 'remote-comment'
+        },
+        publicVerificationStatus: 'quarantined',
+        subrequestBudgetSnapshot: snapshot({ workProfile: 'b' })
+      };
+    }
+  });
+
+  assert.equal(result.status, 'held');
+  assert.equal(result.publicWrites, 1);
+  assert.equal(result.lastPublicWriteAt, submittedAt);
+  assert.equal(result.heartbeatState.lastPublicWriteAt, submittedAt);
+  assert.deepEqual(result.heartbeatState.commentActionsByHeartbeat, {
+    heartbeatId, count: 1
+  });
+  assert.equal(result.heartbeatState.lastCommentLane.lane, 'discussion');
+  assert.equal(result.heartbeatState.notificationReplyDailyLimitHold, null);
+});

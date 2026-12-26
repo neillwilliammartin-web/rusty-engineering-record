@@ -812,7 +812,7 @@ export async function runPublicActionPreparationStep({
           kind: prepared.kind,
           utcDate: prepared.utcDate
         }),
-        heartbeatState: updatedHeartbeatState,
+        heartbeatState: result.heartbeatState ?? updatedHeartbeatState,
         profileCheckSummary: result.profileCheck ?? profileCheckSummary ?? null,
         subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
       };
@@ -846,9 +846,11 @@ export async function runPublicActionPreparationStep({
       publicWrites: result.publicWrites ?? 0,
       readbackOnlyRecovery: result.readbackOnlyRecovery === true,
       lastPublicWriteAt: (result.publicWrites ?? 0) > 0
-        ? updatedHeartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt
+        ? result.heartbeatState?.lastPublicWriteAt ??
+          updatedHeartbeatState?.lastPublicWriteAt ?? current.lastPublicWriteAt
         : current.lastPublicWriteAt,
       pendingHeartbeatCompletion: result.pendingHeartbeatCompletion ?? null,
+      heartbeatState: result.heartbeatState ?? updatedHeartbeatState,
       profileCheckSummary: result.profileCheck ?? profileCheckSummary ?? null,
       subrequestBudgetSnapshot: runtime.getSubrequestBudgetSnapshot()
     };

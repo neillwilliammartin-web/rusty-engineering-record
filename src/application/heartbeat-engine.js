@@ -1113,7 +1113,8 @@ function buildHeartbeatFinishResult(input, finalStatus, details, finishedAt, com
         deadlineReached: input.pendingHeartbeatCompletion.deadlineReached
       }
     } : {}),
-    ...extra
+    ...extra,
+    heartbeatState: structuredClone(input.heartbeatState)
   };
 }
 
@@ -2308,7 +2309,7 @@ export async function runHeartbeat(input, ports) {
     // Clear legacy notification-only holds: notification replies now draw from
     // the same shared 50/day comment ledger as ordinary and joined comments.
     if (COMMENT_POLICY.NOTIFICATION_PER_DAY >= COMMENT_POLICY.PER_DAY) {
-      if (input.heartbeatState) delete input.heartbeatState.notificationReplyDailyLimitHold;
+      if (input.heartbeatState) input.heartbeatState.notificationReplyDailyLimitHold = null;
       delete input.notificationReplyBudgetHold;
       delete input.notificationReplyBudgetHoldUntil;
       delete input.notificationReplyBudgetSnapshot;
@@ -2324,7 +2325,7 @@ export async function runHeartbeat(input, ports) {
     const storedResetAt = typeof hold.resetAt === 'string' ? hold.resetAt : null;
     const storedResetMs = Date.parse(storedResetAt ?? '');
     if (!Number.isFinite(storedResetMs) || storedResetMs <= currentNowMs) {
-      delete input.heartbeatState.notificationReplyDailyLimitHold;
+      input.heartbeatState.notificationReplyDailyLimitHold = null;
       delete input.notificationReplyBudgetDiagnostics;
       delete input.notificationReplyBudgetSnapshot;
       if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
@@ -2352,7 +2353,7 @@ export async function runHeartbeat(input, ports) {
     const limitingBuckets = notificationTemporarilyHeld || notificationExhausted || !hasCount
       ? ['notificationReplies'] : [];
     if (!limitingBuckets.length) {
-      delete input.heartbeatState.notificationReplyDailyLimitHold;
+      input.heartbeatState.notificationReplyDailyLimitHold = null;
       delete input.notificationReplyBudgetDiagnostics;
       delete input.notificationReplyBudgetSnapshot;
       if (isNotificationOnlyBudgetDiagnostics(input.resourceBudgetDiagnostics)) {
@@ -2595,11 +2596,16 @@ export async function runHeartbeat(input, ports) {
       workProfile: effectiveWorkProfile === 'a' || effectiveWorkProfile === 'b' ? effectiveWorkProfile : null,
       readbackOnly: effectiveWorkProfile === 'b' && isReadbackRecoveryJob(job)
     });
-    if (communityResult.conservativeWriteGapStartedAt) input.heartbeatState.lastPublicWriteAt = communityResult.conservativeWriteGapStartedAt;
-    else if (communityResult.publicWrites > 0) input.heartbeatState.lastPublicWriteAt = now;
+    const publicWriteAt = communityResult.conservativeWriteGapStartedAt ??
+      communityResult.submittedAt ??
+      communityResult.submissionEvidence?.submittedAt ??
+      now;
+    if (communityResult.conservativeWriteGapStartedAt || communityResult.publicWrites > 0) {
+      input.heartbeatState.lastPublicWriteAt = publicWriteAt;
+    }
     if (job.kind === 'thread-participation' &&
         (communityResult.publicWrites > 0 || communityResult.conservativeWriteGapStartedAt)) {
-      recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind, now);
+      recordCommentActionAttempt(input.heartbeatState, logicalHeartbeatId, job.kind, publicWriteAt);
     }
     let writingExampleSaved = null;
     if (job.kind === 'thread-participation' && communityResult.resolution?.state === 'visible') {

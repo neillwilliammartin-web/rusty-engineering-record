@@ -1580,6 +1580,13 @@ function mergeWorkflowPublicActionHeartbeatState(persistedState, workflowState, 
     merged.notificationReplyActionsByHeartbeat = notificationReplyActions;
   }
 
+  // The shared 50/day policy has no separate notification-only sub-cap.
+  // Persist the explicit in-memory clear of this legacy marker.
+  if (Object.prototype.hasOwnProperty.call(workflowState, 'notificationReplyDailyLimitHold') &&
+      workflowState.notificationReplyDailyLimitHold === null) {
+    delete merged.notificationReplyDailyLimitHold;
+  }
+
   return merged;
 }
 

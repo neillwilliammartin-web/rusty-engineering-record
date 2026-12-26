@@ -2564,6 +2564,42 @@ test('a ready community discussion takes priority over a waiting notification re
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
+test('returns actual community submission time and heartbeat state to the Workflow coordinator', async () => {
+  const scheduledAt = '2026-12-07T13:00:00.000Z';
+  const submittedAt = '2026-12-07T13:00:08.469Z';
+  const h = createHarness({ now: submittedAt, visibleIds: ['discussion-state-handoff'] });
+  h.heartbeatState.notificationReplyDailyLimitHold = {
+    status: 'exhausted',
+    dayUtc: '2026-12-06',
+    resetAt: '2026-12-07T00:00:00.000Z'
+  };
+  const discussion = job(
+    'discussion-state-handoff', 'thread-participation', 2, submittedAt, scheduledAt
+  );
+
+  const result = await engine.runHeartbeat({
+    runId: 'discussion-state-handoff',
+    logicalHeartbeatId: 'discussion-state-handoff',
+    scheduledAt,
+    scheduledTime: Date.parse(scheduledAt),
+    leaseMs: 60_000,
+    jobs: [discussion],
+    heartbeatState: h.heartbeatState,
+    deferResearchToCoordinator: true
+  }, h.ports);
+
+  assert.equal(result.publicWrites, 1);
+  assert.equal(result.heartbeatState.lastPublicWriteAt, submittedAt,
+    'the conservative gap must start at the actual POST time, not the scheduled slot');
+  assert.deepEqual(result.heartbeatState.commentActionsByHeartbeat, {
+    heartbeatId: 'discussion-state-handoff', count: 1
+  });
+  assert.equal(result.heartbeatState.lastCommentLane.lane, 'discussion');
+  assert.equal(result.heartbeatState.lastCommentLane.at, submittedAt);
+  assert.equal(result.heartbeatState.notificationReplyDailyLimitHold, null,
+    'the retired notification-only hold is cleared in the returned state');
+});
+
 test('fresh discussion work gets the action slot before an older readback-only reservation', async () => {
   const now = '2026-12-07T13:01:00.000Z';
   const h = createHarness({ now, visibleIds: ['fresh-discussion-comment'] });
