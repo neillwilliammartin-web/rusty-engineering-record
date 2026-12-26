@@ -15,8 +15,8 @@ Unrelated refactors and micro-optimisations, extra monitoring/observer projects,
 - £0 spend; Cloudflare Free only; Gemma 4 26B remains the primary AI brain.
 - Preserve natural :15/:45 UTC scheduling and existing public-only action limits.
 - Public success requires authoritative rendered green Verified badge evidence. API-only or uncertain results are not PASS and must never be blindly resubmitted.
-- Preserve staged promotion and exact previous-version rollback.
-- CPU improvement is measured after activation, not required before deployment. Incomplete or out-of-threshold post-activation evidence invokes the existing acceptance/rollback gates.
+- Preserve staged promotion and record the exact previous version; rollback is manual emergency-only, never automatic.
+- CPU improvement is measured after activation, not required before deployment. Incomplete or out-of-threshold post-activation evidence holds further promotion for review; it never triggers automatic rollback. Emergency rollback remains a deliberate manual action.
 - Writing-quality performance comparisons are informational only; functional draft checks remain required.
 
 Built from the live release branch as a single-commit candidate. No production deployment is performed by this candidate construction.
