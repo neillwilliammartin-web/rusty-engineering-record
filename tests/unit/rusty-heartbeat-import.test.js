@@ -307,6 +307,7 @@ test('rejects pre-policy heartbeats and changed policy identifiers', () => {
     reviewed_at: '2026-12-26T01:55:59Z',
     rolling_30d_window_start_at: '2026-12-26T01:55:59Z'
   });
+  old.report_source.retrieved_at = '2026-12-26T01:50:00Z';
   assert.throws(() => validateFixturePacket(old), /Pre-policy heartbeat/);
   assert.throws(() => validateFixturePacket(packet({ measurement_policy_version: 'other' })), /owner-approved policy/);
   assert.throws(() => validateFixturePacket(packet({ measurement_policy_effective_at: '2026-12-26T02:03:21Z' })), /owner-approved policy/);
