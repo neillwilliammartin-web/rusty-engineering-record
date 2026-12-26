@@ -1,3 +1,26 @@
+## 26 December 2026 — v436 release confirmation and follow-up candidate PR #1419
+
+**Previous controlled release:** PR #1418 was merged and its controlled release run [#51953103624](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51953103624) completed successfully. Cloudflare independently confirms Worker **v436**, version `400bb898-e8d1-4625-9777-cc49248c8a45`, deployment `9254eaac-22ec-4f1b-80c7-f622603415d5`, at **100% traffic**. The deployed Worker bundle SHA-256 is `d3da3d392f14b9a704900b5e594f0fc8b7a1bbc6f3451d1f7bffe4266f9c483b`. Cron remains exactly `15,45 * * * *` UTC. The `rusty-research-workflow` resource is present with the exact expected name, class and script binding.
+
+**Follow-up source candidate:** PR #1419. Its tested code head before this documentation-only marker update was `30598ad93b4f4145c17359ce24fda9648e24f960`. It adds question-type-specific answer-shape cues for direct discussion questions, controlled semantic equivalents for responsibility/workflow/goalpost/naming wording, and content-free capture of first-attempt question-alignment metrics and recovered-failure telemetry.
+
+**Exact code-head validation on `30598ad93b4f4145c17359ce24fda9648e24f960`:**
+- Source CI #51953288877 — PASS.
+- First-pass writing regression #51953288923 — PASS.
+- Offline verification regression #51953288903 — PASS.
+- Offline CPU profile #51953288870 — PASS.
+- Fast PR feedback #51953288921 — PASS.
+
+The initial failed check runs on earlier PR #1419 commits were caused by test setup/diagnostic-capture omissions. Those were corrected and the five checks above passed on the exact code head. This marker changes documentation only; the controlled release workflow must still run every mandatory check on the exact merged release commit.
+
+**Post-v436 operational validation:** the latest natural Workflow instance available at marker preparation is `rusty-online-20261226131500000`, completed before v436 deployment. Therefore post-release operational acceptance remains **PENDING** until the next natural :45 UTC heartbeat is checked. No synthetic or manual heartbeat, replay or public test action is permitted.
+
+**Unchanged constraints:** £0 budget / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies per UTC day; maximum three public actions per heartbeat; 21-second spacing; public-only behaviour; green Verified badge requirement; existing RSS/discovery allocations; no D1 migration or manual write; no paid service, quota increase, secret/binding change, Cron change, Worker restart/pause, Workflow replay or Barry Onions change.
+
+This marker is part of PR #1419 and requests a guarded follow-up release only after owner merge. The controlled workflow must independently rerun exact-merge-SHA Source CI, first-pass writing, offline verification and CPU profile; verify immutable artifact and reproducible build; run production and legacy-safe staging dry-runs; exclude migrations and D1 writes; verify account-wide Cloudflare Free and D1 reserves, exact Workflow resource/bindings, unchanged Cron and a safe natural-heartbeat idle window; recheck the exact release head; and independently confirm the final deployed version at 100% traffic. If any gate fails, leave v436 live and repair forward. Post-release operational validation remains pending until a natural heartbeat and its evidence are checked.
+
+---
+
 ## 2026-12-26 13:13 UTC — guarded retry of PR #1414 after historical Workflow inventory reconciliation
 
 **Consolidated runtime candidate:** PR #1414, merge commit `e3688d974a2d8612b0f10ee497b7ed9e8856326c`. It contains the source-first compact writing fallback, safe prompt-budget/failure diagnostics, and durable safe notification-inbox error details. It changes no public-action limits, Gemma routing, verification requirements, Cron, D1 schema or production secrets.
