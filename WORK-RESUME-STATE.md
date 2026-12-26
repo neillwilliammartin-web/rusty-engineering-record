@@ -1,3 +1,15 @@
+## 2026-12-26T04:12:16Z — stale PR #1397 closed; source branch preserved
+
+- PR #1397 closed unmerged at 04:12:05Z after exact branch diff review. Exact PR head `6089b0763f7c0bd5d8faed27fb0850e0b072cab7`; branch `docs/rusty-evidence-packet-v1-1-20261226` remains preserved.
+- The branch was 50 commits behind current `main` and retained obsolete contract claims: 15/day notification-reply publishing sub-cap, 42 packet tests, missing mandatory-failure/unavailable-reason fields, and an incorrect mandatory ledger argument for candidate CLI. These conflict with merged PRs #1399/#1400 and current implementation.
+- Per-item public readback/green Verified rules and useful evidence separation are already represented in current `main`. No unique required change justified rebasing or merging this stale branch.
+- Current authoritative implementation remains PR #1399 merge `adf12eff41646b8b5ebdc5246d0e70d197cebaba` and PR #1400 merge `ce201da958e5a677e2e4c18c333b7828abd326cd`; both exact-head and post-merge Source CI passed.
+- No branch deletion, source rewrite, production/runtime change, live heartbeat, public action or ledger append.
+
+**Next:** proceed with the Development Brain only when evidence can be validated; the 02:45 packet remains blocked by missing exact public item URL and individual green Verified badge evidence.
+
+---
+
 ## 2026-12-26T04:11:18Z — post-merge documentation readback complete
 
 - Current `main` documentation head: `1ecacc9904c623a3c240214c12357111dcff2e85`.
