@@ -348,6 +348,12 @@ test('requires explicit reasons for unavailable resource counters and preserves 
   assert.equal(validateHeartbeatPacket(input), true);
 });
 
+test('preserves resource usage above a reported limit instead of hiding a quota breach', () => {
+  const input = packet();
+  input.resources.cloudflare_worker_requests_used = 100001;
+  assert.equal(validateHeartbeatPacket(input), true);
+});
+
 test('rejects non-Notion, mismatched and retrieved-before-review source references', () => {
   const external = packet();
   external.report_source.url = 'https://example.com/report';
