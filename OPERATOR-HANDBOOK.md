@@ -1,10 +1,10 @@
-## 2026-12-26T02:52:37Z — department scoring hardening candidate
+## 2026-12-26T04:07:57Z — current offline heartbeat importer status
 
-PR #1399 candidate adds two explicit scorecard safeguards:
-- A non-zero numerator may be labelled FAIL only when `mandatory_failure` identifies a required failed gate and the department row has supporting evidence. Otherwise, some checks passed and some failed means PARTIAL.
-- NOT_AVAILABLE, PENDING and N_A require `unavailable_reason`; null rolling counts require `rolling_30d_unavailable_reason`.
-
-The 17-department packet still carries raw counts; percentages are derived. A missing rolling denominator is not zero and must not be scored. This follow-up is not merged until exact-head Source CI passes. No packet append or production integration is part of it.
+- Main commit `adf12eff41646b8b5ebdc5246d0e70d197cebaba` contains the scorecard hardening: a non-zero numerator may be FAIL only with an evidenced `mandatory_failure`; NOT_AVAILABLE, PENDING and N_A require explicit `unavailable_reason`; unknown rolling counts require `rolling_30d_unavailable_reason`.
+- Exact-main Source CI run #51894258698 completed SUCCESS on that commit. This validates the offline source/test change only; it is not a runtime build or deployment.
+- Follow-on correction is being prepared on `fix/rusty-heartbeat-import-policy-alignment-20261226-v2`: remove the obsolete notification-reply 15/day publishing sub-cap from the packet validator and align source/candidate timestamps with the contract. Exact-head CI remains pending.
+- Current public policy is one shared 50 actually published comments/replies per UTC day across both profiles, no separate notification-reply publishing sub-cap, maximum three comment/reply attempts per heartbeat and 21-second spacing.
+- The importer remains operator-prepared and offline. No packet has been appended, no historic backfill has occurred, and no production integration or live Moltbook action is authorised by this work.
 
 ---
 
