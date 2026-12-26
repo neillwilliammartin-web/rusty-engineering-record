@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design proposal; no importer or production integration implemented.  
+**Status:** v0.1 design; the offline v1 heartbeat packet validator/candidate generator is merged via PR #1394. No automatic ingestion or production integration.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
