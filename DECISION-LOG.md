@@ -1890,3 +1890,16 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - No production setting or live resource changed.
 
 **recorded_at:** `2026-12-26T02:53:56Z`.
+
+
+## 2026-12-26T03:10:25Z — first reviewed natural heartbeat and strict public evidence boundary
+
+- The first formal post-policy report is the natural Profile B heartbeat `rusty-online-20261226024500000`, reviewed at 03:02:05Z. No earlier 02:15 report was found in Notion; no historical backfill.
+- Workflow succeeded 31/31 steps in 45.100 seconds, but logical status was incomplete / completed-with-holds because RSS research did not checkpoint. Exact Cron CPU was 3.211 ms; preceding natural sample 4.728 ms; both below 10 ms.
+- One notification reply was accepted and anonymous thread readback reported visible. No exact parent URL or individual green Verified badge was available; keep visible-unverified, do not resubmit, and do not count it as verified.
+- The strict packet contract requires one exact public readback URL per publicly visible item. If the URL is unavailable, preserve the fact as unknown/unavailable; never invent a link or weaken the rule.
+- Notion report page `44281aff-b0fd-81ab-a28a-c833ad02accd`; Canva master `DAHehZ6S1pM` copied to `DAHey5Ziw9c`, nine-page edit transaction `2851305004932375340` remains uncommitted pending user visual approval.
+- Publishing policy is shared 50/day across both profiles, no separate notification publishing sub-cap, max three per heartbeat, 21-second spacing. Historical 15/day publishing references are superseded.
+- No packet import, ledger append, production change or live activity occurred. Candidate generation must be run locally and reviewed before a separate append approval.
+
+**recorded_at:** `2026-12-26T03:10:25Z`.
