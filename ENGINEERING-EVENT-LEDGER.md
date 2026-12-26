@@ -436,3 +436,18 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - No heartbeat imported, no learning-ledger append/backfill, no production resource/runtime change, no live Moltbook activity, no paid service.
 
 **event_at:** `2026-12-26T02:37:15Z`; **recorded_at:** `2026-12-26T02:39:00Z`.
+
+
+## 2026-12-26T02:44:37Z — PR #1394 merged: offline reviewed-heartbeat packet v1
+- PR #1394 merged to `main` from exact tested head `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a`.
+- Merge commit: `59633d22431ae8404400c42ec70f11404703b1f7`; main now points to this commit.
+- Exact PR-head Rusty Source CI #51885637391 SUCCESS on `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a`: release-approval fixtures 11/11, learning-ledger fixtures 18/18, heartbeat packet fixtures 28/28, committed ledger validation and default-branch parity passed.
+- Post-merge Rusty Source CI #51885777809 SUCCESS on exact merge SHA `59633d22431ae8404400c42ec70f11404703b1f7` at 02:44:56Z; the same 11/11, 18/18 and 28/28 fixture suites passed, committed ledger validation passed.
+- The full repository offline suite and production/isolated build/proof steps were skipped by the repository's no-lockfile conditions. This PR adds offline tooling only; no production build/deployment was required or performed.
+- Added strict operator-prepared sanitised packet validation, deterministic candidate generation to stdout, exact 17-department measurements and derived percentages, explicit unavailable reasons, exact rolling 30-day window, public visibility vs green Verified, exact Cron microseconds, source chronology, duplicate/correction chain checks and local-only boundaries.
+- Corrected the canonical ledger helper to accept only the existing first initialization marker's historical uppercase T/Z ID format; append-only ledger bytes unchanged.
+- No real heartbeat imported; no ledger append/backfill; no Notion/Cloudflare/D1/Moltbook/Firecrawl/network/AI retrieval; no production credentials or integration; no Worker/Workflow/D1/Cron/binding/secret/model/limit/deployment change; no live public activity; no paid service.
+- PR #1388 and #1393 closed unmerged as stale/superseded; their branches and audit history retained. PR #1394 is canonical.
+- Next: first eligible natural heartbeat after policy-effective time is 02:45 Profile B, review 03:00 UTC. Prepare one sanitised packet, validate and preview the candidate only; do not append without separate explicit approval.
+
+**event_at:** `2026-12-26T02:44:37Z`; **recorded_at:** `2026-12-26T02:44:56Z`.
