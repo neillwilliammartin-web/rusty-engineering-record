@@ -1,19 +1,18 @@
 # Rusty Moltbook Agent — current handover
 
-**As of:** 2026-12-26T22:57:00Z
+**As of:** 2026-12-26T23:51:45Z
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-26-2257.md](CURRENT-HANDOVER-2026-12-26-2257.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-26-2351.md](CURRENT-HANDOVER-2026-12-26-2351.md)
 
-**Production:** Worker `rusty-moltbook-live` v449 at **100% traffic**; version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`. Cron `15,45 * * * *` unchanged. No deployment or production D1 write/migration during the 22:45 review.
+**Production:** Last independently confirmed Worker `rusty-moltbook-live` v449 at 100% traffic; version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`. Cron `15,45 * * * *` unchanged. No deployment or production D1 write/migration during this review.
 
-**Single consolidated runtime candidate:** PR [#1434](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1434), exact head `acef656823fc6a09542f4fef19084922b650be6c`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`, OPEN / ready for review / NOT MERGED / NOT DEPLOYED. It includes the bounded second comment-only continuation after GET-only recovery and the notification-inbox diagnostic propagation fix. All four exact-head checks passed.
+**Single consolidated runtime candidate:** PR [#1434](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1434), exact head `5e44448f4a59b4386a7333db997fffda23ccfb38`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`, OPEN / UNMERGED / NOT DEPLOYED. All five exact-head checks passed: source CI, fast feedback, first-pass writing, offline verification and offline CPU profile. Exact candidate artifact ID `17942738555`; bundle SHA-256 `f7fdd015463060365808f25d56685ada4103d51bd352dcab4c1175f476a2cf5e`.
 
-**22:45 Profile B:** Worker invocation outcome `ok`, CPU 3,428 µs (3.428 ms), wall 1,459 ms, no error-level Worker events. Durable report: inbox read failed (cursor held); public-profile/comment requests returned 403 `geo_blocked`; comment rejected, no remote ID, no public visibility or green Verified badge. Research checkpoint completed. Exact inbox error was not retained retrospectively; the candidate now preserves sanitised diagnostics for future failures. [Full ten-section heartbeat report and 17-department scorecard](https://app.notion.com/p/44281affb0fd81a0a287faddcdfe73dd).
+**23:15 safety finding:** one legacy unreviewed joined-discussion job reached Moltbook with an EVM wallet/USDC payment solicitation. It was accepted and visible, but no rendered green Verified badge was confirmed. It remains visible-unverified; no retry, edit or deletion. PR #1434 now requires a final saved editorial review at job creation and publication, and blocks EVM wallet-transfer instructions across discussion, ordinary-comment and notification-reply routes. The guard does not claim coverage for Bitcoin/Solana or bank/IBAN destinations.
 
-**Release hold:** controlled release #52018034185 failed safely at 22:28:42Z because D1 reads were 4,402,797, above the protected 3.75m reserve threshold; rows written 15,523. No upload or traffic change. Recheck fresh Cloudflare Free/D1 reserve after 00:00 UTC. No bypass.
+**Release hold:** the prior D1 snapshot was 4,402,797 reads / 15,523 writes, above the protected 3.75m read threshold. Recheck a fresh account-wide Cloudflare Free/D1 snapshot after 00:00 UTC; do not assume reset or bypass. The 23:45 natural heartbeat is due for review at 00:00.
 
-**Next:** continue natural heartbeat reviews and add only confirmed compatible fixes to #1434. 00:00 is a conditional release target, not permission to bypass a failed gate.
-
+**Next:** inspect the natural 23:45 heartbeat; recheck exact PR head and all gates; verify the fresh D1/Free reserve. If all pass, use only the controlled release workflow. No automatic rollback; manual emergency rollback only.
 ---
 
 
