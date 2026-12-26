@@ -86,6 +86,47 @@ function durableStepStore() {
   };
 }
 
+function createSubmittedContinuationOutcome({
+  envelope, actionId, jobKind, writtenAt, completion, activeRun, profileCheckSummary
+}) {
+  const activeActionEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
+    phase: 'public-write',
+    workUnit: { kind: 'public-action', recordId: actionId },
+    subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+  });
+  const publicActionsLane = activeActionEnvelope.subrequestBudgetSnapshot.lanes['public-actions'];
+  const snapshotAfterWrite = {
+    ...activeActionEnvelope.subrequestBudgetSnapshot,
+    lanes: {
+      ...activeActionEnvelope.subrequestBudgetSnapshot.lanes,
+      'public-actions': {
+        ...publicActionsLane,
+        used: publicActionsLane.used + 1,
+        remaining: publicActionsLane.remaining - 1
+      }
+    }
+  };
+  const nextEnvelope = advanceHeartbeatWorkflowEnvelope(activeActionEnvelope, {
+    phase: 'public-readback',
+    workUnit: { kind: 'public-readback', recordId: actionId },
+    completedWorkUnit: true,
+    publicWrites: activeActionEnvelope.publicWrites + 1,
+    lastPublicWriteAt: writtenAt,
+    subrequestBudgetSnapshot: snapshotAfterWrite
+  });
+  return {
+    status: 'submitted',
+    job: { id: actionId, kind: jobKind, state: 'completed' },
+    actionId,
+    readbackOnlyRecovery: false,
+    publicWrites: 1,
+    pendingHeartbeatCompletion: completion,
+    heartbeatState: { activeRun, lastPublicWriteAt: writtenAt },
+    profileCheckSummary,
+    envelope: nextEnvelope
+  };
+}
+
 function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, includePostScheduling = false, now = scheduledAt, researchMetrics = null } = {}) {
   const calls = [];
   calls.inboxLimits = [];
@@ -2447,8 +2488,15 @@ test('Profile A continues public actions after readback-only thread recovery and
     completionReason: 'public-action-processed',
     deadlineReached: false
   };
+  const thirdCompletion = {
+    finishedAt: '2026-12-21T20:17:20.000Z',
+    finalStatus: 'processed',
+    completionReason: 'public-action-processed',
+    deadlineReached: false
+  };
   const oldActionId = 'thread-d19a2db5-6a7a-4e0f-ba25-09d636e2286c';
   const newActionId = 'thread-participation:new-after-research';
+  const secondNewActionId = 'thread-participation:second-after-research';
   let preparationCalls = 0;
   let readbackCalls = 0;
   const baseRuntimeFactory = publicActionReadyRuntimeFactory(runtime, researchCalls);
@@ -2467,7 +2515,7 @@ test('Profile A continues public actions after readback-only thread recovery and
     step,
     env: {},
     runtimeFactory,
-    publicActionPreparationStep: async ({ envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck }) => {
+    publicActionPreparationStep: async ({ envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck, commentOnlyContinuation }) => {
       preparationCalls += 1;
       if (preparationCalls === 1) {
         assert.equal(leaseContinuation, undefined);
@@ -2518,6 +2566,28 @@ test('Profile A continues public actions after readback-only thread recovery and
         };
       }
 
+      if (preparationCalls === 3) {
+        assert.ok(researchCalls.count > 0, 'the third public-action pass must run after research');
+        assert.deepEqual(leaseContinuation, {
+          runId,
+          startedAt: slot,
+          leaseExpiresAt
+        });
+        assert.equal(commentOnlyContinuation, true);
+        assert.deepEqual(reusedProfileCheck, profileCheckSummary);
+        assert.equal(envelope.phase, 'public-write');
+        assert.equal(envelope.publicWrites, 1);
+        return createSubmittedContinuationOutcome({
+          envelope,
+          actionId: secondNewActionId,
+          jobKind: 'thread-participation',
+          writtenAt: '2026-12-21T20:17:00.000Z',
+          completion: thirdCompletion,
+          activeRun,
+          profileCheckSummary
+        });
+      }
+
       assert.ok(researchCalls.count > 0, 'the second public-action pass must run after research');
       assert.deepEqual(leaseContinuation, {
         runId,
@@ -2593,6 +2663,7 @@ test('Profile A continues public actions after readback-only thread recovery and
           })
         };
       }
+      if (readbackCalls === 2) {
       assert.equal(pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
       return {
         status: 'processed',
@@ -2619,15 +2690,45 @@ test('Profile A continues public actions after readback-only thread recovery and
           subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
         })
       };
+      }
+      assert.equal(readbackCalls, 3);
+      assert.equal(pendingHeartbeatCompletion.finishedAt, thirdCompletion.finishedAt);
+      return {
+        status: 'processed',
+        actionId: secondNewActionId,
+        job: { id: secondNewActionId, kind: 'thread-participation', state: 'completed' },
+        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+        publicReadback: 'visible-unverified',
+        publicVerificationStatus: 'unverified',
+        publicReadbackEvidence: {
+          available: true,
+          visible: true,
+          verified: false,
+          remoteId: 'remote-second-new-thread-comment',
+          commentId: 'remote-second-new-thread-comment',
+          threadListed: true,
+          renderedVerificationStatus: 'unknown'
+        },
+        heartbeatState,
+        pendingHeartbeatCompletion,
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          completedWorkUnit: true,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        })
+      };
     }
   });
 
-  assert.equal(preparationCalls, 2);
-  assert.equal(readbackCalls, 2);
+  assert.equal(preparationCalls, 3);
+  assert.equal(readbackCalls, 3);
   assert.ok(researchCalls.count > 0);
-  assert.equal(outcome.publicActionJobId, newActionId);
-  assert.equal(outcome.publicActionWrites, 1);
-  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
+  assert.equal(outcome.publicActionJobId, secondNewActionId);
+  assert.equal(outcome.publicActionWrites, 2);
+  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, thirdCompletion.finishedAt);
+  assert.ok(outcome.publicActionJobIds.includes(newActionId));
+  assert.ok(outcome.publicActionJobIds.includes(secondNewActionId));
   assert.ok(outcome.publicActionRecoveryEvidence.some(item => item.actionId === oldActionId));
   assert.equal(outcome.envelope.phase, 'complete');
 });
@@ -2653,8 +2754,15 @@ test('Profile A continues public actions after readback-only notification-reply 
     completionReason: 'public-action-processed',
     deadlineReached: false
   };
+  const thirdCompletion = {
+    finishedAt: '2026-12-21T20:17:20.000Z',
+    finalStatus: 'processed',
+    completionReason: 'public-action-processed',
+    deadlineReached: false
+  };
   const oldActionId = 'notification-reply:old-after-readback';
   const newActionId = 'notification-reply:new-after-research';
+  const secondNewActionId = 'notification-reply:second-after-research';
   let preparationCalls = 0;
   let readbackCalls = 0;
   const baseRuntimeFactory = publicActionReadyRuntimeFactory(runtime, researchCalls);
@@ -2673,7 +2781,7 @@ test('Profile A continues public actions after readback-only notification-reply 
     step,
     env: {},
     runtimeFactory,
-    publicActionPreparationStep: async ({ envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck }) => {
+    publicActionPreparationStep: async ({ envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck, commentOnlyContinuation }) => {
       preparationCalls += 1;
       if (preparationCalls === 1) {
         assert.equal(leaseContinuation, undefined);
@@ -2722,6 +2830,28 @@ test('Profile A continues public actions after readback-only notification-reply 
           profileCheckSummary,
           envelope: nextEnvelope
         };
+      }
+
+      if (preparationCalls === 3) {
+        assert.ok(researchCalls.count > 0, 'the third public-action pass must run after research');
+        assert.deepEqual(leaseContinuation, {
+          runId,
+          startedAt: slot,
+          leaseExpiresAt
+        });
+        assert.equal(commentOnlyContinuation, true);
+        assert.deepEqual(reusedProfileCheck, profileCheckSummary);
+        assert.equal(envelope.phase, 'public-write');
+        assert.equal(envelope.publicWrites, 1);
+        return createSubmittedContinuationOutcome({
+          envelope,
+          actionId: secondNewActionId,
+          jobKind: 'notification-reply',
+          writtenAt: '2026-12-21T20:17:00.000Z',
+          completion: thirdCompletion,
+          activeRun,
+          profileCheckSummary
+        });
       }
 
       assert.ok(researchCalls.count > 0, 'the second public-action pass must run after research');
@@ -2799,6 +2929,7 @@ test('Profile A continues public actions after readback-only notification-reply 
           })
         };
       }
+      if (readbackCalls === 2) {
       assert.equal(pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
       return {
         status: 'processed',
@@ -2825,21 +2956,53 @@ test('Profile A continues public actions after readback-only notification-reply 
           subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
         })
       };
+      }
+      assert.equal(readbackCalls, 3);
+      assert.equal(pendingHeartbeatCompletion.finishedAt, thirdCompletion.finishedAt);
+      return {
+        status: 'processed',
+        actionId: secondNewActionId,
+        job: { id: secondNewActionId, kind: 'notification-reply', state: 'completed' },
+        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+        publicReadback: 'visible-unverified',
+        publicVerificationStatus: 'unverified',
+        publicReadbackEvidence: {
+          available: true,
+          visible: true,
+          verified: false,
+          remoteId: 'remote-second-new-notification-comment',
+          commentId: 'remote-second-new-notification-comment',
+          threadListed: true,
+          renderedVerificationStatus: 'unknown'
+        },
+        heartbeatState,
+        pendingHeartbeatCompletion,
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          completedWorkUnit: true,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        })
+      };
     }
   });
 
-  assert.equal(preparationCalls, 2);
-  assert.equal(readbackCalls, 2);
+  assert.equal(preparationCalls, 3);
+  assert.equal(readbackCalls, 3);
   assert.ok(researchCalls.count > 0);
-  assert.equal(outcome.publicActionJobId, newActionId);
-  assert.equal(outcome.publicActionWrites, 1);
-  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
+  assert.equal(outcome.publicActionJobId, secondNewActionId);
+  assert.equal(outcome.publicActionWrites, 2);
+  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, thirdCompletion.finishedAt);
+  assert.ok(outcome.publicActionJobIds.includes(newActionId));
+  assert.ok(outcome.publicActionJobIds.includes(secondNewActionId));
   assert.ok(outcome.publicActionRecoveryEvidence.some(item => item.actionId === oldActionId));
   assert.equal(outcome.envelope.phase, 'complete');
 });
 
 test('Profile B continues public comments after readback-only notification-reply recovery and research queueing', async () => {
   const step = durableStepStore();
+  const sleeps = [];
+  step.sleep = async (name, duration) => { sleeps.push({ name, duration }); };
   const runtime = runtimeFactoryCalls();
   const researchCalls = { count: 0 };
   const runId = 'rusty-online-20261221204500000';
@@ -2854,13 +3017,20 @@ test('Profile B continues public comments after readback-only notification-reply
     deadlineReached: false
   };
   const secondCompletion = {
-    finishedAt: '2026-12-21T20:46:40.000Z',
+    finishedAt: '2026-12-21T20:46:20.000Z',
+    finalStatus: 'processed',
+    completionReason: 'public-action-processed',
+    deadlineReached: false
+  };
+  const thirdCompletion = {
+    finishedAt: '2026-12-21T20:47:00.000Z',
     finalStatus: 'processed',
     completionReason: 'public-action-processed',
     deadlineReached: false
   };
   const oldActionId = 'notification-reply:old-after-readback-b';
   const newActionId = 'notification-reply:new-after-research-b';
+  const secondNewActionId = 'notification-reply:second-after-research-b';
   let preparationCalls = 0;
   let readbackCalls = 0;
   const baseRuntimeFactory = publicActionReadyRuntimeFactory(runtime, researchCalls);
@@ -2879,7 +3049,7 @@ test('Profile B continues public comments after readback-only notification-reply
     step,
     env: {},
     runtimeFactory,
-    publicActionPreparationStep: async ({ envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck }) => {
+    publicActionPreparationStep: async ({ envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck, commentOnlyContinuation }) => {
       preparationCalls += 1;
       if (preparationCalls === 1) {
         assert.equal(leaseContinuation, undefined);
@@ -2928,6 +3098,30 @@ test('Profile B continues public comments after readback-only notification-reply
           profileCheckSummary,
           envelope: nextEnvelope
         };
+      }
+
+      if (preparationCalls === 3) {
+        assert.ok(researchCalls.count > 0, 'the third public-action pass must run after research');
+        assert.deepEqual(leaseContinuation, {
+          runId,
+          startedAt: slot,
+          leaseExpiresAt
+        });
+        assert.equal(commentOnlyContinuation, true);
+        assert.deepEqual(reusedProfileCheck, profileCheckSummary);
+        assert.equal(envelope.phase, 'public-write');
+        assert.equal(envelope.publicWrites, 1);
+        assert.equal(sleeps.length, 1);
+        assert.equal(sleeps[0].duration, '11 seconds');
+        return createSubmittedContinuationOutcome({
+          envelope,
+          actionId: secondNewActionId,
+          jobKind: 'notification-reply',
+          writtenAt: '2026-12-21T20:46:41.000Z',
+          completion: thirdCompletion,
+          activeRun,
+          profileCheckSummary
+        });
       }
 
       assert.ok(researchCalls.count > 0, 'the second public-action pass must run after research');
@@ -3005,6 +3199,7 @@ test('Profile B continues public comments after readback-only notification-reply
           })
         };
       }
+      if (readbackCalls === 2) {
       assert.equal(pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
       return {
         status: 'processed',
@@ -3031,15 +3226,45 @@ test('Profile B continues public comments after readback-only notification-reply
           subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
         })
       };
+      }
+      assert.equal(readbackCalls, 3);
+      assert.equal(pendingHeartbeatCompletion.finishedAt, thirdCompletion.finishedAt);
+      return {
+        status: 'processed',
+        actionId: secondNewActionId,
+        job: { id: secondNewActionId, kind: 'notification-reply', state: 'completed' },
+        resolution: { state: 'uncertain', retryable: false, reason: 'comment-visible-verification-pending' },
+        publicReadback: 'visible-unverified',
+        publicVerificationStatus: 'unverified',
+        publicReadbackEvidence: {
+          available: true,
+          visible: true,
+          verified: false,
+          remoteId: 'remote-second-new-notification-comment-b',
+          commentId: 'remote-second-new-notification-comment-b',
+          threadListed: true,
+          renderedVerificationStatus: 'unknown'
+        },
+        heartbeatState,
+        pendingHeartbeatCompletion,
+        envelope: advanceHeartbeatWorkflowEnvelope(envelope, {
+          phase: 'research-discovery',
+          workUnit: null,
+          completedWorkUnit: true,
+          subrequestBudgetSnapshot: envelope.subrequestBudgetSnapshot
+        })
+      };
     }
   });
 
-  assert.equal(preparationCalls, 2);
-  assert.equal(readbackCalls, 2);
+  assert.equal(preparationCalls, 3);
+  assert.equal(readbackCalls, 3);
   assert.ok(researchCalls.count > 0);
-  assert.equal(outcome.publicActionJobId, newActionId);
-  assert.equal(outcome.publicActionWrites, 1);
-  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
+  assert.equal(outcome.publicActionJobId, secondNewActionId);
+  assert.equal(outcome.publicActionWrites, 2);
+  assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, thirdCompletion.finishedAt);
+  assert.ok(outcome.publicActionJobIds.includes(newActionId));
+  assert.ok(outcome.publicActionJobIds.includes(secondNewActionId));
   assert.ok(outcome.publicActionRecoveryEvidence.some(item => item.actionId === oldActionId));
   assert.equal(outcome.envelope.phase, 'complete');
 });
