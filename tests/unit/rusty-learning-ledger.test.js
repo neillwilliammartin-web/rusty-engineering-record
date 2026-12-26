@@ -145,6 +145,7 @@ test('refuses to append when another writer owns the lock', () => {
     writeFileSync(temp.ledger + '.lock', 'locked', 'utf8');
     assert.throws(() => appendLearningEvent(temp.ledger, event({ event_id: 'lesson-locked' })), /locked by another writer/);
     assert.equal(existsSync(temp.ledger), false);
+    assert.equal(existsSync(temp.ledger + '.lock'), true, 'the helper must not delete another writer lock');
   } finally {
     temp.cleanup();
   }
