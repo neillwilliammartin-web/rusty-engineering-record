@@ -1,3 +1,12 @@
+## 2026-12-26T04:32:06Z — canonical 02:45 packet validation complete; ledger append pending approval
+
+- PR #1405 merged: source retrieval after operator review; candidate recorded after retrieval. Exact-head and post-merge Source CI passed; PR #1403's opposite chronology is superseded.
+- PR #1406 draft packet validated on exact head `fc12a634caa51ddccae3cfea5febfb57c412236b`; Source CI #51897019632 passed 47/47 packet tests, 11/11 release approval, 18/18 ledger, committed-ledger validation and workflow parity.
+- Canonical candidate `heartbeat-measurement-8663757a0db86e6355dd2e26`, packet `hb-evidence-7fb25bbf681787b7fdb5e41a`, generated `2026-12-26T04:30:58Z`. Scorecard 9 PASS, 1 SAFE_HOLD, 1 FAIL, 1 PARTIAL, 4 NOT_AVAILABLE, 1 NOT_DUE.
+- No learning-ledger append or production/live action. Separate owner approval required before append.
+
+---
+
 ## 2026-12-26T04:17:03Z — PR #1403 complete: evidence timestamp chronology corrected
 
 - PR #1403 merged as `6bcbfc368f8419f0e406eda094db6eb33cbb27bb` from exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a`.
