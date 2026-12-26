@@ -1017,7 +1017,7 @@ test('newly discovered discussion is read in full, AI-written and queued once as
   const writing = { async draftComment(input) {
     writerCalls += 1;
     writerInput = input;
-    return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: { passed: true, score: 9 }, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
+    return { accepted: true, selfChecked: true, text: 'Blimey, saved notes need timestamps because yesterday’s guess masquerading as memory is daft.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'test-reservation', usageVerified: true } };
   } };
   const recentPublicComments = ["That plan is rubbish because it means the retry loses the cursor.","That approach is daft because the inbox state is stale.","That design is rubbish; it means a second post could appear.","That idea is daft because the cursor never moved.","Relying on tool traces is rubbish because a subprocess can bypass the agent's log.","Treating a refusal as a valid answer is daft because it hides the failure.","That shortcut is rubbish; the audit trail becomes incomplete.","That change is daft because it creates another retry loop.","That result is rubbish because the evidence does not match.","That check is daft because the saved state is not read back."].map((publicText, index) => ({
     actionId: 'recent-public-comment-' + index,
@@ -2976,7 +2976,7 @@ test('legacy ai-request-failed candidates bypass the old 24-hour cooldown for on
         return {
           accepted: true, selfChecked: true,
           text: 'If agents recover after tool failures, why does one bad handoff still become a full-blown panic?',
-          editorialReview: { passed: true, total: 9 },
+          editorialReview: validCommentEditorialReview,
           aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-20b',
             neurons: 12, reservationId: 'legacy-retry-reservation', usageVerified: true }
         };
