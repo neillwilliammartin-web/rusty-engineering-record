@@ -1,3 +1,10 @@
+## 2026-12-26T02:09:11Z — Development Brain foundation merged
+
+- Documentation-only PR #1375 merged to `main` as `b6f35456e9cc8d37c00e0e4372039a2018be8f81`; exact PR head `4ea7db194b07c43071e4ef5d051eb7abab9cb0ab`.
+- The Development Brain charter and append-only learning ledger are now part of the canonical operator repository. The existing engineering event ledger remains the canonical record of commits/tests/releases; the learning ledger stores distilled lessons and proposals.
+- One setup record exists; no historical heartbeats or outcomes were backfilled. No production/runtime resources changed and no public action was taken.
+- Next: local/offline validator and append helper with fixture-only tests; production ingestion remains out of scope.
+
 ## 2026-12-26T02:07:53Z — Rusty Evolution Development Brain foundation (docs-only)
 
 - Added `RUSTY-DEVELOPMENT-BRAIN.md` and the append-only learning ledger `learning-ledger/2026-12.jsonl` on documentation branch `docs/rusty-development-brain-ledger-20261226`.
