@@ -1,19 +1,19 @@
-# Branch / PR status — 26 December 2026, 06:07 UTC
+# Branch / PR status — 26 December 2026, 13:01 UTC
 
 **Release branch:** `rusty-production-release-20261211` at `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`.
 
 | PR | State | Classification / result |
 |---|---|---|
-| #1413 | MERGED | First-pass direct-question alignment, critic category persistence and source technical-context false-positive fix; Worker v434; release #51906858522 SUCCESS. |
-| #1412 | MERGED | RSS continuation-budget refresh and full final-question preservation; deployed in v432. |
-| #1409 | MERGED | Protected optional research lane; deployed in v430. |
+| #1414 | READY FOR REVIEW | Single consolidated runtime candidate; exact-head CI passed; not merged or deployed. |
+| #1413 | MERGED | First-pass direct-question alignment and telemetry; production v434. |
+| #1412 | MERGED | RSS continuation-budget refresh; Bank of England feed naturally fetched at 05:45 on 26 Dec. |
+| #1409 | MERGED | Protected optional research lane. |
 | #1408 | CLOSED | Superseded by #1412; do not reopen. |
-| #1406 | OPEN / DRAFT | Evidence-only packet; not a runtime candidate; no ledger append without separate approval. |
+| #1406 | OPEN / DRAFT | Evidence-only packet; not a runtime candidate. |
 | #1368 | OPEN / DRAFT | CPU diagnostic-only; not a runtime candidate. |
 
-There is no open runtime-candidate PR. Do not alter the evidence-only or diagnostic-only PRs as part of this release. First natural acceptance is the 06:15 heartbeat / 06:30 review.
+There is exactly one open consolidated runtime candidate: PR #1414. Do not create a second runtime PR for the same audit. PR #1414 exact head `0c87864659d6a9e999c09548c3faa5f8aa716869`; base `rusty-production-release-20261211`.
 
----
 
 ## 2026-12-26T05:30:07Z — PR #1409 merged and released as Worker v430
 
