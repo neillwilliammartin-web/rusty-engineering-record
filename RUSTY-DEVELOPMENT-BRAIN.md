@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.3 — durable learning record and offline reviewed-heartbeat packet validator/candidate generator are merged on main via PR #1394. The first live natural-heartbeat packet is still pending manual preparation and review.  
+**Status:** v0.4 — v1 offline reviewed-heartbeat packet validator is merged via PR #1394. A v1.1 hardening candidate adds per-action outcomes, individual green Verified badge proof, exact/rounded CPU separation, per-step Workflow CPU, typed resource evidence and observed/inferred/unknown claims. The first live natural-heartbeat packet is still pending manual preparation and review.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -110,6 +110,6 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-**Next:** use the merged v1 offline validator on one eligible natural heartbeat after the measurement policy's effective time. The operator prepares a sanitised local packet from the completed-reviewed heartbeat report; ChatGPT validates it and previews a deterministic candidate. Review provenance, all 17 department counts, exact rolling-window boundaries, public rendered verification, Cron CPU microseconds and reserve evidence. Do not append automatically; any append remains a separate explicit decision.
+**Next:** finish the v1.1 hardening candidate on branch `feat/rusty-evidence-packet-hardening-main-20261226` with exact-SHA Source CI. It must prove each post/comment/reply outcome separately, require the individual rendered `Verified` text and green badge colour for every verified item, preserve exact versus rounded CPU, validate per-step Workflow CPU and keep Cloudflare reserves separate from internal budgets. Then use one eligible natural heartbeat to prepare a sanitised packet, validate it and preview a deterministic candidate. Do not append automatically; any append remains a separate explicit decision.
 
 No automatic report scanning, Notion retrieval, connected telemetry, production credentials, D1, Worker, scheduled ingestion, production integration or historical backfill is in scope.
