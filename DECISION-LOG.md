@@ -2084,3 +2084,18 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Notion report was updated to link the saved copy.
 - Evidence-packet import was not attempted: the visible public reply lacks an exact item URL and green Verified badge evidence. The strict contract requires an exact readback URL for each visible item. No URL may be invented; no badge may be inferred from API acceptance or anonymous readback.
 - No packet candidate or ledger append; ledger remains unchanged. No production or live activity changed.
+
+
+## 2026-12-26T23:51:45Z — keep PR #1434 unmerged until fresh UTC D1 reserve and 23:45 heartbeat review
+
+**Decision:** PR #1434 is the sole runtime candidate and is fully validated on exact head `5e44448f4a59b4386a7333db997fffda23ccfb38`, but it must remain open and unmerged until the account-wide Cloudflare Free/D1 reserve is freshly verified after 00:00 UTC and the natural 23:45 heartbeat is reviewed. The earlier D1 snapshot (4,402,797 reads / 15,523 writes) exceeded the protected 3.75m read threshold; midnight reset must not be assumed.
+
+- All five exact-head workflows passed: Source CI #52027084271, fast feedback #52027084326, first-pass writing #52027084249, offline verification #52027084242 and offline CPU profile #52027084266.
+- Exact candidate artifact #17942738555; artifact ZIP SHA-256 `800bc30c4efbfc5cfaec448f9be9fbb0ab1f46ea24a40811a15980dc9050c5a8`; deterministic bundle SHA-256 `f7fdd015463060365808f25d56685ada4103d51bd352dcab4c1175f476a2cf5e`.
+- Final joined-discussion job creation now requires its own sanitised passing editorial review; the publisher independently validates it. A narrow EVM-wallet + payment/transfer guard runs in draft QA and immediately before public publication across discussion, ordinary-comment and notification-reply routes. It is not a blanket ban on monetisation, and it does not claim coverage for non-EVM wallets or bank/IBAN details.
+- The 23:15 legacy unsafe payment solicitation remains visible-unverified (no rendered green badge confirmed); no retry, edit, deletion or further public interaction. No live action was used to test the guard.
+- Offline CPU profile covered 40 profiles; benchmark 0.0353 ms/call candidate vs 0.0352 ms/call baseline is informational only, not production CPU evidence.
+- The 23:45 natural heartbeat is not yet reviewed; inspect at the 00:00 check-in. No synthetic heartbeat or replay.
+- Controlled release workflow has automatic rollback disabled; emergency rollback is manual-only. If any gate fails, preserve v449 and repair forward. No production deployment or D1 mutation has occurred.
+
+**recorded_at:** `2026-12-26T23:51:45Z`.
