@@ -522,3 +522,10 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Result: exact item URL remains unavailable. The reviewed 02:45 heartbeat cannot pass the strict visible-item URL requirement; no packet candidate, ledger append, rewrite or backfill. Existing learning ledger remains unchanged. No live action or production mutation.
 - Canva nine-page report copy was saved after owner approval; master untouched.
 - `recorded_at` is the observation/checkpoint time. Cloudflare did not expose a separate timestamp for this later GET inspection.
+
+### 2026-12-26T04:13:27Z — PR #1399 merged; first heartbeat URL recovered
+- Offline evidence validator hardening merged to `main` as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; exact-head and post-merge Source CI passed. No production runtime change.
+- Corrected 02:45 report action ID using the exact Workflow readback step and matching D1 action-intent record. Read-only SELECT: one matching intent row; zero rows written.
+- Recovered parent post ID `dcb270da-99d6-4db0-89fe-23f1fad4cdc3`; canonical source URL is `https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3`. Workflow evidence remains visible but unverified; rendered green badge absent and parentRelationConfirmed=false.
+- First packet preparation may proceed. No packet validation, candidate or ledger append has yet occurred. Separate owner approval remains mandatory before append.
+- Canva nine-page copy remains saved but has not been refreshed with this evidence correction.
