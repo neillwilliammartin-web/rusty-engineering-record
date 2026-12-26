@@ -1,6 +1,6 @@
 # Rusty heartbeat evidence import contract — v1
 
-**Status:** v1 offline validator and candidate generator merged via PR #1394. This hardening follow-up adds mandatory-failure scoring and explicit unavailable reasons; it remains an offline-only change pending exact-head CI. No live source or execution-path connection.  
+**Status:** v1 offline validator and candidate generator merged via PR #1394; mandatory-failure and explicit-unavailable-reason hardening merged via PR #1399 (merge commit `adf12eff41646b8b5ebdc5246d0e70d197cebaba`, post-merge Source CI #51894258698 SUCCESS). This remains an offline-only tool with no live source or execution-path connection.  
 **Owner:** Neill.  
 **Purpose:** define a safe, auditable packet format for moving facts from an already-reviewed natural-heartbeat report into the Rusty Development Brain.
 
@@ -99,7 +99,7 @@ Keep distinct measurement domains:
 - Wall time is a separate wall_time_ms field and must never be treated as CPU.
 - Workflow wall duration, step count, step errors and per-step CPU are separate. Missing per-step CPU remains unavailable.
 - Worker identity includes exact version UUID, deployment ID and serving traffic percentage when independently read back.
-- Cloudflare account reserves, D1 rows/storage and Workflow daily-step projections are separate resource observations with their own source timestamp and unit. Never label an internal research/reply budget as a Cloudflare quota.
+- Cloudflare account reserves, D1 rows/storage and Workflow daily-step projections are separate resource observations with their own source timestamp and unit. Never label an internal research or notification-drafting reserve as a Cloudflare quota. The `internal_notification_replies_used/limit` fields describe the separate internal AI notification-drafting reservation (15/day), not a Moltbook publishing sub-cap; exceeding it is an internal resource shortfall, not a public-action-policy breach.
 - A Cloudflare quota failure may be asserted only when the exact Cloudflare counter/error proves it.
 
 Unavailable values are null with a reason and source state; they are not zero.
