@@ -111,7 +111,9 @@ test('requires deterministic packet ID from heartbeat ID and report revision', (
 });
 
 test('rejects reports reviewed before the measurement policy became effective', () => {
-  assert.throws(() => validateHeartbeatPacket(packet({ reviewed_at: '2026-12-26T02:19:59Z' })), /Pre-policy/);
+  const p = packet({ reviewed_at: '2026-12-26T02:19:59Z' });
+  p.report_source.retrieved_at = '2026-12-26T02:19:59Z';
+  assert.throws(() => validateHeartbeatPacket(p), /Pre-policy/);
 });
 
 test('requires explicit reasons for unavailable timestamps', () => {
@@ -282,7 +284,7 @@ test('derives percentages from raw counts and leaves zero or missing denominator
   const p = packet();
   p.departments[0] = { ...p.departments[0], status: 'PARTIAL', eligible_checks: 4, completed_checks: 3, rolling_30d_eligible_checks: 5, rolling_30d_completed_checks: 4 };
   p.departments[1] = { ...p.departments[1], status: 'NOT_DUE', eligible_checks: 0, completed_checks: 0 };
-  p.departments[2] = { ...p.departments[2], status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null };
+  p.departments[2] = { ...p.departments[2], status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null, unavailable_reason: 'Evidence is unavailable.' };
   const candidate = createMeasurementCandidate(p, at);
   assert.equal(candidate.departments[0].completion_percent, 75);
   assert.equal(candidate.departments[0].rolling_30d_percent, 80);
