@@ -4188,10 +4188,12 @@ test('a budget-deferred RSS feed is not checkpoint-complete if its cursor save f
     subjectId: 'b', status: 'active', nextFeedId: 'openai-news',
     createdAt: '2026-12-21T00:00:00.000Z'
   });
-  const saveResearchRecord = repository.saveResearchRecord.bind(repository);
-  repository.saveResearchRecord = async record => {
-    if (record.kind === 'feed-scan-cursor') throw new Error('cursor persistence unavailable');
-    return saveResearchRecord(record);
+  const failingRepository = {
+    ...repository,
+    async saveResearchRecord(record) {
+      if (record.kind === 'feed-scan-cursor') throw new Error('cursor persistence unavailable');
+      return repository.saveResearchRecord(record);
+    }
   };
   let calls = 0;
   const result = await runAutonomousResearchCycle({
@@ -4201,7 +4203,7 @@ test('a budget-deferred RSS feed is not checkpoint-complete if its cursor save f
       getBudgetSnapshot: () => ({ name: 'research-optional', limit: 1, used: 1, remaining: 0 }),
       async readFeed() { calls += 1; throw new Error('request must not be sent'); }
     },
-    repository, heartbeatId: 'heartbeat-rss-b-cursor-save-fails',
+    repository: failingRepository, heartbeatId: 'heartbeat-rss-b-cursor-save-fails',
     workUnit: { kind: 'rss-feed', recordId: 'b:openai-news' }
   });
   assert.equal(calls, 0);
