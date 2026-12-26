@@ -6,11 +6,11 @@
   "scheduled_at": "2026-12-26T02:45:00Z",
   "started_at": "2026-12-26T02:45:48.227Z",
   "finished_at": "2026-12-26T02:46:33.229Z",
-  "reviewed_at": "2026-12-26T03:02:05Z",
+  "reviewed_at": "2026-12-26T04:17:52Z",
   "review_state": "completed-reviewed",
   "measurement_policy_version": "department-completion-v1",
   "measurement_policy_effective_at": "2026-12-26T02:03:21.778Z",
-  "rolling_30d_window_start_at": "2026-12-26T03:02:05Z",
+  "rolling_30d_window_start_at": "2026-12-26T04:17:52Z",
   "report_source": {
     "page_id": "44281aff-b0fd-81ab-a28a-c833ad02accd",
     "url": "https://app.notion.com/p/44281affb0fd81aba28ac833ad02accd",
