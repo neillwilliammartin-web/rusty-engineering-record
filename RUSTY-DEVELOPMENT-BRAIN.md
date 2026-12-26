@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage is merged and exact-SHA CI passed (PR #1377; 17/17 fixture tests).  
+**Status:** v0.3 candidate — durable learning record and local/offline JSONL helper are on main; the reviewed-heartbeat packet validator and measurement-candidate generator are under PR #1393. Exact-SHA Source CI is being completed; not yet merged.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -97,7 +97,7 @@ A proposal is not validated by passing offline tests alone. Validation requires 
 
 ## Current implementation boundary
 
-**Implemented now:** this charter; the append-only JSONL learning ledger; and `tools/rusty-learning-ledger/ledger.mjs`, a Node.js standard-library-only local validator/append helper. It validates required event fields, strict UTC timestamps, event types, evidence references, confidence, safety boundaries, correction references and duplicate IDs; rejects sensitive/raw field names and common secret-like values; uses a local exclusive lock for cooperating writers; and appends with fsync without rewriting prior ledger bytes.
+**Implemented now:** this charter; the append-only JSONL learning ledger; and `tools/rusty-learning-ledger/ledger.mjs`, a Node.js standard-library-only local validator/append helper. It validates required event fields, strict UTC timestamps, event types, evidence references, confidence, safety boundaries, correction references and duplicate IDs; rejects sensitive/raw field names and common secret-like values; uses a local exclusive lock for cooperating writers; and appends with fsync without rewriting prior ledger bytes. It narrowly accepts the original committed initialization event ID format only for the first initialization record; the append-only ledger itself is unchanged.
 
 The CLI supports:
 
@@ -110,4 +110,6 @@ The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002
 
 ## Next milestone
 
-Design a read-only evidence-import mechanism for existing, already-reviewed heartbeat reports. Preserve exact source references, heartbeat IDs, timestamps, confidence, and observed-versus-inferred-versus-unknown distinctions. Build and test locally with fixtures only; do not connect to live heartbeat execution, production credentials, D1 or the Worker without a separate design review and explicit owner approval.
+**In progress:** implement the v1 offline reviewed-heartbeat packet validator and deterministic measurement-candidate generator described in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. It reads only an operator-prepared sanitised local JSON packet and the local ledger for duplicate/correction checks. It must preserve exact source references, timestamps, the 17 departments, raw numerator/denominator counts, unavailable states, public visibility versus green Verified status, exact Cron microseconds, and observed-versus-inferred-versus-unknown distinctions.
+
+The candidate generator emits JSON to stdout and never appends automatically. Use fixture-only tests and exact-SHA Source CI. No automatic report scanning, Notion retrieval, connected telemetry, production credentials, D1, Worker, scheduled ingestion or production integration is in scope.
