@@ -400,3 +400,26 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Superseded stale draft PR #1383 unmerged after main advanced; contract copied to a fresh branch from current main. No competing implementation was merged.
 - No packet was imported, no historical denominator backfill, no production resource access, network call, connector, Worker, Workflow, D1, Cron, Moltbook activity, public action or paid service occurred.
 - Next: review/merge this contract, then implement a local/offline packet validator/importer with temporary fixture tests only.
+
+
+### 2026-12-26T02:26:52Z — offline heartbeat packet validator candidate prepared
+- Created `tools/rusty-heartbeat-import/packet.mjs`: strict allowlisted v1 packet validation, evidence/provenance checks, explicit null reasons, canonical 17-department order, integer score consistency, derived percentages, public visibility versus green Verified, exact Cron CPU microseconds, runtime/resource separation, policy-window checks, deterministic packet IDs and duplicate/correction checks.
+- Created `tests/unit/rusty-heartbeat-import.test.js` with fixture-only cases for valid packets, invalid counts/states, source provenance, timestamps, privacy/secrets, duplicate/correction behaviour, unavailable reasons, CPU precision and deterministic candidate generation.
+- Added the packet test suite and committed-ledger validation to Rusty Source CI.
+- Updated the v1 contract, evidence-intake design, Development Brain, operator handbook and resume checkpoint. The detailed packet contract is now the v1 authority; automatic report scanning is deferred.
+- Branch `feat/rusty-heartbeat-import-v1-20261226`, based on main `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`. Latest recorded checkpoint commit `8ff99399326566fb5c1546893df3f606780b6bec`.
+- Exact-head Source CI not yet run; no test result claimed. PR/merge pending.
+- No real heartbeat packet imported, no learning-ledger append, no historical backfill, no network/connector/production access, no runtime or live Moltbook action, no D1/Worker/Workflow/Cron/secret/model/quota/limit change and no paid service.
+
+**prepared_at:** `2026-12-26T02:26:52Z`; persisted commit time is authoritative in GitHub metadata.
+
+
+### 2026-12-26T02:30:00Z — validator regex correction; exact-head verification pending
+- Code review found the initial offline packet validator had double-escaped regular expressions for UTC timestamps, HTTPS URL detection and secret scanning. Corrected these expressions in the feature branch before acceptance.
+- Corrected the privacy-source assertion in the fixture test.
+- PR #1388 head at review: `12f1650c9e158823913c2b5443d500997c8776a1`; resume checkpoint updated in the same branch.
+- GitHub check-runs and PR workflow-run queries returned zero for that exact head. Exact-head Rusty Source CI has not been observed running or passing; no test pass is claimed.
+- Local execution was unavailable because the container could not resolve github.com. This is an environment limitation, not evidence of success.
+- No real heartbeat packet import, ledger append, production integration, Worker/Workflow/D1/Cron/Cloudflare/Moltbook action, public activity, or paid service occurred.
+
+**recorded_at:** `2026-12-26T02:30:00Z`.
