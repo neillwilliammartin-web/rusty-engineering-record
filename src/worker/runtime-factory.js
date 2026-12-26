@@ -362,10 +362,11 @@ export function createRustyWorkerRuntime(env, {
     limit: WORKER_SUBREQUEST_BUDGET_PLAN.notifications, name: 'notifications',
     initialUsed: restoredBudgetUsage(subrequestBudgetSnapshot, workProfile, 'notifications', WORKER_SUBREQUEST_BUDGET_PLAN.notifications)
   });
-  // Profile B's seven discovery sources and three thread-comment reads have
-  // separate protected pools. Its optional conversation-post/RSS/follow pool
-  // is capped at one; Profile A retains four optional, four discovery and three
-  // thread-comment requests. Neither profile can borrow from another lane.
+  // Profile B's seven discovery sources remain isolated from optional work.
+  // Both profiles use their dedicated three-request thread-read pool first;
+  // higher-priority discussion candidates may then borrow unused optional
+  // research capacity. Discovery never lends, and the aggregate per-profile
+  // research allowance remains eleven requests.
   const {
     optionalFetch: researchOptionalFetch,
     discoveryFetch: researchDiscoveryFetch,
