@@ -4211,7 +4211,7 @@ test('a budget-deferred RSS feed is not checkpoint-complete if its cursor save f
   assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'b:openai-news', completed: false });
 });
 
-test('a mismatched RSS work-unit identity cannot complete or advance the durable cursor', async t => {
+test('a mismatched RSS work-unit identity safely checkpoints the current durable cursor without advancing it', async t => {
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({
     id: 'feed-scan-cursor:a', kind: 'feed-scan-cursor', lane: 'rusty_self',
@@ -4232,7 +4232,9 @@ test('a mismatched RSS work-unit identity cannot complete or advance the durable
     workUnit: { kind: 'rss-feed', recordId: 'a:feed-two' }
   });
   assert.equal(calls, 0);
-  assert.deepEqual(result.workUnit, { kind: 'rss-feed', recordId: 'a:feed-two', completed: false });
+  assert.deepEqual(result.workUnit, {
+    kind: 'rss-feed', recordId: 'a:feed-two', completed: true, deferredRssFeedId: 'feed-two'
+  });
   assert.equal(result.feedScans[0]?.errorCode, 'RSS_WORK_UNIT_CURSOR_MISMATCH');
   const cursor = await repository.getResearchRecord('feed-scan-cursor:a');
   assert.equal(cursor.nextFeedId, 'feed-one');

@@ -2428,7 +2428,7 @@ test('notification replies and ordinary comments share the full 50/day pool', as
   assert.equal(result.status, 'processed');
   assert.equal(result.job.kind, 'notification-reply');
   assert.equal(result.publicWrites, 1);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
   assert.equal(h.platform.writes.length, 1);
 
   h.clock.advanceBy(21_000);
@@ -2444,7 +2444,7 @@ test('notification replies and ordinary comments share the full 50/day pool', as
   assert.equal(spillover.status, 'processed');
   assert.equal(spillover.publicWrites, 1);
   assert.equal(h.platform.writes.length, 2);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
 });
 
 test('a legacy 15/day notification-only hold is cleared so replies use the shared pool', async () => {
@@ -2466,7 +2466,7 @@ test('a legacy 15/day notification-only hold is cleared so replies use the share
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
   assert.equal(result.job.kind, 'notification-reply');
   assert.equal(result.status, 'processed');
   assert.equal(h.platform.writes.length, 1);
@@ -2573,9 +2573,21 @@ test('returns actual community submission time and heartbeat state to the Workfl
     dayUtc: '2026-12-06',
     resetAt: '2026-12-07T00:00:00.000Z'
   };
-  const discussion = job(
-    'discussion-state-handoff', 'thread-participation', 2, submittedAt, scheduledAt
-  );
+  const discussion = createJob({
+    id: 'discussion-state-handoff',
+    idempotencyKey: 'moltbook:discussion-state-handoff',
+    priority: 2,
+    reason: 'queued thread-participation',
+    kind: 'thread-participation',
+    sourceId: 'discussion-state-handoff',
+    payload: {
+      postId: 'discussion-state-handoff-post',
+      parentCommentId: 'discussion-state-handoff-parent',
+      text: 'A useful source-grounded comment with a clear next step for this discussion.'
+    },
+    createdAt: submittedAt,
+    scheduledAt
+  });
 
   const result = await engine.runHeartbeat({
     runId: 'discussion-state-handoff',
@@ -2589,6 +2601,7 @@ test('returns actual community submission time and heartbeat state to the Workfl
   }, h.ports);
 
   assert.equal(result.publicWrites, 1);
+  assert.equal(h.platform.writes.length, 1);
   assert.equal(result.heartbeatState.lastPublicWriteAt, submittedAt,
     'the conservative gap must start at the actual POST time, not the scheduled slot');
   assert.deepEqual(result.heartbeatState.commentActionsByHeartbeat, {
@@ -2597,7 +2610,7 @@ test('returns actual community submission time and heartbeat state to the Workfl
   assert.equal(result.heartbeatState.lastCommentLane.lane, 'discussion');
   assert.equal(result.heartbeatState.lastCommentLane.at, submittedAt);
   assert.equal(result.heartbeatState.notificationReplyDailyLimitHold, null,
-    'the retired notification-only hold is cleared in the returned state');
+    'the retired notification-only hold is explicitly cleared for the Workflow handoff');
 });
 
 test('fresh discussion work gets the action slot before an older readback-only reservation', async () => {
@@ -5284,8 +5297,8 @@ test('parent comment-reply temporary hold remains separate from the shared daily
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, undefined,
-    'a shared parent hold must not be persisted as the notification-only daily sublimit');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null,
+    'the explicit clear marker must survive in memory for the durable Workflow handoff');
 
   // A later wake re-reads the shared parent budget. It must not reuse an old
   // shared snapshot as a notification-only hold.

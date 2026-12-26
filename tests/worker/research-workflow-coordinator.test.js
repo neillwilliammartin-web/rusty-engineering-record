@@ -93,6 +93,58 @@ function fakeRuntime({
   };
 }
 
+test('refreshes the durable RSS cursor before selecting the next feed after a completed RSS unit', async () => {
+  const cursor = {
+    id: 'feed-scan-cursor:b',
+    kind: 'feed-scan-cursor',
+    lane: 'owner_other',
+    subjectId: 'b',
+    status: 'active',
+    nextFeedId: 'openai-news',
+    createdAt: '2026-12-21T00:00:00.000Z'
+  };
+  const repository = {
+    async getSchedule() { return '2026-12-21T21:00:00.000Z'; },
+    async getResearchRecord(id) {
+      return id === cursor.id ? structuredClone(cursor) : null;
+    },
+    async listResearchRecords() { return []; },
+    async listDueJoinedConversations() { return []; }
+  };
+  let observedWorkUnit = null;
+  const fake = fakeRuntime({
+    repository,
+    result: async input => {
+      observedWorkUnit = input.workUnit;
+      assert.deepEqual(input.workUnit, { kind: 'rss-feed', recordId: 'b:openai-news' });
+      // The completed feed operation has durably advanced the cursor. The
+      // coordinator must reload this state rather than reuse its pre-scan snapshot.
+      cursor.nextFeedId = 'sec-press-releases';
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: snapshot({
+          scopeId: 'heartbeat-scope',
+          workProfile: 'b',
+          used: { 'research-optional': 1 }
+        })
+      };
+    }
+  });
+
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({ workProfile: 'b' }),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.deepEqual(observedWorkUnit, { kind: 'rss-feed', recordId: 'b:openai-news' });
+  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.envelope.workUnit?.kind, 'rss-feed');
+  assert.equal(outcome.envelope.workUnit?.recordId, 'b:sec-press-releases',
+    'the next feed must be selected from the refreshed durable cursor');
+});
+
 test('coordinator requests one due conversation using completed Workflow IDs', async () => {
   const conversation = {
     id: 'conversation:one', kind: 'joined-conversation',

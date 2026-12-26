@@ -2799,7 +2799,7 @@ test('Profile B can publish a reservation-protected joined-thread comment while 
 test('legacy anonymous-thread readbacks isolate accepted non-retryable replies while independent comments and replies proceed', async () => {
   const step = durableStep();
   const calls = [];
-  const readbackAt = new Date(Date.parse(now) - 30 * 60 * 1000).toISOString();
+  const readbackAt = new Date(Date.parse(now) - 29 * 60 * 1000).toISOString();
 
   function pendingReply({ actionId, remoteId, mode }) {
     const idempotencyKey = actionId;
@@ -2960,11 +2960,11 @@ test('legacy anonymous-thread readbacks isolate accepted non-retryable replies w
   ]);
 });
 
-test('an accepted comment with a verified receipt remains readback-only after its recovery cooldown expires', async () => {
+test('an accepted comment with a verified receipt remains readback-only after its 30-minute recovery cooldown expires', async () => {
   const step = durableStep();
   const actionId = 'notification-reply:verified-readback-cooldown';
   const remoteId = 'remote-comment-verified-readback';
-  const readbackAt = new Date(Date.parse(now) - 7 * 60 * 60 * 1000).toISOString();
+  const readbackAt = new Date(Date.parse(now) - 31 * 60 * 1000).toISOString();
   const job = {
     id: actionId, idempotencyKey: actionId, priority: 3, kind: 'notification-reply',
     sourceId: 'post-verified-readback', state: 'held',
@@ -3346,7 +3346,6 @@ test('a visible-unverified local challenge failure does not starve independent c
   assert.equal(calls.some(call => call[0] === 'POST'), false);
 });
 
-
 test('normal public-action Workflow result carries the runner heartbeat state instead of stale D1 state', async () => {
   const step = durableStep();
   const submittedAt = '2026-12-22T00:31:08.469Z';
@@ -3426,3 +3425,4 @@ test('normal public-action Workflow result carries the runner heartbeat state in
   assert.equal(result.heartbeatState.lastCommentLane.lane, 'discussion');
   assert.equal(result.heartbeatState.notificationReplyDailyLimitHold, null);
 });
+
