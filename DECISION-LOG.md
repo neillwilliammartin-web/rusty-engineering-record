@@ -1,3 +1,14 @@
+## 2026-12-26T02:13:10Z — test the existing main-branch Development Brain ledger helper
+
+**Decision:** Reconcile with the helper already present on main rather than keep two competing implementations. The main-branch implementation at `tools/rusty-learning-ledger/ledger.mjs` is the canonical local/offline tool for this milestone.
+
+**Implementation:** Close the duplicate draft PR #1376 unmerged. Create a fresh branch from main SHA `2f47334d1880a8dea0bafc6585fd0234bf519002`, add 17 local fixture tests and a dedicated Source CI test step. No helper code is duplicated.
+
+**Safety:** Tests use temporary local files only. No network/production clients or credentials. No production runtime, D1, Workflow, Cron, Moltbook, model, secret, quota, public-action limit, deployment or paid service changed.
+
+**Next:** Exact-head Source CI and diff review before merge. No automatic heartbeat ingestion or production integration.
+
+
 ## 2026-12-26T02:09:11Z — Development Brain foundation merged to main
 
 PR #1375 merged successfully as `b6f35456e9cc8d37c00e0e4372039a2018be8f81` from exact head `4ea7db194b07c43071e4ef5d051eb7abab9cb0ab`. The merge is documentation-only and establishes the first durable Development Brain charter and append-only learning ledger. Post-merge readback confirms main at the exact merge SHA and the PR closed/merged. No CI/deployment workflow was triggered by the docs-only paths. No production resources, runtime source, D1, Cron, Moltbook activity, model, secrets, bindings, quotas or public-action limits changed. Continue with the offline-only ledger validator/append helper; do not connect production heartbeat data until separately tested and approved.

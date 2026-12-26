@@ -553,6 +553,10 @@ jobs:
         if: ${{ hashFiles('tests/unit/rusty-release-approval.test.js') != '' }}
         run: node --test tests/unit/rusty-release-approval.test.js
 
+      - name: Run Rusty learning ledger offline fixture tests
+        if: ${{ hashFiles('tests/unit/rusty-learning-ledger.test.js') != '' }}
+        run: node --test tests/unit/rusty-learning-ledger.test.js
+
       - name: Ensure source and release workflow definitions match the default branch
         shell: bash
         run: |

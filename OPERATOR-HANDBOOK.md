@@ -1,3 +1,11 @@
+## 2026-12-26T02:13:10Z — Rusty Development Brain ledger helper and tests
+
+- Canonical helper: `tools/rusty-learning-ledger/ledger.mjs` (already on main). Do not create a duplicate copy under `scripts/`.
+- Validate with `node tools/rusty-learning-ledger/ledger.mjs validate <ledger.jsonl>`; append with `node tools/rusty-learning-ledger/ledger.mjs append <ledger.jsonl> <event.json>`.
+- The helper is local/offline, uses Node.js built-ins, rejects sensitive/raw fields and common secret-like values, validates event/evidence/safety structure, and uses a sibling exclusive lock plus fsync append.
+- The test-only branch adds fixture coverage using temporary local files and a dedicated Source CI step. Exact-head CI must pass before accepting the tests.
+- Never point the tool at production data, add production credentials/network clients, or connect it to heartbeat execution without separate design/review/approval.
+
 ## 2026-12-26T02:09:11Z — Development Brain foundation merged
 
 - Documentation-only PR #1375 merged to `main` as `b6f35456e9cc8d37c00e0e4372039a2018be8f81`; exact PR head `4ea7db194b07c43071e4ef5d051eb7abab9cb0ab`.
