@@ -1,3 +1,11 @@
+## Decision — 26 December 2026, 13:32:50 UTC: retain uncertain replies until individual rendered badge proof
+
+**Evidence:** Fresh anonymous GET after recovery confirms the two 04:45 replies (`0d6a9e0f-f2a1-482a-b781-07d76bc5c4fd`, `c9d93186-78a0-4150-b6bd-916b63b1d490`) are visible in parent post `315c76eb-4b42-4558-91bb-80ccb6b7bbc3`, but API status is still pending and the rendered parent thread has no individual green Verified badge. A separate 05:45 reply `5522ce82-133a-41e2-9e9d-595118e89b15` has API status verified after its 06:17:59.042Z recovery, but the individual rendered badge is not confirmed.
+
+**Decision:** Keep all three replies quarantined until their own green Verified badges are independently visible. Never resubmit, replay, or infer verification from API acceptance/status alone. Three essential GET-only Firecrawl captures used 3 credits; no public write or interaction occurred.
+
+**Next:** v438 is released at 100%, but operational acceptance remains pending the natural 13:45 heartbeat and 14:00 review. Require CPU <10 ms and normal Workflow/public evidence.
+
 ## Decision — 26 December 2026, 13:27 UTC: final consolidated release PR #1419 deployed as v438
 
 **Decision and result:** PR #1419 is the final consolidated runtime candidate and release marker. It merged at `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`; controlled release #51954052765 completed SUCCESS. Cloudflare GET confirms v438 `15de5001-5def-4c6f-bec6-1f4922bfdc04` at 100%, deployment `822d243f-c73d-40d3-b622-0e4f05329f74`, bundle SHA-256 `5b3deac83a84bd7104ee13a716ad4b748c54f5dd6882202073778e6ae37adf20`, Cron unchanged.
