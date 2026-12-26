@@ -788,7 +788,7 @@ test('the fourth Rusty RSS feed is deferred before fetch when the three-request 
   assert.equal(deferred?.budgetLimit, 3);
   assert.equal(deferred?.budgetUsed, 3);
   assert.equal(deferred?.requestSent, false);
-  assert.ok(result.warnings.includes('feed-huggingface-blog:deferred-protected-subrequest-lane'));
+  assert.ok(result.warnings.includes('feed-arxiv-cs-ai:deferred-protected-subrequest-lane'));
   assert.equal(result.warnings.some(warning => warning.includes('deferred-worker-subrequest-budget')), false);
   const cursor = (await repository.listResearchRecords({ kind: 'feed-scan-cursor' }))[0];
   assert.equal(cursor.nextFeedId, 'arxiv-cs-ai',
