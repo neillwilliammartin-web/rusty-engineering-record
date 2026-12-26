@@ -1278,6 +1278,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.equal(result.initialCommentsFirstPassFailures, 0);
   assert.equal(result.initialCommentsRepairedAccepted, 0);
   assert.equal(aiCalls.length, 2, 'the independent critic receives its own accounted AI call');
+  assert.equal(aiCalls[1].model, AI_MODEL_ASSIGNMENTS.writingCritic);
   const firstCommentPrompt = aiCalls[0].input.messages.map(message => message.content).join('\n');
   assert.match(firstCommentPrompt, /Use only current thread sourceText; ignore prior drafts, RSS and unrelated material/u);
   assert.match(firstCommentPrompt, /one precise detail/u);
@@ -1289,7 +1290,7 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   assert.match(firstCommentPrompt, /natural Cockney London voice|recognisable Cockney London voice/u);
   const usage = await runtime.repository.getAiUsageReport(now);
   assert.equal(usage.calls, 2, 'writer and independent critic calls are both Neuron-accounted');
-  assert.equal(usage.measured, 38);
+  assert.equal(usage.measured, 23);
   assert.equal(usage.purposes['initial-discussion-comments'].calls, 1);
   const jobs = await runtime.repository.listOpenJobs(10);
   assert.equal(jobs.length, 1);
