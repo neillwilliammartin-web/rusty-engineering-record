@@ -3159,7 +3159,8 @@ test('report distinguishes a committed notification page from queued follow-up w
     updatedAt: '2026-12-26T17:47:00.000Z',
     finishedAt: '2026-12-26T17:47:00.000Z',
     status: 'completed-with-holds',
-    events: [event]
+    events: [event],
+    problems: ['Notification scanning is incomplete; the current page or post must be completed before advancing the saved cursor.']
   });
 
   assert.equal(report.counts.notificationPageContinuations, 1);
