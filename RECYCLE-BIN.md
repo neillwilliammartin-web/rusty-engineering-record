@@ -1,3 +1,16 @@
+## 2026-12-26 — first-pass writing and release-gate candidate history preserved (4 exact PR-head SHAs)
+
+| Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
+|---|---|---|---|---|---|---|
+| 2026-12-26 | `fix/consolidated-heartbeat-0615-1215-20261226-v3` | `cb6304da7970fe5443858bc5a3b0da84ac02d935` | `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-0615-1215-20261226-v3-cb6304da` | PR #1419 merged at `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd` and recorded as released | Preserves exact final tested candidate head. PR record reports all five exact-head checks passing and merge-SHA Source CI, first-pass writing and controlled release passing. Exact PR-head SHA/archive comparison: identical (0 ahead / 0 behind). | Original source ref retained; no deletion, force-update or rewrite |
+| 2026-12-26 | `fix/consolidated-heartbeat-0615-1215-20261226-v2` | `545268acd197a73d5d834860cdfa79cdacaa2f6b` | `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-0615-1215-20261226-v2-545268ac` | PR #1417 closed unmerged; superseded by final consolidated PR #1419 | Intermediate first-pass writing candidate; final PR #1419 explicitly consolidated the prior base fixes and its own writing improvements. Exact PR-head SHA/archive comparison: identical (0 ahead / 0 behind). | Original source ref retained; no deletion, force-update or rewrite |
+| 2026-12-26 | `rusty-one-release-candidate-20261226` | `0c87864659d6a9e999c09548c3faa5f8aa716869` | `archive/recycle-bin/2026-12/branch-rusty-one-release-candidate-20261226-0c878646` | PR #1414 merged; constituent changes included in PR #1419 | Preserves the source-first compact prompt fallback and safe pre-inference prompt-budget/inbox diagnostics at the exact PR head. Exact PR-head SHA/archive comparison: identical (0 ahead / 0 behind). | Original source ref retained; no deletion, force-update or rewrite |
+| 2026-12-26 | `fix/reconcile-expired-workflow-error-inventory-20261226` | `2815b38e6b7d3ef0cc334890a645c4c3b9c28c21` | `archive/recycle-bin/2026-12/branch-fix-reconcile-expired-workflow-error-inventory-20261226-2815b38e` | PR #1416 merged; release-gate validator correction incorporated into PR #1419's base | Preserves the exact retention-aware errored-Workflow inventory correction. Exact PR-head SHA/archive comparison: identical (0 ahead / 0 behind). | Original source ref retained; no deletion, force-update or rewrite |
+
+**Disposition:** These snapshots preserve the intermediate and final first-pass-writing/release-gate history. No active PR, production release branch, live resource, D1 backup, recovery ref or diagnostic work was changed.
+
+---
+
 ## 2026-12-26 — superseded heartbeat candidate snapshots preserved (3 exact PR-head SHAs)
 
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
