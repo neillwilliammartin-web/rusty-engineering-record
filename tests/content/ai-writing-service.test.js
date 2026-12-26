@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAccountedAiRunner, createAccountedAiWritingService, estimateWritingReservation, DEFAULT_WRITING_MODEL } from '../../src/content/ai-writing-service.js';
-import { buildWritingLessonInstruction, scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
+import { buildWritingLessonInstruction, extractFinalDirectQuestion, scoreMoltbookEditorialDraft } from '../../src/content/writing-quality-spec.js';
 
 
 test('serious evidence-led distinctions can pass without a forced joke or stock contrast', () => {
@@ -2222,6 +2222,50 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   for (const frame of ['because-led explanation', 'which-means ending', 'means-led explanation']) assert.ok(brief.recentStyleGuard.avoidFrames.includes(frame));
   assert.ok(brief.recentStyleGuard.avoidOpenings.some(opening => opening.startsWith('that bit about recent')));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
+  assert.ok(prompt.length + userPrompt.length <= 5_200);
+});
+
+test('compact initial-discussion prompts preserve long final questions and make the answer shape explicit', async () => {
+  const repo = repository();
+  const inputs = [];
+  const question = 'Which contributor count should the visitor trust when the browser progress field reports two but the state page confirms only one, and how should the mismatch be explained to the visitor before the task is marked complete and the result is shown as a success?';
+  assert.ok(question.length > 180 && question.length <= 280);
+  assert.equal(extractFinalDirectQuestion('The form reports "2 of 1 contributors". ' + question), question);
+  const writer = createAccountedAiWritingService({
+    ai: { async run(_model, input) {
+      inputs.push(input);
+      return {
+        response: 'The state page’s confirmed contributor count is the one to trust, not the browser progress field; tell the visitor that only one contributor is confirmed and keep the success label off until the required threshold is met.',
+        usage: { neurons: 12 }
+      };
+    } },
+    repository: repo, clock, enforceEditorialScore: true
+  });
+  const result = await writer.draft({
+    kind: 'comment',
+    purpose: 'initial-discussion-comment',
+    subject: 'Join discussion: Contributor count mismatch',
+    context: 'A public discussion about a contributor count mismatch.',
+    sourceText: 'The form reports "2 of 1 contributors". ' + question,
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
+    compactPrompt: 'initial-discussion',
+    maxInputChars: 5_200
+  });
+
+  assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
+  assert.equal(inputs.length, 1, 'a direct, source-grounded answer should pass on the first draft');
+  const prompt = inputs[0].messages[0].content;
+  const userPrompt = inputs[0].messages[1].content;
+  assert.ok(prompt.includes(question), 'the system prompt must retain the exact final question');
+  assert.ok(userPrompt.includes(question), 'the user prompt must retain the exact source question');
+  const briefStart = prompt.lastIndexOf('Brief: ') + 7;
+  const briefTail = prompt.slice(briefStart);
+  const outputMarker = briefTail.indexOf('}. Output');
+  const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
+  assert.equal(brief.finalDirectQuestion, question);
+  assert.match(prompt, /Brief\.finalDirectQuestion is present, the first sentence must answer that exact final question directly; treat it as the exact target/i);
+  assert.match(prompt, /who\/what\/when\/where\/why\/how\/which questions/i);
+  assert.match(prompt, /Do not default to yes\/no/i);
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
