@@ -2813,3 +2813,55 @@ test('runtime wrapper preserves a persisted request snapshot returned by a repla
   assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].used, 2);
   assert.equal(result.subrequestBudgetSnapshot.lanes['research-discovery'].remaining, 2);
 });
+
+test('runtime preserves safe pre-inference prompt-budget diagnostics without storing prompt or error text', async () => {
+  let aiCalls = 0;
+  const runtime = createTestRuntime(env({
+    AI: { async run() { aiCalls += 1; throw new Error('AI must not run when the reserved prompt cannot fit'); } }
+  }), {
+    fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
+    clock: { now: () => '2026-12-14T19:47:30.000Z' }
+  });
+  const originalWarn = console.warn;
+  const warningLines = [];
+  console.warn = (...values) => warningLines.push(values.map(value => String(value)).join(' '));
+  let result;
+  try {
+    result = await runtime.writing.draftComment({
+      purpose: 'community-comment',
+      subject: 'A deliberately undersized prompt reservation',
+      context: 'This test forces the writer to report its prompt-budget guard before inference.',
+      maxInputChars: 50
+    });
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  assert.equal(aiCalls, 0, 'the provider is not invoked when the minimum source reservation cannot fit');
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'draft-pipeline-failed');
+  assert.equal(result.responseDiagnostics.failureClass, 'prompt-budget');
+  assert.equal(result.responseDiagnostics.failureStage, 'writing-prompt-budget');
+  assert.equal(result.responseDiagnostics.pipelineErrorCode, 'writing-system-prompt-exceeds-reserved-input-limit');
+  assert.equal(result.responseDiagnostics.providerInvoked, false);
+  assert.equal(result.responseDiagnostics.promptBudget.inputLimit, 50);
+
+  const failureLog = warningLines.map(line => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).find(entry => entry?.event === 'rusty-writing-draft-failure');
+  assert.ok(failureLog);
+  assert.equal(failureLog.failure_stage, 'writing-prompt-budget');
+  assert.equal(failureLog.pipeline_error_code, 'writing-system-prompt-exceeds-reserved-input-limit');
+  assert.equal(failureLog.prompt_budget.inputLimit, 50);
+  assert.equal(JSON.stringify(failureLog).includes('AI must not run'), false);
+
+  const records = await runtime.researchRepository.listResearchRecords({
+    kind: 'writing-draft-outcome', lane: 'writing-quality', limit: 10
+  });
+  const outcome = records.find(record => record.purpose === 'community-comment');
+  assert.ok(outcome);
+  assert.equal(outcome.responseDiagnostics.failureStage, 'writing-prompt-budget');
+  assert.equal(outcome.responseDiagnostics.pipelineErrorCode, 'writing-system-prompt-exceeds-reserved-input-limit');
+  assert.equal(outcome.responseDiagnostics.promptBudget.inputLimit, 50);
+  assert.equal(JSON.stringify(outcome).includes('AI must not run'), false);
+});
