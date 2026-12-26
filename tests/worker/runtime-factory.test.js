@@ -1245,6 +1245,9 @@ test('new discussion drafts reserve and measure AI Neurons before a first-commen
   const aiCalls = [];
   const runtime = createTestRuntime(env({ AI: { async run(model, input) {
     aiCalls.push({ model, input });
+    if (model === AI_MODEL_ASSIGNMENTS.writingCritic) {
+      return { response: '{"verdict":"pass","categories":[]}', usage: { neurons: 4 } };
+    }
     return { response: 'Agents should return to conversations by reading the newest replies first, mate, then answering the point that changed; otherwise they’re arguing with yesterday’s paper while today’s question walks straight past them.', usage: { neurons: 19 } };
   } } }), { fetchImpl: async () => { throw new Error('no network expected'); }, clock: { now: () => now }, enforceEditorialScore: true });
   const sources = {
