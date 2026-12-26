@@ -1,0 +1,617 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseLearningLedger, validateLearningEvent } from '../rusty-learning-ledger/ledger.mjs';
+
+export const DEPARTMENT_IDS = Object.freeze([
+  'profile-identity', 'scheduled-trigger-cpu', 'worker-deployment',
+  'workflow-execution', 'discussion-discovery', 'notification-ingestion',
+  'inbox-cursor-continuity', 'notification-comment-eligibility',
+  'notification-reply-queue', 'public-action-safety', 'public-verification',
+  'original-post-schedule', 'new-public-discussion-comments', 'research-rss',
+  'writing-quality-personality', 'account-ai-worker-reserves',
+  'd1-storage-workflow-reserves'
+]);
+
+export const MEASUREMENT_POLICY = Object.freeze({
+  version: 'department-completion-v1',
+  effectiveAt: '2026-12-26T02:03:21.778Z',
+  controlBoardUrl: 'https://app.notion.com/p/43581affb0fd81cabaffd6faf5ac576f'
+});
+
+const STATUSES = new Set([
+  'PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD', 'NOT_DUE',
+  'NOT_AVAILABLE', 'PENDING', 'N_A'
+]);
+const CONFIDENCE = new Set(['high', 'medium', 'low', 'not_assessed']);
+const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const UTC_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+const SHA256 = /^[a-f0-9]{64}$/i;
+const PAGE_ID = /^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i;
+const SENSITIVE_KEY = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|cookie|private[_-]?(?:message|inbox|data)|raw[_-]?(?:content|text|prompt|draft|message|post|comment|payload|notification)|draft[_-]?(?:text|content)|post[_-]?text|comment[_-]?text|user[_-]?(?:id|handle|name)|username|handle|email|phone|address|sender|recipient|author[_-]?name|follower[_-]?(?:identity|id)|account[_-]?id)/i;
+const SECRET_PATTERNS = [
+  /\bBearer\s+[A-Za-z0-9._~+\/-]{12,}/i,
+  /\b[A-Z0-9_]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|REFRESH[_-]?TOKEN|PASSWORD|PASSWD|SECRET|AUTHORIZATION)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i,
+  /\b(?:sk|rk|ghp|gho|ghu|ghs|ghr|xox[baprs])-[-A-Za-z0-9_]{12,}\b/i,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
+  /https?:\/\/[^\s?#]+\?[^\s#]*(?:token|api[_-]?key|secret|password)=/i
+];
+const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
+const HANDLE_PATTERN = /(?:^|\s)@[A-Z0-9_]{2,32}\b/i;
+
+function fail(message) { throw new Error(message); }
+function isObject(value) { return Boolean(value) && typeof value === 'object' && !Array.isArray(value); }
+
+function exactKeys(value, required, optional, name) {
+  if (!isObject(value)) fail(name + ' must be an object.');
+  const allowed = new Set([...required, ...optional]);
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) fail('Unknown ' + name + ' field: ' + key);
+  }
+  for (const key of required) {
+    if (!Object.hasOwn(value, key)) fail('Missing ' + name + '.' + key);
+  }
+}
+
+function text(value, name, max = 500) {
+  if (typeof value !== 'string' || !value.trim() || value.length > max) {
+    fail(name + ' must be a non-empty string up to ' + max + ' characters.');
+  }
+}
+
+function nullableText(value, name, max = 500) {
+  if (value !== null) text(value, name, max);
+}
+
+function integer(value, name, min = 0, max = Number.MAX_SAFE_INTEGER) {
+  if (!Number.isSafeInteger(value) || value < min || value > max) {
+    fail(name + ' must be an integer from ' + min + ' to ' + max + '.');
+  }
+}
+
+function nullableInteger(value, name) {
+  if (value !== null) integer(value, name);
+}
+
+function timestamp(value, name, secondsOnly = false) {
+  const pattern = secondsOnly ? UTC_SECONDS : UTC;
+  if (typeof value !== 'string' || !pattern.test(value)) {
+    fail(name + ' must be a canonical UTC ISO-8601 timestamp ending in Z.');
+  }
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().replace(/\.000Z$/, 'Z') !== value) {
+    fail(name + ' is not a real canonical UTC timestamp.');
+  }
+  return date.getTime();
+}
+
+function nullableTimestamp(value, name) {
+  return value === null ? null : timestamp(value, name);
+}
+
+function safeTree(value, path = 'packet') {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => safeTree(item, path + '[' + index + ']'));
+    return;
+  }
+  if (isObject(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      if (SENSITIVE_KEY.test(key)) fail('Prohibited sensitive/raw field at ' + path + '.' + key);
+      safeTree(child, path + '.' + key);
+    }
+    return;
+  }
+  if (typeof value === 'string') {
+    if (value.length > 2000) fail('Text exceeds 2000 characters at ' + path);
+    if (SECRET_PATTERNS.some(pattern => pattern.test(value)) ||
+        EMAIL_PATTERN.test(value) || HANDLE_PATTERN.test(value)) {
+      fail('Secret-like or personal value detected at ' + path);
+    }
+  }
+}
+
+function httpsReference(value, name) {
+  text(value, name, 1000);
+  let url;
+  try { url = new URL(value); } catch { fail(name + ' must be a valid HTTPS URL.'); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    fail(name + ' must be HTTPS without credentials, query parameters or fragments.');
+  }
+  return url;
+}
+
+function notionReportReference(value) {
+  const url = httpsReference(value, 'report_source.url');
+  if (!['app.notion.com', 'notion.so', 'www.notion.so'].includes(url.hostname)) {
+    fail('report_source.url must be a Notion page URL.');
+  }
+  return url;
+}
+
+function validateEvidenceRefs(value, name, required = true) {
+  if (!Array.isArray(value) || (required && value.length === 0)) {
+    fail(name + ' must be ' + (required ? 'a non-empty' : 'an') + ' array.');
+  }
+  for (const [index, ref] of value.entries()) {
+    exactKeys(ref, ['kind', 'ref', 'captured_at'], ['sha256'], name + '[' + index + ']');
+    text(ref.kind, name + '[' + index + '].kind', 80);
+    text(ref.ref, name + '[' + index + '].ref', 1000);
+    if (/^https?:\/\//i.test(ref.ref)) httpsReference(ref.ref, name + '[' + index + '].ref');
+    timestamp(ref.captured_at, name + '[' + index + '].captured_at');
+    if (ref.sha256 !== undefined && !SHA256.test(ref.sha256)) {
+      fail(name + '[' + index + '].sha256 must be a SHA-256 digest.');
+    }
+  }
+}
+
+function validateCountPair(eligible, completed, name, status, departmentId) {
+  if (status === 'N_A') {
+    if (eligible !== null || completed !== null) fail(name + ' N_A counts must both be null.');
+    return;
+  }
+  if (status === 'NOT_AVAILABLE' || status === 'PENDING') {
+    nullableInteger(eligible, name + '.eligible');
+    nullableInteger(completed, name + '.completed');
+    if (eligible !== null && completed !== null) {
+      fail(name + ' has both counts; use PASS, PARTIAL, FAIL, NOT_DUE or SAFE_HOLD.');
+    }
+    if (eligible !== null && completed !== null && completed > eligible) {
+      fail(name + '.completed cannot exceed eligible.');
+    }
+    return;
+  }
+  integer(eligible, name + '.eligible');
+  integer(completed, name + '.completed');
+  if (completed > eligible) fail(name + '.completed cannot exceed eligible.');
+  if (status === 'PASS' && (eligible === 0 || completed !== eligible)) {
+    fail(name + ' PASS requires a positive denominator and completed = eligible.');
+  }
+  if (status === 'PARTIAL' && (eligible === 0 || completed === 0 || completed >= eligible)) {
+    fail(name + ' PARTIAL requires 0 < completed < eligible.');
+  }
+  if (status === 'FAIL' && (eligible === 0 || completed !== 0)) {
+    fail(name + ' FAIL requires a positive denominator and zero completed checks.');
+  }
+  if (status === 'NOT_DUE' && (eligible !== 0 || completed !== 0)) {
+    fail(name + ' NOT_DUE requires eligible = completed = 0.');
+  }
+  if (status === 'SAFE_HOLD' &&
+      (departmentId !== 'public-action-safety' || eligible === 0 || completed !== eligible)) {
+    fail(name + ' SAFE_HOLD is only valid for fully completed public-action safety checks.');
+  }
+}
+
+function validateDepartment(item, index) {
+  const name = 'departments[' + index + ']';
+  exactKeys(item, [
+    'department_id', 'status', 'eligible_checks', 'completed_checks',
+    'rolling_30d_eligible_checks', 'rolling_30d_completed_checks', 'evidence_refs'
+  ], ['shortfall', 'corrective_action', 'next_proof_point'], name);
+  if (item.department_id !== DEPARTMENT_IDS[index]) {
+    fail(name + '.department_id must be ' + DEPARTMENT_IDS[index] + ' in canonical order.');
+  }
+  if (!STATUSES.has(item.status)) fail(name + '.status is unsupported.');
+  validateCountPair(item.eligible_checks, item.completed_checks, name + '.this_heartbeat', item.status, item.department_id);
+
+  const rollingEligible = item.rolling_30d_eligible_checks;
+  const rollingCompleted = item.rolling_30d_completed_checks;
+  if ((rollingEligible === null) !== (rollingCompleted === null)) {
+    fail(name + ' rolling numerator and denominator must both be present or both be null.');
+  }
+  nullableInteger(rollingEligible, name + '.rolling_30d_eligible_checks');
+  nullableInteger(rollingCompleted, name + '.rolling_30d_completed_checks');
+  if (rollingEligible !== null && rollingCompleted !== null) {
+    if (rollingCompleted > rollingEligible) fail(name + ' rolling completed count cannot exceed eligible.');
+    if (rollingEligible === 0 && rollingCompleted !== 0) fail(name + ' zero rolling denominator requires zero completions.');
+  }
+  if (item.status === 'N_A' && (rollingEligible !== null || rollingCompleted !== null)) {
+    fail(name + ' N_A must not carry rolling counts.');
+  }
+
+  const scored = ['PASS', 'PARTIAL', 'FAIL', 'SAFE_HOLD'].includes(item.status);
+  const anyCountKnown = item.eligible_checks !== null || item.completed_checks !== null;
+  validateEvidenceRefs(item.evidence_refs, name + '.evidence_refs', scored || anyCountKnown);
+  for (const field of ['shortfall', 'corrective_action', 'next_proof_point']) {
+    if (item[field] !== undefined) nullableText(item[field], name + '.' + field, 500);
+  }
+  if (['PARTIAL', 'FAIL', 'NOT_AVAILABLE', 'PENDING'].includes(item.status) && !item.shortfall) {
+    fail(name + ' requires a shortfall or reason.');
+  }
+}
+
+function validateUnavailable(values, reasons, fields, name) {
+  exactKeys(reasons, [], fields, name + '.unavailable_reasons');
+  for (const field of fields) {
+    if (values[field] === null) {
+      if (!Object.hasOwn(reasons, field)) fail(name + '.' + field + ' is null but has no explicit unavailable reason.');
+      text(reasons[field], name + '.unavailable_reasons.' + field, 300);
+    } else if (Object.hasOwn(reasons, field)) {
+      fail(name + '.unavailable_reasons.' + field + ' must be omitted when the value is present.');
+    }
+  }
+}
+
+function validatePublicActivity(value) {
+  exactKeys(value, ['action_counts', 'notification_counts', 'unavailable_reasons', 'evidence_refs'], [], 'public_activity');
+  exactKeys(value.action_counts, [
+    'attempted', 'api_accepted', 'publicly_visible', 'verified',
+    'visible_unverified', 'pending'
+  ], [], 'public_activity.action_counts');
+  exactKeys(value.notification_counts, ['reply', 'follow', 'upvote_like', 'other'], [], 'public_activity.notification_counts');
+
+  const values = {};
+  const fields = [];
+  for (const [key, count] of Object.entries(value.action_counts)) {
+    nullableInteger(count, 'public_activity.action_counts.' + key);
+    values[key] = count;
+    fields.push(key);
+  }
+  for (const [key, count] of Object.entries(value.notification_counts)) {
+    nullableInteger(count, 'public_activity.notification_counts.' + key);
+    values['notification_' + key] = count;
+    fields.push('notification_' + key);
+  }
+  validateUnavailable(values, value.unavailable_reasons, fields, 'public_activity');
+
+  const counts = value.action_counts;
+  if (counts.verified !== null && counts.visible_unverified !== null && counts.publicly_visible !== null &&
+      counts.verified + counts.visible_unverified > counts.publicly_visible) {
+    fail('Verified and visible-unverified counts cannot exceed publicly visible items.');
+  }
+  if (counts.verified > 0 || counts.visible_unverified > 0) {
+    validateEvidenceRefs(value.evidence_refs, 'public_activity.evidence_refs');
+  } else {
+    validateEvidenceRefs(value.evidence_refs, 'public_activity.evidence_refs', false);
+  }
+}
+
+function validateRuntime(value) {
+  exactKeys(value, [
+    'worker_version', 'deployment_id', 'traffic_percent',
+    'cron_cpu_precision', 'cron_cpu_us', 'cron_cpu_rounded_ms', 'cron_cpu_source',
+    'cron_wall_time_ms', 'workflow_wall_time_ms',
+    'workflow_steps_completed', 'workflow_steps_total', 'workflow_errors',
+    'workflow_step_cpu_us', 'unavailable_reasons', 'evidence_refs'
+  ], [], 'runtime');
+
+  for (const field of ['worker_version', 'deployment_id']) nullableText(value[field], 'runtime.' + field, 128);
+  if (value.traffic_percent !== null) integer(value.traffic_percent, 'runtime.traffic_percent', 0, 100);
+
+  nullableInteger(value.cron_cpu_us, 'runtime.cron_cpu_us');
+  nullableInteger(value.cron_cpu_rounded_ms, 'runtime.cron_cpu_rounded_ms');
+  if (!['exact_microseconds', 'rounded_milliseconds', 'not_available'].includes(value.cron_cpu_precision)) {
+    fail('runtime.cron_cpu_precision is unsupported.');
+  }
+  if (value.cron_cpu_precision === 'exact_microseconds' &&
+      (value.cron_cpu_us === null || value.cron_cpu_rounded_ms !== null || value.cron_cpu_source === null)) {
+    fail('Exact Cron CPU requires microseconds and a source, with no rounded substitute.');
+  }
+  if (value.cron_cpu_precision === 'rounded_milliseconds' &&
+      (value.cron_cpu_us !== null || value.cron_cpu_rounded_ms === null || value.cron_cpu_source === null)) {
+    fail('Rounded Cron CPU must remain milliseconds and must not populate the microsecond field.');
+  }
+  if (value.cron_cpu_precision === 'not_available' &&
+      (value.cron_cpu_us !== null || value.cron_cpu_rounded_ms !== null || value.cron_cpu_source !== null)) {
+    fail('Unavailable Cron CPU must use null values and no source.');
+  }
+  if (value.cron_cpu_source !== null) nullableText(value.cron_cpu_source, 'runtime.cron_cpu_source', 200);
+
+  for (const field of [
+    'cron_wall_time_ms', 'workflow_wall_time_ms', 'workflow_steps_completed',
+    'workflow_steps_total', 'workflow_errors', 'workflow_step_cpu_us'
+  ]) nullableInteger(value[field], 'runtime.' + field);
+  if (value.workflow_steps_completed !== null && value.workflow_steps_total !== null &&
+      value.workflow_steps_completed > value.workflow_steps_total) {
+    fail('Workflow completed steps cannot exceed total steps.');
+  }
+
+  const unavailableFields = [
+    'worker_version', 'deployment_id', 'traffic_percent', 'cron_wall_time_ms',
+    'workflow_wall_time_ms', 'workflow_steps_completed', 'workflow_steps_total',
+    'workflow_errors', 'workflow_step_cpu_us'
+  ];
+  const unavailableValues = Object.fromEntries(unavailableFields.map(field => [field, value[field]]));
+  validateUnavailable(unavailableValues, value.unavailable_reasons, unavailableFields, 'runtime');
+  if (value.cron_cpu_precision === 'not_available') {
+    if (!Object.hasOwn(value.unavailable_reasons, 'cron_cpu')) fail('Unavailable Cron CPU requires an explicit reason.');
+    text(value.unavailable_reasons.cron_cpu, 'runtime.unavailable_reasons.cron_cpu', 300);
+  } else if (Object.hasOwn(value.unavailable_reasons, 'cron_cpu')) {
+    fail('runtime.unavailable_reasons.cron_cpu must be omitted when Cron CPU is present.');
+  }
+  const anyRuntimeEvidence = value.worker_version !== null || value.deployment_id !== null ||
+    value.cron_cpu_us !== null || value.cron_cpu_rounded_ms !== null;
+  validateEvidenceRefs(value.evidence_refs, 'runtime.evidence_refs', anyRuntimeEvidence);
+}
+
+function validateResources(value) {
+  const fields = [
+    'cloudflare_worker_requests_used', 'cloudflare_worker_requests_limit',
+    'workers_ai_neurons_used', 'workers_ai_daily_limit',
+    'd1_rows_read', 'd1_rows_written', 'd1_storage_bytes',
+    'workflow_daily_steps_used', 'workflow_daily_steps_limit',
+    'internal_research_used', 'internal_research_limit',
+    'internal_reply_used', 'internal_reply_limit'
+  ];
+  exactKeys(value, ['observed_at', ...fields, 'unavailable_reasons', 'evidence_refs'], [], 'resources');
+  timestamp(value.observed_at, 'resources.observed_at');
+  for (const field of fields) nullableInteger(value[field], 'resources.' + field);
+  validateUnavailable(value, value.unavailable_reasons, fields, 'resources');
+
+  for (const [used, limit] of [
+    ['cloudflare_worker_requests_used', 'cloudflare_worker_requests_limit'],
+    ['workers_ai_neurons_used', 'workers_ai_daily_limit'],
+    ['workflow_daily_steps_used', 'workflow_daily_steps_limit'],
+    ['internal_research_used', 'internal_research_limit'],
+    ['internal_reply_used', 'internal_reply_limit']
+  ]) {
+    if ((value[used] === null) !== (value[limit] === null)) {
+      fail('Resource used/limit values must both be present or both be null: ' + used + '.');
+    }
+    if (value[used] !== null && value[used] > value[limit]) {
+      fail('Resource used value cannot exceed its reported limit: ' + used + '.');
+    }
+  }
+  const anyResourceEvidence = fields.some(field => value[field] !== null);
+  validateEvidenceRefs(value.evidence_refs, 'resources.evidence_refs', anyResourceEvidence);
+}
+
+function validateClaims(value, name, inference = false) {
+  if (!Array.isArray(value)) fail(name + ' must be an array.');
+  for (const [index, item] of value.entries()) {
+    const keys = inference ? ['claim', 'confidence', 'evidence_refs'] : ['claim', 'evidence_refs'];
+    exactKeys(item, keys, [], name + '[' + index + ']');
+    text(item.claim, name + '[' + index + '].claim', 500);
+    validateEvidenceRefs(item.evidence_refs, name + '[' + index + '].evidence_refs');
+    if (inference && !CONFIDENCE.has(item.confidence)) fail(name + '[' + index + '].confidence is unsupported.');
+  }
+}
+
+function validateUnknowns(value) {
+  if (!Array.isArray(value)) fail('unknowns must be an array.');
+  for (const [index, item] of value.entries()) {
+    exactKeys(item, ['topic', 'reason'], [], 'unknowns[' + index + ']');
+    text(item.topic, 'unknowns[' + index + '].topic', 120);
+    text(item.reason, 'unknowns[' + index + '].reason', 500);
+  }
+}
+
+export function validateHeartbeatPacket(packet) {
+  exactKeys(packet, [
+    'schema_version', 'packet_id', 'heartbeat_id', 'profile',
+    'scheduled_at', 'started_at', 'finished_at', 'reviewed_at',
+    'unavailable_reasons', 'report_source', 'review_state',
+    'measurement_policy_version', 'measurement_policy_effective_at',
+    'rolling_30d_window_start_at', 'departments', 'public_activity',
+    'runtime', 'resources', 'observed_facts', 'inferences', 'unknowns'
+  ], ['correction_of_event_id'], 'packet');
+  safeTree(packet);
+  if (packet.schema_version !== 'rusty-heartbeat-evidence/v1') fail('Unsupported schema_version.');
+  text(packet.heartbeat_id, 'heartbeat_id', 160);
+  if (!/^[a-z0-9][a-z0-9-]{5,159}$/.test(packet.heartbeat_id)) {
+    fail('heartbeat_id must be a stable lowercase natural-heartbeat identifier.');
+  }
+  if (!['A', 'B'].includes(packet.profile)) fail('profile must be A or B.');
+  timestamp(packet.scheduled_at, 'scheduled_at');
+  timestamp(packet.reviewed_at, 'reviewed_at');
+  const started = nullableTimestamp(packet.started_at, 'started_at');
+  const finished = nullableTimestamp(packet.finished_at, 'finished_at');
+  if (started !== null && started < timestamp(packet.scheduled_at, 'scheduled_at')) {
+    fail('started_at cannot precede scheduled_at.');
+  }
+  if (finished !== null && started !== null && finished < started) fail('finished_at cannot precede started_at.');
+  if (finished !== null && timestamp(packet.reviewed_at, 'reviewed_at') < finished) {
+    fail('reviewed_at cannot precede finished_at.');
+  }
+  exactKeys(packet.unavailable_reasons, [], ['started_at', 'finished_at'], 'unavailable_reasons');
+  for (const field of ['started_at', 'finished_at']) {
+    if (packet[field] === null) {
+      if (!Object.hasOwn(packet.unavailable_reasons, field)) fail(field + ' is null but has no explicit reason.');
+      text(packet.unavailable_reasons[field], 'unavailable_reasons.' + field, 300);
+    } else if (Object.hasOwn(packet.unavailable_reasons, field)) {
+      fail('unavailable_reasons.' + field + ' must be omitted when its timestamp is present.');
+    }
+  }
+  if (packet.review_state !== 'completed-reviewed') {
+    fail('Only explicitly completed-reviewed natural heartbeat reports can be imported.');
+  }
+
+  exactKeys(packet.report_source, ['page_id', 'url', 'title', 'retrieved_at', 'revision'], ['export_sha256'], 'report_source');
+  if (typeof packet.report_source.page_id !== 'string' || !PAGE_ID.test(packet.report_source.page_id)) {
+    fail('report_source.page_id must be a Notion page UUID.');
+  }
+  const reportUrl = notionReportReference(packet.report_source.url);
+  if (!reportUrl.pathname.toLowerCase().includes(packet.report_source.page_id.replace(/-/g, '').toLowerCase())) {
+    fail('report_source.url must identify the supplied Notion page_id.');
+  }
+  text(packet.report_source.title, 'report_source.title', 240);
+  timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at');
+  text(packet.report_source.revision, 'report_source.revision', 120);
+  if (packet.report_source.export_sha256 !== undefined && !SHA256.test(packet.report_source.export_sha256)) {
+    fail('report_source.export_sha256 must be a SHA-256 digest.');
+  }
+  if (timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at') < timestamp(packet.reviewed_at, 'reviewed_at')) {
+    fail('The report must be retrieved after the operator review.');
+  }
+
+  if (packet.measurement_policy_version !== MEASUREMENT_POLICY.version ||
+      packet.measurement_policy_effective_at !== MEASUREMENT_POLICY.effectiveAt) {
+    fail('Measurement policy version/effective timestamp does not match the owner-approved policy.');
+  }
+  const effective = timestamp(MEASUREMENT_POLICY.effectiveAt, 'measurement policy effective_at');
+  const scheduled = timestamp(packet.scheduled_at, 'scheduled_at');
+  const reviewed = timestamp(packet.reviewed_at, 'reviewed_at');
+  if (scheduled <= effective || reviewed <= effective) {
+    fail('Pre-policy heartbeat reports cannot enter the department measurement window.');
+  }
+  const windowStart = timestamp(packet.rolling_30d_window_start_at, 'rolling_30d_window_start_at');
+  if (windowStart < effective || windowStart > reviewed) {
+    fail('rolling_30d_window_start_at must be within the effective policy window.');
+  }
+  const expectedPacketId = 'hb-evidence-' +
+    createHash('sha256').update(packet.heartbeat_id + '\n' + packet.report_source.revision).digest('hex').slice(0, 24);
+  if (packet.packet_id !== expectedPacketId) {
+    fail('packet_id does not match the deterministic heartbeat ID and report revision.');
+  }
+  if (packet.correction_of_event_id !== undefined &&
+      !/^[a-z0-9][a-z0-9._:-]{2,127}$/.test(packet.correction_of_event_id)) {
+    fail('correction_of_event_id is invalid.');
+  }
+
+  if (!Array.isArray(packet.departments) || packet.departments.length !== DEPARTMENT_IDS.length) {
+    fail('departments must contain exactly 17 entries.');
+  }
+  packet.departments.forEach((item, index) => validateDepartment(item, index));
+  validatePublicActivity(packet.public_activity);
+  validateRuntime(packet.runtime);
+  validateResources(packet.resources);
+  validateClaims(packet.observed_facts, 'observed_facts');
+  validateClaims(packet.inferences, 'inferences', true);
+  validateUnknowns(packet.unknowns);
+  return true;
+}
+
+export function createMeasurementCandidate(packet, recordedAt, existingLedgerText = '') {
+  validateHeartbeatPacket(packet);
+  timestamp(recordedAt, 'recorded_at', true);
+  if (timestamp(recordedAt, 'recorded_at', true) < timestamp(packet.report_source.retrieved_at, 'report_source.retrieved_at')) {
+    fail('recorded_at cannot precede report retrieval.');
+  }
+  const existing = parseLearningLedger(existingLedgerText);
+  const prior = existing.filter(event => event.heartbeat_id === packet.heartbeat_id);
+  const priorMeasurements = existing.filter(event =>
+    event.heartbeat_id && event.measurement_policy_version === MEASUREMENT_POLICY.version
+  );
+  const priorWindowStart = priorMeasurements[0]?.rolling_30d_window_start_at ?? null;
+  if (priorWindowStart === null && packet.rolling_30d_window_start_at !== packet.reviewed_at) {
+    fail('The first eligible heartbeat must establish the rolling window at its reviewed_at timestamp.');
+  }
+  if (priorWindowStart !== null && priorWindowStart !== packet.rolling_30d_window_start_at) {
+    fail('rolling_30d_window_start_at must match the established ledger measurement window.');
+  }
+
+  let eventType = 'measurement';
+  let supersedes = [];
+  if (prior.length > 0) {
+    if (!packet.correction_of_event_id || prior.length !== 1 ||
+        prior[0].event_id !== packet.correction_of_event_id) {
+      fail('Duplicate heartbeat import; an explicit correction must reference its one existing event.');
+    }
+    eventType = 'correction';
+    supersedes = [prior[0].event_id];
+  } else if (packet.correction_of_event_id) {
+    fail('correction_of_event_id does not identify an existing heartbeat event.');
+  }
+
+  const eventId = 'heartbeat-measurement-' +
+    createHash('sha256').update(packet.packet_id).digest('hex').slice(0, 24);
+  const departments = packet.departments.map(item => ({
+    ...item,
+    completion_percent: item.eligible_checks > 0 && item.completed_checks !== null
+      ? Number((item.completed_checks / item.eligible_checks * 100).toFixed(2))
+      : null,
+    rolling_30d_percent: item.rolling_30d_eligible_checks > 0
+      ? Number((item.rolling_30d_completed_checks / item.rolling_30d_eligible_checks * 100).toFixed(2))
+      : null
+  }));
+  const event = {
+    event_id: eventId,
+    recorded_at: recordedAt,
+    event_type: eventType,
+    topic: 'heartbeat-measurement',
+    evidence: [{
+      kind: 'reviewed_heartbeat_report',
+      ref: packet.report_source.url,
+      ...(packet.report_source.export_sha256 ? { sha: packet.report_source.export_sha256 } : {})
+    }],
+    observed: 'Reviewed natural heartbeat ' + packet.heartbeat_id +
+      ' (Profile ' + packet.profile + '); 17 department measurements validated.',
+    interpretation: packet.inferences.length
+      ? packet.inferences.map(item => item.claim).join(' | ').slice(0, 1900)
+      : null,
+    lesson: null,
+    confidence: {
+      level: 'not_assessed',
+      rationale: 'The importer preserves reviewed report facts; it does not independently verify operational claims or infer lessons.'
+    },
+    next_step: 'Review this measurement candidate and append it manually only after approval.',
+    safety: {
+      scope: 'local offline reviewed-heartbeat packet validation and candidate generation',
+      production_changed: false,
+      live_moltbook_actions: false,
+      d1_writes: false,
+      owner_approval_required_for_future_production_changes: true
+    },
+    supersedes,
+    packet_id: packet.packet_id,
+    heartbeat_id: packet.heartbeat_id,
+    profile: packet.profile,
+    scheduled_at: packet.scheduled_at,
+    started_at: packet.started_at,
+    finished_at: packet.finished_at,
+    reviewed_at: packet.reviewed_at,
+    measurement_policy_version: packet.measurement_policy_version,
+    measurement_policy_effective_at: packet.measurement_policy_effective_at,
+    rolling_30d_window_start_at: packet.rolling_30d_window_start_at,
+    report_source: packet.report_source,
+    departments,
+    public_activity: packet.public_activity,
+    runtime: packet.runtime,
+    resources: packet.resources,
+    observed_facts: packet.observed_facts,
+    inferences: packet.inferences,
+    unknowns: packet.unknowns
+  };
+  validateLearningEvent(event);
+  return event;
+}
+
+function usage() {
+  process.stderr.write(
+    'Usage:\n' +
+    '  node tools/rusty-heartbeat-import/packet.mjs validate <packet.json> [learning-ledger.jsonl]\n' +
+    '  node tools/rusty-heartbeat-import/packet.mjs candidate <packet.json> <recorded_at_utc> <learning-ledger.jsonl>\n'
+  );
+}
+
+async function main(argv) {
+  const [command, packetPath, third, fourth] = argv;
+  if (!packetPath) {
+    usage();
+    process.exitCode = 2;
+    return;
+  }
+  let packet;
+  try {
+    packet = JSON.parse(readFileSync(resolve(packetPath), 'utf8'));
+  } catch {
+    fail('Packet file is not valid JSON.');
+  }
+
+  if (command === 'validate' && (third === undefined || fourth === undefined)) {
+    validateHeartbeatPacket(packet);
+    if (third) {
+      const ledger = parseLearningLedger(readFileSync(resolve(third), 'utf8'));
+      if (ledger.some(event => event.heartbeat_id === packet.heartbeat_id || event.packet_id === packet.packet_id)) {
+        fail('Duplicate heartbeat or packet already exists in the learning ledger.');
+      }
+    }
+    process.stdout.write('PASS: reviewed heartbeat packet validated; no ledger write performed.\n');
+    return;
+  }
+
+  if (command === 'candidate' && third && fourth) {
+    const ledgerText = readFileSync(resolve(fourth), 'utf8');
+    const candidate = createMeasurementCandidate(packet, third, ledgerText);
+    process.stdout.write(JSON.stringify(candidate, null, 2) + '\n');
+    return;
+  }
+
+  usage();
+  process.exitCode = 2;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  await main(process.argv.slice(2));
+}
