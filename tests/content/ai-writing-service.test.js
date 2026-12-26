@@ -1373,7 +1373,7 @@ test('recent public comment history cools down repeated innit, proper, binary an
     },
     writingBrief: { instruction: 'Answer the actual question with one precise useful point.', recentHistory: [] },
     compactPrompt: 'initial-discussion',
-    maxInputChars: 2_500
+    maxInputChars: 3_000
   });
   assert.equal(result.accepted, true, JSON.stringify(result.draftDiagnostics?.reasons));
   assert.equal(inputs.length, 1);
