@@ -1,3 +1,13 @@
+## 2026-12-26T04:09:07Z — PR #1401 opened: offline heartbeat importer policy alignment (validation pending)
+
+- PR #1401 OPEN / DRAFT / NOT MERGED: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1401.
+- Current base `main`: `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; exact-main Source CI #51894258698 SUCCESS for the existing scorecard hardening.
+- Candidate `fix/rusty-heartbeat-import-policy-alignment-20261226-v2`: removes obsolete 15/day notification-reply publishing sub-cap; retains notification usage as observation only; enforces shared 50/day and max three comment/reply attempts per heartbeat; fixes source retrieval (heartbeat finish through operator review) and candidate recording (at/after review).
+- 46 offline fixture tests and documentation updated. PR exact-head Source CI pending; do not merge until final exact SHA passes and jobs are inspected.
+- Offline-only. No production Worker/Workflow/D1/Cron/model/secret/quota/public-action change, no heartbeat import or ledger append, no public action, no paid service.
+
+---
+
 ## 2026-12-26T01:40Z — PR #1372 RELEASED as Worker v425; operational acceptance pending
 
 - PR #1372 merged from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` as `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
