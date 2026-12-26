@@ -1,9 +1,9 @@
-## 2026-12-26T02:13:10Z — Resume: test existing offline Development Brain ledger helper
+## 2026-12-26T02:15:51Z — Resume: offline ledger validator tests merged and verified
 
-**Current workstream:** Rusty Evolution milestone 2 — fixture coverage for the canonical main-branch local/offline ledger helper.  
+**Current workstream:** Rusty Evolution milestone 3 — design a read-only evidence-import format from existing reviewed heartbeat reports. The offline ledger helper and its fixture tests are complete.  
 **Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `test/rusty-learning-ledger-offline-20261226`.  
 **Base:** main SHA `2f47334d1880a8dea0bafc6585fd0234bf519002`.  
-**Latest confirmed commit before documentation checkpoint:** `2c52792e58ed75d4bb9462451cd7a32e71378858`.
+**Latest main commit:** `314d4ff7146c8b7bcdc2d48ed88da67c9f437238` (PR #1377 merge).
 
 Reconciliation:
 - Main already contains `tools/rusty-learning-ledger/ledger.mjs` at blob SHA `dcb9af70e36c8f399b0c67f74ea072cb05fcbb22`, added by main commit `2f47334d1880a8dea0bafc6585fd0234bf519002`.
@@ -16,7 +16,7 @@ Completed:
 - Branch created from current main head; helper itself was not modified.
 
 Important:
-- Exact-SHA CI is pending. Do not say the tests pass until the workflow result for the exact PR head is read back.
+- PR #1377 exact-head Source CI run #51882537145 passed: 17 tests, 17 passed, 0 failed, on head `32c2fe7d58e65638d03263daadbd50e5a112ee25`.\n- Post-merge Source CI run #51882625235 also passed on main merge commit `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`.
 - If CI fails, inspect and repair only the test branch. Do not change the canonical helper unless a test exposes a real bug.
 - Review the new test assertions against the exact main helper. No production data or live resources may be used.
 
