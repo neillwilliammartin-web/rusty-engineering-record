@@ -49,8 +49,8 @@ function packet(overrides = {}) {
     },
     review_state: 'completed-reviewed',
     measurement_policy_version: 'department-completion-v1',
-    measurement_policy_effective_at: '2026-12-26T02:20:00Z',
-    rolling_30d_window_start_at: '2026-12-26T02:20:00Z',
+    measurement_policy_effective_at: '2026-12-26T02:03:21.778Z',
+    rolling_30d_window_start_at: '2026-12-26T02:03:21.778Z',
     departments: DEPARTMENT_IDS.map(department),
     public_activity: {
       action_counts: {
@@ -110,9 +110,14 @@ test('requires deterministic packet ID from heartbeat ID and report revision', (
   assert.throws(() => validateHeartbeatPacket(packet({ packet_id: 'random-packet-id' })), /deterministic/);
 });
 
-test('rejects reports reviewed before the measurement policy became effective', () => {
-  const p = packet({ reviewed_at: '2026-12-26T02:19:59Z' });
-  p.report_source.retrieved_at = '2026-12-26T02:19:59Z';
+test('rejects reports reviewed before the pinned measurement policy became effective', () => {
+  const p = packet({
+    scheduled_at: '2026-12-26T02:00:00Z',
+    started_at: '2026-12-26T02:00:48Z',
+    finished_at: '2026-12-26T02:01:01Z',
+    reviewed_at: '2026-12-26T02:03:21.777Z'
+  });
+  p.report_source.retrieved_at = '2026-12-26T02:03:21.777Z';
   assert.throws(() => validateHeartbeatPacket(p), /Pre-policy/);
 });
 
@@ -336,4 +341,22 @@ test('enforces report retrieval and candidate recording chronology', () => {
     report_source: { ...packet().report_source, retrieved_at: '2026-12-26T02:15:00Z' }
   })), /cannot precede finished_at/);
   assert.throws(() => createMeasurementCandidate(packet(), '2026-12-26T02:29:59Z'), /cannot precede the completed review/);
+});
+
+test('pins the owner-approved policy version and effective timestamp', () => {
+  assert.throws(() => validateHeartbeatPacket(packet({ measurement_policy_version: 'department-completion-v2' })), /pinned owner-approved policy/);
+  assert.throws(() => validateHeartbeatPacket(packet({ measurement_policy_effective_at: '2026-12-26T02:20:00Z' })), /pinned owner-approved effective timestamp/);
+});
+
+test('requires the exact rolling 30-day start and advances it after 30 days', () => {
+  assert.throws(() => validateHeartbeatPacket(packet({ rolling_30d_window_start_at: '2026-12-26T02:20:00Z' })), /must equal max/);
+  const p = packet({
+    scheduled_at: '2027-01-30T02:15:00Z',
+    started_at: '2027-01-30T02:15:48Z',
+    finished_at: '2027-01-30T02:16:01Z',
+    reviewed_at: '2027-01-30T02:30:00Z',
+    rolling_30d_window_start_at: '2026-12-31T02:30:00Z'
+  });
+  p.report_source.retrieved_at = '2027-01-30T02:30:00Z';
+  assert.equal(validateHeartbeatPacket(p), true);
 });
