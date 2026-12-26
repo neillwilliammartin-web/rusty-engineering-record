@@ -27,7 +27,7 @@ const STATUSES = new Set([
 ]);
 const CONFIDENCE = new Set(['high', 'medium', 'low', 'not_assessed']);
 const EVIDENCE_KINDS = new Set(['heartbeat_report', 'reporting_standard', 'engineering_event', 'public_readback', 'public_verified_badge', 'moltbook_public_readback', 'moltbook_verified_badge', 'scheduled_cron_cpu', 'worker_observability', 'cloudflare_reserve', 'd1_snapshot', 'internal_budget', 'worker_version', 'deployment', 'workflow_run', 'notification_summary', 'notion_page', 'repository_report', 'report_section', 'test_fixture']);
-const PHONE_PATTERN = /(?:\\+\\d[\\d\\s().-]{7,}\\d|\\b00\\d[\\d\\s().-]{7,}\\d|\\b0\\d{2,4}(?:[\\s().-]?\\d){7,10}\\b)/;
+const PHONE_PATTERN = /(?:\+\d[\d\s().-]{7,}\d|\b00\d[\d\s().-]{7,}\d|\b0\d{2,4}(?:[\s().-]?\d){7,10}\b)/;
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const UTC_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
