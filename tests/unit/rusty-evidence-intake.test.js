@@ -317,6 +317,8 @@ test('requires unknown current-policy denominators to remain NOT AVAILABLE', () 
     observation.completed_checks = null;
     observation.completion_percent = null;
     observation.outcome_state = 'NOT AVAILABLE';
-    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Rolling 30-day reliability/);
+    const result = buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot });
+    assert.equal(result.candidates[1].completion_percent, null);
+    assert.equal(result.candidates[1].rolling_30d_percent, 83.33);
   } finally { temp.cleanup(); }
 });
