@@ -1,3 +1,15 @@
+## 2026-12-26T00:42:16Z — PR #1369 merged and released; overlapping PR #1370 superseded
+
+- PR #1369 merged at 00:40:10Z from `fix/research-thread-budget-priority-20261226`, exact head `11c5a4b14167ac6758bde27e35a83e2209ecaae7`, as release commit `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
+- Controlled release workflow #51872219605 completed SUCCESS at 00:42:16Z. Production Worker version `81ed5cc4-8788-4430-9561-0dd94c6b5f14`, deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`, 100% traffic, deployed bundle SHA-256 `0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f`.
+- PR #1369 exact-head gates: Source CI #51872057985, fast PR feedback #51872058077, offline CPU profile #51872058021, offline verification #51872057957, first-pass writing #51872058043 — all SUCCESS. Merge-SHA Source CI #51872219677 and first-pass writing #51872219645 passed. Controlled release also passed exact artifact, Free/D1 reserve, no-migration, zero-active/unknown Workflow, idle/Cron-gap, binding, bundle hash and 100%-traffic checks.
+- PR #1369 runtime change permits higher-priority discussion-thread reads to borrow only unused optional capacity after the dedicated three-read lane is exhausted; borrowed reads debit optional. Protected discovery is never borrowed. Aggregate research allocation remains 11 and total Worker request plan remains 50 including telemetry.
+- PR #1370 (branch `fix/profile-a-research-thread-read-budget-20261226`, head `212ba3fdbb709d45cb611a2ad9ee961b30102822`) closed unmerged at 00:42:08Z as superseded. Preserve original branch and closed PR for audit; do not merge, cherry-pick or deploy it.
+- PR #1368 remains open/draft diagnostic-only; no production runtime change. CPU 13 ms outlier investigation remains separate.
+- Next operational review: natural 00:45 Profile B at 01:00; natural 01:15 Profile A at 01:30. No further candidate or release until post-release acceptance is assessed.
+
+**event_at:** 2026-12-26T00:42:16Z. **recorded_at:** 2026-12-26T00:42:36Z.
+
 ## 2026-12-25T23:06:05Z — RELEASED: controlled PR #1366 promotion independently read back
 
 - Controlled production release workflow #51861468985 completed SUCCESS at 23:05:48Z. All 34 release steps passed; no failed steps.
