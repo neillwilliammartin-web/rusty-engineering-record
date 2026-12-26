@@ -400,3 +400,11 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Superseded stale draft PR #1383 unmerged after main advanced; contract copied to a fresh branch from current main. No competing implementation was merged.
 - No packet was imported, no historical denominator backfill, no production resource access, network call, connector, Worker, Workflow, D1, Cron, Moltbook activity, public action or paid service occurred.
 - Next: review/merge this contract, then implement a local/offline packet validator/importer with temporary fixture tests only.
+
+
+### 2026-12-26T02:29:42Z — pinned-source evidence intake candidate created
+- Candidate branch feature/rusty-evidence-intake-20261226, base main ebf87f4cdc3b89fd75830798434ae74ca33ab38c; current head ba6dc6385338e10b116aa87188244757f12e19c6.
+- Added tools/rusty-learning-ledger/evidence-intake.mjs and tests/unit/rusty-evidence-intake.test.js with 31 temporary-repository fixture tests; dedicated Node 24 offline CI workflow included.
+- Enforces exact pinned source SHA and anchors, all 17 departments, one heartbeat ID/profile, policy effective time and rolling-window start, public badge proof, CPU precision, privacy and no-append behaviour.
+- Updated RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md to match the repository-pinned candidate-intake approach.
+- Exact-SHA CI pending. No report imported, no learning ledger append, no network/connector calls, no production resource or live action.
