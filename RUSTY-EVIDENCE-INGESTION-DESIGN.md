@@ -1,6 +1,6 @@
 # Rusty Evolution — read-only evidence intake design
 
-**Status:** v0.1 design proposal; no importer or production integration implemented.  
+**Status:** v0.2 design plus offline candidate implementation under review; no production integration. The current candidate is on feature/rusty-evidence-intake-20261226 and its exact-SHA CI is pending.  
 **Created:** 2026-12-26T02:15:57Z  
 **Owner:** Neill  
 **Target:** evidence-led learning for the Rusty Development Brain.
@@ -13,7 +13,7 @@ The intake stage should turn durable evidence into a small, structured **candida
 
 ## 2. First implementation boundary
 
-The first intake implementation, if approved after this design, should run locally or in ordinary repository CI against files already present in a pinned Git commit.
+The first intake implementation runs locally or in ordinary repository CI against files already present in a pinned Git commit. The current candidate reads allowlisted report files at an exact source SHA and emits reviewable candidate observations only.
 
 Allowed initial sources:
 - Dated, owner-reviewed `HEARTBEAT-REPORT-*.md` files in this repository.
