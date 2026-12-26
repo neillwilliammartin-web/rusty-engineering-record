@@ -3575,3 +3575,68 @@ test('normal public-action Workflow result carries the runner heartbeat state in
   assert.equal(result.heartbeatState.notificationReplyDailyLimitHold, null);
 });
 
+
+test('comment-only continuation skips pending markers and existing recovery jobs', async () => {
+  const step = durableStep();
+  const calls = [];
+  const pendingPostId = 'scheduled-post:2026-12-26:everyday-verdict';
+  const pendingPostJob = {
+    ...job, id: pendingPostId, kind: 'post', state: 'running',
+    reason: 'intent-saved; awaiting public result', idempotencyKey: pendingPostId, recovery: true
+  };
+  const pendingPostIntent = {
+    ...intent, id: pendingPostId, kind: 'post', idempotencyKey: pendingPostId, workProfile: 'a'
+  };
+  const pendingPostMarker = {
+    ...marker, actionId: pendingPostId, jobId: pendingPostId,
+    idempotencyKey: pendingPostId, state: 'prepared', receipt: null, preparedAt: now
+  };
+  const heldThreadJob = {
+    ...job, id: 'thread-participation:old-readback', kind: 'thread-participation',
+    state: 'held', recovery: true
+  };
+  const freshThreadJob = {
+    ...job, id: 'thread-participation:fresh-candidate', kind: 'thread-participation',
+    state: 'queued', recovery: false
+  };
+  let selectedJobs = null;
+  const runtime = {
+    repository: {
+      async getHeartbeatState() { return heartbeatState(); },
+      async listPendingPublicActionSubmissions(limit) {
+        calls.push(['pending-submissions', limit]);
+        return [{
+          submission: pendingPostMarker,
+          job: pendingPostJob,
+          intent: pendingPostIntent,
+          outcome: null
+        }];
+      },
+      async listDueJobs(at, limit) {
+        calls.push(['due-jobs', at, limit]);
+        return [pendingPostJob, heldThreadJob, freshThreadJob];
+      }
+    },
+    ports: { clock: { now: () => now }, storage: {} },
+    getSubrequestBudgetSnapshot: () => snapshot()
+  };
+
+  const result = await runPublicActionPreparationStep({
+    step,
+    envelope: envelope({ phase: 'public-write', workProfile: 'a' }),
+    env: {},
+    commentOnlyContinuation: true,
+    runtimeFactory: () => runtime,
+    heartbeatRunner: async input => {
+      selectedJobs = input.jobs;
+      return { status: 'no-due-public-action', publicWrites: 0 };
+    }
+  });
+
+  assert.equal(result.status, 'no-due-public-action');
+  assert.deepEqual(selectedJobs.map(item => item.id), [freshThreadJob.id]);
+  assert.deepEqual(calls, [
+    ['pending-submissions', 50],
+    ['due-jobs', now, 500]
+  ]);
+});

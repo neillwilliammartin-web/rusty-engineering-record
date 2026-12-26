@@ -598,10 +598,11 @@ export async function runPublicActionPreparationStep({
       deferRecoveryForIndependentWork = dueJobs.some(job =>
         profilePermittedKinds.has(job?.kind) &&
         !pendingActionIds.has(job?.id) &&
-        (!commentOnlyContinuation || ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) &&
+        (!commentOnlyContinuation || (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind) && job?.recovery !== true)) &&
         permittedKinds?.has(job?.kind));
     }
-    if (pendingForRecovery && !deferRecoveryForIndependentWork) {
+    // The same-heartbeat continuation is an independent comment/reply slot, not a recovery pass. Leave prepared and unresolved markers for the normal recovery path.
+    if (pendingForRecovery && !deferRecoveryForIndependentWork && !commentOnlyContinuation) {
       const pending = pendingForRecovery;
       const marker = pending?.submission;
       const pendingJob = safeJob(pending?.job);
@@ -743,7 +744,7 @@ export async function runPublicActionPreparationStep({
     // A continuation is a second discussion slot, never a second post/follow slot.
     const jobs = dueJobs.filter(job => profilePermittedKinds.has(job?.kind) &&
       !pendingActionIds.has(job?.id) &&
-      (!commentOnlyContinuation || ['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind)) &&
+      (!commentOnlyContinuation || (['ordinary-comment', 'notification-reply', 'thread-participation'].includes(job?.kind) && job?.recovery !== true)) &&
       (!permittedKinds || permittedKinds.has(job?.kind)));
     if (jobs.length === 0) {
       return {

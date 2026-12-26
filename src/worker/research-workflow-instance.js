@@ -78,11 +78,28 @@ function renderedBadgeEvidenceFor(saved) {
     source: typeof evidence.source === 'string' ? evidence.source.slice(0, 80) : 'unknown',
     found: evidence.found === true,
     verified: evidence.verified === true,
+    ...(typeof evidence.attempted === 'boolean' ? { attempted: evidence.attempted } : {}),
+    ...(Number.isSafeInteger(evidence.pageHtmlLength) ? { pageHtmlLength: evidence.pageHtmlLength } : {}),
+    ...(typeof evidence.commentIdPresentInHtml === 'boolean'
+      ? { commentIdPresentInHtml: evidence.commentIdPresentInHtml } : {}),
+    ...(typeof evidence.exactCommentTextPresent === 'boolean'
+      ? { exactCommentTextPresent: evidence.exactCommentTextPresent } : {}),
+    ...(typeof evidence.visibleVerifiedTextPresent === 'boolean'
+      ? { visibleVerifiedTextPresent: evidence.visibleVerifiedTextPresent } : {}),
     ...(typeof evidence.commentId === 'string' &&
         /^[A-Za-z0-9_-]{1,128}$/u.test(evidence.commentId)
       ? { commentId: evidence.commentId } : {}),
     ...(typeof evidence.evidence === 'string' ? { evidence: evidence.evidence.slice(0, 180) } : {})
   };
+}
+
+function badgeObservationStatusFor(badge) {
+  if (badge?.found === true && badge?.verified === true) return 'confirmed';
+  if (badge?.attempted === true &&
+      badge.commentIdPresentInHtml === false &&
+      badge.exactCommentTextPresent === false) return 'comment-not-present-in-static-html';
+  if (badge?.found === true) return 'badge-not-confirmed';
+  return 'not-observed';
 }
 
 function hasExactRenderedBadge(kind, remoteId, saved, badge) {
@@ -1098,6 +1115,11 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     ? publicReadback
     : statuses.publicActionReadbackStatus ?? 'pending';
   const renderedBadge = renderedBadgeEvidenceFor(saved);
+  const receiptResult = submissionOutcome?.receipt?.submissionResult ?? null;
+  const challengeVerificationStatus = typeof saved?.submissionVerificationStatus === 'string'
+    ? saved.submissionVerificationStatus
+    : typeof receiptResult?.verificationStatus === 'string' ? receiptResult.verificationStatus : 'unknown';
+  const badgeObservationStatus = badgeObservationStatusFor(renderedBadge);
   const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
   const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
     .includes(job.kind);
@@ -1132,6 +1154,8 @@ export function createWorkflowPublicActionEvidence(submissionOutcome, readbackOu
     publicReadbackStatus: normalizedPublicReadbackStatus,
     publicReadbackVisible,
     publicVerificationStatus,
+    challengeVerificationStatus,
+    badgeObservationStatus,
     renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
       ? saved.renderedVerificationStatus : 'unknown',
     renderedBadgeEvidence: renderedBadge,
@@ -1166,6 +1190,9 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
     const rawPublicVerificationStatus = item.publicVerificationStatus ??
       saved?.verificationStatus ?? 'unknown';
     const renderedBadge = renderedBadgeEvidenceFor(saved);
+    const challengeVerificationStatus = typeof saved?.submissionVerificationStatus === 'string'
+      ? saved.submissionVerificationStatus : 'unknown';
+    const badgeObservationStatus = badgeObservationStatusFor(renderedBadge);
     const remoteId = typeof saved?.remoteId === 'string' ? saved.remoteId : null;
     const badgeRequired = ['post', 'ordinary-comment', 'notification-reply', 'thread-participation']
       .includes(item.kind);
@@ -1198,6 +1225,8 @@ export function createWorkflowPublicActionRecoveryEvidence(recoveries) {
       publicReadbackVisible: visible ||
         ['visible', 'visible-unverified'].includes(publicReadbackStatus),
       publicVerificationStatus,
+      challengeVerificationStatus,
+      badgeObservationStatus,
       renderedVerificationStatus: typeof saved?.renderedVerificationStatus === 'string'
         ? saved.renderedVerificationStatus : 'unknown',
       renderedBadgeEvidence: renderedBadge,
@@ -1240,16 +1269,22 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
         : ['not-visible', 'readback-pending', 'readback-unresolved', 'unavailable',
             'evidence-unavailable', 'readback-recovery-lease-unavailable']
           .includes(evidence.publicReadbackStatus) ? 'public-action-held' : 'public-action-attempted';
+  const challengeAcceptedButBadgeUnobservable = visible && badgeRequired &&
+    evidence.challengeVerificationStatus === 'verified' &&
+    evidence.badgeObservationStatus === 'comment-not-present-in-static-html';
   const description = !attempted
     ? 'Readback-only evidence was updated for public ' + evidence.actionKind + ' action ' +
       evidence.actionId + '; no new public submission was made in this heartbeat.'
     : confirmed
       ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId + ' was confirmed by readback.'
-      : visible
+      : challengeAcceptedButBadgeUnobservable
         ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-          ' is visible, but its rendered green Verified badge is not confirmed.'
-        : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
-          ' remains ' + evidence.publicReadbackStatus + '; public success is not claimed.';
+          ' is visible and Moltbook accepted its challenge answer, but the fetched static post HTML does not contain the matching comment card; the rendered green Verified badge cannot be visually confirmed.'
+        : visible
+          ? 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+            ' is visible, but its rendered green Verified badge is not confirmed.'
+          : 'Public ' + evidence.actionKind + ' action ' + evidence.actionId +
+            ' remains ' + evidence.publicReadbackStatus + '; public success is not claimed.';
   return {
     id: heartbeatId + ':public-action:' + evidence.actionId,
     heartbeatId,
@@ -1266,6 +1301,8 @@ export function createWorkflowPublicActionEvent({ heartbeatId, at, evidence } = 
       publicReadbackStatus: evidence.publicReadbackStatus,
       publicReadbackVisible: visible,
       publicVerificationStatus: evidence.publicVerificationStatus,
+      challengeVerificationStatus: evidence.challengeVerificationStatus ?? 'unknown',
+      badgeObservationStatus: evidence.badgeObservationStatus ?? 'not-observed',
       renderedVerificationStatus: evidence.renderedVerificationStatus,
       ...(evidence.renderedBadgeEvidence ? { renderedBadgeEvidence: evidence.renderedBadgeEvidence } : {}),
       ...(evidence.readbackSource ? { readbackSource: evidence.readbackSource } : {}),

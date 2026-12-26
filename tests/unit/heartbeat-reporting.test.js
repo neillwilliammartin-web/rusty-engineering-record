@@ -3128,3 +3128,44 @@ test('Workflow reports leave absent partial research metrics NOT AVAILABLE inste
   assert.equal(report.counts.initialCommentDraftFailureReasons, null);
 });
 
+
+test('report distinguishes a committed notification page from queued follow-up work', () => {
+  const heartbeatId = 'hb-notification-cursor-committed';
+  const event = createHeartbeatEvent({
+    id: 'workflow-summary-committed-page',
+    heartbeatId,
+    at: '2026-12-26T17:45:50.000Z',
+    type: 'heartbeat-report-updated',
+    description: 'The durable Workflow heartbeat report was saved.',
+    details: {
+      workflow: true,
+      workflowSummary: {
+        workProfile: 'b',
+        workflowStatus: 'incomplete',
+        workflowStepCount: 22,
+        notificationPageHasMore: true,
+        notificationPageFullyProcessed: true,
+        notificationPageCursorStatus: 'committed',
+        postQueueStatus: 'more-pending',
+        notificationPostsChecked: 1,
+        notificationCommentWorkUnitsProcessed: 1,
+        replyWorkPendingCount: 3
+      }
+    }
+  });
+  const report = buildHeartbeatReport({
+    heartbeatId,
+    startedAt: '2026-12-26T17:45:00.000Z',
+    updatedAt: '2026-12-26T17:47:00.000Z',
+    finishedAt: '2026-12-26T17:47:00.000Z',
+    status: 'completed-with-holds',
+    events: [event]
+  });
+
+  assert.equal(report.counts.notificationPageContinuations, 1);
+  assert.equal(report.counts.notificationPostContinuations, 1);
+  assert.ok(report.problems.some(problem =>
+    problem.includes('current notification page was fully processed and its cursor was committed')));
+  assert.ok(report.problems.every(problem =>
+    !problem.includes('before advancing the saved cursor')));
+});
