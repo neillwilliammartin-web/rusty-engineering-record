@@ -113,6 +113,7 @@ function packet(overrides = {}) {
         }
       },
       notification_counts: { reply: 2, follow: 1, upvote_like: 3, other: 0 },
+      notification_evidence_refs: refs('notification-summary'),
       unavailable_reasons: {}
     },
     runtime: {
