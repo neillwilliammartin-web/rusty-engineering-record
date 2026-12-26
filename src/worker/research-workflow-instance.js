@@ -806,9 +806,11 @@ async function runResearchWorkflowWork({
 
   workflowEnvelope = outcome.envelope;
 
-  // After the first public action, make one bounded same-heartbeat pass for
-  // an independent comment/reply. The exact lease, pending-action exclusion,
-  // public-write ceiling and 21-second gap remain enforced by the coordinator.
+  // Keep the first public-action slot recovery-first. Its same-heartbeat
+  // continuation may publish one independent comment/reply; when that first
+  // slot was GET-only recovery, allow one further comment-only pass so recovery
+  // does not halve discussion throughput. The coordinator still enforces the
+  // exact lease, pending-action exclusion, three-write ceiling and 21-second gap.
   if (canContinueAfterPublicAction && workflowEnvelope.stepCount <= 43) {
     const lastPublicWriteAtMs = Date.parse(workflowEnvelope.lastPublicWriteAt ?? '');
     const remainingPublicWriteGapMs = Number.isFinite(lastPublicWriteAtMs) &&
@@ -934,6 +936,169 @@ async function runResearchWorkflowWork({
       };
       publicReadbackOutcome = initialPublicReadbackOutcome;
     }
+
+    // A recovery-only first pass consumes no public-write allowance. If the
+    // independent continuation then publishes a comment/reply, use one final
+    // bounded comment-only pass to avoid limiting the heartbeat to one new
+    // public action solely because an older item needed GET-only recovery.
+    const followOnHeartbeatState = continuationReadbackOutcome?.heartbeatState ??
+      continuationOutcome.heartbeatState ??
+      initialPublicActionOutcome.heartbeatState ?? null;
+    const followOnActiveRun = followOnHeartbeatState?.activeRun ?? null;
+    const followOnCompletion = continuationReadbackOutcome?.pendingHeartbeatCompletion ??
+      continuationOutcome.pendingHeartbeatCompletion ??
+      initialPublicActionOutcome.pendingHeartbeatCompletion ?? null;
+    const followOnLeaseStartedAtMs = Date.parse(followOnActiveRun?.startedAt ?? '');
+    const followOnLeaseExpiresAtMs = Date.parse(followOnActiveRun?.leaseExpiresAt ?? '');
+    const followOnFinishedAtMs = Date.parse(
+      followOnCompletion?.finishedAt ??
+      continuationReadbackOutcome?.finishedAt ??
+      continuationOutcome.finishedAt ??
+      workflowEnvelope.lastPublicWriteAt ??
+      ''
+    );
+    const followOnDeadlineStillValid = followOnCompletion
+      ? followOnCompletion.deadlineReached === false
+      : Date.now() < followOnLeaseExpiresAtMs;
+    const followOnLeaseStillOwned = followOnActiveRun?.runId === payload.heartbeatId &&
+      Number.isFinite(followOnLeaseStartedAtMs) &&
+      Number.isFinite(followOnLeaseExpiresAtMs) &&
+      Number.isFinite(followOnFinishedAtMs) &&
+      followOnLeaseStartedAtMs <= followOnFinishedAtMs &&
+      followOnFinishedAtMs < followOnLeaseExpiresAtMs &&
+      followOnDeadlineStillValid;
+    const canRunAdditionalCommentContinuation = readbackRecoveryContinuationEligible &&
+      continuationFoundWork &&
+      Number(continuationOutcome.publicWrites ?? 0) > 0 &&
+      Number(workflowEnvelope.publicWrites ?? 0) < 3 &&
+      followOnLeaseStillOwned &&
+      workflowEnvelope.stepCount <= 43;
+
+    if (canRunAdditionalCommentContinuation) {
+      const lastPublicWriteAtMs = Date.parse(workflowEnvelope.lastPublicWriteAt ?? '');
+      const remainingPublicWriteGapMs = Number.isFinite(lastPublicWriteAtMs) &&
+        Number.isFinite(followOnFinishedAtMs)
+        ? Math.max(0, lastPublicWriteAtMs + HEARTBEAT_WORKFLOW_LIMITS.minimumPublicWriteGapMs - followOnFinishedAtMs)
+        : 0;
+      const canRespectPublicWriteGap = remainingPublicWriteGapMs === 0 ||
+        typeof step.sleep === 'function';
+      if (canRespectPublicWriteGap) {
+        if (remainingPublicWriteGapMs > 0) {
+          const sleepSeconds = Math.ceil(remainingPublicWriteGapMs / 1000);
+          await step.sleep(
+            'public-action-minimum-gap:' + payload.heartbeatId + ':' + workflowEnvelope.publicWrites,
+            sleepSeconds + ' seconds'
+          );
+          workflowEnvelope = createHeartbeatWorkflowEnvelope({
+            ...workflowEnvelope,
+            stepCount: workflowEnvelope.stepCount + 1
+          });
+        }
+        if (workflowEnvelope.workUnit !== null) {
+          const released = releaseResearchWorkUnitForNotifications(
+            workflowEnvelope,
+            'public-action-after-research'
+          );
+          workflowEnvelope = released.envelope;
+          researchDeferredWorkUnit = released.deferredWorkUnit;
+        }
+        workflowEnvelope = createHeartbeatWorkflowEnvelope({
+          ...workflowEnvelope,
+          phase: 'public-write',
+          workUnit: null
+        });
+        let additionalOutcome = await publicActionPreparationStep({
+          step,
+          envelope: workflowEnvelope,
+          env,
+          notificationSyncSummary: createWorkflowNotificationSyncSummary({
+            notificationOutcome,
+            postQueueOutcome,
+            replyOutcome
+          }),
+          leaseContinuation: {
+            runId: payload.heartbeatId,
+            startedAt: followOnActiveRun.startedAt,
+            leaseExpiresAt: followOnActiveRun.leaseExpiresAt
+          },
+          profileCheckSummary: initialPublicActionOutcome.profileCheckSummary ?? null,
+          commentOnlyContinuation: true,
+          runtimeFactory
+        });
+        workflowEnvelope = additionalOutcome.envelope;
+
+        if (workflowEnvelope.phase === 'public-submit') {
+          additionalOutcome = await runPublicActionSubmissionStep({
+            step,
+            envelope: workflowEnvelope,
+            env,
+            pendingHeartbeatCompletion: additionalOutcome.pendingHeartbeatCompletion ??
+              followOnCompletion,
+            runtimeFactory
+          });
+          workflowEnvelope = additionalOutcome.envelope;
+        }
+
+        let additionalReadbackOutcome = null;
+        if (workflowEnvelope.phase === 'public-readback') {
+          additionalReadbackOutcome = await publicActionReadbackStep({
+            step,
+            envelope: workflowEnvelope,
+            env,
+            heartbeatState: additionalOutcome.heartbeatState ??
+              followOnHeartbeatState,
+            pendingHeartbeatCompletion: additionalOutcome.pendingHeartbeatCompletion ??
+              followOnCompletion,
+            runtimeFactory
+          });
+          workflowEnvelope = additionalReadbackOutcome.envelope;
+        }
+
+        publicActionRecoveryEvidenceCarry = [
+          ...publicActionRecoveryEvidenceCarry,
+          ...createWorkflowPublicActionRecoveryEvidence(additionalOutcome.readbackRecoveries)
+        ];
+        const additionalFoundWork = additionalOutcome.status !== 'no-due-public-action' &&
+          (additionalOutcome.job !== null && additionalOutcome.job !== undefined ||
+            Number(additionalOutcome.publicWrites ?? 0) > 0 ||
+            additionalOutcome.preparedPublicAction !== null &&
+              additionalOutcome.preparedPublicAction !== undefined ||
+            additionalOutcome.readbackOnlyRecovery === true);
+        if (additionalFoundWork) {
+          const additionalStatuses = derivePublicActionWorkflowStatuses(
+            additionalOutcome, additionalReadbackOutcome
+          );
+          const additionalEvidence = createWorkflowPublicActionEvidence(
+            additionalOutcome, additionalReadbackOutcome, additionalStatuses
+          );
+          if (additionalEvidence) {
+            publicActionEvidenceHistory = [...publicActionEvidenceHistory, additionalEvidence]
+              .filter((item, index, items) =>
+                items.findIndex(candidate => candidate.actionId === item.actionId) === index)
+              .slice(0, 3);
+          }
+          publicActionOutcome = {
+            ...additionalOutcome,
+            pendingHeartbeatCompletion: additionalReadbackOutcome?.pendingHeartbeatCompletion ??
+              additionalOutcome.pendingHeartbeatCompletion ??
+              followOnCompletion,
+            heartbeatState: additionalReadbackOutcome?.heartbeatState ??
+              additionalOutcome.heartbeatState ??
+              followOnHeartbeatState
+          };
+          publicReadbackOutcome = additionalReadbackOutcome;
+        } else {
+          publicActionOutcome = {
+            ...publicActionOutcome,
+            pendingHeartbeatCompletion: additionalOutcome.pendingHeartbeatCompletion ??
+              publicActionOutcome.pendingHeartbeatCompletion,
+            heartbeatState: additionalOutcome.heartbeatState ??
+              publicActionOutcome.heartbeatState
+          };
+        }
+      }
+    }
+
     if (workflowEnvelope.workUnit === null) {
       workflowEnvelope = createHeartbeatWorkflowEnvelope({
         ...workflowEnvelope,
