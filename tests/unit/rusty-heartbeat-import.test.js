@@ -60,13 +60,17 @@ function packet(overrides = {}) {
   Object.assign(postSchedule, {
     status: 'N_A', eligible_checks: null, completed_checks: null,
     rolling_30d_eligible_checks: null, rolling_30d_completed_checks: null,
+    unavailable_reason: 'Original-post scheduling is not applicable to this profile.',
+    rolling_30d_unavailable_reason: 'No rolling window applies to this not-applicable department.',
     evidence_refs: []
   });
   const writing = departments.find(x => x.department_id === 'writing-quality-personality');
   Object.assign(writing, {
     status: 'NOT_AVAILABLE', eligible_checks: null, completed_checks: null,
     rolling_30d_eligible_checks: null, rolling_30d_completed_checks: null,
-    evidence_refs: [], shortfall: 'Fixture-only: writing evidence was not supplied.'
+    evidence_refs: [], shortfall: 'Fixture-only: writing evidence was not supplied.',
+    unavailable_reason: 'Writing evidence was not supplied by the reviewed source.',
+    rolling_30d_unavailable_reason: 'Rolling writing evidence was not available.'
   });
 
   const value = {
@@ -348,6 +352,21 @@ test('PARTIAL is used when some eligible checks pass; FAIL is only zero completi
   assert.throws(() => validateFixturePacket(input), /PARTIAL requires 0 < completed/);
 });
 
+test('allows a separately evidenced mandatory FAIL with a non-zero numerator', () => {
+  const input = packet();
+  const row = input.departments[0];
+  row.status = 'FAIL';
+  row.eligible_checks = 2;
+  row.completed_checks = 1;
+  row.rolling_30d_eligible_checks = 2;
+  row.rolling_30d_completed_checks = 1;
+  row.mandatory_failure = 'A required release acceptance check failed.';
+  row.shortfall = 'Fixture-only: a mandatory acceptance check failed despite another check passing.';
+  assert.equal(validateFixturePacket(input), true);
+  const candidate = createFixtureCandidate(input, time.recorded, '');
+  assert.equal(candidate.departments[0].completion_percent, 50);
+});
+
 test('NOT_DUE, N_A and NOT_AVAILABLE retain their distinct count semantics', () => {
   const input = packet();
   const rss = input.departments.find(x => x.department_id === 'research-rss');
@@ -385,6 +404,17 @@ test('rolling 30-day numerator and denominator must be paired and consistent', (
   assert.throws(() => validateFixturePacket(input), /rolling numerator and denominator/);
   input.departments[0].rolling_30d_completed_checks = 2;
   assert.throws(() => validateFixturePacket(input), /rolling completed count cannot exceed/);
+});
+
+test('rolling-window unknowns require an explicit reason', () => {
+  const input = packet();
+  const row = input.departments[0];
+  row.rolling_30d_eligible_checks = null;
+  row.rolling_30d_completed_checks = null;
+  delete row.rolling_30d_unavailable_reason;
+  assert.throws(() => validateFixturePacket(input), /rolling_30d_unavailable_reason/);
+  row.rolling_30d_unavailable_reason = 'The rolling source did not expose this denominator.';
+  assert.equal(validateFixturePacket(input), true);
 });
 
 test('public action counts are per type and cannot exceed visible items', () => {
@@ -672,6 +702,25 @@ test('rolling 30-day window begins at first eligible heartbeat and advances afte
   assert.equal(laterEvent.rolling_30d_window_start_at, '2099-01-06T00:30:00Z');
   later.rolling_30d_window_start_at = time.reviewed;
   assert.throws(() => createFixtureCandidate(later, '2099-02-05T00:31:00Z', ledger), /first eligible reviewed_at/);
+});
+
+test('successive corrections supersede only the current active measurement', () => {
+  const first = createFixtureCandidate(packet(), time.recorded, '');
+  const secondPacket = packet();
+  secondPacket.report_source.revision = 'fixture-rev-2';
+  secondPacket.packet_id = 'hb-evidence-' +
+    createHash('sha256').update(secondPacket.heartbeat_id + '\n' + secondPacket.report_source.revision).digest('hex').slice(0, 24);
+  secondPacket.correction_of_event_id = first.event_id;
+  const second = createFixtureCandidate(secondPacket, time.recorded, JSON.stringify(first) + '\n');
+  const thirdPacket = packet();
+  thirdPacket.report_source.revision = 'fixture-rev-3';
+  thirdPacket.packet_id = 'hb-evidence-' +
+    createHash('sha256').update(thirdPacket.heartbeat_id + '\n' + thirdPacket.report_source.revision).digest('hex').slice(0, 24);
+  thirdPacket.correction_of_event_id = second.event_id;
+  const ledger = JSON.stringify(first) + '\n' + JSON.stringify(second) + '\n';
+  const third = createFixtureCandidate(thirdPacket, time.recorded, ledger);
+  assert.deepEqual(second.supersedes, [first.event_id]);
+  assert.deepEqual(third.supersedes, [second.event_id]);
 });
 
 test('candidate CLI rejects test fixtures and leaves the ledger bytes unchanged', () => {
