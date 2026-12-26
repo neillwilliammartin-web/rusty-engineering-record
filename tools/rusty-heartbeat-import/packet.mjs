@@ -26,6 +26,8 @@ const STATUSES = new Set([
   'NOT_AVAILABLE', 'PENDING', 'N_A'
 ]);
 const CONFIDENCE = new Set(['high', 'medium', 'low', 'not_assessed']);
+const EVIDENCE_KINDS = new Set(['heartbeat_report', 'reporting_standard', 'engineering_event', 'public_readback', 'public_verified_badge', 'moltbook_public_readback', 'moltbook_verified_badge', 'scheduled_cron_cpu', 'worker_observability', 'cloudflare_reserve', 'd1_snapshot', 'internal_budget', 'worker_version', 'deployment', 'workflow_run', 'notification_summary', 'notion_page', 'repository_report', 'report_section', 'test_fixture']);
+const PHONE_PATTERN = /(?:\\+\\d[\\d\\s().-]{7,}\\d|\\b00\\d[\\d\\s().-]{7,}\\d|\\b0\\d{2,4}(?:[\\s().-]?\\d){7,10}\\b)/;
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const UTC_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
@@ -130,16 +132,29 @@ function notionReportReference(value) {
   return url;
 }
 
-function validateEvidenceRefs(value, name, required = true) {
+function validateEvidenceRefs(value, name, required = true, allowTestFixtures = false) {
   if (!Array.isArray(value) || (required && value.length === 0)) {
     fail(name + ' must be ' + (required ? 'a non-empty' : 'an') + ' array.');
   }
+  const seen = new Set();
   for (const [index, ref] of value.entries()) {
     exactKeys(ref, ['kind', 'ref', 'captured_at'], ['sha256', 'badge_text'], name + '[' + index + ']');
     text(ref.kind, name + '[' + index + '].kind', 80);
+    if (!EVIDENCE_KINDS.has(ref.kind) || (ref.kind === 'test_fixture' && !allowTestFixtures)) {
+      fail(name + '[' + index + '].kind is not an approved evidence kind for this packet.');
+    }
     text(ref.ref, name + '[' + index + '].ref', 1000);
     if (/^https?:\/\//i.test(ref.ref)) httpsReference(ref.ref, name + '[' + index + '].ref');
     timestamp(ref.captured_at, name + '[' + index + '].captured_at');
+    const identity = ref.kind + '\n' + ref.ref;
+    if (seen.has(identity)) fail(name + ' contains a duplicate evidence reference.');
+    seen.add(identity);
+    if (ref.kind === 'moltbook_verified_badge' && ref.badge_text !== 'Verified') {
+      fail(name + '[' + index + '] must record the exact rendered badge text Verified.');
+    }
+    if (ref.kind !== 'moltbook_verified_badge' && ref.badge_text !== undefined) {
+      fail(name + '[' + index + '].badge_text is only valid for rendered badge evidence.');
+    }
     if (ref.sha256 !== undefined && !SHA256.test(ref.sha256)) {
       fail(name + '[' + index + '].sha256 must be a SHA-256 digest.');
     }
