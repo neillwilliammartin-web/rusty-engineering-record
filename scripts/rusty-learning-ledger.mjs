@@ -125,9 +125,9 @@ export function parseLearningLedger(text) {
     } catch {
       fail('Malformed JSON at line ' + (index + 1) + '.');
     }
+    if (index > 0 && event.event_type === 'ledger_initialized') fail('ledger_initialized may appear only as the first record.');
     validateLearningEvent(event, { allowInitialization: index === 0 });
     if (seen.has(event.event_id)) fail('Duplicate event_id at line ' + (index + 1) + ': ' + event.event_id);
-    if (index > 0 && event.event_type === 'ledger_initialized') fail('ledger_initialized may appear only as the first record.');
     seen.add(event.event_id);
     return event;
   });
@@ -138,9 +138,11 @@ export function appendLearningEvent(filePath, event) {
   const lockPath = target + '.lock';
   mkdirSync(dirname(target), { recursive: true });
   let lockFd;
+  let lockAcquired = false;
   try {
     try {
       lockFd = openSync(lockPath, 'wx', 0o600);
+      lockAcquired = true;
     } catch (error) {
       if (error?.code === 'EEXIST') fail('Ledger is locked by another writer; inspect the lock before retrying.');
       throw error;
@@ -161,7 +163,7 @@ export function appendLearningEvent(filePath, event) {
     return { path: target, appendedEventId: event.event_id, totalEvents: events.length + 1 };
   } finally {
     if (lockFd !== undefined) closeSync(lockFd);
-    if (existsSync(lockPath)) unlinkSync(lockPath);
+    if (lockAcquired && existsSync(lockPath)) unlinkSync(lockPath);
   }
 }
 
