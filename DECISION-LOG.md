@@ -1,3 +1,14 @@
+## 2026-12-26T02:20:02Z — define the heartbeat evidence packet contract
+
+**Decision:** Before implementing evidence ingestion, define a v1 packet representing exactly one completed-reviewed natural heartbeat. The packet is operator-prepared and sanitised; the first importer is local/offline only.
+
+**Contract:** `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md` defines exact provenance, all 17 department IDs, integer counts and derived percentages, policy-effective rolling 30-day metrics, explicit NOT_DUE / SAFE_HOLD / NOT_AVAILABLE / PENDING / N_A states, public visibility versus green Verified badge, exact Cron CPU microseconds, resource-domain separation, observed/inferred/unknown and privacy/secret rejection.
+
+**Atomicity:** Validate the entire packet before appending anything. Any invalid field, source, timestamp, count/status consistency, duplicate, secret, PII or raw content must reject with zero ledger events appended and no existing ledger bytes changed.
+
+**Safety:** No packet import or historical backfill occurred. No network, connector, production credential, Worker, Workflow, D1, Cron, Moltbook or paid service is authorised. Automatic retrieval and production integration remain separate proposals requiring explicit owner approval.
+
+
 ## 2026-12-26T02:15:51Z — Development Brain offline ledger tooling milestone completed\n\nPR #1377 merged to `main` as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238` from exact tested head `32c2fe7d58e65638d03263daadbd50e5a112ee25`. Exact-head Source CI run #51882537145 passed all 17 ledger fixture tests; post-merge Source CI run #51882625235 also succeeded. The canonical local/offline helper was tested without duplicating or changing its implementation. No production/runtime resources or live activity changed. Next milestone is a read-only local/offline evidence-import format; no automatic heartbeat ingestion or production integration without separate approval.\n\n## 2026-12-26T02:13:10Z — test the existing main-branch Development Brain ledger helper
 
 **Decision:** Reconcile with the helper already present on main rather than keep two competing implementations. The main-branch implementation at `tools/rusty-learning-ledger/ledger.mjs` is the canonical local/offline tool for this milestone.
