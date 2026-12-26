@@ -9,7 +9,7 @@ const EVENT_TYPES = new Set([
 ]);
 const CONFIDENCE_LEVELS = new Set(['high', 'medium', 'low', 'not_assessed']);
 const ID_PATTERN = /^[a-z0-9][a-z0-9._:-]{2,127}$/;
-const UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const FORBIDDEN_KEYS = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|raw[_-]?(?:content|text)|draft[_-]?text|post[_-]?text|comment[_-]?text|private[_-]?message)/i;
 const SECRET_VALUE_PATTERNS = [
   /\bBearer\s+[A-Za-z0-9._~+\/-]{12,}/i,
