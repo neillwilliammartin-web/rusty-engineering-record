@@ -30,7 +30,7 @@ const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const UTC_SECONDS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const SHA256 = /^[a-f0-9]{64}$/i;
 const PAGE_ID = /^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i;
-const SENSITIVE_KEY = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|cookie|private[_-]?(?:message|inbox|data)|raw[_-]?(?:content|text|prompt|draft|message|post|comment|payload|notification)|draft[_-]?(?:text|content)|post[_-]?text|comment[_-]?text|user[_-]?(?:id|handle|name)|username|handle|email|phone|address|sender|recipient|author[_-]?name|follower[_-]?(?:identity|id)|account[_-]?id)/i;
+const SENSITIVE_KEY = /(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|secret|credential|authorization|private[_-]?key|cookie|private[_-]?(?:message|inbox|data)|raw[_-]?(?:content|text|prompt|draft|message|post|comment|payload|notification)|draft[_-]?(?:text|content)|post[_-]?text|comment[_-]?text|user[_-]?(?:id|handle|name)|username|handle|email|phone|address|sender|recipient|author[_-]?name|follower[_-]?(?:identity|id)|account[_-]?(?:id|identifier)|author[_-]?id)/i;
 const SECRET_PATTERNS = [
   /\bBearer\s+[A-Za-z0-9._~+\/-]{12,}/i,
   /\b[A-Z0-9_]*(?:API[_-]?KEY|ACCESS[_-]?TOKEN|REFRESH[_-]?TOKEN|PASSWORD|PASSWD|SECRET|AUTHORIZATION)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{12,}/i,
@@ -106,7 +106,7 @@ function safeTree(value, path = 'packet') {
   if (typeof value === 'string') {
     if (value.length > 2000) fail('Text exceeds 2000 characters at ' + path);
     if (SECRET_PATTERNS.some(pattern => pattern.test(value)) ||
-        EMAIL_PATTERN.test(value) || HANDLE_PATTERN.test(value)) {
+        EMAIL_PATTERN.test(value) || HANDLE_PATTERN.test(value) || PHONE_PATTERN.test(value)) {
       fail('Secret-like or personal value detected at ' + path);
     }
   }
