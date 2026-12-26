@@ -120,6 +120,7 @@ test('planner subtracts already-used ordinary and notification actions from join
   const commentDraftsByThreadId = Object.fromEntries(discussions.map(item => [item.id, 'A specific useful reply.']));
   const proof = { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true };
   const aiWritingByThreadId = Object.fromEntries(discussions.map(item => [item.id, proof]));
+  const commentDraftEditorialReviewsByThreadId = Object.fromEntries(discussions.map(item => [item.id, validCommentEditorialReview]));
   const result = planCommunityActionJobs({
     discussions, commentDraftsByThreadId, commentDraftEditorialReviewsByThreadId, aiWritingByThreadId,
     ordinaryCommentsToday: 30,
