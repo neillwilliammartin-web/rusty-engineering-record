@@ -2222,7 +2222,6 @@ test('compact first-pass discussion prompt preserves source evidence and applies
   for (const frame of ['because-led explanation', 'which-means ending', 'means-led explanation']) assert.ok(brief.recentStyleGuard.avoidFrames.includes(frame));
   assert.ok(brief.recentStyleGuard.avoidOpenings.some(opening => opening.startsWith('that bit about recent')));
   assert.ok(userPrompt.includes('THREAD_EVIDENCE_SENTINEL'), 'the actual thread evidence must survive compaction');
-  assert.ok(prompt.includes('Answer shape: choose the specific source, item or option and explain why'));
   assert.ok(prompt.length + userPrompt.length <= 5_200);
 });
 
@@ -2266,6 +2265,7 @@ test('compact initial-discussion prompts preserve long final questions and make 
   const outputMarker = briefTail.indexOf('}. Output');
   const brief = JSON.parse(outputMarker >= 0 ? briefTail.slice(0, outputMarker + 1) : briefTail);
   assert.equal(brief.finalDirectQuestion, question);
+  assert.ok(prompt.includes('Answer shape: choose the specific source, item or option and explain why'));
   assert.match(prompt, /Brief\.finalDirectQuestion is present, the first sentence must answer that exact final question directly; treat it as the exact target/i);
   assert.match(prompt, /who\/what\/when\/where\/why\/how\/which questions/i);
   assert.match(prompt, /Do not default to yes\/no/i);
