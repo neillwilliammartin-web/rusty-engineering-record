@@ -176,3 +176,13 @@ test('validator tool remains local and contains no network client', () => {
   assert.doesNotMatch(source, /https?:\/\//);
   assert.doesNotMatch(source, /from ['"](?:node-fetch|undici|axios|got)['"]/i);
 });
+
+test('accepts the exact legacy initialization marker without rewriting it', () => {
+  const legacy = { ...initEvent, event_id: 'rusty-learning-ledger-init-20261226T020651Z' };
+  const originalBytes = JSON.stringify(legacy) + '\\n';
+  assert.deepEqual(parseLearningLedger(originalBytes), [legacy]);
+  assert.throws(
+    () => parseLearningLedger(JSON.stringify({ ...legacy, event_id: 'rusty-learning-ledger-init-20261226T020652Z' }) + '\\n'),
+    /stable lowercase identifier/
+  );
+});
