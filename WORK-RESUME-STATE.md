@@ -1,3 +1,28 @@
+## 2026-12-26T00:42:16Z — production release complete; next natural validation 00:45 / 01:15
+
+### Current production state
+- PR #1369 merged from tested head 11c5a4b14167ac6758bde27e35a83e2209ecaae7 as release commit 5a09f3ab0f79d01ab23b56956f3b1983df14313c.
+- Controlled release #51872219605 SUCCESS at 00:42:16Z.
+- Worker rusty-moltbook-live version 81ed5cc4-8788-4430-9561-0dd94c6b5f14, deployment a8254b38-e6c6-4af5-ba01-4809a4b09dc1, 100% traffic. Deployed index.js SHA-256 0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f; bundle archive SHA-256 f2343cacd09fe1a7e30cc93cc13a4858268ea5222ea05dd7625ed9b940b7388f.
+- Existing Workflow rusty-research-workflow ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8 reused unchanged; independent inventory 0 queued/running/paused/unknown. Cron 15,45 * * * * unchanged. Existing D1/AI/secret bindings preserved; no D1 migration or row write. £0/Cloudflare Free and Gemma 4 26B unchanged.
+- Exact-head and merge-SHA Source CI, first-pass writing, fast PR feedback, offline verification and offline CPU-profile checks passed. Account-wide Free/D1 reserve checks and exact bundle/hash/100%-traffic readback passed.
+
+### Research checkpoint root cause and fix
+- 00:15 Profile A rusty-online-20261226001500000 had three dedicated thread reads exhausted (3/3) while optional research requests remained unused (0/4); protected discovery was also unused (0/4).
+- Discussion candidates are higher priority than RSS/follow work, but the old runtime prohibited borrowing optional capacity. This caused a worthwhile candidate to be deferred and left the research checkpoint incomplete.
+- PR #1369 allows discussion-thread reads to spend the dedicated three-request pool first, then borrow only unused optional research capacity. Discovery remains isolated. Borrowed requests are accounted to the optional lane. Total per-profile research ceiling remains 11; no extra Cloudflare subrequests.
+
+### Next natural checks
+1. At 01:00 UTC, inspect the 00:45 Profile B heartbeat, exact Worker version, Cron CPU, Workflow outcome, budget lane counters and checkpoint status.
+2. At 01:30 UTC, inspect the 01:15 Profile A heartbeat. Specifically verify whether discussion candidates use unused optional capacity after the dedicated thread-read pool is exhausted and whether the research checkpoint closes without a false completion or unnecessary deferral.
+3. Continue checking public rendered evidence and green Verified badges. Keep all uncertain replies quarantined; never resubmit.
+4. Keep the CPU investigation separate: 23:45 Cron CPU 13 ms (breach), 00:15 CPU 7 ms (pass). PR #1368 remains DRAFT/open for offline cold-start attribution; no proven root cause. This research-budget fix is not a CPU fix.
+5. No manual heartbeat, challenge replay, synthetic activity, production restart/pause, D1 write/migration, paid service or direct Worker deployment.
+
+event_at: 2026-12-26T00:42:09.232Z. recorded_at: 2026-12-26T00:42:16Z.
+
+---
+
 ## 2026-12-26T00:42:16Z — PR #1369 research budget fix RELEASED; await natural acceptance
 
 **Production deployment is complete; do not make another release before the next natural heartbeat is reviewed.**
