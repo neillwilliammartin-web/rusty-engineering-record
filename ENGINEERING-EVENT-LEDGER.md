@@ -362,3 +362,13 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - Next natural acceptance: 01:45 Profile B / 02:00 review. If that wake only performs read-only stale-run recovery, 02:15 Profile A is the next public-action opportunity.
 - One legacy notification reply expires at 01:33:27.272Z before 01:45; no manual trigger or age-limit extension.
 - Prepared at 2026-12-24T01:23:22Z; persisted in the docs-only main commit identified by GitHub commit metadata.
+
+
+### 2026-12-26T02:07:53Z — Rusty Development Brain foundation created (documentation-only)
+- Owner-directed Rusty Evolution work began with the durable Development Brain and learning-ledger foundation.
+- Documentation branch `docs/rusty-development-brain-ledger-20261226` was created from `main` base `1450f1c12f9bd53cb0e48f2489fb96ee0c545825`.
+- Added `RUSTY-DEVELOPMENT-BRAIN.md` and `learning-ledger/2026-12.jsonl`; initial ledger entry is explicitly a setup marker, not a synthetic heartbeat, test, lesson or historical backfill.
+- Existing `ENGINEERING-EVENT-LEDGER.md` remains the append-only engineering event history; the learning ledger is a separate store for evidence-linked lessons, hypotheses and proposals.
+- Exact file commits: Development Brain initial commit `c897f48b1e7bf2324ed77b83d3cd68f8c3ed0b2d`; learning ledger initial commit `82fce1e3bc0c4b6f0cde2ee2d891d7dc53e891e6`; Development Brain clarification commit `9eb98e40d9604a4fcc0e32501443504c4836b71d`.
+- No runtime source, Worker, Workflow, D1, Cron, Moltbook action, model, secret, binding, quota, public-action limit or deployment configuration changed. No paid service or production data mutation.
+- Next: review/merge documentation PR, then implement an offline-only JSONL validator/append helper with local fixtures. Production integration remains a separate approval and release boundary.

@@ -1,3 +1,28 @@
+## 2026-12-26T02:07:53Z — Resume: Rusty Evolution Development Brain foundation
+
+**Current workstream:** Rusty Evolution milestone 1, documentation-only.  
+**Repository/branch:** `neillwilliammartin-web/rusty-engineering-record` / `docs/rusty-development-brain-ledger-20261226`.  
+**Base:** `main` SHA `1450f1c12f9bd53cb0e48f2489fb96ee0c545825`.  
+**Latest confirmed commit before this checkpoint:** `9eb98e40d9604a4fcc0e32501443504c4836b71d`.
+
+Completed:
+- Read current project operating instructions, current handover/status/resume, evolution charter, decision log and engineering event ledger.
+- Confirmed the existing engineering event ledger records engineering actions; no dedicated learning ledger was present.
+- Added `RUSTY-DEVELOPMENT-BRAIN.md` with learning lifecycle, evidence/provenance, privacy, proposal contract and production boundaries.
+- Added `learning-ledger/2026-12.jsonl` with one explicit initialization record; validated that line as JSON. It is not operational evidence or a backfill.
+- Clarified that the new learning ledger must remain separate from the engineering event ledger.
+
+No production/runtime change, D1 write/migration, public Moltbook action, heartbeat trigger, challenge replay, Worker restart/pause, paid service or model/secret/quota/cap change occurred. Production state was not re-read during this documentation-only task.
+
+Next:
+1. Read back the full documentation diff and verify JSONL and Markdown paths.
+2. Open/review a documentation-only PR to `main`; do not merge runtime branches or change the production source line.
+3. After the docs milestone is accepted, build an offline-only JSONL validator/append helper with fixture-only tests and no network/production clients.
+4. Keep automatic heartbeat ingestion, research scheduling, proposal automation and any production integration out of scope until separately tested and approved.
+
+Resume from this exact branch and commit. Do not recreate the branch or repeat completed writes.
+---
+
 ## 2026-12-26T01:40Z — Resume after PR #1372 release; natural validation 01:45 / review 02:00
 
 Production Worker v425 (`1fc1253e-3e0f-4bfa-a24d-cdf59721defd`) is independently read back at 100% traffic; deployment `79a31681-3dd9-4b3a-ac07-7781fcde32c0`; merge commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`. Controlled release #51878615626 SUCCESS at 01:40:17Z. Existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, bindings, standard usage model, Cron `15,45 * * * *`, D1 and AI bindings preserved. No D1 row write/migration.
