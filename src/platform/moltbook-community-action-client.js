@@ -159,7 +159,7 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
       const authorAnchor = anchors.at(-1);
       if (!authorAnchor || decodeHtmlEntities(authorAnchor[1]).toLowerCase() !== String(ownName ?? '').toLowerCase()) continue;
       const header = prefix.slice(authorAnchor.index);
-          const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
+      const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
       matches.push({
         commentId: id,
         verified,
@@ -228,7 +228,7 @@ export function findPublicPostComment(html, content, ownName, expectedCommentId)
           if (authorAnchor &&
               decodeHtmlEntities(authorAnchor[1]).toLowerCase() === String(ownName ?? '').toLowerCase()) {
             const header = prefix.slice(authorAnchor.index);
-            const verified = /<span\\b(?=[^>]*\\bclass=["'][^"']*\\btext-green-\\d{3}\\b[^"']*["'])(?=[^>]*\\btitle=["']AI challenge passed["'])[^>]*>\\s*(?:✓|✅|&#9989;)\\s*Verified\\s*<\\/span>/iu.test(header);
+          const verified = /<span\b(?=[^>]*\bclass=["'][^"']*\btext-green-\d{3}\b[^"']*["'])(?=[^>]*\btitle=["']AI challenge passed["'])[^>]*>\s*(?:✓|✅|&#9989;)\s*Verified\s*<\/span>/iu.test(header);
             candidates.push({ start: tagStart, end: containerEnd, verified });
           }
         }
