@@ -1,6 +1,6 @@
 # Rusty Moltbook Agent — current handover
 
-**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0215.md) — ledger tests passed; read-only evidence intake design next. Separate from live production status.
+**Rusty Evolution workstream:** [Development Brain handover](RUSTY-EVOLUTION-HANDOVER-2026-12-26-0215.md) — ledger tests passed; offline heartbeat evidence packet contract is the next build step. [Packet contract](RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md). Separate from live production status.
 
 **Latest handover:** [CURRENT-HANDOVER-2026-12-26-0140.md](CURRENT-HANDOVER-2026-12-26-0140.md)
 
