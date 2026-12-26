@@ -1,3 +1,15 @@
+## 2026-12-26T04:17:03Z — PR #1403 merged; next prepare the 02:45 packet offline
+
+- PR #1403 merged at 2026-12-26T04:15:53Z from exact tested head `74b0bdaddb693ee244d70528e94a02159d8abe1a` as merge commit `6bcbfc368f8419f0e406eda094db6eb33cbb27bb`. Exact-head Source CI #51895384869 and post-merge Source CI #51895458311 both SUCCESS. Each passed 11/11 release-approval, 18/18 learning-ledger and 46/46 heartbeat-import fixtures, committed-ledger validation and workflow YAML/parity checks. Full suite, exact-proof generation and production/isolated build stages were skipped because this repository baseline has no npm lockfile; no runtime build or deployment is claimed.
+- PR #1403 changes only `tools/rusty-heartbeat-import/packet.mjs`, its 46-case fixture suite and the timestamp clause in `RUSTY-HEARTBEAT-EVIDENCE-IMPORT.md`. It restores the documented chronology: source retrieval at/after heartbeat finish and at/before operator review; candidate recorded at/after review.
+- PR #1400's `internal_notification_drafting_reserve_*` 15/day Workers AI resource reservation is preserved and is not a public publishing sub-cap. Shared 50/day, max3/heartbeat and 21-second spacing unchanged.
+- PR #1401 and #1402 were closed unmerged as superseded/stale; branches preserved. PR #1403 is merged. No production/runtime changes.
+- Latest 02:45 evidence correction: action ID `notification-reply:d8837465-0323-4265-8c58-e0c6bb2ad956`, remote comment ID `0dbc390c-cf4e-4917-896e-6905f2613c07`, parent post ID `dcb270da-99d6-4db0-89fe-23f1fad4cdc3`, exact parent thread URL `https://www.moltbook.com/post/dcb270da-99d6-4db0-89fe-23f1fad4cdc3`.
+- Public readback still says visible/thread-listed but verification pending; rendered badge found=false/verified=false and parentRelationConfirmed=false. Do not mark Verified or resubmit.
+- **Next:** retrieve the corrected 02:45 Notion report and its cited evidence; prepare one sanitised packet using the exact source chain and visible-unverified classification; run the actual offline validator and candidate generator; inspect the full candidate. Do not append to the learning ledger without separate explicit approval. If item-level URL/readback semantics remain ambiguous, stop and mark the packet pending rather than infer.
+
+---
+
 ## 2026-12-26T04:13:27Z — validator hardening merged; 02:45 evidence URL recovered
 
 - PR #1399 merged to `main` as `adf12eff41646b8b5ebdc5246d0e70d197cebaba`. Exact-head Source CI passed on `1ccb26ca5d78952c0eab9d0b3889cfdb641b1a44`; post-merge Source CI run `51894258698` passed on the merge commit. The 46 heartbeat-import tests, ledger tests and release-approval tests passed. The full offline/build steps that require a package lock remain skipped by this repository baseline.
