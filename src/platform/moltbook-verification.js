@@ -1869,19 +1869,41 @@ function isExplicitTwoClawScalarTotal(challengeText) {
     !hasAttachedAndPlus && !attachedOperatorBeforeNumeric;
   if (!explicitStandalonePlus && !explicitOtherClawPair) return false;
 
-  // Never accept a suffix number if another number word remains in the
-  // second-claw clause (for example, "twenty two one" -> "one"). The explicit
-  // plus grammar is handled by its own operator/evidence checks below.
+  // Never accept a suffix number if another number word remains in a
+  // two-claw operand (for example, "twenty two one" -> "one"). Extract raw
+  // unit boundaries before repeated-consonant normalisation so "fourteen
+  // newtons" cannot lose its final n at the word/unit boundary.
   if (explicitOtherClawPair && !explicitStandalonePlus) {
-    const secondNumber = matchTrailingChallengeNumber(betweenUnits);
-    if (!secondNumber) return false;
-    const secondRemainder = betweenUnits.slice(0, betweenUnits.length - secondNumber.phrase.length);
-    const secondRemainderHasNumber = /[0-9]/u.test(secondRemainder) ||
-      [...NUMBER_WORD_VALUES.keys()].some(phrase => {
+    const rawUnitSource = raw.toLowerCase()
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.zeroToO, 'o')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.oneToI, 'i')
+      .replace(NORMALIZE_EVIDENCE_PATTERNS.stripPunctuation, '');
+    const rawForceUnitPattern = new RegExp(
+      '(?:newtons?|'+NORMALIZE_EVIDENCE_PATTERNS.newtons.source+')',
+      'gu'
+    );
+    const rawForceUnits = [...rawUnitSource.matchAll(rawForceUnitPattern)];
+    if (rawForceUnits.length !== 2) return false;
+    const firstSegment = normalizeEvidence(rawUnitSource.slice(0, rawForceUnits[0].index));
+    const secondStart = rawForceUnits[0].index + rawForceUnits[0][0].length;
+    const secondSegment = normalizeEvidence(rawUnitSource.slice(secondStart, rawForceUnits[1].index));
+    const firstNumber = matchTrailingChallengeNumber(firstSegment);
+    const secondNumber = matchTrailingChallengeNumber(secondSegment);
+    if (!firstNumber || !secondNumber) return false;
+    const containsUnconsumedNumber = value =>
+      /[0-9]/u.test(value) || [...NUMBER_WORD_VALUES.keys()].some(phrase => {
         const normalizedPhrase = normalizeEvidence(phrase);
-        return normalizedPhrase.length > 0 && secondRemainder.includes(normalizedPhrase);
+        return normalizedPhrase.length > 0 && value.includes(normalizedPhrase);
       });
-    if (secondRemainderHasNumber) return false;
+    const firstPrefix = firstSegment.slice(0, firstSegment.length - firstNumber.phrase.length);
+    const firstCues = ['clawforce', 'clawexerts', 'clawexert', 'exerts', 'exert', 'exerting'];
+    const firstCueEnd = firstCues.reduce((latest, cue) => {
+      const index = firstPrefix.lastIndexOf(cue);
+      return index >= 0 ? Math.max(latest, index + cue.length) : latest;
+    }, -1);
+    if (firstCueEnd >= 0 && containsUnconsumedNumber(firstPrefix.slice(firstCueEnd))) return false;
+    const secondRemainder = secondSegment.slice(0, secondSegment.length - secondNumber.phrase.length);
+    if (containsUnconsumedNumber(secondRemainder)) return false;
   }
 
   const clawIndex = source.indexOf('claw');
