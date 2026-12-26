@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildEvidenceCandidates } from '../../tools/rusty-learning-ledger/evidence-intake.mjs';
 
-const REPORT = "# FIXTURE ONLY — NOT OPERATIONAL EVIDENCE\n## 2026-12-26 — 02:15 UTC — Profile A\nHeartbeat ID: fixture-heartbeat-20261226-0215\nWorker: fixture-v1\nObserved: 2026-12-26T02:15:47Z\n### 2. Public activity\nPublic comment: https://www.moltbook.com/post/fixture-not-a-real-item\nRendered green Verified badge confirmed for this exact fixture item.\n### 8. Department scoreboard\nprofile-identity: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nscheduled-trigger-cpu: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nworker-deployment: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nworkflow-execution: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\ndiscussion-discovery: eligible 0, completed 0, status NOT DUE.\nnotification-ingestion: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\ninbox-cursor-continuity: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nnotification-comment-eligibility: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nnotification-reply-queue: eligible unavailable, completed unavailable, status NOT AVAILABLE.\npublic-action-safety: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\npublic-verification: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\noriginal-post-schedule: eligible 0, completed 0, status N/A.\nnew-public-discussion-comments: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nresearch-rss: eligible 1, completed 0, completion 0.00%, rolling eligible 1, completed 0, reliability 0.00%, status FAIL.\nwriting-quality-personality: eligible 3, completed 2, completion 66.67%, rolling eligible 3, completed 2, reliability 66.67%, status PARTIAL.\naccount-ai-worker-reserves: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nd1-storage-workflow-reserves: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\n### 10. CPU evidence\nworkersInvocationsScheduled.cpuTimeUs=4600\nObservability rounded CPU=4 ms\nNarrative paragraph never copied into a candidate.";
+const REPORT = "# FIXTURE ONLY — NOT OPERATIONAL EVIDENCE\n## 2026-12-26 — 02:15 UTC — Profile A\nHeartbeat ID: fixture-heartbeat-20261226-0215\nWorker: fixture-v1\nObserved: 2026-12-26T02:15:47Z\n### 2. Public activity\nPublic comment: https://www.moltbook.com/post/fixture-not-a-real-item\nRendered green Verified badge confirmed for this exact fixture item.\n### 8. Department scoreboard\nRolling 30-day window start: 2026-12-26T02:03:21.778Z\nprofile-identity: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nscheduled-trigger-cpu: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nworker-deployment: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nworkflow-execution: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\ndiscussion-discovery: eligible 0, completed 0, status NOT DUE.\nnotification-ingestion: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\ninbox-cursor-continuity: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nnotification-comment-eligibility: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nnotification-reply-queue: eligible unavailable, completed unavailable, status NOT AVAILABLE.\npublic-action-safety: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\npublic-verification: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\noriginal-post-schedule: eligible 0, completed 0, status N/A.\nnew-public-discussion-comments: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nresearch-rss: eligible 1, completed 0, completion 0.00%, rolling eligible 1, completed 0, reliability 0.00%, status FAIL.\nwriting-quality-personality: eligible 3, completed 2, completion 66.67%, rolling eligible 3, completed 2, reliability 66.67%, status PARTIAL.\naccount-ai-worker-reserves: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\nd1-storage-workflow-reserves: eligible 1, completed 1, completion 100.00%, rolling eligible 1, completed 1, reliability 100.00%, status PASS.\n### 10. CPU evidence\nworkersInvocationsScheduled.cpuTimeUs=4600\nObservability rounded CPU=4 ms\nNarrative paragraph never copied into a candidate.";
 const FIXTURE_LEDGER = '{"fixture":"must remain unchanged"}
 ';
 
@@ -65,6 +65,7 @@ function fixture() {
     rolling_30d_checks: null,
     rolling_30d_completed: null,
     rolling_30d_percent: null,
+    rolling_30d_window_start: null,
     outcome_state: 'PASS',
     source_anchor: '## 2026-12-26 — 02:15 UTC — Profile A',
     line_start: 2,
@@ -104,6 +105,7 @@ function fixture() {
       rolling_30d_checks: rollingEligible,
       rolling_30d_completed: rollingCompleted,
       rolling_30d_percent: rollingPercent,
+      rolling_30d_window_start: rollingEligible === null ? null : '2026-12-26T02:03:21.778Z',
       outcome_state: state,
       source_anchor: '### 8. Department scoreboard',
       line_start: scoreboardStart,
@@ -128,6 +130,7 @@ function fixture() {
   };
   const manifest = {
     schema_version: '1.0',
+    measurement_policy_version: 'department-completion-v1',
     import_id: 'fixture-import-20261226',
     review_status: 'owner_reviewed',
     reviewed_by: 'owner',
@@ -429,5 +432,31 @@ test('requires one exact heartbeat ID and profile across the report packet', () 
     const observation = temp.manifest.observations.find(item => item.claim_type === 'cpu_measurement');
     observation.profile = 'B';
     assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /same exact heartbeat ID and profile/);
+  } finally { temp.cleanup(); }
+});
+
+test('rejects a manifest with an unknown measurement policy version', () => {
+  const temp = fixture();
+  try {
+    temp.manifest.measurement_policy_version = 'legacy-policy';
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /measurement_policy_version/);
+  } finally { temp.cleanup(); }
+});
+
+test('rejects rolling 30-day counts without an evidenced policy-window start', () => {
+  const temp = fixture();
+  try {
+    const observation = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
+    observation.rolling_30d_window_start = null;
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Rolling 30-day window start must be an exact UTC timestamp/);
+  } finally { temp.cleanup(); }
+});
+
+test('rejects rolling 30-day windows that predate the policy effective time', () => {
+  const temp = fixture();
+  try {
+    const observation = temp.manifest.observations.find(item => item.department === 'writing-quality-personality');
+    observation.rolling_30d_window_start = '2026-12-25T02:15:47Z';
+    assert.throws(() => buildEvidenceCandidates(temp.manifest, { repoRoot: temp.repoRoot }), /Rolling 30-day window must start at max/);
   } finally { temp.cleanup(); }
 });
