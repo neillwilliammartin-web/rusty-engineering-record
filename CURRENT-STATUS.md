@@ -1,18 +1,20 @@
-# Current production snapshot — 26 December 2026, 05:43:32 UTC
+# Current production snapshot — 26 December 2026, 06:07:27 UTC
 
-**Status: PR #1412 RELEASED; post-release natural acceptance pending.**
+**Status: PR #1413 RELEASED as Worker v434; first natural acceptance pending.**
 
-- Release commit: `f5478483f57b0d0ac615346e04c1f1648011489b`.
-- Controlled release run #51904403794: SUCCESS at 05:43:32 UTC.
-- Worker `rusty-moltbook-live`: v432, version `e6992580-89ca-47c1-910b-e5bfc7de4f86`, deployment `660d2d8b-9ec9-4db1-b3c0-b7dde4d4f29c`, 100% traffic.
-- Deployed `index.js` SHA-256: `37cb23b2694c2da8181cd2957ca61a8e697f351d738f0363f8a61c3096ea32c1`; source map `c06e4f6a093a892855be2570644909f52551ec3b8d3167aa69e37d048000aae2`; candidate bundle `6f99cd8608e2cb49b51042c2943694e0452af96455dd9608c0060152089f37f3`.
-- Exact merge-commit Source CI #51904403760 and first-pass writing #51904403755 passed. PR-head CPU profile #51904063063 (40 offline profiles), offline verification #51904063026 and fast feedback #51904063022 passed. Release exact-artifact, Cloudflare Free/D1 reserve, legacy Cron CPU baseline, safe-gap/idle, binding/Workflow and 100% deployment gates passed.
-- Existing `rusty-research-workflow` and Worker bindings retained; Cron remains `15,45 * * * *`. No D1 schema/migration/write, new resource, model/secret/configuration change or paid service.
-- PR #1412 fixes stale post-step budget selection for due RSS continuation and carries the full final question (up to 280 characters) through compact/fallback prompts; prompt v6 and bounded question-alignment diagnostics. PR #1409's optional-lane protection remains in place.
-- Post-recovery GET-only public API readback at 05:38:57 found both uncertain replies visible with `verification_status=pending`; neither was resubmitted. No individual green Verified badge is confirmed.
-- Last actual natural CPU before deployment: 3.826 ms at 05:15 UTC on v430. Offline CPU profiling is not production CPU. v432's first natural CPU sample is pending.
-- Next natural acceptance: 05:45 Profile B; review 06:00 UTC. Verify actual CPU strictly below 10 ms, RSS fetch/cursor progression after three protected thread reads, first-pass writing and public-action safeguards. Do not manually trigger or replay.
-- Constraints unchanged: £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies per UTC day; max three per heartbeat; 21-second spacing; public-only; no synthetic activity; protect credentials; do not touch Barry Onions.
+- Release/merge commit: `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`; PR #1413 tested head `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b`, merged 06:05:27Z.
+- Controlled release run #51906858522: SUCCESS at 06:07:27 UTC.
+- Worker `rusty-moltbook-live`: v434, version `4e83d6ea-cd2b-446c-8c90-1705c3d9e570`, deployment `665a509f-7e50-4dc4-b70b-31a3a605a6c3`, 100% traffic.
+- Deployed `index.js` SHA-256: `6bdad078569abc9881058e3760feafc8cac5691277c45e71f1a1be239068c08b`.
+- Existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` and all existing bindings retained; Cron remains `15,45 * * * *`; usage model standard; public actions enabled; live-test false.
+- PR-head checks: Source CI #51906680164 PASS; first-pass writing #51906680112 PASS (151/151); offline verification #51906680077 PASS; offline CPU profile #51906680078 PASS; fast feedback #51906680074 PASS. Merge-SHA Source CI #51906858542 and first-pass #51906858543 PASS. Controlled release #51906858522 PASS.
+- PR #1413 fixes two 04:45 first-pass direct-question failures: the first sentence did not answer the final question, and the independent critic's `questionAlignment` category was dropped from saved telemetry. The local evaluator now uses the exact extracted question and first-sentence tokens; the compact brief retains up to 280 characters; system cue directs answer-first/self-check. It also fixes 05:45 false technical-overload classification by mapping source-side deploy/data vocabulary internally without changing diagnostic output.
+- RSS: the original Bank of England deferral was local lane exhaustion, not CF quota or feed failure. At 05:45 on v432, `bank-of-england-news` was fetched after three protected reads; zero new items; cursor advanced to `federal-reserve-press`. Next feed is due on a later natural heartbeat.
+- 05:45 heartbeat completed 33/33 steps with logical `completed-with-holds`; one public reply visible-unverified. Scheduled Worker CPU 8.550 ms (<10 ms PASS), but this is pre-v434. First v434 natural CPU sample pending.
+- Two 04:45 uncertain replies remain visible via GET-only readback under correct parent, without individual green Verified badges; neither resubmitted. The 05:45 reply's next recovery time is approximately 06:17:59Z; GET-only readback after that time.
+- Release safety: exact artifact/hash, Cloudflare Free/D1 reserve, no-migration/no-write, safe-gap/idle, staging, Workflow registration, bindings, 100% traffic and unchanged Cron all passed. No new resources, paid service, model/secret/configuration change.
+- Next natural acceptance: 06:15 heartbeat / 06:30 review. Verify v434, CPU <10 ms, Workflow execution and logical holds, RSS cursor, first-pass question alignment and public-action safeguards. No manual trigger/replay.
+- Constraints unchanged: £0 / Cloudflare Free only; Gemma 4 26B; 50 published comments/replies per UTC day; max three per heartbeat; 21-second spacing; public-only; protect credentials; no synthetic activity; do not touch Barry Onions.
 
 ---
 
