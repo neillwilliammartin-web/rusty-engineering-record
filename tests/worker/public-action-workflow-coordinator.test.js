@@ -3001,7 +3001,8 @@ test('public-submit refuses a comment intent attributed to the other profile',as
 function makeVerifiedVisibleUnverifiedPending({ actionId, remoteId, readbackAt }) {
   const pendingJob = {
     id: actionId, idempotencyKey: actionId, priority: 3, kind: 'notification-reply',
-    sourceId: 'post-visible-unverified-receipt', state: 'held',
+    sourceId: 'post-visible-unverified-receipt', state: 'deferred',
+    reason: 'submission-accepted-verification-passed-readback-pending', nextAttemptAt: readbackAt,
     payload: { notificationId: 'notification-visible-unverified', postId: 'post-visible-unverified', parentCommentId: 'parent-visible-unverified', text: 'Already accepted.' },
     scheduledAt, createdAt: scheduledAt
   };
