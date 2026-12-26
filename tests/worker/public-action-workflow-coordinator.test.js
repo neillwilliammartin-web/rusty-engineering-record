@@ -2799,7 +2799,7 @@ test('Profile B can publish a reservation-protected joined-thread comment while 
 test('legacy anonymous-thread readbacks isolate accepted non-retryable replies while independent comments and replies proceed', async () => {
   const step = durableStep();
   const calls = [];
-  const readbackAt = new Date(Date.parse(now) - 30 * 60 * 1000).toISOString();
+  const readbackAt = new Date(Date.parse(now) - 29 * 60 * 1000).toISOString();
 
   function pendingReply({ actionId, remoteId, mode }) {
     const idempotencyKey = actionId;
