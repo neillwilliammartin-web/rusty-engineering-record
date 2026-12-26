@@ -2246,6 +2246,7 @@ test('compact initial-discussion prompts preserve long final questions and make 
     subject: 'Join discussion: Contributor count mismatch',
     context: 'A public discussion about a contributor count mismatch.',
     sourceText: 'The form reports "2 of 1 contributors". ' + question,
+    writingBrief: { instruction: 'Answer the exact final question first.', rules: [] },
     compactPrompt: 'initial-discussion',
     maxInputChars: 5_200
   });
