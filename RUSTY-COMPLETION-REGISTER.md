@@ -1,3 +1,16 @@
+## 2026-12-26T00:42:16Z — PR #1369 RELEASED: research thread reads can use unused optional capacity
+
+- PR #1369 merged at 2026-12-26T00:40:10Z from exact tested head `11c5a4b14167ac6758bde27e35a83e2209ecaae7` as release commit `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
+- Controlled production release workflow [#51872219605](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51872219605) completed SUCCESS at 2026-12-26T00:42:16Z. Merge-SHA Source CI #51872219677 and first-pass writing #51872219645 passed; the release-owned offline CPU profile and every controlled release gate passed.
+- Production Worker `rusty-moltbook-live` is deployed version `81ed5cc4-8788-4430-9561-0dd94c6b5f14`, deployment `a8254b38-e6c6-4af5-ba01-4809a4b09dc1`, at **100% traffic**. Exact deployed `index.js` SHA-256: `0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f`.
+- Existing Workflow resource `rusty-research-workflow`, ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, was reused. The release verified the D1/AI/Workflow/secret bindings, live/test flags, exact bundle hash and 100% traffic. Cron remains `15,45 * * * *`.
+- Research fix: preserve each profile's three dedicated fresh-thread reads. When that lane is exhausted, higher-priority discussion-thread reads may borrow only genuinely unused `research-optional` capacity, charged to the optional lane. Protected discovery capacity is never borrowed. Profile A remains 4 optional + 4 discovery + 3 thread reads; Profile B remains 1 optional + 7 discovery + 3 thread reads. Aggregate research remains 11; Worker request plan remains 49 budgeted requests plus one no-retry PostHog request = Cloudflare Free ceiling of 50.
+- No production D1 migration or row write, no paid service/plan/overage, no model, secret, Cron, public-action policy, 50/day published-comment ceiling or Workflow resource change.
+- **Operational validation PENDING** the first natural post-release 00:45 Profile B heartbeat; review at 01:00 UTC. The next Profile A heartbeat is 01:15; review at 01:30. The 00:15 incomplete research checkpoint is the pre-release evidence, not post-release proof.
+- PR #1370 was closed unmerged as superseded at 00:42:08Z; its branch and audit trail are retained. It must not be merged or deployed. PR #1368 remains a separate diagnostic-only draft; the 23:45 CPU outlier is not resolved by this research-budget fix.
+
+**event_at:** 2026-12-26T00:42:16Z. **recorded_at:** 2026-12-26T00:42:36Z.
+
 ## 2026-12-25T15:45:23Z — PR #1363 released as Worker v417; natural acceptance pending
 
 - PR #1363 merged from exact tested head `d91049e2e38b4b4852284ad4ae1cdf39abd63cea` as `d79666029c637dccac22a75292409deb990910f0`.
