@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.3 candidate — durable learning record and local/offline JSONL validator/append helper are on main; reviewed-heartbeat packet contract is on main; the offline packet validator/candidate generator is under PR #1389 and awaits final exact-SHA CI/merge.  
+**Status:** v0.4 ready for merge — the durable learning ledger and local/offline JSONL helper are on main; PR #1389 adds the reviewed-heartbeat packet validator/candidate generator and has passed exact-head Source CI at 472a563d502d450826a184284d1f528500b0c908. The PR remains unmerged. This is operator-prepared and manual; automatic heartbeat ingestion and autonomous production changes are not implemented.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
