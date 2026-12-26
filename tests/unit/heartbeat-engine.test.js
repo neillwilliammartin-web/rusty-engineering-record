@@ -8,11 +8,18 @@ import { createAiWritingProof } from '../../src/content/ai-writing-proof.js';
 import { createHarness } from '../helpers/heartbeat.js';
 import { makePremiseAlignedPost } from '../helpers/fakes.js';
 
+const validCommentEditorialReview = Object.freeze({
+  passed: true, tier: 'bronze', total: 6,
+  scores: Object.freeze({ originality: 1, specificity: 2, personality: 0, readerValue: 2, witAndEdge: 1 })
+});
+
 function job(id, kind, priority, now, scheduledAt = null) {
   return createJob({
     id, idempotencyKey: `moltbook:${id}`, priority,
     reason: `queued ${kind}`, kind, sourceId: id,
-    payload: { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
+    payload: kind === 'thread-participation'
+      ? { text: `A useful source-grounded comment with a clear next step for ${id}.`, commentDraftEditorialReview: validCommentEditorialReview }
+      : { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
   });
 }
 
@@ -2611,7 +2618,8 @@ test('returns actual community submission time and heartbeat state to the Workfl
     payload: {
       postId: 'discussion-state-handoff-post',
       parentCommentId: 'discussion-state-handoff-parent',
-      text: 'A useful source-grounded comment with a clear next step for this discussion.'
+      text: 'A useful source-grounded comment with a clear next step for this discussion.',
+      commentDraftEditorialReview: validCommentEditorialReview
     },
     createdAt: submittedAt,
     scheduledAt
