@@ -3179,3 +3179,87 @@ test('partial Profile A comment-draft failures reach the durable report before r
     'editorial-question-alignment-below-minimum': 3
   });
 });
+
+
+test('challenge acceptance is distinct from a rendered badge that static HTML cannot observe', () => {
+  const actionId = 'thread-participation:challenge-verified-comment';
+  const saved = {
+    available: true,
+    visible: true,
+    remoteId: 'comment-remote-verified',
+    verificationStatus: 'unknown',
+    submissionVerificationStatus: 'verified',
+    renderedVerificationStatus: 'unknown',
+    renderedBadgeEvidence: {
+      source: 'public-post-page-html',
+      attempted: true,
+      pageHtmlLength: 20480,
+      commentIdPresentInHtml: false,
+      exactCommentTextPresent: false,
+      visibleVerifiedTextPresent: false,
+      found: false,
+      verified: false,
+      evidence: 'rendered-green-verified-badge-not-confirmed'
+    },
+    readbackSource: 'anonymous-public-thread-comments',
+    threadListed: true,
+    profileListed: false,
+    parentRelationConfirmed: false,
+    evidence: 'matching-public-comment-visible-but-rendered-green-badge-not-confirmed'
+  };
+  const submissionOutcome = {
+    status: 'submitted',
+    publicWrites: 1,
+    actionId,
+    job: { id: actionId, kind: 'thread-participation', state: 'held' },
+    receipt: {
+      submissionResult: {
+        verificationStatus: 'verified',
+        verified: true,
+        answerSubmissionAttempted: true,
+        verificationAttemptCount: 2
+      }
+    }
+  };
+  const readbackOutcome = {
+    status: 'processed',
+    actionId,
+    job: submissionOutcome.job,
+    publicReadback: 'visible-unverified',
+    publicVerificationStatus: 'verified',
+    publicReadbackEvidence: saved,
+    resolution: { state: 'uncertain', retryable: false }
+  };
+
+  const evidence = createWorkflowPublicActionEvidence(submissionOutcome, readbackOutcome);
+  assert.equal(evidence.challengeVerificationStatus, 'verified');
+  assert.equal(evidence.badgeObservationStatus, 'comment-not-present-in-static-html');
+  assert.equal(evidence.publicVerificationStatus, 'unverified');
+  assert.equal(evidence.renderedBadgeEvidence.pageHtmlLength, 20480);
+  assert.equal(evidence.renderedBadgeEvidence.commentIdPresentInHtml, false);
+  assert.equal(evidence.renderedBadgeEvidence.exactCommentTextPresent, false);
+
+  const event = createWorkflowPublicActionEvent({
+    heartbeatId: 'hb-challenge-badge-observation',
+    at: scheduledAt,
+    evidence
+  });
+  assert.equal(event.type, 'public-action-held');
+  assert.match(event.description, /Moltbook accepted its challenge answer/u);
+  assert.match(event.description, /static post HTML does not contain the matching comment card/u);
+  assert.equal(event.details.challengeVerificationStatus, 'verified');
+  assert.equal(event.details.badgeObservationStatus, 'comment-not-present-in-static-html');
+
+  const [recovery] = createWorkflowPublicActionRecoveryEvidence([{
+    jobId: actionId,
+    kind: 'thread-participation',
+    jobState: 'held',
+    publicReadback: 'visible-unverified',
+    publicVerificationStatus: 'verified',
+    publicReadbackEvidence: saved,
+    resolution: { state: 'uncertain', retryable: false }
+  }]);
+  assert.equal(recovery.challengeVerificationStatus, 'verified');
+  assert.equal(recovery.badgeObservationStatus, 'comment-not-present-in-static-html');
+  assert.equal(recovery.publicVerificationStatus, 'unverified');
+});
