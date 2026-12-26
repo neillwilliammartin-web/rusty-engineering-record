@@ -1869,3 +1869,16 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - £0; local Node.js built-ins and temporary fixtures only. No Cloudflare, D1, Moltbook, Notion, Firecrawl, external AI, secrets, runtime settings or live resources.
 
 **Implementation status at decision time:** branch `feat/rusty-heartbeat-import-v1-20261226`, based on main `0eebfbc8a1a2292b7f528dc7f41e5be47f1e7367`. Exact-SHA CI and review pending; not merged or production-connected.
+
+
+## 2026-12-26T02:50:53Z — harden public verification before first packet
+
+**Decision:** the merged v1 importer is not yet sufficient for the per-item verification standard if it relies on aggregate public-action counts. Before importing the first natural heartbeat, strengthen the offline schema so each post/comment/reply type is counted separately and every visible item is supported by its own exact Moltbook readback URL. A verified item must also have a separate badge evidence record matching the same URL, with explicit rendered text `Verified` and colour `green`.
+
+- Keep all existing v1 privacy, provenance, exact CPU, resource, count/status, duplicate/correction and rolling-window protections.
+- The first eligible reviewed heartbeat establishes the start of measurement history; later rolling windows use max(first eligible reviewed_at, current reviewed_at minus 30 days).
+- This is a local/offline validator change only. No source retrieval, live action, automatic append, production integration or deployment.
+- Reference draft PR #1395 is stale and not mergeable; its relevant implementation/tests were selectively ported to fresh branch `feat/rusty-heartbeat-evidence-hardening-20261226`, based on main `c0186ae2f6103e9886a9dc9ff200fa07226b8f67`.
+- Exact-head CI pending. No packet imported and no ledger bytes changed.
+
+**recorded_at:** `2026-12-26T02:50:53Z`.
