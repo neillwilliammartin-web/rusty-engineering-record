@@ -83,6 +83,14 @@ jobs:
         with:
           node-version: 24
 
+      - name: Run targeted research and editorial regressions without dependency installation
+        run: >-
+          node --test
+          tests/worker/research-workflow-coordinator.test.js
+          tests/research/research-work-unit-selector.test.js
+          tests/research/research-cycle.test.js
+          tests/content/writing-quality-spec.test.js
+
       - name: Install locked dependencies
         if: hashFiles('package-lock.json') != ''
         run: npm ci
