@@ -164,3 +164,46 @@ test('refuses invalid append without changing existing bytes', () => {
     assert.equal(readFileSync(temp.ledger, 'utf8'), original);
   } finally { temp.cleanup(); }
 });
+
+
+test('rejects non-object JSON and impossible calendar dates', () => {
+  assert.throws(() => parseLearningLedger('null\n'), /Each ledger event must be a JSON object/);
+  assert.throws(
+    () => validateLearningEvent(event({ recorded_at: '2026-02-30T02:01:00Z' })),
+    /valid UTC ISO-8601/
+  );
+});
+
+test('rejects personally identifying fields and secret assignments', () => {
+  assert.throws(() => validateLearningEvent(event({ user_handle: 'someone' })), /Prohibited sensitive\/raw field/);
+  assert.throws(() => validateLearningEvent(event({ email: 'person@example.com' })), /Prohibited sensitive\/raw field/);
+  assert.throws(
+    () => validateLearningEvent(event({ observed: 'MOLTBOOK_API_KEY=abcdefghijklmnopqrstuvwxyz123456' })),
+    /Secret-like value detected/
+  );
+});
+
+test('rejects duplicate IDs in correction references', () => {
+  assert.throws(
+    () => validateLearningEvent(event({
+      event_type: 'correction',
+      supersedes: ['lesson-original', 'lesson-original']
+    })),
+    /unique valid event IDs/
+  );
+});
+
+test('refuses an invalid append without changing the existing ledger bytes', () => {
+  const temp = fixture();
+  try {
+    const original = JSON.stringify(initEvent) + '\n';
+    writeFileSync(temp.ledger, original, 'utf8');
+    assert.throws(
+      () => appendLearningEvent(temp.ledger, event({ observed: 'MOLTBOOK_API_KEY=abcdefghijklmnopqrstuvwxyz123456' })),
+      /Secret-like value detected/
+    );
+    assert.equal(readFileSync(temp.ledger, 'utf8'), original);
+  } finally {
+    temp.cleanup();
+  }
+});
