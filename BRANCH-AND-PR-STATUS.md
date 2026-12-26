@@ -1,16 +1,17 @@
-# Branch / PR status — 26 December 2026, 05:43 UTC
+# Branch / PR status — 26 December 2026, 06:07 UTC
 
-**Release branch:** `rusty-production-release-20261211` at `f5478483f57b0d0ac615346e04c1f1648011489b`.
+**Release branch:** `rusty-production-release-20261211` at `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`.
 
 | PR | State | Classification / result |
 |---|---|---|
-| #1412 | MERGED | Runtime fix deployed as Worker v432; release #51904403794 SUCCESS. |
-| #1409 | MERGED | Prior runtime fix deployed as Worker v430. |
+| #1413 | MERGED | First-pass direct-question alignment, critic category persistence and source technical-context false-positive fix; Worker v434; release #51906858522 SUCCESS. |
+| #1412 | MERGED | RSS continuation-budget refresh and full final-question preservation; deployed in v432. |
+| #1409 | MERGED | Protected optional research lane; deployed in v430. |
 | #1408 | CLOSED | Superseded by #1412; do not reopen. |
-| #1406 | OPEN | Evidence-only; not a runtime candidate. |
-| #1368 | OPEN | CPU diagnostic-only; not a runtime candidate. |
+| #1406 | OPEN / DRAFT | Evidence-only packet; not a runtime candidate; no ledger append without separate approval. |
+| #1368 | OPEN / DRAFT | CPU diagnostic-only; not a runtime candidate. |
 
-There is no open runtime-candidate PR. Do not alter the evidence-only or diagnostic-only PRs as part of this release. Next acceptance is the natural 05:45 Profile B heartbeat / 06:00 review.
+There is no open runtime-candidate PR. Do not alter the evidence-only or diagnostic-only PRs as part of this release. First natural acceptance is the 06:15 heartbeat / 06:30 review.
 
 ---
 
