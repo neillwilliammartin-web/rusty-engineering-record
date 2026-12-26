@@ -7,7 +7,7 @@ import {
   appendLearningEvent,
   parseLearningLedger,
   validateLearningEvent
-} from '../../scripts/rusty-learning-ledger.mjs';
+} from '../../tools/rusty-learning-ledger/ledger.mjs';
 
 const initEvent = {
   event_id: 'test-ledger-init-20261226',
