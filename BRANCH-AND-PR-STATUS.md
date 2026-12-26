@@ -1,3 +1,13 @@
+## 2026-12-26T04:09:07Z — PR #1401: offline heartbeat importer policy alignment
+
+- PR #1401: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1401 — OPEN / DRAFT / NOT MERGED.
+- Branch: `fix/rusty-heartbeat-import-policy-alignment-20261226-v2`; base: `main` at `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; initial head when opened: `58eb9bd0c4dfddfd78028bb8e4894c1a058d03c3`. A status-checkpoint commit will advance the head; use the latest PR head SHA for all CI claims.
+- Scope: offline validator, fixture tests and operator documentation only. Remove legacy 15/day notification-reply publishing sub-cap; preserve observed notification usage; keep shared 50/day and max3/heartbeat; correct source retrieval and candidate-recording chronology.
+- Exact-head Source CI has not appeared yet. No merge, runtime build, deployment, production resource change, packet import, ledger append or live action.
+- Earlier stale branch `fix/rusty-heartbeat-import-policy-alignment-20261226` is preserved but unmerged; do not rebase or merge it.
+
+---
+
 ## 2026-12-26T02:44:56Z — PR #1394 merged: offline Evolution tooling only
 
 - PR #1394 merged at 02:44:37Z from exact tested head `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a` as merge SHA `59633d22431ae8404400c42ec70f11404703b1f7`.
