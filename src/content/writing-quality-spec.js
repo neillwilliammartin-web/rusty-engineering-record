@@ -316,15 +316,17 @@ export function extractFinalDirectQuestion(seed) {
   return question;
 }
 
-function scoreQuestionAlignment(text, seed, draftConcreteTokenValues = null, finalDirectQuestion = '') {
+function scoreQuestionAlignment(text, seed, finalDirectQuestion = '') {
   const suppliedQuestion = String(finalDirectQuestion ?? '').replace(/\s+/gu, ' ').trim();
   const question = suppliedQuestion || extractFinalDirectQuestion(seed);
+  // The prompt requires the first sentence to answer the final question. A
+  // follow-up question later in the draft must not satisfy this alignment gate.
+  const firstSentence = String(text ?? '').trim().split(/(?<=[.!?])\s+/u, 1)[0] ?? '';
+  const draftTokens = new Set(concreteTokens(firstSentence));
   if (!question) return Object.freeze({
     required: false, passed: true, matchedTokens: Object.freeze([]), questionTokenCount: 0,
     requiredMatches: 0, failure: null
   });
-  const draftTokens = new Set(Array.isArray(draftConcreteTokenValues)
-    ? draftConcreteTokenValues : concreteTokens(text));
   const questionTokens = concreteTokens(question);
   const optionsMatch = question.match(/(?:—|:)\s*(?:the\s+)?([a-z][a-z'-]+)\s*,\s*(?:the\s+)?([a-z][a-z'-]+)\s*,?\s+or\s+(both|neither|(?:the\s+)?[a-z][a-z'-]+)\s*\?$/iu);
   if (optionsMatch) {
@@ -425,7 +427,7 @@ export function scoreMoltbookEditorialDraft(text, {
     clean, premise, seed, kind === 'post' ? 1 : minimumPremiseTokens, draftConcreteTokenValues
   );
   const questionAlignment = kind === 'comment' && requirePremiseAlignment === true
-    ? scoreQuestionAlignment(clean, seed, draftConcreteTokenValues, finalDirectQuestion)
+    ? scoreQuestionAlignment(clean, seed, finalDirectQuestion)
     : Object.freeze({ required: false, passed: true, matchedTokens: Object.freeze([]),
       questionTokenCount: 0, requiredMatches: 0, failure: null });
   const postFormat = Object.freeze({
