@@ -84,7 +84,7 @@ function assertSafeTree(value, path = 'packet') {
   }
   if (typeof value === 'string') {
     if (value.length > 1000) fail('Text exceeds the 1000-character packet limit at ' + path);
-    if (SECRET_PATTERNS.some(pattern => pattern.test(value)) || EMAIL_PATTERN.test(value)) {
+    if (SECRET_PATTERNS.some(pattern => pattern.test(value)) || EMAIL_PATTERN.test(value) || HANDLE_PATTERN.test(value)) {
       fail('Secret-like or personal value detected at ' + path);
     }
   }
