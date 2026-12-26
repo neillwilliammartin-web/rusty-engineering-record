@@ -1,6 +1,6 @@
 # Rusty Development Brain
 
-**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; fixture coverage and exact-SHA CI are being added in a separate test-only PR.  
+**Status:** v0.2 — durable learning record and local/offline JSONL validator/append helper are on main; 17 fixture tests and exact-head Source CI passed and merged in PR #1377.  
 **Owner:** Neill  
 **Created:** 2026-12-26T02:06:51Z  
 **Scope:** documentation and an append-only evidence ledger only. No Worker, Workflow, D1, Cron, Moltbook, model, secret, binding, quota or production setting is changed.
@@ -104,10 +104,10 @@ The CLI supports:
 - `node tools/rusty-learning-ledger/ledger.mjs validate <ledger.jsonl>`
 - `node tools/rusty-learning-ledger/ledger.mjs append <ledger.jsonl> <event.json>`
 
-The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002`. A separate test-only branch adds 17 local fixture tests and a Source CI step; exact-head CI is pending and must pass before the validator milestone is accepted.
+The helper was added to main in commit `2f47334d1880a8dea0bafc6585fd0234bf519002`. PR #1377 merged the 17 local fixture tests and dedicated Source CI step as `314d4ff7146c8b7bcdc2d48ed88da67c9f437238`; exact-head Source CI run #51882537145 passed, including 17/17 ledger tests and 11/11 release-approval tests.
 
 **Not implemented yet:** automatic heartbeat ingestion, automatic lesson extraction, research scheduling, proposal generation, offline experiment orchestration, dashboards or any autonomous production action. No production connection is present. These remain separate milestones with their own safety review and tests.
 
 ## Next milestone
 
-Complete exact-SHA Source CI for the fixture tests and review the exact diff. After that, design a read-only evidence-import mechanism that consumes already-recorded reports without production credentials or writes. Do not connect to live heartbeat execution until separately reviewed and explicitly approved.
+Use `RUSTY-EVIDENCE-INGESTION-DESIGN.md` to guide a small offline, read-only importer for already-recorded heartbeat reports. It must emit reviewable candidate observations only; no automatic ledger append, production credentials, external connectors or production integration. Do not connect to live heartbeat execution until separately reviewed and explicitly approved.
