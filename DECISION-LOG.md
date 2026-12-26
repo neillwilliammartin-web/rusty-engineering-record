@@ -1,3 +1,19 @@
+## 2026-12-26T05:30:07Z — reserve Profile B's optional request from candidate thread-read borrowing
+
+**Decision:** Following the 04:45 RSS deferral, Profile B's three dedicated fresh-thread reads are now a hard per-heartbeat limit for fresh discussion candidates. Do not borrow the single optional request for a fourth candidate read. Preserve that request for the next due RSS/follow unit. Profile A's existing optional borrowing remains unchanged.
+
+**Evidence and implementation:**
+- 04:45 Workflow evidence: seven protected discovery requests completed; three dedicated thread reads completed; a fourth candidate borrowed the sole optional request; the next selected Bank of England RSS request was not sent due to local budget exhaustion.
+- PR #1409 merged as `c0233f5bdd51f13e7bb4545970a86f000176022a`; Worker v430 deployed at 100% by controlled release #51902855058.
+- Regression proves three Profile B candidate reads succeed, a fourth is rejected before network send, and the optional request remains available to fetch a mocked Bank of England RSS item. Profile A borrowing remains covered.
+- Research stays capped at 11 requests/profile; Profile B retains seven protected discovery requests and three dedicated thread reads. No extra Cloudflare request allowance or quota.
+
+**Writing decision:** Add the exact final direct question as prominent untrusted quoted data in first-pass discussion prompts. Require a direct answer in sentence one; a new engagement question cannot substitute for that answer. Keep the existing editorial rubric and independent-critic thresholds.
+
+**Boundaries:** No public Moltbook action, uncertain-reply resubmission, D1 write/migration, model/secret/plan/quota/Cron/public-action-limit change or paid service. Natural acceptance remains pending at 05:45 Profile B / 06:00 review.
+
+---
+
 ## 2026-12-26T04:32:06Z — restore report-retrieval chronology; validate canonical 02:45 packet
 
 **Decision:** PR #1403's timestamp change was too restrictive for the actual reviewed-report workflow. The corrected 02:45 report was reviewed at 03:02:05Z, revised at 04:10:15.745Z, then retrieved for packet preparation at 04:23:57Z. The original contract is therefore correct: retrieve after operator review; record candidate at/after retrieval.

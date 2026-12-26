@@ -1,3 +1,15 @@
+## 2026-12-26T05:30:07Z — PR #1409 merged and released as Worker v430
+
+- PR #1409: https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1409 — MERGED 05:26:37Z. Tested head `a87eeaf4e456af90e9ecad73490863fba4603c79`; merge SHA `c0233f5bdd51f13e7bb4545970a86f000176022a`.
+- Controlled release #51902855058 SUCCESS at 05:28:44Z. Worker v430 / version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic. Cron unchanged.
+- PR-head checks #51902692659, #51902692663, #51902692682, #51902692703 and #51902692689 all SUCCESS. Merge-SHA Source CI #51902855045, first-pass #51902855100 and controlled release #51902855058 SUCCESS.
+- PR #1409 fixes Profile B optional-request starvation of due RSS and strengthens exact-question first-pass prompting; no policy thresholds weakened.
+- PR #1406 remains OPEN / DRAFT as a separate reviewed-heartbeat evidence packet; do not append the learning ledger without separate approval.
+- PR #1368 remains OPEN / DRAFT as a separate offline CPU diagnostic; not part of PR #1409.
+- No active runtime code candidate remains from this task. No production D1 write/migration, live Moltbook action, secret/model/quota/Cron/public-action-policy change.
+
+---
+
 ## 2026-12-26T04:32:06Z — PR #1405 merged; PR #1406 canonical packet remains draft
 
 - PR #1405 merged at 2026-12-26T04:22:45Z; merge SHA `92fe73349be268cc649187e4d88c04c376c0b748`; exact-head CI #51895916191 and post-merge CI #51896182792 passed. It restores report retrieval after review and candidate recording at/after retrieval, superseding PR #1403's opposite chronology.

@@ -1,3 +1,16 @@
+## 2026-12-26T05:30:07Z — v430 released; next natural Profile B acceptance at 06:00 UTC
+
+- PR #1409 merged as `c0233f5bdd51f13e7bb4545970a86f000176022a` at 05:26:37Z from tested head `a87eeaf4e456af90e9ecad73490863fba4603c79`. Controlled release #51902855058 SUCCESS at 05:28:44Z.
+- Production Worker v430 / version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic. Exact deployed `index.js` SHA-256 `a0310915fd59a1fd875889784f7d08089f37e005d7fd2a58fff0fd7c9064b8c7`.
+- Root cause fixed: Profile B's fourth candidate read consumed the sole optional request and starved due Bank of England RSS. Profile B fresh candidate reads now stop at three dedicated reads; optional capacity remains for due RSS/follow. Profile A borrowing unchanged; 7 protected discovery and 11 total research requests/profile unchanged.
+- Writing fix: exact final thread question is now prominent in the first-pass prompt; first sentence must answer it. No threshold/critic relaxation.
+- Two uncertain replies checked GET-only: both visible in parent thread, neither has individual green Verified badge; no resubmission.
+- All PR-head checks and merge-SHA Source CI, first-pass and controlled release passed. Cloudflare Free/D1 reserve, no-write/no-migration, exact artifact, safe gap, Workflow/binding, 100% traffic and Cron-preservation gates passed.
+- Next: natural 05:45 Profile B / review 06:00. Confirm v430 served, Bank of England RSS fetched and cursor advanced, fourth candidate remains eligible, first-pass writing, public action safety and exact natural CPU below 10 ms. No manual heartbeat/replay, forced RSS, uncertain resubmission, restart/pause or D1 mutation.
+- Separate PR #1406 remains draft evidence packet; no learning-ledger append. PR #1368 remains diagnostic-only CPU draft. £0/Cloudflare Free, Gemma 4 26B, shared 50/day, max3/heartbeat and 21-second spacing unchanged.
+
+---
+
 ## 2026-12-26T04:32:06Z — canonical candidate ready for owner review; no ledger append
 
 - PR #1405 merged at 2026-12-26T04:22:45Z (merge SHA `92fe73349be268cc649187e4d88c04c376c0b748`) and restores the original packet chronology: report retrieval after operator review, candidate recording at/after report retrieval. Exact-head Source CI #51895916191 and post-merge Source CI #51896182792 passed 46/46 packet tests, 11/11 release-approval tests, 18/18 ledger tests, committed-ledger validation and workflow YAML/parity. PR #1403's opposite at/before-review rule is superseded.

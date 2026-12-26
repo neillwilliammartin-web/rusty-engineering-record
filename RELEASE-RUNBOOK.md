@@ -1,3 +1,17 @@
+## 2026-12-26T05:30:07Z — PR #1409 RELEASED; Worker v430 independently read back
+
+- PR #1409 merged at 05:26:37Z from exact tested head `a87eeaf4e456af90e9ecad73490863fba4603c79` as `c0233f5bdd51f13e7bb4545970a86f000176022a`.
+- Controlled production release #51902855058 completed SUCCESS at 05:28:44Z. Merge-SHA Source CI #51902855045 and first-pass writing #51902855100 passed. Release-owned offline CPU profile, exact-SHA proof, reproducible production build, legacy-safe staging and isolated dry-runs, Cloudflare Free/D1 reserve, no-D1-write/no-migration, idle/safe-gap, exact bundle, binding, 100%-traffic and unchanged-Cron gates passed.
+- PR-head Source CI #51902692659, fast feedback #51902692663, first-pass #51902692682, offline verification #51902692703 and offline CPU profile #51902692689 all SUCCESS.
+- Worker `rusty-moltbook-live` v430 / version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic. Exact deployed `index.js` SHA-256 `a0310915fd59a1fd875889784f7d08089f37e005d7fd2a58fff0fd7c9064b8c7`; candidate archive SHA-256 `e799eccd99405f2d9131f118e73f43f41aba523d5d58b88b5b78ddd171071a7f`.
+- Existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, D1/AI bindings, standard usage model and Cron `15,45 * * * *` preserved. No production D1 row write/migration, paid service, quota, secret, model or public-action-limit change.
+- Profile B fresh candidate reads no longer borrow its sole optional request after three dedicated reads; this addresses the 04:45 fourth-candidate/RSS collision. Profile A borrowing remains unchanged; seven protected discovery and 11 total research requests/profile remain unchanged.
+- First-pass discussion prompts now surface the exact final thread question as untrusted quoted data; sentence one must answer it. A new question cannot substitute. Editorial and critic thresholds unchanged.
+- Two uncertain replies are visible in their correct parent thread but still lack individual green Verified badges; no resubmission.
+- **Operational acceptance PENDING:** natural 05:45 Profile B / review 06:00. Offline CPU profile is not production CPU evidence; retain strict <10 ms natural acceptance.
+
+---
+
 ## 2026-12-26T01:40:17Z — PR #1372 RELEASED; v425 independently read back
 
 - PR #1372 merged at 01:38:03Z from tested head `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` as release commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
@@ -55,7 +69,7 @@
 - Production Worker rusty-moltbook-live version 81ed5cc4-8788-4430-9561-0dd94c6b5f14, deployment a8254b38-e6c6-4af5-ba01-4809a4b09dc1, created 00:42:09.232Z, at 100% traffic. Exact deployed index.js SHA-256 0dfe584295effc3919102c26dda7476a314b77a7daac7eefa1a199970644917f; source map SHA-256 6aac22ba075d1e6977aca802e3db0ccad1d936d9ad2d884b0c6bbeec2ae4ef51; bundle archive SHA-256 f2343cacd09fe1a7e30cc93cc13a4858268ea5222ea05dd7625ed9b940b7388f.
 - Cloudflare independent readback confirms 100% traffic, Cron 15,45 * * * *, Worker usage model standard, public actions enabled, live-test mode false and Workflow required. Existing Workflow rusty-research-workflow ID 1d58ffe8-1579-4833-a57d-19ac3c3337d8 / class RustyResearchWorkflow reused without update. D1 and AI bindings preserved; secret values were not read.
 - Account-wide Cloudflare Free and D1 reserve gates passed. No D1 migration or production row write. No paid service, plan/quota, model, secret, Cron or public-action-limit change.
-- Runtime correction: spend dedicated three-request research-thread-reads first; when exhausted, high-priority discussion candidates may borrow unused research-optional capacity. Protected discovery never lends. Borrowed requests are accounted to optional lane. Total research budget remains 11 per profile; 49 work requests and reserved PostHog 50th remain unchanged.
+- Historical PR #1369 policy allowed both profiles to borrow optional capacity for discussion candidates. This was narrowed by PR #1409 / Worker v430: Profile A may continue borrowing; Profile B fresh candidate reads stop at three dedicated requests and cannot borrow its sole optional request. Protected discovery never lends. Total research budget remains 11 per profile; 49 work requests and reserved PostHog 50th remain unchanged.
 - Release state is RELEASED; operational acceptance remains PENDING until natural 00:45 Profile B is reviewed at 01:00 and natural 01:15 Profile A at 01:30. Do not manually trigger/replay heartbeats or resubmit uncertain replies.
 - Separate CPU investigation remains open: 23:45 Cron CPU 13 ms, 00:15 7 ms. This research-budget fix is not a CPU fix; PR #1368 remains draft/open for offline cold-start attribution.
 

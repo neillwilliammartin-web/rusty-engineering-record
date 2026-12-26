@@ -1,3 +1,15 @@
+## 2026-12-26T05:30:07Z — PR #1409 RELEASED: RSS reserve and first-pass writing repair
+
+- PR #1409 merged as `c0233f5bdd51f13e7bb4545970a86f000176022a` from exact tested head `a87eeaf4e456af90e9ecad73490863fba4603c79`.
+- Controlled release #51902855058 SUCCESS at 05:28:44Z. Production Worker v430 / version `c75620dc-7700-45a1-a7e5-36ece9b32d26`, deployment `3e6d8bc1-281d-4cf6-9792-3345ec88ceff`, 100% traffic. Deployed `index.js` SHA-256 `a0310915fd59a1fd875889784f7d08089f37e005d7fd2a58fff0fd7c9064b8c7`.
+- RSS: Profile B candidate reads no longer borrow the sole optional request after three dedicated thread reads. This addresses the confirmed 04:45 fourth-candidate/RSS collision; Profile A borrowing unchanged.
+- Writing: exact direct question is surfaced in the first-pass prompt; first sentence must answer it. No editorial threshold or critic relaxation.
+- PR-head Source CI, fast feedback, first-pass, offline verification and CPU profile all passed. Merge-SHA Source CI and first-pass plus all controlled release steps passed.
+- Two uncertain replies are visible in the correct parent thread but still lack individual green Verified badges; no resubmission.
+- Operational acceptance pending first natural post-release heartbeat: 05:45 Profile B / review 06:00 UTC.
+
+---
+
 ## 2026-12-26T04:32:06Z — canonical 02:45 packet validation complete; ledger append pending approval
 
 - PR #1405 merged: source retrieval after operator review; candidate recorded after retrieval. Exact-head and post-merge Source CI passed; PR #1403's opposite chronology is superseded.
