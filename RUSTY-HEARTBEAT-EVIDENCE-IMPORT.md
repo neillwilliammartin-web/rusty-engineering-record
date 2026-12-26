@@ -1,6 +1,6 @@
 # Rusty heartbeat evidence import contract — v1
 
-**Status:** v1 offline validator and candidate generator merged via PR #1394. This hardening follow-up adds mandatory-failure scoring and explicit unavailable reasons; it remains an offline-only change pending exact-head CI. No live source or execution-path connection.  
+**Status:** v1 offline validator and candidate generator plus mandatory-failure/unavailable-reason scoring are present on main at `adf12eff41646b8b5ebdc5246d0e70d197cebaba`; exact-main Source CI #51894258698 succeeded. A follow-on offline correction removes the obsolete notification-reply publishing sub-cap and restores the documented report/candidate timestamp order; exact-head CI is pending. No live source or execution-path connection.  
 **Owner:** Neill.  
 **Purpose:** define a safe, auditable packet format for moving facts from an already-reviewed natural-heartbeat report into the Rusty Development Brain.
 
