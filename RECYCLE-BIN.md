@@ -7943,3 +7943,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Unique tails versus selected PR heads: #688 release-20261218-final is 14 commits ahead; #691 frozen-v1 is 3 ahead; #552 v234-all-five-workstreams is 1,432 ahead of its older merged PR head. Preserve all three divergent histories. #963/#962/#1327/#1326 were audited in the preceding batch: their distinct current-tip tails remain protected there.
 - #971 release-clean source matches the #971 PR head exactly; #991/#992 are separate validation-only PR heads, not the branch's current source. #1148, #689, #694/#692 and #1315 match their selected current PR heads exactly. Closed-unmerged histories remain preserved regardless of exact snapshots.
 - No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:18:15.373Z UTC — fix/ Cloudflare scheduled CPU follow-on audit (10 branches)
+
+- Ten scheduled-CPU branches screened. Merged #484/#1466/#1473 are exact to their existing snapshots. Closed-unmerged #1484/#1481 share one source branch; current tip is +2 from later PR #1484 and +10 from earlier #1481. Preserve both PR-head snapshots and the unique current tail. #1480 is closed-unmerged and exact; #1471 is closed-unmerged with an eight-commit current tail; #1479 is closed-unmerged with a five-commit current tail. Preserve all unique tails; existing archive snapshots are historical PR-head records only where stated.
+- No-PR branches: cloudflare-cron-cpu-window-partition-current (one unique decision/marker/runbook commit) and cloudflare-cron-cpu-window-partition-retry (ten unique retry/test commits) remain protected. cloudflare-scheduled-cpu-graphql-ordering is handled in a later inventory batch; no status inferred here.
+- No new archive refs, original-ref changes, Cloudflare API experiments, Worker/runtime changes, D1/KV changes, Workflow dispatch, production activity or public Moltbook activity.
