@@ -1,3 +1,8 @@
+## RUSTY-20261227-026 — 2026-12-27T03:02:07Z — remove duplicate source timestamp and keep test model aligned
+
+- **Review finding:** the candidate's joined-conversation payload had the same `sourceCreatedAt` property twice, and the new queue-capacity test fixture named GPT-OSS despite Rusty's fixed Gemma 4 26B model requirement.
+- **Decision:** keep one source timestamp property and change the fixture to the configured Gemma 4 26B model. No production model configuration was changed.
+- **Safety:** candidate-only source/test cleanup; no production data writes, public activity, or deployment.
 ## RUSTY-20261227-025 — 2026-12-27T02:56:58Z — enable the intended public-submit paths in unit fixtures
 
 - **CI finding:** the Profile B and Workflow handoff tests used the harness default that deliberately refuses intent persistence, so they stopped before reaching the public-submit/readback behaviour they were meant to exercise.
