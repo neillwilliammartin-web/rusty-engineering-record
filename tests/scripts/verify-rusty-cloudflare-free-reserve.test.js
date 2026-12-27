@@ -1495,9 +1495,9 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
   };
   const window = {
     since: '2026-12-27T00:00:00.000Z',
-    until: '2026-12-27T02:05:00.000Z',
-    cpuStart: '2026-12-26T02:05:00.000Z',
-    cpuUntil: '2026-12-27T02:05:00.000Z',
+    until: '2026-12-27T02:35:00.000Z',
+    cpuStart: '2026-12-26T02:35:00.000Z',
+    cpuUntil: '2026-12-27T02:35:00.000Z',
     workflowCpuStart: '2026-12-27T00:00:00.000Z',
     workflowActivatedOn: '2026-12-27T01:50:00.000Z'
   };
@@ -1510,7 +1510,7 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
     cpuStart: window.cpuStart,
     cpuUntil: window.cpuUntil,
     cpuSamples: Array.from({ length: 48 }, () => 1_000),
-    workflowCpuSamples: Array.from({ length: 5 }, () => ({ p95: 1_000, p999: 1_000 })),
+    workflowCpuSamples: Array.from({ length: 6 }, () => ({ p95: 1_000, p999: 1_000 })),
     workflowCpuStart: window.workflowCpuStart,
     workflowCpuRequestsPerGroup: 45,
     workflowCpuEventType: 'worker_rpc',
