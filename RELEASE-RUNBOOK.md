@@ -1,3 +1,13 @@
+## 2026-12-27T09:31:24.130Z UTC — explicit ordering for scheduled Cron CPU analytics
+
+- Latest controlled release #52087921196 failed safely before upload. It passed exact PR/head authorization, artifact/proof, dry-run, no D1 migration/write and account-wide D1 reserve checks, then found 47/48 in partition 2. The targeted read for missing slot `2026-12-27T07:45:00Z` returned zero records using the release runner credential.
+- Independent read-only Cloudflare query for the same one-hour range returned the real successful 07:45:46 record. The query also succeeds with `orderBy: [datetime_ASC]`; both exact 24-hour halves return 48/48 when explicitly sorted.
+- The next candidate adds `orderBy: [datetime_ASC]` to the shared `workersInvocationsScheduled` query used for both partition reads and targeted lookups. The regression suite asserts that all scheduled CPU queries request chronological ordering.
+- This is a release-preflight-only query change. Preserve the existing 10-minute ingestion boundary, exact 48-hour lookback, 96 expected natural Cron slots, 48 per partition, targeted recovery maximum, CPU thresholds, account-wide Cloudflare Free/D1 reserve, no-write/migration, idle, Workflow, Cron and traffic gates. Incomplete or ambiguous evidence remains a hard block.
+- The candidate PR also updates `RELEASE-MARKER.txt` to trigger the controlled release on its exact merge SHA. Do not manually dispatch, upload or promote. The previous production version remains live until the guarded workflow and independent Cloudflare readback prove a release.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
