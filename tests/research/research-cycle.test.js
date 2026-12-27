@@ -489,7 +489,7 @@ test('discussion-candidate work units resume one saved candidate without repeati
   assert.equal(saved.joinJobId, queued[0].id);
 });
 
-test('candidate work units remain incomplete when a fresh read succeeds but no draft can run', async t => {
+test('candidate work units persist a retry checkpoint when a fresh read succeeds but no draft can run', async t => {
   const { repository } = await temporaryRepository(t);
   await repository.saveResearchRecord({
     id: 'discussion-candidate:waiting-for-writer',
@@ -539,14 +539,18 @@ test('candidate work units remain incomplete when a fresh read succeeds but no d
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsQueued, 0);
   assert.equal(result.initialCommentsSkipped, 0);
+  assert.equal(result.discussionCandidatesDeferred, 1);
+  assert.equal(result.discussionCandidateDeferredReason, 'draft-capacity-unavailable');
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-candidate',
     recordId: 'discussion-candidate:waiting-for-writer',
-    completed: false
+    completed: true
   });
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(saved.status, 'discovered',
-    'a read-only pass without a draft must remain resumable instead of being marked complete');
+  assert.equal(saved.status, 'read-deferred');
+  assert.equal(saved.lastReadFailureCategory, 'draft-capacity-unavailable');
+  assert.equal(Date.parse(saved.nextAttemptAt), Date.parse('2026-12-21T20:45:00.000Z'),
+    'a read-only pass without a draft must save a bounded retry time before checkpointing');
 });
 
 test('legacy prompt-revision candidates outside the freshness window are retired and complete their work unit', async t => {
@@ -589,7 +593,7 @@ test('legacy prompt-revision candidates outside the freshness window are retired
   assert.equal(saved.nextAttemptAt, null);
 });
 
-test('missing discussion-candidate work units remain incomplete and do not fall through to discovery', async t => {
+test('missing discussion-candidate work units checkpoint as resolved and do not fall through to discovery', async t => {
   const { repository } = await temporaryRepository(t);
   let sourceReads = 0;
   const result = await runAutonomousResearchCycle({
@@ -606,8 +610,10 @@ test('missing discussion-candidate work units remain incomplete and do not fall 
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-candidate',
     recordId: 'discussion-candidate:missing',
-    completed: false
+    completed: true
   });
+  assert.equal(result.discussionCandidatesDeferred, 1);
+  assert.equal(result.discussionCandidateDeferredReason, 'candidate-record-missing');
   assert.ok(result.warnings.includes('research-work-unit-not-found:discussion-candidate:missing'));
 });
 
