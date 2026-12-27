@@ -8094,3 +8094,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - All eleven current source tips match their selected PR heads exactly (11/11). Existing exact archive snapshots are registered for all eleven; no new archive refs required.
 - Preserve the four closed-unmerged two-stage/staged-workflow candidates as historical evidence; closure is not approval to activate them. The merged Workflow activation timestamp and CPU analytics changes remain records only; no live Workflow activation or release action was taken.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:24:59.968Z UTC — runtime errors, submitted-post readback, sync and targeted CPU branch audit, batch 24 (9 branches)
+
+- Nine original refs screened. Five existing archive snapshots independently read back at exact SHAs: `fix/targeted-cron-cpu-latest-slot-query-20261227` (`ddeb8e1196c8084366bcea2547a98c2f557d214e`); merged #1490 `fix/targeted-cron-cpu-readback-retry-20261227` (`ed8170fa0c8d8a72eefee0b25420e85994026f4f`); merged #833 `fix/technical-depth-comment-guidance-20261219`; merged #762 `fix/sync-source-ci-trigger-release`; and merged #1028 `fix/test-rusty-workflow-activation-timestamp-20261223`.
+- Preserve `fix/structured-runtime-error-codes-20261220` pending lifecycle/equivalence clarification: the register associates it with #913, but the current #913 PR head is a different integration branch, so do not infer that this source ref was merged. Preserve `fix/submitted-post-count-readback-20261223` (30 unique commits beyond merged #1132), and closed-unmerged #190 `fix/sync-combined-isolated-proof-to-release-20261213` and #376 `fix/sync-reviewed-production-release-gate-20261215`.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
