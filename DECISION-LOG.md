@@ -1,3 +1,15 @@
+## 2026-12-27T09:42:46.282Z UTC — replace repeated ASC targeted reads with exact latest-slot query
+
+- Controlled release #52089212393 stopped before upload: partition 2 returned 47/48 and three identical targeted reads over `2026-12-27T07:15:00Z`–`08:15:00Z` all returned only the earlier 07:15 row. No exact 07:45 match was present in the runner's response.
+- Independent connected-account query over the same range with `limit: 1, orderBy: [datetime_DESC]` returned exactly the actual 07:45:46 record (success, Cron `15,45 * * * *`, CPU 4,576 µs). This is supporting diagnosis, not substituted release evidence.
+- The current ±30-minute targeted range contains the prior and target Cron slots. Explicit descending ordering with a one-row limit selects the latest actual record, which is the target slot for this range. It also avoids repeating an identical ascending query that returned the same prior slot three times.
+- Decision: keep the ±30-minute query bounds, but use a dedicated targeted query with `limit: 1` and `orderBy: [datetime_DESC]`. Accept only exactly one row whose scheduled minute equals the missing natural slot; the unchanged full-window evaluator must still validate the actual timestamp, Worker, successful status, exact Cron, uniqueness and CPU. Zero/wrong-slot/duplicate/malformed/GraphQL/HTTP failures continue to block release. No retries or wider acceptance window.
+- Preserve all 48/48 per partition and 96/96 overall, 48-hour lookback, 10-minute ingestion boundary, max four recoveries per partition, CPU thresholds, Cloudflare Free/D1 reserves and all no-write/idle/binding/traffic/Cron gates.
+- Production remains Worker v471 at 100%; no upload, staging, promotion, D1/KV write/migration, Workflow/Cron change or public action occurred.
+- Recorded at 2026-12-27T09:42:46.282Z.
+
+---
+
 ## 2026-12-27T09:35:51.479Z UTC — correct targeted-query test lookup after full-suite failure
 
 - PR #1490 exact-head Source CI ran 2,500 tests successfully and found one assertion failure in the new targeted-read regression. The test assumed the targeted query came after both partition queries, but the implementation recovers each partition immediately before querying the next one. When the missing slot is in partition 1, the targeted read therefore appears between the two partition reads.
