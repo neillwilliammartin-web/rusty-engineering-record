@@ -1,3 +1,25 @@
+# Branch / PR status — 27 December 2026, 08:36 UTC
+
+**Production source/release line:** `rusty-production-release-20261211`; deployed source SHA `b75a21a8870481b2482b6af759d88792117f3cc1` (PR #1460).
+**Worker:** v471, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; 100% traffic. Workflow `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron unchanged.
+
+## Current PR inventory
+| PR | State | Classification |
+|---|---|---|
+| [#1461](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1461) | OPEN / UNMERGED | Sole protected candidate: bounded retry/checkpoint handling for Profile A discussion-candidate no-progress; base is exact live source. |
+| None others in current open-PR search | — | No parallel candidate. |
+
+**PR #1461 head:** `22ea443a2e0e3ef2857a418bd0b748656df3ec59`. First-pass writing PASS; offline verification PASS; offline CPU profile PASS; Source CI and fast feedback CANCELLED (not PASS). A clean exact-head Source CI result remains mandatory. No merge or deployment. Current v471 remains live.
+
+**Research investigation:** Source confirms same-heartbeat retries are deliberately disabled. Next natural wake reselects eligible durable candidates by score/time; differing candidate IDs alone do not prove lost work. Exact 08:15 no-progress cause remains unknown. PR #1461 persists a bounded retry reason, safely completes a no-progress unit only after durable deferral/resolution, and exposes aggregated diagnostics. See [research investigation](docs/incidents/RUSTY-20261227-0815-research.md).
+
+**Housekeeping:** recycle-bin register checked at 08:33; no new eligible archive candidate. PR #1461 is protected in-flight work and must not be archived. Original refs and protected production/recovery/diagnostic work remain intact.
+
+**Current handover:** [CURRENT-HANDOVER-2026-12-27-0836.md](CURRENT-HANDOVER-2026-12-27-0836.md).
+
+---
+
+## Historical branch and PR snapshots
 # Branch / PR status — 27 December 2026, 08:27 UTC
 
 **Production source/release line:** `rusty-production-release-20261211`; current deployed source commit `b75a21a8870481b2482b6af759d88792117f3cc1` (PR #1460 merge).
