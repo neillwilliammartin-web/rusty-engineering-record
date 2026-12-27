@@ -1,3 +1,8 @@
+## RUSTY-20261227-010 — 2026-12-27T02:34:00Z — carry D1 invocation-limit classification into consolidated queue candidate
+
+- **Reason:** the 01:45 incident exposed Cloudflare D1's separate per-Worker-invocation query ceiling. Existing compatibility checks classified daily row-read/write exhaustion but did not recognise this 50-query invocation limit.
+- **Decision:** carry the narrowly scoped D1 invocation-query error classifier and regression test from PR #1454 into the consolidated candidate. Existing fail-closed catches will now treat the provider query-ceiling error as a resource limit; daily read/write categories remain separately identified.
+- **Safety:** no increase to request budgets, no retries, no production D1 writes, no public activity, and no configuration/plan change.
 ## RUSTY-20261227-006 — 2026-12-27T02:25:00Z — fix heartbeat report summary declaration order
 
 - **CI finding on consolidated queue candidate:** `buildHeartbeatReport` references `reportWorkflowSummary` while constructing the proof object, but the `const` was declared later. JavaScript throws a temporal-dead-zone ReferenceError, cascading into many otherwise unrelated report, notification, and Workflow tests.
