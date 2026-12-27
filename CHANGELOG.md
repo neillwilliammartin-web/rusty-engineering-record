@@ -1,3 +1,8 @@
+## RUSTY-20261227-020 — 2026-12-27T02:40:30Z — correct three heartbeat-reporting regression expectations
+
+- **CI finding:** the isolated reporting suite exposed three failures: platform-access 403s are intentionally warnings (so the historical error count is 2, not 3); heartbeat reports expose error counts under `counts.errors` rather than an `errors` array; and the last attempted public-action job ID was not recovered from the Workflow's durable action-history envelope when no separate event row existed.
+- **Decision:** align the first two assertions with the established report contract, and derive the last attempted job ID from durable public-action history as a fallback after checking exact public-action events.
+- **Safety:** this preserves the existing severity policy and does not promote warnings to errors, lower verification requirements, or treat visible-unverified actions as confirmed. No production changes, D1 writes, public activity, or deployment.
 ## RUSTY-20261227-006 — 2026-12-27T02:42:00Z — correct heartbeat report output and regression assertion
 
 - **CI evidence:** the consolidated candidate's offline CPU-profile workflow found three heartbeat-reporting test failures. Two are clear report-contract defects: the test reads a non-existent top-level `errors` field instead of `counts.errors`; and the implementation computes a corrected public-action summary but returns the original summary, leaving a stale held-job pointer visible.
