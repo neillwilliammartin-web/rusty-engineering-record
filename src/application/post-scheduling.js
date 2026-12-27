@@ -138,12 +138,10 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           outcome.resolution?.state === 'not-visible' && outcome.resolution.retryable === true;
         confirmedNotSentRetry = confirmedNotVisibleRetryable;
         let protectedJob = existingJob;
-        if (preparedNeverStarted && existingJob &&
-            ['held', 'queued', 'deferred'].includes(existingJob.state)) {
-          // The exact durable marker proves no POST was authorised. Restore the
-          // same job to running so the pending-submission selector finds this
-          // prepared marker and the submission step can claim it. A queued job
-          // would otherwise bypass that selector and fall into readback-only recovery.
+        if (preparedNeverStarted && existingJob) {
+          // The exact durable marker proves no POST was authorised. Restore a
+          // held/queued/deferred job to running so the pending-submission selector
+          // finds the prepared marker. An already-running job stays running.
           protectedJob = existingJob.state === 'held'
             ? transitionJob(transitionJob(existingJob, 'queued', {
                 reason: 'prepared-action-not-started-retry',
@@ -152,10 +150,12 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
                 reason: 'prepared-action-not-started-retry',
                 nextAttemptAt: null
               })
-            : transitionJob(existingJob, 'running', {
-                reason: 'prepared-action-not-started-retry',
-                nextAttemptAt: null
-              });
+            : ['queued', 'deferred'].includes(existingJob.state)
+              ? transitionJob(existingJob, 'running', {
+                  reason: 'prepared-action-not-started-retry',
+                  nextAttemptAt: null
+                })
+              : existingJob;
         } else if (verificationPending && !verificationPassed && existingJob?.state === 'completed') {
           // Repair legacy completion rows from releases that counted a pending
           // challenge as a successful post. This only reopens readback recovery.
