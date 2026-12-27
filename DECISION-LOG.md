@@ -1,3 +1,9 @@
+## Recycle-bin exact-SHA snapshots verified — 2026-12-27T09:01:30Z
+
+- Closed PR heads #1465, #1467, #1468, #1469 and #1470 were copied to dedicated `archive/recycle-bin/2026-12/` refs.
+- Each archive ref was independently fetched and its commit SHA matched the exact PR head. Original refs remain unchanged; no deletion, movement, rewrite or force-update.
+- #1465 is a parked follow-up; #1467/#1468/#1469/#1470 are superseded duplicates. PR #1466 is the selected merged release-gate fix; its branch remains protected until production acceptance.
+
 ## Controlled release third attempt — add CPU-history diagnostics without weakening gate — 2026-12-27T08:57:15Z
 
 - Controlled release run #52083672803 attempt 3 again stopped at the 96-slot CPU-history count check. No Worker upload, promotion, Workflow update, D1/KV write or public action occurred.
