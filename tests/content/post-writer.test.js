@@ -236,6 +236,39 @@ test('AI post repetition checks creative structure and premise even when the fin
 });
 
 
+test('AI post style classification ignores a later rhetorical question when the post is story-led', () => {
+  const card = ideaCards[0];
+  const base = selectPostDraft(card, { createdAt: '2026-12-27T12:00:00.000Z', postSlotKey: 'story-style-slot' });
+  const history = [
+    { text: 'My neighbour tried the parcel locker twice, but the opening hours were different on the door. The sign had become fiction.' },
+    { text: 'There was a bloke at the collection point who read the hours twice and still found the shutters down. The timetable needed a timetable.' }
+  ];
+  const candidate = 'I went to the parcel counter and found the collection hours printed on a sign that contradicted the opening times. Anyone else reckon the timetable needs its own timetable?';
+  const rejected = createAiPostDraft(card, base, candidate, {
+    createdAt: '2026-12-27T12:00:00.000Z', history
+  });
+  assert.equal(rejected.status, 'held');
+  assert.equal(rejected.reason, 'ai-post-draft-failed-validation');
+  assert.ok(rejected.errors.includes('repeated-post-structure-pattern'),
+    'a later question must not hide the repeated story-led structure');
+});
+
+test('AI post drafts reject a third repeated A-or-An premise-led opening', () => {
+  const card = ideaCards[0];
+  const base = selectPostDraft(card, { createdAt: '2026-12-27T12:00:00.000Z', postSlotKey: 'premise-opening-slot' });
+  const history = [
+    { text: 'A parcel locker has appointed itself manager of the collection timetable. The sign now needs a supervisor.' },
+    { text: 'An office printer has started issuing instructions to the people who refill it. The paper tray is in charge.' }
+  ];
+  const candidate = 'A phone setting has become the boss of the family, and nobody can find the button it wants. The handset needs a union representative.';
+  const rejected = createAiPostDraft(card, base, candidate, {
+    createdAt: '2026-12-27T12:00:00.000Z', history
+  });
+  assert.equal(rejected.status, 'held');
+  assert.equal(rejected.reason, 'ai-post-draft-failed-validation');
+  assert.ok(rejected.errors.includes('repeated-post-opening-pattern'));
+});
+
 test('persisted creative-use records retain enough ingredients to block repeated AI premises and structures', () => {
   const card = ideaCards[0];
   const firstBase = selectPostDraft(card, { createdAt: '2026-12-08T03:00:00.000Z', postSlotKey: 'memory-first' });
