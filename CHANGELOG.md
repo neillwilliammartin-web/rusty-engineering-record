@@ -1,3 +1,8 @@
+## RUSTY-20261227-023 — 2026-12-27T02:52:00Z — retain bounded saved-reply replay policy under full queue
+
+- **Review correction:** the full-queue regression distinguishes new inbox scanning from repeated saved-only reply-post reads. New/current inbox pages must still be read and durably saved while drafting is paused; replaying saved-only reply posts is deliberately deferred until the outstanding reply queue has room, preventing repeated reads from crowding out other work.
+- **Decision:** restore the saved-only retry filter. The queue remains bounded; the first scan is unaffected; saved notifications remain durable and are replayed after queue capacity becomes available.
+- **Safety:** no public POST, D1 write, challenge replay or deployment.
 ## RUSTY-20261227-022 — 2026-12-27T02:48:00Z — record natural Profile B RSS and recovery evidence
 
 - **Natural heartbeat:** `rusty-online-20261227024500000` completed successfully at 02:47:23Z on the existing production Worker version, with 29 successful Workflow steps and no Workflow error.
