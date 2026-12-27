@@ -8671,3 +8671,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Recorded `rusty-compact-first-pass-guidance-20261219` as merged PR #854; source tip, PR head and archive SHA all match exactly.
 - Preserved closed-unmerged PR #62 (`rusty-community-writing-repair-20261212`), #64 (`rusty-community-writing-repair-clean-20261212`) and #311 (`rusty-compact-unit-evidence-20261214`). Each retains its exact archive alias; no new archive refs created.
 - All five original source refs remain unchanged. No deletion, move, rewrite or force-update; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T23:56:13.661Z UTC — root-level `rusty-` branch audit, batch 13 (5 branches)
+
+- Five first-pass/reliability refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- `rusty-first-pass-release-candidate-v2-20261217` has no matching PR; preserve. #662 first-pass release fix, #508/#506 writing-fix (same source head), and #593 writing-quality v2 are closed unmerged; preserve. #575 discovery/readback/first-pass reliability is merged and source equals exact PR head/archive.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
