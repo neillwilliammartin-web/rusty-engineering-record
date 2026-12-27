@@ -1966,6 +1966,7 @@ async function runWorkflowHeartbeatReportStep({
     return {
       reportStatus,
       heartbeatCompletionStatus: completionStatus,
+      heartbeatState: currentHeartbeatState,
       heartbeatReport: {
         heartbeatId: saved.report.heartbeatId,
         status: saved.report.status,
@@ -2115,6 +2116,10 @@ export async function runResearchWorkflowInstance(input = {}) {
       ...result,
       heartbeatReportStatus: finalization.reportStatus,
       heartbeatCompletionStatus: finalization.heartbeatCompletionStatus,
+      heartbeatState: finalization.heartbeatState ?? result.heartbeatState ?? null,
+      pendingHeartbeatCompletion: finalization.heartbeatCompletionStatus === 'completed'
+        ? null
+        : result.pendingHeartbeatCompletion ?? null,
       heartbeatReport: finalization.heartbeatReport,
       envelope: finalization.envelope,
       executedSteps: result.executedSteps + 1
