@@ -8026,3 +8026,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Batch 8 PRs: #1071/#189/#706/#1073/#139/#1095/#174/#147/#154. Merged: #1071/#189/#706/#1073/#139/#1095/#174/#147. #154 closed-unmerged. No-PR: sync-isolated-runtime-default, preserve. Unique tails: #1071 +3, #174 +2. All other PR-associated branches match their selected PR heads exactly.
 - Batch 9 PRs: #137/#953/#131/#133/#127/#200/#128/#132/#129/#1134. Merged: #133/#127/#200/#129/#1134. Closed-unmerged: #137/#953/#131/#128/#132. Unique tails: #133 +16, #127 +1. Other associated branches match their PR heads exactly.
 - Preserve every closed-unmerged branch and all no-PR candidates. Merged candidates with unique post-merge tails (#688/#691/#552/#1071/#174/#133/#127) remain protected despite exact current-tip snapshots. No original-ref changes/deletions/moves/force-updates/rewrites; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:22:39.433Z UTC — sync/ release workflow parity and staged-release audit (10 branches)
+
+- Ten sync/ branches screened. Merged PRs: #524, #975, #1021, #995, #989, #983, #982 and #981. Closed-unmerged: #1019 and #987.
+- Current source versus PR head: #995 is one commit ahead; all other nine match their selected PR heads exactly. Existing archive snapshots are registered for all ten; the #995 source/archive record captures its later tip. No new archive refs.
+- Preserve #1019/#987 as closed-unmerged workflow/parity history. Preserve #995's one-commit follow-up until its exact diff is reviewed; do not treat the older PR-head archive SHA as the branch tip. All other merged heads are exact snapshots.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
