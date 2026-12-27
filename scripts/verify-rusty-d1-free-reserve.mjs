@@ -516,6 +516,7 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
         timeframe: { from: lookupFrom, to: lookupUntil },
         view: 'invocations',
         limit: 10,
+        dry: true,
         parameters: {
           datasets: ['cloudflare-workers'],
           filters: [
