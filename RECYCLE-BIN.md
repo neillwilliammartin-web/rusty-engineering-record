@@ -8042,3 +8042,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve `fix/rusty-seven-source-first-pass-20261221` (#945 closed-unmerged; explicit CPU-limit hold); `fix/rusty-source-ci-expression-20261222` (#994 closed-unmerged); `fix/rusty-v185-verification-and-forum-priority-20261215` (#400 closed-unmerged, with one additional commit beyond the PR head); `fix/rusty-verification-320-on-v185-20261215` (#398 closed-unmerged); and `fix/rusty-verification-and-comment-voice-20261214` (#317/#318 closed-unmerged).
 - Preserve `fix/rusty-subrequest-budget-post-recovery-20261216`: it has 13 unique commits beyond merged PR #565 across heartbeat, Moltbook read/research and regression-test files. Preserve `fix/rusty-two-comment-continuations-20261226-v2`: its existing archive covers only merged PR #1434 head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`; current source tip is two commits ahead, changing CONSOLIDATED-CANDIDATE-SCOPE.md. The non-v2 branch is closed-unmerged PR #1433 and remains protected.
 - No new archive refs. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T23:23:00Z UTC — sync/ staged-release workflow and two-stage CI audit, batch 4 (10 branches)
+
+- Ten sync branches screened. All ten current source tips match their existing exact-SHA archive snapshots and associated PR heads.
+- PR associations: #982/#981/#988/#978/#984/#1002 merged; #985/#980/#1017/#1013 closed-unmerged. Preserve closed-unmerged two-stage release gate, upload gate and both staged-release-main candidates. Merged branches are exact snapshots.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
