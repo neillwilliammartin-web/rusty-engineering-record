@@ -1697,21 +1697,29 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
   assert.doesNotMatch(graphqlQueries[0], /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[1], /workersInvocationsScheduled/u);
   assert.match(graphqlQueries[2], /workersInvocationsScheduled/u);
-  assert.deepEqual(retryDelays, [20_000]);
+  assert.deepEqual(retryDelays, [30_000]);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
+  const missingSlot = new Date(
+    Math.floor(Date.parse(fullCpuGroups[95].scheduledDatetime) / 60_000) * 60_000
+  ).toISOString();
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /received 95 rows \(95 valid\)/u);
-  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 3);
-  assert.deepEqual(retryDelays, [20_000, 20_000]);
+  }), error => {
+    assert.match(error.message, /received 95 rows \(95 valid\)/u);
+    assert.ok(error.message.includes(missingSlot), `missing slot diagnostic should include ${missingSlot}`);
+    assert.ok(error.message.includes(`window [${cpuStart}, ${cpuUntil})`));
+    return true;
+  });
+  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 5);
+  assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
@@ -1724,8 +1732,8 @@ test('fetches the 96 scheduled Cron CPU samples separately when combined analyti
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics returned GraphQL errors/u);
-  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 3);
-  assert.deepEqual(retryDelays, [20_000, 20_000]);
+  assert.equal(graphqlQueries.filter(query => query.includes('workersInvocationsScheduled')).length, 5);
+  assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
 });
 
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
