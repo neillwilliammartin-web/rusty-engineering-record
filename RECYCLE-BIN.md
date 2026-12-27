@@ -6103,3 +6103,25 @@ The page-6 fix/ branch sample was screened against exact PR-head records and the
 Eight existing archive refs were compared against their recorded source SHAs: 8/8 identical, zero mismatches. This includes both the merged #1363 head snapshot and the separate post-merge follow-up snapshot. No archive refs were created, no original refs changed, and no branch was deleted, moved, force-updated or rewritten.
 
 The audit is a targeted page-6 sample, not a full branch inventory. PR #1503 was re-read at the same checkpoint: still open, draft and unmerged, head a8342528e35d63c305a106224c3dc1de90bf5ebf, base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:17:15.289Z UTC — page-6 branch audit sample 2 (read-only; no new archive refs)
+
+Ten further branches from the page-6 fix/ listing were screened:
+
+| Original branch | PR / comparison evidence | Decision |
+|---|---|---|
+| fix/source-ci-watch-first-pass-workflow | PR #761 merged; existing archive ref exactly matches source SHA 9325dca49fab00b3e41a97fe6e0d90df7cc913b2. | Already archived; retain original ref unchanged. |
+| fix/stop-repetitive-i-do-not-buy-comments | PR #766 merged; existing archive ref exactly matches source SHA 1410ac105b9f3f22e0983359e8d4c94804ddfa93. | Already archived; retain original ref unchanged. |
+| fix/structured-runtime-error-codes-20261220 | PR #907 closed unmerged; existing register explicitly protects this branch and records later successor/review work. | Protect; closure is not merge approval. |
+| fix/submitted-post-count-readback-20261223 | PR #1132 merged at head bbf9c684869800ee9c64ff3191f4ce177e8ce9a5; current original is 7 commits ahead of that PR head. | Protect unique post-merge work; do not archive. |
+| fix/sync-combined-isolated-proof-to-release-20261213 | PR #190 closed unmerged. | Protect; no merged successor proven. |
+| fix/sync-reviewed-production-release-gate-20261215 | PR #376 closed unmerged. | Protect; no merged successor proven. |
+| fix/sync-source-ci-trigger-release | PR #762 merged; existing archive ref exactly matches source SHA c5e02508181ee24765ff8516178a0ea48fa0ba75. | Already archived; retain original ref unchanged. |
+| fix/targeted-cron-cpu-latest-slot-query-20261227 | Exact head-branch PR search returned no matching PR. | Retain pending independent supersession proof. |
+| fix/targeted-cron-cpu-readback-retry-20261227 | PR #1490 merged; existing archive ref exactly matches source SHA ed8170fa0c8d8a72eefee0b25420e85994026f4f. | Already archived; retain original ref unchanged. |
+| fix/technical-depth-comment-guidance-20261219 | PR #833 merged; existing archive ref exactly matches source SHA 78d2f9f9a9f74e032d7a25d51bd2a6cc68c8cb1f. | Already archived; retain original ref unchanged. |
+
+Five current source/archive comparisons were run: **5/5 identical, zero mismatches**. The four other named branches remain protected or retained as described; no new archive ref was created and no original ref changed.
+
+This is a second targeted sample only. PR #1503 was re-read at 2026-12-27T22:17:15.289Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
