@@ -6537,3 +6537,11 @@ Ten further candidate/ branches were screened:
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created and no original refs changed. Closed-unmerged and unique workflow/test work remains preserved.
 
 PR #1503 was re-read at 2026-12-27T22:27:51.222Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:28:17.418Z UTC — feat/ branch audit, batch 3 (10 branches)
+
+- Ten `feat/` branches screened. Eight PR records were found across seven branches; `feat/rusty-one-candidate-voice-variety-verification-20261214`, `feat/rusty-one-consolidated-release-candidate-20261214`, and `feat/rusty-personality-variety-final-20261214` have no matching PR and remain protected pending proof of supersession.
+- Seven existing archive/source pairs independently matched exactly (7/7, zero SHA mismatches): live-evidence consolidated #384, live-evidence final #385, live-evidence release-rebased #393, one-candidate voice/variety #370, personality-variety release #365, personality-variety reliability #360/#358, and post-variety CI #348.
+- Only #370 is merged. #384, #385, #393, #365, #360/#358 and #348 are closed-unmerged and remain protected, even though archive snapshots exist. #360/#358 share a branch with distinct PR heads; preserve the branch.
+- No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
