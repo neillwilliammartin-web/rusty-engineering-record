@@ -1,3 +1,9 @@
+## 2026-12-27T09:25:02.305Z UTC — retry alternative superseded; branch preserved
+
+PR #1483's exact targeted-slot recovery has merged. PR #1484's retry-only alternative is based on an older release head and is now divergent/dirty; it is closed unmerged and its branch/ref is preserved. No code from #1484 is selected for production. PR #1485 is the sole active marker-only trigger for the already-merged #1483 implementation. Production remains v471 at 100% until the controlled release and independent final readback pass.
+
+---
+
 ## 2026-12-27T09:23:33.183Z UTC — exact-head validation handoff
 
 PR #1481's reported head/ref did not advance with the candidate branch after later commits. Its successful checks were on an earlier commit and do not validate the final immediate-stop retry logic and test assertions. It will be closed unmerged with the branch preserved, and a replacement PR opened from the exact current branch head. No merge or release is permitted until the replacement's exact-head Source CI, fast feedback and writing regression pass. Production remains v471 at 100%; no production action has occurred.
