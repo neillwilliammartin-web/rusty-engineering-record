@@ -1,3 +1,9 @@
+# Recycle-bin SHA audit batch — 2026-12-27T21:44:13.582Z
+
+Continued the incremental exact-ref audit after rereading README.md, BRANCH-AND-PR-STATUS.md, RECYCLE-BIN.md, WORK-RESUME-STATE.md and RELEASE-RUNBOOK.md. Queried the live GitHub Git refs API for **8 additional archive refs** and compared each returned full SHA with its register entry: **8/8 exact matches, zero mismatches**. This is a sample only; it does not establish a complete SHA audit of the archive namespace. The register currently contains 1,953 uniquely mapped archive entries; repository-wide branch inventory is a separate count and includes alias refs. No refs changed and no original refs were deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Recycle-bin SHA audit continuation — 2026-12-27T21:43:40.219Z
 
 A further batch of **8 older archive refs** was checked against the live GitHub Git References API. All eight returned the exact full SHA recorded in this register: **8/8 PASS, zero mismatches**. These include older notification-safety, Gemma writing-model, readback-recovery and release-history snapshots. The overall work remains a selected/incremental audit; most mapped archive refs have not yet been individually re-read. No refs changed, and no production, Cloudflare, D1/KV, deployment or public Moltbook action. Sole open PR #1503 remains draft pending the midnight D1 reserve gate.
