@@ -2132,3 +2132,14 @@ Move to the remaining integration/, chore/ and perf/ prefixes. Screen each in sm
 ## Next safe step
 
 Continue the remaining original branch inventory by reconciling the next unreviewed `fix/` branches against the register, then move to residual namespaces. Preserve closed-unmerged, no-PR, evidence and unique-tail work. Keep PR #1503's midnight D1 gate separate.
+
+
+## 2026-12-27T23:37:18.811Z UTC — integration/, chore/ and perf/ checkpoint
+
+- Screened all 13 original refs across integration/ (3), chore/ (3) and perf/ (7). All 13 existing archive refs independently read back at exact source SHAs. RECYCLE-BIN.md entry committed/read back: 5623145248219dff0337d258b82221092e661153.
+- Keep integration notification atomicity #875 exact snapshot; source is ancestor of production. Retain both Social Pulse integration originals pending PR/release successor proof. Retain D1 migration source and controlled release-workflow chore branches; preserve all perf branches as offline CPU/test/cache evidence pending merge/successor proof.
+- No new archive refs, no original-ref changes, and no runtime/public action.
+
+## Next safe step
+
+Search remaining root-level prefixes and reconcile the full non-archive branch inventory against the archive register. Prioritize migration/, monitoring/diagnostics/, feature/ (singular), ci/, process/, and release-support prefixes if present. Preserve PR #1503's separate D1 gate and do not touch production.
