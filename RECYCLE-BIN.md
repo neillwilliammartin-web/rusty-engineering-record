@@ -4712,3 +4712,13 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - A separate archive-prefix search surfaced at least 500 recycle-bin refs (five pages checked; search pagination was not exhausted, so this is not asserted as the total archive count). Archive refs are retained as snapshots; original source refs remain untouched.
 - No branch deletion, rewrite, deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred during this inventory sweep.
 - Operator handbook and recycle-bin register were read before recording this completion checkpoint.
+
+
+# Follow-job / challenge / notification branch review — 2026-12-27T06:43:00Z
+
+- Confirmed existing exact archive snapshots for `fix/rusty-held-follow-job-dedup-20261216b` (`37c54f835a88d55e6009d2da0af6977bfca30b6e`, PR #501) and `fix/rusty-independent-challenge-parses-20261216` (`75485fc7c9fd635aaeec2e13c2c315a20d78eedd`, PR #560). Both tips are contained in merged PRs (0 ahead); archive refs and register entries verified. Source branches retained.
+- `fix/rusty-held-follow-job-dedup-20261216` — `a8e7c85d4c202c2b750ccb9aa8f8acbb2d98a638`; PR #500 closed unmerged. Preserve.
+- `fix/rusty-integrated-quality-inbox-research-20261215` — `9d3b8bd7f1447eba95e75e21a84608429ad7166d`; PR #453 closed unmerged. Preserve.
+- `fix/rusty-integrated-release-20261215` — `6c4f16a52e5d6528715a95c382369cd9044dea9b`; PR #455 closed unmerged. Preserve.
+- `fix/rusty-internal-notification-budget-semantics-20261226` — `7fc58569668ddd2dc2cdc31f6d231945ce8d2854`; PR #1400 merged, but branch tip has 14 commits ahead / 1 behind with importer docs, tooling and tests changes. Preserve.
+- No new archive ref or source-ref change was required. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
