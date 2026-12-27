@@ -1893,6 +1893,7 @@ export async function runHeartbeat(input, ports) {
       latestPublicCommentId: profileCheck?.publicFeed?.latestCommentId ?? null,
       latestPublicCommentAt: profileCheck?.publicFeed?.latestCommentAt ?? null,
       publicActivitySnapshot: profileCheck?.available === true ? profileCheck.publicFeed ?? null : null,
+      wakeSlot: typeof input.wakeSlot === 'string' ? input.wakeSlot : null,
       checkedAt: now
     };
 
@@ -2314,8 +2315,8 @@ export async function runHeartbeat(input, ports) {
           input.notificationSyncSummary?.notificationInboxReadDeferredForBudget === true) &&
          input.notificationSyncSummary?.durableBacklogAvailable !== true)));
   const applyPersistedNotificationReplyBudgetHold = () => {
-    // Clear legacy notification-only holds: notification replies now draw from
-    // the same shared 50/day comment ledger as ordinary and joined comments.
+    // Notification replies have their own 15/day sub-cap inside the shared
+    // 50/day comment/reply ledger.
     if (COMMENT_POLICY.NOTIFICATION_PER_DAY >= COMMENT_POLICY.PER_DAY) {
       if (input.heartbeatState) input.heartbeatState.notificationReplyDailyLimitHold = null;
       delete input.notificationReplyBudgetHold;
@@ -2328,7 +2329,10 @@ export async function runHeartbeat(input, ports) {
       return;
     }
     const hold = input.heartbeatState?.notificationReplyDailyLimitHold;
-    if (!hold) return;
+    if (!hold) {
+      if (input.heartbeatState) input.heartbeatState.notificationReplyDailyLimitHold = null;
+      return;
+    }
     const currentNowMs = Date.parse(now);
     const storedResetAt = typeof hold.resetAt === 'string' ? hold.resetAt : null;
     const storedResetMs = Date.parse(storedResetAt ?? '');
@@ -2345,7 +2349,7 @@ export async function runHeartbeat(input, ports) {
     const holdStatus = hold.status ?? snapshot?.status;
     if (!snapshot || !['exhausted', 'temporarily-held'].includes(holdStatus)) return;
 
-    // This persisted hold mirrors the notification-reply ledger. The
+    // This persisted hold mirrors the notification-reply sub-cap. The
     // combined 50/day comment ceiling is checked fresh by each comment lane;
     // an older shared-budget snapshot must never be attached to another job.
     const originalBuckets = Array.isArray(hold.limitingBuckets) ? hold.limitingBuckets : [];
