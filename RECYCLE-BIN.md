@@ -5249,3 +5249,21 @@ No refs changed during this inventory. Do not archive these until each is reconc
 
 - These are historical snapshots of commits already contained in the merged PR #1476 history, not new code promotions. Original source refs remain unchanged.
 - No delete, move, rewrite, force-update, production action, D1/KV write, deployment or public Moltbook action.
+
+
+## 2026-12-27T21:24:00Z — protected branches compared with current release head
+
+Compared the eight protected refs listed in the 21:22Z inventory against `rusty-production-release-20261211` at `2973b54d8572ef17714c18c74b250a92eaef9c69`. All eight comparisons were **diverged**, not identical or safely behind: each contains branch-only commits not present in the current release head. Ahead/behind values (release commits ahead of branch / branch-only commits) were:
+
+| Branch | Ahead | Branch-only |
+|---|---:|---:|
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | 125 | 5 |
+| `fix/cloudflare-cron-cpu-per-window-retry-20261227` | 119 | 6 |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | 125 | 5 |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | 125 | 1 |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | 125 | 10 |
+| `fix/exact-cron-observability-window-20261227-v2` | 6 | 3 |
+| `fix/post-readback-reserve-and-post-diversity-20261227` | 43 | 9 |
+| `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | 115 | 2 |
+
+This confirms the conservative decision: retain these original refs as protected historical/follow-up work. Do not archive or rewrite them until the branch-only commits have been individually reconciled with main/release and their evidence or tests are preserved elsewhere. No refs changed.
