@@ -2625,14 +2625,23 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
   if (candidateWorkUnit && summary.initialCommentsQueued === 0 &&
       summary.initialCommentsSkipped === 0 && summary.discussionCandidatesExpired === 0) {
     const deferredReason = discussionCandidateDeferredReason ??
-      (summary.initialThreadsDeferredForBudget > 0
-        ? 'thread-read-budget-unavailable' : 'candidate-no-progress');
+      (aiBudgetUnavailable ? 'ai-budget-unavailable' :
+        summary.initialThreadsDeferredForBudget > 0
+          ? 'thread-read-budget-unavailable' : 'candidate-no-progress');
+    if (!selectedCandidateRecord && deferredReason !== 'candidate-record-missing' &&
+        typeof repository.getResearchRecord === 'function') {
+      selectedCandidateRecord = await repository.getResearchRecord(workUnit.recordId);
+    }
     if (selectedCandidateRecord &&
         !isDiscussionCandidateTemporarilySkipped(selectedCandidateRecord, Date.parse(observedAt))) {
       const retryTimes = [selectedCandidateRecord.nextAttemptAt, selectedCandidateRecord.skipUntil]
         .map(value => Date.parse(value ?? ''))
         .filter(Number.isFinite);
-      const retryAtMs = Math.max(Date.parse(observedAt) + 15 * 60_000, ...retryTimes);
+      const nowMs = Date.parse(observedAt);
+      const minimumRetryAtMs = aiBudgetUnavailable
+        ? (Math.floor(nowMs / 86_400_000) + 1) * 86_400_000
+        : nowMs + 15 * 60_000;
+      const retryAtMs = Math.max(minimumRetryAtMs, ...retryTimes);
       await repository.saveResearchRecord({
         ...selectedCandidateRecord,
         status: 'read-deferred',
