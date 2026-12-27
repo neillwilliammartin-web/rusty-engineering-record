@@ -6340,3 +6340,30 @@ Ten heartbeat/reporting fix/ branches were checked against exact PR metadata and
 | fix/heartbeat-workflow-evidence-reporting-20261224 | #1331 closed unmerged, superseded by #1327 per register | Existing exact snapshot retained as duplicate/test-only audit evidence; preserve source. |
 
 All ten existing archive refs compared identical to their registered source SHAs: 10/10 PASS, zero mismatches. No new archive refs created; no original refs altered, moved, deleted or force-updated. This is one targeted batch from page 2 of the fix/ branch search, not a complete inventory.
+
+
+## 2026-12-27T22:23:46.191Z UTC — release/ branch audit (17 branches, two batches)
+
+All 17 release/ branches returned by the prefix search were screened against exact PR head metadata and the recycle-bin register. Fifteen existing archive refs were independently compared against their recorded source SHAs: **15/15 identical, zero mismatches**.
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| release/after-d1-reset-20261228 | Sole open PR #1503; exact candidate head a8342528e35d63c305a106224c3dc1de90bf5ebf. | Protect as the sole draft release candidate; do not merge before fresh midnight D1 reserve gate. |
+| release/consolidated-heartbeat-cap-20261220 | PR #919 merged; existing archive exact. | Already archived; retain original. |
+| release/marker-initial-comment-quality-20261213 | PR #269 merged; existing archive exact. | Already archived; retain original. |
+| release/marker-profile-a-checkpoint-20261227 | PR #1464 closed unmerged; stale retry marker superseded by merged #1462; exact archive exists. | Already archived; retain original. |
+| release/marker-targeted-cpu-recovery-20261227 | PR #1485 closed unmerged; superseded marker-only trigger; exact archive exists. | Already archived; retain original. |
+| release/marker-trigger-pr1499-pr1500-20261227 | PR #1501 merged; exact archive exists. | Already archived; retain original. |
+| release/rusty-consolidated-20261223 | PR #1037 merged; exact archive exists. | Already archived; retain original. |
+| release/rusty-consolidated-candidate-trigger-20261223 | PR #1036 closed unmerged; exact archive exists, but preserve original as historical release evidence. | Preserve original; no new archive. |
+| release/rusty-v451-event-id-reconciliation-20261227 | PR #1440 merged; exact archive exists. | Already archived; retain original. |
+| release/social-pulse-worker-only-20261220 | PR #915 merged; exact archive exists. | Already archived; retain original. |
+| release/trigger-comment-fairness-and-profile-b-fix | PR #1306 merged; exact archive exists. | Already archived; retain original. |
+| release/trigger-consolidated-heartbeat-fix-20261224 | PR #1318 merged; exact archive exists. | Already archived; retain original. |
+| release/trigger-consolidated-writing-inbox-candidate-20261226 | PR #1418 merged; exact archive exists. | Already archived; retain original. |
+| release/trigger-final-heartbeat-remediation-20261224 | PR #1332 closed unmerged; exact PR-head snapshot exists. | Preserve original as closed-unmerged release evidence. |
+| release/trigger-final-heartbeat-remediation-v2-20261224 | PR #1334 closed unmerged; live branch is three commits ahead of PR head. | Protect unique tail; no archive/retirement. |
+| release/trigger-lease-expiry-hardening-20261224 | PR #1333 merged; exact archive exists. | Already archived; retain original. |
+| release/trigger-settled-reservation-heartbeat-remediation-20261224 | PR #1321 merged; exact archive exists. | Already archived; retain original. |
+
+No new archive refs were created and no original refs changed, moved, deleted, force-updated or rewritten. The 15 archive comparisons cover the nine branches in the first batch and six in the second. PR #1503 remains untouched. No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook action occurred.
