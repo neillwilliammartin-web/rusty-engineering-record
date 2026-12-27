@@ -1443,3 +1443,14 @@ Continue the fix/ branch search after fix/verification-learning-and-comment-open
 ## Next safe step
 
 Continue the remaining original fix/ names after fix/worker-usage-model-plan-clarity-20261222 from the same cursor page; ignore archive/recycle-bin refs. Keep all disputed ancestry, closed-unmerged branches and unique recovery/Workflow tails protected.
+
+
+## 2026-12-27T23:07:03.359Z UTC — fix/ Workflow, editorial and comment-flow audit
+
+- Ten branches screened. Nine exact source/archive pairs; workflow-failure-ledger remains protected with unique four-commit work and no confirmed archive.
+- #1005/#1111/#272/#1362 closed-unmerged and retained. #273 r2 (+1) and #1363 consolidated comment-flow (+1 post-merge follow-up) retain unique tails. #1003/#551 merged exact. Workflow-completion-cap no PR but exact archive.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue fix/ at cursor NTEw index 30 onward. Ignore archive refs in the remaining page results. Keep workflow-failure-ledger and unique #273/#1363 tails protected; do not deploy historical Workflow candidates.
