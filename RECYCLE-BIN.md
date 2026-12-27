@@ -3146,3 +3146,13 @@ All three original source refs remain present. No deletion, movement, rewrite or
 | `fix/rusty-verified-readback-30m-ocr-guard-20261226` | `83642521a9c496c390d5c7886bd91251cdd59363` | `archive/recycle-bin/2026-12/branch-fix-rusty-verified-readback-30m-ocr-guard-20261226-83642521` | PR #1427 merged as production commit 63f7340b4ec0617ab807c7143d9d1c24d6442272. | Source/archive comparison: identical, 0 ahead / 0 behind. Original ref retained. |
 | `fix/rusty-second-comment-pass-20261226` | `481b2fab3105a9678125c2d2395d8f5cf287e7b9` | `archive/recycle-bin/2026-12/branch-fix-rusty-second-comment-pass-20261226-481b2fab` | PR #1424 merged; PR #1423 shares the same source SHA and is closed unmerged. | Source/archive comparison: identical, 0 ahead / 0 behind. Original ref retained. |
 | `fix/discussion-fairness-rss-checkpoint-rendered-badge-20261226` | `609ca932306d10c5cdfbd9e81ea5f27d580b94b7` | `archive/recycle-bin/2026-12/branch-fix-discussion-fairness-rss-checkpoint-rendered-badge-20261226-609ca932` | PR #1420 merged; its source branch is historical after merge. | Source/archive comparison: identical, 0 ahead / 0 behind. Original ref retained. |
+
+
+# Archive record — 2026-12-27T03:12:21.269Z
+
+- **Source branch:** `fix/rusty-consolidated-recovery-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `4d64bd315a159fadead8a04d653ad04a9f34772c` (exact merged PR #1456 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-consolidated-recovery-20261227-4d64bd31`.
+- **Related PR:** #1456 merged as `1f1061d656f4a5cfc387ca26c67801ae04670972`; production release recorded as Worker v463 at 100% traffic.
+- **Content:** consolidated queue progression and source freshness, notification expiry batching and bounded backlog handling, RSS deferred-cursor safeguards, shared comment/reply accounting, complete public-action report history, and strict rendered green-badge verification requirements.
+- **Disposition:** exact PR-head snapshot preserved from the merged candidate. The original source branch and commit remain intact; no branch deletion, movement, rewrite or force-update. No production resources or D1 data were changed by this archive operation.
