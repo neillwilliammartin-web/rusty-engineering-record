@@ -1,3 +1,33 @@
+# Branch / PR status — 27 December 2026, 09:02 UTC
+
+## Production
+- Worker `rusty-moltbook-live` v471; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; 100% traffic.
+- Workflow `rusty-research-workflow`, version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+- Last independently verified production source SHA `b75a21a8870481b2482b6af759d88792117f3cc1`.
+
+## PR and release state
+| PR | State | Purpose |
+|---|---|---|
+| #1461 | MERGED `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6` | Profile A research candidate durable deferral/checkpoint repair. |
+| #1462 | MERGED `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3` | Guarded release-marker trigger after exact-head audit sequencing correction. |
+| #1466 | MERGED `df669551d83d832c65f47ee2b245aa59a53780ba` | Fix Cloudflare scheduled Cron CPU analytics truncation by separating the 96-slot CPU query. |
+
+Open-PR inventory: **zero**. Competing release-gate PRs #1468, #1469 and #1470 are closed unmerged and exact-SHA archived in `RECYCLE-BIN.md`. Their original refs remain unchanged. The merged #1466 source branch remains protected until deployment and natural operational acceptance are complete.
+
+## Controlled release
+- Run #52084881598 on exact merge SHA `df669551d83d832c65f47ee2b245aa59a53780ba` is in progress.
+- Stale-promotion guard passed. Release-owned offline CPU profile is running. Merge-SHA Source CI #52084881611 is running; first-pass writing #52084881608 passed.
+- No upload/promotion is yet confirmed. Production remains v471 until independent Cloudflare readback confirms a new version at 100% traffic, unchanged Cron and correct Workflow binding.
+- The merged query split keeps the exact 48-hour window, 96 unique successful natural Cron slots, p95/max CPU requirements, Cloudflare Free/D1 reserves and all other release checks unchanged.
+
+## Housekeeping
+- Recycle-bin register updated at 2026-12-27T09:02:18.227Z; three clearly superseded unmerged CPU-analytics branches archived at exact SHAs. No original branch ref deleted or rewritten.
+- PR #1466 and PR #1461 source branches remain protected until release/first natural heartbeat acceptance.
+- Notion heartbeat report and control board updated; Canva remains NOT RECONCILED pending visual QA.
+- Current handover: [CURRENT-HANDOVER-2026-12-27-0852.md](CURRENT-HANDOVER-2026-12-27-0852.md).
+
+---
+
 # Branch / PR status — 27 December 2026, 08:52 UTC
 
 ## Production
