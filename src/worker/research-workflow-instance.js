@@ -54,6 +54,13 @@ function safeWorkflowCountMap(value) {
   return Object.freeze(Object.fromEntries(entries));
 }
 
+function preserveProfileCheckSummary(outcome, fallbackSummary) {
+  if (!outcome || typeof outcome !== 'object') return outcome;
+  const profileCheckSummary = outcome.profileCheckSummary ?? fallbackSummary ?? null;
+  if (profileCheckSummary === outcome.profileCheckSummary) return outcome;
+  return Object.freeze({ ...outcome, profileCheckSummary });
+}
+
 export function collectResearchJobIdsFromOutcomes(...outcomes) {
   return safeWorkflowJobIds(outcomes.flatMap(outcome =>
     (Array.isArray(outcome?.outcomes) ? outcome.outcomes : [])
@@ -661,6 +668,7 @@ async function runResearchWorkflowWork({
     });
   }
 
+  let profileCheckSummary = null;
   if (publicActionWorkflowAvailable && workflowEnvelope.stepCount <= 38) {
     publicActionOutcome = await publicActionPreparationStep({
       step,
@@ -674,15 +682,18 @@ async function runResearchWorkflowWork({
       runtimeFactory
     });
     workflowEnvelope = publicActionOutcome.envelope;
+    profileCheckSummary = publicActionOutcome.profileCheckSummary ?? profileCheckSummary;
 
     if (workflowEnvelope.phase === 'public-submit') {
-      publicActionOutcome = await runPublicActionSubmissionStep({
+      const preparedProfileCheckSummary = profileCheckSummary;
+      publicActionOutcome = preserveProfileCheckSummary(await runPublicActionSubmissionStep({
         step,
         envelope: workflowEnvelope,
         env,
         pendingHeartbeatCompletion: publicActionOutcome.pendingHeartbeatCompletion ?? null,
         runtimeFactory
-      });
+      }), preparedProfileCheckSummary);
+      profileCheckSummary = publicActionOutcome.profileCheckSummary ?? profileCheckSummary;
       workflowEnvelope = publicActionOutcome.envelope;
     }
 
@@ -694,14 +705,15 @@ async function runResearchWorkflowWork({
 
 
     if (workflowEnvelope.phase === 'public-readback') {
-      publicReadbackOutcome = await publicActionReadbackStep({
+      publicReadbackOutcome = preserveProfileCheckSummary(await publicActionReadbackStep({
         step,
         envelope: workflowEnvelope,
         env,
         heartbeatState: publicActionOutcome.heartbeatState ?? null,
         pendingHeartbeatCompletion: publicActionOutcome.pendingHeartbeatCompletion ?? null,
         runtimeFactory
-      });
+      }), profileCheckSummary);
+      profileCheckSummary = publicReadbackOutcome.profileCheckSummary ?? profileCheckSummary;
       workflowEnvelope = publicReadbackOutcome.envelope;
 
     }
@@ -879,27 +891,30 @@ async function runResearchWorkflowWork({
         startedAt: activeRun.startedAt,
         leaseExpiresAt: activeRun.leaseExpiresAt
       },
-      profileCheckSummary: initialPublicActionOutcome.profileCheckSummary ?? null,
+      profileCheckSummary,
       commentOnlyContinuation: true,
       runtimeFactory
     });
     workflowEnvelope = continuationOutcome.envelope;
+    profileCheckSummary = continuationOutcome.profileCheckSummary ?? profileCheckSummary;
 
     if (workflowEnvelope.phase === 'public-submit') {
-      continuationOutcome = await runPublicActionSubmissionStep({
+      const preparedContinuationProfileCheckSummary = profileCheckSummary;
+      continuationOutcome = preserveProfileCheckSummary(await runPublicActionSubmissionStep({
         step,
         envelope: workflowEnvelope,
         env,
         pendingHeartbeatCompletion: continuationOutcome.pendingHeartbeatCompletion ??
           initialPublicActionOutcome.pendingHeartbeatCompletion,
         runtimeFactory
-      });
+      }), preparedContinuationProfileCheckSummary);
+      profileCheckSummary = continuationOutcome.profileCheckSummary ?? profileCheckSummary;
       workflowEnvelope = continuationOutcome.envelope;
     }
 
     let continuationReadbackOutcome = null;
     if (workflowEnvelope.phase === 'public-readback') {
-      continuationReadbackOutcome = await publicActionReadbackStep({
+      continuationReadbackOutcome = preserveProfileCheckSummary(await publicActionReadbackStep({
         step,
         envelope: workflowEnvelope,
         env,
@@ -908,7 +923,8 @@ async function runResearchWorkflowWork({
         pendingHeartbeatCompletion: continuationOutcome.pendingHeartbeatCompletion ??
           initialPublicActionOutcome.pendingHeartbeatCompletion ?? null,
         runtimeFactory
-      });
+      }), profileCheckSummary);
+      profileCheckSummary = continuationReadbackOutcome.profileCheckSummary ?? profileCheckSummary;
       workflowEnvelope = continuationReadbackOutcome.envelope;
     }
 
@@ -1038,27 +1054,30 @@ async function runResearchWorkflowWork({
             startedAt: followOnActiveRun.startedAt,
             leaseExpiresAt: followOnActiveRun.leaseExpiresAt
           },
-          profileCheckSummary: initialPublicActionOutcome.profileCheckSummary ?? null,
+          profileCheckSummary,
           commentOnlyContinuation: true,
           runtimeFactory
         });
         workflowEnvelope = additionalOutcome.envelope;
+        profileCheckSummary = additionalOutcome.profileCheckSummary ?? profileCheckSummary;
 
         if (workflowEnvelope.phase === 'public-submit') {
-          additionalOutcome = await runPublicActionSubmissionStep({
+          const preparedAdditionalProfileCheckSummary = profileCheckSummary;
+          additionalOutcome = preserveProfileCheckSummary(await runPublicActionSubmissionStep({
             step,
             envelope: workflowEnvelope,
             env,
             pendingHeartbeatCompletion: additionalOutcome.pendingHeartbeatCompletion ??
               followOnCompletion,
             runtimeFactory
-          });
+          }), preparedAdditionalProfileCheckSummary);
+          profileCheckSummary = additionalOutcome.profileCheckSummary ?? profileCheckSummary;
           workflowEnvelope = additionalOutcome.envelope;
         }
 
         let additionalReadbackOutcome = null;
         if (workflowEnvelope.phase === 'public-readback') {
-          additionalReadbackOutcome = await publicActionReadbackStep({
+          additionalReadbackOutcome = preserveProfileCheckSummary(await publicActionReadbackStep({
             step,
             envelope: workflowEnvelope,
             env,
@@ -1067,7 +1086,8 @@ async function runResearchWorkflowWork({
             pendingHeartbeatCompletion: additionalOutcome.pendingHeartbeatCompletion ??
               followOnCompletion,
             runtimeFactory
-          });
+          }), profileCheckSummary);
+          profileCheckSummary = additionalReadbackOutcome.profileCheckSummary ?? profileCheckSummary;
           workflowEnvelope = additionalReadbackOutcome.envelope;
         }
 
