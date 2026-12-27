@@ -6567,3 +6567,25 @@ All three existing archive refs passed exact-SHA comparison (3/3, zero mismatche
 - #350, #343 and #680 are merged; #349, #347/#345, #344, #351, #366 and #521/#530 are closed-unmerged. Keep closed-unmerged originals protected. The specialist-AI-mix archive is historical only and conflicts with the current Gemma 4 26B default; do not revive it as a release recommendation.
 - Important exception: `feat/rusty-post-variety-humour-routing-20261214` (#343) is six commits ahead of the merged PR head. Its live tail is unique and is **protected**, not archived. Similar branch names do not override that comparison.
 - No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:29:00.620Z UTC — candidate/ branch audit sample 4 (read-only)
+
+Ten further candidate/ branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| candidate/notification-retry-priority-20261213 | PR #184 closed unmerged; exact archive verified. Retain distinct retry-priority change. |
+| candidate/operations-runbook-and-isolated-proof-20261212 | No matching PR; exact archive verified. Retain unique isolated-runtime proof changes. |
+| candidate/operations-runbook-status-20261212 | No matching PR; current source is part of the 15-alias shared-head group at SHA aec42a6051f34acd5301b09cd53d8746d163d618. Exact shared archive verified; retain all aliases. |
+| candidate/operations-runbook-status-final-20261212 | No matching PR; same shared-head group and exact archive verified. Retain all aliases. |
+| candidate/operations-runbook-visibility-20261212 | PR #136 merged, but current branch is three commits ahead of the PR head; exact archive matches the current tip. Retain unique isolated-runtime validation work. |
+| candidate/recognise-explicit-grabs-away-force-cue-20261213 | PR #191 merged; exact archive verified. Retain explicit challenge force-cue recognition. |
+| candidate/refresh-release-marker-isolated-gate-20261212 | PR #141 merged; exact archive verified. Retain pending automation-reference review; do not archive as obsolete yet. |
+| candidate/rendered-public-profile-current-base-20261212 | PR #135 merged; exact archive verified. Retain distinct rendered-public-profile readback history. |
+| candidate/rendered-public-profile-readback-20261212 | No matching PR; exact archive verified. Retain divergent candidate history. |
+| candidate/rendered-public-profile-readback-v2-20261212 | PR #134 closed unmerged; exact archive verified. Retain substantial distinct workflow/readback history. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created and no original refs changed. Unique, divergent and closed-unmerged work remains preserved.
+
+PR #1503 was re-read at 2026-12-27T22:29:00.620Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
