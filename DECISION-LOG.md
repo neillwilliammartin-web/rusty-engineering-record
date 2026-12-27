@@ -1572,3 +1572,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: replace the full-48-hour retry path with two adjacent 24-hour scheduled CPU queries. Require exactly 48/48 in each half before merging, then retain the original 96-slot uniqueness, Worker identity, success status, Cron schedule, timestamp and CPU threshold checks. The 48-hour lookback and all 96 natural slots remain mandatory. No retry loop or sample substitution.
 - The first PR #1474 attempt failed one stale test assertion (2,500/2,501 passed); the branch's latest follow-up commit corrected the expected error wording. This clean PR is based on the current release head and carries that corrected regression.
 - No Worker runtime code, D1/KV schema or data, Cron/Workflow, model, secret, account plan, public action or research budget changes. No direct upload, synthetic heartbeat, restart or pause. Controlled release must rerun every exact-SHA, artifact, offline CPU, Free/D1, no-write, idle, staging, promotion and final readback gate.
+
+
+## 2026-12-27T09:17:42.943Z — partitioned CPU history still short in release credential; add conservative buffer and diagnostics
+
+- PR #1476 merged as `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9`. Exact-merge Source CI passed 2,501/2,501; first-pass writing and offline CPU profile passed. The controlled release passed exact approval/head, artifact/proof, dry-runs, no-migration/no-production-D1-write and D1 reserve.
+- The release runner's second 24-hour scheduled CPU query returned 47/48, so the strict check failed before any upload/staging/promotion. The first chunk passed. Production remains v471 at 100%.
+- Independent GET-only Cloudflare queries returned 48/48 in both exact 10-minute-buffer windows and both 30-minute-buffer windows. This shows the connected read context has complete rows but does not prove why the GitHub release credential returns one fewer row.
+- Decision: use a 30-minute ingestion buffer and add exact per-window bounds, received/valid counts and missing-slot diagnostics. Keep the 48-hour window, 96 required slots, 48/48 per chunk, final uniqueness/status/script/Cron/timestamp/CPU checks and all resource/deployment gates unchanged. No retry loop, substitution, tolerance or CPU threshold change.
+- No Worker runtime/configuration, production D1/KV, Workflow, Cron, model, secret, plan or public-action policy changes. No heartbeat replay, public action, direct upload, restart or pause.
