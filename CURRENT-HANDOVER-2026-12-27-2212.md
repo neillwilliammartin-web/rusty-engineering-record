@@ -206,3 +206,12 @@ Start a fresh read-only search for the next branch family or resume the broader 
 - All three corresponding archive refs match their registered SHAs. No new refs or original-branch mutations.
 - The latest repository handover now records the full page-6 tranche: 46 fix/ names screened and 18 archive refs checked (18/18 exact). This is page-level completion only, not a repository-wide inventory.
 - RECYCLE-BIN.md updated and read back at this timestamp. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action occurred.
+
+
+## 2026-12-27T22:22:34.401Z UTC — editorial/readback branch reconciliation
+
+- Three historical branches reconciled with PR and archive records. #551 is merged and exact-archived. #272 is closed-unmerged and retained. #273 is merged, but its original branch has one unique commit beyond the merged PR head; protect it. All three existing archive refs match exact recorded source SHAs (3/3).
+- The adjacent 25 Dec comment/notification family rechecked: #1359/#1366 merged; #1361/#1362/#1365/#1367 closed unmerged as superseded/duplicate; #1363 protected for unique tail; #1360 retained as rejected-cap historical evidence; no-PR notification inference branch retained. See RECYCLE-BIN.md for exact refs and prior checkpoint comparisons.
+- RECYCLE-BIN.md updated and read back. No archive refs created and no original refs altered/deleted.
+- Branch audit remains targeted and incomplete; do not infer a global inventory or branch count.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action occurred. PR #1503 remains untouched pending fresh D1 gate after midnight UTC.
