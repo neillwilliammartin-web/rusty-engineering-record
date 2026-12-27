@@ -1606,3 +1606,13 @@ Continue the fix/ family with the next ten branches after notification-budget-sn
 ## Next safe step
 
 Move to the next original branch family (for example chore/ or test/), first inventorying exact branch refs and PR associations. Continue to protect all closed-unmerged and no-PR work until replacement is proven.
+
+
+## 2026-12-27T23:11:40Z UTC — test/ branch audit reconciliation
+
+- Rechecked all four test/ branches against PR lifecycle and exact archive refs. #267/#1377/#845 merged and exact; #1407 closed-unmerged and protected. #1377 +11 claim is stale; source equals PR head and exact snapshot.
+- RECYCLE-BIN.md already contains the original audit and correction; no duplicate register entry or new archive ref created. No original-ref changes or production/public activity.
+
+## Next safe step
+
+Continue with the next branch family, beginning chore/ or release/. Preserve test/rusty-0245-packet-validation-20261226 until its closed-unmerged evidence is explicitly superseded.
