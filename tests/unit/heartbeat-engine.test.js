@@ -457,8 +457,10 @@ test('Workflow public submission checkpoints the transport result before a separ
       actionId: intent.id
     };
   };
-  h.ports.platform.readPublic = async () => {
+  h.ports.platform.readPublic = async (_actionId, _intent, _submission, options) => {
     readbacks += 1;
+    assert.equal(options?.recovery, true,
+      'GET-only reconciliation must select the isolated recovery request pool');
     return {
       available: true,
       visible: true,
