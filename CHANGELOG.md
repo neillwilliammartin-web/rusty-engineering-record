@@ -1,3 +1,8 @@
+## RUSTY-20261227-025 — 2026-12-27T02:54:20Z — make stale-job test exercise durable candidate fallback
+
+- **CI finding:** the stale-job fixture already carried a source timestamp, so expecting a D1 candidate-record lookup was inconsistent with the production fast path.
+- **Decision:** explicitly clear the fixture timestamp so this test proves the fallback candidate lookup and stale expiry path; the separate payload-timestamp path remains covered elsewhere.
+- **Safety:** test-only correction; expiry still requires proof that no public-action intent exists. No D1 writes, public activity, or deployment.
 ## RUSTY-20261227-009 — 2026-12-27T02:52:00Z — correct stale-source test fixtures and pause saved inbox retries under a full reply queue
 
 - **CI evidence:** the full suite showed several test adapters returning incomplete shared-budget snapshots (omitting pending/uncertain counters), and helper factories were silently adding fresh source timestamps to tests intended to exercise missing/stale evidence. A Profile B fixture also reused a timestamp from an earlier test date. The queue-pressure test confirms saved-only notification-post reads should pause when the reply queue is full; the independent public-action readback lane remains separate.
