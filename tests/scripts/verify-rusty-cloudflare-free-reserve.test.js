@@ -1791,34 +1791,51 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     reservationRecoveryErroredInstance(),
     ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
   ];
+  let scheduledQueryIndex = 0;
+  const historicalAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
   const fetchImpl = async (url, options) => {
     calls.push({ url: String(url), method: options?.method });
+    const urlText = String(url);
     const continuationFailure = publicActionContinuationErroredFixtures.find(expected =>
-      String(url).endsWith('/instances/' + expected.id)
+      urlText.endsWith('/instances/' + expected.id)
     );
-    const body = String(url).endsWith('/graphql')
-      ? graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart })
-      : String(url).endsWith('/settings')
-        ? workerSettingsResponse()
-        : String(url).includes('status=errored')
-          ? erroredWorkflowInstancesResponse(retainedHistoricalErrors)
-          : String(url).includes('/instances?')
-            ? workflowInstancesResponse(currentDayInstances)
-            : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
-              ? preparedActionErroredWorkflowDetails()
-              : String(url).endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
-                ? completedKeyLimitErroredWorkflowDetails()
-                : String(url).endsWith('/instances/' + knownProfileB0645ErroredInstanceId)
-                  ? profileB0645ErroredWorkflowDetails()
-                  : String(url).endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
-                    ? profileB0845ErroredWorkflowDetails()
-                    : String(url).endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)
-                      ? reservationRecovery1345ErroredWorkflowDetails()
-                      : String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
-                        ? reservationRecoveryErroredWorkflowDetails()
-                        : continuationFailure
-                          ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
-                          : workflowWithTwelveErrors;
+    if (urlText.endsWith('/graphql')) {
+      const request = JSON.parse(options.body);
+      if (request.query.includes('workersInvocationsScheduled')) {
+        if (scheduledQueryIndex === 2) scheduledQueryIndex = 0;
+        const allGroups = historicalAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
+        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
+        scheduledQueryIndex += 1;
+        return new Response(JSON.stringify({
+          errors: null,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(historicalAnalytics), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    const body = urlText.endsWith('/settings')
+      ? workerSettingsResponse()
+      : urlText.includes('status=errored')
+        ? erroredWorkflowInstancesResponse(retainedHistoricalErrors)
+        : urlText.includes('/instances?')
+          ? workflowInstancesResponse(currentDayInstances)
+          : urlText.endsWith('/instances/' + knownPreparedActionErroredInstanceId)
+            ? preparedActionErroredWorkflowDetails()
+            : urlText.endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
+              ? completedKeyLimitErroredWorkflowDetails()
+              : urlText.endsWith('/instances/' + knownProfileB0645ErroredInstanceId)
+                ? profileB0645ErroredWorkflowDetails()
+                : urlText.endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
+                  ? profileB0845ErroredWorkflowDetails()
+                  : urlText.endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)
+                    ? reservationRecovery1345ErroredWorkflowDetails()
+                    : urlText.endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
+                      ? reservationRecoveryErroredWorkflowDetails()
+                      : continuationFailure
+                        ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
+                        : workflowWithTwelveErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
