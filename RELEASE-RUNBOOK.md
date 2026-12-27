@@ -1,3 +1,11 @@
+## 2026-12-27T09:30:59.645Z UTC — one bounded retry for an exact targeted CPU slot lookup
+
+When the release runner identifies one uniquely missing expected Cron minute, it may issue the existing read-only targeted lookup over the same ±30-minute window twice total, waiting 20 seconds only after a zero-match response. Log the exact scheduled minute, attempt count, matching-record count and query window. A single exact match is accepted only after the unchanged full-window, Worker, status, Cron and CPU checks.
+
+GraphQL errors, malformed account/results or multiple matches fail immediately. Zero matches after the second read fail closed. Do not switch token/source, widen the query window, synthesize/substitute a row, or relax 48/48 per partition or 96/96 overall. This is limited to Cloudflare's read-only query and does not permit retries of Moltbook public POSTs or one-use verification submissions.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
