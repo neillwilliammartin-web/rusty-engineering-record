@@ -269,3 +269,15 @@ Audit the candidate/ family in bounded batches, keeping all potentially active o
 - No new archive refs or original-ref changes/deletions. RECYCLE-BIN.md updated and read back.
 - No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook action occurred. PR #1503 remains the sole protected release candidate pending the midnight D1 reserve gate.
 - Continue the candidate/ audit in small batches, while keeping feature/ and feat/ families queued as the next separate audit family.
+
+
+## 2026-12-27T22:25:19.505Z UTC — candidate/ branch audit sample 1
+
+- Started the candidate/ family in a bounded ten-branch batch. All ten existing archive snapshots passed exact SHA comparison (10/10).
+- No branch was newly archived: several closed-unmerged candidates contain unique offline/CPU work; merged branches preserve unique recovery, regression or scheduler history; one old PR (#176) does not describe the current shared-head branch tip.
+- Findings were appended to RECYCLE-BIN.md and read back. No original refs changed.
+- PR #1503 remains the sole open release candidate, still draft/unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue candidate/ screening in small batches. Preserve all unique candidate work and closed-unmerged branches unless exact successor/equivalence evidence proves retirement safe. Do not touch PR #1503 before the midnight D1 gate.
