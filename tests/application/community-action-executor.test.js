@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
-import { createJob } from '../../src/domain/jobs.js';
+import { createJob as createDomainJob } from '../../src/domain/jobs.js';
+
+function createJob(input) {
+  const payload = input.kind === 'thread-participation' && !input.payload?.sourceCreatedAt
+    ? { ...input.payload, sourceCreatedAt: new Date(Date.parse(input.createdAt ?? input.scheduledAt) - 60_000).toISOString() }
+    : input.payload;
+  return createDomainJob({ ...input, payload });
+}
 
 const validCommentEditorialReview = Object.freeze({
   passed: true,
