@@ -8057,3 +8057,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Merged #539 and #440 each have zero source-only commits (0 ahead / 1 behind their merge commits). The #1434 archive is the exact merged PR head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`, but its current original branch tip `cd0c8ad895bd32f6823ec79d54a93ad732af1943` contains two later unique commits; retain the original tip. Closed-unmerged #1433 branch `fix/rusty-two-comment-continuations-20261226` also retains distinct later work; preserve it.
 - Preserve `fix/rusty-seven-source-first-pass-20261221` (closed-unmerged #945 with an explicit hold pending CPU attribution/acceptance); `fix/rusty-source-ci-expression-20261222` (closed-unmerged #994); `fix/rusty-subrequest-budget-post-recovery-20261216` (13 unique commits beyond merged #565); and `fix/separate-d1-index-migration-from-worker-release-20261215` (three unique commits beyond merged #475). These are not safe archive candidates.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:23:49.909Z UTC — fix/ observability, lease, and first-pass audit (10 branches)
+
+- Ten branches screened. #1492/#763/#1329/#271/#1413 merged; #276/#908 closed-unmerged. #276 is the old owner-gated auto-release proposal; retain as history, do not revive. #908 redaction work remains preserved. The no-PR eight-point fairness branch has an exact archive snapshot. The two exact-CRON branches have six and three unique commits respectively, each with an exact forensic snapshot; preserve both.
+- Current source vs PR-head comparisons: failure-report-requires-unexpired-lease (#1329) is +3; all other six associated branches exact. Its current tip matches the later exact archive snapshot at 5efa898124893e661aa438ea9203c52faa22a5b0, so the complete tail is preserved. Exact-minute targeted CPU read (#1492) is merged and exact.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
