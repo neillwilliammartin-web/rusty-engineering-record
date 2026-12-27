@@ -1541,3 +1541,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
 - Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
 - Recorded at `2026-12-27T08:46:41.794Z`.
+
+
+## 2026-12-27T09:03:30.130Z — scheduled CPU query-split follow-up diagnostic
+
+- PR #1466 merged as `df669551d83d832c65f47ee2b245aa59a53780ba`. It correctly separates scheduled CPU analytics from the combined account analytics query and preserves all validation gates.
+- Controlled release #52084881598 passed owner approval, exact release head, merge-SHA Source CI/first-pass, offline CPU profile, artifact/proof, production/staging dry-runs, migration exclusion, production D1 no-write and account-wide D1 reserve. It still failed at the scheduled CPU 96-sample count check; no upload/staging/promotion occurred.
+- A dedicated GET-only Cloudflare query for the exact release window returned 96/96 unique successful natural Cron records. The runner's actual dedicated response count was not logged, so it is not yet known whether the runner token received a partial dataset or the count was lost after merge.
+- Decision: add diagnostic-only reporting of total rows, non-null rows, unique scheduled slots and exact query window, with tests for 95 rows and a 55-row response containing a null. Keep the fail-closed 96-sample requirement, 48-hour window, all Cron/status/time checks, CPU thresholds and Cloudflare Free/D1 reserves unchanged. No retries or relaxed gates are added.
+- The release marker is deliberate and only triggers the existing controlled release after owner merge. All exact-head Source CI, first-pass, offline proof, CPU profile and full production gates must run again. If diagnostics show an incomplete response, leave v471 live and investigate the actual returned field/count before another release attempt.
+- No Worker runtime source, D1/KV data/schema, Cron/Workflow, public action, challenge, model, secret, plan or resource budget is changed. No synthetic heartbeat, direct upload, restart or pause occurred.
