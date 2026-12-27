@@ -2209,3 +2209,16 @@ Run a whole-repository non-archive branch inventory reconciliation against the r
 ## Next safe step
 
 Continue feature/ from the next branch after feature/rusty-heartbeat-scorecard-reason-hardening-20261226. Keep evidence-intake/import candidates protected unless merged/superseded with exact current-tip proof. Keep all release/ and candidate/ work separate from PR #1503's D1 gate.
+
+
+## 2026-12-27T23:42:24.787Z UTC — full repository branch inventory reconciled
+
+- Live GitHub refs: 3,809 total; 1,733 source branches; 2,076 recycle-bin archive refs. All 1,733 source branch names are indexed in RECYCLE-BIN.md.
+- Exact source-tip SHA match exists for 1,670/1,733 sources (96.4%). Sixty-three current tips have no exact recycle-bin snapshot: fix/ 28, feature/ 13, docs/ 8, feat/ 5, root-level 3, and one each in evidence/, release-marker/, release/ and test/; candidate/ 2.
+- Keep main, production release and PR #1503 release branch protected. The 63 unsnapshotted refs need case-by-case classification; do not bulk-archive active release/evidence/diagnostic/owner-review work.
+- RECYCLE-BIN.md full inventory record committed/read back: 6ef3edddf96c70d5a5d19f6e06211e8873379dfd.
+- No source or archive refs changed; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Individually triage the 63 unsnapshotted tips, beginning with the 28 fix/ branches and 13 feature/ branches already marked protected in the register. For each, prove whether it is active, closed-unmerged, superseded, merged, or unique-tail before creating any archive snapshot. Keep all production and release protections intact.
