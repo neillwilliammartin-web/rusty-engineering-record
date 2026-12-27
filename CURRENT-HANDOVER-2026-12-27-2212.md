@@ -1209,3 +1209,14 @@ Continue fix/ after fix/rusty-pr-ci-cancel-stale-runs-20261214-r2. Preserve the 
 - #1310 is closed unmerged but shares the exact head with merged #1311; preserve both original identities. #710 and #1296 each have a post-PR current tip with a separate exact snapshot. #733 and #282 remain closed-unmerged. #1417 is superseded by merged #1419 and has its own exact snapshot.
 - #930, #712 and #1419 merged; no-PR current-tip archives remain exact. No new archive refs or original-ref mutations.
 - RECYCLE-BIN.md updated and read back. No production/public activity.
+
+
+## 2026-12-27T22:59:32.261Z UTC — fix/ consolidated recovery and D1/CPU audit, batch 7
+
+- Ten fix branches screened. #1456/#1047/#696/#479/#474/#1454/#472/#478/#1441 matched; consolidated-reliability has no PR.
+- Current tails beyond PR heads: #1456 +3, #479 +1, #474 +2, #472 +2, #478 +1. Preserve these. #1047/#696/#1454/#1441 match their PR heads. No-PR branch retained pending scope review.
+- RECYCLE-BIN.md updated and read back. No D1 migrations, production CPU-gate changes or public activity.
+
+## Next safe step
+
+Continue fix/ from cursor MzMw in another ten-branch batch. Protect unique D1/CPU/recovery tails; do not apply any of these historical changes to production as part of branch cleanup.
