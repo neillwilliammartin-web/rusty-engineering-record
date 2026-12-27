@@ -1519,11 +1519,11 @@ export async function runPublicActionReadbackStep({
   }
   let subrequestBudgetSnapshot = persisted.subrequestBudgetSnapshot;
   if (persisted.readbackPerformed === true) {
-    // This coordinator calls platform.readPublic(), which is wired to the
-    // authoritative-readback fetch pool. Community follow/thread recovery
-    // uses its separate recoveryReadClient and is accounted in that lane.
+    // This coordinator performs GET-only reconciliation. Every public-action
+    // kind uses the isolated recovery client; fresh writes retain the seven-request
+    // authoritative lane and its immediate-readback reserve.
     subrequestBudgetSnapshot = consumeWorkflowRequestLane(
-      subrequestBudgetSnapshot, current.subrequestBudgetSnapshot, 'authoritative-readback'
+      subrequestBudgetSnapshot, current.subrequestBudgetSnapshot, 'readback-recovery'
     );
   }
   const next = advanceHeartbeatWorkflowEnvelope(current, {
