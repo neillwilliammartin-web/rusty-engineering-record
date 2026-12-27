@@ -1,3 +1,14 @@
+## 2026-12-27T09:05:41.156Z UTC — partition Cloudflare scheduled CPU history into two 24-hour windows
+
+- Controlled release run #52084881598 passed exact-head/owner approval, exact Source CI and first-pass writing, offline CPU profile, candidate artifact/proof/build, no-migration/no-production-D1-write and D1 reserve checks, then failed the Cloudflare scheduled CPU history completeness gate again after PR #1466 separated the field into a dedicated 48-hour GraphQL request.
+- Independent GET-only Cloudflare queries against the same 48-hour window returned 96/96 natural :15/:45 slots; two 24-hour queries returned 48/48 each. The GitHub release token's per-query row count is not exposed in the failed job log, so the remaining cause is not yet proven.
+- New candidate splits the exact 48-hour window at its 24-hour midpoint and requests two separate 24-hour datasets. Each half must contain all 48 expected natural slots before merge; combined history still must contain all 96 unique valid slots. Sanitized error output reports only row counts, not account secrets or record contents.
+- No CPU threshold, 48-hour lookback, 96-slot requirement, status/Cron/time check, Cloudflare Free/D1 reserve, or release safety gate is changed. The two-window split adds one read-only GraphQL request during release preflight only.
+- This is a release-preflight tooling change only. No Worker runtime source/configuration, D1/KV, Workflow, Cron, model, secret, plan or public-activity behaviour changes.
+- Run #52084881598 stopped before upload/staging/promotion. Production remains Worker v471, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, 100% traffic; Cron remains `15,45 * * * *`. Do not bypass or retry the release until exact-head tests pass and the owner-approved PR triggers the controlled workflow.
+
+---
+
 ## 2026-12-27T08:55:39Z — implement the scheduled Cron CPU GraphQL split
 
 - Implemented in source commit `9a2cef4aea50d9bdc88e5211c50acf633ebae56e`: the account-wide GraphQL query no longer requests `workersInvocationsScheduled`; a second dedicated query fetches that field and merges it only after both responses are error-free and each identifies exactly one account.
