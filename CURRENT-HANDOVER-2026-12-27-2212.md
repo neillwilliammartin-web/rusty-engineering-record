@@ -2381,3 +2381,14 @@ Continue root-level `rusty-` in larger ten-branch batches after `rusty-community
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-community-comment-repair-512-clean-20261212` with the next five refs. Preserve no-PR and closed-unmerged work; compare reused branch names against exact PR heads.
+
+
+## 2026-12-27T23:53:02.655Z UTC — root-level `rusty-` cleanup batch 10
+
+- Five community-repair branches screened; all five current source/archive pairs exact. #72 merged; #62 closed-unmerged; three no-PR repair branches retained as separate experiments.
+- RECYCLE-BIN.md batch-10 record committed/read back: f9a077a3207d880be3ef440a4d1fb9693fea64d4.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-community-writing-repair-20261212` with the next five live refs; keep verifying exact source/archive SHA and PR-head ancestry.
