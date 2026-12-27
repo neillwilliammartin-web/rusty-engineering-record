@@ -1,3 +1,11 @@
+# Protected-branch inventory correction — 2026-12-27T21:48:49.331Z
+
+The later seven-branch review at 21:47:48Z omitted one still-active protected original. The correct total remains **8 protected original branches**. The omitted branch is `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`, exact head `70c14dd0a554adba2af7364570ea7e60f085a48c`. Live comparison shows it is 7 commits ahead / 0 behind merged PR #1476, 2 ahead / 0 behind merged PR #1483, and 2 commits ahead of the current PR #1503 candidate. It therefore has two unique commits not present in the sole release candidate and must remain protected. Its archive ref at the same SHA is a forensic snapshot only, not a retirement decision. Original branch remains unchanged.
+
+The other seven protected branches were rechecked in the 21:47:48Z review and still match their exact recorded SHAs; the targeted-slot branch was independently re-read and also matches. **8/8 live protected heads match.** This entry supersedes the 21:47:48Z statement that seven was the complete protected set. Do not archive any of these eight until their unique work is merged or otherwise explicitly resolved. No refs changed, no originals deleted/moved/force-updated/rewritten, and no production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Protected branch inventory correction — 2026-12-27T21:48:20Z UTC
 
 The current protected/unarchived inventory is **11 original refs**, not seven or eight. All eleven current original branch tips were independently fetched at 21:47 UTC and matched their recorded exact 40-character SHAs (11/11 PASS). The eight-branch list in the 21:46:52Z correction remains valid; three additional refs with meaningful unmerged tails or protected release evidence must also remain protected:
