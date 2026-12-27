@@ -6515,3 +6515,25 @@ No new archive refs were created. No original refs were deleted, moved, force-up
 - Four existing archive/source pairs independently matched exactly (4/4, zero SHA mismatches): discussion-variety #357; consolidated candidate branch #369/#367; first-pass reliability #387; and heartbeat-import current-main #1394.
 - #357 and #1394 are merged. #369/#367, #387, #1392/#1388 and #1393 are closed-unmerged; preserve all originals. Similar heartbeat-import branches are not assumed equivalent. The #1392/#1388 pair shares one source branch but has distinct PR heads; retain it for its unmerged evidence.
 - No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:27:51.222Z UTC — candidate/ branch audit sample 3 (read-only)
+
+Ten further candidate/ branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| candidate/heartbeat-comment-diagnostics-cpu-20261218 | PR #707 merged; exact archive verified. Retain distinct heartbeat/comment diagnostics and CPU attribution work. |
+| candidate/heartbeat-reporting-cpu-diagnostics-20261221 | PR #950 merged; exact archive verified. Retain unique reporting/CPU diagnostic specification. |
+| candidate/isolated-runtime-config-test-20261212 | PR #143 merged; exact archive verified. Retain unique release/config regression coverage. |
+| candidate/isolated-runtime-gate-20261212 | No matching PR; exact archive verified. Retain substantial isolated/live deployment and recovered-artifact verification workflow history. |
+| candidate/manual-resume-allowance-lock-tests-20261212 | PR #145 closed unmerged; exact archive verified. Retain unique allowance-lock regression coverage. |
+| candidate/manual-resume-allowance-lock-tests-v2-20261212 | PR #146 merged; exact archive verified. Retain distinct follow-up allowance-lock tests. |
+| candidate/moltbook-api-diagnostics-learning-20261213 | PR #196 merged and PR #197 closed unmerged both point to this reused branch name at different heads; current branch/archive match later SHA 1416b265d082afa6d0953d04fc345d1f2789ef9d. Retain unique API diagnostics/redaction work; do not treat the older merged PR as the current tip. |
+| candidate/moltbook-read-transient-retry-20261213 | PR #203 merged; exact archive verified. Retain substantial transient-read/retry history. |
+| candidate/notification-editorial-repair-feedback-20261213 | Historical PR #185 used a different head; current branch belongs to the 15-alias shared-head group at SHA aec42a6051f34acd5301b09cd53d8746d163d618. Exact shared-head archive verified; retain the aliases. |
+| candidate/notification-retry-marker-regression-20261213 | PR #177 closed unmerged; exact archive verified. Retain distinct retry-marker regression coverage. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created and no original refs changed. Closed-unmerged and unique workflow/test work remains preserved.
+
+PR #1503 was re-read at 2026-12-27T22:27:51.222Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
