@@ -7565,3 +7565,12 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Preserve unique post-PR tails on #1325 (+2 commits) and #321 (+1 commit), even though exact current-tip snapshots exist. Closed-unmerged #1118/#1123/#1099 remain preserved. #1028/#933/#1098/#319 match their PR heads exactly; usage-model branch is an exact archived merged-commit ref.
 - Correction to stale register claims: #1098 decimal-feedback and #319 verification-learning branches currently equal their merged PR heads exactly; previously claimed +2 and +122 unique tails are not supported by current live comparisons. No ref changed.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:04:22.467Z UTC — fix/ workflow timestamp, UTC attempts and verification audit (10 branches)
+
+- Ten branches screened. Nine have PR associations; usage-model-second-check has no exact-head PR association and its registered SHA is the exact archived merged commit for PR #1000.
+- PRs #1028, #1325, #1118, #933, #1123, #321, #1098, #1099 and #319 checked. Merged: #1028, #933, #1098 and #319. Closed-unmerged: #1325, #1118, #1123, #321 and #1099. The no-PR usage-model branch matches its registered merged-commit SHA exactly.
+- Current source versus PR-head comparisons: exact for #1028/#1118/#933/#1123/#1098/#1099/#319; #1325 is two commits ahead and #321 is one commit ahead. Preserve all five closed-unmerged branches. The no-PR usage-model branch matches its registered exact archived SHA.
+- Register conflict flags: #1098 and #319 have older entries claiming substantial source-only tails, while current live PR-head comparisons show identical tips. Do not archive these two based on the new comparison alone; retain pending ancestry/diff reconciliation. #1325 also has a registered later source snapshot and unique reservation-identity work; preserve. #321's one-commit tail remains protected.
+- #1028 and #933 are merged and already exactly snapshotted. No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
