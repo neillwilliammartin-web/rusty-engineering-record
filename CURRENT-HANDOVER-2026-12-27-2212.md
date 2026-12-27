@@ -2241,3 +2241,15 @@ Individually triage the 63 unsnapshotted tips, beginning with the 28 fix/ branch
 ## Next safe step
 
 Continue with remaining root-level namespaces not yet audited. Prioritize candidate/ next page after candidate/fix-research-profile-log-nesting-20261218, then release/ and any residual test/ branches. Keep PR #1503 separate; do not touch production or public Moltbook.
+
+
+## 2026-12-27T23:45:29.598Z UTC — root-level `rusty-` branch cleanup batches 1–2
+
+- Screened ten root-level `rusty-` branches; all ten existing archive snapshots independently match current source tips.
+- Preserve closed-unmerged voice PRs #284/#283, CPU-gate #1046 (current branch has one unique test commit beyond PR head), automatic-release proposals #605/#606, and behaviour-recovery #95. Preserve two no-PR AI accounting guard branches and AI isolation guard. #254 is merged and exact source/archive match.
+- RECYCLE-BIN.md entry committed and read back: 1a6542eae94a14d7d3470fcc8171a9083da6a423.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+## Next safe step
+
+Continue root-level `rusty-` refs from `rusty-budget-test-alignment-20261212`, in batches of five or ten. Maintain archive exact-SHA checks and keep closed-unmerged, no-PR, unique-tail, production-release and evidence work protected.
