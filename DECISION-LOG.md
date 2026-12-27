@@ -1,3 +1,13 @@
+## 2026-12-27T08:47:27Z — use the documented release marker after exact-head guard stopped PR #1461 promotion
+
+- Evidence: controlled release run #52083229829 passed the initial supersession check, independent offline CPU profile and owner-merged PR authorization, then stopped before upload because the release branch advanced from approved merge commit `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6` to a later documentation-only commit. The current branch head `16e87643301b35427510ff60f8ba20a95087e68f` is also documentation-only.
+- Decision: do not force the old SHA through, relax the exact-current-head guard, or use manual upload. Use the existing documented owner-merged `RELEASE-MARKER.txt` PR mechanism to trigger a fresh controlled release on the new exact merge commit.
+- Required checks remain unchanged and must all pass on the new exact merge commit: Source CI/full suite, first-pass writing, offline CPU profile, exact artifact/reproducible build, Cloudflare Free and D1 reserves, no production D1/KV writes/migrations, safe heartbeat-idle window, unchanged Cron, expected bindings and 100% Worker traffic readback.
+- No production upload, staging promotion, D1/KV write, migration, Workflow change, traffic change or Cron change occurred in run #52083229829. Production remains v471 pending independent readback.
+- This is a release-process retry only; PR #1461 code and all runtime/public-activity safeguards remain unchanged.
+
+---
+
 ## PR #1461 test-fixture correction — 2026-12-27T08:39:52Z
 
 - Review of the new durable-report test found its fixture supplied an already-aggregated plural reason map to a single research-cycle result. The Workflow coordinator intentionally compacts one safe singular reason per unit and aggregates those across outcomes.
