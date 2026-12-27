@@ -220,13 +220,33 @@ test('public-action preparation defers before POST when five immediate readback 
   assert.equal(result.envelope.publicWrites, 0);
 });
 
-test('public-submit preflight leaves a prepared action untouched when immediate readback reserve is exhausted', async () => {
+test('public-submit leaves a prepared action untouched when immediate readback reserve is exhausted', async () => {
   const step = durableStep();
+  const calls = [];
+  const preparedMarker = {
+    ...marker,
+    state: 'prepared',
+    startedAt: null,
+    preparedAt: now,
+    usageReservationId: 'usage-reservation:one'
+  };
   const runtime = {
     repository: {
-      async getHeartbeatState() { return heartbeatState(); }
+      async getHeartbeatState() { return heartbeatState(); },
+      async getJob(id) { assert.equal(id, actionId); return job; },
+      async getPublicActionIntent(id) { assert.equal(id, actionId); return intent; },
+      async getPublicActionSubmission(id) { assert.equal(id, actionId); calls.push('read-marker'); return preparedMarker; }
     },
-    ports: { clock: { now: () => now }, storage: {} },
+    ports: {
+      clock: { now: () => now },
+      storage: {
+        async beginPublicActionSubmission() { calls.push('begin-marker'); throw new Error('must not start a public write'); },
+        async savePublicActionSubmissionReceipt() { calls.push('save-receipt'); return true; }
+      },
+      platform: {
+        async submit() { calls.push('POST'); throw new Error('must not POST without readback reserve'); }
+      }
+    },
     getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 3 } })
   };
 
@@ -246,7 +266,10 @@ test('public-submit preflight leaves a prepared action untouched when immediate 
   assert.equal(result.publicWrites, 0);
   assert.equal(result.envelope.phase, 'notification-page');
   assert.equal(result.envelope.workUnit, null);
-  assert.equal(step.calls.length, 0, 'no durable submission step or POST marker is created');
+  assert.ok(calls.includes('read-marker'));
+  assert.equal(calls.includes('begin-marker'), false);
+  assert.equal(calls.includes('POST'), false);
+  assert.equal(step.calls.length, 1, 'the durable step records a safe deferral without starting the write');
 });
 
 test('public-action preparation defers before POST when five immediate readback requests are not available', async () => {
