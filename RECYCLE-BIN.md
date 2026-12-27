@@ -4578,3 +4578,16 @@ The current `rusty-production-release-20261211` branch tip is `d8107557479b25634
 **Still protected after comparison:** `fix/rusty-profile-check-wake-slot-20261227` (5 unique commits); `fix/rusty-internal-notification-budget-semantics-20261226` (substantial divergent release/workflow history); `fix/rusty-public-write-diagnostics-20261216` (2 unique commits); `fix/rusty-workflow-continuation-event-idempotency-20261227` (5 unique commits); `fix/rusty-seven-source-first-pass-20261221` (4 unique commits and existing CPU hold); `fix/rusty-workflow-binding-readback-jq-20261223` (7 unique commits); `fix/unavailable-readback-isolation-and-workflow-failure-report-20261224` (2 unique commits); `fix/verified-workflow-incidents-20261225` (1 unique commit); `fix/wake-readback-not-attempt-20261225` (2 unique commits); `fix/wire-daily-post-slot-scheduler-20261225` (2 unique commits); `fix/structured-runtime-error-codes-20261220` (4 unique commits); `fix/rusty-first-pass-slo-v5-20261215` (2 unique commits); `fix/rusty-first-pass-writing-gate-20261216` (81 unique commits); `fix/rusty-refresh-workflow-version-20261227` (8 unique release workflow/test commits); `fix/workflow-failure-ledger-20261224` (4 unique commits); and `fix/rusty-writing-notification-reliability-20261216` (26 unique commits). Preserve all pending explicit diff/equivalence review.
 
 No source branch deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# Community routing / writing / SLO branch review — 2026-12-27T06:31:00Z
+
+- `fix/rusty-community-writing-budget-pool-20261215` — `6c07f1794da4c8cf842a1d536ec5d101b1fc0a82`; PR #425 merged, but branch tip has 8 commits ahead / 1 behind with D1 repository, runtime and replay-test changes. Preserve.
+- `fix/rusty-confirmed-community-routing-20261214` — `6630c26f0bdbb7a309fe9dc3afd23a1fa726947a`; PR #352 merged, but branch tip has 2 commits ahead / 1 behind with heartbeat-engine and routing tests. Preserve.
+- `fix/rusty-discussion-comment-voice-variety-20261215` — `1bb6e99464c6455f3aa6d13211d82f586fcd96df`; PR #432 closed unmerged. Preserve.
+- `fix/rusty-diverse-forums-first-pass-v186-20261215` — `b6c3be526df6a2e271bf6fdffb69eafaf5caa40f`; PR #403 closed unmerged. Preserve.
+- `fix/rusty-discovery-with-notification-backlog-20261223` — `dca432963eead854a162b8025d3ff3a0f62169ab`; PR #1039 closed unmerged. Preserve.
+- `fix/rusty-draft-slo-counts-completed-rejections-20261215` / `fix/rusty-draft-slo-v5-verified-20261215` — shared tip `599235e65ec64b471b22a54d192bae5fc49c300d`; PRs #404/#407 closed unmerged. Preserve.
+- `fix/rusty-draft-slo-v5-reconciled-20261215` — `ce56ae709512ca157a16b72ad214de9333ee0669`; PR #410 closed unmerged. Preserve.
+- `fix/rusty-draft-voice-variety-scoring-20261215` — `4fa6c3b5a675fbdd1f2df47b3785f02d60115166`; PR #461 closed unmerged. Preserve.
+- No candidate in this batch met the safe-to-archive standard. No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
