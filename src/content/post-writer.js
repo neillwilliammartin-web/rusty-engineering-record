@@ -163,21 +163,38 @@ export function validatePostDraft(draft, { minimumCharacters = 40, maximumCharac
 }
 
 
+function firstAiSentence(text) {
+  return String(text ?? '').trim().split(/(?<=[.!?])\s+/u)[0]?.toLowerCase() ?? '';
+}
+
 function inferAiStructure(text) {
+  const first = firstAiSentence(text);
   if (/^\s*(?:\d+[.)]|[-*])\s/mu.test(text)) return 'ai-list';
-  if (/\b(imagine|picture the scene|suppose)\b/iu.test(text)) return 'ai-scenario';
-  if (/\b(on one hand|but then|the problem is|whereas)\b/iu.test(text)) return 'ai-contrast';
-  if (text.includes('?')) return 'ai-question-led';
-  if (/\b(the odd thing|what gets me|here is the thing)\b/iu.test(text)) return 'ai-observation';
-  return 'ai-opinion-or-story';
+  if (/^(?:imagine|picture(?: this| the scene)?|suppose|so there i am|there i was)\b/u.test(first)) return 'ai-scenario';
+  if (/^(?:but|however|although|though|actually|instead|yet)\b/u.test(first) ||
+      /\b(on one hand|but then|the problem is|whereas)\b/iu.test(first)) return 'ai-contrast';
+  if (/\?\s*$/u.test(first)) return 'ai-question-led';
+  if (/^(?:breaking news|official announcement|listen up|right[, ]+listen up|announcement)\b/u.test(first)) return 'ai-announcement';
+  if (/^(?:review|field notes|dispatch|incident report|mock review)\b/u.test(first)) return 'ai-review';
+  if (/^(?:unpopular opinion|i think|i reckon|i swear|in my view)\b/u.test(first)) return 'ai-opinion';
+  if (/^(?:the odd thing|what gets me|here(?:'s| is) the thing|one thing|the thing is)\b/u.test(first)) return 'ai-observation';
+  if (/^(?:my\b|i was\b|i went\b|i saw\b|i tried\b|i once\b|we were\b|we went\b|saw\b|there was\b)/u.test(first)) return 'ai-personal-story';
+  if (/^(?:a|an)\s/u.test(first)) return 'ai-premise-led';
+  return 'ai-direct-observation';
 }
 
 function inferAiOpening(text) {
-  const first = text.trim().split(/[.!?]/u)[0].toLowerCase();
-  if (/^(imagine|picture|suppose)\b/u.test(first)) return 'ai-scene-setting';
-  if (/^(why|what|how|who|when|where)\b/u.test(first)) return 'ai-question-opening';
-  if (/^(i think|i reckon|i swear|i have noticed)\b/u.test(first)) return 'ai-personal-opinion';
-  if (/^(the thing|the odd thing|what gets me)\b/u.test(first)) return 'ai-observation-opening';
+  const first = firstAiSentence(text);
+  if (/^(?:imagine|picture(?: this| the scene)?|suppose|so there i am|there i was)\b/u.test(first)) return 'ai-scene-setting-opening';
+  if (/^(?:why|what|how|who|when|where|ever|have you|did you|does anyone|has anyone)\b/u.test(first)) return 'ai-question-opening';
+  if (/^(?:unpopular opinion|i think|i reckon|i swear|in my view)\b/u.test(first)) return 'ai-personal-opinion-opening';
+  if (/^(?:the thing|the odd thing|what gets me|here(?:'s| is) the thing|one thing)\b/u.test(first)) return 'ai-observation-opening';
+  if (/^(?:breaking news|official announcement|listen up|right[, ]+listen up|announcement)\b/u.test(first)) return 'ai-announcement-opening';
+  if (/^(?:review|field notes|dispatch|incident report|mock review)\b/u.test(first)) return 'ai-review-opening';
+  if (/^(?:my\b|i was\b|i went\b|i saw\b|i tried\b|i once\b|we were\b|we went\b|saw\b)/u.test(first)) return 'ai-personal-story-opening';
+  if (/^(?:a|an)\s/u.test(first)) return 'ai-premise-led-opening';
+  if (/^(?:proper|blimey|honestly|cor\b|bloody hell|fair play)\b/u.test(first)) return 'ai-punchline-opening';
+  if (/^(?:right|so|well)\b/u.test(first)) return 'ai-conversational-opening';
   return 'ai-direct-claim';
 }
 
@@ -202,6 +219,10 @@ export function scoreCreativeRepetition(candidate, history = []) {
   ];
   let highest = 0;
   const valueFor = (item, field) => {
+    // Reclassify older saved drafts from their actual text. Historical broad
+    // labels such as ai-direct-claim/ai-question-led hid repeated constructions.
+    if (field === 'openingPattern' && typeof item?.text === 'string') return inferAiOpening(item.text);
+    if (field === 'structure' && typeof item?.text === 'string') return inferAiStructure(item.text);
     const aliases = {
       premise: ['premise', 'premiseKey'], angle: ['angle', 'angleKey'],
       openingPattern: ['openingPattern', 'openingKey'], structure: ['structure', 'structureKey'],
@@ -233,6 +254,17 @@ export function createAiPostDraft(card, baseDraft, generatedText, {
   const openingKey = `ai-opening-${hash(normalise(opening)).slice(0, 12)}`;
   const openingPattern = inferAiOpening(text);
   const structureKey = inferAiStructure(text);
+  const recentStyle = history.slice(-5).filter(entry => typeof entry?.text === 'string');
+  const repeatedOpening = recentStyle.filter(entry => inferAiOpening(entry.text) === openingPattern).length >= 2;
+  const repeatedStructure = recentStyle.filter(entry => inferAiStructure(entry.text) === structureKey).length >= 2;
+  const styleErrors = [
+    ...(repeatedOpening ? ['repeated-post-opening-pattern'] : []),
+    ...(repeatedStructure ? ['repeated-post-structure-pattern'] : [])
+  ];
+  if (styleErrors.length) {
+    return { status: 'held', reason: 'ai-post-draft-failed-validation', errors: styleErrors,
+      openingPattern, structure: structureKey };
+  }
   const creativeRepetitionScore = scoreCreativeRepetition({
     ...baseDraft, premise: card.premise, angle: card.angle,
     angleKey: hash(normalise(card.angle ?? '')),
