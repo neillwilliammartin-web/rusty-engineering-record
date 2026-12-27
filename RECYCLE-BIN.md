@@ -8519,3 +8519,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - The docs/ prefix search returned 374 branches in total, but only the first 20 from its final 74-result page were individually screened in this session. Search pagination is exhausted; the remaining docs/ refs still require reconciliation. Eight docs/ tips currently lack exact recycle-bin snapshots and are listed in the full inventory report. Do not describe docs/ as fully screened.
 - After the one superseded 55/15 snapshot, live point-in-time counts are 1,733 source branches, 2,071 recycle-bin refs, 1,671 source tips with exact snapshots and 62 without (96.4%).
 - No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+## 2026-12-27T23:47:04.731Z UTC — root-level `rusty-` branch audit, batch 4 (5 branches)
+
+- Five root-level refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- All five linked PRs are closed unmerged: #584 heartbeat review/follow-up evidence; #583 research/readback protection; #589/#590/#591 discussion priority and deferred RSS/readback alternatives. Preserve each original and its exact archive snapshot; do not treat the duplicate-looking v2/v3/v4 names as safe to collapse because each PR is a distinct historical candidate.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
