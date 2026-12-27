@@ -1,3 +1,15 @@
+## 2026-12-27T08:44Z — PR #1461 merged; controlled release pending
+
+- PR #1461 fixes Profile A's no-progress discussion-candidate checkpoint gap. Merge commit: `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; tested head: `7d52b4053a468d825131eb6d47482f09fd94855c`; base: v471 source `b75a21a8870481b2482b6af759d88792117f3cc1`.
+- Exact candidate gates: Source CI/full 2,500-test suite, exact-SHA proof, reproducible production build and isolated builds PASS; offline CPU profile PASS (not production CPU); offline verification PASS; first-pass writing PASS. Fast PR feedback remains pending.
+- Controlled release run #52083229829 queued from the merge push. Exact merge-SHA Source CI #52083229834 is running; merge-SHA first-pass writing #52083229824 passed.
+- Until the controlled run verifies current Cloudflare Free/D1 reserves, exact artifact, no D1 migrations/writes, unchanged Cron and final 100% traffic readback, production remains the previously verified Worker v471. Do not manually upload or bypass.
+- After 100% traffic and unchanged Cron are independently confirmed, record RELEASED. Operational validation remains PENDING until natural post-activation :15/:45 heartbeats are inspected. No synthetic or manual heartbeat.
+- Fix defers a no-progress candidate with a safe reason and bounded retry (15 minutes normally; next UTC day on AI daily quota exhaustion), preserves longer cooldowns and all existing research/public-action/green-badge safeguards, and ends research for that wake after durable deferral to avoid same-wake spinning. Historical exact no-progress branch in 07:15/08:15 remains unknown.
+- No production D1/KV write/migration, Cron/secret/model/plan change, public Moltbook action, challenge replay, Worker restart/pause or automatic rollback.
+
+---
+
 ## 2026-12-27T00:27:22Z — PR #1435/#1436 merged; exact 00:15 v451 error reconciled
 
 - PR #1435 fixes the observed duplicate D1 public-action event key by including the durable job ID. PR #1436 adds durable work-unit scope to repeatable profile-check and notification-inbox diagnostic event keys. Both are present in the current release branch.
