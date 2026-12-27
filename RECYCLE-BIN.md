@@ -6716,3 +6716,11 @@ PR #1503 was re-read at 2026-12-27T22:31:51.983Z: still open, draft and unmerged
 - Eight existing archive/source pairs independently matched exactly (8/8, zero SHA mismatches): editorial-floor #743, archive-325 #1283, closed-PR archive #1312, five-writing-candidates #1227, archive-only wording #1287, v354 PR-status correction #1104, canonical-host #338 and close-out paperwork #1083.
 - #743, #1283, #1312, #1287, #338 and #1083 are merged. #1227 and #1104 are closed-unmerged; preserve those documentation histories. Two merged documentation branches contain additional live tail beyond their PR heads: #1283 is three commits ahead, and #1083 is one commit ahead. Protect both current tips despite exact archive snapshots.
 - No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:32:47.719Z UTC — docs/ archive-index audit, batch 2 (10 branches)
+
+- Ten further documentation archive-index branches screened. PRs matched: #1271 merged, #1273 merged, #1277 closed-unmerged, #1275 merged, #1276 closed-unmerged, and #1278 merged. Four other branches had no exact matching PR.
+- All ten existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve closed-unmerged originals for #1277 and #1276. The four unmatched branches remain retained pending evidence. Merged #1271/#1273/#1275/#1278 already have exact snapshots. Similar index names are not proof of equivalence.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
