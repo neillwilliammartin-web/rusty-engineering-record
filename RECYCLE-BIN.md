@@ -1,3 +1,11 @@
+# Recycle-bin status correction — 2026-12-27T13:41:31Z UTC
+
+**Correction to the earlier PR #1500 entry below:** PR #1500 was merged to `rusty-production-release-20261211` at 2026-12-27T13:38:16Z, merge commit `4ec31a19f63404185f979da28bb44beea29d490b`, by a concurrent repository action after the close request. It was not deployed: no controlled release run was triggered by that merge, and Cloudflare production remains v477 at 100% traffic.
+
+The exact PR-head snapshot remains at `archive/recycle-bin/2026-12/pr-1500-observability-budget-91061d93` (SHA `91061d93ea087b06d32812f4f84ccd5a218333b9`); the original source branch remains unchanged. The merged 1,250,000-row relaxation is unsafe and **must be reverted to 1,000,000 before any release**. Treat PR #1500 as a rejected/superseded change for production purposes; do not promote it. Preserve all refs.
+
+---
+
 # Recycle-bin archive entry — 2026-12-27T13:39:12Z UTC
 
 PR #1500 was closed unmerged as superseded because its candidate raised the protected Workers Observability row-read ceiling from 1,000,000 to 1,250,000. Its exact PR-head SHA is snapshotted at the archive ref below. The original source branch remains unchanged; no deletion, movement, force-update or rewrite was performed.
