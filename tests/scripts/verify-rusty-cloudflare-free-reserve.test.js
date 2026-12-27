@@ -1746,9 +1746,15 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.equal(recovered.scheduledCpuSampleCount, 96);
   const targetedStart = new Date(missingSlotMinute * 60_000 - 30 * 60_000).toISOString();
   const targetedUntil = new Date(missingSlotMinute * 60_000 + 30 * 60_000).toISOString();
-  assert.equal(graphqlQueries[3].variables.cpuStart, targetedStart);
-  assert.equal(graphqlQueries[3].variables.cpuUntil, targetedUntil);
-  assert.match(graphqlQueries[3].query, /orderBy: \[datetime_ASC\]/u);
+  const targetedQueries = graphqlQueries.filter(query =>
+    query.query.includes('workersInvocationsScheduled') &&
+    query.variables.cpuStart !== cpuStart &&
+    query.variables.cpuStart !== midpoint
+  );
+  assert.equal(targetedQueries.length, 1);
+  assert.equal(targetedQueries[0].variables.cpuStart, targetedStart);
+  assert.equal(targetedQueries[0].variables.cpuUntil, targetedUntil);
+  assert.ok(targetedQueries[0].query.includes('orderBy: [datetime_ASC]'));
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
