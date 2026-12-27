@@ -6708,3 +6708,11 @@ Ten further candidate/ branches were screened:
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created and no original refs changed. Closed-unmerged candidates and unique tails remain protected.
 
 PR #1503 was re-read at 2026-12-27T22:31:51.983Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:32:09.534Z UTC — docs/ branch audit, batch 1 (10 branches)
+
+- Ten `docs/` branches screened. Eight PR records were found; `docs/audit-candidate-shared-head-20261224` and `docs/authoritative-v350-paperwork-2026-12-23` have no matching PR and remain protected pending proof of supersession.
+- Eight existing archive/source pairs independently matched exactly (8/8, zero SHA mismatches): editorial-floor #743, archive-325 #1283, closed-PR archive #1312, five-writing-candidates #1227, archive-only wording #1287, v354 PR-status correction #1104, canonical-host #338 and close-out paperwork #1083.
+- #743, #1283, #1312, #1287, #338 and #1083 are merged. #1227 and #1104 are closed-unmerged; preserve those documentation histories. Two merged documentation branches contain additional live tail beyond their PR heads: #1283 is three commits ahead, and #1083 is one commit ahead. Protect both current tips despite exact archive snapshots.
+- No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
