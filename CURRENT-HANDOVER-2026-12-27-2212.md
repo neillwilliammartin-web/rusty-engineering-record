@@ -2086,3 +2086,15 @@ Reconcile any remaining `fix/` originals against the current register and protec
 ## Next safe step
 
 Continue candidate/ from the next ten original branches after candidate/fix-research-profile-log-nesting-20261218. Ignore archive/recycle-bin refs; protect unique histories and shared-head aliases pending explicit equivalence review.
+
+
+## 2026-12-27T23:33:47.796Z UTC — feat/ cleanup checkpoint, batch 3
+
+- Ten feat/ refs screened. All ten current source tips have existing archive refs independently read back at exact SHA.
+- Preserve closed-unmerged #384/#385/#393/#365/#360/#358/#348 and the two no-PR candidate branches. #348 is recorded as superseded by merged #350 but original retained.
+- #370 is marked merged and source/archive exact, but compare from recorded merge commit to source tip anomalously reports 436 ahead / 1 behind. Keep original protected pending ancestry reconciliation; do not treat this as zero unique commits.
+- RECYCLE-BIN.md batch-3 record committed and read back: 51d27285854f69366395468d04175c614f825217. No new archive refs or original-ref changes.
+
+## Next safe step
+
+Continue feat/ from the next ten branches after feat/rusty-post-variety-ci-final-20261214. Preserve unmerged/no-PR branches and any ancestry anomalies. Keep PR #1503's D1 gate separate.
