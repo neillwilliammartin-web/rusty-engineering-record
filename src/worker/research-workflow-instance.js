@@ -694,6 +694,7 @@ async function runResearchWorkflowWork({
         envelope: workflowEnvelope,
         env,
         pendingHeartbeatCompletion: publicActionOutcome.pendingHeartbeatCompletion ?? null,
+        workflowHeartbeatState: publicActionOutcome.heartbeatState ?? null,
         runtimeFactory
       });
       workflowEnvelope = publicActionOutcome.envelope;
@@ -912,6 +913,8 @@ async function runResearchWorkflowWork({
         env,
         pendingHeartbeatCompletion: continuationOutcome.pendingHeartbeatCompletion ??
           initialPublicActionOutcome.pendingHeartbeatCompletion,
+        workflowHeartbeatState: continuationOutcome.heartbeatState ??
+          initialPublicActionOutcome.heartbeatState ?? null,
         runtimeFactory
       });
       workflowEnvelope = continuationOutcome.envelope;
@@ -1074,6 +1077,8 @@ async function runResearchWorkflowWork({
             env,
             pendingHeartbeatCompletion: additionalOutcome.pendingHeartbeatCompletion ??
               followOnCompletion,
+            workflowHeartbeatState: additionalOutcome.heartbeatState ??
+              followOnHeartbeatState ?? null,
             runtimeFactory
           });
           workflowEnvelope = additionalOutcome.envelope;
