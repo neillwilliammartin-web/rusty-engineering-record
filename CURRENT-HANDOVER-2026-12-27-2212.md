@@ -306,3 +306,14 @@ Continue with the `feat/` family using bounded read-only batches. Match exact PR
 ## Next safe step
 
 Continue candidate/ screening in another ten-branch batch. Keep unique work protected and verify each existing archive ref before making any retirement decision.
+
+
+## 2026-12-27T22:27:12.287Z UTC — feat/ branch audit, batch 1
+
+- Ten branches screened; nine PR records across eight branches, plus two unmatched branches retained pending proof of supersession.
+- Eight existing archive/source pairs independently matched exactly (8/8, zero mismatches). Only #340 is merged; all other matched PRs are closed-unmerged and their originals remain protected. #279/#280 share one branch/head.
+- No new archive refs or original-ref mutations. No production or public activity.
+
+## Next safe step
+
+Continue the `feat/` family with the next ten branches. Preserve closed-unmerged and unmatched work; archive only when supersession and exact SHA are both proven.
