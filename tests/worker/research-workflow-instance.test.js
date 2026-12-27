@@ -1836,11 +1836,8 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls({
     researchMetrics: {
-      discussionCandidatesDeferred: 2,
-      discussionCandidateDeferredReasons: {
-        'thread-read-unavailable': 1,
-        'draft-capacity-unavailable': 1
-      }
+      discussionCandidatesDeferred: 1,
+      discussionCandidateDeferredReason: 'thread-read-unavailable'
     }
   });
   const runId = 'rusty-online-20261221201500000';
@@ -2045,10 +2042,9 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(workflowSummary.notificationReadAttempts, 1);
   assert.equal(workflowSummary.notificationPagePostCount, 0);
   assert.equal(typeof workflowSummary.postQueueStatus, 'string');
-  assert.equal(workflowSummary.discussionCandidatesDeferred, 2);
+  assert.equal(workflowSummary.discussionCandidatesDeferred, 1);
   assert.deepEqual(workflowSummary.discussionCandidateDeferredReasons, {
-    'thread-read-unavailable': 1,
-    'draft-capacity-unavailable': 1
+    'thread-read-unavailable': 1
   });
   assert.equal(runtime.repository.reports[0].counts.workflowSteps, workflowSummary.workflowStepCount);
 });
