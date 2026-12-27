@@ -5318,3 +5318,15 @@ All four source branches were confirmed to be strict ancestors of merged PR #147
 
 - Disposition: exact-SHA archive snapshots only. These are already-contained historical commits, not new code changes. Diagnostic evidence remains preserved in both the original refs and archive refs.
 - No original ref deleted, moved, rewritten or force-updated. No runtime, Cloudflare, D1/KV, deployment, or public Moltbook action.
+
+
+## 2026-12-27T21:45:00Z — pre-archive review: two formerly protected branches now proven superseded
+
+New evidence: for each source branch below, GitHub compare against merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3` reports source ahead 0 / behind respectively 34 and 9, with no remaining diff. Exact current source-tip SHA reads also match the recorded values. This establishes both source tips are strict ancestors of the already-merged PR #1476. Their prior “no PR lifecycle proof / protect” classification is superseded by this ancestry evidence. Plan: create archive-only snapshots at exact source SHAs, then independently read back archive and original refs. Keep all original refs unchanged.
+
+| Original branch | Exact SHA | Merged descendant | Planned archive ref |
+|---|---|---|---|
+| `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | PR #1476, 0 ahead / 34 behind | `archive/recycle-bin/2026-12/branch-fix-targeted-cron-cpu-latest-slot-query-20261227-ddeb8e11` |
+| `release-marker/targeted-cpu-slot-recovery-20261227` | `d356577bc457870907250f477d609d7aaf03bac1` | PR #1476, 0 ahead / 9 behind | `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-slot-recovery-20261227-d356577b` |
+
+No deletion, movement, force-update or rewrite is authorised.
