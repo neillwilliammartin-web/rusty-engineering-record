@@ -4311,3 +4311,8 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - Both original and archive refs were independently read back and match their exact SHAs. Original branches retained unchanged.
 - **Protected:** the v185 verification, verification/comment voice, notification voice, first-pass output and solver-budget candidates remain closed-unmerged or have no confirmed merged successor. No archive action taken on them.
 - No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Audit event — 2026-12-27T05:55:34Z
+
+- A RECYCLE-BIN.md update using the previously fetched blob SHA was rejected with HTTP 409 because the file had advanced concurrently. No content was overwritten. Fresh readback confirmed the verification-budget archive and its exact SHA had already been recorded by the concurrent register update, so no duplicate archive entry was added.
