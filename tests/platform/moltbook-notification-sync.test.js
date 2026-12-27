@@ -270,6 +270,75 @@ test('Workflow reply selection retires expired notifications but preserves visib
 });
 
 
+test('reply selection expires at most three old notifications per step and leaves the rest for later wakes', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-27T01:41:00.000Z';
+  for (let index = 0; index < 5; index += 1) {
+    await repository.saveNotification({
+      id: 'old-notification-' + index,
+      source: 'moltbook-post-comment',
+      postId: 'old-post-' + index,
+      commentId: 'old-comment-' + index,
+      authorName: 'Ada',
+      content: 'An old notification that must be retired in a bounded batch.',
+      receivedAt: '2026-12-20T00:00:00.000Z'
+    });
+  }
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const selected = await synchronizer.selectReplyWorkUnit({ checkedAt });
+
+  assert.equal(selected.status, 'empty');
+  assert.equal(selected.expiredNotificationCount, 3);
+  assert.ok(selected.expiryWarnings.includes('notification-expiry-batch-limit-reached'));
+  const records = [...repository.notifications.values()];
+  assert.equal(records.filter(item => item.expiredAt).length, 3);
+  assert.equal(records.filter(item => !item.expiredAt && !item.acknowledgedAt && !item.retiredAt).length, 2);
+});
+
+
+test('notification sync expires at most three old records per pass and leaves the rest for later wakes', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-27T01:41:00.000Z';
+  for (let index = 0; index < 5; index += 1) {
+    await repository.saveNotification({
+      id: 'sync-old-notification-' + index,
+      source: 'moltbook-post-comment',
+      postId: 'sync-old-post-' + index,
+      commentId: 'sync-old-comment-' + index,
+      authorName: 'Ada',
+      content: 'An old inbox notification that must be retired in a bounded batch.',
+      receivedAt: '2026-12-20T00:00:00.000Z'
+    });
+  }
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const result = await synchronizer.sync();
+
+  assert.equal(result.expiredNotifications, 3);
+  assert.ok(result.warnings.some(warning => warning.includes('small batches')));
+  const records = [...repository.notifications.values()];
+  assert.equal(records.filter(item => item.expiredAt).length, 3);
+  assert.equal(records.filter(item => !item.expiredAt && !item.acknowledgedAt && !item.retiredAt).length, 2);
+});
+
+
 test('reply selection skips self-authored and malformed public comment records', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-21T22:45:00.000Z';
