@@ -1562,3 +1562,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
 - Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
 - Recorded at `2026-12-27T08:46:41.794Z`.
+
+
+## 2026-12-27T09:12:09.129Z — replace ineffective CPU-history retries with 24-hour partitioning
+
+- PR #1473 merged as `3d451796e474f1812b3db93db5235e8f0dfbd30e` and its exact merge-SHA Source CI/first-pass writing passed. Controlled release #52085762355 passed exact approval/head, source/proof/artifact, offline CPU profile, dry-runs, no-migration/no-production-D1-write and D1 reserve checks.
+- Its account-wide CPU check retried the dedicated 48-hour scheduled query three times. Every attempt returned 95/96 valid rows with zero GraphQL errors. The release failed closed before any upload/staging/promotion. Production remains v471.
+- Independent GET-only Cloudflare queries for the same natural Cron history returned 96/96 overall and 48/48 in each adjacent 24-hour half. This supports partitioning the request window rather than adding further retries to a 48-hour query.
+- Decision: replace the full-48-hour retry path with two adjacent 24-hour scheduled CPU queries. Require exactly 48/48 in each half before merging, then retain the original 96-slot uniqueness, Worker identity, success status, Cron schedule, timestamp and CPU threshold checks. The 48-hour lookback and all 96 natural slots remain mandatory. No retry loop or sample substitution.
+- The first PR #1474 attempt failed one stale test assertion (2,500/2,501 passed); the branch's latest follow-up commit corrected the expected error wording. This clean PR is based on the current release head and carries that corrected regression.
+- No Worker runtime code, D1/KV schema or data, Cron/Workflow, model, secret, account plan, public action or research budget changes. No direct upload, synthetic heartbeat, restart or pause. Controlled release must rerun every exact-SHA, artifact, offline CPU, Free/D1, no-write, idle, staging, promotion and final readback gate.
