@@ -1,3 +1,9 @@
+# Protected branch divergence check — 2026-12-27T21:24:00Z UTC
+
+The eight protected refs listed in the 21:22Z inventory were compared with current release head `2973b54d8572ef17714c18c74b250a92eaef9c69`. All eight are diverged and contain branch-only commits not in current release (branch-only counts range 1–10). This confirms they must not be archived or rewritten until each unique commit is reconciled and its evidence/tests are preserved. Detailed ahead/behind values are in RECYCLE-BIN.md. No refs changed.
+
+---
+
 # Correction — 2026-12-27T21:14:51Z UTC
 
 The 21:22 prefix-scan note below is superseded for two branches: `fix/cloudflare-cron-cpu-per-window-retry-20261227` and `fix/exact-cron-observability-window-20261227-v2` were confirmed to be strict ancestors of merged PR #1476 and their existing exact-SHA archive refs were independently read back against the original source refs. They are now indexed as verified historical snapshots in `RECYCLE-BIN.md`. They should no longer be counted among the eight protected/unarchived refs. The other six listed branches remain protected, along with the separate PR #1483 branch tail. No original refs changed.
