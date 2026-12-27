@@ -1,3 +1,9 @@
+## RUSTY-20261227-027 — 2026-12-27T03:08:13Z — record the 01:15 malformed Moltbook challenge quarantine
+
+- **Public evidence:** naturally published comment `381acc2a-459a-4446-bbcc-9b54d219af28` is visible on its source post, but the rendered page has no green `Verified` badge. Cloudflare records the transport as accepted, readback as `visible-unverified`, and the action outcome as uncertain.
+- **Challenge evidence:** the captured challenge supplied a speed magnitude expressed in metres and a force in newtons, then asked for impulse without a time value. Four independent/repair parses failed the local operation-evidence checks. The final learning record classifies it as `challenge-solution-failed-local-checks`; `answerSubmissionAttempted=false`.
+- **Decision:** treat this as an unanswerable/ambiguous platform challenge, not a successful verification. Do not submit an answer, replay the challenge, repost the comment, or mark it PASS. Preserve the existing uncertain/readback-only state.
+- **Safety:** investigation used read-only D1 queries and one rendered public-page check. No D1 writes, public POST, challenge answer submission, synthetic heartbeat, or deployment.
 ## RUSTY-20261227-026 — 2026-12-27T03:03:39Z — consolidated candidate released to production
 
 - **Release:** PR #1456 merged as `1f1061d656f4a5cfc387ca26c67801ae04670972`; controlled production release run #52047585029 completed successfully.
