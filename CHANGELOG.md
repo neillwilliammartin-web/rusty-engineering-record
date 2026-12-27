@@ -1,3 +1,11 @@
+## RUSTY-20261227-004 — 2026-12-27T01:19:00Z — reuse the same-wake profile check across continuations
+
+- **Evidence:** Natural Profile A heartbeat `rusty-online-20261227011500000` on v455 completed with holds. Its first continuation had a successful profile check at 01:17:27Z; the next continuation repeated `GET /api/v1/agents/profile` at 01:17:54Z and failed with `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`. This exhausted the shared read allowance and prevented a further independent comment opportunity. The initial `profileCheckSummary` did not carry the `wakeSlot` that `canReuseProfileCheck` requires, so a same-heartbeat continuation could not recognise the still-current check.
+- **Decision:** Persist the exact `wakeSlot` alongside the profile-check summary when it is first created. Reuse it only for a continuation in that same wake; a later scheduled wake must still perform a fresh profile check. Preserve unique diagnostic event IDs when an actual new profile check occurs.
+- **Scope:** source and offline regression tests only. No production D1 changes, no new external requests, no change to profile/verification safeguards, no public action or challenge replay, no manual heartbeat, no paid service, and no Worker/Workflow restart.
+- **Validation plan:** add/adjust the same-heartbeat continuation test to prove only one profile GET for the same wake, while retaining the existing new-wake refresh test. Run targeted heartbeat-engine tests and full exact-head CI. Do not merge or deploy unless all gates pass.
+- **Production at decision time:** Worker v455 remains live at 100%; this is a new candidate for the next controlled release, not an emergency rollback.
+
 ## RUSTY-20261227-003 — 2026-12-27T00:59:00Z — preserve existing discovery-scan semantics
 
 - **Evidence:** Follow-up CI on the corrected test exposed that the pre-existing budget-held Profile B discovery-search case returns `completed` for its durable source-step checkpoint while deliberately leaving the overall discovery scan unfinalised. The RSS fix must not change that established contract.
