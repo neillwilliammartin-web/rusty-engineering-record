@@ -1,3 +1,15 @@
+## 2026-12-27T09:14:44.464Z UTC — bounded CPU analytics retry diagnostics update
+
+The previous controlled release run #52085762355 failed before upload after three read-only scheduled CPU queries each returned 95/96 valid rows and zero GraphQL errors. A later independent Cloudflare query for the exact same window returned 96/96 unique successful natural slots; the release runner's missing slot is still unknown.
+
+This candidate extends only the dedicated read-only scheduled CPU GraphQL query to five total attempts, 30 seconds apart, and adds exact-window plus missing/duplicate-slot diagnostics. The strict evaluator still requires all 96 expected natural :15/:45 slots over 48 hours. No CPU threshold, ingestion boundary, Free/D1 reserve, no-write/migration, idle, binding, traffic or Cron gate is changed. Persistent incomplete evidence still blocks release.
+
+This is a read-only Cloudflare GraphQL query transported via HTTP POST; the bounded retry does not apply to Moltbook public POSTs or one-use verification submissions. No Worker runtime code, production configuration, D1/KV, Workflow, Cron, model, secret, plan or public activity changes. No manual release rerun, direct upload or bypass.
+
+The owner-merged exact SHA must pass Source CI, first-pass writing, offline CPU profile, immutable artifact/proof, all Cloudflare Free/D1 and no-write gates, and final 100% traffic/Cron/binding readback before any deployment is reported. Production remains v471 until that readback passes.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
 
 **Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.
