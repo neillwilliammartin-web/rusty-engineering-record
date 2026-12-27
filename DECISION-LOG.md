@@ -2161,3 +2161,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
   - `tests/worker/research-workflow-instance.test.js` differs, but production tests use the durable report repository and assert both public actions and report counters, which is stronger coverage than the candidate's two-action assertion.
 - **Decision:** PR #1450 is superseded by the current production-release implementation. Preserve its exact reviewed head in the recycle bin. Do not delete, move, rewrite or force-update its original source branch.
 - **Safety:** archive-only Git ref operation. No production source change, deployment, D1 write/migration, Workflow/Cron change, secret/model/budget change, public Moltbook activity or paid service.
+
+
+## 2026-12-27T03:18:17Z — housekeeping decision: archive five exact PR heads from the v451/v459 remediation sequence
+
+- **PR #1440:** merged documentation-only release-marker PR, exact head `a471e37eaf68abba3a2a6f37fa29ebfc126c98a8`, merge `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Its only changed files are `DECISION-LOG.md`, `RELEASE-MARKER.txt` and `RELEASE-RUNBOOK.md`; archive the exact merged PR head as a historical release-trigger record.
+- **PR #1444:** closed unmerged and explicitly documented as a duplicate of merged PR #1443. Exact head `1eb252a40041f831876edf2a658320eab28f4bc8`; archive as a superseded duplicate. PR #1443's authoritative implementation is already merged and archived.
+- **PR #1446, #1448 and #1449:** three successive closed-unmerged versions of the same consolidated heartbeat/publishing/reporting/notification candidate, exact heads `9cd47896eb032cc493c0a2d0c1a8f4b9d4a450a6`, `a152fe2e4a941eb2a48965c7ab8afa43d93e2f5e` and `e46a2f0f81108f93bc9f6d5896ff009c5667696f`. PR #1456 is the consolidated successor. Exact production-tree comparison confirms the wake-slot handoff and public-action history are present in stronger form: production uses exact wake-slot propagation and Map-based per-action deduplication without the candidate's four-item truncation; production tests assert both actions and report counters through the durable report repository. Earlier candidate versions are therefore superseded.
+- **Decision:** preserve each exact reviewed PR head in a separately named recycle-bin ref. Keep every original branch unchanged. No deletion, movement, rewrite or force-update.
+- **Safety:** archive-only Git operations. No production source edit/deployment, D1 mutation, Worker/Workflow/Cron change, public Moltbook action, secret/model/budget change or paid service.
