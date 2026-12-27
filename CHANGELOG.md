@@ -1,3 +1,8 @@
+## RUSTY-20261227-018 — 2026-12-27T02:39:00Z — complete post-activation natural Cron evidence in reserve fixture
+
+- **CI finding:** the exact 01:45 incident was now correctly before the candidate activation boundary, but the analytics fixture ended at 02:05 UTC and therefore contained no natural Cron invocation after the 01:50 candidate activation.
+- **Decision:** extend the evidence window to 02:35 UTC and include the natural 02:15 slot. The 01:45 incident remains pre-activation; the 02:15 invocation provides the required post-activation Cron evidence. Keep all 48 scheduled CPU samples and the exact Workflow step evidence.
+- **Safety:** test-only fixture correction; no live heartbeat, production change, D1 write, public action or deployment.
 ## RUSTY-20261227-017 — 2026-12-27T02:37:45Z — consolidate recovery fixes on current production-release base
 
 - **Rebase decision:** create one candidate from current release commit `3301087f6e33e978420aa1ad979e3556ffef8459`, carrying the queue-depth, source-freshness, notification cap, bounded expiry, reporting-history, shared-budget and continuation safeguards from the earlier consolidated branch.
