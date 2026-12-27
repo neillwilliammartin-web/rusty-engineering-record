@@ -8734,3 +8734,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-cpu-preflight-20261210` has no matching PR; comparisons to the later CPU diagnostics/policy branches return no common ancestor, so do not infer it is superseded; preserve as independent preflight history.
 - `rusty-cron-watchdog-20261217` is merged PR #678 and `rusty-cross-day-thread-readback-reservation-20261217` is merged #665; each current tip equals its exact PR head and archive SHA.
 - No new archive refs proposed; no source refs changed. No Cloudflare runtime query, Worker/Workflow action or public Moltbook activity.
+
+
+## 2026-12-27T23:59:41.566Z UTC — post-action classification: CPU diagnostics, watchdog and cross-day reservation
+
+- Preserved closed-unmerged #1045 CPU diagnostics. Preserved #1044 CPU policy correction with its two unique current-tip commits (D1 free-reserve verifier and regression test). Preserved no-PR CPU preflight as separate history; no common ancestor with the later diagnostics/policy branches was established.
+- Recorded `rusty-cron-watchdog-20261217` as merged #678 and `rusty-cross-day-thread-readback-reservation-20261217` as merged #665; source tip, PR head and existing archive SHA match exactly.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No Cloudflare, D1/KV, Worker, Workflow, production or public Moltbook action.
