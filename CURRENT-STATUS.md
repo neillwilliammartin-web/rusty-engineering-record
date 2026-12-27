@@ -1,3 +1,12 @@
+## 2026-12-27 02:00 UTC — D1 per-invocation limit root cause and patch plan
+
+- Cloudflare's current D1 Free limit is 50 D1 queries per Worker invocation; D1 batch counts as one query. The 01:45 public-action step and failure-report step both failed with `Too many API requests by single Worker invocation`. This is a D1 query-count ceiling, not a Moltbook rejection or public-action response.
+- The existing D1 error classifier only recognizes daily row-read/row-write limits, so this per-invocation query-limit error is not consistently rethrown through fail-closed paths. Add an explicit classifier for the 50-query invocation limit and include it in the common D1 resource-limit predicate.
+- Hot-path review found repeated per-job `getPublicActionIntent` reads in stale scheduled-post expiry and held-post recovery, while the repository already supports bulk `listPublicActionStatesForJobs`. The candidate will share a cached bulk lookup across those paths and the readback-recovery selector, invalidating cache after any public-action outcome changes.
+- New clean branch `fix/rusty-d1-query-batching-queue-safety-20261227` is based on current release head `f83e6a272d6eafd11e9f1586e3a3f74980941e78`. No production changes. PR #1450 remains stale/dirty and will not be force-merged.
+
+---
+
 ## 2026-12-27 01:54 UTC — natural 01:45 Profile B heartbeat failed; no public write
 
 - **Exact run:** `rusty-online-20261227014500000`, Profile B, Worker v459. It errored at the second public-action preparation step (step 21, `public-action:05cf2ff5-1`) with Cloudflare runtime error **“Too many API requests by single Worker invocation.”** The failure-report step also failed with the same runtime error; the PostHog content-free summary step succeeded. No normal heartbeat report was saved.
