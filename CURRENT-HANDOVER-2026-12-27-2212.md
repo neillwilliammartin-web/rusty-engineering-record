@@ -1672,3 +1672,15 @@ Continue feat/ from the next ten original branches after feat/rusty-post-variety
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after pr321-rebased. Preserve #373/#323 historical evidence and the unreviewed nine-commit post-readback reserve/diversity branch.
+
+
+## 2026-12-27T23:14:19.267Z UTC — branch cleanup resumed, fix/ heartbeat/import batch
+
+- Read the governing README, branch/PR status, work-resume state, release runbook, recycle-bin register and this handover before proceeding.
+- Nine live original `fix/` branches screened. Three current tips have exact registered archive snapshots independently re-read: handoff parity release retry (#525 merged), heartbeat event idempotency and heartbeat event scope. Three additional candidates are protected: fairness/RSS/badge has a unique live tail beyond its archived #1422 PR head; import-policy v2 is closed-unmerged with an unresolved fixture difference; unsuffixed import-policy has no matching PR. Timestamp-order v2 is closed-unmerged and retained. Timestamp-order v3/v4 are recorded as merged/archived, but exact archive-ref readback remains outstanding in this pass.
+- RECYCLE-BIN.md appended and committed as `5efdbd51e540f5eb7bd32311a4fa79edb4672201`. No new archive refs and no original-ref mutations.
+- Sole open PR remains #1503 draft; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+## Next safe step
+
+Continue the next `fix/` cursor page after timestamp-order v4; independently resolve the timestamp-order v3/v4 archive aliases before claiming full exact-SHA reconciliation.
