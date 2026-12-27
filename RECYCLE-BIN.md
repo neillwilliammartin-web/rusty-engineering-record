@@ -4859,3 +4859,10 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-pr-ci-cancel-stale-runs-20261214-r2` — `8de7b32d326ebd52d1d5f56dfff479a9b4892173`; PR #298 merged, but branch tip has one workflow commit ahead / one behind. Preserve.
 - `fix/rusty-pr-ci-cancel-stale-runs-20261214` — `8119e58e6dafdd27c1994ae8461a39b3c909f000`; PR #298 merged, but branch tip diverges by two commits ahead / two behind with workflow changes. Preserve.
 - No new archive ref or source-ref change was required. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Inventory count correction — 2026-12-27T06:22:27Z
+
+- Correction to the 06:14:21Z release/test/docs audit: the complete search covered 13 `release/` refs, 4 `test/` refs and 374 `docs/` refs (391 total). **20**, not 8, were initially unindexed across the full set. Five exact merged snapshots were archived and 15 candidates were retained as protected; all 20 are now represented in the register. The earlier wording counted only the first 217-result pass and omitted the 12 additional unindexed documentation refs found on the final page.
+- Follow-up scans also completed: 1,779 refs matching `rusty-` (six missing `feat/` refs were reconciled, one archived, five protected); 732 refs matching `fix-`; and 532 refs matching `release-`. No unregistered refs were found in the latter two groups after the register updates.
+- No branch refs changed in this correction. No deployment, D1/KV mutation, live Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
