@@ -1657,3 +1657,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The new token must be account-owned, scoped to the full Rusty account, with only `Account Analytics: Read`. No write permission is needed. The new secret is not stored in source control and must be added by the owner in GitHub Actions secrets.
 - The reserve-verifier script is excluded from the automatic release path filter; this credential wiring PR will not itself trigger production release. A separate owner-merged marker is required after the new secret is present.
 - The strict 96/96, CPU, D1/Free reserve, no-write, idle, staging, promotion and final readback gates remain unchanged.
+
+
+## 2026-12-27T09:48:20.413Z — split Account Analytics read token from deployment token
+
+- The GitHub release credential repeatedly returned zero rows for the exact missing Cron slot, while the connected Cloudflare read context returned the actual record and full 48/48 partition. The precise token permission is not visible through the current GitHub secret interface, so do not assert a specific missing permission as proven.
+- The Cloudflare Free reserve verifier now uses a separate `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN` only for GraphQL Account Analytics reads. Existing `CLOUDFLARE_API_TOKEN` remains responsible for Worker/Workflow REST readbacks, D1 inventory and controlled deployment operations.
+- The new token needs only account-wide `Account Analytics: Read`; it must not receive write permissions. The workflow fails before the CPU gate if the new secret is absent. The reserve-verifier script is excluded from automatic release path triggers; a separate owner-merged marker is required after the secret is installed.
+- No secret value is read, logged, stored in source or requested in chat. Production remains v471 until all gates pass.
