@@ -1,3 +1,12 @@
+## RUSTY-20261227-014 — 2026-12-27T01:40:00Z — bounded queue recovery and source-freshness safeguards
+
+- Bound notification expiry to three records per sync/selection step; leave remaining expired inbox records for later natural heartbeats and keep them out of reply drafting.
+- Count queued and uncertain comment/reply work before creating more drafts, and cap notification reply queue depth.
+- Expire unsubmitted discussion jobs only when durable source-created timestamps prove they are beyond the 72-hour discovery window.
+- Fail closed before public submission when source freshness evidence is unavailable; never substitute the job's creation timestamp for the source thread timestamp.
+- Preserve visible-unverified actions for GET-only readback and never replay uncertain public submissions.
+- No D1 schema migration or direct production D1 mutation.
+
 ## RUSTY-20261227-011 — 2026-12-27T01:35:00Z — key profile-check reuse to exact scheduled wake
 
 - Pass the durable Workflow scheduled slot into each public-action continuation.
