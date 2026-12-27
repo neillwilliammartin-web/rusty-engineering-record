@@ -162,7 +162,7 @@ test('the first deployed version contains the class but remains on the existing 
   assert.ok(stageVerification.includes('15,45 * * * *'));
 });
 
-test('Workflow API registration occurs only after the deployed class is verified', () => {
+test('Workflow API registration updates the existing resource only after the staged class is live', () => {
   const promoteStage = stepIndex('Promote the exact legacy-safe staging version to 100 percent');
   const register = stepIndex('Create the approved production Workflow resource against the staged class');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
@@ -171,27 +171,57 @@ test('Workflow API registration occurs only after the deployed class is verified
   assert.ok(promoteStage < register);
   assert.match(registration, /--request PUT/);
   assert.ok(registration.includes('workflows/rusty-research-workflow'));
-  assert.match(registration, /RustyResearchWorkflow/);
   assert.match(registration, /WORKFLOW_PREEXISTING/);
-  assert.match(registration, /Reusing the already registered Rusty Workflow resource without updating it/);
-  assert.ok(registration.indexOf('exit 0') < registration.indexOf('--request PUT'));
+  assert.match(registration, /EXISTING_WORKFLOW_ID/);
+  assert.match(registration, /workflow_version_id=/);
+  assert.match(registration, /\.result\.version_id/);
+  assert.doesNotMatch(registration, /Reusing the already registered Rusty Workflow resource without updating it/);
+  assert.doesNotMatch(registration, /exit 0/);
 });
 
-test('pre-existing Workflow resources are reused without a PUT update', () => {
+test('pre-existing Workflow resources are updated in place only after an exact idle and identity recheck', () => {
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
   const register = stepIndex('Create the approved production Workflow resource against the staged class');
-  const registration = releaseWorkflow.slice(register, stepIndex('Verify Workflow resource registration while the old Worker remains live'));
+  const verify = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const preflightBlock = releaseWorkflow.slice(preflight, uploadStage);
+  const registration = releaseWorkflow.slice(register, verify);
 
   assert.match(preflightBlock, /\.result\.id/);
   assert.match(preflightBlock, /workflow_id=/);
   assert.match(registration, /EXISTING_WORKFLOW_ID/);
-  assert.match(registration, /if \[\[ "\$WORKFLOW_PREEXISTING" == "true" \]\]/);
-  assert.match(registration, /echo "workflow_id=\$EXISTING_WORKFLOW_ID"/);
-  assert.match(registration, /exit 0/);
+  assert.match(registration, /\.result\.id == \$id/);
+  assert.match(registration, /\.result\.instances\.running/);
+  for (const status of ['queued', 'running', 'paused', 'waiting', 'unknown', 'waitingForPause', 'rollingBack']) {
+    assert.ok(registration.includes(`.result.instances.${status}`), `update must reject active ${status} instances`);
+  }
+  assert.match(registration, /--request PUT/);
+  assert.match(registration, /"limits":\{"steps":1024\}/);
+  assert.match(registration, /"success_retention":259200000/);
+  assert.match(registration, /"error_retention":259200000/);
+  assert.match(registration, /workflow_id != \$EXISTING_WORKFLOW_ID/);
 });
 
+test('Workflow version readback proves the new latest version and preserved Free settings before final promotion', () => {
+  const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
+  const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
+  const finalVerify = stepIndex('Verify the live Worker bindings and production Workflow resource');
+  const resourceBlock = releaseWorkflow.slice(verifyResource, uploadFinal);
+  const finalBlock = releaseWorkflow.slice(finalVerify, stepIndex('Verify the deployed candidate version receives 100 percent traffic and Cron is unchanged'));
+
+  assert.ok(verifyResource < uploadFinal);
+  assert.match(resourceBlock, /workflow_version_id/);
+  assert.match(resourceBlock, /workflows\/rusty-research-workflow\/versions/);
+  assert.match(resourceBlock, /\.result\[0\]\.id == \$version/);
+  assert.match(resourceBlock, /versions\/\$WORKFLOW_VERSION_ID/);
+  assert.match(resourceBlock, /\.result\.limits\.steps == 1024/);
+  assert.match(resourceBlock, /\.result\.default_retention\.success_retention == 259200000/);
+  assert.match(resourceBlock, /\.result\.default_retention\.error_retention == 259200000/);
+  assert.match(finalBlock, /WORKFLOW_VERSION_ID/);
+  assert.match(finalBlock, /\.result\[0\]\.id == \$version/);
+  assert.match(finalBlock, /\.result\[0\]\.workflow_id == \$id/);
+});
+ 
 test('preflight refuses to stage over a pre-existing Workflow with active or unknown instances', () => {
   const preflight = stepIndex('Record whether the approved Workflow resource already exists before staging');
   const uploadStage = stepIndex('Upload the exact validated candidate as an undeployed Worker version');
