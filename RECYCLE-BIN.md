@@ -6479,3 +6479,23 @@ Ten further candidate/ branches were screened:
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created, and no original refs changed. Closed-unmerged and unique-tail work remains preserved.
 
 PR #1503 was re-read at 2026-12-27T22:26:37.559Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:26:52.400Z UTC — candidate/ branch audit, second batch
+
+Ten more candidate/ branches were screened. All ten current source refs matched their registered SHAs, and all ten existing archive refs independently matched those same SHAs: **10/10 exact, zero mismatches**.
+
+| Branch | PR / evidence | Decision |
+|---|---|---|
+| candidate/durable-ai-quota-lock-20261212 | PR #150 merged; register records distinct quota/allowance-lock work. | Retain original and exact snapshot. |
+| candidate/durable-notification-comment-retries-20261213 | PR #179 merged, but current source tip is a later registered SHA with separate notification retry/status history. | Retain original and exact snapshot; do not infer equivalence from PR closure/merge alone. |
+| candidate/editorial-repair-feedback-20261213 | PR #202 merged; register records unique editorial repair-feedback material. | Retain original and exact snapshot. |
+| candidate/engineering-workflow-timestamps-20261213 | PR #187 merged; documentation-only UTC timestamp/repair workflow history. | Retain original and exact snapshot. |
+| candidate/first-pass-question-answering-20261221 | PR #956 closed unmerged; unique first-pass question-answering behaviour. | Preserve closed-unmerged work. |
+| candidate/fix-d1-replay-validation-order-20261212 | No matching PR; part of the registered 15-branch shared-head group at SHA aec42a6051f34acd5301b09cd53d8746d163d618. | Retain original and exact shared-head snapshot. |
+| candidate/fix-deferred-post-retry-state-20261212 | PR #151 merged; distinct deferred-post requeue/retry handling. | Retain original and exact snapshot. |
+| candidate/fix-frozen-runtime-test-ports-20261221 | PR #954 merged; unique offline replay-port regression coverage. | Retain original and exact snapshot. |
+| candidate/fix-manual-release-validator-main-20261212 | PR #138 merged; register records substantial 230-commit release-validator history and a second PR association. | Retain original and exact snapshot. |
+| candidate/fix-research-profile-log-nesting-20261218 | PR #709 merged; unique research-profile diagnostics candidate, with no deletion recommendation in the register. | Retain original and exact snapshot. |
+
+No new archive refs were created. No original refs were deleted, moved, force-updated or rewritten. Exact snapshots remain audit copies; none of these branches is declared obsolete by this check.
