@@ -7753,3 +7753,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Current source versus PR heads: #357 +19; #369 +15 and +26 against the two PR heads; #387 exact; heartbeat-import branch exact against #1392 and +24 against older #1388; #1394 exact; #1393 exact. Existing register snapshots are already present for the voice/fairness branch and current-main import branch. No new archive refs created.
 - No-PR evidence-hardening branches compared with main: evidence-packet-hardening +9/-964; heartbeat-evidence-hardening +9/-956; packet-validator +2/-995. These are distinct divergent candidates, not safely retired. Full-voice-variety remains protected; its comparison with main is deeply divergent and it has an exact archive snapshot.
 - Preserve all closed-unmerged branches, all no-PR branches and every unique tail. The current-main import PR #1394 is merged and exact-snapshotted; do not confuse that with the separate closed-unmerged import/review/validator candidates. No production/public/Cloudflare/Worker/D1/KV activity.
+
+
+## 2026-12-27T23:12:40.744Z UTC — chore/ branch audit (3 branches)
+
+- Three chore branches screened. All three current source tips match their existing archive snapshots exactly.
+- D1 read-efficiency migration source has two closed-unmerged PRs (#476/#477); current branch equals newer #477 head and is one commit ahead of older #476. Preserve as protected D1 source/migration work; do not merge or apply migrations under current production constraints.
+- Streamlined timestamped operations #186 and controlled release workflow #1016 are merged and exact to their current archive snapshots. No new archive refs created.
+- No original-ref changes/deletions/rewrites and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
