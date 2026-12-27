@@ -2493,8 +2493,9 @@ export async function runHeartbeat(input, ports) {
       .filter(state => state?.intent).map(state => state.jobId));
     for (const candidate of stale) {
       if (jobsWithPublicIntent.has(candidate.id) || candidate.payload?.communityReservationKey) continue;
-      const expired = transitionJob(candidate, 'failed', {
-        reason: candidate.staleExpiryReason ?? 'comment-expired-before-immediate-publish',
+      const { staleExpiryReason, ...jobToExpire } = candidate;
+      const expired = transitionJob(jobToExpire, 'failed', {
+        reason: staleExpiryReason ?? 'comment-expired-before-immediate-publish',
         nextAttemptAt: null
       });
       const saved = await ports.storage.updateJob(expired);
