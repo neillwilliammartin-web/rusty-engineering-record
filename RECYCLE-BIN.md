@@ -7496,3 +7496,12 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - PR associations: #1456 merged; #1047, #696, #474, #1454 closed-unmerged; #479, #472, #478 merged; #1441 merged. fix/rusty-consolidated-reliability-20261223 has no matching PR association confirmed.
 - PR-head reconciliation: #1047, #696, #1454 and #1441 source tips equal their PR heads. #479 is one commit ahead of its merged PR head; #474 is two commits ahead of its closed-unmerged PR head; #472 is two commits ahead of its merged PR head; #478 is one commit ahead of its merged PR head. Preserve all four unique tails for review. #1456 is three commits ahead of its merged PR head and remains protected. Closed-unmerged #1047/#696/#474/#1454 remain protected regardless of exact snapshot matches.
 - All ten current source/archive pairs compare identical except #1456's three-commit tail. No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:00:17.984Z UTC — fix/ profile, readback and public-event audit (10 branches)
+
+- Ten profile-check, cooldown, readback-completion, PR-CI and public-event branches screened. All ten current source/archive comparisons are identical (10/10 exact SHA matches).
+- PR associations: #297 closed-unmerged; #1459 merged; #932 merged; #1451 merged; #445/#448/#447 closed-unmerged; #1435 merged. The profile-check summary carry-forward branch has no PR. The separate public-action-event-ids branch points exactly to the merged #1434 commit.
+- Preserve #297 and #445/#448/#447 as closed-unmerged work; preserve the no-PR profile-check summary branch. Merged #1459/#932/#1451/#1435 and #1434 event-IDs are exact-snapshotted. No new archive refs.
+- Correction to prior protected-tail note: profile-check wake-slot branch now equals merged PR #1451 head exactly; the older claim of five unique commits is stale. All ten current tips are retained unchanged.
+- No original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
