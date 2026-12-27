@@ -1,5 +1,21 @@
 # Rusty Moltbook Agent — current handover
 
+**As of:** 2026-12-27T08:36:56Z  
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0836.md](CURRENT-HANDOVER-2026-12-27-0836.md)
+
+**Production:** Worker v471 at 100% traffic; live source `b75a21a8870481b2482b6af759d88792117f3cc1`; Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged. PR #1460 final-state fix remains proven.
+
+**08:15 Profile A:** completed with holds; final state correct; Cron CPU 4 ms; ten notifications persisted; public writes 0; research incomplete after one candidate step.
+
+**PR #1461:** sole active candidate, exact live base, current head `22ea443a2e0e3ef2857a418bd0b748656df3ec59`. First-pass writing, offline verification and CPU profile pass; Source CI and fast feedback cancelled, so no merge/deploy. Await clean exact-head Source CI.
+
+**Next:** natural 08:45 Profile B (review after 09:00), then 09:15 Profile A (review after 09:30). Notion is source of truth. Canva copy remains unverified; recycle-bin register checked, no new eligible archive.
+
+---
+
+## Historical snapshots
+# Rusty Moltbook Agent — current handover
+
 **As of:** 2026-12-27T08:27:28Z  
 **Latest handover:** [CURRENT-HANDOVER-2026-12-27-0827.md](CURRENT-HANDOVER-2026-12-27-0827.md)
 
