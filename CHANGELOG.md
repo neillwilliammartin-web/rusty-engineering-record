@@ -1,3 +1,8 @@
+## RUSTY-20261227-012 — 2026-12-27T02:35:00Z — bulk-read stale scheduled-post action state
+
+- **Reason:** stale scheduled-post expiry and held-post recovery can inspect many jobs in one heartbeat. Individual intent/outcome reads can approach Cloudflare D1's 50-query per-Worker-invocation ceiling.
+- **Decision:** reuse bounded bulk action-state lookups for stale post expiry and held-post recovery, with a cached fail-closed fallback. If the bulk read is unavailable, a job remains held and is never treated as proof that no public action occurred.
+- **Safety:** no change to public-write limits or recovery rules; uncertain intents remain readback-only. No D1 writes, public activity, or deployment.
 ## RUSTY-20261227-010 — 2026-12-27T02:34:00Z — carry D1 invocation-limit classification into consolidated queue candidate
 
 - **Reason:** the 01:45 incident exposed Cloudflare D1's separate per-Worker-invocation query ceiling. Existing compatibility checks classified daily row-read/write exhaustion but did not recognise this 50-query invocation limit.
