@@ -1,3 +1,13 @@
+## 2026-12-27T09:20:25.280Z UTC — move scheduled CPU analytics buffer to 30 minutes
+
+- Controlled release run #52086531698 on merge SHA `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` failed safely because the second 24-hour scheduled-Cron query returned 47/48 rows. The release log did not identify the missing timestamp; the precise cause remains unproven. All prior source, writing, offline CPU, dry-run, no-migration/no-production-D1-write and D1 reserve gates passed. No Worker upload or promotion occurred.
+- Independent read-only Cloudflare checks using a 30-minute ingestion buffer over `2026-12-25T08:42:00Z`–`2026-12-27T08:42:00Z` returned 48/48 unique successful slots in each adjacent 24-hour half (96/96 combined).
+- Decision: keep the existing two 24-hour queries, five bounded read-only attempts per half (30 seconds apart), and exact per-half/combined validation. Increase only the scheduled CPU analytics ingestion buffer from 10 to 30 minutes so the newest included natural slot has more time to appear. The lookback remains exactly 48 hours and still requires all 96 natural `:15`/`:45` slots.
+- Missing, duplicate, invalid, wrong-script, wrong-Cron, failed-status or GraphQL-error evidence still fails closed with sanitized diagnostics. No sample is fabricated or substituted.
+- No CPU threshold, 48-hour lookback, 96-slot requirement, Cloudflare Free/D1 reserve, Worker runtime/configuration, D1/KV, Workflow, Cron schedule, model, secret, plan, budget or public-action safeguard is changed. This is release-preflight-only. No manual retry, upload, staging promotion or bypass.
+
+---
+
 ## 2026-12-27T09:17:59.626Z UTC — retain 24-hour partition and extend per-window diagnostics/retry
 
 - Controlled release #52086531698 on PR #1476 merge `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` passed all prior gates through D1 reserve, then failed closed because the second 24-hour scheduled-CPU query returned 47 of 48 expected natural slots. No upload or promotion occurred.
