@@ -54,7 +54,7 @@ if (verification.ok && verification.body?.success === true) {
   console.log(JSON.stringify({
     tokenVerification: 'success',
     tokenStatus: verification.body.result?.status ?? 'unknown',
-    tokenIdPresent: Boolean(verification.body.result?.id),
+    tokenId: verification.body.result?.id ?? null,
     expiresOn: verification.body.result?.expires_on ?? null
   }));
   const tokenId = verification.body.result?.id;
