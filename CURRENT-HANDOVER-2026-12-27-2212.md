@@ -865,3 +865,14 @@ Continue the docs/ family from the next ten names after docs/rusty-heartbeat-evi
 ## Next safe step
 
 Continue docs/ from cursor MjQw in another bounded ten-branch batch. Preserve closed-unmerged and unmatched index evidence.
+
+
+## 2026-12-27T22:44:35.525Z UTC — docs/ branch audit, batch 8
+
+- Ten operating-history/behaviour branches screened: #1384, #504, #544, #868, #872, #1093, #729, #730, #1077 and #738.
+- Nine selected source/archive pairs matched exactly. #504, #729 and #730 are closed-unmerged; #544, #868, #872, #1093 and #738 are merged. #1077 has a one-commit tail beyond its merged PR head. #1384's current source matches its PR head, conflicting with an older note claiming eight unique commits; keep protected until reconciled.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the docs/ family with the next ten branches after docs/rusty-post-comedy-standard-20261218 on the 74-result page at cursor MzAw. Preserve historical runtime and operating-state records; never treat old Worker versions as current production instructions.
