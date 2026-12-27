@@ -2283,3 +2283,13 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Decision: preserve the two non-overlapping 24-hour queries and existing 10-minute ingestion buffer, retry only an incomplete half up to three times with 20-second waits, and log actual/valid counts, GraphQL errors and missing UTC slots. Still require exactly 48/48 in each half and 96/96 overall. If incomplete after retries, fail closed. No threshold, reserve, Cron, runtime or public-safety change.
 - The archived PR #1478 source branch contained the desired per-half retry and missing-slot diagnostics, but its Source CI had one stale request-count assertion. New candidate will be based on exact current release head `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` and correct the test to expect six requests when both halves exhaust three attempts.
 - Production GET confirms Worker v471 remains at 100% traffic, Cron unchanged. Recorded at `2026-12-27T09:17:38.538Z`.
+
+
+## 2026-12-27T09:58:29.241Z — stop release pending fresh Cloudflare analytics credential
+
+- Runs #52087921196, #52089212393 and #52089752024 all stopped before upload at the strict 96-slot scheduled-Cron CPU evidence gate. The latest exact-minute query returned zero rows on all three attempts under the GitHub release credential.
+- Independent Cloudflare read-only context returned the missing 07:45:46Z record in its exact minute and the full 48/48 partition. This proves a credential-view discrepancy, not the precise missing permission.
+- Do not reduce 96/96, substitute connected-context rows, or rerun manually. Production remains v471 at 100% traffic.
+- Recommended owner action: refresh GitHub Actions `CLOUDFLARE_API_TOKEN` with a token retaining all current deployment/D1/Worker/Workflow permissions plus account-wide `Account Analytics: Read`. Never paste the token into chat.
+- PR #1493's separate-token workflow change was closed unmerged because the protected release workflow requires separate owner review. No bypass or credential modification was made.
+- After the owner confirms the secret update, use a new owner-merged release marker and the normal controlled release. Keep all existing deployment gates intact.
