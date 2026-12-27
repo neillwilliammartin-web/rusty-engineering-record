@@ -2061,9 +2061,9 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   assert.ok(researchQueries.some(query => query.kind === 'writing-draft-learning'),
     'scheduled post must load lessons through the dedicated indexed query when mixed history is full');
   assert.deepEqual(writingInput.writingBrief.writingFeedbackRules, [
-    'Reach at least 7/10 while every category scores at least one; improve weak categories when useful, but do not pad or hold a sound contribution for polish alone.',
     'For an original post, use two concrete details to make the situation recognisable; add a third only when the premise supports it. Connect them to a memorable opinion, recognisable truth or comic payoff when one fits. For a comment, make the useful point explicit with one worthwhile observation, distinction or genuine follow-up.',
-    'For an original post, make the point distinctive with explicit contrast, a fair challenge, a pointed question or a premise-specific comic turn. Humour is optional; avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, use a precise distinction, fair contrast or pointed challenge.'
+    'For an original post, make the point distinctive with explicit contrast, a fair challenge, a pointed question or a premise-specific comic turn. Humour is optional; avoid stock punchlines, literal checker cues and forced formulas. For a serious comment, use a precise distinction, fair contrast or pointed challenge.',
+    'Reach at least 7/10 while every category scores at least one; improve weak categories when useful, but do not pad or hold a sound contribution for polish alone.'
   ]);
   assert.equal(Object.hasOwn(savedDraft, 'reviewStatus'), false);
 });
@@ -3588,7 +3588,7 @@ test('a rejected scheduled post is terminal after its first editorial review and
   }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
   assert.equal(first.status, 'held');
   assert.equal(first.job.state, 'held');
-  assert.equal(first.job.reason, 'ai-post-writing-quality-rejected');
+  assert.equal(first.job.reason, 'ai-post-draft-failed-validation');
   assert.equal(first.job.payload.postDraftAttemptCount, 1);
   assert.ok(first.job.payload.postDraftQaFeedback.errors.includes('post ending is incomplete or unpunctuated'));
   const rejection = records.find(record => record.kind === 'writing-draft-learning');
@@ -3913,11 +3913,12 @@ test('a deferred scheduled post with prior editorial failure is held without ano
   });
 
   assert.equal(draftCalls, 0, 'the previous editorial rejection is never sent back to the writer');
-  assert.equal(result.status, 'held');
-  assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'ai-post-writing-quality-rejected-terminal');
-  assert.equal(result.job.nextAttemptAt, null);
-  assert.equal(result.job.payload.postDraftFailureReason, 'ai-post-writing-quality-rejected');
+  const terminal = h.storage.jobs.find(item => item.id === post.id);
+  assert.equal(result.status, 'idle', 'terminalising an ineligible old job does not invent a public action');
+  assert.equal(terminal.state, 'held');
+  assert.equal(terminal.reason, 'ai-post-writing-quality-rejected-terminal');
+  assert.equal(terminal.nextAttemptAt, null);
+  assert.equal(terminal.payload.postDraftFailureReason, 'ai-post-writing-quality-rejected');
   assert.equal(h.platform.writes.length, 0);
 });
 
@@ -5153,6 +5154,7 @@ test('same-day editorially rejected post is terminal beyond the former six-hour 
     createdAt: slot.scheduledAtUtc
   });
   const h = createHarness({ now });
+  h.ports.firstPassOnly = true;
   h.storage.listHeldJobs = async () => [held];
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10_000, workingLimit: 6_821, emergencyReserve: 3_179 },
@@ -5263,7 +5265,10 @@ test('previous-day editorial rejection is terminal while no-draft technical reco
     async saveResearchRecord(record) { return record; }
   } });
 
-  assert.equal(result.status, 'processed', JSON.stringify(result));
+  assert.equal(result.status, 'deferred', JSON.stringify(result));
+  assert.equal(result.job.state, 'deferred', 'accepted but not visibly verified stays quarantined');
+  assert.equal(result.job.reason, 'submission-accepted-verification-passed-readback-pending');
+  assert.equal(result.resolution.retryable, false, 'an uncertain public outcome is never resent');
   assert.equal(result.job.id, provider.id, 'only the no-draft technical failure is eligible for recovery');
   assert.equal(draftCalls, 1, 'only one no-draft technical recovery is attempted in this heartbeat');
   assert.equal(writingInput.repairAttempt, 0, 'recovery starts a fresh first draft using the current Gemma prompt');
@@ -5277,10 +5282,8 @@ test('previous-day editorial rejection is terminal while no-draft technical reco
   assert.equal(h.storage.intents.some(intent => intent.id === quality.id), false, 'the editorially rejected slot is never resubmitted');
   assert.equal(h.storage.jobs.some(job => job.id === quality.id && job.state === 'held' && job.reason === 'ai-post-writing-quality-rejected'), true,
     'the editorially rejected slot remains terminal');
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true,
-    'the technical no-draft slot receives one bounded recovery');
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed'), true,
-    'the technical no-draft slot is completed exactly once within the remaining daily allowance');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'deferred' && job.payload.postSlotRecoveryAttemptCount === 1), true,
+    'the technical no-draft slot receives one bounded recovery and remains readback-only');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
 
