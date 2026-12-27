@@ -3384,3 +3384,44 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - Preserve closed-unmerged candidate/release work, including PRs #1315, #1145, #1055, #958, #1036, #1332 and #1334. Also preserve candidate branches without an associated PR until their contents and unique commits are reconciled.
 - Keep the dedicated current diagnostic/evidence branches protected: `diagnostic/rusty-cron-cold-start-cpu`, `evidence/heartbeat-20261226-0245-profile-b-review`, and its `-v2` counterpart. These are not routine stale candidates.
 - No source refs were deleted, moved, rewritten or force-updated. No production resources, D1 data, secrets, or live Moltbook activity were touched.
+
+
+## Archive record — 2026-12-27T03:23:03Z — merged PR #1374
+
+- **Source branch:** `fix/local-challenge-failure-recovery-isolation-20261226` (original ref retained; current tip `0417fa9a6292cb37c56dc846a6c88ae453def07b`).
+- **Exact archived commit:** `0417fa9a6292cb37c56dc846a6c88ae453def07b` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-local-challenge-failure-recovery-isolation-20261226-0417fa9a`.
+- **Related PR:** #1374 — Isolate non-retryable local challenge failures from comment starvation; merged as `035322dc65722c10dabba3fd382fe0c3f16af14e`.
+- **Content:** prevents locally invalid challenge failures from blocking unrelated comment work; keeps challenge failures isolated and non-retryable.
+- **Verification:** archive ref independently read back at exact PR-head SHA; verified. Source branch still points at the PR head.
+- **Safety:** no source ref deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
+
+## Archive record — 2026-12-27T03:23:03Z — merged PR #1409
+
+- **Source branch:** `fix/profile-b-rss-reserve-first-pass-question-20261226` (original ref retained; current tip `a87eeaf4e456af90e9ecad73490863fba4603c79`).
+- **Exact archived commit:** `a87eeaf4e456af90e9ecad73490863fba4603c79` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-profile-b-rss-reserve-first-pass-question-20261226-a87eeaf4`.
+- **Related PR:** #1409 — Reserve Profile B optional research capacity for RSS and improve first-pass question answers; merged as `c0233f5bdd51f13e7bb4545970a86f000176022a`.
+- **Content:** reserves Profile B optional research capacity for RSS while preserving protected discovery/thread-read limits, and improves first-pass question alignment.
+- **Verification:** archive ref independently read back at exact PR-head SHA; verified. Source branch still points at the PR head.
+- **Safety:** no source ref deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
+
+## Archive record — 2026-12-27T03:23:03Z — merged PR #1355
+
+- **Source branch:** `fix/profile-comment-25-25-and-cpu-window-20261225` (original ref retained; current tip `286ea3a4b1f233b1166f1c6b0a0722721e73fe71`).
+- **Exact archived commit:** `41d775f44bbc7a9833ba7187050c70a32ee26a1d` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-profile-comment-25-25-and-cpu-window-20261225-pr-head-41d775f4`.
+- **Related PR:** #1355 — Enforce 25/25 comment allocation and fix CPU-history boundary; merged as `f59b8b8fdcc218a7959eba0efe2e8874de7494ae`.
+- **Content:** 25/25 profile opportunity allocation within the shared daily ledger and correction to the CPU-history window boundary.
+- **Verification:** archive ref independently read back at exact PR-head SHA; verified. Source branch has advanced beyond the merged PR head; the exact merged PR head was preserved separately and the original branch tip was not altered.
+- **Safety:** no source ref deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
+
+## Archive record — 2026-12-27T03:23:03Z — merged PR #1353
+
+- **Source branch:** `fix/profile-fair-comment-pacing-20261225` (original ref retained; current tip `2aa17f4220cdc813ccc0eab3ac6b31dd1a946788`).
+- **Exact archived commit:** `2aa17f4220cdc813ccc0eab3ac6b31dd1a946788` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-profile-fair-comment-pacing-20261225-2aa17f42`.
+- **Related PR:** #1353 — Balance the shared 50-comment pacing opportunities across both profiles; merged as `ed0ed7044dd9b18fed11d142f5e30fa663808997`.
+- **Content:** fairly distributes shared 50/day comment opportunities across the two profiles without turning 25 into an independent hard cap.
+- **Verification:** archive ref independently read back at exact PR-head SHA; verified. Source branch still points at the PR head.
+- **Safety:** no source ref deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
