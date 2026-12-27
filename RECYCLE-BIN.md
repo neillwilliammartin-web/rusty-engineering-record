@@ -6209,3 +6209,23 @@ Ten further page-6 branches were reviewed:
 Eight existing archive/source comparisons passed: **8/8 identical, zero mismatches**. Branches with unique/divergent tails and closed-unmerged safety evidence remain protected. No new archive refs were created and no original refs changed.
 
 This is a targeted sample, not a complete page audit. PR #1503 was re-read at 2026-12-27T22:19:41.617Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:20:13.471Z UTC — next page-6 branch audit batch
+
+Ten branches reviewed:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/verification-notification-discussion-fairness-20261218 | PR #734 merged; existing archive ref exactly matches source SHA edbfab5e76436c62c327233446825b17266c2f60. | Already archived; retain original. |
+| fix/verification-ocr-and-notification-backlog-20261214 | PR #320 merged, but the register records substantial later work requiring explicit equivalence review. | Protect; no archive. |
+| fix/verification-precision-diagnostic-20261223 | PR #1100 closed unmerged; branch is one commit ahead of its PR head. | Protect unique follow-up; no archive. |
+| fix/verified-public-outcome-reporting | PR #757 merged; existing archive ref exactly matches source SHA 6f7a845fad4179c878dc27c15de9d7e9504260f4. | Already archived; retain original. |
+| fix/verified-visible-comment-recovery-isolation-20261226 | PR #1371 closed unmerged/superseded by #1372; both the tested PR-head snapshot and later branch-tip snapshot exist and match exactly. | Already snapshotted at both relevant SHAs; retain original. |
+| fix/verified-workflow-incidents-20261225 | PR #1347 closed unmerged; register records an additional reserve-verifier change beyond merged #1348. | Protect unique evidence; no archive. |
+| fix/visible-comment-recovery-final-20261226 | PR #1373 closed unmerged; description explicitly says superseded by merged #1372. Existing branch-tip snapshot matches SHA 45764677f3137acee7f9dad650e0883c7a16c8c4. | Already archived; retain original. |
+| fix/wake-readback-not-attempt-20261225 | PR #1343 merged; register records distinct later reporting/test changes beyond the merge. | Protect unique follow-up; no archive. |
+| fix/wire-daily-post-slot-scheduler-20261225 | PR #1354 merged; register records distinct later Workflow runtime/test changes beyond the merge. | Protect unique follow-up; no archive. |
+| fix/worker-usage-model-plan-clarity-20261222 | PR #999 merged; register records one additional deploy-live-release Workflow commit beyond the merge. | Protect unique release-workflow change; no archive. |
+
+Four existing archive refs were independently compared with their recorded SHAs: 4/4 identical, zero mismatches (PR #734, PR #757, both #1371 snapshots, and #1373 branch-tip snapshot). No new archive refs were created. Branches with unique post-merge or closed-unmerged work remain protected. No original refs were deleted, moved, force-updated or rewritten. This is a targeted sample, not completion of the full audit.
