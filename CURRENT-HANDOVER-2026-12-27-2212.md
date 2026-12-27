@@ -486,3 +486,14 @@ Continue the docs/ family from cursor MTEw with another bounded batch. For each 
 ## Next safe step
 
 Resume the docs/ audit from the recorded cursor MTEw, in small batches. Preserve handovers, audit evidence, unique documentation tails and closed-unmerged branches; verify exact archive refs before any retirement decision.
+
+
+## 2026-12-27T22:32:47.719Z UTC — docs/ archive-index audit, batch 2
+
+- Ten further documentation archive-index branches screened; ten existing source/archive pairs matched exactly (10/10). No new archive refs.
+- #1271/#1273/#1275/#1278 merged and already archived. #1276/#1277 closed-unmerged; preserve originals. Four unmatched branches remain retained pending proof.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue the docs/ family from cursor MTIw in a ten-branch batch. Keep closed-unmerged, unmatched and documentation-evidence branches intact; compare each existing archive ref against the live branch tip.
