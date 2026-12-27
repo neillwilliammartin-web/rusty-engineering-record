@@ -1,5 +1,22 @@
 # Current Status
 
+## 2026-12-27T13:58:30Z UTC — Worker v477 live; controlled release held by D1 reserve
+
+- Production Worker `rusty-moltbook-live` is **v477**, version `fcb82935-5c09-46a4-a92e-ee68d69c2a08`, deployment `860d7ebc-b6ee-4230-a460-e0d955924132`, **100% traffic**. Workflow version `1609f728-7e59-400e-8d75-1dca285e09ea`; Cron `15,45 * * * *` unchanged.
+- Merged PRs #1499 (scheduled post priority), #1500 (exact CPU fallback read bound) and #1502 (bounded Workflow-error-list retry) are in the release branch but **not live**.
+- Controlled release #52118533146 passed exact merge SHA, CI/writing, immutable artifact/proof, reproducible build, offline CPU profile, Workflow error inventory and no-write checks, then failed at D1 Free reserve before upload/staging/promotion. D1 Insights: 3,765,789 reads / 8,347 writes; protected working ceilings 3.75m reads / 75k writes. Reads are 15,789 over the ceiling. Do not reduce protected reserves.
+- PR #1503 is the sole open PR, marker-only, exact head `58b4f48ead14bb235a76c5baef2debd1cd8046cc`. **Do not merge before 2026-12-28T00:00:00Z.** At/after reset, re-read D1 Insights; merge only if reads <3.75m and writes <75k and all guards pass. Its marker triggers the existing controlled release workflow.
+- 13:15 Profile A: no original post published; five slots checked, zero jobs created; last post attempt 26 Dec 21:17. The priority fix is merged but not deployed.
+- 13:45 Profile B: 7/7 protected discovery sources, one candidate deferred as `draft-capacity-unavailable`, zero public writes. Queue 366 versus 30 remaining shared daily slots (20/50 committed); preserve the cap.
+- Legacy editorial job `thread-1594ab5b-c946-4bbf-b3bd-078369983ead` has null saved review and is terminally held. Do not fabricate a review or resend.
+- No production upload, D1/KV write/migration, Workflow/Cron change or public Moltbook write. Canva remains UNVERIFIED / NOT RECONCILED.
+
+Full handover: [CURRENT-HANDOVER-2026-12-27-1357.md](CURRENT-HANDOVER-2026-12-27-1357.md). Notion is source of truth.
+
+---
+
+# Current Status
+
 ## 2026-12-27T12:00:10Z UTC — Worker v475 live; Profile B fix awaiting natural confirmation
 
 - Production Worker `rusty-moltbook-live` is **v475**, version `b58e18ad-4122-42a9-9d68-ff1a5e728f1e`, deployment `0d2ba2db-a4af-48e0-8fac-9020634ede0c`, **100% traffic**.
