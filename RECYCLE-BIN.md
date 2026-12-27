@@ -3709,3 +3709,47 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Post-merge tail:** four post-merge commits containing pooled-community-writing code/tests, also delivered by merged PR #425.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-first-pass-flat-verification-voice-20261215-13134634`.
 - **Disposition:** merged branch snapshot preserved at exact current tip, including any post-merge tail. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+# Archive record — 2026-12-27T04:08:47.145Z
+
+- **Source branch:** `fix/rusty-first-pass-slo-structured-confidence-20261215` (original ref retained; no deletion).
+- **Exact archived commit:** `f6fcb4cfd11b022cd43b362fc1de5210fe5bbcef` (same as merged PR #389 head).
+- **Related PR:** #389 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-first-pass-slo-structured-confidence-20261215-f6fcb4cf`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:08:47.145Z
+
+- **Source branch:** `fix/rusty-first-pass-writing-gate-clean-20261216` (original ref retained; no deletion).
+- **Exact archived commit:** `66f2e6267fbf7157ee2d7de290fb06c1edaa2b1a` (same as merged PR #555 head).
+- **Related PR:** #555 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-first-pass-writing-gate-clean-20261216-66f2e626`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:08:47.145Z
+
+- **Source branch:** `fix/rusty-follow-readback-provider-20261216` (original ref retained; no deletion).
+- **Exact archived commit:** `6fff751ff0154fde309ad179bbc59fda921843af` (same as merged PR #487 head).
+- **Related PR:** #487 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-follow-readback-provider-20261216-6fff751f`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:08:47.145Z
+
+- **Source branch:** `fix/rusty-gemma-force-direction-preflight-20261215` (original ref retained; no deletion).
+- **Exact archived commit:** `80bd3cb5238255b173eeee44016b8b1030aeef70` (same as merged PR #431 head).
+- **Related PR:** #431 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-force-direction-preflight-20261215-80bd3cb5`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:08:47.145Z
+
+- **Source branch:** `fix/rusty-gemma-native-input-research-recovery-20261215` (original ref retained; no deletion).
+- **Exact archived commit:** `0148d3961db497fc55cebe024509d340d2e8ca63` (same as merged PR #429 head).
+- **Related PR:** #429 merged.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-gemma-native-input-research-recovery-20261215-0148d396`.
+- **Disposition:** exact merged PR-head snapshot preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
