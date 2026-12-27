@@ -4395,3 +4395,15 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-comment-lane-isolation-20261224` — `f06e095074d26ec2dc90c15dfb27c80e9df46df7`; PR #1299 merged, but branch tip has 5 commits ahead / 1 behind with distinct research-selector and public-action coordination changes/tests. Keep protected.
 - `fix/rusty-comment-starvation-consolidated-20261224` — `608a9bf3bd0c281a49d511bfac1ef550015805f0`; PR #1298 closed unmerged. Keep protected.
 - No new archive ref or source-ref change was required. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Branch reconciliation and archive audit — 2026-12-27T05:59:28Z
+
+- Reviewed eight additional unregistered branches. Four exact merged-commit snapshots were archived; the other four remain protected due to closed-unmerged status or unique source-only commits.
+- **Archived:** `fix/sync-source-ci-trigger-release`, exact SHA `c5e02508181ee24765ff8516178a0ea48fa0ba75`; PR #762 merged as `8d94e106513e32eec7e0ecae1a0e33de94238085`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-sync-source-ci-trigger-release-c5e02508`.
+- **Archived:** `fix/test-rusty-workflow-activation-timestamp-20261223`, exact SHA `89aa0349f8be4eb6b18131907485742ef4106936`; PR #1028 merged as `ea4d62de4ba0f7da70c2c5c31de1a2068a715694`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-test-rusty-workflow-activation-timestamp-20261223-89aa0349`.
+- **Archived:** `fix/v323-comment-budget-readback-20261220`, exact SHA `a49633a9b66c73945a3ce95eccc8cf9632d08f1d`; PR #933 merged as `5bc0e7a762d2fae193a7803ba7e9c3f7460e3565`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-v323-comment-budget-readback-20261220-a49633a9`.
+- **Archived exact merged-commit ref:** `fix/usage-model-second-check-comment-20261222`, exact SHA `fefedede38cb052fbabb38d2a5d8152ff48f3b66`, which is the verified merge commit of PR #1000. Archive: `archive/recycle-bin/2026-12/branch-fix-usage-model-second-check-comment-20261222-fefedede`.
+- All four original and archive refs were independently read back at their exact SHAs. Original source refs retained unchanged.
+- **Protected:** `fix/verification-decimal-feedback-diagnostics-20261223` has two source-only parser/test commits beyond PR #1098; `fix/utc-post-attempt-reconciliation-20261223` and `fix/v359-heartbeat-report-counter-research-diagnostics-20261223` are closed unmerged; `fix/verification-comment-notification-flow-20261214` is closed unmerged. Preserve.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
