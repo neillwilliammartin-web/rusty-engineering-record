@@ -5209,3 +5209,21 @@ No original refs deleted, moved, rewritten or force-updated. PR #1503 remains pr
 | `fix/exact-cron-observability-window-20261227-v2` | `03a9c23091186e60fdf497157edc2ced044b81e3` | `archive/recycle-bin/2026-12/branch-fix-exact-cron-observability-window-20261227-v2-03a9c230` | PASS — archive and original ref match |
 
 Both exact commits are ancestors of merged PR #1476's final head; no unique commits existed beyond the accepted history. Archive-only snapshots; original refs retained unchanged. No deletion, move, rewrite or force-update.
+
+
+## 2026-12-27T21:22:00Z — branch-prefix inventory: protected unregistered work, not archived
+
+Read-only prefix inventory traversed 565 `fix/` refs and 374 `docs/` refs (plus all returned `release/`, `test/`, `evidence/`, `diagnose-`, `feature/`, `chore/`, `perf/`, `refactor/`, `hotfix/` and `bugfix/` results). The following refs were not yet represented in the recycle register and are deliberately protected because they contain unique diagnostics, release evidence, workflow/test coverage or unreviewed follow-up work. They are **not** archived or classified obsolete:
+
+| Branch | Exact current SHA | Why protected |
+|---|---|---|
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1` | Source CI workflow adds CPU-history regression test paths; workflow/test guard follow-up, no PR found in latest 100. |
+| `fix/cloudflare-cron-cpu-per-window-retry-20261227` | `932e74bb9d62002b5dd10e5ae979c8d29d8257c6` | Unique release-marker record for per-window retry diagnostic candidate. |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | `318da41ff5bd262fd61d1ea854501494ae8a4b37` | Unique release-runbook evidence for partitioned CPU history gate. |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | `fb5277327f1cd4b4919fdee985d430fd2fda3fcf` | Decision log, release marker and runbook evidence for the partitioned CPU gate. |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc` | Unique decision-log and regression evidence for per-window retry behavior. |
+| `fix/exact-cron-observability-window-20261227-v2` | `03a9c23091186e60fdf497157edc2ced044b81e3` | Test-only follow-up changes the protected Observability read-budget regression; retain for review. |
+| `fix/post-readback-reserve-and-post-diversity-20261227` | `c5fbb7b4fb97047aa5404aa22a7633005d29c80e` | Unreviewed test-only follow-up asserts original-post style rotation against recent history. |
+| `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | PR #1483 merged head plus two unique decision-log/release-marker audit corrections; protected evidence branch. |
+
+No refs changed during this inventory. Do not archive these until each is reconciled with current main/release content and its evidence value or follow-up owner is resolved. No delete/move/force-update/rewrite.
