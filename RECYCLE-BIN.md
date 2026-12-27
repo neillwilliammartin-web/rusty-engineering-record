@@ -1,3 +1,17 @@
+## 2026-12-27T21:27:00Z UTC — archive namespace reconciliation: three unindexed refs
+
+The complete paginated `archive/` branch search returned **2,016 refs** (20 full pages plus 16 on page 21; page 22 empty). Three archive refs were not previously named in this register. All three were read back and their exact SHAs confirmed against their source refs:
+
+| Existing archive ref | Original source ref | Exact SHA | Register treatment |
+|---|---|---|---|
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-analytics-query-split-20261227-e5d25015` | `fix/cloudflare-analytics-query-split-20261227` | `e5d250155cdfe9eae60559a1b3742c79b3147b5d` | Alias snapshot for already-registered closed duplicate PR #1467; canonical archive ref is `archive/recycle-bin/2026-12/pr-1467-cloudflare-reserve-query-duplicate-e5d25015`. Both archive refs and the original source ref resolve to this SHA. |
+| `archive/recycle-bin/2026-12/branch-fix-profile-a-checkpoint-release-retry-20261227-27bcf0e8` | `fix/profile-a-checkpoint-release-retry-20261227` | `27bcf0e8695a04679af4c5dc5491b4d1def8ba27` | Alias snapshot for already-registered PR #1465, which remains parked for optional AI daily-quota/checkpoint owner review. Canonical archive ref is `archive/recycle-bin/2026-12/pr-1465-profile-a-checkpoint-followup-27bcf0e8`. Both archive refs and the original source ref resolve to this SHA. The original branch remains protected. |
+| `archive/recycle-bin/2026-12/exact-cron-observability-v1-bbdaf883` | `fix/exact-cron-observability-window-20261227` | `bbdaf883881ab8a790d99e1d748eeb42417b39ba` | Forensic snapshot of an unresolved branch with six commits ahead of the current release branch. No PR lifecycle/supersession proof was found in the latest 100-PR inventory. This is a snapshot record only; keep the original source branch protected and do not classify it as obsolete or delete it. |
+
+No new archive refs were created in this reconciliation. No source ref was moved, deleted, force-updated or rewritten. The three pre-existing snapshots are now explicitly indexed without changing their original disposition.
+
+---
+
 ## 2026-12-27T21:03:30Z UTC — three stale candidate refs archived and independently verified
 
 | PR | Original source branch | Exact SHA | Archive ref | Disposition |
