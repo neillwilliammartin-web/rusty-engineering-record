@@ -1164,7 +1164,7 @@ test('default initial-discussion drafting capacity is three while preserving the
   assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 3);
 });
 
-test('legacy open comment jobs do not consume today's authoritative shared publishing capacity', async t => {
+test('legacy open comment jobs do not consume current-day authoritative shared publishing capacity', async t => {
   const { repository } = await temporaryRepository(t);
   const discussion = {
     id: 'backlog-capacity-thread',
