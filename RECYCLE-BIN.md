@@ -1,3 +1,36 @@
+# Archive record — 2026-12-27T03:03:24Z
+
+- **Source branch:** `fix/rusty-consolidated-queue-recovery-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `37617e2a90c0ca7d3df7d904f6469e006adaf53f` (exact closed PR #1452 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-consolidated-queue-recovery-20261227-37617e2a`.
+- **Related PR:** #1452 closed as superseded by PR #1456, merged as `1f1061d656f4a5cfc387ca26c67801ae04670972`; controlled release run #52047585029 deployed Worker `c5d5c7d6-9fa9-41e0-83ee-5f0ff3289fb2` at 100%.
+- **Content:** public queue recovery, notification backlog safeguards, discussion-source freshness evidence, bounded notification expiry, bulk D1 action-state reads, shared comment budget accounting, and heartbeat-report evidence history.
+- **Disposition:** exact PR-head snapshot preserved. The merged release tree was compared against the prior production head and includes the relevant changes from this PR. Original source ref and commit remain intact; no branch deletion or rewrite.
+
+---
+
+# Archive record — 2026-12-27T03:03:24Z
+
+- **Source branch:** `fix/rusty-d1-query-batching-queue-safety-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `c4004a9b2da5d50fd0cdb43854bae97695f5da9c` (exact closed PR #1454 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-d1-query-batching-queue-safety-20261227-c4004a9b`.
+- **Related PR:** #1454 closed as superseded by PR #1456, merged as `1f1061d656f4a5cfc387ca26c67801ae04670972`; controlled release run #52047585029 deployed Worker `c5d5c7d6-9fa9-41e0-83ee-5f0ff3289fb2` at 100%.
+- **Content:** D1 per-invocation query-limit classification, batched public-action state lookups, and source-age evidence checks for queued discussion jobs.
+- **Disposition:** exact PR-head snapshot preserved. The merged release tree was compared against the prior production head and includes the relevant changes from this PR. Original source ref and commit remain intact; no branch deletion or rewrite.
+
+---
+
+# Archive record — 2026-12-27T03:03:24Z
+
+- **Source branch:** `fix/reconcile-rusty-0145-d1-limit-incident-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `b901975e5251357e28d770de5db61d9217074391` (exact closed PR #1455 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-reconcile-rusty-0145-d1-limit-incident-20261227-b901975e`.
+- **Related PR:** #1455 closed as superseded by PR #1456, merged as `1f1061d656f4a5cfc387ca26c67801ae04670972`; controlled release run #52047585029 deployed Worker `c5d5c7d6-9fa9-41e0-83ee-5f0ff3289fb2` at 100%.
+- **Content:** exact, fail-closed historical reconciliation of the 01:45 Profile B D1 invocation-limit failure, including both failed step names and exact version, timestamps, error and step count.
+- **Disposition:** exact PR-head snapshot preserved. The merged release tree was compared against the prior production head and includes the exact reserve-gate correction. Original source ref and commit remain intact; no branch deletion or rewrite.
+
+---
+
 # Archive record — 2026-12-27T01:39:00Z
 
 - **Source branch:** `evidence/heartbeat-20261226-0245-profile-b-review-v2` (original ref retained; no deletion).
