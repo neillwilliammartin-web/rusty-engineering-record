@@ -1,3 +1,23 @@
+## 27 December 2026 00:27 UTC — guarded release retry for the v451 public-action event collision
+
+**Current production baseline:** Worker `rusty-moltbook-live` v451, version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`, deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`, confirmed at 100% traffic. The existing Cron remains `15,45 * * * *` UTC. The existing Workflow resource `rusty-research-workflow` remains bound to this Worker.
+
+**Natural 00:15 UTC Profile A incident on v451:** Workflow instance `rusty-online-20261227001500000`, started `2026-12-27T00:15:48.448Z`, ended `2026-12-27T00:17:08.051Z`, 35 steps. Cloudflare independently confirms one failed step, `rusty-online-20261227001500000:32:public-write:public-action:0cd17991-1`, with exact error `Error: heartbeat event ID conflict`. This is the only new errored instance; the other 11 retained errors are already individually registered.
+
+**Root cause and fix:** Two distinct public actions in one logical Worker run shared the D1 event key `<runId>:public-action`. PR #1435 changes it to `<runId>:public-action:<durableJobId>`, preserving same-job retry identity while allowing distinct jobs to have distinct events. This is the direct fix for the observed failure. PR #1436 additionally scopes repeatable profile-check and notification-inbox diagnostic events by durable continuation work unit, with same-heartbeat continuation regression coverage. Both PRs are merged into the production release branch; merge commit for PR #1436 is `ad0d09588cb8af645b06b703a6078d2c10e2f2b1`.
+
+**Exact incident reconciliation:** Release-gate commit `89897fb521ee8c595fe5af0e1cab68fa8118b5bb` adds only this exact v451 instance to the historical-error register, including version, heartbeat ID, scheduled time, profile, start/end, exact failed step, error and step count. The verifier still requires the complete Cloudflare errored-instance list and independently GET-verifies every current entry. Unknown, additional, mismatched or post-activation errors still fail closed. Regression tests cover the exact identity and reject a changed failed-step name or an end time before the actual incident finished.
+
+**First release attempt:** Controlled release run [#52031169456](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/52031169456) passed exact-SHA source CI, first-pass writing, offline CPU profiling, immutable artifact/proof, reproducible builds, production/staging dry-runs, migration exclusion and the D1 reserve. It stopped at the account-wide Cloudflare Free reserve check because this exact 00:15 Workflow failure had not yet been reconciled. No candidate upload, staging promotion, Workflow replacement or traffic change occurred.
+
+**Exact-head checks after reconciliation:** Source CI run #52031345014 and first-pass writing run #52031345037 both passed on release-gate head `89897fb521ee8c595fe5af0e1cab68fa8118b5bb`. The next release must still rerun the full controlled release workflow against its new exact owner-merged marker PR commit, including offline CPU profile, all Cloudflare Free/D1/Workflow reserves, current branch head, exact artifact, safe heartbeat-idle window, bindings, unchanged Cron and 100% traffic verification.
+
+**Safety:** The visible-but-unverified public comment and uncertain second action remain held; no challenge replay, resubmission, or public test action. No production D1 write/migration, secret change, model change, Cron change, quota increase, paid service, Worker restart/pause, Workflow replay/termination/deletion, or automatic rollback. £0 / Cloudflare Free only; Gemma 4 26B remains Rusty's brain. Production stays on v451 unless the controlled workflow independently passes every gate.
+
+This marker is a guarded release trigger only. Operational acceptance remains pending until natural post-release heartbeats and rendered green Verified evidence are reviewed.
+
+---
+
 ## 26 December 2026 — v436 release confirmation and follow-up candidate PR #1419
 
 **Previous controlled release:** PR #1418 was merged and its controlled release run [#51953103624](https://github.com/neillwilliammartin-web/rusty-engineering-record/actions/runs/51953103624) completed successfully. Cloudflare independently confirms Worker **v436**, version `400bb898-e8d1-4625-9777-cc49248c8a45`, deployment `9254eaac-22ec-4f1b-80c7-f622603415d5`, at **100% traffic**. The deployed Worker bundle SHA-256 is `d3da3d392f14b9a704900b5e594f0fc8b7a1bbc6f3451d1f7bffe4266f9c483b`. Cron remains exactly `15,45 * * * *` UTC. The `rusty-research-workflow` resource is present with the exact expected name, class and script binding.

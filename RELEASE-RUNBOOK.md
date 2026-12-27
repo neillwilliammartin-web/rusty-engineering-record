@@ -1,3 +1,13 @@
+## 2026-12-27T00:27:22Z — PR #1435/#1436 merged; exact 00:15 v451 error reconciled
+
+- PR #1435 fixes the observed duplicate D1 public-action event key by including the durable job ID. PR #1436 adds durable work-unit scope to repeatable profile-check and notification-inbox diagnostic event keys. Both are present in the current release branch.
+- Exact 00:15 v451 error: `rusty-online-20261227001500000`, Profile A, 35 steps, failed step `...:32:public-write:public-action:0cd17991-1`, `Error: heartbeat event ID conflict`. Start/end and version are in `RELEASE-MARKER.txt`.
+- The exact incident is now in the strict historical allowlist. The release verifier still compares the complete current errored inventory and exact metadata for every retained error; unknown/additional/mismatched/post-activation errors remain blockers.
+- Run #52031169456 stopped at the unreconciled Workflow error before any Worker upload or promotion. Source CI and first-pass checks passed after reconciliation on exact head `89897fb...`.
+- A documentation-only owner-merged release-marker PR will trigger the controlled workflow on the new exact merge SHA. All normal gates must rerun. No manual dispatch, quota bypass, production D1 write, heartbeat replay, public test action, Worker restart or automatic rollback.
+
+---
+
 ## 2026-12-23T19:26:10Z — release lifecycle update: promotion-only concurrency
 
 ### Promotion and release status

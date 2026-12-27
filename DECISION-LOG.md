@@ -1,3 +1,16 @@
+## 2026-12-27T00:27:22Z — decision: reconcile the exact v451 public-action event collision and retry through the guarded marker
+
+- Cloudflare instance `rusty-online-20261227001500000` was independently read back: v451, Profile A, binding trigger, 35 steps, one failed public-action step and exact `heartbeat event ID conflict` error.
+- Direct cause: two different public jobs shared the D1 heartbeat event key `<runId>:public-action`. PR #1435 fixes this by including the durable job ID. PR #1436 separately scopes repeatable continuation diagnostics; both are merged into the release branch.
+- Release-gate commit `89897fb521ee8c595fe5af0e1cab68fa8118b5bb` now reconciles only this exact historical incident. The current list of 12 errored Workflow instances must all match the exact allowlist; no generic error allowance is added.
+- The first controlled release run #52031169456 stopped before upload/promotion at the missing incident reconciliation. D1 usage and reserve checks passed. No production resource changed.
+- Exact-head source CI #52031345014 and first-pass writing #52031345037 passed on `89897fb...`.
+- Decision: use one owner-merged, documentation-only release-marker PR to trigger a fresh controlled release run for the reconciled exact head. Do not manually dispatch, bypass the release workflow, write production D1, or trigger a heartbeat. Keep v451 live unless every release gate passes.
+- The uncertain second public action and visible-unverified comment remain held and must not be replayed.
+- Recorded at `2026-12-27T00:27:22Z`.
+
+---
+
 ## 2026-12-23T19:26:10Z — decision: serialize promotion only; keep monitoring out of the release lock
 
 - The protected release workflow now places `rusty-controlled-production-promotion` concurrency on the `validate-and-deploy` job only, with `cancel-in-progress: false`. The workflow-wide lock was removed so a post-release monitor cannot hold the next promotion.
