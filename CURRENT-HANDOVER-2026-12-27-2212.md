@@ -2415,3 +2415,15 @@ Continue root-level `rusty-` after `rusty-cpu-diagnostics-main-20261223` with th
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-first-pass-editorial-alignment-20261217` with the next five live refs, retaining first-pass editorial constraints and all exact-head ancestry checks.
+
+
+## 2026-12-27T23:55:08.375Z UTC — candidate/ cleanup checkpoint, batches 3–10 (50 branches)
+
+- Fifty additional candidate/ refs screened in ten bounded five-branch batches. Forty-eight existing archive refs/aliases independently re-read at exact current source SHAs. No new archive refs. Two no-PR owner-review branches (final-safe-readback and historical-workflow-attestations) remain protected without archive snapshots.
+- Preserved closed-unmerged/no-PR and unique-tail work. Notable source-only tails versus PR heads: #136 +3; #950 +1; #1322 current branch +3 before merged #1327; #1327 final-rebased +2; #1326 +2; #959 +2; #963 +3; #962 +4; #688 +14; #691 +3; #687 +2; #694 +3 relative to earlier merged #692; #1071 +3; #1315 closed-unmerged at its later exact tip. Isolated-runtime gate has 199 commits/no PR; 15-way shared-head group retained. 55/15 candidate is historical only; current public limit remains 50/day; Gemma 4 26B remains default.
+- RECYCLE-BIN.md audit entry committed/read back: b1cbe01f4f8b0a2567231e00ec92ea4a8eab394a. Initial 409 resolved by refetch and append; no concurrent register content overwritten.
+- No original refs changed, no new archive refs, and no production/Cloudflare/D1/KV/Worker/Workflow/public Moltbook activity.
+
+## Next safe step
+
+Continue candidate/ from the next branch after candidate/separate-release-monitor-lock-20261223: candidate/single-source-offline-validation-20261213, then split-public-activity-schedule, stale-reservation-scope, sync-automatic-release-gate, sync-isolated-runtime-default, two-claw-scalar-total-ellipsis, two-state-online-offline, use-original-allowance-lock-date, v121-pr149-gate-handover and validate-auto-exact-release-main. Re-read RECYCLE-BIN.md and this handover first. Keep PR #1503's D1 gate separate.
