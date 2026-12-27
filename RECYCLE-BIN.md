@@ -3958,3 +3958,20 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Protected candidate:** `fix/workflow-failure-ledger-20261224`, tip `9d352f36dadec6528c35ff420f9b90987002139f`. Four commits ahead of the release branch; contains unique Workflow failure-reporting and lease-preservation implementation/tests. No PR located. Retain pending review and integration assessment.
 - **Protected candidate:** `fix/rusty-writing-notification-reliability-20261216`, tip `078f75722725912f0ab5a58752dacf66a26e81b2`. Contains unique reporting regression coverage for later follow reconciliation without double-counting attempts. No PR located. Retain pending comparison with current mainline behavior.
 - **Disposition:** all three source refs remain unchanged. No deletion, archive snapshot, deployment, production data change or public Moltbook action was performed.
+
+
+# Archive record — 2026-12-27T05:36:07Z
+
+- **Source branch:** `fix/visible-comment-recovery-final-20261226` (original ref retained).
+- **Exact archived branch-tip commit:** `45764677f3137acee7f9dad650e0883c7a16c8c4`.
+- **Related PR:** #1373 closed unmerged. Its description explicitly says it was superseded by the focused follow-up in merged PR #1372, release commit `1d9f178e8d84bdfb9b8f829b519abd62527c7339`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-visible-comment-recovery-final-20261226-45764677`.
+- **Disposition:** exact branch-tip snapshot preserved. The merged follow-up is the active source of truth; original branch retained unchanged. No production, D1 or public Moltbook action.
+
+# Archive record — 2026-12-27T05:36:07Z
+
+- **Source branch:** `fix/workflow-finalization-evidence-v355-20261223` (original ref retained).
+- **Exact archived branch-tip commit:** `760a22e643022fcb5f8ca71221de15ee52a08264`.
+- **Related PR:** #1111 closed unmerged as superseded and consolidated into PR #1110, which carries both durable-work finalization/verification evidence and the follower cursor repair.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-workflow-finalization-evidence-v355-20261223-760a22e6`.
+- **Disposition:** exact branch-tip snapshot preserved for audit. The consolidated candidate is the source of truth; original branch retained unchanged. No production, D1 or public Moltbook action.
