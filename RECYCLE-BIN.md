@@ -7870,3 +7870,19 @@ Continue with the next original `fix/` branch after `fix/rusty-post-comedy-commu
 - Monitor #701/#695 merged; monitor public-readback-known-schedule has no PR. All three monitor tips are exact to their archive snapshots. Perf #898/#869 merged; #324/#909/#704 closed-unmerged; parallel-offline-tests has no PR; #700 merged.
 - Preserve #324/#909/#704 closed-unmerged work. The #700 JSON-equality source tip matches its exact archive snapshot but diverges heavily from merged PR #700 head (604 ahead / 5 behind); keep original protected pending diff review. No assumption that its archive means retirement.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:16:41.991Z UTC — fix/ post-slot, CPU, CI and readback-deferral audit (8 branches)
+
+- Screened eight live original refs after the previous post-comedy checkpoint; reread RECYCLE-BIN and current handover first.
+- Preserve `fix/rusty-post-comment-wit-variety-20261215` (`790b27a6a09494163510ae810dc95222c209a9e8`), PR #460 closed-unmerged.
+- Preserve `fix/rusty-post-slot-source-link-20261216` (`97fdf8b18fdd4ef04e5ec29ff829cac3ad87bbf8`), PR #568 merged but register documents two source-only commits / D1 repository and test changes beyond the merged result. No retirement.
+- `fix/rusty-postactivation-cpu-gate-20261222` (`ec5b91635e45f61b5a59b144d2fcb5c6ac2b677b`) is PR #974 merged; prior register says its tip is contained in merge and archive verified, but this pass did not locate/read the exact archive alias. Keep original; do not claim a fresh alias readback.
+- `fix/rusty-postdeploy-workflow-cpu-acceptance` (`d69d6116dcc584e2b198eddfe3b0189343d94000`) is exact PR #972 merge commit. Its register marks safe archive completed, but no matching alias was surfaced in this pass; no new ref created. The v2 branch (`dbd30b8275f8d815879acd36eb7e30cd7b14924e`) has existing archive alias independently re-read at the exact SHA (PR #973 merge commit).
+- Preserve `fix/rusty-pr-ci-cancel-stale-runs-20261214-r2` (`8de7b32d326ebd52d1d5f56dfff479a9b4892173`): PR #298 merged, but branch has one source-only workflow commit. Preserve `fix/rusty-pr-ci-cancel-stale-runs-20261214` (`8119e58e6dafdd27c1994ae8461a39b3c909f000`): PR #297 closed-unmerged; distinct workflow changes.
+- `fix/rusty-preserve-completion-on-readback-deferral-20261227` (`a640bfb9c33bca1cf45cc52a565ea926d008f1f1`) is merged PR #1459; exact registered archive ref independently read back and matches. Original remains retained.
+- No new archive refs. No original branch refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+## Next safe step
+
+Continue with the next original `fix/` branches after `fix/rusty-preserve-completion-on-readback-deferral-20261227`; keep closed-unmerged, unique-tail and uncertain-alias branches protected. Resolve the two outstanding archive-alias readbacks before claiming their snapshot verification.
