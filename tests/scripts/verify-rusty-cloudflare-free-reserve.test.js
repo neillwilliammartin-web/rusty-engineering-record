@@ -1755,9 +1755,9 @@ test('fetches all 96 Cron CPU samples in two 24-hour chunks and retries incomple
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
   const calls = [];
   const now = new Date('2026-12-25T07:53:00.000Z');
-  const cpuUntil = '2026-12-25T07:43:00.000Z';
-  const cpuStart = '2026-12-23T07:43:00.000Z';
-  const workflowCpuStart = '2026-12-25T01:43:00.000Z';
+  const cpuUntil = '2026-12-25T07:23:00.000Z';
+  const cpuStart = '2026-12-23T07:23:00.000Z';
+  const workflowCpuStart = '2026-12-25T01:23:00.000Z';
   const workflowWithTwelveErrors = activeRustyWorkflow({
     instances: {
       queued: 0, running: 0, paused: 0, waiting: 0, errored: 12,
