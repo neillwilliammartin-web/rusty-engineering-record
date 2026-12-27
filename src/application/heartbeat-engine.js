@@ -2440,18 +2440,21 @@ export async function runHeartbeat(input, ports) {
     return selected;
   };
   let staleDiscussionJobsExpired = 0;
+  const staleDiscussionJobIdsChecked = new Set();
   const expireStaleDiscussionJobs = async () => {
-    if (staleDiscussionJobsExpired >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
+    if (staleDiscussionJobIdsChecked.size >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
         typeof ports.storage.listPublicActionStatesForJobs !== 'function') return;
     const candidates = input.jobs
       .filter(candidate => candidate?.kind === 'thread-participation' &&
         ['queued', 'deferred'].includes(candidate.state) &&
-        !candidate.payload?.communityReservationKey)
+        !candidate.payload?.communityReservationKey &&
+        !staleDiscussionJobIdsChecked.has(candidate.id))
       .sort((a, b) => (Date.parse(a.scheduledAt ?? a.createdAt ?? '') || 0) -
         (Date.parse(b.scheduledAt ?? b.createdAt ?? '') || 0))
-      .slice(0, MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN - staleDiscussionJobsExpired);
+      .slice(0, MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN - staleDiscussionJobIdsChecked.size);
     const stale = [];
     for (const candidate of candidates) {
+      staleDiscussionJobIdsChecked.add(candidate.id);
       let candidateRecord = null;
       if (!candidate.payload?.sourceCreatedAt && typeof ports.storage.getResearchRecord === 'function') {
         try {
