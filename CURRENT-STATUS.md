@@ -1,3 +1,14 @@
+## 2026-12-27T11:50:47Z UTC — preserve deferred Profile B discovery status across the notification lane
+
+- Root cause is confirmed in the exact v473 source. A Profile B search that cannot reserve its protected discovery request returns a durable plan checkpoint and `deferredDiscoveryScanId`. The coordinator correctly clears the active research work unit and sets the envelope phase to complete, but incorrectly reports the unit as `completed` rather than `deferred`.
+- The first protected research loop therefore treats the scan as finished. After the independent notification lane, the final research loop reselects the same schedule-anchored `discussion-discovery` finalizer. That finalizer correctly refuses to complete because the budget-deferred search has no source-results checkpoint, leaving the same work unit incomplete and the heartbeat partial.
+- Candidate fix: propagate `deferred` from `runResearchWorkflowUnitStep` whenever `deferredDiscoveryScanId` is present, matching the existing deferred RSS/candidate contract. This makes `runResearchWorkflowInstance` skip the second same-wake research loop, while still reopening and completing independent notification work. The durable plan remains due for re-evaluation on the next natural Profile B heartbeat with a fresh budget.
+- Regression coverage: update the coordinator's budget-held discovery assertion and add an instance-level test proving one deferred discovery source does not trigger same-wake finalisation, notifications still run, the scan is not marked finalised, and the heartbeat remains held rather than falsely PASS.
+- No changes to the seven protected discovery requests, three fresh-thread reads, optional budget, RSS priority, public-action/readback reserve, three-write heartbeat ceiling, 21-second gap, model, secrets, Cloudflare Free/D1 reserve, Cron, Worker bindings or production data. No production action or synthetic heartbeat.
+- Candidate branch: `fix/profile-b-deferred-discovery-status-20261227`; based on exact current release head `3190a93c1742abde902359d2bbc59b3eb9562914`. Targeted CI and exact-head validation are pending. Do not merge/deploy until every required check passes; the release marker remains subject to the existing controlled workflow.
+
+---
+
 ## 2026-12-27T11:48:04.108Z UTC — v473 live; Profile B discovery-scan checkpoint defect reproduced
 
 **Production release is confirmed; operational validation remains PARTIAL / WITH HOLDS.** This checkpoint supersedes the older v459 heading below; historical evidence is retained.
