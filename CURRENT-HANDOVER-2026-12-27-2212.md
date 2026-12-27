@@ -721,3 +721,14 @@ Continue the remaining release/ branches using the next search cursor (MTc). Kee
 - #891, #817 and #1348 are merged and archived. #815, #829, #832, #1308 and #759 are closed-unmerged; preserve originals despite exact snapshots. Two no-PR adaptive-length/workflow-error branches also remain on original refs with exact snapshots.
 - All eight PR-associated source branches match their PR heads. No new archive refs or original-ref mutations.
 - RECYCLE-BIN.md updated and read back. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:40:13.802Z UTC — docs/ live archive-index audit, batch 10
+
+- Ten docs branches screened. #1285/#1291 closed-unmerged; #1286/#1294 merged. Others have no exact PR match.
+- #399/#399th, #451 (using its later exact snapshot), #640, #707, #718 and #722 have exact current snapshots. Protect #634 (25 commits beyond its snapshot/PR head) and #696 (three commits beyond its snapshot). Older archive aliases do not represent current tips.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue docs/ from cursor MjAw in a ten-branch batch. Check source tips against the newest available snapshot, not merely the first historical alias; protect any branch with a newer tail.
