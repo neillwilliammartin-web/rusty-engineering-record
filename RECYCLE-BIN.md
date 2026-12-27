@@ -6868,3 +6868,12 @@ All eight registered archive refs matched their recorded SHAs (8/8). The targete
 
 - Created archive/recycle-bin/2026-12/branch-docs-rusty-evolution-readme-link-20261226-bbfa00ef at exact source SHA bbfa00ef85b41347a9000dd12f541e528961ed85 after confirming PR #1382 is merged and the live source branch is one commit ahead of the merged PR head.
 - This exact-SHA copy is a recovery checkpoint only. The original source branch remains protected because its one-commit tail is unique; it is not classified as retired, and no original ref was changed.
+
+
+## 2026-12-27T22:37:14.381Z UTC — feature/* branch-family audit reconciliation
+
+The 25 feature/ branches were screened against exact PR-head searches and the archive register. Twelve existing archive refs were independently compared to their registered source SHAs: 12/12 identical, zero mismatches.
+
+Protected closed-unmerged/unique work: evidence-intake PRs #1391/#1386/#1390 (the #1391 branch is 2 commits beyond its PR head); heartbeat-import PRs #1395/#1389/#1398 and packet-importer #1387 (9 commits beyond its PR head); learning-ledger #1379 and shared validator PRs #1378/#1376; independent critic #537/#542/#538 (the releasebase branch is 1 commit beyond PR #538); skills-registry #846. The #541 current-release critic variant, #547 verification specialist, #550 improvement council, #922 PostHog and #1396/#1399 heartbeat import hardening variants are merged and have exact snapshots.
+
+Four no-PR branches remain unclassified and untouched: feature/rusty-heartbeat-evidence-import-20261226, feature/rusty-heartbeat-import-hardening-final-20261226, feature/rusty-heartbeat-import-hardening-v2-20261226 and feature/rusty-heartbeat-import-validator-hardening-20261226. The dated PostHog and Social Pulse no-PR branches have exact existing archive snapshots. No new archive refs or original-ref changes/deletions.
