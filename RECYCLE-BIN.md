@@ -3496,3 +3496,10 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - Merge commit: `9d51e35c1a994937f332689f2202eb7edce02fb4` (PR #1457).
 - Contents: five-request minimum immediate-readback reserve before fresh public writes; safe deferral in joined-thread preparation and prepared-submit paths; preserve GET-only recovery for started/receipt-saved/readback-saved markers; focused regression coverage.
 - Disposition: merged and archived as an exact-SHA snapshot. Original branch and commit remain intact. No branch deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+## Correction — 2026-12-27T03:46:27.977Z — PR #1457 source branch advanced after exact-head archival
+
+- The archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-public-readback-reserve-preflight-20261227-aec14368` remains pinned to the exact merged PR #1457 head `aec14368c4a273732e793ff5b0e628d92053cae7`.
+- The retained source branch `fix/rusty-public-readback-reserve-preflight-20261227` has since advanced by a normal fast-forward to `aa726af753920ce16d14eaa912b7f78291991442`, which contains a separate, unmerged public-action counter-reconciliation follow-up. That newer commit is intentionally not part of the PR #1457 archive snapshot.
+- No branch was deleted, rewritten or force-updated. The archive snapshot and the newer follow-up work are both preserved.
