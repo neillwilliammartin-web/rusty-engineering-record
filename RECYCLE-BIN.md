@@ -5189,3 +5189,13 @@ No original refs deleted, moved, rewritten or force-updated. PR #1503 remains pr
 - **Archive ref:** `archive/recycle-bin/2026-12/pr-1493-fix-separate-cloudflare-analytics-token-20261227-ed952e72`.
 - **Verification:** archive and original source refs independently read back to the exact expected SHA; PASS.
 - **Disposition:** archive-only snapshot. No original ref deleted, moved, rewritten or force-updated; no secret or protected workflow changed.
+
+
+## 2026-12-27T21:22:00Z — pre-archive audit: two superseded CPU evidence branches
+
+- Both source commits are strict ancestors of the merged PR #1476 partitioned scheduled-CPU recovery head `6ef31a58305229643adb32c43afacbb09c2861f3` (GitHub compare: ahead 0, behind 7 and ahead 0, behind 117 respectively). They add no commits beyond the merged release history.
+- Exact source refs to snapshot:
+  - `fix/cloudflare-cron-cpu-per-window-retry-20261227` → `932e74bb9d62002b5dd10e5ae979c8d29d8257c6`
+  - `fix/exact-cron-observability-window-20261227-v2` → `03a9c23091186e60fdf497157edc2ced044b81e3`
+- Decision: archive exact historical snapshots only; retain original branch refs. The separate PR #1483 branch, four divergent CPU candidates and one branch with an extra unique commit remain protected/unclassified.
+- No source ref changes, production action, D1/KV write or public Moltbook action.
