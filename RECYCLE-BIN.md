@@ -7324,3 +7324,30 @@ Correct the earlier 2026-12-27T21:19:37Z register statement that described fix/c
 - PR associations: #451, #454, #1423/#1421 (same branch, two closed-unmerged PRs), #1299 (merged), #1298, #437, #446, #442, #465 and #464. Only #1299 is merged; all other associated PRs are closed-unmerged and remain protected.
 - Existing exact snapshots already cover the nine matching branches. No new archive refs, no original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
 - A prior note described five unique commits on the #1299 branch beyond its merged PR; current live PR head and source/archive comparison now show the branch identical to the merged PR head. Treat the earlier unique-tail statement as stale pending any independent evidence; do not delete or rewrite the original.
+
+
+## 2026-12-27T22:52:43.976Z UTC — fix/* page-1 audit consolidation, batches 2–6
+
+This entry consolidates five read-only batches of ten fix/ branches each. The detailed source SHA and archive comparisons are retained below; no new archive refs were created.
+
+**Batch 2 — writing gate, D1 guard, release-pipeline and challenge history**
+- Ten branches: #760 merged writing-regression gate; #378 closed-unmerged D1 apply guard; #274/#275 merged owner-gated release-pipeline history; #156/#157/#158/#160/#166/#168 closed-unmerged challenge examples/replay branches.
+- Ten existing archive refs and all ten PR-head/source comparisons were identical (10/10). Preserve all closed-unmerged work. The old owner-gated pipeline is historical only; manual-only production policy remains. No challenge replay on live Moltbook.
+
+**Batch 3 — challenge variants and first Cloudflare CPU alternatives**
+- Ten branches: #162/#164/#165/#159/#163/#161 closed-unmerged challenge branches; #169 merged challenge test; #1467 closed duplicate Cloudflare analytics query split; no-PR CPU-history branch; #1482 closed-unmerged CPU partitioned-buffer diagnostics.
+- Ten existing archive refs, including both #1467 canonical/alias snapshots, matched exactly (10/10). The no-PR CPU-history branch retains five unique Source CI/reserve-verifier/CPU-window commits. #1482's live source is two commits beyond its PR-head archive. Preserve all; no live challenge replay.
+
+**Batch 4 — Cloudflare CPU read-window alternatives**
+- Ten branches: #1475/#1477/#1470/#1469/#1478/#1468/#1476/#1474, plus no-PR per-window retry and partition-v2.
+- Nine existing archive refs checked. Exact source/archive matches: #1475, #1477, #1470, #1469, #1468, #1476, per-window retry. #1478 is two commits beyond its archived PR head; #1474 is one commit beyond its archived PR head. The no-PR partition-v2 branch retains five unique release-gate/runbook/reserve-verifier commits. Protect those unique tails and the v2 branch. The per-window retry branch is a strict ancestor of merged #1476; preserve its snapshot and original.
+
+**Batch 5 — CPU partition and retry follow-ups**
+- Ten branches: no-PR partition-current (+1 unique decision/runbook commit); no-PR partition-retry (+10 unique retry/test commits); shared #1481/#1484 partitioned-window retry branch (current source +2 beyond later #1484 head and +10 beyond earlier #1481 head); #484 merged post-deploy readback fix; #1466 merged analytics query fix; #1480 closed-unmerged analytics retry; #1471 closed-unmerged count diagnostics (+8 source-only commits); no-PR GraphQL ordering duplicate included in merged #1490; #1473 merged scheduled CPU history retry; #1479 closed-unmerged retry diagnostics (+5 source-only commits).
+- Nine existing archive refs were compared. Exact current-source/archive matches include #484, #1466, #1480, #1473 and GraphQL ordering. Existing snapshots for #1481/#1484, #1471 and #1479 preserve their PR heads, not the later current tips; protect those unique current tails. Both no-PR partition branches remain protected.
+
+**Batch 6 — targeted CPU slot and comment/recovery history**
+- Ten branches: #1483 targeted-slot recovery; #485 closed-unmerged Worker readback fallback; #188 merged isolated runtime/restart proof; no-PR release variant; no-PR comment-editorial-floor (+9 unique commits); #1346 merged consolidated editorial fix; no-PR 50-cap/post-recovery (+4 unique commits); two no-PR grounding branches; #1297 closed-unmerged outage-starvation branch superseded by merged #1296.
+- Nine existing archive refs matched exact source SHAs. The targeted-slot branch's live tip 70c14dd0a554adba2af7364570ea7e60f085a48c is archived exactly but remains protected: it is 7 commits ahead of merged #1476 and 2 commits ahead of #1483 and #1503. Preserve no-PR editorial and 50-cap unique work; retain closed-unmerged #485/#1297 history.
+
+Across these five batches, all checked existing archive refs matched their recorded source tips except the explicitly listed branches whose current live tips are ahead of older PR-head snapshots; those tails remain protected. No original branch refs were deleted, moved, force-updated or rewritten. No production, D1/KV, Worker, Workflow, Cloudflare or public Moltbook action occurred.
