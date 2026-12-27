@@ -8380,3 +8380,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Four original refs screened. Existing archive snapshot for merged #972 `fix/rusty-workflow-registration-cleanup-20261222` independently read back at exact SHA `1552f6be4a5f948c233649b14424fac9c2a0455d`; source branch is contained in the merge and has no branch-only changes.
 - Preserve no-PR `fix/rusty-writing-notification-reliability-20261216` because it contains unique reporting regression coverage for later follow reconciliation without double-counting attempts. Preserve `fix/rusty-writing-readback-combined-20261216` (26 commits beyond merged #505) and `fix/scheduled-post-recovery-same-day-only-20261216` (14 commits beyond merged #503) for exact-diff review.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:37:01.791Z UTC — integration/, chore/ and perf/ archive verification batch
+
+- Screened all 3 `integration/`, all 3 `chore/`, and all 7 `perf/` original branches (13 total). Every existing archive ref was independently read back and matched the current source tip exactly (13/13); no new archive refs required.
+- `integration/notification-atomic-on-production-20261219` is merged PR #875 and its exact snapshot is retained; it is an ancestor of current production. Keep the source ref unchanged. Both Social Pulse integration branches have exact snapshots; keep originals until their PR disposition and release successor are confirmed.
+- Keep `chore/d1-read-efficiency-migrations-source-20261215` protected because it carries D1 migration-source work; keep `chore/sync-controlled-rusty-release-workflow-20261223` protected as release-workflow material. The timestamped-ops branch also remains unchanged pending merge/supersession proof.
+- All seven perf branches have exact archive snapshots. Preserve the CPU-bound joined-conversation profile and current-release profiling history for offline evidence; retain offline-test, research-cache, JSON-equality and London-time-format originals until merge/successor status is independently established. No original refs changed.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
