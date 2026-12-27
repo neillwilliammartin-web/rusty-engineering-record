@@ -5153,3 +5153,13 @@ No original refs deleted, moved, rewritten or force-updated. PR #1503 remains pr
 - PR #1493 (“Use a separate read-only Cloudflare Account Analytics token”) closed unmerged at 09:52:18Z. Its body explicitly records that the protected-workflow/source-CI guard rejected the production-workflow edit, the PR was closed as superseded, and no secret was created or changed.
 - Source branch `fix/separate-cloudflare-analytics-token-20261227` compares identical to PR-head SHA `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6` (ahead 0 / behind 0).
 - Decision: archive exact snapshot only, preserve original ref, and retain the PR evidence. No protected workflow bypass or secret action.
+
+
+## 2026-12-27T21:18:30Z — PR #1493 exact-SHA snapshot archived
+
+- **Original branch retained:** `fix/separate-cloudflare-analytics-token-20261227`.
+- **Lifecycle:** PR #1493 closed unmerged as superseded at 09:52:18Z. Its own record states the protected-workflow/source-CI guard rejected the production-workflow change; no secret was created or changed.
+- **Exact source / PR-head SHA:** `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6`.
+- **Archive ref:** `archive/recycle-bin/2026-12/pr-1493-fix-separate-cloudflare-analytics-token-20261227-ed952e72`.
+- **Verification:** archive and original source refs independently read back to the exact expected SHA; PASS.
+- **Disposition:** archive-only snapshot. No original ref deleted, moved, rewritten or force-updated; no secret or protected workflow changed.
