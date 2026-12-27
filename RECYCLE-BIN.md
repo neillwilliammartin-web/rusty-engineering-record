@@ -6425,3 +6425,25 @@ Ten candidate/ branches were screened against exact PR metadata, current source 
 | candidate/cpu-reduce-draft-tokenisation-20261221 | PR #952 closed unmerged; exact source/archive snapshot; distinct offline CPU/scoring optimisation history. | Preserve closed-unmerged work. |
 
 No new archive refs were created. No original refs were deleted, moved, force-updated or rewritten. Exact snapshots are retained as audit copies only; their existence is not a declaration that these branches are obsolete or safe to delete.
+
+
+## 2026-12-27T22:25:19.505Z UTC — candidate/ branch audit sample 1 (read-only)
+
+Ten candidate/ branches were screened against their exact PR heads and the recycle-bin register:
+
+| Branch | PR / current disposition |
+|---|---|
+| candidate/accurate-public-comment-accounting-20261221 | PR #957 merged; existing archive matches exact source SHA. Retain original pending the register's release/rollback-value review. |
+| candidate/allowance-lock-reset-hardening-20261213 | PR #176 is historical; current branch belongs to a shared-head group at SHA aec42a6051f34acd5301b09cd53d8746d163d618, not the old PR head. Existing shared-head archive matches exactly. Retain all original aliases; do not infer current-head identity from old PR metadata. |
+| candidate/bounded-public-readback-recovery-20261212 | PR #149 merged; exact archive exists. Retain because the register classifies its public readback/recovery work as unique. |
+| candidate/cache-idea-bank-normalisation-20261221 | PR #955 closed unmerged; exact archive exists. Retain unique CPU-profile/benchmark workflow evidence. |
+| candidate/classify-stored-pending-verification-20261212 | PR #130 merged; exact archive exists. Retain unique visible-but-unverified regression coverage. |
+| candidate/clear-stale-allowance-on-manual-resume-20261212 | PR #144 merged; exact archive exists. Retain unique manual-resume allowance handling. |
+| candidate/consolidated-cpu-writing-20261221 | PR #958 closed unmerged; exact archive exists. Retain separate prompt/CPU candidate work. |
+| candidate/consolidated-post-reliability-comment-variety-no-auto-rollback-20261223 | PR #1055 closed unmerged; exact archive exists. Retain unique post/comment reliability and release-policy history. |
+| candidate/consolidated-scheduler-and-capacity-20261223 | PR #1131 merged; exact archive exists. Retain substantial historical scheduler/Workflow implementation. |
+| candidate/cpu-reduce-draft-tokenisation-20261221 | PR #952 closed unmerged; exact archive exists. Retain distinct offline CPU/scoring optimisation history. |
+
+All ten existing archive refs were independently compared with their registered SHAs: **10/10 identical, zero mismatches**. No new archive refs were created, and no original refs changed. The closed-unmerged candidates remain preserved; merged branches with unique or unresolved historical value remain retained rather than being labelled obsolete.
+
+PR #1503 was re-read at 2026-12-27T22:25:19.505Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
