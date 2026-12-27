@@ -1645,13 +1645,64 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
   const graphqlQueries = [];
   const retryDelays = [];
+  const observabilityQueries = [];
+  const observabilityFixture = scheduledAt => {
+    const heartbeatId = 'rusty-online-' + new Date(scheduledAt).toISOString()
+      .replace(/[-:T]/gu, '').replace(/\\.\\d{3}Z$/u, '000');
+    const scheduledTimeMs = scheduledAt + 46_000;
+    const timestamp = scheduledAt + 49_358;
+    const cron = '15,45 * * * *';
+    const workers = {
+      truncated: false,
+      scriptName: 'rusty-moltbook-live',
+      scriptVersion: { id: 'c70ceabc-5787-4002-b9e1-24e62c4aa582' },
+      eventType: 'scheduled',
+      entrypoint: 'default',
+      executionModel: 'stateless',
+      event: { cron, scheduledTime: Math.floor(scheduledTimeMs / 1_000) }
+    };
+    return {
+      success: true,
+      errors: [],
+      result: {
+        statistics: { rows_read: 565_493, bytes_read: 5_333_770, abr_level: 1 },
+        invocations: {
+          'observability-request-id': [
+            {
+              timestamp,
+              source: {
+                duplicate: false,
+                level: 'info',
+                event: 'rusty-workflow-instance-started',
+                cron,
+                heartbeatId,
+                workflowName: 'rusty-research-workflow',
+                workflowInstanceId: heartbeatId,
+                workProfile: 'b',
+                workflowStatus: 'created',
+                scheduledTime: scheduledTimeMs
+              },
+              $workers: workers
+            },
+            {
+              timestamp,
+              source: { level: 'info', message: cron },
+              $workers: { ...workers, outcome: 'ok', wallTimeMs: 2_308, cpuTimeMs: 4 }
+            }
+          ]
+        }
+      }
+    };
+  };
 
   const makeFetch = ({
     cpuGroups = fullCpuGroups,
     scheduledErrors = null,
     omitSlotMinute = null,
     duplicateTarget = false,
-    targetedResponsesByAttempt = null
+    targetedResponsesByAttempt = null,
+    observabilityResponse = null,
+    observabilityHttpStatus = 200
   } = {}) => {
     const targetedAttemptCounts = new Map();
     return async (url, options) => {
@@ -1687,6 +1738,21 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
         }
         return new Response(JSON.stringify(partialAnalytics), {
           status: 200,
+          headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/workers/observability/telemetry/query')) {
+        observabilityQueries.push(JSON.parse(options.body));
+        const payload = observabilityResponse ?? {
+          success: true,
+          errors: [],
+          result: {
+            statistics: { rows_read: 1, bytes_read: 1, abr_level: 1 },
+            invocations: {}
+          }
+        };
+        return new Response(JSON.stringify(payload), {
+          status: observabilityHttpStatus,
           headers: { 'content-type': 'application/json' }
         });
       }
@@ -1776,14 +1842,62 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
 
   graphqlQueries.length = 0;
   retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  const observabilityScheduledAt = missingSlotMinute * 60_000;
+  const recoveredFromObservability = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      observabilityResponse: observabilityFixture(observabilityScheduledAt)
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(recoveredFromObservability.scheduledCpuSampleCount, 96);
+  assert.equal(observabilityQueries.length, 1);
+  assert.deepEqual(observabilityQueries[0].timeframe, {
+    from: observabilityScheduledAt,
+    to: observabilityScheduledAt + 60_000
+  });
+  assert.equal(observabilityQueries[0].view, 'invocations');
+  assert.equal(observabilityQueries[0].limit, 50);
+  assert.deepEqual(observabilityQueries[0].parameters.filters, [
+    { key: '$workers.scriptName', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
+    { key: '$workers.eventType', operation: 'eq', type: 'string', value: 'scheduled' }
+  ]);
+  assert.ok(!observabilityQueries[0].parameters.filters.some(filter => filter.key === '$metadata.trigger'));
+  assert.deepEqual(retryDelays, [20_000, 20_000]);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      observabilityHttpStatus: 403
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /Observability Read permission.*HTTP 403/u);
+  assert.equal(observabilityQueries.length, 1);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
-  }), /returned zero exact matches after 3 reads/u);
+  }), /Workers Observability returned 0 invocation groups/u);
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 5);
+  assert.equal(observabilityQueries.length, 1);
   assert.deepEqual(retryDelays, [20_000, 20_000]);
 
   graphqlQueries.length = 0;
