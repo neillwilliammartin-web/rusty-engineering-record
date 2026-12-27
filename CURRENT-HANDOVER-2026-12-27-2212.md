@@ -63,3 +63,12 @@ Read-only D1 Insights at 2026-12-27T17:05Z for `rusty-balls-v1-live`:
 - `RELEASE-RUNBOOK.md` blob SHA `c61ac491bd5d06ef4b4afa509b70f2ed3275f327`
 
 The historical uploaded file “Branch · Continue progress (3).txt” is an old 17 December snapshot and has not itself been overwritten. This repository handover is the current replacement checkpoint.
+
+
+## 2026-12-27T22:14:15.962Z UTC — continuation checkpoint
+
+- PR #1503 was re-read: open, draft, unmerged; head `a8342528e35d63c305a106224c3dc1de90bf5ebf`, base `2973b54d8572ef17714c18c74b250a92eaef9c69`. The midnight D1 gate remains unchanged.
+- Three page-5 branch candidates were reviewed. `fix/rusty-live-comment-cooldown-inbox-retry-20261215` had no matching PR; retain pending independent supersession proof. `fix/rusty-original-post-comedy-20261218` maps to merged PR #737 but its original ref is two commits ahead of the merged head; protect its unique tail. `fix/rusty-profile-read-and-inspiration-cooldown-20261215` maps to closed, unmerged PR #445; retain.
+- All three decisions were recorded in `RECYCLE-BIN.md` at commit `21dd105349ea36b77f96aa91ef6b7b848794058a`; readback confirmed the new section and blob SHA `30b22ec824c1c28b0bfe1c0384d816225afc4cf9`.
+- No archive refs were created, no original refs were changed, and no production/Cloudflare/D1/KV/public Moltbook action occurred.
+- A subsequent page-6 branch search request returned a tool error; no branch state was inferred from that failure. Continue with one minimal read-only request later, and stop if access/rate limits fail.
