@@ -383,3 +383,12 @@ The 48-hour natural Cron baseline is read as two adjacent, non-overlapping 24-ho
 
 ### 30-minute analytics buffer and exact missing-slot diagnostics — 27 December 2026
 The partitioned scheduled CPU check now ends its 48-hour history 30 minutes behind wall-clock time, while preserving the full 48-hour duration and all 96 expected natural Cron slots. Each 24-hour query reports its exact UTC bounds, returned row count, valid timestamp count and up to six missing scheduled timestamps if it is incomplete. The evaluator still requires 48/48 in each half and 96/96 unique successful :15/:45 slots overall. The longer buffer is a conservative ingestion safeguard, not evidence that ingestion delay caused the prior 47/48 response. Any missing or duplicate slot continues to fail closed.
+
+
+## 2026-12-27T09:19:46.072Z — bounded per-window retries added to the 30-minute buffered CPU check
+
+- The partitioned release run returned 47/48 rows in its second 24-hour window and stopped before upload. The exact missing slot was not exposed by the prior gate.
+- The follow-up now combines the 30-minute ingestion buffer with up to five read-only attempts per 24-hour chunk, 30 seconds apart. Each attempt logs sanitized exact window bounds, received/valid/unique counts, missing slots, duplicate slots and GraphQL-error count.
+- Both halves must independently return 48/48 expected slots. The combined 96 slots still pass the existing exact Worker identity, successful status, :15/:45 Cron, timestamp, uniqueness and CPU-threshold checks. Persistent gaps fail closed after the fifth read of the affected half.
+- Retries apply only to the dedicated read-only Cloudflare GraphQL query in release preflight. They do not apply to Moltbook public POSTs, challenge submissions or any Worker runtime operation. No sample substitution, threshold change, production write, migration, Cron/Workflow/model/secret change or public-action policy change.
+- The 30-minute buffer is a conservative safeguard, not a proven root cause. Independent connected Cloudflare reads returned complete 48/48 windows, while the release runner saw 47/48; exact discrepancy remains under investigation.
