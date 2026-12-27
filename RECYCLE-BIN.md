@@ -8373,3 +8373,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Nine remaining feat/ refs screened. All nine existing archive refs independently read back at exact current source SHAs: specialist-AI mix rebased, specialist-AI routing, specialist-model routing, voice-quality 99% candidate, unified voice quality, one-candidate voice verification, shared-comment-reply-cap-55, Social Pulse errors integrated, and Social Pulse heartbeat report.
 - Preserve all original refs. Specialist-AI proposals are historical only and must not override Gemma 4 26B as Rusty's default brain. The 55-action comment-cap branch is historical only and must not override the shared hard limit of 50 published comments/replies per day. The other closed/no-PR writing and Social Pulse candidates remain protected until a merged successor and unique-commit comparison are established.
 - No new archive refs. No original refs deleted, moved, rewritten or force-updated.
+
+
+## 2026-12-27T23:35:37.413Z UTC — Workflow registration and writing/scheduled-recovery tail audit, batch 35 (4 branches)
+
+- Four original refs screened. Existing archive snapshot for merged #972 `fix/rusty-workflow-registration-cleanup-20261222` independently read back at exact SHA `1552f6be4a5f948c233649b14424fac9c2a0455d`; source branch is contained in the merge and has no branch-only changes.
+- Preserve no-PR `fix/rusty-writing-notification-reliability-20261216` because it contains unique reporting regression coverage for later follow reconciliation without double-counting attempts. Preserve `fix/rusty-writing-readback-combined-20261216` (26 commits beyond merged #505) and `fix/scheduled-post-recovery-same-day-only-20261216` (14 commits beyond merged #503) for exact-diff review.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
