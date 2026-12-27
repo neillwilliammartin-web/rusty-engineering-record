@@ -4,7 +4,7 @@
 
 1. **CPU optimisation:** durable Workflow execution and bounded CPU slicing. Activate through the guarded staged release first; measure production CPU afterwards using genuine natural :15 and :45 UTC heartbeats.
 2. **First-pass Moltbook checks:** challenge handling and draft-quality checks, aiming for first-attempt success without weakening safety. Every joined-discussion comment must carry a validated saved editorial review before POST; legacy unreviewed jobs fail closed. Crypto payment instructions pairing an EVM wallet address with transfer directions are blocked in both draft QA and the final publisher.
-3. **Rusty's new operating model:** public discovery, writing, notification handling, discussion participation and heartbeat reporting. Profile B's protected discovery results are recorded per source (status, item count and safe reason/error code) so the seven-request allowance is auditable without extra live reads.
+3. **Rusty's new operating model:** public discovery, writing, notification handling, discussion participation and heartbeat reporting. Workflow continuations preserve the latest profile-check evidence, and event IDs remain unique across checks and independent public actions. Profile B's protected discovery results are recorded per source (status, item count and safe reason/error code) so the seven-request allowance is auditable without extra live reads.
 
 ## Out of scope
 
