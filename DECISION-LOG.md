@@ -1,3 +1,15 @@
+## 2026-12-27T09:18:12.908Z UTC — combine partitioned CPU reads with bounded per-window recovery
+
+- PR #1476 merged as `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9`. Exact-head Source CI, fast feedback and first-pass writing passed. Controlled release #52086531698 failed before upload because its second 24-hour scheduled CPU query returned 47/48 rows.
+- The release runner's windows were `2026-12-25T09:05:00.000Z`–`2026-12-26T09:05:00.000Z` and `2026-12-26T09:05:00.000Z`–`2026-12-27T09:05:00.000Z`. Independent read-only Cloudflare queries returned 48/48 unique successful rows in each exact half. The runner's missing slot and cause remain unknown.
+- Decision: retain two adjacent non-overlapping 24-hour windows, require 48/48 unique valid natural slots in each, and add a bounded retry only to an incomplete window: five total attempts, 30 seconds apart. Each attempt logs exact window, received/valid/unique counts, missing timestamps, duplicates and GraphQL errors; final merge/evaluator remains strict.
+- Total requirement remains 96/96 unique natural :15/:45 slots over the 48-hour lookback. No threshold, 10-minute ingestion boundary, CPU limit, Free/D1 reserve, no-write/migration, idle/binding/traffic/Cron or public-activity safeguard changes. No sample fabrication or substitution.
+- PR #1479 is a stale full-window retry candidate based on the previous merge head and will be closed unmerged after this replacement PR is opened; preserve its branch/ref.
+- No production action or manual rerun. Release only through the exact-SHA controlled workflow after all checks.
+- Timestamp: 2026-12-27T09:18:12.908Z.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
