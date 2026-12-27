@@ -1375,3 +1375,41 @@ test('Profile B rotates to two new communities on each consecutive 30-minute wak
   assert.equal(next.length, 2);
   assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
 });
+
+
+test('Profile B listDiscussions rotates its two protected community feeds every 30-minute wake', async () => {
+  let requestCount = 0;
+  const communityReads = [];
+  const client = {
+    async getPublicPosts({ submolt }) {
+      requestCount += 1;
+      if (submolt) communityReads.push(submolt);
+      return { posts: [] };
+    },
+    async search() {
+      requestCount += 1;
+      return { posts: [] };
+    },
+    getBudgetSnapshot() {
+      return {
+        name: 'research-discovery',
+        limit: 7,
+        used: requestCount,
+        remaining: Math.max(0, 7 - requestCount)
+      };
+    },
+    async getFollowingOverview() { return {}; },
+    async getAgentProfile(name) { return { agent: { name } }; },
+    async getPostPerformance(id) { return { postId: id }; }
+  };
+  const sources = createMoltbookResearchSources({ client });
+  await sources.listDiscussions({ workProfile: 'b', limit: 5, now: '2026-12-21T20:15:00.000Z' });
+  const first = communityReads.splice(0);
+  requestCount = 0;
+  await sources.listDiscussions({ workProfile: 'b', limit: 5, now: '2026-12-21T20:45:00.000Z' });
+  const next = communityReads;
+
+  assert.equal(first.length, 2);
+  assert.equal(next.length, 2);
+  assert.equal(new Set([...first, ...next]).size, 4, JSON.stringify({ first, next }));
+});
