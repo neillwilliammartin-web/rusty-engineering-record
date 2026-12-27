@@ -2913,7 +2913,7 @@ test('Profile A continues public actions after readback-only notification-reply 
           publicWrites: 0,
           pendingHeartbeatCompletion: null,
           heartbeatState: { activeRun },
-          profileCheckSummary,
+          profileCheckSummary: null,
           envelope: nextEnvelope
         };
       }
@@ -2946,7 +2946,8 @@ test('Profile A continues public actions after readback-only notification-reply 
         startedAt: slot,
         leaseExpiresAt
       });
-      assert.deepEqual(reusedProfileCheck, profileCheckSummary);
+      assert.equal(reusedProfileCheck, null,
+        'the initial readback-only recovery had no profile summary, so the first continuation must check it');
       assert.equal(envelope.phase, 'public-write');
       const activeActionEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'public-write',
