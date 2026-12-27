@@ -5797,3 +5797,20 @@ No deletion, move, rewrite, force-update or runtime action.
 ## 2026-12-27T21:47:00Z — audit batch count correction
 
 The 21:46:00Z section contains 48 archive-ref rows, not 40 as its heading and summary text state. All 48 were individually read from GitHub's Git References API and matched the register SHA. Together with the 32-row batch at 21:38:00Z, 80 archive refs were independently verified in those two tabulated batches, with zero mismatches. The previous “40” count is superseded. No refs changed.
+
+
+## 2026-12-27T21:40:05Z — seven merged PR branches archived and verified
+
+Created the following seven archive refs at exact merged PR-head SHAs. For every entry, the archive ref and original source branch were independently read back after creation and both matched the expected SHA. A 200-item closed-PR inventory confirmed one merged PR per source branch and no later branch-only commits. All original source refs remain unchanged.
+
+| PR | Original branch | Exact SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1317 | `fix/release-gate-known-reservation-errors-20261224` | `8a5c1c98605d299aae52264fcafdb9ec8571ed2d` | `archive/recycle-bin/2026-12/branch-fix-release-gate-known-reservation-errors-20261224-8a5c1c98` | PASS — archive and original source refs independently read back to exact SHA |
+| #1316 | `candidate/release-marker-workflow-report-20261224` | `0963fa587ba59af9e15500f9304327bd080eb2a3` | `archive/recycle-bin/2026-12/branch-candidate-release-marker-workflow-report-20261224-0963fa58` | PASS — archive and original source refs independently read back to exact SHA |
+| #1313 | `fix/heartbeat-ledger-reporting-20261224` | `c4a04e1efbeac6a8b06f814409edfc3a491c324e` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-ledger-reporting-20261224-c4a04e1e` | PASS — archive and original source refs independently read back to exact SHA |
+| #1312 | `docs/archive-closed-prs-1296-1309-20261224` | `444176ad1b0fd8dc20a7b9978b6c3b9e0bea4364` | `archive/recycle-bin/2026-12/branch-docs-archive-closed-prs-1296-1309-20261224-444176ad` | PASS — archive and original source refs independently read back to exact SHA |
+| #1311 | `fix/comment-queue-continuation-v2-20261224` | `960d32668e4966fe425b27d30bb51821fe189ed7` | `archive/recycle-bin/2026-12/branch-fix-comment-queue-continuation-v2-20261224-960d3266` | PASS — archive and original source refs independently read back to exact SHA |
+| #1306 | `release/trigger-comment-fairness-and-profile-b-fix` | `478f14f0092bfaccdf427dfef7cf54fc1b94deaf` | `archive/recycle-bin/2026-12/branch-release-trigger-comment-fairness-and-profile-b-fix-478f14f0` | PASS — archive and original source refs independently read back to exact SHA |
+| #1303 | `fix/register-resolved-profile-b-workflow-errors` | `c92b8ae50d7d1faf4039f1d231436f5477d0aeb8` | `archive/recycle-bin/2026-12/branch-fix-register-resolved-profile-b-workflow-errors-c92b8ae5` | PASS — archive and original source refs independently read back to exact SHA |
+
+Seven archive refs added: repository total rises from 3,776 to **3,783**; archive namespace rises from 2,042 to **2,049**. This is the exact increment from successful create/readback, not a fresh full pagination pass. PR #1314 and #1304 are deliberately excluded because their original branches have advanced beyond their merged PR heads and retain unreviewed post-merge work. No original ref deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action.
