@@ -1,3 +1,14 @@
+## 2026-12-27T09:17:59.626Z UTC — retain 24-hour partition and extend per-window diagnostics/retry
+
+- Controlled release #52086531698 on PR #1476 merge `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` passed all prior gates through D1 reserve, then failed closed because the second 24-hour scheduled-CPU query returned 47 of 48 expected natural slots. No upload or promotion occurred.
+- PR #1479 is updated to preserve PR #1476's two adjacent 24-hour windows rather than returning to one 48-hour request. Each half now gets up to five read-only attempts, 30 seconds apart, and logs the exact window, received/valid/unique counts, missing slots, duplicate slots and GraphQL-error count.
+- Persistent incompleteness in either half stops immediately after that half's fifth attempt and fails closed with sanitized diagnostics. Each half must still be exactly 48/48; the merged dataset must remain 96/96 unique valid slots and pass the unchanged Worker identity, status, Cron, timestamp and CPU checks.
+- No threshold, 48-hour lookback, 10-minute ingestion boundary, 96-slot requirement, Free/D1 reserve, no-write/migration, traffic, binding, idle, Workflow or public-action gate is relaxed. No synthetic sample or substitution.
+- No Worker runtime/configuration, D1/KV, Workflow, Cron, model, secret, plan or public activity changes. Read-only retries are confined to release preflight; Moltbook public POSTs and one-use verification submissions remain non-retryable.
+- Production remains v471, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, at 100%; Cron remains `15,45 * * * *`. No deployment occurred. The updated PR requires fresh exact-head Source CI, fast feedback and first-pass writing before any owner merge.
+
+---
+
 ## 2026-12-27T09:14:44.464Z UTC — bounded CPU analytics retry diagnostics update
 
 The previous controlled release run #52085762355 failed before upload after three read-only scheduled CPU queries each returned 95/96 valid rows and zero GraphQL errors. A later independent Cloudflare query for the exact same window returned 96/96 unique successful natural slots; the release runner's missing slot is still unknown.
