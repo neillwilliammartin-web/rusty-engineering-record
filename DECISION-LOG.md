@@ -1,3 +1,14 @@
+## 2026-12-27T09:33:51.766Z UTC — explicitly sort all scheduled CPU GraphQL reads
+
+- Controlled release #52087921196 found the actual expected slot `2026-12-27T07:45:00Z` missing from the runner's 24-hour response; its targeted lookup returned zero records. A separate connected Cloudflare query returned the actual successful 07:45:46 invocation.
+- Cloudflare Analytics guidance recommends explicit sorting for consistent GraphQL results. The exact one-hour query with `orderBy: [datetime_ASC]` returned the actual record; both 24-hour halves over the exact 10-minute-buffered 48-hour window returned 48/48 each with explicit ordering.
+- Add `orderBy: [datetime_ASC]` to the shared `workersInvocationsScheduled` query, covering both partition reads and targeted retries. Regression tests assert chronological ordering on every scheduled query and correct exact-target query bounds.
+- Retain the existing three-attempt targeted read-only retry, 20-second spacing, exact-one-record rule, maximum four recoveries per partition and strict final 96/96 validation. Persistent zero, GraphQL errors, malformed responses or multiple matches still fail closed.
+- No change to the 10-minute ingestion boundary, 48-hour lookback, 96 expected natural slots, CPU thresholds, Free/D1 reserves, Worker runtime, D1/KV, Workflow, Cron, model, secret, plan, budget or public-action safeguards. No fabricated or substituted records.
+- This is the sole candidate and includes the release marker to trigger the existing controlled workflow on its exact merge SHA.
+
+---
+
 ## 2026-12-27T09:32:09.514Z UTC — implement bounded retry and diagnostics for zero-match targeted reads
 
 - Implemented in `scripts/verify-rusty-d1-free-reserve.mjs`: when a uniquely identified missing natural Cron slot's targeted read returns zero exact matches, retry that same read-only ±30-minute query up to three total attempts, 20 seconds apart.
