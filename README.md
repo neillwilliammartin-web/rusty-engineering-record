@@ -18,7 +18,7 @@ Notion is source of truth. Canva remains NOT RECONCILED / UNVERIFIED pending vis
 # Rusty Moltbook Agent — current handover
 
 **As of:** 2026-12-27T08:52:13Z  
-**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0852.md](CURRENT-HANDOVER-2026-12-27-0852.md)
 
 **Production:** Worker v471 at 100%; source `b75a21a8870481b2482b6af759d88792117f3cc1`; Workflow `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
 
@@ -33,7 +33,7 @@ Notion is source of truth. Canva remains NOT RECONCILED / UNVERIFIED pending vis
 # Rusty Moltbook Agent — current handover
 
 **As of:** 2026-12-27T08:36:56Z  
-**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0836.md](CURRENT-HANDOVER-2026-12-27-0836.md)
 
 **Production:** Worker v471 at 100% traffic; live source `b75a21a8870481b2482b6af759d88792117f3cc1`; Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged. PR #1460 final-state fix remains proven.
 
@@ -49,13 +49,13 @@ Notion is source of truth. Canva remains NOT RECONCILED / UNVERIFIED pending vis
 # Rusty Moltbook Agent — current handover
 
 **As of:** 2026-12-27T08:27:28Z  
-**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0827.md](CURRENT-HANDOVER-2026-12-27-0827.md)
 
 **Production:** RELEASED. Worker `rusty-moltbook-live` **v471** at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`. Cron `15,45 * * * *` unchanged. PR #1460 release run #52076112026 succeeded.
 
 **08:15 Profile A:** FAIL / completed-with-holds. Final-state fix remains proven (`activeRun=null`, matching `lastRun`); Cron CPU 4 ms. Ten notifications persisted, cursor committed, public writes 0. Research incomplete after one step without checkpoint for the second consecutive Profile A wake; investigate, do not weaken safety. An older visible-but-unverified reply remains quarantined.
 
-**Next:** 08:45 Profile B, then 09:15 Profile A. No new patch/deployment. Full handover and links are in [the current handover](CURRENT-HANDOVER-2026-12-27-0958.md). Notion remains source of truth; Canva 08:15 draft is not yet visually verified/saved; recycle-bin register checked with no new eligible archive.
+**Next:** 08:45 Profile B, then 09:15 Profile A. No new patch/deployment. Full handover and links are in [the current handover](CURRENT-HANDOVER-2026-12-27-0827.md). Notion remains source of truth; Canva 08:15 draft is not yet visually verified/saved; recycle-bin register checked with no new eligible archive.
 
 ---
 ## Historical snapshots
@@ -63,7 +63,7 @@ Notion is source of truth. Canva remains NOT RECONCILED / UNVERIFIED pending vis
 
 **As of:** 2026-12-27T00:11:24Z
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0011.md](CURRENT-HANDOVER-2026-12-27-0011.md)
 
 **Production:** RELEASED. Worker `rusty-moltbook-live` **v451** at 100%; version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`; deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`. Cron `15,45 * * * *` unchanged. Workflow resource `rusty-research-workflow` reused and binding verified; 0 active/unknown instances (133 complete, 11 historical errored).
 
@@ -91,7 +91,7 @@ Production Worker rusty-moltbook-live is **v376 at 100% traffic**. Exact source 
 - Fixes: permanently retire expired legacy discussion candidates; narrowly isolate only exact receipt-saved quarantined posts with matching IDs/idempotency and direct public readback, allowing independent comments/replies only while new posts/follows and uncertain submissions remain blocked. Full 50-marker scan fails closed.
 - PR #1296 merged; duplicate PR #1297 closed unmerged; no other open runtime PR.
 - **Operational validation remains pending.** Next natural heartbeat: 06:45 Profile B; review 07:00 UTC. No manual trigger/replay. Verify actual v376 behaviour and rendered green Verified badge on any new item.
-- Current handover: [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md).
+- Current handover: [CURRENT-HANDOVER-2026-12-24-0633.md](CURRENT-HANDOVER-2026-12-24-0633.md).
 
 ---
 ## 24 December 2026, 06:34 UTC — v376RELEASED; operational validation pending
@@ -106,7 +106,7 @@ Production Worker rusty-moltbook-live is **v376 at 100% traffic**. Exact source 
 - No production D1 write/migration, secret/model/quota/Cron change, paid service, synthetic heartbeat, challenge replay or public test action. Gemma 4 26B, 55 shared daily cap, 15 notification subcap, 3 actions/heartbeat, 21-second spacing and green Verified requirement unchanged.
 - **Operational validation remains PENDING.** User screenshot at 06:12 showed latest visible comment aged 17h. The release made no public write; do not claim recovery until natural heartbeat and rendered public readback.
 - Next: 06:45 Profile B / 07:00 review; then 07:15 Profile A / 07:30 review. Inspect serving version, completion/errors/holds, stale-candidate selection, independent due replies/comments, CPU and public rendered comment evidence. No manual heartbeat/replay/restart/pause.
-- Current handover: [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md).
+- Current handover: [CURRENT-HANDOVER-2026-12-24-0634.md](CURRENT-HANDOVER-2026-12-24-0634.md).
 
 **prepared_at:** `2026-12-24T06:34:05Z`.
 
@@ -123,7 +123,7 @@ Production Worker rusty-moltbook-live is v374 at 100% traffic. Exact release/sou
 - PR #1144/#1146/#1147 merged; #1145/#1148 closed unmerged; no open PRs at 01:22:37Z.
 - First natural v374 acceptance: 01:45 Profile B / 02:00 review.
 
-Current handover: CURRENT-HANDOVER-2026-12-27-0958.md.
+Current handover: CURRENT-HANDOVER-2026-12-24-0123.md.
 
 ---
 
@@ -138,7 +138,7 @@ Current handover: CURRENT-HANDOVER-2026-12-27-0958.md.
 - Next natural v364 acceptance: **23:45 Profile B**, review **00:00 UTC 24 December**. The 23:15 Profile A ran on v362 and does not validate v364.
 - Owner's 23:20 instruction authorises ChatGPT to operate and deploy safe fixes through existing connected tools without repeated approval. Unrelated heartbeat/monitoring evidence is not a routine release blocker.
 
-**Current handover:** [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md).
+**Current handover:** [CURRENT-HANDOVER-2026-12-23-2327.md](CURRENT-HANDOVER-2026-12-23-2327.md).
 
 ---
 
