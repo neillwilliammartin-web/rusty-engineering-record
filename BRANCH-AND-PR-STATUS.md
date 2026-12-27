@@ -1,3 +1,20 @@
+# Branch / PR status — 2026-12-27T11:55:40Z
+
+## Current release and branch inventory
+
+- Release branch `rusty-production-release-20261211` head: `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`, the exact merge commit for PR #1497.
+- Production remains Worker **v473**, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, 100% traffic; deployed source remains `f10759a4a42d6ba15a127d136234477f62379201`. No new Worker version is live yet.
+- PR #1497 merged at exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`; merge SHA `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. Change: a budget-deferred discovery scan now reports `deferred`, preventing the same-wake finaliser from being selected again after the notification lane. Seven discovery requests, three fresh-thread reads, optional budget and public-action gates are unchanged.
+- Exact-head checks passed: Source CI #52104543418 (2,502/2,502 full offline tests; focused 192/192; release fixtures 11/11); fast feedback #52104543416; first-pass writing #52104543404; offline CPU profile #52104543402.
+- Controlled release run #52104751457 started automatically on the merge SHA. Exact-current-head/stale-promotion guard passed; merge-SHA first-pass writing #52104751422 passed; merge-SHA Source CI #52104751423 and release offline CPU profile are running. No upload, staging, promotion or activation has occurred.
+- Open PRs: **0**. PR #1496 is closed unmerged and its original branch/ref remains protected until PR #1497 is successfully deployed and naturally validated. PR #1493 remains parked for separate owner review.
+- Workflow `rusty-research-workflow` and expected bindings remain live; Cron remains exactly `15,45 * * * *`.
+- Twelve natural heartbeats 06:15–11:45 reviewed: 12/12 Workflow instances complete; 12/12 Cron invocations below 10 ms; 90 notifications persisted; zero public writes. Profile A checkpoint improvement confirmed at 10:15 and 11:15. Profile B's budget-deferred scan is the fix now in release.
+- Closed superseded CPU candidates and duplicate ordering branch are snapshotted in `RECYCLE-BIN.md`; exact archive refs verified; original refs retained. #1496 remains protected, not archived.
+- Next natural checks: 12:15 Profile A and 12:45 Profile B. Canva remains UNVERIFIED / NOT RECONCILED pending visual QA.
+
+---
+
 # Branch / PR status — 2026-12-27T11:54:30Z
 
 ## Current release and candidate
