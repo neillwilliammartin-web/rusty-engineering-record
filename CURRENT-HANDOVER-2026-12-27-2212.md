@@ -1265,3 +1265,14 @@ Continue fix/ after fix/rusty-public-action-event-ids-20261227, starting with th
 ## Next safe step
 
 Continue fix/ after fix/rusty-recover-held-and-deferred-posts-20261215 using cursor NTEw. Keep the closed-unmerged public queue/read-fallback/QA/Gemma-score branches protected; verify subsequent current tips against both PR heads and registered archive snapshots.
+
+
+## 2026-12-27T23:00:30.000Z UTC — fix/ branch audit, batch 9
+
+- Ten discussion/budget/observability branches screened; all ten source/archive pairs matched exactly.
+- #713, #745 and #1340 merged; #844, #276 and #908 closed-unmerged. Four no-PR branches remain retained, including the two exact Cron observability branches with six and three unique diagnostic commits respectively. Preserve them; snapshots are not retirement proof.
+- Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2300.md. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after exact Cron observability. Keep all current diagnostic evidence and historical challenge/automatic-release work offline only.
