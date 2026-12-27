@@ -349,7 +349,7 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workerCpuLimitMs: 10,
   workerCronCpuP95WorkingLimitMs: 10,
   workerCronCpuLookbackHours: 48,
-  workerCronCpuIngestionDelayMinutes: 10,
+  workerCronCpuIngestionDelayMinutes: 30,
   workflowCpuLookbackHours: 6,
   workflowStepsPerDay: 3_000,
   workflowStepsWorkingLimit: 2_400,
@@ -447,30 +447,37 @@ async function requestCloudflareJson(fetchImpl, url, options, label) {
   return response.json();
 }
 
-function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponse) {
+function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponses) {
   const accountErrors = accountAnalyticsResponse?.errors;
-  const scheduledErrors = scheduledCpuResponse?.errors;
   requireCondition(accountErrors == null || (Array.isArray(accountErrors) && accountErrors.length === 0),
     'Cloudflare account analytics returned GraphQL errors; Free-reserve check fails closed.');
-  requireCondition(scheduledErrors == null || (Array.isArray(scheduledErrors) && scheduledErrors.length === 0),
-    'Cloudflare scheduled CPU analytics returned GraphQL errors; Free-reserve check fails closed.');
+  requireCondition(Array.isArray(scheduledCpuResponses) && scheduledCpuResponses.length === 2,
+    'Cloudflare scheduled CPU analytics did not return both 24-hour windows; Free-reserve check fails closed.');
   const accounts = accountAnalyticsResponse?.data?.viewer?.accounts;
-  const scheduledAccounts = scheduledCpuResponse?.data?.viewer?.accounts;
-  requireCondition(Array.isArray(accounts) && accounts.length === 1 &&
-    Array.isArray(scheduledAccounts) && scheduledAccounts.length === 1,
-  'Cloudflare scheduled CPU analytics did not return exactly one account; Free-reserve check fails closed.');
-  const scheduledCpuGroups = scheduledAccounts[0]?.workersInvocationsScheduled;
-  requireCondition(Array.isArray(scheduledCpuGroups),
-    'Cloudflare scheduled CPU analytics omitted the Cron history; Free-reserve check fails closed.');
+  requireCondition(Array.isArray(accounts) && accounts.length === 1,
+    'Cloudflare account analytics did not return exactly one account; Free-reserve check fails closed.');
+  const scheduledCpuGroups = [];
+  for (const scheduledCpuResponse of scheduledCpuResponses) {
+    const scheduledErrors = scheduledCpuResponse?.errors;
+    requireCondition(scheduledErrors == null || (Array.isArray(scheduledErrors) && scheduledErrors.length === 0),
+      'Cloudflare scheduled CPU analytics returned GraphQL errors; Free-reserve check fails closed.');
+    const scheduledAccounts = scheduledCpuResponse?.data?.viewer?.accounts;
+    requireCondition(Array.isArray(scheduledAccounts) && scheduledAccounts.length === 1,
+      'Cloudflare scheduled CPU analytics did not return exactly one account; Free-reserve check fails closed.');
+    const groups = scheduledAccounts[0]?.workersInvocationsScheduled;
+    requireCondition(Array.isArray(groups),
+      'Cloudflare scheduled CPU analytics omitted a 24-hour Cron window; Free-reserve check fails closed.');
+    scheduledCpuGroups.push(...groups);
+  }
   return {
     ...accountAnalyticsResponse,
     data: {
       ...accountAnalyticsResponse.data,
       viewer: {
         ...accountAnalyticsResponse.data.viewer,
-        accounts: accounts.map((account, index) => ({
+        accounts: accounts.map(account => ({
           ...account,
-          workersInvocationsScheduled: scheduledAccounts[index].workersInvocationsScheduled
+          workersInvocationsScheduled: scheduledCpuGroups
         }))
       }
     }
@@ -826,9 +833,17 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
     ? cpuGroups.filter(group => group && typeof group.scheduledDatetime === 'string' &&
       Number.isFinite(Date.parse(group.scheduledDatetime))).length
     : 0;
+  const receivedCronSlots = new Set(Array.isArray(cpuGroups)
+    ? cpuGroups.map(group => Date.parse(group?.scheduledDatetime ?? '')).filter(Number.isFinite)
+      .map(timestamp => Math.floor(timestamp / 60_000))
+    : []);
+  const missingCronSlots = [...expectedCronSlots]
+    .filter(slot => !receivedCronSlots.has(slot))
+    .slice(0, 6)
+    .map(slot => new Date(slot * 60_000).toISOString());
   requireCondition(receivedCpuGroupCount === expectedCronSlots.size &&
     validCpuGroupCount === expectedCronSlots.size,
-  `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; received ${receivedCpuGroupCount} rows (${validCpuGroupCount} valid). Free CPU compliance cannot be verified.`);
+  `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; received ${receivedCpuGroupCount} rows (${validCpuGroupCount} valid); missing slots: ${missingCronSlots.join(', ') || 'none identifiable'}. Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
@@ -1322,7 +1337,7 @@ export async function runCloudflareFreeReserveCheck({
   const since = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
   const until = date.toISOString();
   // Cloudflare's scheduled-invocation analytics can lag the most recent Cron.
-  // End the 48-hour CPU window ten minutes behind wall-clock time so the
+  // End the 48-hour CPU window thirty minutes behind wall-clock time so the
   // newest scheduled slot has time to appear; daily account totals still use
   // the current 'until' timestamp above.
   const { cpuStart, cpuUntil } = minuteAlignedCpuWindow(date);
@@ -1340,24 +1355,28 @@ export async function runCloudflareFreeReserveCheck({
       variables: { accountTag: accountId.trim(), start: since, end: until, cpuUntil, workflowCpuStart }
     })
   }, 'account analytics');
-  // Cloudflare can return a partial scheduled-invocation field when it is
-  // combined with other analytics datasets. Fetch the 96-slot Cron history
-  // separately, then merge only that field; the evaluator still verifies
-  // every expected slot and fails closed on any incomplete response.
-  const scheduledCpuResponse = await requestScheduledCpuAnalyticsWithRetry(
-    fetchImpl,
-    CLOUDFLARE_API_BASE + '/graphql',
-    {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        query: SCHEDULED_CPU_ANALYTICS_QUERY,
-        variables: { accountTag: accountId.trim(), cpuStart, cpuUntil }
-      })
-    },
-    { cpuStart, cpuUntil, sleep }
-  );
-  const graphqlResponse = mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponse);
+  // Cloudflare can return partial scheduled-invocation history for a large
+  // 48-hour query. Read two non-overlapping 24-hour windows (48 natural Cron
+  // slots each), retrying only incomplete read-only responses, then merge.
+  // The evaluator still requires all 96 unique successful slots.
+  const cpuMidpoint = new Date(Date.parse(cpuStart) + 24 * 60 * 60_000).toISOString();
+  const scheduledCpuResponses = [];
+  for (const [chunkStart, chunkUntil] of [[cpuStart, cpuMidpoint], [cpuMidpoint, cpuUntil]]) {
+    scheduledCpuResponses.push(await requestScheduledCpuAnalyticsWithRetry(
+      fetchImpl,
+      CLOUDFLARE_API_BASE + '/graphql',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          query: SCHEDULED_CPU_ANALYTICS_QUERY,
+          variables: { accountTag: accountId.trim(), cpuStart: chunkStart, cpuUntil: chunkUntil }
+        })
+      },
+      { cpuStart: chunkStart, cpuUntil: chunkUntil, sleep }
+    ));
+  }
+  const graphqlResponse = mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuResponses);
   const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
       '/workers/scripts/rusty-moltbook-live/settings',
