@@ -2370,3 +2370,14 @@ Continue root-level `rusty-` after `rusty-community-comment-calibration-release-
 ## Next safe step
 
 Continue root-level `rusty-` in larger ten-branch batches after `rusty-community-repair-current-20261212`. Keep exact source/archive comparisons and protect no-PR, closed-unmerged, unique-tail and evidence branches. The last handover says all 62 unsnapshotted refs have been dispositioned or assigned a protected class; do not create snapshots simply to inflate counts. Re-run the inventory only after a clearly safe archive addition or source movement.
+
+
+## 2026-12-27T23:52:06.915Z UTC — root-level `rusty-` cleanup batch 9
+
+- Five comment-output/readback/repair branches screened; all five source/archive pairs exact. #60/#71 closed-unmerged; no-PR readback branch preserved; #181 merged with exact PR head; #175 closed-unmerged and source is one commit ahead of its PR head, so retain unique tail.
+- RECYCLE-BIN.md batch-9 record committed/read back: 87b591bc98eb002119efbbaf7c8cc7eb85174e53.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-community-comment-repair-512-clean-20261212` with the next five refs. Preserve no-PR and closed-unmerged work; compare reused branch names against exact PR heads.
