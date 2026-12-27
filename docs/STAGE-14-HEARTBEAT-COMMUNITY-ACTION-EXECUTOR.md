@@ -50,7 +50,7 @@ The natural 03:15 Profile A heartbeat exposed a gap in the request-budget guard.
 
 The candidate now requires at least five remaining requests in the invocation-scoped `authoritative-readback` lane before either the joined-thread executor or the prepared public-submit path can start a new public action. When that reserve is unavailable, the job is deferred without creating a new submission marker or sending a POST. The independent eight-request GET-only recovery pool is unchanged. The reserve is a minimum precondition, not a guarantee that a rendered badge will be found; any incomplete readback remains held and must never authorise a resend.
 
-The exact-head offline regression tests are being added for exhausted-capacity deferral in both the joined-thread preparation path and the prepared submission path. This candidate has not been merged or deployed. No synthetic heartbeat, live Moltbook write, challenge replay, D1 migration/write or production setting change is permitted as part of its verification.
+Two exact-head offline regression tests cover exhausted-capacity deferral in both the joined-thread preparation path and the prepared submission path. The candidate is awaiting exact-head CI review and has not been merged or deployed. No synthetic heartbeat, live Moltbook write, challenge replay, D1 migration/write or production setting change is permitted as part of its verification.
 
 
 ### Recovery precedence correction — 2026-12-27T03:37:10Z
