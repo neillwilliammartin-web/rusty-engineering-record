@@ -7399,3 +7399,11 @@ Across these five batches, all checked existing archive refs matched their recor
 - PR associations: #715 merged, #797 merged, #716 merged, #900 closed-unmerged, #902 closed-unmerged, #905 merged, #1431 merged, #775 closed-unmerged, #1339 merged, #213 merged.
 - Preserve closed-unmerged #900/#902 mismatch-accounting diagnostics and #775 original-post humour-bar work. The merged watchdog, quarantine/rendered-badge and readback branches are exact-snapshotted. No new archive refs or original-ref mutations.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:55:40.627Z UTC — fix/ branch audit, batch 6 (10 branches)
+
+- Ten Gemma/inbox, comment continuation, lane-isolation, starvation and voice/variety branches screened. Nine source/archive comparisons are identical; `fix/rusty-comment-continuation-verification-20261226` is three commits ahead of its archived PR #1421 head (0 behind). Preserve that unique branch tail.
+- PR associations: #451, #454, #1423/#1421, #1299, #1298, #437, #446, #442, #465 and #464. Only #1299 merged. All others are closed-unmerged and remain protected; #1423/#1421 share a branch whose current tip is newer than the #1421 snapshot.
+- Correction: an older register note said the #1299 lane-isolation branch had five source-only commits. Current live comparison shows the source branch is identical to its archived SHA f06e0950 and merged PR #1299 head; that older unique-tail note is stale. No ref was changed.
+- All ten already have archive snapshots; no new archive refs, original-ref changes/deletions/rewrites, or production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
