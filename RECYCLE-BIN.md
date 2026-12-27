@@ -7629,3 +7629,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Ten branches screened. Nine of nine existing source/archive pairs checked in this batch match exactly; `fix/verified-workflow-incidents-20261225` has no verified archive snapshot and remains protected.
 - PRs #734/#320/#757/#1343/#1354/#999 merged; #1100/#1371/#1347/#1373 closed-unmerged. Closed-unmerged branches remain protected. #320 retains its separately documented 11-commit post-merge OCR/notification tail; #1347 retains unique failed-step/CPU reserve evidence; #1343/#1354/#999 remain protected pending reconciliation of documented post-merge reporting/runtime/workflow changes. #1371 and #1373 have existing exact branch-tip snapshots; #1371 also has a separate PR-head snapshot. #1100 remains protected despite an exact snapshot because it is closed-unmerged.
 - #734 and #757 are already exact-archived merged branches. No new archive refs or original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:07:22.502Z UTC — feature/ heartbeat-import and independent-critic audit (10 branches)
+
+- Ten heartbeat-import, scorecard, independent-writing-critic and learning-ledger branches screened. Six existing source/archive pairs are identical (6/6 exact SHA matches).
+- PRs #1396 and #1399 merged; #1398, #1387, #537, #542, #538 and #1379 closed-unmerged; #541 merged. The validator-hardening branch has no PR and remains protected.
+- Preserve unique tails: heartbeat-packet-importer #1387 is nine commits ahead of its closed-unmerged PR head; independent-critic releasebase #538 is one commit ahead of its closed-unmerged PR head. Both are retained. #1398/#537/#542/#1379 match their PR heads exactly but remain protected because their PRs are closed-unmerged. #1396/#1399/#541 are merged and exact-snapshotted.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
