@@ -1729,9 +1729,8 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
       let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
       if (settings.firstPassOnly) dailyCommentSlots = Math.min(dailyCommentSlots, remainingCommentActionSlots);
       if (settings.firstPassOnly) dailyCommentSlots = Math.min(2, dailyCommentSlots);
-      const queuedCommentJobs = openJobs.filter(job =>
-        ['thread-participation', 'ordinary-comment', 'notification-reply'].includes(job.kind)
-      ).length;
+      // Legacy queued jobs are not today's reservations. The shared ledger
+      // already accounts for committed and uncertain public actions.
       if ((settings.firstPassOnly || !discussionDiscoveryWorkUnit) &&
           (settings.sharedCommentReplyBudget ||
             (typeof repository.getBudgetSnapshot === 'function' &&
@@ -1742,13 +1741,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           dailyCommentSlots = 0;
           summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
         } else {
-          const unreservedPlanningCapacity = settings.firstPassOnly
-            ? sharedBudget.remaining
-            : Math.max(0, sharedBudget.remaining - queuedCommentJobs);
-          dailyCommentSlots = Math.min(dailyCommentSlots, unreservedPlanningCapacity);
-          if (!settings.firstPassOnly && queuedCommentJobs > 0 && unreservedPlanningCapacity === 0) {
-            summary.warnings.push('comment-job-backlog-at-capacity; new discussion drafts safely held');
-          }
+          dailyCommentSlots = Math.min(dailyCommentSlots, sharedBudget.remaining);
         }
       } else if (settings.firstPassOnly) {
         dailyCommentSlots = 0;
@@ -1941,19 +1934,15 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             // Do not schedule another 30-minute QA retry for the same thread: that
             // duplicates repair work, spends more Neurons and builds a stale backlog.
             const canRepair = false;
-            const transientProviderFailure = ['ai-provider-error', 'ai-provider-timeout'].includes(reason);
-            const pipelineFailure = ['draft-pipeline-failed', 'draft-repair-pipeline-failed', 'ai-request-failed'].includes(reason);
-            const budgetDeferred = !settings.firstPassOnly && isAiBudgetUnavailable(reason);
+            const budgetDeferred = isAiBudgetUnavailable(reason);
             const nextDraftAttemptCount = budgetDeferred ? priorDraftAttemptCount : priorDraftAttemptCount + 1;
-            // Provider/pipeline failures get one bounded retry on the next
-            // natural wake. The 8/10 quality gate remains unchanged.
-            const retryTransientOnce = !settings.firstPassOnly && transientProviderFailure && nextDraftAttemptCount <= 1;
-            const retryPipelineOnce = !settings.firstPassOnly && pipelineFailure && nextDraftAttemptCount <= 1;
-            const retryNextWake = retryTransientOnce || retryPipelineOnce;
-            const terminalSkip = settings.firstPassOnly || (!budgetDeferred && !retryNextWake);
+            // First-pass-only is the permanent public-writing policy. A failed
+            // draft, missing review or resource hold is terminal for this candidate.
+            const retryNextWake = false;
+            const terminalSkip = true;
             const updated = {
               ...candidateRecord,
-              status: retryNextWake || budgetDeferred ? 'ai-deferred' : 'ai-skipped',
+              status: 'ai-skipped',
               draftAttemptCount: nextDraftAttemptCount,
               terminalSkip,
               lastDraftAttemptAt: observedAt,
@@ -1970,11 +1959,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               ...(draftDiagnostics.failure ? { lastDraftFailureReason: draftDiagnostics.failure } : {}),
               ...(draftDiagnostics.responseDiagnostics ? { lastDraftResponseDiagnostics: draftDiagnostics.responseDiagnostics } : {}),
               ...(draftDiagnostics.repairDiagnostics ? { lastDraftRepairDiagnostics: draftDiagnostics.repairDiagnostics } : {}),
-              nextAttemptAt: retryNextWake
-                ? new Date(nowMs + 30 * 60_000).toISOString()
-                : budgetDeferred
-                  ? new Date(Math.floor(nowMs / 86_400_000) * 86_400_000 + 86_400_000).toISOString()
-                  : null,
+              nextAttemptAt: null,
               skipUntil: null
             };
             await repository.saveResearchRecord(updated);
