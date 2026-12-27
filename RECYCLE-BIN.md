@@ -5831,3 +5831,8 @@ Seven archive refs added: repository total rises from 3,776 to **3,783**; archiv
 ## 2026-12-27T21:48:00Z — correction to cumulative audit wording
 
 The 21:47 note's cumulative figure of 80 was not adequately reconciled against distinct earlier audit sections and is withdrawn. The reliable statement is: the 21:46:00Z table contains 48 distinct archive refs, each individually fetched and SHA-matched. Earlier targeted audit sections are recorded separately (14 refs, five legacy-format refs, and a 24-ref incremental tranche), but overlap has not yet been deduplicated across all sections. Do not treat those counts as a verified cumulative unique total. The next batches will track unique refs explicitly. No refs changed.
+
+
+## 2026-12-27T21:50:00Z UTC — correction to incremental SHA-audit scope
+
+A follow-up review of the two cited sections found that the 21:38 section is a protected-original inventory, not a 32-ref archive verification batch. Therefore the earlier statement that 80 archive refs were verified by combining 32 + 48 is withdrawn. The 21:46 section does contain 48 archive-ref rows; those 48 were individually read from GitHub's Git References API and matched the register SHA. The subsequent 21:49 check independently verified a further eight archive refs (also exact matches). **Confirmed in this audit: 56 archive refs, zero mismatches.** This correction supersedes the earlier 80-ref total. No refs changed.
