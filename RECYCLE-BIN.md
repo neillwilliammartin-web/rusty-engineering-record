@@ -5651,3 +5651,21 @@ Read each archived Git ref through the GitHub Git References API and compared it
 | `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-0615-1215-20261226-v2-545268ac` | `545268acd197a73d5d834860cdfa79cdacaa2f6b` | PASS — Git ref exact SHA readback |
 
 No branch refs changed. No original refs deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+
+## 2026-12-27T21:40:05Z — archive decision for eight merged PR branches
+
+The following eight PRs are closed/merged. Each original source branch tip was independently read and exactly matched the merged PR head SHA. A 200-item PR inventory found exactly one PR per source branch. No later branch-only commits exist. They are safe for archive-only snapshots at the exact recorded SHA; original source refs remain unchanged. The archive refs may already exist, so verify before treating any as newly created.
+
+| PR | Source branch | Exact source / PR-head SHA | Expected archive ref |
+|---|---|---|---|
+| #1345 | `fix/public-action-attempt-wake-accounting-20261225` | `983f38b90524cd91cc38ca1e1af02811a2bbf9f6` | `archive/recycle-bin/2026-12/branch-fix-public-action-attempt-wake-accounting-20261225-983f38b9` |
+| #1343 | `fix/wake-readback-not-attempt-20261225` | `9b84c5b76978ff7de873b0e8024c30be13fcaf07` | `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225-9b84c5b7` |
+| #1342 | `fix/heartbeat-wake-public-action-report-20261225` | `545aef35940e4557516a80b4bcb37b722fccf983` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-wake-public-action-report-20261225-545aef35` |
+| #1340 | `fix/durable-discussion-job-ids-in-heartbeat-reports-20261225` | `4589ae28846e4b8c3eeea47123d639cd80430c50` | `archive/recycle-bin/2026-12/branch-fix-durable-discussion-job-ids-in-heartbeat-reports-20261225-4589ae28` |
+| #1339 | `fix/readback-completion-continuation-20261225` | `f3c70dce86b18c83d8e336778d3c38de1682e48a` | `archive/recycle-bin/2026-12/branch-fix-readback-completion-continuation-20261225-f3c70dce` |
+| #1335 | `candidate/rusty-notification-reply-continuation-20261225` | `72d82c3104db411cbce448e41a4bbd6b03d15af5` | `archive/recycle-bin/2026-12/branch-candidate-rusty-notification-reply-continuation-20261225-72d82c31` |
+| #1321 | `release/trigger-settled-reservation-heartbeat-remediation-20261224` | `7e0ce309e055da8458e9a7052bd38d0b52210171` | `archive/recycle-bin/2026-12/branch-release-trigger-settled-reservation-heartbeat-remediation-20261224-7e0ce309` |
+| #1318 | `release/trigger-consolidated-heartbeat-fix-20261224` | `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d` | `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224-b62eb0bd` |
+
+Do not delete, move, rewrite, force-update or alter original refs. No runtime or production action.
