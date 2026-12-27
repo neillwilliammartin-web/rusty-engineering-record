@@ -1865,9 +1865,13 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   });
   assert.equal(observabilityQueries[0].view, 'invocations');
   assert.equal(observabilityQueries[0].limit, 50);
+  assert.equal(observabilityQueries[0].dry, true);
+  const expectedHeartbeatId = 'rusty-online-' + new Date(observabilityScheduledAt).toISOString()
+    .slice(0, 16).replace(/[-:T]/gu, '') + '00000';
   assert.deepEqual(observabilityQueries[0].parameters.filters, [
-    { key: '$workers.scriptName', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
-    { key: '$workers.eventType', operation: 'eq', type: 'string', value: 'scheduled' }
+    { key: '$metadata.service', operation: 'eq', type: 'string', value: 'rusty-moltbook-live' },
+    { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
+    { key: 'heartbeatId', operation: 'eq', type: 'string', value: expectedHeartbeatId }
   ]);
   assert.equal(observabilityQueries[0].queryId, 'rusty-scheduled-cpu-rusty-online-' +
     new Date(observabilityScheduledAt).toISOString().slice(0, 16).replace(/[-:T]/gu, '') + '00000');

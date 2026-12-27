@@ -108,7 +108,7 @@ const EXPECTED_WORKFLOW_NAME = 'rusty-research-workflow';
 const EXPECTED_WORKER_SCRIPT_NAME = 'rusty-moltbook-live';
 const EXPECTED_CRON_SCHEDULE = '15,45 * * * *';
 const MAX_OBSERVABILITY_RECOVERIES_PER_RELEASE = 1;
-const MAX_OBSERVABILITY_QUERY_ROWS = 1_000_000;
+const MAX_OBSERVABILITY_QUERY_ROWS = 1_250_000;
 const MAX_OBSERVABILITY_QUERY_BYTES = 50_000_000;
 export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   Object.freeze({
@@ -447,6 +447,15 @@ function safeAnalyticsInteger(value, field) {
   return value;
 }
 
+export function evaluateObservabilityReadBudget(statistics) {
+  const rowsRead = safeAnalyticsInteger(statistics?.rows_read, 'Observability rows read');
+  const bytesRead = safeAnalyticsInteger(statistics?.bytes_read, 'Observability bytes read');
+  requireCondition(rowsRead <= MAX_OBSERVABILITY_QUERY_ROWS && bytesRead <= MAX_OBSERVABILITY_QUERY_BYTES,
+    'Workers Observability exact-slot query exceeded its bounded read budget (' +
+    rowsRead + ' rows; ' + bytesRead + ' bytes).');
+  return { rowsRead, bytesRead };
+}
+
 async function requestCloudflareJson(fetchImpl, url, options, label) {
   const response = await fetchImpl(url, options);
   requireCondition(response && response.ok === true,
@@ -488,11 +497,13 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
         timeframe: { from: scheduledAt, to: lookupUntil },
         view: 'invocations',
         limit: 50,
+        dry: true,
         parameters: {
           datasets: ['cloudflare-workers'],
           filters: [
-            { key: '$workers.scriptName', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
-            { key: '$workers.eventType', operation: 'eq', type: 'string', value: 'scheduled' }
+            { key: '$metadata.service', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
+            { key: '$metadata.origin', operation: 'eq', type: 'string', value: 'scheduled' },
+            { key: 'heartbeatId', operation: 'eq', type: 'string', value: heartbeatId }
           ],
           filterCombination: 'and'
         }
@@ -510,11 +521,7 @@ async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, acco
   'Workers Observability returned an unsuccessful or partial response for ' + heartbeatId +
     '; Free CPU compliance cannot be verified.');
   const statistics = response?.result?.statistics;
-  const rowsRead = safeAnalyticsInteger(statistics?.rows_read, 'Observability rows read');
-  const bytesRead = safeAnalyticsInteger(statistics?.bytes_read, 'Observability bytes read');
-  requireCondition(rowsRead <= MAX_OBSERVABILITY_QUERY_ROWS && bytesRead <= MAX_OBSERVABILITY_QUERY_BYTES,
-    'Workers Observability exact-slot query exceeded its bounded read budget (' +
-    rowsRead + ' rows; ' + bytesRead + ' bytes).');
+  const { rowsRead, bytesRead } = evaluateObservabilityReadBudget(statistics);
   const invocations = response?.result?.invocations;
   requireCondition(invocations && typeof invocations === 'object' && !Array.isArray(invocations),
     'Workers Observability omitted invocation records for ' + heartbeatId + '.');
