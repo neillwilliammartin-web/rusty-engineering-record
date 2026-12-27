@@ -803,3 +803,16 @@ Continue docs/ from cursor MjIw in another ten-branch batch. Preserve closed-unm
 ## Next safe step
 
 Continue the docs/ family using the next ten branches from cursor Mzc0. Keep the #1358 discrepancy open until its ancestry and file-content history are resolved.
+
+
+## 2026-12-27T22:42:37.945Z UTC — docs/ branch audit batch 6
+
+- Ten more docs/archive-index branches screened; eleven current/historical archive refs passed exact SHA comparison (11/11).
+- Preserve closed-unmerged #1082 and #1289. Protect the three-commit live tail beyond merged PR #1290, and the 27-commit live-archive-index tail beyond the older main snapshot; both current tips have separate exact archive refs.
+- #1072 is merged and exact. The remaining no-PR archive-index branches retain exact current snapshots.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue docs/ from cursor MjEw in another bounded ten-branch batch. Always compare the live branch tip with the newest registered archive, not only its original PR head.
