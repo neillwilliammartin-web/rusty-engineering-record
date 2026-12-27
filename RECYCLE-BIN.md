@@ -4108,3 +4108,8 @@ All listed original refs remain untouched. No branch deletion, force-update, pro
 - Open pull-request search returned zero open PRs at this checkpoint.
 - Initial triage of the first 20 unregistered branches found closed-unmerged or no-PR cases; no branch was archived on that basis. Exact merge-equivalence and unique-tail review remains required before any disposition.
 - Existing archive refs and source refs remain unchanged. No branch deletion, force-update, production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Audit correction — 2026-12-27T05:46:52Z
+
+- Correction to the 05:46:39Z inventory note: the initial triage covered **15** unregistered source branches, not 20. The attempted 20-branch batch did not execute because the tool-call limit was reached. The 15 inspected branches produced no archive action; closed-unmerged and no-PR candidates remain preserved pending full equivalence review.
