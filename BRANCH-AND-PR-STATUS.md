@@ -1,3 +1,16 @@
+## 2026-12-27T12:41:22.614Z UTC — PR #1498 merged and deployed as Worker v477
+
+- PR #1498 merged exact tested head `6a79ae372775969325f238781db4a1b2ad461c19` as merge commit `74826fcd114089ceed6db9891286edf7d74e262a`. Exact-head checks passed: Source CI 2,508/2,508; fast feedback 2,377/2,377; focused regressions 192/192; release approval 11/11; writing, offline verification and offline CPU profile all PASS.
+- Controlled release #52109503913 succeeded. Production Worker `rusty-moltbook-live`: version `fcb82935-5c09-46a4-a92e-ee68d69c2a08`, deployment `860d7ebc-b6ee-4230-a460-e0d955924132`, **100% traffic**. Deployed bundle SHA-256 `da30724c9afd364edee062e00607ccf130822c95b47bcc7a8d2f2c24635e75a8` exactly matches the approved artifact. Exact merge SHA in version tag/message.
+- Workflow `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, version `1609f728-7e59-400e-8d75-1dca285e09ea`, class `RustyResearchWorkflow`, 1,024-step limit and three-day retention preserved. D1/AI/Workflow bindings present, public actions enabled, live test mode false. Cron remains `15,45 * * * *`.
+- PR #1498 fixes profile-health reads consuming the fresh-action reserve, routes all GET-only action recovery through the dedicated recovery lane, safely restores exact prepared-never-started posts to the pending-submission selector, and derives post titles from actual content rather than idea premises.
+- Cloudflare Free reserve and strict 96/96 scheduled Cron CPU baseline passed. Median 4.395 ms, p95 8.55 ms, max 13.802 ms; missing 07:45 record recovered by one exact bounded Observability lookup after three GraphQL attempts.
+- Operational acceptance pending next natural Profile B heartbeat at 12:45. Verify actual Worker version, lane separation, prepared-post recovery, notification/comment processing, no duplicate sends, green rendered Verified badge and `activeRun=null`. 366 open comment jobs remain for natural eligibility/expiry-driven drain; no cap increase or bulk pruning.
+- Release branch `rusty-production-release-20261211` now at docs-only head `1ca5693506b02b76837147d52f956bff20e5cf2a`; production source remains exact merge SHA `74826fcd114089ceed6db9891286edf7d74e262a`.
+- PR #1498 source branch `fix/public-readback-recovery-lane-and-post-titles-20261227` is preserved. No branch deletion or ref rewrite. PR #1496 remains closed unmerged with its exact archive snapshot and original ref retained. **Open PRs: 0.**
+
+---
+
 ## 2026-12-27T12:05:13.340Z UTC — reconcile PR #1496 recycle-bin snapshot and merged PR #1497 branch
 
 - PR #1496 remains closed unmerged. Its exact head `c2aaee5067a016e0fbaf82132422c6271e829a93` is independently snapshotted at `archive/recycle-bin/2026-12/pr-1496-profile-b-deferred-discovery-status-c2aaee50`; the original source ref `fix/profile-b-deferred-discovery-status-20261227` still resolves to the same exact SHA. No deletion or movement.
