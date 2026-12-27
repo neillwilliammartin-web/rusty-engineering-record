@@ -1,3 +1,12 @@
+## RUSTY-20261227-004 — 2026-12-27T02:09:01Z — reconcile exact 01:45 D1-limit failure in release evidence
+
+- **Release gate result:** controlled release run #52041774016 stopped before deployment because the Free-reserve verifier found an errored Workflow instance not yet present in the exact historical-failure allowlist. D1 account-wide row reserves themselves passed.
+- **Exact instance:** `rusty-online-20261227014500000`, Profile B; Workflow version `55bae53e-bcea-48b6-859a-790b6ac79181`; started `2026-12-27T01:45:49.266Z`; ended `2026-12-27T01:49:33.916Z`; step_count 24; error name `Error`; exact message `Too many API requests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits`.
+- **Failed steps:** `rusty-online-20261227014500000:21:public-write:public-action:05cf2ff5-1` and `rusty-research:rusty-online-20261227014500000:failure-report-1`; both carry the exact same error. Workflow trigger source was binding; scheduledAt `2026-12-27T01:45:00.000Z`.
+- **Resolution:** PR #1453 merged as `3301087f6e33e978420aa1ad979e3556ffef8459` and adds bounded D1 batch expiry plus bulk legacy reply-job lookup. This exact incident is now resolved by that candidate. No public POST was confirmed in the failed continuation; uncertain notification/comment jobs remain readback-only.
+- **Planned change:** add this one exact incident to the immutable historical failure allowlist and extend its verifier to validate both failed step names. Do not relax count, error, version, timestamp, trigger or unknown-error checks. Add regression tests proving any changed error, extra failed step, or mismatched step name still fails closed.
+- **Current release:** PR #1453 is merged but not deployed. A second controlled release attempt must pass all gates before promotion. No manual deployment, production D1 edit, lease clearing, restart, or paid upgrade.
+
 ## RUSTY-20261227-003 — 2026-12-27T01:56:29Z — prevent D1 request exhaustion during stale notification cleanup
 
 - **Incident:** natural heartbeat `rusty-online-20261227014500000` failed at 01:49:33Z during its public-action continuation with `Too many API requests by single Worker invocation`. Notification page/cursor work had already completed; no new public comment publication was confirmed.
