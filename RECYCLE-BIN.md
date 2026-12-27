@@ -7934,3 +7934,12 @@ Continue after `fix/rusty-public-action-event-ids-20261227` with the next origin
 ## Next safe step
 
 Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with the next original `fix/` refs. Resolve outstanding archive aliases for #493/#497 before claiming fresh exact snapshot readback.
+
+
+## 2026-12-27T23:18:09.928Z UTC — candidate/ notification retry and 2026 release audit, batch 7 (10 branches)
+
+- Ten candidate/ branches screened. All ten current source tips match existing exact-SHA archive snapshots (10/10, zero source/archive mismatches).
+- PR associations: #1148 closed-unmerged; #689/#688/#691/#694/#692 closed (only #692 merged); #992/#991/#971 validation/release PRs closed (all unmerged); #552 merged; #1315 closed-unmerged. Three no-PR candidates (#one-candidate-variety-voice-slo, #one-release-gpt6-final, and #followup/historical workflow attestations as two distinct no-PR branches) retain their existing snapshots or remain protected as detailed below.
+- Unique tails versus selected PR heads: #688 release-20261218-final is 14 commits ahead; #691 frozen-v1 is 3 ahead; #552 v234-all-five-workstreams is 1,432 ahead of its older merged PR head. Preserve all three divergent histories. #963/#962/#1327/#1326 were audited in the preceding batch: their distinct current-tip tails remain protected there.
+- #971 release-clean source matches the #971 PR head exactly; #991/#992 are separate validation-only PR heads, not the branch's current source. #1148, #689, #694/#692 and #1315 match their selected current PR heads exactly. Closed-unmerged histories remain preserved regardless of exact snapshots.
+- No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
