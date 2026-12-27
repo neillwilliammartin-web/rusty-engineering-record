@@ -1520,3 +1520,14 @@ Continue feature/ from index 10 onward in the 25-branch result. Preserve all clo
 ## Next safe step
 
 Continue with next original fix/ names: fix/20261225-no-comment-backlog, fix/20261225-notification-attempt-accounting-hardening, fix/20261225-notification-inference-attempt-budget, fix/20261225-notification-total-inference-cap, fix/20261225-question-aware-writing-reporting, and fix/20261225-repair-attempt-reservation-accounting; then inspect the remaining dated cap branch and archive aliases separately.
+
+
+## 2026-12-27T23:10:00.000Z UTC — fix/ branch audit, batch 14
+
+- Ten D1/workflow/local-proof/Moltbook-auth branches screened; all ten source/archive comparisons identical.
+- #714, #764, #1374, #1033, #337 and #199 merged. #375/#374 and #947 closed-unmerged. One no-PR workflow parity branch remains retained. Preserve D1 migration exclusions and local restart proof; no production D1 changes or challenge replays.
+- Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2310.md. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after moltbook-claim-state-classification. Preserve closed-unmerged D1 and local-proof evidence; keep historical auth/claim code inert unless separately required.
