@@ -7026,3 +7026,10 @@ Correct the earlier test/ audit wording that described test/rusty-learning-ledge
 - All ten have merged PR associations: #1231, #1235, #1234, #1229, #1238, #1358, #262, #836, #741 and #1375.
 - #1375 is exact-snapshotted; its branch is one commit behind the merged PR head, so preserve both. #1358 remains protected: its live PR head and source/archive comparison conflict with an earlier protected-register note claiming ten unique commits beyond the merged PR. Reconcile before retirement.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:42:37.383Z UTC — diagnose branch audit (2 branches)
+
+- Two diagnostic branches screened. #1138 is merged; its current source matches its exact archive snapshot at SHA 3b62e73c5f231db57fa71ccf723a73ad0994adc8 (0 ahead / 0 behind).
+- #1472 is closed-unmerged. Its current source branch diagnose-cloudflare-scheduled-cpu-count-20261227 is two commits ahead of the existing archived PR-head snapshot at 5d2421e7aa9d9089633eb989bb451f89cb6806bd. Preserve the live two-commit diagnostic tail; do not replace it with the older PR-head snapshot or retire it as superseded without reviewing those commits.
+- No new archive refs, no original refs changed/deleted/rewritten, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
