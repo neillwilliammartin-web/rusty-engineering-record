@@ -1,3 +1,12 @@
+# Branch hygiene checkpoint — 2026-12-27T21:37:56Z UTC
+
+- Reconciled seven pre-existing archive refs for merged PRs #1372, #1359, #1358, #1357, #1354, #1352 and #1351. Each archive ref and original source branch independently read back to the exact merged PR head SHA; **7/7 PASS**. No new refs were created in this pass; original branches remain unchanged.
+- Repository branch refs remain **3,768**; archive namespace remains **2,034**. These are the prior verified totals plus earlier additions; no full pagination scan was run in this pass.
+- Current protected original branches remain **7**, with exact tips previously independently verified. PR #1503 remains the sole open draft candidate at exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; keep held until the 2026-12-28T00:00:00Z D1 reserve gate.
+- No original branch deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action. Weekly branch hygiene automation remains enabled with dynamic UTC archive month.
+
+---
+
 # Archive ref SHA audit — 2026-12-27T21:37:40Z UTC
 
 A fresh read-only verification pass checked 14 distinct recent recycle-bin refs against the exact 40-character SHA recorded in the register. All 14 archive refs independently returned the expected SHA (**14/14 PASS; zero mismatches**):
