@@ -8351,3 +8351,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten original refs screened. Two existing archive snapshots independently read back at exact SHAs: merged #549 `fix/rusty-verification-budget-final-expectation-20261216` and merged #548 `fix/rusty-verification-budget-tests-20261216`.
 - Preserve closed-unmerged #400 `fix/rusty-v185-verification-and-forum-priority-20261215`, #398 `fix/rusty-verification-320-on-v185-20261215`, #317/#318 `fix/rusty-verification-and-comment-voice-20261214`, #545/#546 notification-voice diagnostics branches, #391 first-pass output, and #561 first-pass output-budget work. Preserve `fix/rusty-verification-ocr-force-increase-20261215` because it has two source-only commits beyond PR #426. Closed-unmerged status is not evidence that these changes were superseded.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:34:18.627Z UTC — feat/ post-variety, humour-routing and specialist-model audit, batch 4 (10 branches)
+
+- Ten feat/ refs screened. All ten source tips independently read back against existing archive refs at exact SHA. Shared-head aliases were confirmed for the reconciled post-variety pair, both humour-routing branches, and both specialist-AI-mix branches.
+- The two post-variety CI originals share SHA `dd965d93fe691958f02a19f4757dae0fe8503f3f`; prior register evidence says #347/#348 were superseded by merged #350. The two humour-routing originals share SHA `5df89834bb38e761b0d70b0b20a38f979bbe870f`; prior evidence says #344/#345 superseded by merged #350. Keep original refs retained; archive aliases preserve exact shared tips.
+- The specialist-AI-mix originals share SHA `72f6f0ef2f862799682fb8979398bbf3a5edf27e`; #521/#530 are closed unmerged. Their archived proposal assigns GPT-OSS/GLM to primary lanes, conflicting with the standing Gemma 4 26B default. Historical recovery only; not a release recommendation. Preserve both originals.
+- Preserve the other candidate/release/watchdog refs as historical originals; no new archive refs and no source ref mutations.
