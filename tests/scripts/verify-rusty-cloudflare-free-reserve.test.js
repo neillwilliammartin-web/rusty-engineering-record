@@ -1760,34 +1760,51 @@ test('runCloudflareFreeReserveCheck verifies every retained historical error and
     reservationRecoveryErroredInstance(),
     ...publicActionContinuationErroredFixtures.map(publicActionContinuationErroredInstance)
   ];
+  let scheduledQueryIndex = 0;
+  const historicalAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
   const fetchImpl = async (url, options) => {
     calls.push({ url: String(url), method: options?.method });
+    const urlText = String(url);
+    if (urlText.endsWith('/graphql')) {
+      const request = JSON.parse(options.body);
+      if (request.query.includes('workersInvocationsScheduled')) {
+        if (scheduledQueryIndex === 2) scheduledQueryIndex = 0;
+        const allGroups = historicalAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
+        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
+        scheduledQueryIndex += 1;
+        return new Response(JSON.stringify({
+          errors: null,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(historicalAnalytics), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
     const continuationFailure = publicActionContinuationErroredFixtures.find(expected =>
-      String(url).endsWith('/instances/' + expected.id)
+      urlText.endsWith('/instances/' + expected.id)
     );
-    const body = String(url).endsWith('/graphql')
-      ? graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart })
-      : String(url).endsWith('/settings')
-        ? workerSettingsResponse()
-        : String(url).includes('status=errored')
-          ? erroredWorkflowInstancesResponse(retainedHistoricalErrors)
-          : String(url).includes('/instances?')
-            ? workflowInstancesResponse(currentDayInstances)
-            : String(url).endsWith('/instances/' + knownPreparedActionErroredInstanceId)
-              ? preparedActionErroredWorkflowDetails()
-              : String(url).endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
-                ? completedKeyLimitErroredWorkflowDetails()
-                : String(url).endsWith('/instances/' + knownProfileB0645ErroredInstanceId)
-                  ? profileB0645ErroredWorkflowDetails()
-                  : String(url).endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
-                    ? profileB0845ErroredWorkflowDetails()
-                    : String(url).endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)
-                      ? reservationRecovery1345ErroredWorkflowDetails()
-                      : String(url).endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
-                        ? reservationRecoveryErroredWorkflowDetails()
-                        : continuationFailure
-                          ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
-                          : workflowWithTwelveErrors;
+    const body = urlText.endsWith('/settings')
+      ? workerSettingsResponse()
+      : urlText.includes('status=errored')
+        ? erroredWorkflowInstancesResponse(retainedHistoricalErrors)
+        : urlText.includes('/instances?')
+          ? workflowInstancesResponse(currentDayInstances)
+          : urlText.endsWith('/instances/' + knownPreparedActionErroredInstanceId)
+            ? preparedActionErroredWorkflowDetails()
+            : urlText.endsWith('/instances/' + knownCompletedKeyLimitErroredInstanceId)
+              ? completedKeyLimitErroredWorkflowDetails()
+              : urlText.endsWith('/instances/' + knownProfileB0645ErroredInstanceId)
+                ? profileB0645ErroredWorkflowDetails()
+                : urlText.endsWith('/instances/' + knownProfileB0845ErroredInstanceId)
+                  ? profileB0845ErroredWorkflowDetails()
+                  : urlText.endsWith('/instances/' + knownReservationRecovery1345ErroredInstanceId)
+                    ? reservationRecovery1345ErroredWorkflowDetails()
+                    : urlText.endsWith('/instances/' + knownReservationRecoveryErroredInstanceId)
+                      ? reservationRecoveryErroredWorkflowDetails()
+                      : continuationFailure
+                        ? publicActionContinuationErroredWorkflowDetails(continuationFailure)
+                        : workflowWithTwelveErrors;
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -1980,11 +1997,26 @@ test('fails closed when Workflow inventory is incomplete or malformed', () => {
 
 test('performs read-only GraphQL and Workflow inventory requests for the current UTC day', async () => {
   const calls = [];
+  const analytics = graphqlResponse();
+  let scheduledQueryIndex = 0;
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
-    const body = url.endsWith('/graphql') ? graphqlResponse()
-      : url.endsWith('/settings') ? workerSettingsResponse()
-        : workflowResponse();
+    if (url.endsWith('/graphql')) {
+      const request = JSON.parse(options.body);
+      if (request.query.includes('workersInvocationsScheduled')) {
+        const allGroups = analytics.data.viewer.accounts[0].workersInvocationsScheduled;
+        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
+        scheduledQueryIndex += 1;
+        return new Response(JSON.stringify({
+          errors: null,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(analytics), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    const body = url.endsWith('/settings') ? workerSettingsResponse() : workflowResponse();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -2040,18 +2072,33 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
 
 test('reads current-day instances only for the expected active Rusty Workflow', async () => {
   const calls = [];
+  const analytics = graphqlResponse({
+    workflowCpuRequestsPerGroup: 45,
+    workflowCpuEventType: 'worker_rpc'
+  });
+  let scheduledQueryIndex = 0;
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
-    const body = url.endsWith('/graphql')
-      ? graphqlResponse({
-        workflowCpuRequestsPerGroup: 45,
-        workflowCpuEventType: 'worker_rpc'
-      })
-      : url.endsWith('/settings')
-        ? workerSettingsResponse()
-        : url.includes('/instances?')
-          ? workflowInstancesResponse([completeInstance(1)])
-          : activeRustyWorkflow();
+    if (url.endsWith('/graphql')) {
+      const request = JSON.parse(options.body);
+      if (request.query.includes('workersInvocationsScheduled')) {
+        const allGroups = analytics.data.viewer.accounts[0].workersInvocationsScheduled;
+        const groups = allGroups.slice(scheduledQueryIndex * 48, (scheduledQueryIndex + 1) * 48);
+        scheduledQueryIndex += 1;
+        return new Response(JSON.stringify({
+          errors: null,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: groups }] } }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(analytics), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    const body = url.endsWith('/settings')
+      ? workerSettingsResponse()
+      : url.includes('/instances?')
+        ? workflowInstancesResponse([completeInstance(1)])
+        : activeRustyWorkflow();
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' }
@@ -2065,8 +2112,8 @@ test('reads current-day instances only for the expected active Rusty Workflow', 
   });
   assert.equal(calls.length, 6);
   assert.match(calls[5].url, /\/workflows\/rusty-research-workflow\/instances\?per_page=100/);
-  assert.match(calls[4].url, /date_start=2026-12-22/);
-  assert.match(calls[4].url, /date_end=2026-12-22/);
+  assert.match(calls[5].url, /date_start=2026-12-22/);
+  assert.match(calls[5].url, /date_end=2026-12-22/);
   assert.equal(result.accountWideWorkflowInstancesToday, 1);
   assert.equal(result.accountWideWorkflowStepsUsedTodayEstimated, 49);
   assert.equal(result.scheduledCpuBaselineOnly, true);
