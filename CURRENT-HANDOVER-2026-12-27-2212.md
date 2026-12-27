@@ -1070,3 +1070,14 @@ Continue release/ from cursor MTAw in another ten-branch batch. Keep PR #1503 pr
 ## Next safe step
 
 Continue the fix/ family with the next ten branches from cursor MTAw. Do not run historical challenge replay work against live Moltbook; preserve any current Cloudflare CPU diagnostic branches and unique tails.
+
+
+## 2026-12-27T22:53:50.200Z UTC — fix/ branch audit, batch 4
+
+- Ten public-action/readback/watchdog branches screened; all ten source/archive comparisons identical (exact SHA matches).
+- #1345, #1372, #171, #690, #1498 and #876 merged. #1309 closed-unmerged and superseded by #1310; #702/#703 closed-unmerged aliases share one head. Workflow-run fallback has no PR association confirmed. Preserve all unmerged/no-PR originals.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family from cursor MzAw, after the ten branches ending at fix/public-watchdog-exact-verification-count-20261219. Keep readback/watchdog branches as historical evidence; never interpret archived schedule candidates as live watchdog configuration.
