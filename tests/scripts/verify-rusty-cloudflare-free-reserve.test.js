@@ -1493,12 +1493,7 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
     status: 'errored',
     trigger_source: 'binding'
   };
-  const args = {
-    graphqlResponse: graphqlResponse({
-      cpuStart: '2026-12-26T02:05:00.000Z',
-      cpuUntil: '2026-12-27T02:05:00.000Z',
-      workflowCpuStart: '2026-12-27T00:00:00.000Z'
-    }),
+  const result = evaluate({
     workflowResponse: activeRustyWorkflow({
       instances: {
         queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
@@ -1506,19 +1501,17 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
       }
     }),
     workflowInstancesResponse: workflowInstancesResponse([instance]),
-    workerSettingsResponse: workerSettingsResponse(),
-    since: '2026-12-27T00:00:00.000Z',
-    until: '2026-12-27T02:05:00.000Z',
-    cpuStart: '2026-12-26T02:05:00.000Z',
-    cpuUntil: '2026-12-27T02:05:00.000Z',
-    workflowCpuStart: '2026-12-27T00:00:00.000Z',
-    workflowActivatedOn: null,
     verifiedHistoricalErroredWorkflowInstanceIds: [expected.id]
-  };
-  const result = evaluateCloudflareFreeReserve(args);
+  });
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [expected.id]);
-  assert.throws(() => evaluateCloudflareFreeReserve({
-    ...args,
+  assert.throws(() => evaluate({
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([instance]),
     verifiedHistoricalErroredWorkflowInstanceIds: []
   }), /active or errored instances/u);
 });
