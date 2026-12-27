@@ -1,3 +1,13 @@
+## 2026-12-27T09:58:24.641Z UTC — one bounded Observability read per release
+
+- Controlled release #52091050123 reached the exact Workers Observability fallback after GraphQL's three zero-match retries. The runner's Observability request succeeded, proving the existing GitHub Cloudflare token has the required read access, but the query reported 640,712 rows / 35,501,296 bytes and exceeded the candidate's 10,000,000-byte cap. It failed closed before record parsing; no upload or promotion occurred.
+- The independent exact-minute Observability read already confirmed the 07:45 heartbeat, Profile B, exact Cron, Workflow-start created, successful outcome, v471 and CPU 4 ms. The next candidate keeps the same strict record validation.
+- Decision: allow at most one Observability fallback query per complete release, shared across both 24-hour partitions. Raise the per-query hard cap to 1,000,000 rows / 50,000,000 bytes to accommodate the measured 640,712 / 35.5 MB response. Keep exact one-minute timeframe, limit 50, exact Worker/eventType filters, heartbeat ID, correlated Workflow-start, Cron, timestamps, outcome, version and CPU <10 ms.
+- If a second slot is missing after the single fallback is used, fail closed; do not issue another Observability scan. This bounds the maximum Observability read to 50 MB per release, well below the earlier 231 MB broad-log incident.
+- Preserve the 10-minute ingestion boundary, 48-hour lookback, 48/48 per partition, 96/96 overall, max four GraphQL targeted recoveries per partition, CPU thresholds, Free/D1 reserve and all no-write/idle/traffic gates. No tolerance or sample substitution.
+
+---
+
 ## 2026-12-27T09:50:49.916Z UTC — use exact Workers Observability heartbeat as the bounded missing-slot evidence source
 
 - Controlled release #52089752024 failed safely before upload after GraphQL returned 47/48 and the exact one-minute targeted GraphQL lookup returned zero for `2026-12-27T07:45:00Z` on all three attempts.
