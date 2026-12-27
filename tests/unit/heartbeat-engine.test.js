@@ -3911,7 +3911,7 @@ test('a deferred scheduled post with prior editorial failure is held without ano
   assert.equal(draftCalls, 0, 'the previous editorial rejection is never sent back to the writer');
   assert.equal(result.status, 'held');
   assert.equal(result.job.state, 'held');
-  assert.equal(result.job.reason, 'ai-post-writing-quality-rejected');
+  assert.equal(result.job.reason, 'ai-post-writing-quality-rejected-terminal');
   assert.equal(result.job.nextAttemptAt, null);
   assert.equal(result.job.payload.postDraftFailureReason, 'ai-post-writing-quality-rejected');
   assert.equal(h.platform.writes.length, 0);
