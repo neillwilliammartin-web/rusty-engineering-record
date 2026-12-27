@@ -8456,3 +8456,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Candidate: `fix/20261225-restore-approved-55-15-cap`, current tip `58c9dfd22676340b7738218d939cd2f7351558e9`, PR #1360 closed unmerged. PR title explicitly records that the 50/15 platform cap is the current operating policy; this branch proposes the superseded 55/15 cap.
 - Compared current branch tip with PR #1360 head: identical (0 ahead / 0 behind). No unique tail exists. Existing archive ref check returned 404; no exact snapshot currently exists.
 - Decision: create one archive-only recovery snapshot at the exact verified SHA, retain the original source ref unchanged, and register/read back the new archive ref. This is a clearly superseded policy proposal, not an active candidate. No production or runtime action.
+
+
+## 2026-12-27T23:43:37.650Z UTC — unsnapshotted/root-level and diagnostics follow-up, batch 1
+
+- Rechecked `diagnose-cloudflare-scheduled-cpu-count-20261227`: current source tip is `d3798f6047604d0c10380ca99c4f48849673bcd0`; existing archive ref remains the earlier exact PR #1472 head `5d2421e7aa9d9089633eb989bb451f89cb6806bd`. PR #1472 is closed unmerged and explicitly superseded by #1473. Current source is two commits ahead of that historical snapshot (compare: ahead 2 / behind 0). Correct earlier register wording that called it one unique decision-log commit; preserve both the old archive snapshot and the live diagnostic branch. Do not archive or retire the current diagnostic tip until its two-commit tail is reviewed separately.
+- Root-level `rusty-24h-runtime-capacity-20261217` maps to closed PR #587, not merged. Its full-day runtime proof and manual-only release policy are historically significant; preserve. `rusty-accepted-verified-readback-policy-20261216` maps to closed-unmerged PR #510; preserve as historical evidence only and do not adopt its GPT-OSS model selection (current Gemma 4 26B constraint remains controlling).
+- `rusty-adult-voice-ci-final-20261213` maps to merged PR #285; its source tip exactly matches the existing archive snapshot `a8d5d39e5d9ac95d384d9dcb35fa52e7b4a59c6b`. No additional archive needed.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
