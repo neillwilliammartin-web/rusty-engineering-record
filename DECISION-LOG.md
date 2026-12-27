@@ -1,3 +1,11 @@
+## PR #1461 exact-head validation correction — 2026-12-27T08:34:48Z
+
+- Candidate PR #1461 is based on the exact live v471 source SHA `b75a21a8870481b2482b6af759d88792117f3cc1`; current reviewed candidate head before this correction: `92ca48ca0a205e24a5472b5209276d870d2a8732`.
+- Source CI #52082017137 failed two existing `research-cycle.test.js` assertions that still expect a no-progress candidate to remain incomplete. The candidate deliberately changes this contract: it durably saves a safe retry state (or resolves a missing/already-deferred record for this wake) before completing the unit. The new regression test passed in the same run.
+- Offline CPU profile #52082017177 failed for the same two test assertions; this is not a measured CPU regression. First-pass writing and offline verification passed; fast feedback was cancelled after the source gate failed.
+- **Decision:** update the two legacy assertions to verify the new durable deferral behaviour, and add aggregation coverage so bounded candidate deferral diagnostics actually reach the final heartbeat report. No production code or deployment changes. All checks must rerun against the final exact PR head.
+- Preserve the 15-minute retry, any longer existing cooldown, no same-heartbeat retry, all research/public-action limits, and no production D1/KV writes or public actions.
+
 ## 2026-12-27T00:27:22Z — decision: reconcile the exact v451 public-action event collision and retry through the guarded marker
 
 - Cloudflare instance `rusty-online-20261227001500000` was independently read back: v451, Profile A, binding trigger, 35 steps, one failed public-action step and exact `heartbeat event ID conflict` error.
