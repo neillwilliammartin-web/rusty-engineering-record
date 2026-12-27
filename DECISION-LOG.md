@@ -1,3 +1,56 @@
+## 2026-12-27T09:35:51.479Z UTC — correct targeted-query test lookup after full-suite failure
+
+- PR #1490 exact-head Source CI ran 2,500 tests successfully and found one assertion failure in the new targeted-read regression. The test assumed the targeted query came after both partition queries, but the implementation recovers each partition immediately before querying the next one. When the missing slot is in partition 1, the targeted read therefore appears between the two partition reads.
+- This is a test-indexing error only; no production logic or release gate failed. Correct the test to locate the targeted request by its exact UTC query bounds rather than a fixed array index.
+- Keep explicit chronological ordering, three total zero-match targeted reads at 20-second spacing, exact-one-match acceptance, immediate duplicate/GraphQL/HTTP/malformed-response failure and persistent-zero fail-closed behaviour unchanged.
+- Recorded at 2026-12-27T09:35:51.479Z.
+
+---
+
+## 2026-12-27T09:33:56.046Z UTC — make scheduled CPU analytics ordering explicit
+
+- Cloudflare's official Analytics GraphQL sorting guidance states that an explicit `orderBy` adds the dataset primary key to the ordering key, supporting consistent pagination/results: https://developers.cloudflare.com/analytics/graphql-api/features/sorting/ and https://developers.cloudflare.com/analytics/graphql-api/features/pagination/.
+- A connected read-only Cloudflare query using `orderBy: [datetime_ASC]` successfully returned the exact second 24-hour partition as 48/48 and the exact targeted window as two actual natural records, including 07:45:46Z. This is diagnostic evidence only and does not override the runner's failed result.
+- Decision: add `orderBy: [datetime_ASC]` to the shared scheduled-invocation query used by both 24-hour partitions and targeted reads, while retaining the bounded zero-match retry and exact-match checks. This improves deterministic ordering; it is not a claim that ordering alone has proven the underlying runner discrepancy.
+- No sample substitution, acceptance tolerance, lookback/window change, CPU threshold change, Cloudflare Free/D1 reserve change or deployment gate relaxation. The exact 48/48 and 96/96 requirements remain.
+- Recorded at 2026-12-27T09:33:56.046Z.
+
+---
+
+## 2026-12-27T09:33:51.766Z UTC — explicitly sort all scheduled CPU GraphQL reads
+
+- Controlled release #52087921196 found the actual expected slot `2026-12-27T07:45:00Z` missing from the runner's 24-hour response; its targeted lookup returned zero records. A separate connected Cloudflare query returned the actual successful 07:45:46 invocation.
+- Cloudflare Analytics guidance recommends explicit sorting for consistent GraphQL results. The exact one-hour query with `orderBy: [datetime_ASC]` returned the actual record; both 24-hour halves over the exact 10-minute-buffered 48-hour window returned 48/48 each with explicit ordering.
+- Add `orderBy: [datetime_ASC]` to the shared `workersInvocationsScheduled` query, covering both partition reads and targeted retries. Regression tests assert chronological ordering on every scheduled query and correct exact-target query bounds.
+- Retain the existing three-attempt targeted read-only retry, 20-second spacing, exact-one-record rule, maximum four recoveries per partition and strict final 96/96 validation. Persistent zero, GraphQL errors, malformed responses or multiple matches still fail closed.
+- No change to the 10-minute ingestion boundary, 48-hour lookback, 96 expected natural slots, CPU thresholds, Free/D1 reserves, Worker runtime, D1/KV, Workflow, Cron, model, secret, plan, budget or public-action safeguards. No fabricated or substituted records.
+- This is the sole candidate and includes the release marker to trigger the existing controlled workflow on its exact merge SHA.
+
+---
+
+## 2026-12-27T09:32:09.514Z UTC — implement bounded retry and diagnostics for zero-match targeted reads
+
+- Implemented in `scripts/verify-rusty-d1-free-reserve.mjs`: when a uniquely identified missing natural Cron slot's targeted read returns zero exact matches, retry that same read-only ±30-minute query up to three total attempts, 20 seconds apart.
+- Every attempt logs the exact slot and query bounds, returned row count, valid scheduled-timestamp count, exact-match count and returned scheduled-minute values. Accept exactly one match; multiple matches fail immediately; GraphQL/HTTP errors and malformed response shapes fail immediately; persistent zero matches fail closed with the last response diagnostics.
+- The recovered actual row still enters the original strict evaluator. No 48/48, 96/96, lookback, 10-minute ingestion boundary, target range, max-gap, CPU, Free/D1 reserve, no-write/migration, idle, binding, traffic or Cron gate changed.
+- Added offline regression coverage for first-read success, empty-then-one recovery, persistent zero-match exhaustion after three reads, immediate duplicate-match failure and GraphQL-error failure. Tests inject sleep; no live Cloudflare credentials, heartbeat, Moltbook action or challenge replay.
+- Production remains v471 at 100%; no production mutation. Exact-head CI and review are pending.
+- Recorded at 2026-12-27T09:32:09.514Z.
+
+---
+
+## 2026-12-27T09:30:35.301Z UTC — targeted lookup read inconsistency; bounded read-only retry proposal
+
+- Controlled release run #52087921196 failed before upload when the second 24-hour partition returned 47/48. It identified the missing natural scheduled slot as `2026-12-27T07:45:00.000Z`; the runner's single targeted ±30-minute lookup returned zero matching records.
+- Independent read-only Cloudflare queries using the connected account view returned 48/48 unique successful records for the exact second partition `2026-12-26T09:18:00.000Z`–`2026-12-27T09:18:00.000Z`, including the actual 07:45 record (`07:45:46Z`, 4,576 µs). The exact targeted range `07:15Z`–`08:15Z` also returned both natural slots. This does not override the release runner's failed result; the runner's credential/path remains the authoritative gate.
+- Root cause is not proven. The current targeted lookup logs only matching count, not total returned rows, valid timestamps or the per-attempt window.
+- Decision: add diagnostics and a bounded retry only to the read-only targeted Cloudflare GraphQL lookup when it returns zero exact matches: at most three total reads, 20 seconds apart. Accept only exactly one actual matching record, then run the unchanged full-window evaluator. Multiple matches, GraphQL/HTTP errors, invalid account shape, or persistent zero matches fail closed. No retry of public Moltbook writes or one-use challenge submissions.
+- Preserve the exact 48/48 per partition and 96/96 total requirements, 48-hour lookback, 10-minute ingestion boundary, ±30-minute targeted range, max four missing slots per partition, CPU thresholds, Cloudflare Free/D1 reserves, no-write/migration, idle, binding, traffic and Cron gates. No synthetic/substituted sample.
+- Production remains Worker v471 at 100% traffic; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`. No upload, staging, promotion, production D1/KV write, migration, Workflow/Cron change or public action occurred.
+- Recorded at 2026-12-27T09:30:35.301Z.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
@@ -1580,3 +1633,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - The release verifier now computes the exact missing expected scheduled minute from the 47 actual rows. It may issue one narrow read-only Cloudflare query around that missing slot (±30 minutes), capped at four missing slots per partition. It accepts only exactly one actual record whose scheduled minute matches the missing slot; that row must still pass the original full-window datetime, script name, success status, exact Cron and CPU-value checks.
 - Zero or multiple targeted matches, ambiguous missing slots, GraphQL errors, overfull rows, duplicates or any final 96/96 mismatch still fail closed. No synthetic data, tolerance, alternate token/source, wider accepted window, threshold change or deployment bypass.
 - Offline regression covers one-row recovery, zero-match failure, duplicate-match failure and GraphQL-error stop. Production remains v471 / 100%; no live mutation.
+
+
+## 2026-12-27T09:36:06.209Z — fix targeted lookup test's fixed query index
+
+- Exact-head Source CI for PR #1490 found one failing assertion because the test assumed the targeted lookup always occupied GraphQL request index 3. The verifier recovers each partition immediately, so the request order varies with which partition is incomplete.
+- The test now locates targeted queries by their exact ±30-minute variables and checks the chronological order clause. This is test-only; production code is unchanged.
+- The new exact head must pass Source CI, fast feedback and first-pass writing before merge.

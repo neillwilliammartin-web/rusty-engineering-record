@@ -1,3 +1,25 @@
+## 27 December 2026 — deterministic scheduled CPU analytics ordering
+
+The shared raw `workersInvocationsScheduled` query uses `orderBy: [datetime_ASC]` for both 24-hour partitions and every targeted missing-slot read. Cloudflare's sorting guidance explains that an explicit sort includes the dataset primary key in the ordering key, helping results remain consistent for pagination. This ordering is not a substitute for completeness: 48/48 per partition and 96/96 overall remain mandatory.
+
+---
+
+## 2026-12-27T09:33:51.766Z UTC — ordered scheduled CPU reads and bounded targeted recovery
+
+- Controlled release #52087921196 failed safely at 47/48 in partition 2; targeted lookup for `2026-12-27T07:45:00Z` returned zero under the release runner credential.
+- Independent Cloudflare read-only query found the real successful 07:45:46 invocation. Explicit `orderBy: [datetime_ASC]` returned it, and both exact 24-hour halves returned 48/48 with explicit chronological ordering.
+- All scheduled CPU GraphQL queries now request `orderBy: [datetime_ASC]`. A uniquely identified missing slot may be queried in its narrow ±30-minute window up to three total times, 20 seconds apart, only while zero matching records are returned.
+- Exactly one actual record is required; it still passes original 48-hour bounds, Worker identity, successful status, Cron, uniqueness and CPU checks. Persistent zero, malformed data, duplicates or GraphQL errors block release.
+- Keep the 10-minute ingestion boundary, exact 48-hour/96-slot history, 48/48 per partition, four-target maximum per partition, CPU thresholds, Free/D1 reserve, no-write/migration, idle, Workflow, Cron, traffic and final readback gates unchanged. No manual rerun or bypass.
+
+---
+
+## 27 December 2026 — bounded retry for an incomplete targeted CPU lookup
+
+The targeted missing-slot recovery remains read-only and accepts only one actual record whose scheduled minute exactly matches the missing natural :15/:45 slot. If a targeted lookup returns zero exact matches, it may retry that same narrow ±30-minute query up to three total reads, 20 seconds apart. Log each attempt's UTC bounds, total rows, valid scheduled timestamps, exact-match count and returned scheduled minutes. Multiple exact matches, GraphQL/HTTP errors, malformed account data, or persistent zero matches stop the release. The recovered actual record still passes the unchanged original 48-hour datetime, Worker identity, successful status, exact Cron, uniqueness and CPU checks. This does not relax 48/48 per partition or 96/96 overall and does not retry any public Moltbook write or one-use challenge submission.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
