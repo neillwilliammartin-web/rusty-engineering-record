@@ -1,3 +1,14 @@
+## 2026-12-27T09:33:51.766Z UTC — sorted scheduled CPU queries with bounded exact-slot recovery
+
+- The prior controlled release stopped before upload at 47/48 in partition 2; targeted lookup for `2026-12-27T07:45:00Z` returned zero under the release runner credential.
+- Independent read-only Cloudflare GraphQL returned the actual successful 07:45:46 invocation. The same exact query with `orderBy: [datetime_ASC]` returned it; both 24-hour halves returned 48/48 with explicit ordering.
+- Candidate adds `orderBy: [datetime_ASC]` to the shared scheduled-invocation query used by both partitions and targeted reads. It retries only the exact missing-slot read up to three total attempts, 20 seconds apart, when zero matches are returned.
+- Exactly one actual record is required and still passes the unchanged original-window, Worker, status, Cron, uniqueness and CPU evaluator. Persistent zero, GraphQL errors, malformed responses or multiple matches fail closed.
+- Preserve the 10-minute ingestion boundary, 48-hour lookback, 96/96 requirement, CPU limits, Cloudflare Free/D1 reserves and all no-write/idle/traffic gates. No synthetic or substituted evidence.
+- This marker triggers the existing controlled production workflow after merge. No manual dispatch, direct upload, staging promotion or gate bypass.
+
+---
+
 ## 2026-12-27T09:32:09.514Z UTC — exact-target read retry implementation recorded
 
 The release-preflight script now retries only a zero-match exact targeted scheduled-CPU lookup up to three total reads, 20 seconds apart. Each attempt records the target slot, query bounds, returned row count, valid timestamp count, exact-match count and returned slot timestamps. Exactly one actual matching record is required. Multiple matches, GraphQL/HTTP errors, malformed response shapes or persistent zero matches still fail closed. The record is then validated by the unchanged full-window evaluator.
