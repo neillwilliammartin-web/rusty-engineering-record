@@ -4600,3 +4600,15 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-integrated-quality-inbox-research-20261215` (#453), `fix/rusty-integrated-release-20261215` (#455), `fix/rusty-live-challenge-token-and-community-diversity-20261215` (#382), `fix/rusty-live-voice-broad-discussion-discovery-20261215-v183` (#386), `fix/rusty-live-voice-broad-discussion-discovery-20261215` (#386/#383), and `fix/rusty-load-held-scheduled-posts-20261215` (#439) all have closed-unmerged PRs. Preserve; no verified merged successor.
 - `fix/rusty-live-comment-cooldown-inbox-retry-20261215` tip `9362da0ad36131f2f5c94d59cb8d1144a79282ec` has no matching PR found. Preserve pending full review.
 - Operator handbook and recycle-bin register read before the decision. No branch refs created, deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Editorial and first-attempt SLO branch review — 2026-12-27T06:35:00Z
+
+- `fix/rusty-editorial-evidence-provider-fingerprint-20261216` — `cdb9aa71aec08aba98a562258a7bf2d00c39febd`; PR #491 merged and branch tip contained in merge (0 ahead / 1 behind). Existing archive ref independently verified at exact SHA; source branch retained.
+- `fix/rusty-editorial-score-guard-20261216` — `e264430332c85054c168a0c478f687832a29f712`; PR #494 merged, but branch tip has 2 commits ahead / 1 behind with runtime and regression-test changes. Preserve.
+- `fix/rusty-first-attempt-slo-evidence-v6-20261215` — `ee46ed0924e665c3a224e90b565016d85150ea8b`; PR #408 closed unmerged. Preserve.
+- `fix/rusty-first-attempt-slo-evidence-v7-20261215` — `40e4fb3965256c53335496ca4351f9f3e10f04d2`; PR #413 closed unmerged. Preserve.
+- `fix/rusty-first-attempt-slo-v6-rebased-20261215` — `0e798b34e57bf7a6ab5c84500d04eff199e87bfb`; PR #411 merged, but branch tip has 3 commits ahead / 1 behind with writing-reliability and tests changes. Preserve.
+- `fix/rusty-first-attempt-slo-v7-on-v186-20261215` — `61cc5d8453e4c42a9cabad511f4e77f5de342afa`; PR #414 closed unmerged. Preserve.
+- `fix/rusty-first-attempt-slo-v7-rebased-20261215` — `092bdea25dfa0e9c2ba87374c67fde4916dbb40d`; PR #415 merged, but branch tip has 1 commit ahead / 4 behind with writing-reliability and documentation changes. Preserve.
+- No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
