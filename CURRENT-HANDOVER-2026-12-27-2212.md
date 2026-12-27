@@ -133,3 +133,15 @@ Continue with the remaining page-6 candidates. The sample has now covered 29 nam
 - Three v323 branches with no matching PR (#first-pass-draft-retry, #notification-budget-readback and #post-budget-readback) remain untouched pending proof. No archive refs created or original refs changed.
 - RECYCLE-BIN.md updated and read back at this timestamp. Page-6 audit remains incomplete.
 - No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook action occurred. PR #1503 remains protected for the midnight D1 gate.
+
+
+## 2026-12-27T22:19:41.617Z UTC — page-6 branch audit sample 4
+
+- Ten more branches were assessed. Eight existing source/archive comparisons passed exactly, including #320, #757, #1343, #1354, #999, #1371, #1373 and #1005.
+- Protect #1100 as closed-unmerged; preserve #1347 for distinct failed-step/CPU evidence. #1371 and #1373 remain protected because their current tips are both 7 ahead / 4 behind merged PR #1372. #320, #1343, #1354 and #999 remain protected pending their previously recorded merge-history/equivalence review despite exact PR-head snapshots.
+- The findings were appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue the remaining page-6 candidates. The four targeted batches now cover 39 named branches, not the entire page. Keep all unresolved unique-tail and closed-unmerged branches protected.
