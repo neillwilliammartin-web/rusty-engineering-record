@@ -6752,3 +6752,15 @@ All ten existing archive refs independently matched their registered SHAs: 10/10
 - Eight source/archive comparisons are identical (8/8). Two are not: `docs/index-398-archive-refs-20261224` is one commit ahead of its existing archive snapshot, and `docs/index-625-archive-refs-20261224` is 12 commits ahead. Preserve both current source refs and do not overwrite their archive snapshots.
 - #1279, #1282 and #1288 have exact existing source/archive matches. #1284 is merged but its source is one commit ahead of the existing snapshot; keep its live tip protected until the extra commit is reviewed and separately snapshotted if appropriate. The six unmatched refs also remain retained pending proof of supersession.
 - No new archive refs, no original-ref changes/deletions, and no production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:34:01.515Z UTC — automation/* branch-family audit
+
+Both automation/ branches map to merged PRs, but their current source histories must remain protected:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| automation/rusty-auto-production-promotion | PR #325 merged; source matches PR head e9dd4c1ab4538d7cc18792ade0d413561a05fa40. Compared with merge commit c40ea358bba40109cb2059963a160f24d6c6df1a, branch has 3 unique commits and is 1 commit behind. Existing archive snapshot matches exact source tip. | Protect unique release-workflow tail; never activate automatic promotion. |
+| automation/sync-auto-promotion-to-release | PR #326 merged; source matches PR head d1b99df415a7d92256f80cca3be72a27a54591ce. Compared with merge commit 85595fbbaa4914a6829d359ea0db52dfa8890915, branch has 2 unique commits and is 1 commit behind. Existing archive snapshot matches exact source tip. | Protect unique release-handoff tail; preserve manual-only production safeguards. |
+
+Both existing archive refs independently matched their source SHAs (2/2, zero mismatches). No new archive refs or original-ref changes/deletions. These are release-workflow history branches, not permission to enable automatic deployment or promotion.
