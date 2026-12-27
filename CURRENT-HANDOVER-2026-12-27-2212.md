@@ -360,3 +360,14 @@ Continue the `feat/` family with the next ten branches, retaining all closed-unm
 - #186 and #1016 are merged and their exact source snapshots are verified.
 - RECYCLE-BIN.md updated and read back. No new archive refs or original-ref mutations. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
 - The feature/ family findings are being reconciled with a parallel feat/ audit; avoid duplicating those branches. Next family after coordination: other branch prefixes and broader archive-register consistency.
+
+
+## 2026-12-27T22:28:58.512Z UTC — feat/ branch audit, batch 4
+
+- Ten branches screened; eleven PR records across ten branches. Eight existing archive/source pairs matched exactly (8/8).
+- #350, #343 and #680 are merged; the other matched PRs are closed-unmerged. #343's current branch has six commits beyond its merged PR head, so preserve its unique tail. Specialist-AI-mix history conflicts with Gemma 4 26B and is not a release recommendation.
+- No new archive refs or original-ref mutations. No production or public activity.
+
+## Next safe step
+
+Finish the remaining `feat/` branches in one small batch, then move to the next branch family. Preserve unique tails, closed-unmerged and unmatched work.
