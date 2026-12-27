@@ -1,3 +1,13 @@
+# Branch hygiene correction — 2026-12-27T21:31:00Z UTC
+
+- Full paginated `archive/` search returned **2,016 archive refs** (20 pages of 100 plus 16; the following page was empty). Three refs were absent from the recycle-bin register; all three are now indexed in `RECYCLE-BIN.md` with exact SHA and provenance. The archive refs and their original source refs were independently read back and matched. Register update commit: `ebab24670a69cdb7cc77fe685f2a1a46b3700ff6`.
+- Two unindexed refs were aliases for already-registered PR #1467 and #1465 snapshots. The third is an additional forensic snapshot of `fix/exact-cron-observability-window-20261227`; its original branch has six commits ahead of the release branch and remains protected/unclassified. The snapshot is not a retirement decision.
+- PR #1501's merged marker-trigger branch was archived earlier at `archive/recycle-bin/2026-12/branch-release-marker-trigger-pr1499-pr1500-20261227-eb5939fe`; this pass independently re-read the original and archive refs and confirmed both resolve to `eb5939fe6771e2894d157ce14f7827e02eb9f4cc`. Original source ref remains intact. The marker branch snapshot does not remove or alter merged release code.
+- The earlier branch-family note that described release dependencies as protected is clarified: the PR #1501 marker-trigger source branch is now archive-snapshotted; other live/release evidence and unfinished dependencies remain protected until controlled deployment and natural acceptance.
+- No new archive refs were created in the archive reconciliation itself; no original branch was deleted, moved, force-updated or rewritten. PR #1503 remains the sole open candidate and remains held until the 2026-12-28T00:00:00Z D1 reserve gate.
+
+---
+
 # Branch classification correction — 2026-12-27T21:12:00Z UTC
 
 PR #1497 merged at its tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`. Its original branch is one commit ahead at `0f265dc6909168000d7cf9973105a1962354897b`; GitHub compare confirms ahead_by=1, behind_by=0. The additional commit, “Exercise Profile B deferral after all seven protected sources”, contains substantive runtime-fixture and regression-test changes in `tests/worker/research-workflow-instance.test.js`. It is not obsolete. Protect the original branch pending lifecycle/owner review. The archive ref points only to the historical merged PR head and is not a complete branch archive. No refs changed.
