@@ -18,7 +18,7 @@ function job(id, kind, priority, now, scheduledAt = null) {
     id, idempotencyKey: `moltbook:${id}`, priority,
     reason: `queued ${kind}`, kind, sourceId: id,
     payload: kind === 'thread-participation'
-      ? { text: `A useful source-grounded comment with a clear next step for ${id}.`, commentDraftEditorialReview: validCommentEditorialReview, sourceCreatedAt: new Date(Date.parse(now) - 60_000).toISOString() }
+      ? { text: `A useful source-grounded comment with a clear next step for ${id}.`, commentDraftEditorialReview: validCommentEditorialReview, sourceCreatedAt: new Date(Date.parse(scheduledAt ?? now) - 60_000).toISOString() }
       : { text: `A useful source-grounded comment with a clear next step for ${id}.` }, scheduledAt, createdAt: now
   });
 }
