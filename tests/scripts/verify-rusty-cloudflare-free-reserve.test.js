@@ -1635,10 +1635,10 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 
 test('partitions scheduled Cron CPU history into two complete 24-hour queries when combined analytics is partial', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
-  const cpuStart = '2026-12-25T08:40:00.000Z';
-  const midpoint = '2026-12-26T08:40:00.000Z';
-  const cpuUntil = '2026-12-27T08:40:00.000Z';
-  const workflowCpuStart = '2026-12-27T02:40:00.000Z';
+  const cpuStart = '2026-12-25T08:20:00.000Z';
+  const midpoint = '2026-12-26T08:20:00.000Z';
+  const cpuUntil = '2026-12-27T08:20:00.000Z';
+  const workflowCpuStart = '2026-12-27T02:20:00.000Z';
   const completeAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
   const fullCpuGroups = completeAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
   const partialAnalytics = structuredClone(completeAnalytics);
@@ -1706,7 +1706,7 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
     now
-  }), /window 2 returned 47 of 48 expected natural Cron rows/u);
+  }), /window 2 \\[2026-12-26T08:20:00\\.000Z, 2026-12-27T08:20:00\\.000Z\\) returned 47\\/48 rows \\(47 valid\\); missing slots: 2026-12-27T08:15:00\\.000Z/u);
 
   graphqlQueries.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
@@ -1722,9 +1722,9 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
   const calls = [];
   const now = new Date('2026-12-25T07:53:00.000Z');
-  const cpuUntil = '2026-12-25T07:43:00.000Z';
-  const cpuStart = '2026-12-23T07:43:00.000Z';
-  const workflowCpuStart = '2026-12-25T01:43:00.000Z';
+  const cpuUntil = '2026-12-25T07:23:00.000Z';
+  const cpuStart = '2026-12-23T07:23:00.000Z';
+  const workflowCpuStart = '2026-12-25T01:23:00.000Z';
   const workflowWithTwelveErrors = activeRustyWorkflow({
     instances: {
       queued: 0, running: 0, paused: 0, waiting: 0, errored: 12,
