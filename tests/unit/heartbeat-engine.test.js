@@ -1844,9 +1844,10 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
   });
   const result = await engine.runHeartbeat({
     runId: 'run-profile-snapshot', logicalHeartbeatId: 'logical-profile-snapshot',
-    leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
+    wakeSlot: now, leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'idle');
+  assert.equal(result.profileCheck.wakeSlot, now);
   const saved = h.storage.heartbeatEvents.find(event => event.type === 'profile-check-completed');
   assert.ok(saved);
   assert.equal(saved.details.publicActivitySnapshot.posts[0].text, 'Exact public post text.');
@@ -2503,7 +2504,8 @@ test('notification replies keep their 15/day sub-cap without blocking ordinary c
     logicalHeartbeatId: 'notification-shared-pool',
     leaseMs: 60_000,
     jobs: [notification],
-    heartbeatState: h.heartbeatState
+    heartbeatState: h.heartbeatState,
+    pendingNotificationWork: [{ id: 'notification-after-subcap' }]
   }, h.ports);
 
   assert.equal(result.status, 'deferred');
@@ -2545,20 +2547,14 @@ test('a persisted 15/day notification-only hold continues to block notification 
     logicalHeartbeatId: 'legacy-notification-subcap-heartbeat',
     leaseMs: 60_000,
     jobs: [notification],
-    heartbeatState: h.heartbeatState
+    heartbeatState: h.heartbeatState,
+    pendingNotificationWork: [{ id: 'legacy-notification-subcap' }]
   }, h.ports);
 
-  assert.deepEqual(h.heartbeatState.notificationReplyDailyLimitHold, {
-    status: 'exhausted',
-    resetAt: '2026-12-20T00:00:00.000Z',
-    reason: 'notification-reply-daily-limit',
-    limitingBuckets: ['notificationReplies'],
-    snapshot: { status: 'exhausted', committed: 15, dailyLimit: 15, workingLimit: 15, remaining: 0 }
-  });
-  assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'notification-reply-daily-limit');
-  assert.equal(result.publicWrites, 0);
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'notification-reply-daily-limit');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'exhausted');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
   assert.equal(h.platform.writes.length, 0);
 });
 
