@@ -1,3 +1,19 @@
+# Current resume checkpoint — 27 December 2026, 00:36 UTC
+
+**Production:** RELEASED; operational acceptance PENDING. Worker v453 at 100%; version `57035f8e-4ae9-43d2-b93d-d82e829330a4`; deployment `6b6e692b-9cbd-4cdb-a862-cc024aafcc27`; bundle SHA-256 `391bf92b3f1d48dc4eb6ff65854d5fc4f21b221ede25acc1b688e49173048598`. Release branch head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Cron `15,45 * * * *` unchanged; Workflow binding verified. No automatic rollback.
+
+**00:15 heartbeat:** ran naturally on v451. Cron success, 0.004 ms CPU. Workflow 34/35 steps; second public-action continuation failed with D1 event ID conflict. 10/10 notifications persisted; cursor committed. Existing notification reply GET-only readback remains ambiguous and quarantined, zero challenge attempts. One new discussion comment accepted and visible, challenge response verified after two attempts, but no rendered green badge confirmed. Profile A discovery 4/4; one candidate; first-pass draft accepted 1/1. Five post slots checked and five scheduled jobs created.
+
+**Correct direct cause:** public-action D1 event ID `${runId}:public-action` was reused for two different durable jobs. PR #1435 now includes the durable job ID in the event key. PR #1436 separately scopes repeatable profile-check/inbox diagnostics. PR #1437 adds the exact 00:15 errored instance to the strict historical inventory; unknown errors still block. PR #1438 documents event identity; PR #1440 records the guarded release. All are in release branch head 9e3bf90.
+
+**Release:** first attempt #52031169456 held because the exact 00:15 Workflow error was not yet reconciled; D1 check passed and no promotion occurred. Second controlled release #52031707448 passed all gates and deployed v453 at 100%. Fresh preflight: D1 249,040 reads/350 writes, 10 databases, 143,159,296 bytes; AI 9.9906/10,000 neurons; Worker requests 3/100,000; Workflow projected 2,352/3,000, 48 to the 2,400 working ceiling; per-instance subrequests 50/50 with zero headroom. Cron baseline 96 samples, p95 8.663 ms, max13.802 ms; post-release CPU sample pending.
+
+**Next:** review natural **00:45 Profile B at 01:00 UTC**. First re-read live version/traffic and exact Workflow instance. Verify protected feeds first, per-source outcomes, candidate/checkpoint, durable job-scoped event IDs and diagnostic scopes, cursor, public action limits and rendered green badge. Do not replay or repost either 00:15 item. No manual heartbeat, synthetic interaction, Worker restart/pause, D1 write/migration, paid service, model/secret/plan change or Barry Onions changes.
+
+Current handover: [CURRENT-HANDOVER-2026-12-27-0031.md](CURRENT-HANDOVER-2026-12-27-0031.md).
+
+---
+
 # Current resume checkpoint — 27 December 2026, 00:11 UTC
 
 **Production:** RELEASED, operational acceptance PENDING. Worker `rusty-moltbook-live` v451 at 100%; version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`; deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`; bundle SHA-256 `67f6c2a7265f25dd6a14f825ebed1c24648b6f29ae1cfd620fa877d49159f4a1`. Cron `15,45 * * * *` unchanged. Existing Workflow resource `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` reused; live binding verified; 0 active/unknown instances (133 complete, 11 historical errored).
