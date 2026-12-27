@@ -1,3 +1,12 @@
+# Branch prefix inventory — 2026-12-27T21:22:00Z UTC
+
+- Prefix scan traversed 565 `fix/` refs and 374 `docs/` refs; also scanned returned `release/`, `test/`, `evidence/`, `diagnose-`, `feature/`, `chore/`, `perf/`, `refactor/`, `hotfix/` and `bugfix/` result sets. All recycle-register matches were reconciled.
+- Eight unregistered refs are deliberately protected, not archived: `fix/cloudflare-cpu-history-24h-chunks-20261227` (Source CI regression paths); `fix/cloudflare-cron-cpu-per-window-retry-20261227` (release-marker evidence); `fix/cloudflare-cron-cpu-window-partition-20261227-v2` (runbook evidence); `fix/cloudflare-cron-cpu-window-partition-current-20261227` (decision/release/runbook evidence); `fix/cloudflare-cron-cpu-window-partition-retry-20261227` (decision/test evidence); `fix/exact-cron-observability-window-20261227-v2` (protected read-budget test); `fix/post-readback-reserve-and-post-diversity-20261227` (unreviewed post-style-rotation test); `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` (PR #1483 merged head plus two unique audit corrections).
+- Exact SHAs and protection reasons are recorded in `RECYCLE-BIN.md` under the 21:22Z section. No source refs changed.
+- PR #1503 remains sole open draft candidate. PR #1497 follow-up remains protected. No runtime/Cloudflare/D1/KV/deployment/public Moltbook action. Canva UNVERIFIED.
+
+---
+
 # Branch hygiene checkpoint — 2026-12-27T21:23:00Z UTC
 
 - One open PR: #1503, draft consolidated release candidate; exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; remains protected until midnight D1 gate.
