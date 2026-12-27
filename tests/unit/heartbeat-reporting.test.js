@@ -3149,7 +3149,11 @@ test('report distinguishes a committed notification page from queued follow-up w
         postQueueStatus: 'more-pending',
         notificationPostsChecked: 1,
         notificationCommentWorkUnitsProcessed: 1,
-        replyWorkPendingCount: 3
+        replyWorkPendingCount: 3,
+        discussionSourceDiagnostics: [
+          { source: 'posts:new', status: 'available', itemCount: 40 },
+          { source: 'search:broad', status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted' }
+        ]
       }
     }
   });
@@ -3169,4 +3173,6 @@ test('report distinguishes a committed notification page from queued follow-up w
     problem.includes('current notification page was fully processed and its cursor was committed')));
   assert.ok(report.problems.every(problem =>
     !problem.includes('before advancing the saved cursor')));
+  const formatted = formatHeartbeatReport(report);
+  assert.match(formatted, /Protected discussion discovery sources: posts:new=available \(40\); search:broad=deferred \(0\) \[discovery-request-budget-exhausted\]/u);
 });
