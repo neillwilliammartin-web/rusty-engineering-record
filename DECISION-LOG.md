@@ -1,3 +1,14 @@
+## 2026-12-27T09:02:50Z — add bounded read-only retries for incomplete dedicated Cron CPU history
+
+- Evidence: release run #52084881598 passed exact-merge-commit validation, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the 96-slot scheduled Cron CPU completeness check, even after PR #1466 separated that query. The GitHub runner's dedicated response was still incomplete or invalid; that script did not report the actual row count. A separate connected read-only query returned 96/96 successful slots, but it is not the same credential/path as the runner, so it cannot override the runner's failed gate.
+- Decision: retry only the dedicated read-only scheduled-CPU GraphQL request up to three total attempts, waiting 20 seconds between incomplete responses. Log the expected count, received row count, valid row count and GraphQL-error count for each attempt. Return the final response to the unchanged strict evaluator; if it remains incomplete, fail closed with the actual count.
+- Retry does not fill, synthesize, duplicate, or assume any sample. It does not retry HTTP failures, relax the 96 expected natural :15/:45 slots, change the 48-hour window, change Cron/status/time validation, alter any CPU threshold, or change account-wide Cloudflare Free/D1 reserve gates.
+- Regression coverage must prove: incomplete first response then complete response succeeds; persistent 95/96 or null-containing history fails closed after the bounded attempts; GraphQL errors still fail closed; the injected test sleep avoids real waiting.
+- Run #52084881598 stopped before upload/staging/promotion. No Worker upload, Workflow change, production D1/KV write, migration, traffic change or Cron change occurred. Production remains v471 pending independent readback.
+- This is release-preflight tooling only. The Profile A research fix in PR #1461 and query split in PR #1466 remain unchanged.
+
+---
+
 ## 2026-12-27T08:55:39Z — implement the scheduled Cron CPU GraphQL split
 
 - Implemented in source commit `9a2cef4aea50d9bdc88e5211c50acf633ebae56e`: the account-wide GraphQL query no longer requests `workersInvocationsScheduled`; a second dedicated query fetches that field and merges it only after both responses are error-free and each identifies exactly one account.
