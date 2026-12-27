@@ -8161,3 +8161,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five original refs screened. Four existing archive snapshots independently read back at exact SHAs: merged/superseded #1005 `fix/workflow-analytics-ingestion-buffer-20261223`; the shared candidate snapshot for `fix/workflow-completion-cap-and-comment-diagnostics-20261224` (no PR on these exact refs); merged #1003 `fix/workflow-cpu-telemetry-status-20261222`; and closed-unmerged/superseded #1111 `fix/workflow-finalization-evidence-v355-20261223` (consolidated into #1110).
 - Preserve `fix/workflow-failure-ledger-20261224`: four commits ahead of the production release branch with unique Workflow failure-reporting and lease-preservation implementation/tests; no PR located. Keep for review; do not archive or deploy by assumption.
 - No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:27:25.045Z UTC — release/ candidate and trigger-marker audit (17 branches)
+
+- All 17 release/ originals screened. PR #1503 remains the sole open draft candidate; it is unchanged and matches exact head a8342528e35d63c305a106224c3dc1de90bf5ebf. All 16 historical release branches match their selected PR heads exactly except #1334's trigger branch, which is three commits ahead of its closed PR head.
+- Merged PRs: #919, #269, #1501, #1037, #1440, #915, #1306, #1318, #1418, #1333 and #1321. Closed-unmerged: #1464, #1485, #1036, #1332 and #1334. Existing exact archive snapshots are registered for all 17.
+- Keep #1503 protected as the sole active candidate; do not merge before the fresh midnight D1 reserve gate. Preserve closed-unmerged release evidence, especially #1334's three-commit unique tail. Marker-only branches are historical snapshots, not instructions to retry or trigger another release. No new archive refs.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
