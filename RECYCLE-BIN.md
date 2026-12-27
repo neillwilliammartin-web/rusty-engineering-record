@@ -8551,3 +8551,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Keep `release/after-d1-reset-20261228` protected as open PR #1503; keep `main` and `rusty-production-release-20261211` protected.
 - The five unsnapshotted `feat/` evidence/import branches and 13 unsnapshotted `feature/` evidence/import branches were already classified above as protected/no-PR or closed-unmerged. Do not create snapshots just to inflate the exact-SHA count.
 - No additional archive refs created. No original refs changed. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T23:48:55.217Z UTC — root-level `rusty-` branch audit, batch 6 (5 branches)
+
+- Five root-level refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #736 natural-comedy restoration is closed unmerged; preserve as personality history. #288 visible-comment heartbeat rule, #573 comment-readback shape and #173 readback timestamp recovery are merged; each source tip equals its exact PR head and archive snapshot. `rusty-comment-repair-512-final-20261212` has no matching PR; preserve pending content/equivalence review.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
