@@ -527,8 +527,14 @@ export async function requestScheduledCpuAnalyticsWithRetry(fetchImpl, url, opti
     if (graphqlErrorCount === 0 && receivedCount === expectedCount && validCount === expectedCount && missingSlots.length === 0) {
       return response;
     }
-    const incomplete = graphqlErrorCount > 0 || receivedCount < expectedCount || validCount < expectedCount || missingSlots.length > 0;
-    if (!incomplete || attempt === maxAttempts) return response;
+    const incomplete = graphqlErrorCount > 0 || receivedCount < expectedCount ||
+      validCount < expectedCount || missingSlots.length > 0;
+    if (!incomplete) return response;
+    if (attempt === maxAttempts) {
+      throw new Error(
+        `Cloudflare scheduled CPU analytics window ${cpuStart}..${cpuUntil} remained incomplete after ${maxAttempts} reads: ${validCount}/${expectedCount} valid rows (${receivedCount} received; ${graphqlErrorCount} GraphQL errors); missing slots: ${missingSlots.join(', ') || 'none'}.`
+      );
+    }
     await sleep(retryDelayMs);
   }
   return response;
