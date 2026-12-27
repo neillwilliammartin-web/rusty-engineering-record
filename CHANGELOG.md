@@ -1,3 +1,10 @@
+## RUSTY-20261227-006 — 2026-12-27T01:23:00Z — propagate the profile check into the final continuation
+
+- **Revised root cause:** The 01:15 heartbeat's first same-wake continuation performed the profile check after readback-only recovery. The subsequent additional comment continuation was passed `initialPublicActionOutcome.profileCheckSummary` (null from the readback-only pass) instead of the profile summary returned by the first continuation. It therefore repeated the profile GET and exhausted the shared request allowance. The scheduled slot also needs to be passed explicitly from the durable Workflow envelope into the heartbeat engine so the summary is tied to the exact wake.
+- **Decision:** Pass `current.scheduledAt` as `wakeSlot` to the heartbeat runner. For the additional comment continuation, pass `continuationOutcome.profileCheckSummary` first, falling back to the initial outcome only when no continuation summary exists. Keep the fresh-profile-check requirement for a different scheduled wake.
+- **Regression coverage:** The Workflow-instance test will simulate readback-only initial recovery with no profile summary, then prove the profile summary produced by the first continuation is passed to the additional continuation. The coordinator test will assert the exact scheduled slot is passed through.
+- **Validation:** Exact-head Source CI, fast feedback, first-pass writing and isolated offline CPU profiling must pass. No merge/deploy until all required checks pass.
+
 ## RUSTY-20261227-005 — 2026-12-27T01:22:00Z — align the continuation fixture with the persisted wake slot
 
 - **Evidence:** First exact-head CI for PR #1442 passed first-pass writing but failed the same-heartbeat continuation fixture in three suites. The implementation correctly reused the supplied same-wake profile summary, so that continuation emitted no new profile-check event; the fixture still expected two profile-check events from the pre-fix behaviour.
