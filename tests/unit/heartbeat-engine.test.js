@@ -1807,9 +1807,10 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
   });
   const result = await engine.runHeartbeat({
     runId: 'run-profile-snapshot', logicalHeartbeatId: 'logical-profile-snapshot',
-    leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
+    wakeSlot: now, leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'idle');
+  assert.equal(result.profileCheck.wakeSlot, now);
   const saved = h.storage.heartbeatEvents.find(event => event.type === 'profile-check-completed');
   assert.ok(saved);
   assert.equal(saved.details.publicActivitySnapshot.posts[0].text, 'Exact public post text.');
@@ -2448,11 +2449,11 @@ test('notification replies cannot exceed the shared three-comment heartbeat cap'
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
-test('notification replies and ordinary comments share the full 50/day pool', async () => {
+test('notification replies have a 15/day sub-cap while ordinary comments retain shared-pool capacity', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({
     now,
-    visibleIds: ['notification-after-former-subcap', 'ordinary-after-notification']
+    visibleIds: ['notification-after-subcap', 'ordinary-after-notification']
   });
   for (let index = 0; index < 15; index += 1) {
     const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
@@ -2460,20 +2461,21 @@ test('notification replies and ordinary comments share the full 50/day pool', as
     settleUsage(h.ledger, reservation.reservation.id, 1);
   }
 
-  const notification = job('notification-after-former-subcap', 'notification-reply', 3, now);
+  const notification = job('notification-after-subcap', 'notification-reply', 3, now);
   const result = await engine.runHeartbeat({
-    runId: 'notification-shared-pool',
-    logicalHeartbeatId: 'notification-shared-pool',
+    runId: 'notification-subcap',
+    logicalHeartbeatId: 'notification-subcap',
     leaseMs: 60_000,
     jobs: [notification],
-    heartbeatState: h.heartbeatState
+    heartbeatState: h.heartbeatState,
+    pendingNotificationWork: [{ id: 'notification-after-subcap' }]
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
-  assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.publicWrites, 1);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'notification-reply-daily-limit');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'exhausted');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.committed, 15);
+  assert.equal(h.platform.writes.length, 0);
 
   h.clock.advanceBy(21_000);
   const ordinary = job('ordinary-after-notification', 'ordinary-comment', 2, h.clock.now());
@@ -2487,13 +2489,13 @@ test('notification replies and ordinary comments share the full 50/day pool', as
 
   assert.equal(spillover.status, 'processed');
   assert.equal(spillover.publicWrites, 1);
-  assert.equal(h.platform.writes.length, 2);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
+  assert.equal(h.platform.writes.length, 1);
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'exhausted');
 });
 
-test('a legacy 15/day notification-only hold is cleared so replies use the shared pool', async () => {
+test('a persisted 15/day notification-only hold defers replies until UTC midnight', async () => {
   const now = '2026-12-19T20:15:00.000Z';
-  const h = createHarness({ now, visibleIds: ['legacy-notification-subcap'] });
+  const h = createHarness({ now });
   h.heartbeatState.notificationReplyDailyLimitHold = {
     status: 'exhausted',
     resetAt: '2026-12-20T00:00:00.000Z',
@@ -2507,13 +2509,15 @@ test('a legacy 15/day notification-only hold is cleared so replies use the share
     logicalHeartbeatId: 'legacy-notification-subcap-heartbeat',
     leaseMs: 60_000,
     jobs: [notification],
-    heartbeatState: h.heartbeatState
+    heartbeatState: h.heartbeatState,
+    pendingNotificationWork: [{ id: 'legacy-notification-subcap' }]
   }, h.ports);
 
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
-  assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.status, 'processed');
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(result.status, 'safe-work-pending');
+  assert.equal(result.reason, 'notification-reply-daily-limit');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'exhausted');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.resetAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(h.platform.writes.length, 0);
 });
 
 test('shared 50-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
