@@ -1,3 +1,9 @@
+# Branch classification correction — 2026-12-27T21:16:47Z UTC
+
+The previously protected `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` branch is now safely archived as an exact snapshot of its current tip `70c14dd0a554adba2af7364570ea7e60f085a48c`. Although it was two commits ahead of merged PR #1483, the complete current tip is a strict ancestor of merged PR #1476 (source→#1476 ahead 0 / behind 7), so those audit corrections are already in merged history. Archive and original ref independently read back to the same SHA. Original branch retained unchanged. It should no longer be counted among the five protected CPU refs; four divergent CPU branches remain protected.
+
+---
+
 # Branch classification correction — 2026-12-27T21:45:00Z UTC
 
 Two branches previously listed as protected are now confirmed superseded and archived as exact-SHA snapshots: `fix/targeted-cron-cpu-latest-slot-query-20261227` (`ddeb8e1196c8084366bcea2547a98c2f557d214e`) and `release-marker/targeted-cpu-slot-recovery-20261227` (`d356577bc457870907250f477d609d7aaf03bac1`). Both are strict ancestors of merged PR #1476; their archive and original refs independently read back to the same SHA. Original refs retained. The two diagnostic/credential-investigation branches remain protected despite ancestry because diagnostics/evidence are protected by policy. See `RECYCLE-BIN.md` for exact archive refs and evidence.
