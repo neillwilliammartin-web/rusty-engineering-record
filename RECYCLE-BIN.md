@@ -7582,3 +7582,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - PRs #558, #457 and #727 are closed-unmerged; #1029, #1445 and #1424 are merged; #1444, #1442 and #1447 are closed-unmerged. #1442/#1447 share the same head; both branch aliases point to the same exact archived SHA. #945 is closed-unmerged and remains under the existing CPU safety hold.
 - Preserve all closed-unmerged work (#558/#457/#727/#1444/#1442/#1447/#945); their exact snapshots are evidence, not retirement approval. Merged #1029/#1445/#1424 are exact-snapshotted. No new archive refs.
 - No original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:05:25.959Z UTC — fix/ first-attempt SLO and first-pass reliability audit, batch 10 (10 branches)
+
+- Ten fix branches screened. PRs #408, #413, #411, #414, #415, #392, #395, #517, #424 and #423/#422 (same branch) were matched. #411/#415/#395/#517/#424 are merged; #408/#413/#414/#392/#423/#422 are closed-unmerged.
+- Current branch-to-PR-head checks: nine branches match exactly; `fix/rusty-first-pass-flat-verification-voice-20261215` is four commits ahead of merged #424. Preserve that unique tail. #423/#422 share one exact head. No new archive refs.
+- **Corrections:** old register claims that #395 is 3 ahead / 1 behind and #424 is 12 ahead / 1 behind are stale; #395 now matches its PR head exactly and #424 is four ahead. Old claims that #411 is 3 ahead / 1 behind and #415 is 1 ahead / 4 behind are also stale; both now match their merged PR heads exactly. Keep #424's four-commit tail protected.
+- Preserve all closed-unmerged SLO/reliability candidates. No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
