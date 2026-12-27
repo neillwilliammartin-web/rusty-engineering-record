@@ -1421,3 +1421,14 @@ Continue the fix/ family with the next ten branches after isolate-legacy-accepte
 ## Next safe step
 
 Continue fix/ after fix/worker-usage-model-plan-clarity-20261222 at cursor NTEw index 20 onward. Keep #1100/#1371/#1373/#1347 protected; do not reintroduce retries or treat archived public-outcome fixes as proof of live production behaviour.
+
+
+## 2026-12-27T23:18:00Z UTC — fix/ workflow, reconciliation and verification audit
+
+- Ten branches reviewed. Nine source/archive matches exact; unavailable-readback isolation is +2 from PR #1325 head but its later live tip has a separately registered exact snapshot. Preserve.
+- Merged #1028/#933/#1098/#319. Closed-unmerged #1325/#1118/#1123/#321/#1099 retained. Keep #1098/#319 originals protected pending historic equivalence review. Usage-model second-check remains archived at exact merged PR #1000 commit; no matching PR by head search.
+- No new archive refs or original-ref mutations; no production/public activity.
+
+## Next safe step
+
+Continue the fix/ branch search after fix/verification-learning-and-comment-opening-variety-20261214 using cursor NTY1. Keep all closed-unmerged branches and any originals flagged for historic equivalence review protected.
