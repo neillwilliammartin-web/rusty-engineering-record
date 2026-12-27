@@ -225,3 +225,16 @@ Start a fresh read-only search for the next branch family or resume the broader 
 - RECYCLE-BIN.md updated and read back. No new archive refs, deletions or ref rewrites.
 - Page-2 branch audit remains in progress; this is only a ten-branch sample.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action occurred. PR #1503 remains untouched pending midnight D1 gate.
+
+
+## 2026-12-27T22:23:46.191Z UTC — release/ branch audit
+
+- All 17 release/ branch names returned by the prefix search were screened in two batches against exact PR metadata and the recycle-bin register.
+- Fifteen existing archive refs passed exact-SHA comparison (15/15 identical, zero mismatches). This covers merged release markers and superseded one-time trigger branches; all originals remain untouched.
+- PR #1503 remains the sole open release candidate, draft and unmerged. Keep it protected until a fresh account-wide D1 Insights check after 2026-12-28T00:00:00Z confirms both working reserves.
+- Closed-unmerged release markers #1036 and #1332 remain preserved as historical evidence. #1334 remains protected because its branch has three commits beyond the PR head. No archive refs were created in this pass.
+- RECYCLE-BIN.md updated and read back. No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook action occurred.
+
+## Next safe step
+
+Continue with candidate/ branches in small batches. Preserve unique work and closed-unmerged release evidence; only archive exact, proven obsolete snapshots. Do not touch PR #1503 or run the controlled release before the midnight D1 reserve gate.
