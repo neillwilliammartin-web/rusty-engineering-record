@@ -2462,7 +2462,7 @@ export async function runHeartbeat(input, ports) {
         }
       }
       const sourceCreatedAt = candidate.payload?.sourceCreatedAt ??
-        candidateRecord?.sourceCreatedAt ?? candidate.scheduledAt ?? candidate.createdAt;
+        candidateRecord?.sourceCreatedAt ?? null;
       const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
       const currentNowMs = Date.parse(now);
       if (!Number.isFinite(sourceCreatedAtMs) || !Number.isFinite(currentNowMs) || sourceCreatedAtMs > currentNowMs) continue;
