@@ -521,7 +521,8 @@ export async function runResearchWorkflowUnitStep({
   });
 
   return Object.freeze({
-    status: completed ? 'completed' : 'incomplete',
+    status: deferredDiscoveryScanId !== undefined || deferredRssFeedId !== undefined
+      ? 'deferred' : completed ? 'completed' : 'incomplete',
     envelope: nextEnvelope,
     workUnit,
     nextWorkUnit: completed ? nextWorkUnit : workUnit,
