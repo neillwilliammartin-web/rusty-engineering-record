@@ -5294,3 +5294,18 @@ The current first-page `fix/` inventory contains five branch refs not yet in the
 | `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | Protect — current branch is two commits ahead of merged PR #1483 head `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`; retains audit corrections. |
 
 No snapshot was created for these five. No original refs changed. The two earlier CPU evidence branches whose commits are ancestors of merged PR #1476 have been archived separately with exact-SHA verification. Continue classifying remaining pages; do not infer that old age means obsolete.
+
+
+## 2026-12-27T21:16:47Z — four superseded branches archived and independently verified
+
+All four source branches were confirmed to be strict ancestors of merged PR #1476 before archiving. For each branch, the archive ref and original source ref were independently read back after creation and both resolved to the exact expected SHA. The original refs remain unchanged.
+
+| Original branch | Exact SHA | Archive ref | Source→#1476 | Verification |
+|---|---|---|---|---|
+| `diagnostics/cloudflare-release-token-20261227` | `6180f5dd9ad1d3a1de9ced1eae4ebb10f50ba22d` | `archive/recycle-bin/2026-12/branch-diagnostics-cloudflare-release-token-20261227-6180f5dd` | ahead 0 / behind 34 | PASS — both refs match |
+| `diagnostics-cloudflare-release-token-20261227` | `95733f823ea4de5bd83d728221f85b9f52d2dfeb` | `archive/recycle-bin/2026-12/branch-diagnostics-cloudflare-release-token-flat-20261227-95733f82` | ahead 0 / behind 37 | PASS — both refs match |
+| `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | `archive/recycle-bin/2026-12/branch-fix-targeted-cron-cpu-latest-slot-query-20261227-ddeb8e11` | ahead 0 / behind 34 | PASS — both refs match |
+| `release-marker/targeted-cpu-slot-recovery-20261227` | `d356577bc457870907250f477d609d7aaf03bac1` | `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-slot-recovery-20261227-d356577b` | ahead 0 / behind 9 | PASS — both refs match |
+
+- Disposition: exact-SHA archive snapshots only. These are already-contained historical commits, not new code changes. Diagnostic evidence remains preserved in both the original refs and archive refs.
+- No original ref deleted, moved, rewritten or force-updated. No runtime, Cloudflare, D1/KV, deployment, or public Moltbook action.
