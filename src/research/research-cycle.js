@@ -1938,7 +1938,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
             const nextDraftAttemptCount = budgetDeferred ? priorDraftAttemptCount : priorDraftAttemptCount + 1;
             // First-pass-only is the permanent public-writing policy. A failed
             // draft, missing review or resource hold is terminal for this candidate.
-            const retryNextWake = false;
             const terminalSkip = true;
             const updated = {
               ...candidateRecord,
