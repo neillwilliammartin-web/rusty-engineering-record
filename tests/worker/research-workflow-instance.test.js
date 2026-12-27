@@ -1835,6 +1835,11 @@ test('Workflow heartbeat report preserves safe notification inbox read diagnosti
 test('Workflow heartbeat report preserves durable counters and separates completion from report-update time', async () => {
   const step = durableStepStore();
   const runtime = runtimeFactoryCalls({
+    candidateWorkUnit: {
+      kind: 'discussion-candidate',
+      recordId: 'discussion-candidate:report-diagnostics'
+    },
+    incompleteResearch: true,
     researchMetrics: {
       discussionCandidatesDeferred: 1,
       discussionCandidateDeferredReason: 'thread-read-unavailable'
