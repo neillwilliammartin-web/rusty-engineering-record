@@ -7556,3 +7556,12 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Exact-to-head branches: #456, #466-ci, #471-ci4, #1034, #1035, #1032 and #1460. #456 and #471/#1460 are merged; other associated PRs are closed-unmerged. #469/#470/#471 all map to the same main release branch history; do not retire it by relying on a sibling CI marker.
 - **Correction:** earlier register text claiming `fix/rusty-final-gemma-inbox-variety-ci-20261215` has 31 additional commits beyond merged #456 is not supported by current live refs; the branch equals #456 PR head exactly. Preserve the source ref, but remove that stale unique-tail claim.
 - No new archive refs or original-ref changes/deletions. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T23:03:52.865Z UTC — fix/ verification and workflow evidence audit (10 branches)
+
+- Ten workflow-activation, unavailable-readback, usage-model, UTC-post-attempt, comment-budget, heartbeat-report and verification branches screened. All ten current source tips match existing exact-SHA archive snapshots (10/10).
+- PR associations: #1028 merged; #1325 closed-unmerged; no PR for usage-model second-check comment; #1118 closed-unmerged; #933 merged; #1123 closed-unmerged; #321 closed-unmerged; #1098 merged; #1099 closed-unmerged; #319 merged.
+- Preserve unique post-PR tails on #1325 (+2 commits) and #321 (+1 commit), even though exact current-tip snapshots exist. Closed-unmerged #1118/#1123/#1099 remain preserved. #1028/#933/#1098/#319 match their PR heads exactly; usage-model branch is an exact archived merged-commit ref.
+- Correction to stale register claims: #1098 decimal-feedback and #319 verification-learning branches currently equal their merged PR heads exactly; previously claimed +2 and +122 unique tails are not supported by current live comparisons. No ref changed.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
