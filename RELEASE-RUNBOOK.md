@@ -1,3 +1,13 @@
+## 2026-12-27T11:53:20Z UTC — candidate v2 on latest release head; preserve deferred discovery status
+
+- PR #1496 passed all four exact-head checks, including the 2,502-test full offline suite, but the release branch advanced by two audit-only commits after the PR opened. The PR is therefore behind the current base and GitHub reports it unmergeable. No merge or deployment was attempted.
+- Recreated the same focused code/test patch on a fresh branch from the latest release head `6974238b2d28caf36392071fc5241946db68dda9`. This candidate propagates the existing `deferredDiscoveryScanId` as a `deferred` Workflow-step status so the post-notification research loop is skipped for that wake.
+- Regression coverage verifies that Profile B notification processing still runs, the scan is not falsely finalised, and the heartbeat remains completed-with-holds/incomplete at the research level. The seven-source, three-thread-read, optional-budget and all public-action protections remain unchanged.
+- New branch: `fix/profile-b-deferred-discovery-status-20261227-r2`. Exact-head CI is pending. PR #1496 is retained until the replacement candidate is open and validated; its branch/ref is not deleted. The replacement is the only candidate intended for merge.
+- No production Worker/Workflow/Cron/D1/KV or secret change, public Moltbook write, manual trigger, synthetic heartbeat or challenge replay.
+
+---
+
 ## 2026-12-27T11:51:37.884Z UTC — Profile B deferred discovery search must remain deferred
 
 - Root cause reproduced on natural Profile B 11:45 heartbeat: `search:agent-improvement` is correctly deferred after the protected discovery budget reaches 7/7, but `runResearchWorkflowUnitStep` omits `deferredDiscoveryScanId` from its returned status expression. The envelope ends the source phase, but the loop reports `completed`; after notifications the next research loop selects finalisation against an incomplete set of durable source checkpoints.
