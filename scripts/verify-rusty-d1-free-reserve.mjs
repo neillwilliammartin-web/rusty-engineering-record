@@ -501,7 +501,9 @@ export async function requestScheduledCpuAnalyticsWithRetry(fetchImpl, url, opti
     const groups = Array.isArray(accounts) && accounts.length === 1
       ? accounts[0]?.workersInvocationsScheduled : null;
     const actualCount = Array.isArray(groups) ? groups.length : null;
-    if (actualCount === expectedCount || (actualCount !== null && actualCount > expectedCount)) {
+    const hasNullRows = Array.isArray(groups) && groups.some(group => group == null);
+    if ((actualCount === expectedCount && !hasNullRows) ||
+      (actualCount !== null && actualCount > expectedCount)) {
       return response;
     }
     if (attempt < maxAttempts) await sleep(retryDelayMs);
@@ -821,8 +823,9 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   const observedCpuGroupCount = Array.isArray(cpuGroups) ? cpuGroups.length : 'non-array';
   const observedNullCpuGroupCount = Array.isArray(cpuGroups)
     ? cpuGroups.filter(group => group == null).length : 'unknown';
-  requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
-    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations (received ${observedCpuGroupCount}; null rows ${observedNullCpuGroupCount}; window ${cpuStart} to ${cpuUntil}); Free CPU compliance cannot be verified.`);
+  requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size &&
+    observedNullCpuGroupCount === 0,
+    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} non-null expected natural Cron invocations (received ${observedCpuGroupCount}; null rows ${observedNullCpuGroupCount}; window ${cpuStart} to ${cpuUntil}); Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
