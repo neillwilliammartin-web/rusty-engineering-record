@@ -8329,3 +8329,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Current source versus PR/registered SHA: durable-notification-comment-retries is two commits ahead of #179; the other nine match their selected PR heads or registered shared-head SHA exactly. Existing archive snapshots cover all ten current tips.
 - Preserve the two-commit notification retry/status tail, the closed-unmerged first-pass question-answering candidate, the shared-head D1 alias group and the 230-commit manual-release-validator history. Other branches retain their unique quota, editorial-feedback, UTC documentation, deferred-post, frozen-runtime test and research-profile diagnostics evidence. No new archive refs.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:33:34.276Z UTC — feat/ live-evidence and personality candidate audit, batch 3 (10 branches)
+
+- Ten feat/ refs screened. All ten existing archive refs independently read back at exact current source SHAs.
+- Preserve closed-unmerged PR branches #384, #385, #393, #365, #360/#358 and #348; #348's record says it was superseded by merged #350, but the original remains retained. Preserve no-PR `feat/rusty-one-candidate-voice-variety-verification-20261214` and `feat/rusty-one-consolidated-release-candidate-20261214` pending a proven successor.
+- PR #370 for `feat/rusty-one-candidate-voice-variety-verification-reliability-20261214` is marked merged and its current source/archive tip is exact. However, a direct comparison from the recorded merge commit to the branch tip unexpectedly reports divergence (436 commits ahead / 1 behind); do not infer zero unique commits or retire the original until ancestry is reconciled. Exact snapshot remains safe.
+- No new archive refs. No original refs deleted, moved, rewritten or force-updated.
