@@ -1507,6 +1507,29 @@ test('research workflow aggregates partial initial-comment diagnostics across bo
 });
 
 
+test('research Workflow aggregates bounded candidate deferral diagnostics', () => {
+  const first = compactResearchStepDiagnostics({
+    discussionCandidatesDeferred: 1,
+    discussionCandidateDeferredReason: 'thread-read-unavailable'
+  });
+  const second = compactResearchStepDiagnostics({
+    discussionCandidatesDeferred: 2,
+    discussionCandidateDeferredReason: 'draft-capacity-unavailable'
+  });
+  const aggregate = aggregateResearchStepDiagnostics([
+    { diagnostics: first },
+    { diagnostics: second }
+  ]);
+  assert.deepEqual(aggregate, {
+    discussionCandidatesDeferred: 3,
+    discussionCandidateDeferredReasons: {
+      'thread-read-unavailable': 1,
+      'draft-capacity-unavailable': 1
+    }
+  });
+});
+
+
 test('Profile B resumes a persisted seven-source plan with protected community feeds before searches', async () => {
   const scanId = 'scan-' + Date.parse(now) + '-b';
   const planned = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
