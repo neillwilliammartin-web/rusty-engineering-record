@@ -72,3 +72,18 @@ The historical uploaded file “Branch · Continue progress (3).txt” is an old
 - All three decisions were recorded in `RECYCLE-BIN.md` at commit `21dd105349ea36b77f96aa91ef6b7b848794058a`; readback confirmed the new section and blob SHA `30b22ec824c1c28b0bfe1c0384d816225afc4cf9`.
 - No archive refs were created, no original refs were changed, and no production/Cloudflare/D1/KV/public Moltbook action occurred.
 - A subsequent page-6 branch search request returned a tool error; no branch state was inferred from that failure. Continue with one minimal read-only request later, and stop if access/rate limits fail.
+
+
+## 2026-12-27T22:16:12.567Z UTC — page-6 branch audit continuation
+
+- Recovered the branch-search pagination cursor and inspected the next unreviewed page. The page contained 47 further fix/ names plus archive refs; this checkpoint records a targeted nine-branch sample, not a complete review of all 47.
+- PRs #1359 and #1366 are merged and their original source tips have exact existing archive snapshots. PRs #1361, #1362, #1365 and #1367 are closed unmerged as superseded/duplicate; their existing archive snapshots also match exact source tips. Eight archive/source comparisons passed with zero mismatches.
+- PR #1363's original branch is not retired: it is one commit beyond the merged PR head, and its current tip b36c8fb28e66f67fe2536c1df3e670171333f2b2 matches a separately registered post-merge follow-up snapshot. Comparison with merged PR #1364 is diverged (52 ahead / 16 behind); protect the original branch and unique work.
+- PR #1360 remains preserved as closed-unmerged historical evidence because its 55/day proposal conflicts with the current 50/day cap. fix/20261225-notification-inference-attempt-budget has no matching PR in exact head search; retain pending proof of supersession.
+- The findings were appended to RECYCLE-BIN.md; readback confirmed the timestamped entry and 8/8 exact archive comparisons. No new archive refs were created; no original refs changed or deleted.
+- PR #1503 was re-read: still open, draft, unmerged; head a8342528e35d63c305a106224c3dc1de90bf5ebf, base 2973b54d8572ef17714c18c74b250a92eaef9c69. Midnight D1 gate unchanged.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action occurred.
+
+## Next safe step
+
+Continue the page-6 audit with the remaining unreviewed branches in small batches. Keep every closed-unmerged branch unless supersession/duplication is proven and exact source/archive SHAs are confirmed. Do not classify the page complete from this sample. Keep PR #1503 untouched until the 2026-12-28 00:00 UTC D1 reserve gate is freshly checked.
