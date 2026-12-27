@@ -1,3 +1,15 @@
+## 2026-12-27T11:55:40Z UTC — merge PR #1497 and allow the normal controlled release
+
+- PR #1497 merged at exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`; merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`.
+- Exact-head validation passed: Source CI #52104543418 (2,502/2,502 full offline tests; focused 192/192; release fixtures 11/11; reproducible production/isolated builds and dry-runs); fast feedback #52104543416; first-pass writing #52104543404; offline CPU profile #52104543402.
+- Code change: propagate `deferredDiscoveryScanId` as `deferred` so budget-deferred Profile B discovery does not reselect the same incomplete finaliser after the notification lane. Durable scan remains due for a later natural B wake. Request limits, RSS ordering, public-action limits, challenge quarantine, rendered green badge requirement, 48-step ceiling, 21-second spacing, £0/Free/Gemma 4 26B and all bindings remain unchanged.
+- Controlled release #52104751457 started automatically on the merge SHA. Exact-current-head/stale-promotion guard passed; merge-SHA writing passed; merge-SHA Source CI and offline CPU profile remain in progress. No upload, staging, promotion or activation has occurred at this checkpoint.
+- Production remains v473 / version `cacfde78-3218-41df-8236-c13ebf302b74` / 100% traffic / source `f10759a4a42d6ba15a127d136234477f62379201`. Do not claim the fix is live until independent Cloudflare readback proves it.
+- PR #1496 remains closed unmerged and its original branch/ref protected until #1497 is deployed and naturally validated. No open PRs. PR #1493 remains parked for owner review.
+- No production D1/KV write/migration, public Moltbook write, synthetic heartbeat, manual trigger, challenge replay, direct Worker upload, secret/model/budget change or paid service.
+
+---
+
 ## 2026-12-27T11:54:30Z UTC — open sole Profile B discovery-continuation candidate PR #1497
 
 - Natural Profile B 11:45 run reproduced a same-wake continuation bug. The final protected search `search:agent-improvement` was budget-deferred after the discovery lane reached 7/7. The discovery source loop correctly ended the scan, but the coordinator returned `completed` instead of `deferred` for `deferredDiscoveryScanId`. After notifications, the same heartbeat selected the incomplete discovery finaliser again and ended partial with no progress.
