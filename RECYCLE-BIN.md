@@ -4377,3 +4377,12 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - Both original source refs and archive refs were independently read back and match the exact SHAs; original branches retained unchanged.
 - **Protected:** Source CI parity branches #997/#998/#1000 have distinct source-only workflow edits; submitted-post-count readback has 30 source-only commits beyond PR #1132; the two sync branches #190/#376 are closed unmerged. Preserve pending exact successor review.
 - No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Archive reconciliation and protected-branch audit — 2026-12-27T05:58:30Z
+
+- **Source branch:** `fix/shared-comment-reliability-clean-20261214`; exact tip `2eb283c05608a7610e13782c2b0eabc81ae5ea24`. PR #333 merged as `4ebf556b76e91ce2c26458cbe407d4b8f42abc35`; compare confirms 0 source-only commits (0 ahead / 1 behind). Created archive ref `archive/recycle-bin/2026-12/branch-fix-shared-comment-reliability-clean-20261214-2eb283c0` and independently verified the exact SHA. Original source ref retained.
+- **Protected unique tails:** `fix/rusty-writing-readback-combined-20261216` (26 commits ahead of PR #505 merge); `fix/scheduled-post-recovery-same-day-only-20261216` (14 ahead of PR #503 merge); `fix/separate-d1-index-migration-from-worker-release-20261215` (3 ahead of PR #475 merge); `fix/shared-comment-allowance-20261214` (60 ahead of PR #329 merge). Preserve all four for exact-diff review.
+- **Protected closed-unmerged candidates:** `fix/shared-comment-allowance-clean-20261214` (PRs #330/#331); `fix/shared-comment-reliability-v2-20261214` (PRs #332/#334). Preserve.
+- **Protected Source CI tails:** `fix/source-ci-expression-parity-20261222` (1 source-only commit beyond #997); `fix/source-ci-release-echo-parity-20261222` (1 beyond #998); `fix/source-ci-usage-model-wording-20261222` (1 beyond #1000). Preserve; do not archive based on merged PR alone.
+- No source refs deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
