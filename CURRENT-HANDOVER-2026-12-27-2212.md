@@ -1488,3 +1488,14 @@ Continue remaining original fix/ names after fix/worker-usage-model-plan-clarity
 ## Next safe step
 
 Continue fix/ from cursor Mzcw in another ten-branch batch. Preserve the #850 tail and unmatched v191 efficiency branch; keep prior protection claims aligned with live refs.
+
+
+## 2026-12-27T23:24:00Z UTC — fix/ Workflow ledger, editorial gate and comment-flow audit
+
+- Ten branches screened. #1003/#273/#551/#1363 merged; #1005/#1111/#272/#1362 closed-unmerged; workflow-completion-cap and workflow-failure-ledger have no PR association.
+- Current deltas: #273 r2 +1; #1363 consolidated comment-flow +1; other selected PR heads exact. No-PR workflow-completion matches its registered archive; workflow-failure-ledger remains unique implementation and protected.
+- Keep #1005/#1111/#272 protected. #1362 already has an exact snapshot and is documented as superseded by #1363. Preserve #273 and #1363 unique tails. #1003/#551 are already archived. No new archive refs or original-ref mutations; no production/public activity.
+
+## Next safe step
+
+Continue original fix/ branches after fix/20261225-consolidated-comment-flow on the same cursor page; skip archive/recycle-bin refs. Preserve closed-unmerged branches, post-merge unique tails, and workflow-failure-ledger.
