@@ -1,3 +1,15 @@
+## 2026-12-27T12:00:10Z UTC — controlled release #52104751457 succeeded; Worker v475 independently verified
+
+- PR #1497 merged at exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`; merge SHA `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. All exact-head checks passed, including 2,502/2,502 full tests, 192/192 focused regressions, 11/11 release fixtures, first-pass writing, fast feedback and offline CPU profile.
+- Controlled release #52104751457 succeeded. Cloudflare independently confirms Worker v475, version `b58e18ad-4122-42a9-9d68-ff1a5e728f1e`, deployment `0d2ba2db-a4af-48e0-8fac-9020634ede0c`, 100% traffic. Deployed `index.js` SHA-256 `93706a10da5e5da057a484c26ab128e1ee1b1837b18bf9a6a81b8fa82e368d28` matches the exact approved artifact and version tag/message identify the merge SHA.
+- Workflow resource `rusty-research-workflow` (ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`) and class `RustyResearchWorkflow` are present; Workflow version `a643acb7-50fa-4ebd-bc63-e904bbdb60c5`. Expected AI/D1/Workflow bindings present. Cron independently verified unchanged `15,45 * * * *`.
+- No production D1/KV row write or migration. 96/96 Cron CPU gate and Cloudflare Free/D1 reserve passed. No public action, synthetic heartbeat, manual trigger, challenge replay or direct upload.
+- The Profile B budget-deferred discovery fix is live. It changes the coordinator's returned status to `deferred` when `deferredDiscoveryScanId` is present, preventing same-wake finaliser repetition. It preserves request limits and durable plan for next natural B wake.
+- Decision: do not claim Profile B fixed until natural 12:45 wake confirms one clean deferral/resume, notifications/cursor commit, activeRun clears and no public write without the required readback/badge evidence. Check 12:15 Profile A for regression.
+- PR #1496 remains closed unmerged and original ref protected pending natural validation; PR #1493 remains parked. No open PRs.
+
+---
+
 ## 2026-12-27T11:55:40Z UTC — merge PR #1497 and allow the normal controlled release
 
 - PR #1497 merged at exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`; merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`.
