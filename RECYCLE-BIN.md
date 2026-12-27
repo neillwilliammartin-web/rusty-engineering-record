@@ -4631,3 +4631,11 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-internal-notification-budget-semantics-20261226` remains massively divergent (1,907 ahead / 4,917 behind) with broad historical release/docs/runtime changes; preserve, do not bulk-merge or archive.
 - The first register update returned a 409 because the file changed after it was read. Refetched the latest version and reconciled against its new SHA before this update; no concurrent content was overwritten.
 - No new archive refs created. All original branches remain unchanged. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret change or model change occurred.
+
+
+# Protected-branch review audit — 2026-12-27T06:09:04Z
+
+- Reviewed eight more unregistered branches; **none archived**. All matching PRs are closed unmerged; there is no confirmed merged successor.
+- Preserve: `fix/rusty-release-ready-no-synthetic-20261215` (#457); `fix/rusty-v185-verification-and-forum-priority-20261215` (#400; source tip differs from PR head); `fix/rusty-verification-320-on-v185-20261215` (#398); `fix/rusty-verification-and-comment-voice-20261214` (#318/#317); `fix/rusty-verification-diagnostics-and-notification-voice-20261216` (#545); `fix/rusty-verification-diagnostics-and-notification-voice-current-20261216` (#546); `fix/rusty-verification-first-pass-output-20261215` (#391); and `fix/rusty-verification-first-pass-output-budget-20261216` (#561).
+- All nine matching PR records were checked and have `merged=false`. Similar PR titles and close-commit SHAs are not evidence of a merge. Keep source refs intact pending full successor/diff review.
+- Operator handbook and recycle-bin register read before the decision. No branch refs created, deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
