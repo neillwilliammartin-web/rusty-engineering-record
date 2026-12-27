@@ -1,3 +1,9 @@
+## RUSTY-20261227-002 — 2026-12-27T00:58:00Z — correct regression expectation after first CI run
+
+- **Evidence:** First exact-commit CI run on candidate #1441 passed 187/188 coordinator tests. The sole failure was an existing Profile B budget-held discovery test that still expected the generic `completed` outcome after the coordinator began returning the new explicit `deferred` outcome. Its existing assertions already confirmed no next work unit and no discovery finalisation.
+- **Decision:** Update only that stale status assertion to `deferred`; retain all behavioural assertions. This is a test expectation correction, not a production behaviour change.
+- **Next validation:** Re-run exact-head targeted tests and all CI checks. No deployment unless every required gate passes.
+
 ## RUSTY-20261227-001 — 2026-12-27T00:56:00Z — stop research after a budget-deferred RSS feed
 
 - **Evidence:** Natural Profile B heartbeat `rusty-online-20261227004500000` completed its Bank of England feed unit, then correctly deferred Federal Reserve because the protected discovery (7/7), thread-read (3/3), and optional (1/1) budgets were exhausted. The durable feed cursor remained at Federal Reserve. However, the research unit checkpoint marked the deferred feed as completed; after notification work, the same heartbeat's final research loop selected SEC and emitted `rss-work-unit-cursor-mismatch`. No Federal Reserve or SEC feed request was made in the deferred continuation.
