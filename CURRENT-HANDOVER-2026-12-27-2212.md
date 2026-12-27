@@ -1012,3 +1012,14 @@ Continue docs/ from cursor MjQw in another bounded ten-branch batch. Keep closed
 ## Next safe step
 
 Continue with the fresh fix/ family scan already underway. Reconcile the parallel branch audit notes before further docs/ scanning; do not repeat already screened pages.
+
+
+## 2026-12-27T22:50:46.487Z UTC — fix/ branch audit, batch 1
+
+- Ten fix branches screened; all ten source/archive pairs matched exactly.
+- Merged: #891, #817, #1348. Closed-unmerged: #815, #829, #832, #1308 (duplicate, but safety evidence retained), #759. No PR: adaptive-writing-length-v280 and allow-known-historical-workflow-error. Preserve all closed-unmerged and no-PR branches.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches from the first-page cursor MTAw. Prioritise exact PR-head/source/archive comparisons; keep challenge-replay, safety and workflow diagnostic evidence protected.
