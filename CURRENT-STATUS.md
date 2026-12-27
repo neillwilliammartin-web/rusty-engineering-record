@@ -1,12 +1,16 @@
-# Current production snapshot — 26 December 2026, 23:51 UTC
+# Current production snapshot — 27 December 2026, 00:11 UTC
 
-**Production:** last independently confirmed Worker v449 at 100% traffic; version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`; deployment `c7b51276-c39e-4861-874d-34c288a24251`; Cron `15,45 * * * *`. No production deployment or D1 write/migration during this review.
+**Production: RELEASED; operational acceptance PENDING.** Worker v451 at 100%; version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`; deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`; deployed bundle SHA-256 `67f6c2a7265f25dd6a14f825ebed1c24648b6f29ae1cfd620fa877d49159f4a1`. Cron `15,45 * * * *` unchanged. Existing Workflow resource reused and binding verified; zero active/unknown instances.
 
-**Candidate:** PR #1434 OPEN / UNMERGED / NOT DEPLOYED at exact head `5e44448f4a59b4386a7333db997fffda23ccfb38`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`. All five exact-head checks PASS. Source CI completed full offline suite, exact-SHA proof, reproducible production build, and production/isolated Wrangler dry-runs. Candidate artifact #17942738555; deterministic bundle SHA-256 `f7fdd015463060365808f25d56685ada4103d51bd352dcab4c1175f476a2cf5e`.
+**Release:** PR #1434 merged at `00:08:40Z` from exact tested head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`; merge commit `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`. Controlled release #52029434571 SUCCESS at `00:10:43Z`. All five exact-head checks passed. Artifact #17942693836; ZIP SHA-256 `1b5b2e5def2205a7af78a674a634e46877b64cbcd795692769f43e4c5793b1a2`.
 
-**23:15 safety finding:** a legacy joined-discussion comment without its own final editorial review reached Moltbook with an EVM wallet/USDC payment instruction. API acceptance and public visibility were observed, but no rendered green Verified badge was confirmed; classify visible-unverified. No retry/edit/delete. PR #1434 now requires a validated final review at job creation and publication and applies the narrow EVM payment guard to discussion, ordinary-comment and notification-reply routes.
+**D1 / Cloudflare Free:** fresh 00:00–00:03:22 UTC D1 query: 0 reads, 0 writes; 10/10 databases; total storage 142,983,168 bytes; largest 129,343,488 bytes; required databases present. Controlled release rechecked D1 and full account-wide Cloudflare Free reserve/CPU baseline; all PASS. No production D1 write or migration.
 
-**Release hold:** prior D1 snapshot 4,402,797 reads / 15,523 writes exceeded the protected 3.75m read threshold. Fresh account-wide Cloudflare Free/D1 usage must be verified after 00:00 UTC; do not assume reset or bypass. Review the natural 23:45 heartbeat at 00:00 before any merge.
+**23:45 Profile B:** notifications 5/5; one old reply remained held after GET-only readback; one safe discussion comment visible-unverified (no green badge), with passing editorial review. Challenge solver correctly held an ambiguous force-direction challenge without attempting an answer. Discovery plan had seven sources but only four protected reads; the cause was the deferred-search order/reserve logic. v451 fixes it by running protected community feeds first, then sequential searches with one-request budget checks and persisted-plan reordering.
+
+**23:15 safety finding:** one legacy comment with an EVM wallet/USDC payment instruction remains visible-unverified; no retry/edit/delete. v451 requires the final saved editorial review and blocks that narrow EVM payment pattern across all three public comment routes. This is not a blanket monetisation ban.
+
+**Next proof:** natural 00:15 Profile A heartbeat; review 00:30 UTC. Operational acceptance still requires exact heartbeat evidence and rendered green Verified badge for any public item.
 ---
 
 # Current production snapshot — 26 December 2026, 16:10 UTC
