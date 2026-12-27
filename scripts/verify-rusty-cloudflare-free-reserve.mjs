@@ -24,7 +24,8 @@ export function getCloudflareAccountAnalyticsToken(env = process.env) {
 async function main() {
   const workflowActivatedOn = process.env.RUSTY_WORKFLOW_ACTIVATED_AT?.trim() || null;
   const result = await runCloudflareFreeReserveCheck({
-    token: getCloudflareAccountAnalyticsToken(),
+    token: process.env.CLOUDFLARE_API_TOKEN,
+    analyticsToken: getCloudflareAccountAnalyticsToken(),
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
     workflowActivatedOn
   });
