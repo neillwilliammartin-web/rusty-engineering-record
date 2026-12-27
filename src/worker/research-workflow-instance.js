@@ -1742,7 +1742,7 @@ async function runWorkflowHeartbeatReportStep({
           ? await repository.getHeartbeatState()
           : heartbeatState;
         const completionState = mergeWorkflowPublicActionHeartbeatState(
-          persistedState, heartbeatState, current.heartbeatId, publicActionHistory
+          persistedState, heartbeatState, current.heartbeatId
         );
         if (!completionState?.activeRun && completionState?.lastRun?.runId === current.heartbeatId) {
           // The previous attempt may have released the lease before a later

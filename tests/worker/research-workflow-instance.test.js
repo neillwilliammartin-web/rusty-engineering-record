@@ -2309,8 +2309,12 @@ test('Profile B continues after an accepted but unverified write without a compl
     runtimeFactory,
     publicActionPreparationStep: async ({
       envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck,
-      commentOnlyContinuation
+      commentOnlyContinuation, workflowHeartbeatState
     }) => {
+      const previousCommentCount = workflowHeartbeatState?.commentActionsByHeartbeat?.heartbeatId === runId
+        ? workflowHeartbeatState.commentActionsByHeartbeat.count : 0;
+      const previousNotificationReplyCount = workflowHeartbeatState?.notificationReplyActionsByHeartbeat?.heartbeatId === runId
+        ? workflowHeartbeatState.notificationReplyActionsByHeartbeat.count : 0;
       preparationCalls += 1;
       if (preparationCalls === 1) {
         assert.equal(leaseContinuation, undefined);
@@ -2329,8 +2333,8 @@ test('Profile B continues after an accepted but unverified write without a compl
           heartbeatState: {
             activeRun,
             lastPublicWriteAt: firstWriteAt,
-            commentActionsByHeartbeat: { heartbeatId: runId, count: 1 },
-            notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
+            commentActionsByHeartbeat: { heartbeatId: runId, count: previousCommentCount + 1 },
+            notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: previousNotificationReplyCount }
           },
           profileCheckSummary,
           envelope: advancePublicWrite(envelope, firstActionId, firstWriteAt)
@@ -2338,6 +2342,7 @@ test('Profile B continues after an accepted but unverified write without a compl
       }
 
       assert.ok(researchCalls.count > 0, 'the independent pass must follow protected research');
+      assert.equal(previousCommentCount, 1, 'the next continuation must receive the first comment counter');
       assert.deepEqual(leaseContinuation, { runId, startedAt: slot, leaseExpiresAt });
       assert.equal(commentOnlyContinuation, true);
       assert.deepEqual(reusedProfileCheck, profileCheckSummary);
@@ -2359,8 +2364,8 @@ test('Profile B continues after an accepted but unverified write without a compl
         heartbeatState: {
           activeRun,
           lastPublicWriteAt: secondWriteAt,
-          commentActionsByHeartbeat: { heartbeatId: runId, count: 1 },
-          notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
+          commentActionsByHeartbeat: { heartbeatId: runId, count: previousCommentCount + 1 },
+          notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: previousNotificationReplyCount }
         },
         profileCheckSummary,
         envelope: advancePublicWrite(envelope, secondActionId, secondWriteAt)
@@ -2499,8 +2504,12 @@ test('Profile B makes a comment-only continuation after its first public write w
     runtimeFactory,
     publicActionPreparationStep: async ({
       envelope, leaseContinuation, profileCheckSummary: reusedProfileCheck,
-      commentOnlyContinuation
+      commentOnlyContinuation, workflowHeartbeatState
     }) => {
+      const previousCommentCount = workflowHeartbeatState?.commentActionsByHeartbeat?.heartbeatId === runId
+        ? workflowHeartbeatState.commentActionsByHeartbeat.count : 0;
+      const previousNotificationReplyCount = workflowHeartbeatState?.notificationReplyActionsByHeartbeat?.heartbeatId === runId
+        ? workflowHeartbeatState.notificationReplyActionsByHeartbeat.count : 0;
       preparationCalls += 1;
       if (preparationCalls === 1) {
         assert.equal(leaseContinuation, undefined);
@@ -2519,8 +2528,8 @@ test('Profile B makes a comment-only continuation after its first public write w
           heartbeatState: {
             activeRun,
             lastPublicWriteAt: firstWriteAt,
-            commentActionsByHeartbeat: { heartbeatId: runId, count: 0 },
-            notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 1 }
+            commentActionsByHeartbeat: { heartbeatId: runId, count: previousCommentCount },
+            notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: previousNotificationReplyCount + 1 }
           },
           profileCheckSummary,
           envelope: advancePublicWrite(envelope, firstActionId, firstWriteAt)
@@ -2528,6 +2537,8 @@ test('Profile B makes a comment-only continuation after its first public write w
       }
 
       assert.ok(researchCalls.count > 0, 'the second pass must follow protected research');
+      assert.equal(previousNotificationReplyCount, 1, 'the next continuation must receive the earlier notification reply count');
+      assert.equal(previousCommentCount, 0);
       assert.deepEqual(leaseContinuation, { runId, startedAt: slot, leaseExpiresAt });
       assert.equal(commentOnlyContinuation, true);
       assert.deepEqual(reusedProfileCheck, profileCheckSummary);
@@ -2549,8 +2560,8 @@ test('Profile B makes a comment-only continuation after its first public write w
         heartbeatState: {
           activeRun,
           lastPublicWriteAt: secondWriteAt,
-          commentActionsByHeartbeat: { heartbeatId: runId, count: 1 },
-          notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: 0 }
+          commentActionsByHeartbeat: { heartbeatId: runId, count: previousCommentCount + 1 },
+          notificationReplyActionsByHeartbeat: { heartbeatId: runId, count: previousNotificationReplyCount }
         },
         profileCheckSummary,
         envelope: advancePublicWrite(envelope, secondActionId, secondWriteAt)

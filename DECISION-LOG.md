@@ -1423,3 +1423,15 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - No production Worker, D1, Workflow, Cron, model, secret, account plan or live Moltbook activity was changed. No manual heartbeat, challenge replay, D1 write/migration, Worker restart/pause or deployment was performed by this patch.
 
 **event_at / recorded_at:** `2026-12-27T03:43:51.469Z`.
+
+
+## 2026-12-27T03:51:26.260Z — Counter fix corrected to carry cumulative Workflow state
+
+- The earlier 03:43:51 decision proposed adding per-action history counts during finalization. That approach is superseded.
+- The correct path is to pass the previous continuation's `heartbeatState` as `workflowHeartbeatState` into the next public-action preparation step. The coordinator merges that carried state with a fresh persisted D1 snapshot using the existing max-based, lease-checked merge; the next heartbeat runner then increments from the cumulative counter.
+- This preserves comment and notification-reply counters across continuation boundaries without adding the same action twice. `publicActionEvidenceHistory` remains the evidence/reporting source, not an extra counter increment. The ignored fourth argument was removed from the finalization merge call.
+- Regression tests now exercise two thread comments across continuations and a mixed notification-reply/comment sequence, asserting that the second continuation receives the earlier counter values and that finalization persists both.
+- The exact-head CI at `d01cbdb7bdf57c4e98b476f6839b38efe46b8dfc` found two test-harness failures because the injected preparation-step stubs returned stale count-one snapshots and ignored the newly carried state. This correction updates those stubs to model the production continuation contract; no production behaviour is relaxed.
+- PR #1458 remains the sole draft candidate. No production Worker, D1, Workflow, Cron, model, secret, account plan or live Moltbook activity was changed by this test correction.
+
+**event_at / recorded_at:** `2026-12-27T03:51:26.260Z`.

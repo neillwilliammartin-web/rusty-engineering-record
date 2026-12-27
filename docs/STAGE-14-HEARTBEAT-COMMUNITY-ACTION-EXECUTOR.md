@@ -58,11 +58,9 @@ Two exact-head offline regression tests cover exhausted-capacity deferral in bot
 The five-request reserve applies only to a marker that is still `prepared` and has not started a public POST. A marker already `started`, `receipt-saved` or `readback-saved` bypasses the fresh-write reserve and continues through its existing GET-only recovery path. This prevents the new guard from blocking reconciliation of a previously uncertain public action. The prepared-marker test asserts that the deferral creates no start marker and sends no POST; the existing started-marker recovery tests remain in the suite.
 
 
-## Per-heartbeat action counters across durable continuations
+## Per-heartbeat action counters across durable continuations — initial diagnosis
 
-Durable public-action steps may run in separate Workflow continuations from the same persisted heartbeat-state snapshot. Each continuation can therefore return a local counter of one even when the full heartbeat has already attempted more than one public action. Finalization must not rely only on the last continuation's counter snapshot.
-
-At heartbeat completion, aggregate the deduplicated `publicActionEvidenceHistory` by action ID/job ID. Count `ordinary-comment` and `thread-participation` attempts into `commentActionsByHeartbeat`; count `notification-reply` attempts into `notificationReplyActionsByHeartbeat`. Count an action when it was attempted or has a positive public-write count. Exclude GET-only/readback-only recovery when `attempted=false` and `publicWrites=0`. Merge the history total with the persisted count and latest continuation snapshot, preserving the existing three-actions-per-heartbeat, shared daily-cap, notification-subcap, spacing and readback safeguards.
+A natural heartbeat showed two public comment writes but a final durable counter of one. The first proposed correction was to add attempted actions from `publicActionEvidenceHistory` during finalization. That proposal was superseded after reviewing the continuation coordinator; do not add the same action history to the counter a second time. The tested implementation is described in the correction section below.
 
 
 ### Same-heartbeat counter carry — 2026-12-27T03:48:00Z
