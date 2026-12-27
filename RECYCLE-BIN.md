@@ -5814,3 +5814,8 @@ Created the following seven archive refs at exact merged PR-head SHAs. For every
 | #1303 | `fix/register-resolved-profile-b-workflow-errors` | `c92b8ae50d7d1faf4039f1d231436f5477d0aeb8` | `archive/recycle-bin/2026-12/branch-fix-register-resolved-profile-b-workflow-errors-c92b8ae5` | PASS — archive and original source refs independently read back to exact SHA |
 
 Seven archive refs added: repository total rises from 3,776 to **3,783**; archive namespace rises from 2,042 to **2,049**. This is the exact increment from successful create/readback, not a fresh full pagination pass. PR #1314 and #1304 are deliberately excluded because their original branches have advanced beyond their merged PR heads and retain unreviewed post-merge work. No original ref deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action.
+
+
+## 2026-12-27T21:48:00Z — correction to cumulative audit wording
+
+The 21:47 note's cumulative figure of 80 was not adequately reconciled against distinct earlier audit sections and is withdrawn. The reliable statement is: the 21:46:00Z table contains 48 distinct archive refs, each individually fetched and SHA-matched. Earlier targeted audit sections are recorded separately (14 refs, five legacy-format refs, and a 24-ref incremental tranche), but overlap has not yet been deduplicated across all sections. Do not treat those counts as a verified cumulative unique total. The next batches will track unique refs explicitly. No refs changed.
