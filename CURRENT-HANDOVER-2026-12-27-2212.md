@@ -2451,3 +2451,14 @@ Continue root-level `rusty-` after `rusty-discussion-context-isolation-20261217`
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-first-pass-release-20261216` with the next five live refs. Maintain exact-SHA and PR-head checks; do not change any release or production guard.
+
+
+## 2026-12-27T23:56:30.369Z UTC — root-level `rusty-` cleanup batch 13
+
+- Five first-pass/reliability branches screened; all five current source/archive pairs exact. #575 merged; #662/#508/#506/#593 closed-unmerged; one candidate has no PR. Preserve all unmerged/no-PR work.
+- RECYCLE-BIN.md batch-13 record committed/read back: 64b31def732cb250c5d23c36bd2eeff2294e641c.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` after `rusty-first-pass-writing-quality-20261217-v2` with the next five refs. Reconcile first-pass writing variants carefully; preserve closed-unmerged and no-PR branches.
