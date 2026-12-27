@@ -2071,7 +2071,7 @@ test('performs read-only GraphQL and Workflow inventory requests for the current
   assert.match(graphBody.query, /cpuTimeP999/);
   assert.match(graphBody.query, /eventType/);
   assert.match(graphBody.query, /rustyWorkflowEvents: workflowsAdaptive/);
-  assert.doesNotMatch(graphBody.query, /eventType:\\s*\\\"STEP_SUCCESS\\\"/);
+  assert.doesNotMatch(graphBody.query, /eventType:\s*"STEP_SUCCESS"/)
   assert.match(graphBody.query, /cpuTime/);
   assert.match(graphBody.query, /sampleInterval/);
   assert.equal(graphBody.variables.accountTag, 'test-account');
