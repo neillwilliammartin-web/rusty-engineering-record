@@ -1748,7 +1748,7 @@ test('fetches all 96 Cron CPU samples in two 24-hour chunks and retries incomple
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics returned GraphQL errors/u);
-  assert.equal(graphqlRequests.filter(request => request.query.includes('workersInvocationsScheduled')).length, 3);
+  assert.equal(graphqlRequests.filter(request => request.query.includes('workersInvocationsScheduled')).length, 4);
   assert.deepEqual(retryDelays, [20_000, 20_000]);
 });
 
