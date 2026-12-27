@@ -1,3 +1,19 @@
+# Resume checkpoint — 2026-12-27 01:38 UTC
+
+**Production:** v459 at 100%, Cloudflare deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`, Worker version `ad17592f-fb70-4820-8c32-6ee567b5ca70`, bundle ETag `d7b950b254e5cc885a6380a836cffdaae4bd9833d0791cdd16cf65b3b6f28edf`, merge commit `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`. Controlled release run #52038488574 succeeded. Cron `15,45 * * * *`; Workflow, D1, AI bindings present; live-test false; public actions enabled.
+
+**Merged:** PR #1443 same-wake profile-check reuse; PR #1445 report action-history correction and notification 15/day sub-cap.
+
+**One outstanding code candidate:** PR #1450 remains open but dirty/non-mergeable and 24 commits behind/diverged from current release base. Branch continues changing; don't merge/force-update. It includes queue backpressure (count pending/uncertain reservations), stop drafting when queue full, 72h expiry for unsubmitted notification jobs, bounded stale discussion retirement (10/run), source-age guard before public POST, preserve visible-unverified jobs GET-only, and report evidence. It repeats #1445 fixes. Rebuild/port carefully onto current release base; no RSS mismatch fix included.
+
+**Latest read-only D1:** 296 queued discussion jobs, 175 held, 30 deferred; 8 queued posts; 46 queued notification replies, 42 held; 522 pending notification records. Specific visible-unverified notification reply `notification-reply:a7bf4c66-2f43-46bd-a87f-769ced9cc918` nextAttemptAt `2026-12-27T01:46:03.922Z`; GET-only recovery only. Profile B RSS cursor `federal-reserve-press` next, `bank-of-england-news` last scanned. Green badge not proven; malformed 01:15 challenge lacked enough evidence to calculate requested answer, zero answers submitted.
+
+**Next natural checks:** 01:45 Profile B wake on v459 (first natural wake after release); inspect all step evidence and queue/public action report. Verify RSS Federal Reserve retry and selected-work-unit alignment. At/after 01:46:03.922Z inspect pending notification via GET only. Do not manually trigger, POST, or replay.
+
+**Safety:** no D1 writes/migrations, no synthetic heartbeat, challenge replay, public POST replay, paid/metered services, Worker restart/pause, automatic rollback, Cron/binding/model/secret changes. Keep user updated in short UTC-stamped chunks.
+
+---
+
 ## Resource gate detail — 2026-12-27 01:35 UTC
 
 v459 controlled release's Cloudflare Free gate passed. Account-wide D1 Insights (read-only) from 00:00–01:33:43Z across 10 databases: 1,620,754 rows read, 1,120 rows written; protected read/write reserves passed. No production D1 row reads/writes/migrations were performed by the release workflow.
