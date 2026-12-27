@@ -579,3 +579,8 @@ Continue the docs/ family from cursor MTUw in a ten-branch batch. Keep audit rec
 ## Next safe step
 
 Continue the `docs/` family with the next ten branches. Preserve all closed-unmerged evidence contracts and no-PR evolution policy work; do not alter Rusty's operating defaults or runtime based on documentation branches.
+
+
+## 2026-12-27T22:35:57.580Z UTC — docs/ batch 4 count correction
+
+Corrected the prior register wording: seven PR-associated branches (#948, #1381, #1397, #1382, #1094, #1383, #1385) plus three no-PR branches = ten screened branches. Classifications and archive decisions unchanged.
