@@ -1435,3 +1435,16 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - PR #1458 remains the sole draft candidate. No production Worker, D1, Workflow, Cron, model, secret, account plan or live Moltbook activity was changed by this test correction.
 
 **event_at / recorded_at:** `2026-12-27T03:51:26.260Z`.
+
+
+## Decision — 2026-12-27T08:30:24Z: repair Profile A research work-unit no-progress handling
+
+**Evidence:** GET-only reads of natural Profile A Workflow instances `rusty-online-20261227071500000` and `rusty-online-20261227081500000` show 32 durable steps overall in each, but only one research unit step. Both selected a `discussion-candidate` and returned `researchStepStatus=incomplete` / `researchPhaseCheckpointed=false`. The 08:15 final heartbeat state is correctly idle (`activeRun=null`); 07:15 exposed a separate stale active-run result. The candidate IDs differ. No synthetic runs or production writes were made.
+
+**Code finding:** In the production-release source, a discussion-candidate work unit is considered complete only when a comment job was queued, the candidate was skipped, or it expired. A selected candidate that makes no progress (for example, a fresh-thread read is unavailable, or the candidate is filtered before a draft) leaves the unit incomplete and stops the research loop. The Workflow output currently does not preserve enough candidate-level diagnostics to prove which no-progress branch occurred in either historical run. Do not claim the precise historical branch is known.
+
+**Repair decision:** Persist a bounded retry time and safe reason for a selected candidate that produces no queue/skip/expiry outcome, then count that durable deferral as a completed work unit so the same heartbeat can checkpoint and select the next eligible unit. Preserve terminal/queued candidates and any longer existing cooldown. Add compact diagnostics and regression coverage proving: no-progress candidates are deferred, the work unit checkpoints, the candidate is not selected before its retry time, and it becomes eligible again afterwards.
+
+**Safety:** Offline source/test change only. No change to the 11-request research allocation, 50-subrequest Cloudflare Free ceiling, public-action reserve, 3-action heartbeat limit, challenge/green-badge verification, Cron, Workflow binding, model, secrets or D1 schema. No production D1 write, synthetic heartbeat, public action, challenge replay or manual Workflow trigger. Release only through the existing controlled release workflow after exact-head checks and all current resource/CPU gates pass; no automatic rollback.
+
+**Recorded at:** `2026-12-27T08:30:24Z`.
