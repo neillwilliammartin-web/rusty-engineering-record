@@ -260,3 +260,12 @@ Audit the candidate/ family in bounded batches, keeping all potentially active o
 - PR #1503 remains the sole active candidate and unchanged. PR #1334's v2 release-marker branch has three unique commits beyond its closed-unmerged PR head; protect that tail. Closed-unmerged #1036 and #1332 remain preserved. #1464 and #1485 are stale marker-only retries already snapshotted; merged markers remain archived.
 - RECYCLE-BIN.md updated and read back at this timestamp. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
 - Next safe audit family: feature/ and feat/ branches, beginning with exact PR matching and register comparison; keep owner-review/release evidence protected.
+
+
+## 2026-12-27T22:25:19.509Z UTC — candidate/ branch audit, first batch
+
+- Ten candidate/ branches screened. All ten source tips and existing archive refs matched exactly (10/10, zero mismatches).
+- Four closed-unmerged candidates (#955, #958, #1055 and #952) remain preserved. Merged branches #957, #149, #130, #144 and #1131 also remain because their historical implementation/evidence has not been classified as obsolete. The shared-head allowance-lock branch is retained without assuming its old PR head represents its current tip.
+- No new archive refs or original-ref changes/deletions. RECYCLE-BIN.md updated and read back.
+- No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook action occurred. PR #1503 remains the sole protected release candidate pending the midnight D1 reserve gate.
+- Continue the candidate/ audit in small batches, while keeping feature/ and feat/ families queued as the next separate audit family.
