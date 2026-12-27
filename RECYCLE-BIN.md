@@ -6082,3 +6082,24 @@ Three original `fix/*` refs were screened against their matching PR records:
 | `fix/rusty-profile-read-and-inspiration-cooldown-20261215` | PR #445 closed, not merged; head `f115367fc73c181bfda0b108a38438b47b3f4037` | Original branch tip identical to PR head | Retain; unmerged work is not eligible for retirement. |
 
 All three decisions are **retain / no archive**. No original refs were changed, and no archive refs were created. This is a small targeted sample, not a complete branch inventory. PR #1503 remains open, draft and unmerged; its exact head/base are unchanged. No production, Cloudflare, D1/KV or public Moltbook actions occurred.
+
+
+## 2026-12-27T22:16:12.567Z UTC — page-6 branch audit sample (read-only; no new archive refs)
+
+The page-6 fix/ branch sample was screened against exact PR-head records and the existing recycle-bin register. Nine related branches were assessed:
+
+| Original branch | PR / comparison evidence | Decision |
+|---|---|---|
+| fix/20261225-question-aware-writing-reporting | PR #1359 merged; original tip 0423955846b68e1acef016e8322815f3b5b92a02; existing archive snapshot matches exactly. | Already archived; retain original ref unchanged. |
+| fix/20261225-consolidated-comment-flow | PR #1363 merged at d91049e2e38b4b4852284ad4ae1cdf39abd63cea; live original is one commit ahead. Its current tip is b36c8fb28e66f67fe2536c1df3e670171333f2b2, matching the existing post-merge follow-up snapshot. Comparison with merged PR #1364 is diverged (52 ahead / 16 behind), so this is not safely classed as retired. | Protect original branch and its unique follow-up tail; existing exact snapshots retained. |
+| fix/20261225-no-comment-backlog | PR #1361 closed unmerged as superseded by #1363; existing archive snapshot matches source tip ea5990580b1fce2cf8c1cf2aa188186df71e5f0b. | Already archived; retain original ref unchanged. |
+| fix/20261225-comment-throughput-no-backlog | PR #1362 closed unmerged as superseded by #1363; existing archive snapshot matches source tip 41055f8daf715f1b912eb2587d8d6fe437d06355. | Already archived; retain original ref unchanged. |
+| fix/20261225-repair-attempt-reservation-accounting | PR #1366 merged; existing archive snapshot matches source tip 4726175e3f9dfd4eff73573f60a160035aedc899. | Already archived; retain original ref unchanged. |
+| fix/20261225-notification-attempt-accounting-hardening | PR #1367 closed unmerged as duplicate/consolidated into #1366; existing archive snapshot matches source tip 82b6d63c42d18656030e5aecb38da142fc829e2c. | Already archived; retain original ref unchanged. |
+| fix/20261225-notification-total-inference-cap | PR #1365 closed unmerged as superseded by #1364; existing archive snapshot matches source tip 29d6dd89d6db2922278fe14c5b5c1f133e0ce544. | Already archived; retain original ref unchanged. |
+| fix/20261225-restore-approved-55-15-cap | PR #1360 closed unmerged; its 55/day proposal conflicts with the current 50/day shared cap. | Preserve as historical evidence; do not revive or archive as retired. |
+| fix/20261225-notification-inference-attempt-budget | Exact head-branch PR search returned no matching PR. | Retain pending independent proof of supersession or duplication. |
+
+Eight existing archive refs were compared against their recorded source SHAs: 8/8 identical, zero mismatches. This includes both the merged #1363 head snapshot and the separate post-merge follow-up snapshot. No archive refs were created, no original refs changed, and no branch was deleted, moved, force-updated or rewritten.
+
+The audit is a targeted page-6 sample, not a full branch inventory. PR #1503 was re-read at the same checkpoint: still open, draft and unmerged, head a8342528e35d63c305a106224c3dc1de90bf5ebf, base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
