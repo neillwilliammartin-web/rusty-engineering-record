@@ -1,3 +1,27 @@
+# Merged-PR archive reconciliation — 2026-12-27T21:35:29Z UTC
+
+A second pass over merged PRs #1457 through #1437 found no missing archive refs for the reviewed entries. Existing archive refs were independently read back against exact PR-head SHAs:
+
+| PR | Original branch | Exact PR-head SHA | Archive snapshot verification |
+|---|---|---|---|
+| #1453 | `fix/rusty-bulk-expire-stale-notifications-20261227` | `a8d6e719b635024088936d5a93f49287957c6165` | PASS — original + archive exact match |
+| #1451 | `fix/rusty-profile-check-wake-slot-20261227` | `7a4d1ba848b27846ffe2bc30a53b27a87fb86a0e` | PASS — original + archive exact match |
+| #1445 | `fix/rusty-report-evidence-and-notification-cap-20261227` | `735654c147704ab1ba88df8de9625bf7e6f74544` | PASS — original + archive exact match |
+| #1443 | `fix/reuse-profile-check-summary-across-public-continuations-20261227` | `70188354c5688289286081b1f712699dd0218492` | PASS — original + archive exact match |
+| #1441 | `fix/rusty-deferred-rss-workflow-stop-20261227` | `b7b99575192c5d26ea7e96b229b08ff5d629c7f4` | PASS — original + archive exact match |
+| #1440 | `release/rusty-v451-event-id-reconciliation-20261227` | `a471e37eaf68abba3a2a6f37fa29ebfc126c98a8` | PASS — original + archive exact match |
+| #1438 | `docs/rusty-public-action-event-key-20261227` | `c97c115559c8eb6212db95eb278038120124773a` | PASS — original + archive exact match |
+| #1437 | `fix/rusty-release-allowlist-202612270015-incident` | `c916f920bf0b2368426081e5836f3a437ced27e1` | PASS — original + archive exact match |
+
+Related branch-tail findings:
+- PR #1457 exact head `aec14368c4a273732e793ff5b0e628d92053cae7` has an existing archive snapshot at that SHA. Its original branch subsequently advanced to PR #1458 head `ee37bf03f72fef43e3200af2db305cdc7749b103`, which now has its own separately verified archive snapshot. Both historical states are preserved.
+- PR #1456's existing archive snapshot matches merged PR head `4d64bd315a159fadead8a04d653ad04a9f34772c`, but the original branch has since advanced to `1caa88be780a97162c29714631a39c8f51cb6418` (three commits ahead; latest commit adds a Gemma-model research-cycle test fixture). Keep that original tail protected; do not archive the moving branch tip without further review.
+- PR #1461's source tip remains divergent from current release base (30 source-only commits); PR #1483 retains its two-commit tail; PR #1501 remains a controlled-release marker protected pending release evidence. No archive action taken for these.
+
+No new archive refs were created in this verification. Totals remain **3,771 refs** (2,039 archive, 1,732 original/non-archive). The seven previously protected originals remain protected. Sole open PR remains #1503, draft, exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`, held for the midnight D1 reserve gate. No original refs deleted, moved, rewritten or force-updated; no production or public Moltbook actions.
+
+---
+
 # Branch inventory correction — 2026-12-27T21:31:00Z UTC
 
 A full paginated repository branch scan was completed in four consecutive ranges (0–999, 1000–1999, 2000–2999, 3000–3772). **3,773 branch refs total**: **2,031** under `archive/recycle-bin/` and **1,742** original/non-archive refs. Every one of the 3,773 branch names was checked against `RECYCLE-BIN.md`; **zero unregistered names**. The previous 3,765 total was an incomplete earlier inventory and is superseded by this complete scan. This is branch-name/register coverage, not an exact-SHA audit of every archive ref.
