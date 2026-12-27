@@ -1,3 +1,9 @@
+## 2026-12-27T09:23:04.404Z UTC — correct the partition label for release run #52086531698
+
+- The earlier 09:20:13 decision entry incorrectly described the 47/48 result as the first partition. The exact controlled-release job log states “window 2 returned 47 of 48”; the failure was in the second 24-hour partition. The entry is corrected below. The missing scheduled timestamp remains unavailable in that run's log.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
@@ -1576,7 +1582,7 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 
 ## 2026-12-27T09:20:13.070Z — targeted Cloudflare read for missing scheduled Cron slot
 
-- PR #1476's controlled release failed before upload at the first 24-hour CPU partition: CI returned 47/48. The connected Cloudflare read of the exact same window returned 48/48 unique successful records; the adjacent 24-hour window also returned 48/48.
+- PR #1476's controlled release failed before upload at the second 24-hour CPU partition (window 2): CI returned 47/48. The connected Cloudflare read of the exact same window returned 48/48 unique successful records; the adjacent 24-hour window also returned 48/48.
 - The release verifier now computes the exact missing expected scheduled minute from the 47 actual rows. It may issue one narrow read-only Cloudflare query around that missing slot (±30 minutes), capped at four missing slots per partition. It accepts only exactly one actual record whose scheduled minute matches the missing slot; that row must still pass the original full-window datetime, script name, success status, exact Cron and CPU-value checks.
 - Zero or multiple targeted matches, ambiguous missing slots, GraphQL errors, overfull rows, duplicates or any final 96/96 mismatch still fail closed. No synthetic data, tolerance, alternate token/source, wider accepted window, threshold change or deployment bypass.
 - Offline regression covers one-row recovery, zero-match failure, duplicate-match failure and GraphQL-error stop. Production remains v471 / 100%; no live mutation.
