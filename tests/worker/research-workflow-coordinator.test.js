@@ -1161,7 +1161,8 @@ test('a budget-held Profile B search ends research for this wake without finalis
     envelope: current, env: {}, now, runtimeFactory: fake.factory
   });
 
-  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.status, 'completed',
+    'budget-held discovery scans retain their existing completed-step semantics');
   assert.equal(outcome.nextWorkUnit, null,
     'no further discovery or candidate work is started in the same heartbeat');
   assert.equal(outcome.envelope.phase, 'complete',
@@ -1337,10 +1338,11 @@ test('a budget-deferred RSS feed checkpoints this wake and retries from the same
     envelope: current, env: {}, now, runtimeFactory: fake.factory
   });
 
-  assert.equal(outcome.status, 'completed');
+  assert.equal(outcome.status, 'deferred');
   assert.equal(outcome.nextWorkUnit, null);
   assert.equal(outcome.envelope.phase, 'complete');
-  assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:openai-news'));
+  assert.ok(outcome.envelope.completedWorkUnitKeys.includes('rss-feed:b:openai-news'),
+    'the durable checkpoint step is complete for this heartbeat, but the feed remains due in the saved cursor');
 });
 test('active RSS cursor resumes despite the ordinary schedule retry window', async () => {
   const repository = {

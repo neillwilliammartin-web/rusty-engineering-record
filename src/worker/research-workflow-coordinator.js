@@ -521,7 +521,8 @@ export async function runResearchWorkflowUnitStep({
   });
 
   return Object.freeze({
-    status: completed ? 'completed' : 'incomplete',
+    status: deferredRssFeedId !== undefined
+      ? 'deferred' : completed ? 'completed' : 'incomplete',
     envelope: nextEnvelope,
     workUnit,
     nextWorkUnit: completed ? nextWorkUnit : workUnit,
@@ -603,7 +604,7 @@ export async function runResearchWorkflowLoop({
     status = current.phase === 'complete' ? 'complete' : 'in-progress';
   }
 
-  if (current.phase === 'complete') status = 'complete';
+  if (current.phase === 'complete' && status !== 'deferred') status = 'complete';
   else if (current.stepCount >= HEARTBEAT_WORKFLOW_LIMITS.maxWorkStepsPerHeartbeat) status = 'step-ceiling';
   else if (outcomes.length >= maxSteps) status = 'step-limit';
 

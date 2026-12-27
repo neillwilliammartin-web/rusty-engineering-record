@@ -1,3 +1,24 @@
+## RUSTY-20261227-003 — 2026-12-27T00:59:00Z — preserve existing discovery-scan semantics
+
+- **Evidence:** Follow-up CI on the corrected test exposed that the pre-existing budget-held Profile B discovery-search case returns `completed` for its durable source-step checkpoint while deliberately leaving the overall discovery scan unfinalised. The RSS fix must not change that established contract.
+- **Decision:** Restore that discovery test's original `completed` expectation and retain its existing assertions that no later work starts and the scan is not finalised. The new `deferred` status applies only when an RSS feed has been budget-deferred. RSS-specific regression coverage remains separate.
+- **Validation:** Re-run exact-head CI; no merge/deploy until all required checks pass.
+
+## RUSTY-20261227-002 — 2026-12-27T00:58:00Z — correct regression expectation after first CI run
+
+- **Evidence:** First exact-commit CI run on candidate #1441 passed 187/188 coordinator tests. The sole failure was an existing Profile B budget-held discovery test that still expected the generic `completed` outcome after the coordinator began returning the new explicit `deferred` outcome. Its existing assertions already confirmed no next work unit and no discovery finalisation.
+- **Decision:** Update only that stale status assertion to `deferred`; retain all behavioural assertions. This is a test expectation correction, not a production behaviour change.
+- **Next validation:** Re-run exact-head targeted tests and all CI checks. No deployment unless every required gate passes.
+
+## RUSTY-20261227-001 — 2026-12-27T00:56:00Z — stop research after a budget-deferred RSS feed
+
+- **Evidence:** Natural Profile B heartbeat `rusty-online-20261227004500000` completed its Bank of England feed unit, then correctly deferred Federal Reserve because the protected discovery (7/7), thread-read (3/3), and optional (1/1) budgets were exhausted. The durable feed cursor remained at Federal Reserve. However, the research unit checkpoint marked the deferred feed as completed; after notification work, the same heartbeat's final research loop selected SEC and emitted `rss-work-unit-cursor-mismatch`. No Federal Reserve or SEC feed request was made in the deferred continuation.
+- **Decision:** Preserve the durable cursor and the completed step checkpoint, but expose a distinct `deferred` outcome for a budget-deferred RSS feed only. Profile B must stop its research phase for that wake after the deferred feed, continue independent notification processing, and skip the later same-wake research continuation. The existing discovery-scan deferral status and behaviour remain unchanged. The next natural heartbeat starts with a fresh envelope and retries the cursor's same feed.
+- **Scope:** source and offline regression tests only. No production D1 writes/migrations, no feed cursor mutation, no added requests, no budget/cap changes, no public activity, no synthetic heartbeat, no challenge replay, and no Worker/Workflow restart.
+- **Validation refinement:** the first exact-commit full-suite run caught two regression-fixture/propagation issues: the instance fixture now derives the deferred feed ID from the selected durable work unit, and the research loop preserves the distinct `deferred` outcome instead of overwriting it with generic `complete` merely because its checkpoint envelope has no active unit. The existing discovery deferral remains unchanged.
+- **Validation plan:** exact-commit targeted research-coordinator and Workflow-instance tests, then full Source CI and the existing controlled release gates. Release only through the established workflow if every gate passes.
+- **Release status at decision time:** Worker v453 remains live at 100%; no candidate code has been merged or deployed.
+
 ## 2026-12-23 — consolidated reliability candidate (PR #1050, not yet deployed)
 
 - Repair-forward release policy: automatic Worker rollback and Workflow termination/deletion removed from the live release workflow; emergency rollback retained only in a separate owner-triggered manual workflow with exact-version confirmation.
