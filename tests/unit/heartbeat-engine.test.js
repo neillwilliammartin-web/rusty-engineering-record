@@ -3711,7 +3711,7 @@ test('readback-only recovery promotes a scheduled post example only after later 
   assert.equal(result.writingQualityExampleSaved, true);
 });
 
-test('scheduled post quality allows one bounded repair across the AI writer and heartbeat retry', async () => {
+test('scheduled post editorial failure is terminal after one first-pass draft', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -3771,7 +3771,7 @@ test('scheduled post quality allows one bounded repair across the AI writer and 
   const rejectedAfterInternalRepair = {
     accepted: false,
     reason: 'writing-quality-rejected',
-    repairAttempts: 1,
+    repairAttempts: 0,
     draftDiagnostics: { reasons: errors },
     responseDiagnostics: { failureClass: 'content-candidate', responseShape: 'text', completionState: 'complete', textCharacters: 110 }
   };
@@ -3783,8 +3783,8 @@ test('scheduled post quality allows one bounded repair across the AI writer and 
   assert.equal(first.result.job.payload.postDraftAttemptCount, 1);
   assert.equal(first.h.platform.writes.length, 0);
   const firstLearning = first.records.find(record => record.kind === 'writing-draft-learning');
-  assert.equal(firstLearning.attemptCount, 2);
-  assert.equal(firstLearning.firstPass, false);
+  assert.equal(firstLearning.attemptCount, 1);
+  assert.equal(firstLearning.firstPass, true);
 
   const resumed = createJob({
     ...original,
@@ -3798,23 +3798,23 @@ test('scheduled post quality allows one bounded repair across the AI writer and 
     repairAttempts: 0
   };
   const second = await runPost(resumed, rejectedWithoutInternalRepair);
-  assert.equal(second.calls.length, 1);
-  assert.equal(second.calls[0].repairAttempt, 1, 'the resumed draft cannot exceed the shared one-repair allowance');
-  assert.equal(second.result.status, 'held');
-  assert.equal(second.result.job.payload.postDraftAttemptCount, 1);
-  assert.equal(second.records.find(record => record.kind === 'writing-draft-learning').attemptCount, 2);
+  assert.equal(second.calls.length, 0, 'a legacy deferred editorial-repair job is terminal');
+  assert.equal(second.h.storage.jobs.find(item => item.id === resumed.id)?.reason, 'ai-post-writing-quality-rejected-terminal');
+  assert.equal(second.h.storage.jobs.find(item => item.id === resumed.id)?.state, 'held');
+  assert.equal(second.h.storage.jobs.find(item => item.id === resumed.id)?.payload.postDraftAttemptCount, 1);
+  assert.equal(second.records.some(record => record.kind === 'writing-draft-learning'), false);
   assert.equal(second.h.platform.writes.length, 0);
 
   const technicalFailureAfterRepair = {
     accepted: false,
     reason: 'ai-request-failed',
-    repairAttempts: 1,
+    repairAttempts: 0,
     responseDiagnostics: { failureClass: 'provider-error', responseShape: 'error', completionState: 'failed', textCharacters: 0 }
   };
   const technicalFirst = await runPost(original, technicalFailureAfterRepair);
   assert.equal(technicalFirst.result.status, 'deferred');
-  assert.equal(technicalFirst.result.job.payload.postDraftAttemptCount, 1,
-    'a technical retry must retain the editorial repair already spent inside the writer');
+  assert.equal(technicalFirst.result.job.payload.postDraftAttemptCount, 0,
+    'a technical retry does not spend an editorial repair or create a draft artifact');
 
   const technicalResumed = createJob({
     ...original,
@@ -3827,8 +3827,8 @@ test('scheduled post quality allows one bounded repair across the AI writer and 
     ...technicalFailureAfterRepair,
     repairAttempts: 0
   });
-  assert.equal(technicalSecond.calls[0].repairAttempt, 1,
-    'technical retry must not grant the writer another editorial repair');
+  assert.equal(technicalSecond.calls[0].repairAttempt, 0,
+    'technical retry still starts with a single first-pass draft');
   assert.equal(technicalSecond.result.status, 'held');
   assert.equal(technicalSecond.result.job.payload.postDraftAttemptCount, 1);
   assert.equal(technicalSecond.h.platform.writes.length, 0);
