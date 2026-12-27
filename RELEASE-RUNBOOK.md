@@ -1,3 +1,13 @@
+## 2026-12-27T09:18:12.908Z UTC — partitioned CPU history with bounded per-window recovery
+
+- Read the 48-hour scheduled Cron baseline as two adjacent, non-overlapping 24-hour Cloudflare GraphQL windows.
+- Each window must independently contain exactly 48 valid, unique expected natural :15/:45 slots. Retry only an incomplete read-only window up to five total attempts, 30 seconds apart; log its exact UTC window, received/valid/unique counts, missing timestamps, duplicates and GraphQL errors.
+- After both reads, the existing combined evaluator still requires all 96 unique natural slots and validates exact Worker, successful status, approved Cron, timestamps and CPU thresholds. A persistent gap, duplicate, invalid row, GraphQL error or reserve breach blocks release.
+- This retry applies only to the read-only Cloudflare GraphQL query (HTTP POST transport, no mutation). It does not permit retries of Moltbook public POSTs or one-use verification submissions.
+- The 48-hour lookback, 10-minute ingestion boundary, CPU thresholds, Cloudflare Free/D1 reserves, no-write/migration, heartbeat-idle, exact artifact, binding, 100% traffic and unchanged Cron gates remain unchanged. No samples are fabricated or substituted; no manual release rerun or gate bypass.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
