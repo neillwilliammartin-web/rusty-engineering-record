@@ -8169,3 +8169,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Merged PRs: #919, #269, #1501, #1037, #1440, #915, #1306, #1318, #1418, #1333 and #1321. Closed-unmerged: #1464, #1485, #1036, #1332 and #1334. Existing exact archive snapshots are registered for all 17.
 - Keep #1503 protected as the sole active candidate; do not merge before the fresh midnight D1 reserve gate. Preserve closed-unmerged release evidence, especially #1334's three-commit unique tail. Marker-only branches are historical snapshots, not instructions to retry or trigger another release. No new archive refs.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:27:50.408Z UTC — docs/ PR-head archive index audit, page 2 batch 1 (10 branches)
+
+- Ten documentation index branches screened. All ten current source tips match existing exact-SHA archive snapshots (10/10); no new archive refs.
+- PR associations: #1268/#1269 merged; #1270/#1272 closed-unmerged; six branches have no exact PR association in this pass. The four PR-linked current tips all equal their recorded PR heads exactly.
+- Preserve closed-unmerged #1270/#1272 as historical index evidence; the no-PR index branches remain retained. No original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
