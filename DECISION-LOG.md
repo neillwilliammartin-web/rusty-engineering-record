@@ -1549,3 +1549,13 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Baseline values remain median 4.491 ms, p95 8.55 ms, max 13.802 ms; the max is a known pre-release sample. The existing strict post-activation p95/max gates are unchanged.
 - Decision: do not loop immediate reruns or change/relax the gate. Allow Cloudflare analytics additional ingestion time, then perform one further exact-window GET-only check and retry the normal controlled release job only if its expected 96 samples are independently complete and the release branch is still the exact same approved head `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`. If inconsistent, leave production on v471 and investigate analytics ingestion/query consistency separately.
 - No production upload/promotion, D1/KV write/migration, Cron/Workflow change, public Moltbook action, challenge replay, synthetic heartbeat, restart or pause occurred.
+
+
+## Release CPU analytics ingestion-buffer correction — 2026-12-27T08:55:22.034Z
+
+- Evidence: controlled release attempts #52083672803 (attempts 1 and 2) both failed at the 10-minute scheduled CPU analytics completeness gate. The release runner did not return all 96 expected Cron samples at its check time. Independent GET-only Cloudflare GraphQL queries, including the exact full account analytics query shape, returned 96/96 unique successful natural Cron records for the same 48-hour windows moments later.
+- This indicates the 10-minute ingestion buffer is too short/reliably close to the Cloudflare scheduled-analytics publication boundary for this account. It is not evidence of CPU overrun and does not justify reducing the sample count or weakening any CPU threshold.
+- Decision: increase only the scheduled CPU analytics ingestion delay from 10 to 15 minutes. The lookback remains exactly 48 hours and still contains all 96 expected natural Cron slots. Keep the existing CPU p95/max thresholds unchanged. This moves the window back by five minutes so the latest included Cron sample is older before the release gate reads it.
+- Add a regression proving the 15-minute buffer still yields exactly 96 expected natural slots for a non-aligned wall-clock time. No production Worker runtime code, D1 schema/data, Cron/Workflow, model, secret, account plan, public action or research budget changes.
+- This is a release-gate reliability correction only. It must pass exact-head Source CI, fast feedback, first-pass writing, offline verification and offline CPU profile before merging. The normal controlled release then reruns all approval, resource, artifact, no-write, staging and deployment checks. No direct upload or bypass.
+- Production remains v471 at 100% traffic; no deployment occurred in either failed attempt.
