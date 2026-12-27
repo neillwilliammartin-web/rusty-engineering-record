@@ -1,3 +1,13 @@
+# Recycle-bin audit — 2026-12-27T08:52:13Z
+
+- No archive entries created; no branch refs deleted, moved, rewritten or force-updated.
+- PR #1461 (runtime repair) and PR #1462 (guarded release marker) are merged, but both source branches remain protected until the controlled release and first natural post-release validation are complete. Do not archive yet.
+- Current release branch head: `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`; controlled release run #52083672803 is being retried after a transient CPU-history ingestion gap.
+- No other open PRs; no eligible obsolete/superseded/duplicate candidate identified.
+- Preserve exact-SHA snapshots and original refs. Archive only after release and operational acceptance prove the source branch is safely superseded.
+
+---
+
 # Recycle-bin audit — 2026-12-27T08:43:32Z
 
 - Audit result: **no new archive entries**. No branch/ref deletion, movement, rewrite or force-update performed.
