@@ -1,5 +1,23 @@
 # Current Status
 
+## 2026-12-27T11:54:30Z UTC — v473 remains live; Profile B continuation fix in PR #1497
+
+- Production Worker remains v473, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, 100% traffic. Deployed source `f10759a4a42d6ba15a127d136234477f62379201`; bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- Release branch head advanced to `6974238b2d28caf36392071fc5241946db68dda9` through six documentation-only commits. No production code change since v473.
+- PR #1497 is the sole open candidate, exact head `f7d4785fd6e5148c70647a18c2550373b8220d04`, based on `6974238b2d28caf36392071fc5241946db68dda9`, currently mergeable. It fixes the Profile B discovery continuation status when a search is budget-deferred: report the source step as deferred so the same heartbeat does not retry the finaliser after notifications. The durable discovery plan remains due for the next natural B wake.
+- Checks: first-pass writing #52104543404 PASS; Source CI #52104543418, fast feedback #52104543416 and offline CPU profile #52104543402 are still running. Do not merge until all exact-head checks pass and the exact PR head/base are rechecked.
+- PR #1496 is closed unmerged and retained until #1497 is validated; PR #1493 remains parked for owner review. Open PRs: **1**.
+- Production Cron remains `15,45 * * * *`; Workflow and expected bindings remain live. No Worker upload, Workflow/Cron change, D1/KV write/migration, public action, synthetic heartbeat or manual trigger has occurred for #1497.
+- Natural heartbeats 06:15–11:45 remain 12/12 complete; 90 notifications persisted; zero public writes. Profile A checkpoint improvement is confirmed at 10:15 and 11:15. Profile B 11:45 protected discovery completed seven steps, with one optional search deferred; the final discovery unit is retained for the next B wake. The RSS cursor remains active, next feed `cloudflare-changelog`.
+- All uncertain public comments/replies remain held without a rendered green Verified badge. No blind resend.
+- Next: inspect natural 12:15 Profile A and 12:45 Profile B; monitor PR #1497 exact-head checks. Canva remains unchanged and UNVERIFIED / NOT RECONCILED.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1154.md`.
+
+---
+
+# Current Status
+
 ## 2026-12-27T11:48:30Z UTC — production v473 live; 12 natural heartbeats reviewed
 
 - Production Worker `rusty-moltbook-live` is **v473**, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, **100% traffic**. Exact source commit `f10759a4a42d6ba15a127d136234477f62379201`; deployed bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
