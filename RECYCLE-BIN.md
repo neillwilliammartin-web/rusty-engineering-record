@@ -3864,3 +3864,52 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Post-merge tail:** two post-merge test-fixture commits only.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-live-verification-json-and-comment-wit-20261215-409035ae`.
 - **Disposition:** merged branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+# Archive record — 2026-12-27T04:13:23.042Z
+
+- **Source branch:** `fix/rusty-moltbook-recovery-discovery-20261216b` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `a545688c74f4da5bb8dbfba71b0aa1ee6bf52504`.
+- **Related PR:** #567 merged.
+- **Post-merge tail:** none; exact PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-moltbook-recovery-discovery-20261216b-a545688c`.
+- **Disposition:** merged historical branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:13:23.042Z
+
+- **Source branch:** `fix/rusty-next-day-post-recovery-20261216` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `b6d56870fcac0f4aa7307bdb00dfcb381c18b983`.
+- **Related PR:** #502 merged.
+- **Post-merge tail:** none; exact PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-next-day-post-recovery-20261216-b6d56870`.
+- **Disposition:** merged historical branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:13:23.042Z
+
+- **Source branch:** `fix/rusty-noisy-explicit-operator-evidence-20261216` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `2187d88433fad69b1fb847f03f81e9353b6aa94d`.
+- **Related PR:** #536 merged.
+- **Post-merge tail:** two post-merge code/test commits; later reviewed PR #564 supersedes this parser variant.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-noisy-explicit-operator-evidence-20261216-2187d884`.
+- **Disposition:** merged historical branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:13:23.042Z
+
+- **Source branch:** `fix/rusty-notification-policy-upgrade-backlog-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `4e8d511b9da04716e26a8ff1b42744089f6991e5`.
+- **Related PR:** #458 merged.
+- **Post-merge tail:** none; exact PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-notification-policy-upgrade-backlog-20261215-4e8d511b`.
+- **Disposition:** merged historical branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:13:23.042Z
+
+- **Source branch:** `fix/rusty-original-post-comedy-20261218` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `90cec7a5e7fe6cf4fd8791c843173155349ad0bc`.
+- **Related PR:** #737 merged.
+- **Post-merge tail:** two post-merge documentation-only commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-original-post-comedy-20261218-90cec7a5`.
+- **Disposition:** merged historical branch snapshot preserved at exact current tip. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
