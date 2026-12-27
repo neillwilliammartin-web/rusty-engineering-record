@@ -1,3 +1,19 @@
+## 2026-12-27T09:16:08Z — partition the exact 48-hour Cron CPU window into two retried 24-hour reads
+
+**Latest release attempt:** run #52085762355 passed exact-merge Source CI, first-pass writing, offline CPU profile, dry-runs, no-migration and D1 reserve gates, then stopped before upload. The GitHub runner's three dedicated 48-hour reads each returned 95/96 valid rows.
+
+**Exact-window evidence:** for `2026-12-25T08:59:00Z` through `2026-12-27T08:59:00Z`, an independent read-only Cloudflare query returned 96/96 unique successful natural :15/:45 slots. Two adjacent 24-hour queries over that exact same window returned 48/48 each, with no missing, duplicate, invalid or failed rows.
+
+**Repair:** split the unchanged 48-hour lookback into two adjacent 24-hour queries. Each half must return all 48 expected slots and receives the existing maximum of three read-only attempts, 20 seconds apart, only when incomplete. The two halves are combined only after both pass; the final evaluator still requires all 96 unique slots and validates exact timestamps, script, status and Cron. Actual per-half counts are logged.
+
+**Unchanged gates:** 48-hour lookback, 96 total slots, CPU thresholds, account-wide Cloudflare Free/D1 reserves, no-write/migration checks, heartbeat-idle, unchanged Cron and 100% traffic/binding readback. No samples are filled or synthesized.
+
+**Production impact:** none. Run #52085762355 stopped before upload/staging/promotion. No Worker upload, Workflow change, D1/KV write, migration, traffic change or Cron change occurred. Production remains v471 pending independent readback.
+
+This is release-preflight only. The Profile A research repair and all public-activity safeguards remain unchanged. The new owner-merged PR must pass exact-commit Source CI and the full controlled release workflow; any incomplete 24-hour half still blocks deployment.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
 
 **Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.
