@@ -5279,3 +5279,18 @@ Exact branch-tip reads matched the four SHAs below. For each, GitHub compare wit
 | `diagnostics-cloudflare-release-token-20261227` | `95733f823ea4de5bd83d728221f85b9f52d2dfeb` | ahead 0 / behind 37 | Archive-only exact snapshot; retain original |
 | `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | ahead 0 / behind 34 | Archive-only exact snapshot; retain original |
 | `release-marker/targeted-cpu-slot-recovery-20261227` | `d356577bc457870907250f477d609d7aaf03bac1` | ahead 0 / behind 9 | Archive-only exact snapshot; retain original |
+
+
+## 2026-12-27T21:27:00Z — five remaining CPU branch refs explicitly protected
+
+The current first-page `fix/` inventory contains five branch refs not yet in the recycle-bin register. They have been reviewed and are **not archived** because each retains evidence or unique work beyond an accepted merged PR head:
+
+| Branch | Current commit SHA | Classification / reason |
+|---|---|---|
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1` | Protect — divergent candidate with Source CI workflow and CPU-window test changes; not proven merged/superseded. |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | `318da41ff5bd262fd61d1ea854501494ae8a4b37` | Protect — divergent release-gate/runbook and reserve-verifier candidate; unique history not reconciled. |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | `fb5277327f1cd4b4919fdee985d430fd2fda3fcf` | Protect — unique exact-24-hour partition decision/marker/runbook commit. |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc` | Protect — divergent per-window retry implementation and regression history; not proven merged. |
+| `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | Protect — current branch is two commits ahead of merged PR #1483 head `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`; retains audit corrections. |
+
+No snapshot was created for these five. No original refs changed. The two earlier CPU evidence branches whose commits are ancestors of merged PR #1476 have been archived separately with exact-SHA verification. Continue classifying remaining pages; do not infer that old age means obsolete.
