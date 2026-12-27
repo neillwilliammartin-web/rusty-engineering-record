@@ -831,3 +831,15 @@ Continue docs/ from cursor MjEw in another bounded ten-branch batch. Always comp
 ## Next safe step
 
 The named branch families above have been screened to their recorded pagination limits. Do not start another broad inventory or publish total branch counts without a fresh full pagination and SHA reconciliation. The next project gate is the scheduled midnight D1 reserve check for PR #1503; branch cleanup must not disturb that candidate or any protected diagnostic/recovery tail.
+
+
+## 2026-12-27T22:43:12.814Z UTC — docs/ recycle-bin ledger and release-record audit, batch 13
+
+- Ten docs branches screened; all ten current source/archive pairs match exactly. No new archive refs.
+- #748/#1108/#1168/#1174/#1173/#1170/#1179/#1182 merged. #1163/#1169/#1171 closed-unmerged; preserve originals. #21 ledger has no PR and remains retained.
+- Protect docs/recycle-bin-33-ref-reconciliation-20261224: current tip is 5 ahead of #1174, 9 ahead of #1173 and 23 ahead / 4 behind #1169. Its exact current snapshot does not retire the unique history.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue docs/ from cursor MjMw in another ten-branch batch. Preserve the unique reconciliation tail, closed-unmerged PR refs and unmatched archive ledgers.
