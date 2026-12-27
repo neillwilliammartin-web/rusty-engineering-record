@@ -1,3 +1,14 @@
+# Current branch hygiene checkpoint — 2026-12-27T21:07:12Z UTC
+
+- Open PR inventory remains one: #1503, DRAFT and protected as the sole consolidated release candidate; do not merge before the 2026-12-28 00:00 UTC D1 reserve gate.
+- PR #1501 merged marker branch archived as exact-SHA snapshot. Archive and original source ref both independently resolve to PR-head SHA `eb5939fe6771e2894d157ce14f7827e02eb9f4cc`. Original ref retained.
+- PR #1497 snapshot is **UNVERIFIED / QUARANTINED**: snapshot points to PR-head SHA `f7d4785fd6e5148c70647a18c2550373b8220d04`, but current original branch points to `0f265dc6909168000d7cf9973105a1962354897b`. Do not count it as a certified archive until discrepancy is explained. No original ref changed.
+- Weekly Rusty Branch Hygiene automation is enabled, next scheduled 2027-01-03 19:00 Europe/London. Saved prompt uses dynamic `archive/recycle-bin/YYYY-MM` paths.
+- Several thousand refs remain because original refs are intentionally retained. No permanent deletion, movement, force-update or rewrite is authorised.
+- No runtime, Cloudflare, D1/KV, deployment or public Moltbook action occurred during this branch review. Canva remains UNVERIFIED.
+
+---
+
 ## Additional branch-family inventory — 2026-12-27T21:22:00Z UTC
 
 - Completed paginated searches for candidate/ (107), feature/ (25), test/ (4), release/ (17), docs/ (374), fix/ (565), diagnose- (3), chore/ (3), ci/ (1), perf/ (7), ops/ (1), backup/ (3), and automation/ (2): 1,112 named results across these family searches. All returned names were found in RECYCLE-BIN.md or in the explicit protected-work records; the 11 unresolved fix/ refs are individually documented above and intentionally preserved because each is ahead of the current release branch.
