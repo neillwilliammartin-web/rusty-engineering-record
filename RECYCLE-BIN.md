@@ -7958,3 +7958,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - PR associations: #1007/#1051/#328 merged; #1012 closed-unmerged; manual-only-rollback-policy has #1048 merged and #1053 closed-unmerged on the same branch; production-release-workflows-main-v2 has no PR; #557/#756/#1001/#540 merged.
 - Preserve #1012 closed-unmerged rollback-safety work. The manual-only rollback branch is at closed #1053 head and is three commits ahead of merged #1048; preserve the unique tail and closed-unmerged evidence. The no-PR production-release-workflows-main-v2 branch remains retained. Other merged branches match their PR heads exactly.
 - No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:19:07.459Z UTC — sync/ rollback, release-proof and Workflow parity audit (10 branches)
+
+- Ten sync/ branches screened. Merged PRs: #1007, #1051, #328, #1048, #557, #756, #1001 and #540. Closed-unmerged: #1012 and #1053. The production-release-workflows-main-v2 branch has no exact-head PR association.
+- Current source/archive comparisons are exact for all ten. The manual-only rollback policy branch is exact to closed-unmerged #1053 but three commits ahead of merged #1048; preserve its distinct later history. #1012 remains closed-unmerged. The no-PR production-release-workflows-main-v2 branch matches its registered archive SHA. Existing exact archive snapshots cover all ten.
+- Do not treat the archived snapshots as permission to alter release behaviour. Manual-only emergency rollback remains policy; automatic rollback stays disabled. The no-PR workflow sync and closed-unmerged rollback-safety branch remain protected pending explicit equivalence review. No new archive refs.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
