@@ -7722,3 +7722,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Current source versus PR head/registered source SHA: #906 is +11; #371 is +4; #363 is +24; #340/#912/#686/#684/#280/#279 match their selected PR heads exactly. Both no-PR branches match their registered exact snapshot SHAs. Existing archive snapshots already cover the current tips for this batch; no new archive refs needed.
 - Preserve all closed-unmerged branches. In particular protect the +11/+4/+24 tails on #906/#371/#363; do not treat old one-candidate or voice branches as active release candidates. The no-PR rebased-discussion and 99%-first-pass branches remain protected pending proof of supersession. #340 is merged and exactly snapshotted.
 - No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:10:54.937Z UTC — feature/ learning ledger, council and specialist audit, batch 3 (5 branches)
+
+- Five final feature branches screened. Exact existing snapshots confirmed for improvement-council #550, skills-registry #846 and verification-specialist #547, plus no-PR Social Pulse error-coverage. No new archive refs created.
+- #550 and #547 merged; current tips match merged PR heads exactly. #846 closed-unmerged; current tip matches its PR head and exact archive but remains preserved as unmerged work. Social Pulse error-coverage has no PR and its existing snapshot matches current tip.
+- Learning-ledger-validator has closed-unmerged PRs #1378/#1376 on one branch. Current tip equals newer #1378 head and is six commits ahead of older #1376; preserve as closed-unmerged work. No evidence to retire it.
+- No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
