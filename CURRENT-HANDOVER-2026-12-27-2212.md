@@ -732,3 +732,14 @@ Continue the remaining release/ branches using the next search cursor (MTc). Kee
 ## Next safe step
 
 Continue docs/ from cursor MjAw in a ten-branch batch. Check source tips against the newest available snapshot, not merely the first historical alias; protect any branch with a newer tail.
+
+
+## 2026-12-27T22:40:52.401Z UTC — release/ branch audit, batch 2
+
+- Seven release-trigger branches screened; all seven have PRs (#1306, #1318, #1418, #1332, #1334, #1333, #1321). All seven have exact existing archive snapshots.
+- #1306, #1318, #1418, #1333 and #1321 merged. #1332 closed-unmerged at exact PR head; preserve. #1334 closed-unmerged with a three-commit live tail beyond its PR head; protect that unique tail.
+- No new archive refs or original-ref changes. No production/public activity.
+
+## Next safe step
+
+The release/ branch family is fully screened: 17 branches across two batches. Continue with any remaining unreviewed branch family only after checking the prefix inventory and preserving active PR #1503.
