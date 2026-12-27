@@ -2197,3 +2197,15 @@ Continue the singular feature/ family in batches of ten, starting with feature/p
 ## Next safe step
 
 Run a whole-repository non-archive branch inventory reconciliation against the recycle-bin register, then inspect any remaining prefixes not yet screened. Maintain protections for main, release, active PRs, owner-review, diagnostics and unique-tail branches; do not alter PR #1503 or production.
+
+
+## 2026-12-27T23:42:10.029Z UTC — feature/ evidence-intake and heartbeat-import checkpoint, batches 1–2
+
+- Screened 15 feature/ refs. Four existing archive refs independently re-read at exact source SHAs: PostHog telemetry #922 and dated telemetry branch, heartbeat-import-hardening-v3 #1396, heartbeat-scorecard-reason-hardening #1399.
+- Preserve closed-unmerged evidence-intake #1391/#1386/#1390, import-clean #1395, import-hardening #1389, mandatory-failure #1398, packet-importer #1387; preserve four no-PR heartbeat import branches (evidence-import, hardening-final, hardening-v2, validator-hardening). No new archive refs or original-ref changes.
+- RECYCLE-BIN.md entry committed and read back: 0db809021b218258c4850174a17197ee0a3a9508.
+- Migration/diagnostics/CI/process/test audit was separately recorded and verified; 10/11 existing snapshots exact; closed-unmerged #416/#1407 and no-PR credential-investigation branch retained.
+
+## Next safe step
+
+Continue feature/ from the next branch after feature/rusty-heartbeat-scorecard-reason-hardening-20261226. Keep evidence-intake/import candidates protected unless merged/superseded with exact current-tip proof. Keep all release/ and candidate/ work separate from PR #1503's D1 gate.
