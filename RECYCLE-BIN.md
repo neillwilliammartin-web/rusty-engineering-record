@@ -8588,3 +8588,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five community-comment output/readback/repair refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #60 and #71 are closed unmerged; preserve. `rusty-community-comment-readback-20261213` has no matching PR; preserve. #181 is merged and source equals exact PR head/archive. #175 is closed unmerged; current branch tip `7f5c09470f34389c45377a450943499ede4bd8ba` is one commit ahead of PR head `304eee821c426af7f4228154b12fc23e4b37190d`; preserve that additional history (compare reports one ahead, zero behind; no file diff surfaced).
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:52:48.414Z UTC — root-level `rusty-` branch audit, batch 10 (5 branches)
+
+- Five community-repair refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #72 community-repair 512 release candidate is merged and source equals exact PR head/archive. #62 community-writing repair is closed unmerged; preserve. Three no-PR branches (budget-safe, current, release-current) are retained as distinct repair experiments; exact snapshots alone do not establish supersession.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
