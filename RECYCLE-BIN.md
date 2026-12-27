@@ -4280,3 +4280,24 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Disposition:** all three exact snapshots preserved; source refs retained unchanged. No deletion or rewrite.
 - **Protected:** `fix/rusty-release-gate-activation-contract-20261223` has one source-only commit beyond PR #1038; `fix/rusty-repair-safe-stack-location-20261218` and `fix/rusty-source-ci-expression-20261222` have closed-unmerged PRs #727 and #994; retain for equivalence review.
 - No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# First-pass / final-release branch review — 2026-12-27T05:55:00Z
+
+- Reviewed exact branch tips and PR state. No source refs were changed. These candidates remain protected because their PRs are closed unmerged, contain distinct branch-only commits, or require further equivalence review. Closed PR is not proof of supersession.
+- `fix/rusty-final-quality-voice-gemma-inbox-20261215-ci` — `c87ce01519ec8a9674ae00ba326033e3d531c18b`; PR #466 closed unmerged.
+- `fix/rusty-final-quality-voice-gemma-inbox-20261215` — `ba134a96f9909621285e875ff1d92e24ca543888`; PRs #466/#463 closed unmerged.
+- `fix/rusty-final-release-20261215-ci3` — `ae4ba7125e4595d7d7a2735d9004d9564d44d3ee`; PR #470 closed unmerged.
+- `fix/rusty-final-release-20261215` — `f8110064d972fad1092e412d2f79682df51f6c25`; PR #471 merged, but branch tip diverges from its merge with 18 commits ahead and 126 behind across writing/performance/runtime tests. Preserve pending exact-diff reconciliation.
+- `fix/rusty-final-workflow-binding-jq-20261223` — `6d8a0a3905e0f1259cb07aa62be2ccd848f2debe`; PRs #1034/#1031 closed unmerged.
+- `fix/rusty-final-workflow-binding-jq-main-20261223` — `69b036946da6998ab158ea837b86491afb09e233`; PR #1035 closed unmerged.
+- `fix/rusty-final-workflow-inventory-jq-20261223` — `53b8865143b4f2a98927bbbf7651da4480c88894`; PR #1032 closed unmerged.
+- `fix/rusty-first-pass-99pct-drafts-verification-20261215` — `92d3812bf8556c0b3340fa22ad404fcc6007c7c9`; PR #392 closed unmerged.
+- `fix/rusty-first-pass-neuron-efficiency-20261215` — `795c3be161a48ce872cc5bb4d2adeca05ba0b7eb`; PRs #423/#422 closed unmerged.
+- `fix/rusty-first-pass-neuron-efficiency-v191-20261215` — `35144508856c8172470ab24bef6d70573d87feab`; no matching PR found; retain pending review.
+- `fix/rusty-first-pass-provenance-heartbeat-20261219` — `ec6bbd617e6b3074a9bd21509de0f36c0bce0e95`; PR #850 closed unmerged; branch tip differs from PR head, retain.
+- `fix/rusty-first-pass-quality-and-verification-20261215` — `af9e6b9c73950f203415412f5546a3f3960e4039`; PR #388 closed unmerged.
+- `fix/rusty-first-pass-slo-v5-20261215` — `a5862d33964d94d7cf7387b3934bc6301e2d0f77`; PR #409 closed unmerged; prior explicit first-pass quality hold remains in force.
+- `fix/rusty-first-pass-writing-gate-20261216` — `1dedadadcffb94247d14dbc0dfda71dc4bae9125`; PR #553 closed unmerged; strict 8/10 gate remains protected.
+- `fix/rusty-first-pass-writing-verification-99-20261215` — `f1d9c8009186a0ad33ba1778f109fe1b4301ff67`; PR #390 closed unmerged.
+- No candidate in this batch met the safe-to-archive standard. No branch deletion/rewrite, production deployment, D1/KV change, live heartbeat, public Moltbook action, paid service, secret or model change occurred.
