@@ -8535,3 +8535,19 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - #805 challenge audit-flag fix is closed unmerged; preserve. `rusty-ci-assertions-cleanup-20261212` has no matching PR; preserve. #296 parallel-commit tests is merged and exact source/archive match.
 - `rusty-checker-otherwise-contrast-20261217` is one source head referenced by two merged PRs (#633 and #635); source/archive exact. Preserve the single original ref and record both merge histories; do not create duplicate archive refs.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:48:26.347Z UTC — remaining unsnapshotted docs/, candidate and protected branch triage
+
+### Eight docs/ evidence branches — preserve all
+- `docs/heartbeat-rolling-window-contract-20261226`, `docs/rusty-evidence-contract-v1-1-clean2-20261226`, `docs/rusty-evidence-contract-v1-1-final-20261226` and `docs/rusty-evolution-policy-and-resume-20261226`: no PR; retain as current evidence-contract/design work.
+- `docs/rusty-evidence-intake-design-20261226` (#1381 closed unmerged), `docs/rusty-evidence-packet-v1-1-20261226` (#1397 closed unmerged), `docs/rusty-heartbeat-evidence-import-20261226` (#1383 closed unmerged), and `docs/rusty-heartbeat-evidence-import-clean-20261226` (#1385 closed unmerged): retain; no archive snapshot created.
+
+### Remaining unsnapshotted candidates and protected refs
+- Preserve `candidate/rusty-final-safe-readback-20261224` and `candidate/rusty-historical-workflow-attestations-20261224`: both have no matching PR and remain owner-review candidates.
+- Preserve `diagnose-cloudflare-scheduled-cpu-count-20261227`: two commits beyond closed-unmerged #1472 (decision log and reserve-verifier regression test); its older PR-head snapshot remains separately archived.
+- Preserve `evidence/heartbeat-20261226-0245-profile-b-review`: current tip is exact head of closed-unmerged #1404; it diverges from the separately archived #1406 v2 evidence packet (13 ahead / 18 behind). Keep both histories distinct.
+- Preserve `release-marker/targeted-cpu-readback-20261227`: one unique decision-log commit beyond closed-unmerged #1487. Preserve `test/rusty-0245-packet-validation-20261226` (#1407 closed unmerged).
+- Keep `release/after-d1-reset-20261228` protected as open PR #1503; keep `main` and `rusty-production-release-20261211` protected.
+- The five unsnapshotted `feat/` evidence/import branches and 13 unsnapshotted `feature/` evidence/import branches were already classified above as protected/no-PR or closed-unmerged. Do not create snapshots just to inflate the exact-SHA count.
+- No additional archive refs created. No original refs changed. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
