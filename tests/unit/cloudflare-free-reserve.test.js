@@ -234,6 +234,15 @@ test('account-wide Free reserve reports 49 work requests plus one telemetry requ
   assert.equal(result.workerInvocationCpuBaselineOnly, true);
 });
 
+test('incomplete natural Cron CPU history reports the received count and fails closed', () => {
+  const data = fixture();
+  data.graphqlResponse.data.viewer.accounts[0].workersInvocationsScheduled.pop();
+  assert.throws(() => evaluateCloudflareFreeReserve({
+    ...data,
+    workflowActivatedOn: null
+  }), /must contain all 96 expected natural Cron invocations; received 95/u);
+});
+
 test('account-wide Workers AI usage at the protected ceiling fails closed', () => {
   assert.throws(() => evaluate({ aiNeurons: 6_821 }), /exceeds the protected working limit/);
 });
