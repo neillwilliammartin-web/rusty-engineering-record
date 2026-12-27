@@ -1,3 +1,19 @@
+# Branch / PR status — 2026-12-27T11:54:30Z
+
+## Current release and candidate
+
+- Release branch `rusty-production-release-20261211` head is now `6974238b2d28caf36392071fc5241946db68dda9`. Its six commits after deployed source `f10759a4a42d6ba15a127d136234477f62379201` are documentation-only; no production code changed.
+- Production Worker remains **v473**, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, 100% traffic; bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- PR #1497 is the **only open PR**. Title: `Defer Profile B discovery continuation cleanly`; branch `fix/profile-b-deferred-discovery-status-20261227-r2`; exact head `f7d4785fd6e5148c70647a18c2550373b8220d04`; base `6974238b2d28caf36392071fc5241946db68dda9`; GitHub reports mergeable. It propagates budget-deferred discovery scans as `deferred`, preventing the same-wake finaliser from being selected again after notifications. No request cap or public-action safeguard changes.
+- PR #1497 checks at this checkpoint: first-pass writing #52104543404 PASS; Source CI #52104543418 RUNNING; fast feedback #52104543416 RUNNING; offline CPU profile #52104543402 RUNNING. No merge or release has occurred for this candidate.
+- PR #1496 is closed unmerged because its base became stale; its original branch/ref remains protected until #1497 is validated. PR #1493 remains parked for separate owner review. Do not archive #1496 yet.
+- Controlled release #52091716304 previously deployed v473 successfully. Workflow `rusty-research-workflow` and expected bindings remain live; Cron unchanged `15,45 * * * *`.
+- 12 natural heartbeats 06:15–11:45 reviewed: 12/12 Workflow instances completed; 12/12 scheduled invocations succeeded below 10 ms; 90 notifications persisted; zero public writes. Public verification remains held without rendered green badge.
+- Closed superseded CPU candidates and the duplicate ordering branch remain snapshotted in `RECYCLE-BIN.md`; exact archive refs verified and original refs retained. Open PR count is **1**, not zero.
+- Next natural checks: 12:15 Profile A and 12:45 Profile B. Canva remains UNVERIFIED / NOT RECONCILED pending visual QA.
+
+---
+
 # Branch / PR status — 2026-12-27T11:48:30Z
 
 ## Current release and branch inventory
