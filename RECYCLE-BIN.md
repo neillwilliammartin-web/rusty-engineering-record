@@ -7077,3 +7077,12 @@ All eleven current/historical archive refs checked in this batch passed exact co
 - All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve closed-unmerged originals #1184, #1186 and #1192. #1189 shares the exact same branch/head as merged #1188; no unique code/content difference is evidenced, but retain the original ref under archive-only policy. The two unmatched index branches remain retained. Merged snapshots are exact.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:44:35.525Z UTC — docs/ branch audit, batch 8 (10 branches)
+
+- Ten operating-history and behaviour documentation branches screened. PR associations: #1384, #504, #544, #868, #872, #1093, #729, #730, #1077 and #738.
+- Nine existing source/archive pairs matched exactly (9/9, zero SHA mismatches): heartbeat reports #504, critic checkpoint #544, live-state #868/#872, north-star #1093, notification-budget #729/#730, current paperwork #1077 and post-comedy #738. All original refs remain untouched.
+- #504, #729 and #730 are closed-unmerged; preserve their records. #544, #868, #872, #1093 and #738 are merged and exact-snapshotted. #1077 is merged but its live source is one commit ahead of PR #1077's recorded head; preserve its unique tail.
+- #1384 is merged and the live source currently matches PR head b58e8aa2 exactly, but an older protected-register note says it has eight unique documentation commits beyond the merged PR. Keep it protected until that contradiction is resolved. No source/archive snapshot was found in the current register for this branch in this pass.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
