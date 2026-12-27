@@ -544,7 +544,9 @@ test('candidate work units persist a retry checkpoint when a fresh read succeeds
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-candidate',
     recordId: 'discussion-candidate:waiting-for-writer',
-    completed: true
+    completed: true,
+    deferred: true,
+    deferredReason: 'draft-capacity-unavailable'
   });
   const saved = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
   assert.equal(saved.status, 'read-deferred');
@@ -610,7 +612,9 @@ test('missing discussion-candidate work units checkpoint as resolved and do not 
   assert.deepEqual(result.workUnit, {
     kind: 'discussion-candidate',
     recordId: 'discussion-candidate:missing',
-    completed: true
+    completed: true,
+    deferred: true,
+    deferredReason: 'candidate-record-missing'
   });
   assert.equal(result.discussionCandidatesDeferred, 1);
   assert.equal(result.discussionCandidateDeferredReason, 'candidate-record-missing');
