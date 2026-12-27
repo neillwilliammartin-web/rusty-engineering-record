@@ -1231,3 +1231,14 @@ Continue fix/ from cursor MzMw in another ten-branch batch. Protect unique D1/CP
 ## Next safe step
 
 Continue the fix/ family after fix/rusty-deferred-rss-workflow-stop-20261227 using cursor NDEw. Do not archive the protected unique D1/recovery tails or closed-unmerged branches.
+
+
+## 2026-12-27T22:59:20.000Z UTC — fix/ branch audit, batch 8
+
+- Ten consolidated-heartbeat/accounting/comment branches screened; nine source/archive pairs matched exactly, including the legacy archive path for public-action recovery accounting.
+- #1419, #1432, #732, #711 and #1420 merged; #1417, #1415, #1122, #1125, #278 and #1121 closed-unmerged. The #1415 branch remains protected: exact at its own head but divergent from merged #1419 (14 ahead / 18 behind). #1125 has a three-commit tail beyond its PR head.
+- Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2259.md. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after the discussion-fairness/RSS checkpoint. Keep unique heartbeat, accounting and readback work protected.
