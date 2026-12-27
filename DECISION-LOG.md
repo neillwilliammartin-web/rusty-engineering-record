@@ -1,3 +1,12 @@
+## 2026-12-27T09:20:32.181Z UTC — correct bounded retry test query count
+
+- PR #1481's exact-head Source CI and fast feedback both found the same single regression-test assertion: the GraphQL error-path case expected five scheduled-history queries, but the correct count is six (five attempts for the incomplete first window plus one successful read of the second window). The separate adaptive query is not included in that filtered count.
+- All other 2,500 tests passed; first-pass writing passed. The implementation's retry cap and four 30-second waits were behaving as intended. This is a test expectation correction only; no production logic or safety gate is relaxed.
+- Updated the assertion from 5 to 6. Re-run all exact-head checks and review any new failures before merge. No production action; release remains blocked pending full checks and the normal exact-SHA controlled release.
+- Recorded at 2026-12-27T09:20:32.181Z.
+
+---
+
 ## 2026-12-27T09:20:22.901Z UTC — stop immediately after a partition exhausts bounded retries
 
 The first exact-head Source CI attempt on PR #1481 found a test expectation mismatch: after five incomplete attempts in window 1, the code proceeded to query window 2 before the merge step rejected the incomplete first window. Correct the helper to throw the full fail-closed window/count/missing-slot diagnostic immediately after the fifth incomplete response. This avoids unnecessary Cloudflare requests and preserves the strict per-window 48/48 and combined 96/96 requirements. No retry, threshold, reserve or production behaviour is relaxed.
