@@ -1,3 +1,19 @@
+# Recycle-bin archive entries — 2026-12-27T09:01:30Z
+
+The following closed PR heads have been snapshotted to archive refs and independently read back at the exact same SHA. **Original source refs are retained; no deletion, movement, force-update or rewrite was performed.**
+
+| PR | Exact source SHA | Archive ref | Disposition |
+|---|---|---|---|
+| #1465 | `27bcf0e8695a04679af4c5dc5491b4d1def8ba27` | `archive/recycle-bin/2026-12/pr-1465-profile-a-checkpoint-followup-27bcf0e8` | Parked optional AI daily-quota/checkpoint follow-up; preserve for review after the current release. |
+| #1467 | `e5d250155cdfe9eae60559a1b3742c79b3147b5d` | `archive/recycle-bin/2026-12/pr-1467-cloudflare-reserve-query-duplicate-e5d25015` | Superseded duplicate; PR #1466 split-query fix selected. |
+| #1468 | `743d74da4b4223a9c885d31fd1f40f7d76e183db` | `archive/recycle-bin/2026-12/pr-1468-cron-ingestion-buffer-743d74da` | Superseded ingestion-delay-only workaround; not merged. |
+| #1469 | `40b235610b384df02aec02b2a9abcc103f052e25` | `archive/recycle-bin/2026-12/pr-1469-cron-analytics-retry-40b23561` | Superseded retry of combined query; PR #1466's dedicated query is more direct. |
+| #1470 | `3a29532f0ca8729ef0f4e126b29a32455e7b6b61` | `archive/recycle-bin/2026-12/pr-1470-cron-analytics-retry-3a29532f` | Superseded retry duplicate; not merged. |
+
+Active merged source branches #1461/#1462/#1466 remain protected until controlled production release and first natural post-release validation are complete. No archive action taken on those branches.
+
+---
+
 # Recycle-bin audit — 2026-12-27T08:52:13Z
 
 - No archive entries created; no branch refs deleted, moved, rewritten or force-updated.
