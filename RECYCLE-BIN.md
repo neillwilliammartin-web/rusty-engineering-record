@@ -7114,3 +7114,11 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 - All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve closed-unmerged originals #1201, #1203 and #1214. #1214's older conclusion about five PR-head-only archives is superseded by later verification; retain it as historical audit evidence, not current truth. The unmatched #88 index branch remains retained. Merged branches already have exact snapshots.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:45:30.618Z UTC — docs/ branch audit, batch 9 (10 branches)
+
+- Ten post-quality, release and reliability documentation branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
+- PR associations: #739, #346, #1438, #1074, #910, #405, #486, #855, #1133 and #1411. Nine are merged; #405 (v186 live-acceptance record) is closed-unmerged and remains protected despite its exact archive snapshot.
+- The remaining nine are merged and exact-snapshotted. #1438 public-action event identity is archived at exact source SHA c97c1155; #1411 v430 RSS/writing release is archived at exact source SHA 3df0092e. Old v186/v209/v300/v364 records are historical evidence only, not current production instructions.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
