@@ -1,3 +1,12 @@
+## 2026-12-27T09:35:51.479Z UTC — correct targeted-query test lookup after full-suite failure
+
+- PR #1490 exact-head Source CI ran 2,500 tests successfully and found one assertion failure in the new targeted-read regression. The test assumed the targeted query came after both partition queries, but the implementation recovers each partition immediately before querying the next one. When the missing slot is in partition 1, the targeted read therefore appears between the two partition reads.
+- This is a test-indexing error only; no production logic or release gate failed. Correct the test to locate the targeted request by its exact UTC query bounds rather than a fixed array index.
+- Keep explicit chronological ordering, three total zero-match targeted reads at 20-second spacing, exact-one-match acceptance, immediate duplicate/GraphQL/HTTP/malformed-response failure and persistent-zero fail-closed behaviour unchanged.
+- Recorded at 2026-12-27T09:35:51.479Z.
+
+---
+
 ## 2026-12-27T09:33:56.046Z UTC — make scheduled CPU analytics ordering explicit
 
 - Cloudflare's official Analytics GraphQL sorting guidance states that an explicit `orderBy` adds the dataset primary key to the ordering key, supporting consistent pagination/results: https://developers.cloudflare.com/analytics/graphql-api/features/sorting/ and https://developers.cloudflare.com/analytics/graphql-api/features/pagination/.
