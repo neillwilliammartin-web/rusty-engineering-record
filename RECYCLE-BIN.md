@@ -3297,3 +3297,44 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - **Content:** workflow continuation evidence preservation, timestamped profile-check evidence, unique notification-inbox observations, and associated tests/candidate-scope documentation.
 - **Verification:** source ref SHA `6db76ab50b367c580b57c488ad1e712fffd007ca`; archive ref SHA `6db76ab50b367c580b57c488ad1e712fffd007ca`; expected exact PR head `6db76ab50b367c580b57c488ad1e712fffd007ca`. Both refs independently read back at the exact SHA.
 - **Safety:** original branch and commit remain intact; no deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed.
+
+
+## Archive record — 2026-12-27T03:20:37Z — merged PR #1348
+
+- **Source branch:** `fix/allowlist-known-v399-heartbeat-errors-20261225` (original ref retained; no deletion).
+- **Exact archived commit:** `ab3f17e02bb1c1dbfc12554d5b7aebcda5a404ff` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-allowlist-known-v399-heartbeat-errors-20261225-ab3f17e0`.
+- **Related PR:** #1348 — Reconcile exact pre-activation Workflow failures for controlled release; merged as `119f09bde1e74ea0020f99e967a463bd5c0166bb`.
+- **Content:** narrow allowlist for six individually verified pre-activation v399 Workflow failures; strict exact-count equality and unknown-error release blocking remain in place.
+- **Verification:** source and archive refs independently read back at exact SHA; verified.
+- **Disposition:** historical merged source snapshot preserved for audit/recovery. No deletion, movement, rewrite or force-update. No production resource, D1 data, or live Moltbook activity changed by this archive operation.
+
+## Archive record — 2026-12-27T03:20:37Z — merged PR #1346
+
+- **Source branch:** `fix/comment-editorial-floor-consolidated-20261225` (original ref retained; no deletion).
+- **Exact archived commit:** `b85e87d13d5bd5c058243a7c92baf87619ea4598` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-comment-editorial-floor-consolidated-20261225-b85e87d1`.
+- **Related PR:** #1346 — Stabilise heartbeat continuation, notification recovery and comment quality; merged as `654fb1a370e2aaa8c2d1a3d84c586bb8f306a3f1`.
+- **Content:** unique continuation identities, same-wake notification deduplication, first-pass editorial-floor refinements and regression coverage.
+- **Verification:** source and archive refs independently read back at exact SHA; verified.
+- **Disposition:** historical merged source snapshot preserved for audit/recovery. No deletion, movement, rewrite or force-update. No production resource, D1 data, or live Moltbook activity changed by this archive operation.
+
+## Archive record — 2026-12-27T03:20:37Z — merged PR #1356
+
+- **Source branch:** `fix/heartbeat-1015-accounting-shared-pacing-20261225` (original ref retained; no deletion).
+- **Exact archived commit:** `d2557d1549717d53ec35797418e838d1cfaf2de2` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-heartbeat-1015-accounting-shared-pacing-20261225-d2557d15`.
+- **Related PR:** #1356 — Restore shared comment pacing and fix heartbeat readback reporting; merged as `73bc30bf671fa1bd4f981aa194b3c97afde5476d`.
+- **Content:** shared 50/day pacing ledger, profile ownership, report-time activity snapshots, nested reply correlation, PostHog current-evidence preference and held-cursor reporting.
+- **Verification:** source and archive refs independently read back at exact SHA; verified.
+- **Disposition:** historical merged source snapshot preserved for audit/recovery. No deletion, movement, rewrite or force-update. No production resource, D1 data, or live Moltbook activity changed by this archive operation.
+
+## Archive record — 2026-12-27T03:20:37Z — merged PR #1413
+
+- **Source branch:** `fix/first-pass-question-context-20261226` (original ref retained; no deletion).
+- **Exact archived commit:** `cf36bf73f71d0a38c881809cd3ea4235c3af1f0b` (exact merged PR head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-first-pass-question-context-20261226-cf36bf73`.
+- **Related PR:** #1413 — Preserve first-pass question and technical context; merged as `8f7e2db76a0f52bb8ec27e5541173697b0adac0c`.
+- **Content:** exact question handoff into the editorial scorer, first-sentence answer alignment, source vocabulary-family normalisation, durable critic diagnostics and associated tests.
+- **Verification:** source and archive refs independently read back at exact SHA; verified.
+- **Disposition:** historical merged source snapshot preserved for audit/recovery. No deletion, movement, rewrite or force-update. No production resource, D1 data, or live Moltbook activity changed by this archive operation.
