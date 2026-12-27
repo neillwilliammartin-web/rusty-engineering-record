@@ -1,3 +1,13 @@
+## 2026-12-27T11:51:37.884Z UTC — Profile B deferred discovery search must remain deferred
+
+- Root cause reproduced on natural Profile B 11:45 heartbeat: `search:agent-improvement` is correctly deferred after the protected discovery budget reaches 7/7, but `runResearchWorkflowUnitStep` omits `deferredDiscoveryScanId` from its returned status expression. The envelope ends the source phase, but the loop reports `completed`; after notifications the next research loop selects finalisation against an incomplete set of durable source checkpoints.
+- Exact D1 evidence for schedule-anchored scan `scan-1798371000000-b`: seven descriptors in the persisted plan, six source result records, no `discussion-discovery-finalized` record. The missing result is the deferred `search:agent-improvement` source. No D1 writes were performed for diagnosis.
+- Corrective code is deliberately narrow: return `deferred` whenever `deferredDiscoveryScanId` is present, matching the existing RSS and discussion-candidate deferral handling. Update the existing unit test and add an instance regression that proves notification processing continues and same-wake finalisation/candidate selection is skipped.
+- A deferred discovery source must remain due for the next natural heartbeat. Do not write a synthetic checkpoint, mark it available, advance the discussion schedule, raise the seven-request allowance, borrow the optional request for an eighth discovery read, or increase fresh-thread reads.
+- Full exact-SHA CI/writing/fast-feedback/offline-CPU checks and the existing controlled production release gates remain mandatory. No manual release dispatch, direct upload, Worker mutation, D1/KV write/migration, Cron/Workflow/model/secret/plan change, public POST or challenge replay.
+
+---
+
 ## 2026-12-27T11:48:04.108Z UTC — v473 post-release Profile B research validation hold
 
 - Worker v473 is confirmed at 100% traffic under deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, version `cacfde78-3218-41df-8236-c13ebf302b74`, exact release source `f10759a4a42d6ba15a127d136234477f62379201`. Bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`. Existing Workflow resource identity retained; natural 11:45 instance used Workflow version `f387882c-deac-4e06-bccd-44f2fba81feb`. Cron `15,45 * * * *` unchanged.
