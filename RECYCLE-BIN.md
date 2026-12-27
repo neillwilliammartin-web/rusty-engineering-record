@@ -6686,3 +6686,25 @@ All ten existing archive refs were independently compared with their registered 
 - All ten existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve #1270 and #1272 originals because both PRs closed unmerged. Preserve unmatched branches until exact successor/equivalence and documentation-history checks are complete. Merged #1268/#1269 branches are already snapshotted; no further archive action needed.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:31:51.983Z UTC — candidate/ branch audit sample 6 (read-only)
+
+Ten further candidate/ branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| candidate/rusty-all-reliability-fixes-20261219 | PR #890 closed unmerged; exact archive verified. Retain broad historical reliability candidate. |
+| candidate/rusty-combined-20261221-r2 | PR #961 closed unmerged; exact archive verified. Retain historical consolidated writing/verification/CPU work; not a release recommendation. |
+| candidate/rusty-combined-20261221 | PR #959 closed unmerged; current branch is two commits beyond the PR head; exact archive matches the later tip. Preserve later branch work. |
+| candidate/rusty-commenting-fairness-workflow-boundary-20261224 | PR #1145 closed unmerged; exact archive verified. Retain unique workflow/research implementation. |
+| candidate/rusty-commenting-recovery-consolidated-20261224 | No matching PR; exact archive verified. Source is already an ancestor of production; retained under archive-only owner direction. |
+| candidate/rusty-consolidated-20261218 | No exact PR association; exact archive verified. Retain unique notification/discussion scheduling history. |
+| candidate/rusty-consolidated-20261223 | PR #1022 merged; exact archive verified. Retain historical consolidated CPU/first-pass/operating-model snapshot. |
+| candidate/rusty-consolidated-20261224 | PR #1320 closed unmerged; exact archive verified. Preserve the historical recovery/report-integrity candidate. |
+| candidate/rusty-consolidated-final-20261224 | PR #1322 closed unmerged; current source branch is at the later #1327 merged head 6d25e4fcf860185edbb31c8bebbc1d4944e4fa86; exact archive verified. Preserve the branch/history mapping. |
+| candidate/rusty-consolidated-final-rebased-20261224 | PR #1327 merged; current source is two commits ahead of the PR head; exact archive verified at current tip c8f62f575221d1b1ad22b787b9ab84cff794174c. Protect the unique Workflow/runtime-test tail. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. No new archive refs were created and no original refs changed. Closed-unmerged candidates and unique tails remain protected.
+
+PR #1503 was re-read at 2026-12-27T22:31:51.983Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
