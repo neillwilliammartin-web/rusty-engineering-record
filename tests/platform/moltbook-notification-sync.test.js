@@ -3028,7 +3028,7 @@ test('terminal held notification replies remain visible but do not block active 
   assert.equal(result.heldNotificationReplyJobs, 15);
   assert.equal(result.outstandingNotificationReplyJobs, 0, 'the queue snapshot is taken before the newly drafted reply is queued');
   assert.equal(result.maxOutstandingNotificationReplyJobs, 15);
-  assert.equal(result.notificationReplyDraftBudget, 3);
+  assert.equal(result.notificationReplyDraftBudget, 2, 'the per-sync pending-queue cap is two even though the global cap is three');
   assert.equal(result.draftingPausedByBacklog, false);
   assert.equal(result.postsChecked, 1, 'held reply backlog must not stop inbox scanning');
   assert.equal(result.notificationsSeen, 1);
@@ -3039,7 +3039,7 @@ test('terminal held notification replies remain visible but do not block active 
 
 test('notification reply drafting fails closed when the outstanding queue cannot be checked', async () => {
   const repository = makeRepository();
-  repository.listOpenJobs = async () => { throw new Error('queue read unavailable'); };
+  repository.listOutstandingJobs = async () => { throw new Error('queue read unavailable'); };
   let draftCalls = 0;
   const synchronizer = createMoltbookNotificationSynchronizer({
     readClient: {
@@ -3179,7 +3179,7 @@ test('full reply queue pauses new drafts but preserves inbox scanning and durabl
   now = '2026-12-11T20:30:00.000Z';
   const second = await sync.sync();
   assert.equal(second.pendingNotificationRecordsLoaded, 2);
-  assert.equal(second.postsChecked, 0, 'saved notifications are retained while the reply queue is full');
+  assert.equal(second.postsChecked, 1, 'durable pending notification replay may perform a bounded readback while drafting remains paused');
   assert.equal(second.draftAttempts, 0);
   assert.equal(second.replyJobsCreated, 0);
   assert.equal(draftCalls, 0);
