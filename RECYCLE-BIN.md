@@ -6796,3 +6796,11 @@ Both existing archive refs independently matched their source SHAs (2/2, zero mi
 - All ten selected existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve closed-unmerged lifecycle review #1240 and archive reconciliation #1206 originals. Merged #1239/#193/#266/#265/#752/#1292/#1204 already have exact snapshots. The unmatched operational docs, documentation indexes and lifecycle-readiness record remain retained; no retirement inferred from age or names. The readme status branch is fully reachable from main and has an exact archive snapshot, but original ref is retained under archive-only policy.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:35:42.120Z UTC — docs/ batch 4 archive action and reconciliation (10 branches)
+
+- Ten evidence/evolution documentation branches screened. Eight PR associations: #948, #1381, #1397, #1382, #1094, #1383 and #1385 (seven PRs; #1381/#1397 are separate branches; one branch has a paired PR history only where separately found). Three branches without PRs: `docs/rusty-evidence-contract-v1-1-clean2-20261226`, `docs/rusty-evidence-contract-v1-1-final-20261226`, and `docs/rusty-evolution-policy-and-resume-20261226`; all remain protected.
+- Existing archive/source pairs for #948 and #1094 matched exactly (2/2). Closed-unmerged #1381, #1397, #1094, #1383 and #1385 remain protected; #948 is merged and already archived.
+- #1382 is merged. Its live source branch exactly matches its merged PR head (zero ahead/behind), despite an earlier handover note claiming a unique README tail. A new exact archive ref was created at SHA `bbfa00ef85b41347a9000dd12f541e528961ed85`: `archive/recycle-bin/2026-12/branch-docs-rusty-evolution-readme-link-20261226-bbfa00ef`. Independent comparison confirmed identical source/archive SHA.
+- No original refs changed/deleted/rewritten and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
