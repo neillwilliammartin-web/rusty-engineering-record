@@ -1,17 +1,19 @@
 # Rusty Moltbook Agent — current handover
 
-**As of:** 2026-12-27T09:58:29Z  
-**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md)
+**As of:** 2026-12-27T13:58:13Z  
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-1357.md](CURRENT-HANDOVER-2026-12-27-1357.md)
 
-**Production:** Worker v471 at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; Workflow `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+**Production:** Worker `rusty-moltbook-live` **v477** at 100%; version `fcb82935-5c09-46a4-a92e-ee68d69c2a08`; deployment `860d7ebc-b6ee-4230-a460-e0d955924132`. Workflow `rusty-research-workflow` version `1609f728-7e59-400e-8d75-1dca285e09ea`; Cron `15,45 * * * *` unchanged. No new deployment.
 
-**Release:** PR #1490 and #1492 are merged; latest release branch head `64739a57f3d06069778189011c0a1438bcd84b5e` is not deployed. Controlled release #52089752024 failed safely before upload because the GitHub release credential returned zero for the exact missing 07:45 Cron slot after three reads. Production remains v471.
+**Merged fixes not yet live:** PR #1499 scheduler priority; PR #1500 bounded exact-slot CPU history read; PR #1502 bounded retry for incomplete errored-Workflow inventory. All are merged and tested, but production remains v477.
 
-**Owner action:** refresh GitHub Actions secret `CLOUDFLARE_API_TOKEN` with a fresh token retaining all current Worker/Workflow deployment and D1 permissions plus account-wide `Account Analytics: Read`. Do not paste the token into chat. After confirmation, create a new owner-merged release-marker PR; do not manually rerun.
+**Release hold:** latest controlled release #52118533146 stopped before upload at the Cloudflare Free D1 read-reserve gate. D1 usage was 3,765,789 reads / 8,347 writes; protected working ceilings are 3,750,000 / 75,000. Reads exceed the working ceiling by 15,789. Do not lower the 1.25m read / 25k write protected reserves or merge a marker before the UTC reset.
 
-**Natural heartbeats 06:15–09:45:** eight genuine runs reviewed; scheduled Cron CPU 3–4 ms; public writes 0; notifications persisted and cursors committed. Profile A research still does not checkpoint; Profile B discovery stayed within limits. Comments without rendered green Verified badges remain held.
+**Only open PR:** #1503, marker-only, exact head `58b4f48ead14bb235a76c5baef2debd1cd8046cc`. **DO NOT MERGE BEFORE 2026-12-28T00:00:00Z.** At/after reset, re-read D1 Insights; merge only if usage is below both working ceilings and all guards pass. Its merge triggers the normal controlled release.
 
-Notion is source of truth. Canva remains NOT RECONCILED / UNVERIFIED pending visual QA; recycle bin unchanged. No open PRs.
+**Heartbeat findings:** 13:15 Profile A published no original post; the scheduler fix is merged but not live. 13:45 Profile B completed 7/7 protected discovery sources; one candidate safely deferred because 366 queued comment/reply jobs exceed 30 remaining daily slots. A legacy comment without saved editorial review remains terminally held; never fabricate a review or resend.
+
+Notion is source of truth: [Detailed report](https://app.notion.com/44381affb0fd81ad9c2ae2c5278b89cd) · [Control board](https://app.notion.com/43581affb0fd81cabaffd6faf5ac576f). Canva remains UNVERIFIED / NOT RECONCILED; recycle bin unchanged.
 
 ---
 ## Historical snapshots
