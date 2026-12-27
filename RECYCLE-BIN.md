@@ -7488,3 +7488,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Compared current branches against PR heads: #1456 branch is 3 commits ahead; #479 is 1 ahead; #474 is 2 ahead; #472 is 2 ahead; #478 is 1 ahead. Preserve all five unique tails. #1047/#696/#1454/#1441 current tips match their PR heads exactly. The no-PR consolidated-reliability branch remains retained pending scope review.
 - #1456 is merged, but its current three-commit tail includes the Gemma-model research-cycle test fixture; do not archive the current tip as obsolete. #479/#472/#478 are merged but have unique branch-only tails. #1047/#696/#474/#1454 are closed-unmerged; #1441 is merged and exact.
 - No new archive refs or original-ref changes/deletions. Do not apply D1 migrations or change production CPU gates in this cleanup. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T23:00:10Z UTC — fix/ recovery, CPU and D1 audit (10 branches)
+
+- Ten recovery/CPU/D1/RSS branches screened. Nine current source tips match their existing recycle-bin snapshots exactly; fix/rusty-consolidated-recovery-20261227 is three commits ahead of its snapshot at the merged PR #1456 head.
+- PR associations: #1456 merged; #1047, #696, #474, #1454 closed-unmerged; #479, #472, #478 merged; #1441 merged. fix/rusty-consolidated-reliability-20261223 has no matching PR association confirmed.
+- PR-head reconciliation: #1047, #696, #1454 and #1441 source tips equal their PR heads. #479 is one commit ahead of its merged PR head; #474 is two commits ahead of its closed-unmerged PR head; #472 is two commits ahead of its merged PR head; #478 is one commit ahead of its merged PR head. Preserve all four unique tails for review. #1456 is three commits ahead of its merged PR head and remains protected. Closed-unmerged #1047/#696/#474/#1454 remain protected regardless of exact snapshot matches.
+- All ten current source/archive pairs compare identical except #1456's three-commit tail. No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
