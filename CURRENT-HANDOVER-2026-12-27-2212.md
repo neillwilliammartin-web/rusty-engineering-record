@@ -607,3 +607,12 @@ Continue docs/ from cursor MTYw in another ten-branch batch. Keep closed-unmerge
 ## Next safe step
 
 Continue docs/ from cursor MTUw in another bounded ten-branch batch. Keep all documentation/evidence branches and closed-unmerged archive-index work preserved.
+
+
+## 2026-12-27T22:36:48.755Z UTC — safety/ops/ci/release-marker branch audit
+
+- Eight branches screened across four prefixes. Eight registered archive refs matched exact source SHAs (8/8).
+- Preserve safety/manual-only-production-promotion: its current tip has unique manual-only safeguards beyond merged PR #261. Never enable automatic production promotion.
+- Preserve closed-unmerged safety observer #964 and CI natural-heartbeat-only safeguard #416. #1487 release-marker/targeted-cpu-readback has one live decision-log commit beyond its archived PR head; protect that tail. #1486 successor is merged for targeted CPU slot recovery; the no-PR marker branch remains a historical exact snapshot.
+- #192, #1462 and #1147 are merged and exact-snapshotted. No new archive refs or original-ref mutations.
+- RECYCLE-BIN.md updated and read back. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
