@@ -3138,8 +3138,8 @@ test('full reply queue pauses new drafts but preserves inbox scanning and durabl
       async getNotifications() {
         notificationReads += 1;
         return { notifications: notificationReads === 1 ? [
-          { post_id: 'queue-post-one', comment_id: 'queue-comment-one' },
-          { post_id: 'queue-post-two', comment_id: 'queue-comment-two' }
+          { id: 'queue-notification-one', type: 'comment', post_id: 'queue-post-one', comment_id: 'queue-comment-one', created_at: '2026-12-11T19:59:00.000Z' },
+          { id: 'queue-notification-two', type: 'comment', post_id: 'queue-post-two', comment_id: 'queue-comment-two', created_at: '2026-12-11T19:59:00.000Z' }
         ] : [], has_more: false };
       },
       async getPostComments(postId) {
