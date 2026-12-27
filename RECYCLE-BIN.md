@@ -8695,3 +8695,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - `rusty-consolidated-final-20261223` is merged PR #1043; `rusty-count-only-new-comment-per-wake-20261214` is merged PR #289; `rusty-cpu-diagnostic-workflow-main-20261223` is merged PR #1042. Their current tips equal the respective merged PR heads and exact archive snapshots.
 - `rusty-consolidated-reliability-20261223` is closed-unmerged PR #1052. Although its title calls #1055 canonical, #1055 is also closed-unmerged and the two heads diverge (61 commits unique to #1055 side and 67 to #1052 side). Preserve #1052; do not collapse it into #1055 or infer supersession from the title.
 - No new archive refs proposed; no source refs changed. No production/runtime/public action.
+
+
+## 2026-12-27T23:57:24.893Z UTC — post-action classification: consolidated candidate and CPU workflow lineage
+
+- Classified PR #1040's older consolidated-candidate head as superseded by merged PR #1041: six commits behind #1041, zero unique commits; current source branch and its exact archive snapshot preserve that ancestry.
+- Recorded current source tips as merged/exact for #1041 (`rusty-consolidated-candidate`), #1043 (`rusty-consolidated-final`), #289 (count-only-new-comment-per-wake) and #1042 (CPU diagnostic workflow).
+- Preserved closed-unmerged #1052 consolidated-reliability. Its branch history diverges materially from closed-unmerged #1055; no safe collapse or archive-only retirement inferred.
+- All five original source refs remain unchanged; all five existing archive aliases remain exact. No new archive refs, deletion, move, rewrite or force-update. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
