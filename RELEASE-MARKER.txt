@@ -1,3 +1,15 @@
+## 2026-12-27T15:36:12.245Z UTC — PR #1503 now carries the consolidated first-pass/no-backlog runtime repair
+
+- Correction to the earlier marker-only descriptions below: PR #1503 now includes the actual runtime source and regression tests, in addition to this release marker. It is not a marker-only change.
+- The candidate implements one-shot first-pass public drafts; failed or invalid editorial review terminally skips that candidate; challenge solving has no fallback or correction pass in first-pass mode; the old comment/reply backlog no longer consumes today's shared 50/day capacity; stale unsubmitted jobs are expired in bounded batches; uncertain accepted actions remain readback-only and are resumed after restart without another public submission.
+- The existing scheduler-priority repair and controlled-release checker changes remain in the release base. The merged candidate must be deployed through the ordinary controlled release workflow, not by direct upload or manual dispatch.
+- Exact-head validation for the previous candidate head `1c09f3a82e47bcb813c759b2a4efb62ebe9d0845`: Source CI 2,514/2,514 PASS; fast feedback 2,514/2,514 PASS; first-pass writing 154/154 PASS; offline verification PASS; isolated CPU/component profile PASS (40 offline profiles). The marker correction changes the candidate SHA, so exact-head checks must run again before merge.
+- **DO NOT MERGE BEFORE 2026-12-28T00:00:00Z.** D1 last verified at 3,765,789 reads / 8,347 writes, 15,789 above the 3.75m protected working ceiling. After reset, fresh account-wide D1 Insights must be strictly below 3.75m reads / 75k writes; otherwise keep production unchanged.
+- The offline CPU artifact is test-only Node profiling: 40 profiles, 10,860.0 ms total sampled time, 5,875.3 ms active sampled time. It does not measure Cloudflare Worker CPU or prove the cause of production Cron overruns.
+- Production remains Worker v477 / 100% traffic. No upload, staging, Workflow activation, promotion, D1/KV write, migration, manual heartbeat, challenge replay or public Moltbook action has occurred.
+
+---
+
 ## 2026-12-27T11:53:20Z UTC — candidate v2 on latest release head; preserve deferred discovery status
 
 - PR #1496 passed all four exact-head checks, including the 2,502-test full offline suite, but the release branch advanced by two audit-only commits after the PR opened. The PR is therefore behind the current base and GitHub reports it unmergeable. No merge or deployment was attempted.
