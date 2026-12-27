@@ -104,12 +104,13 @@ test('an exact prepared scheduled post with no start or receipt is safely requeu
   });
 
   const recovered = repository.jobs.get(jobId);
-  assert.equal(recovered.state, 'queued');
+  assert.equal(recovered.state, 'running');
   assert.equal(recovered.reason, 'prepared-action-not-started-retry');
   assert.equal(recovered.idempotencyKey, existingJob.idempotencyKey);
   assert.deepEqual(repository.intents.get(jobId), savedIntent,
     'the exact saved intent is reused; no replacement intent is created');
-  assert.equal(repository.slots.get(slot.key).state, 'queued');
+  assert.equal(repository.slots.get(slot.key).state, 'running',
+    'the pending-submission selector must see the prepared marker on the next step');
   assert.equal(repository.submissions.get(jobId).state, 'prepared');
   assert.equal(repository.submissions.get(jobId).startedAt, null);
 });
