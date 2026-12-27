@@ -1287,3 +1287,14 @@ Continue the fix/ family with the next ten branches after exact Cron observabili
 ## Next safe step
 
 Continue fix/ from cursor MzQw in another ten-branch batch. Preserve closed-unmerged SLO/discussion evidence and revalidate any older unique-tail claims against current refs.
+
+
+## 2026-12-27T23:02:26.548Z UTC — fix/ notification accounting and comment-flow audit
+
+- Seven fix branches screened; six have exact archive snapshots. #1360 55/day cap proposal remains protected and conflicts with current 50/day ceiling.
+- #1359/#1366 merged and exact. #1361/#1367/#1365 closed-unmerged but diverge from later merged canonical PRs (#1363/#1366/#1364) by 16/1/7 commits ahead respectively and substantial behind counts; retain unique branch history. Notification inference budget has no PR, exact snapshot.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue fix/ from the next original branch after fix/20261225-restore-approved-55-15-cap using cursor NTY1. Ignore archive/recycle-bin refs returned by the broad fix/ prefix search; only classify original fix/ refs. Preserve divergent notification-history branches pending diff review.
