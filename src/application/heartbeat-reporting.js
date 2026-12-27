@@ -1629,7 +1629,7 @@ export function buildHeartbeatReport({
     outcome,
     ...(resourceLock ? { resourceLock } : {}),
     counts,
-    workflowSummary: workflowSummary ? structuredClone(workflowSummary) : null,
+    workflowSummary: reportWorkflowSummary ? structuredClone(reportWorkflowSummary) : null,
     whatHappened: descriptions,
     scheduledWakes,
     stillWaiting: cleanPending,
