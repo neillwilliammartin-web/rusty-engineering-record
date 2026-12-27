@@ -4301,3 +4301,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-first-pass-writing-gate-20261216` — `1dedadadcffb94247d14dbc0dfda71dc4bae9125`; PR #553 closed unmerged; strict 8/10 gate remains protected.
 - `fix/rusty-first-pass-writing-verification-99-20261215` — `f1d9c8009186a0ad33ba1778f109fe1b4301ff67`; PR #390 closed unmerged.
 - No candidate in this batch met the safe-to-archive standard. No branch deletion/rewrite, production deployment, D1/KV change, live heartbeat, public Moltbook action, paid service, secret or model change occurred.
+
+
+# Branch reconciliation and archive audit — 2026-12-27T05:55:07Z
+
+- Reviewed eight additional unregistered branches. Two merged exact PR heads had no source-only commits and were archived; the remaining six were closed-unmerged/no-PR candidates and remain protected.
+- **Archived:** `fix/rusty-verification-budget-final-expectation-20261216`, exact SHA `7650d6d4732e661ffa943c35395375bf3f04530a`; PR #549 merged as `a80b1e054e2ec4cd78371b6a373a6b687634ebbe`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-rusty-verification-budget-final-expectation-20261216-7650d6d4`.
+- **Archived:** `fix/rusty-verification-budget-tests-20261216`, exact SHA `3927302a1a130b5a6403bff72487045571b33249`; PR #548 merged as `c1dfb0b7460da720e92e4b923458c6edd32a09c1`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-rusty-verification-budget-tests-20261216-3927302a`.
+- Both original and archive refs were independently read back and match their exact SHAs. Original branches retained unchanged.
+- **Protected:** the v185 verification, verification/comment voice, notification voice, first-pass output and solver-budget candidates remain closed-unmerged or have no confirmed merged successor. No archive action taken on them.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
