@@ -8131,3 +8131,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - PR associations: #743/#1283/#1312/#1287/#338/#1083 merged; #1227/#1104 closed-unmerged; audit-candidate-shared-head and authoritative-v350-paperwork have no PR. Preserve closed-unmerged #1227/#1104 and no-PR documentation originals.
 - #1283 archive-325-candidate-refs branch is three commits ahead of merged PR head; #1083 close-out-paperwork branch is one commit ahead. Both current tips have exact snapshots; retain originals pending content review. Other PR-associated branches equal their PR heads.
 - No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:26:12.000Z UTC — remaining verification, worker-usage and visible-recovery branch audit, batch 26 (6 branches)
+
+- Six remaining original refs screened. Two existing archive snapshots independently read back at exact SHAs: merged #933 `fix/v323-comment-budget-readback-20261220`; and closed-unmerged/superseded #1373 `fix/visible-comment-recovery-final-20261226`, whose exact branch-tip snapshot is retained after focused merged follow-up #1372.
+- Preserve `fix/verification-ocr-and-notification-backlog-20261214`: 11 unique commits beyond merged #320. Preserve closed-unmerged #1100 `fix/verification-precision-diagnostic-20261223` and #1123 `fix/v359-heartbeat-report-counter-research-diagnostics-20261223`. Preserve `fix/worker-usage-model-plan-clarity-20261222`: one unique commit beyond merged #999. No closed-unmerged branch is treated as approved for deletion or rewriting.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
