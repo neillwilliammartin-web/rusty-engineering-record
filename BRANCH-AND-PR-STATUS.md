@@ -1,19 +1,21 @@
-# Branch / PR status — 26 December 2026, 23:51 UTC
+# Branch / PR status — 27 December 2026, 00:11 UTC
 
-**Production release branch:** `rusty-production-release-20261211`; current candidate base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`.
+**Production release branch:** `rusty-production-release-20261211`; current merged release commit `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`.
 
 | PR | State | Classification / result |
 |---|---|---|
-| #1434 | OPEN / READY FOR REVIEW | Sole consolidated runtime candidate. Exact head `5e44448f4a59b4386a7333db997fffda23ccfb38`; bounded second comment-only continuation after GET-only recovery; safe notification-inbox diagnostics; final saved editorial-review requirement; EVM wallet-transfer payment guard. All five exact-head checks PASS. NOT MERGED / NOT DEPLOYED. |
+| #1434 | MERGED / CLOSED | Sole consolidated runtime candidate, merged at 00:08:40Z from exact tested head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`. Controlled release #52029434571 SUCCESS; Worker v451 at 100%. |
 | #1406 | OPEN / DRAFT | Heartbeat evidence packet; protected. |
 | #1368 | OPEN / DRAFT | CPU diagnostic-only work; protected. |
 
-PR #1434 is the only active runtime candidate. PR #1433 is closed/superseded and its exact snapshot is in RECYCLE-BIN; original refs remain retained. Do not create a parallel runtime candidate.
+No open runtime candidate remains. Do not create a parallel runtime PR. PR #1434 includes final saved editorial-review gates, the narrow EVM wallet-payment guard, bounded comment-only GET-recovery continuation, safe notification inbox diagnostics, and Profile B seven-source discovery ordering/reservation correction.
 
-**Production:** last independently confirmed Worker v449, version `0e65820f-21e6-4d9e-87d0-7656e3022bd9`, deployment `c7b51276-c39e-4861-874d-34c288a24251`, 100% traffic; Cron `15,45 * * * *` unchanged.
+**Production:** Worker v451, version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`, deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`, 100% traffic; bundle SHA-256 `67f6c2a7265f25dd6a14f825ebed1c24648b6f29ae1cfd620fa877d49159f4a1`. Cron `15,45 * * * *` unchanged; Workflow resource `rusty-research-workflow` reused and binding verified.
 
-**Exact-head checks:** Source CI #52027084271, fast feedback #52027084326, first-pass writing #52027084249, offline verification #52027084242, offline CPU profile #52027084266 — all SUCCESS. Source artifact #17942738555; candidate bundle SHA-256 `f7fdd015463060365808f25d56685ada4103d51bd352dcab4c1175f476a2cf5e`.
+**Exact-head gates:** Source CI #52029222084, fast feedback #52029222025, first-pass writing #52029222061, offline verification #52029222016, offline CPU profile #52029222057 — all SUCCESS. Artifact #17942693836; ZIP SHA-256 `1b5b2e5def2205a7af78a674a634e46877b64cbcd795692769f43e4c5793b1a2`.
 
-**Release:** prior D1 Free reserve check failed safely at 4,402,797 reads / 15,523 writes (read threshold 3.75m). Recheck fresh account-wide D1/Cloudflare Free usage after 00:00 UTC; do not bypass. Review natural 23:45 heartbeat before merge. If all gates pass, use only the controlled release workflow; automatic rollback remains disabled and emergency rollback is manual-only.
+**Release gates:** D1 reserve, account-wide Cloudflare Free reserve, legacy Cron CPU baseline, no-migration/no-D1-write, artifact, heartbeat-idle, Cron, Workflow binding and 100% traffic all passed. No automatic rollback; emergency rollback manual-only.
 
-**Latest critical finding:** 23:15 Profile A published an EVM wallet/USDC payment solicitation from a legacy job without a saved final editorial review. It is visible-unverified (no green badge confirmed), and no retry/edit/delete occurred. PR #1434 now blocks EVM wallet-transfer instructions at draft and publisher gates and requires a final saved review for joined-discussion jobs.
+**Operational acceptance:** pending the first natural post-release 00:15 Profile A heartbeat; review 00:30 UTC. Public items still require rendered green Verified badge evidence; visible-unverified is not PASS.
+
+**Post-merge documentation tail:** source branch `fix/rusty-two-comment-continuations-20261226-v2` has one docs-only tail commit `0cc1cbb196bc4daddcf9470acc44301a8432b0b8` after the merged head. Its updated candidate-scope text is copied to main and the exact tail SHA is being archived; original branch ref remains retained.
