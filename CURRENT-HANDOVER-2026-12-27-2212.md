@@ -251,3 +251,12 @@ Continue with candidate/ branches in small batches. Preserve unique work and clo
 ## Next safe step
 
 Audit the candidate/ family in bounded batches, keeping all potentially active or owner-review candidates protected. The current PR #1503 must remain untouched until the fresh 2026-12-28 00:00 UTC D1 reserve gate.
+
+
+## 2026-12-27T22:24:52.175Z UTC — release/* branch-family audit
+
+- All 17 release/ branches returned by GitHub search were reconciled with PR heads and lifecycle state.
+- Sixteen existing archive refs matched their registered exact SHAs (16/16, zero mismatches). No new archive refs or original-ref mutations.
+- PR #1503 remains the sole active candidate and unchanged. PR #1334's v2 release-marker branch has three unique commits beyond its closed-unmerged PR head; protect that tail. Closed-unmerged #1036 and #1332 remain preserved. #1464 and #1485 are stale marker-only retries already snapshotted; merged markers remain archived.
+- RECYCLE-BIN.md updated and read back at this timestamp. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+- Next safe audit family: feature/ and feat/ branches, beginning with exact PR matching and register comparison; keep owner-review/release evidence protected.
