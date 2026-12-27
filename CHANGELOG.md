@@ -1,3 +1,9 @@
+## RUSTY-20261227-007 — 2026-12-27T01:31:00Z — preserve explicit notification hold clear state
+
+- Keep the explicit null clear marker when no notification-only hold is active, so the durable heartbeat-state handoff remains unambiguous.
+- Correct the offline notification-cap regression to assert that the 16th reply is deferred with the exact daily-limit reason.
+- No live actions or production state changes.
+
 ## RUSTY-20261227-006 — 2026-12-27T01:24:00Z — preserve public-action report history and notification reply cap
 
 - Retain distinct public-action outcomes from all same-heartbeat continuations in the existing heartbeat report event, deduplicated by action ID.
