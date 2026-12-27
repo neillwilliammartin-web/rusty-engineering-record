@@ -2814,7 +2814,7 @@ export function createMoltbookNotificationSynchronizer({
         !notification?.acknowledgedAt && !notification?.retiredAt &&
         !notification?.expiredAt && !isNotificationReplyExpired(notification?.receivedAt, at)
       );
-      const recoverable = await pendingNotificationsNeedingRecovery(activeRecords, repository, at, firstPassOnly);
+      const recoverable = await pendingNotificationsNeedingRecovery(activeRecords, repository, at);
       const candidates = [];
       for (const item of recoverable) {
         if (item?.source !== 'moltbook-post-comment' ||
