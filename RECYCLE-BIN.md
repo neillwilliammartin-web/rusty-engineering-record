@@ -7423,3 +7423,11 @@ Across these five batches, all checked existing archive refs matched their recor
 - Current branch-to-PR-head comparisons: #441's branch is five commits ahead; #1446's branch is one commit ahead. #443/#436/#435/#425/#352/#1448/#1449/#1452 match their recorded PR heads exactly. Preserve the unique #441 and #1446 tails and all closed-unmerged originals.
 - **Correction:** prior register notes claiming #425's community-writing budget branch has 8 unique commits and #352's verified-community routing branch has 2 unique commits are not supported by current live refs; both currently equal their merged PR heads (0 ahead / 0 behind). Retain them as merged-source references, but remove those stale unique-tail claims from current protection reasoning.
 - No new archive refs or original-ref changes/deletions. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:57:57.715Z UTC — fix/ comment-voice and consolidated recovery audit (10 branches)
+
+- Ten comment-voice, community-routing, heartbeat-notification-cap and queue-recovery branches screened. Nine current source tips match their existing archive snapshots exactly; the base consolidated-notification-cap branch is one commit ahead of its archive and closed PR #1446. Preserve that unique tail.
+- PRs #443, #441, #436, #435, #425, #352, #1448, #1449, #1446 and #1452 were checked. Merged: #443, #425, #352. Closed-unmerged: #441, #436, #435, #1448, #1449, #1446 and #1452. The #441 source tip is five commits ahead of its PR head; preserve it. The #1446 source tip is one commit ahead of its PR/archive head; preserve it.
+- Correction to older register notes: current source branches for #425 (community writing budget pool) and #352 (confirmed community routing) match their merged PR heads exactly; previously claimed +8 and +2 unique tails are stale. No ref changed. The v2/v3 consolidated-cap branches and queue-recovery branch match their exact closed-PR heads; retain them as closed-unmerged history, not active candidates.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
