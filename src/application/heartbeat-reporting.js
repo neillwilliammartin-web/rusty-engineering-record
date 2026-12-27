@@ -1290,8 +1290,12 @@ export function buildHeartbeatReport({
   const lastAttemptedWorkflowAction = workflowPublicActionEvents
     .filter(event => event.type === 'public-action-attempted' ||
       event.details?.attempted === true || Number(event.details?.publicWrites) > 0).at(-1);
+  const lastAttemptedWorkflowHistoryAction = workflowPublicActionHistory
+    .filter(action => action?.attempted === true || Number(action?.publicWrites) > 0).at(-1);
   const lastAttemptedWorkflowJobId = lastAttemptedWorkflowAction?.details?.jobId ??
-    lastAttemptedWorkflowAction?.details?.actionId ?? null;
+    lastAttemptedWorkflowAction?.details?.actionId ??
+    lastAttemptedWorkflowHistoryAction?.jobId ??
+    lastAttemptedWorkflowHistoryAction?.actionId ?? null;
   const reportWorkflowSummary = workflowSummary ? {
     ...structuredClone(workflowSummary),
     publicActionJobId: lastAttemptedWorkflowJobId ??
