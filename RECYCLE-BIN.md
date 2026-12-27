@@ -4348,3 +4348,15 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 
 - **Protected, no matching PR found:** `fix/rusty-lazy-community-provenance-20261215`, exact tip `bbf3b2455c788e8958bd1d590e0e6cad2789bced`. Comparison with the production release branch shows one source-only commit after its common base, changing `src/research/research-cycle.js` and its tests. Preserve for content-level review; do not archive as a duplicate.
 - Original source ref remains unchanged. No deletion, rewrite, deployment, D1 change or public Moltbook action.
+
+
+# Heartbeat importer branch review — 2026-12-27T06:03:00Z
+
+- Confirmed exact pre-existing archive refs for `fix/rusty-heartbeat-import-timestamp-order-20261226-v3` (`74b0bdaddb693ee244d70528e94a02159d8abe1a`) and `fix/rusty-heartbeat-import-timestamp-order-20261226-v4` (`92a9a5bafe4a648453c69b48dd8a36faa454189b`). Their merged PRs #1403 and #1405 contain the tips (0 ahead / 1 behind). Original branches retained.
+- `fix/rusty-heartbeat-fairness-rss-badge-20261226` — `888b18e8ebf6795490f9a10c963fc21900ad97c1`; PR #1422 closed unmerged; retain.
+- `fix/rusty-heartbeat-import-policy-alignment-20261226-v2` — `b32be923dd7f7671413dbe830237b27b6c453d8d`; PR #1401 closed unmerged; retain.
+- `fix/rusty-heartbeat-import-policy-alignment-20261226` — `ff911936b4bd2af01ee00427f8a5632ee0524500`; related PR #1401 is closed unmerged; retain.
+- `fix/rusty-heartbeat-import-timestamp-order-20261226-v2` — `2d7a1d78b7bef848760f603309079f88444a3978`; PR #1402 closed unmerged; retain.
+- `fix/rusty-heartbeat-import-timestamp-order-20261226` — `8da230a7e4245ba269a010b9bf8fdf1f241c6f08`; despite later merged PR #1405, this branch has 3 commits ahead / 25 behind with distinct importer/docs/tests changes; retain.
+- `fix/rusty-heartbeat-recovery-20261214-clean` — `06261df09e9161e87f453819640fe0c5a992fe80`; PR #322 merged, but branch tip has 28 commits ahead / 1 behind including workflow, verification, notification and replay-test changes; retain.
+- No new archive ref or source-ref change was needed. No deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret or model change occurred.
