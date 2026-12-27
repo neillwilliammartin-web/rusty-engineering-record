@@ -4260,3 +4260,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - All four source and archive refs were independently read back and matched exact SHAs. Original source refs retained unchanged.
 - **Protected:** `fix/rusty-recover-held-scheduled-posts-20261215` has two source-only commits in heartbeat-engine/runtime tests beyond PR #433; `fix/rusty-release-gate-activation-contract-20261223` has one source-only reserve-verifier change beyond PR #1038. The #468 release-final candidates remain closed unmerged.
 - No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Branch reconciliation and archive audit — 2026-12-27T05:54:13Z
+
+- Reviewed eight more unregistered source branches against exact PR heads and merge ancestry. Two were safe exact-head archives; the other six remain protected because PRs are closed unmerged, have no confirmed successor, or retain source-only changes.
+- **Archived:** `fix/rusty-single-production-handoff-20261216`, exact SHA `876232ebbbaf1ab5370349a0fb81ef6cbcc2d1c2`; PR #539 merged as `de5e9d79cd1ca3550e61896801546392a473e83f`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-rusty-single-production-handoff-20261216-876232eb`.
+- **Archived:** `fix/rusty-stop-exhausted-post-retries-20261215`, exact SHA `c7ab22bfb679887a9c40c2de7d9cd2b489f6bb2a`; PR #440 merged as `071f162e451b3dd8fe6708a32c81ef0386597a81`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-rusty-stop-exhausted-post-retries-20261215-c7ab22bf`.
+- Both original source refs and archive refs were independently read back and match the exact SHAs; original branches retained unchanged.
+- **Protected:** `fix/rusty-subrequest-budget-post-recovery-20261216` retains 13 source-only commits and distinct runtime/research/test changes beyond PR #565. The release-proof, release-ready, repair-safe-stack, Source CI expression and v185 verification candidates remain closed-unmerged pending exact replacement review.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
