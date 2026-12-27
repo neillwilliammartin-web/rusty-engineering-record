@@ -4177,3 +4177,12 @@ All listed original refs remain untouched. No branch deletion, force-update, pro
 
 - A register update using an older RECYCLE-BIN.md blob SHA was rejected by GitHub with HTTP 409; no file content was overwritten.
 - Fresh readback showed the exact #972 branch/archive reconciliation had already been recorded at 05:50:57Z, with matching source and archive SHA. No duplicate entry or retry was made.
+
+
+# Archive register repair — 2026-12-27T05:51:23Z
+
+Two existing recycle-bin refs were present in GitHub but missing from the written register. Both are now recorded:
+
+- **Source branch:** `candidate/rusty-final-workflow-report-20261224`; current tip `74b0af6026a32c0b45a4b0df7e5a637b51aeafbe`. **Archive ref:** `archive/recycle-bin/2026-12/branch-candidate-rusty-final-workflow-report-20261224-head-74b0af6026`. This is the exact source tip and is associated with closed-unmerged PR #1326. Original source ref remains intact.
+- **Earlier candidate snapshot:** exact commit `209bce6929f39dd6a15135f278b6ba39700bf7e2`, three commits behind the current source tip. **Archive ref:** `archive/recycle-bin/2026-12/branch-candidate-rusty-final-workflow-report-20261224`. Retained as the earlier candidate state, not as the current source tip.
+- **Verification:** both archive refs were read directly from GitHub; the current source branch exactly matches the `head-74b0af6026` snapshot. No source ref was changed or deleted.
