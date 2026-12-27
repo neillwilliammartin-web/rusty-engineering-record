@@ -3503,3 +3503,11 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - The archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-public-readback-reserve-preflight-20261227-aec14368` remains pinned to the exact merged PR #1457 head `aec14368c4a273732e793ff5b0e628d92053cae7`.
 - The retained source branch `fix/rusty-public-readback-reserve-preflight-20261227` has since advanced by a normal fast-forward to `aa726af753920ce16d14eaa912b7f78291991442`, which contains a separate, unmerged public-action counter-reconciliation follow-up. That newer commit is intentionally not part of the PR #1457 archive snapshot.
 - No branch was deleted, rewritten or force-updated. The archive snapshot and the newer follow-up work are both preserved.
+
+
+## Correction — 2026-12-27T03:51:19.638Z — retained follow-up branch now contains counter-carry fix
+
+- The exact archive ref for merged PR #1457 remains pinned to `aec14368c4a273732e793ff5b0e628d92053cae7`; it is not moved or rewritten.
+- The retained source branch `fix/rusty-public-readback-reserve-preflight-20261227` has advanced to `d01cbdb7bdf57c4e98b476f6839b38efe46b8dfc` with the separate, unmerged workflow-counter carry fix (shared state-merge helper, continuation handoff and regression tests). This work is intentionally not part of the PR #1457 archive snapshot.
+- PR #1457 merged as `9d51e35c1a994937f332689f2202eb7edce02fb4`; controlled release workflow subsequently deployed Worker v465. The archive record remains an exact snapshot of the merged PR head, not the later source-branch tip.
+- **Disposition:** preserve both the exact merged archive and the advanced source branch. Do not archive the current source tip while its counter-carry fix remains in flight. No branch deletion, movement, rewrite or force-update.
