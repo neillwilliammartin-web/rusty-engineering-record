@@ -2,7 +2,7 @@
 
 **As of:** 2026-12-27T00:11:24Z
 
-**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0011.md](CURRENT-HANDOVER-2026-12-27-0011.md)
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0031.md](CURRENT-HANDOVER-2026-12-27-0011.md)
 
 **Production:** RELEASED. Worker `rusty-moltbook-live` **v451** at 100%; version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`; deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`. Cron `15,45 * * * *` unchanged. Workflow resource `rusty-research-workflow` reused and binding verified; 0 active/unknown instances (133 complete, 11 historical errored).
 
