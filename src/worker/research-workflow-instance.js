@@ -1894,11 +1894,20 @@ async function runWorkflowHeartbeatReportStep({
     const at = current.scheduledAt;
     const reportAtRaw = runtime.ports?.clock?.now?.() ?? completionFinishedAt ?? current.scheduledAt;
     const reportAt = new Date(Date.parse(reportAtRaw)).toISOString();
-    const publicActionEvidenceItems = [
+    const evidenceByActionId = new Map();
+    const publicActionHistory = Array.isArray(result?.publicActionEvidenceHistory)
+      ? result.publicActionEvidenceHistory : [];
+    for (const evidence of [
+      ...publicActionHistory,
       ...(result?.publicActionEvidence ? [result.publicActionEvidence] : []),
       ...(Array.isArray(result?.publicActionRecoveryEvidence)
         ? result.publicActionRecoveryEvidence : [])
-    ];
+    ]) {
+      if (typeof evidence?.actionId === 'string' && evidence.actionId.trim()) {
+        evidenceByActionId.set(evidence.actionId, evidence);
+      }
+    }
+    const publicActionEvidenceItems = [...evidenceByActionId.values()];
     const publicActionEvents = publicActionEvidenceItems.map(evidence =>
       createWorkflowPublicActionEvent({ heartbeatId: current.heartbeatId, at, evidence })
     ).filter(Boolean);
@@ -1993,6 +2002,8 @@ async function runWorkflowHeartbeatReportStep({
       protectedResearchSteps: Number.isSafeInteger(result?.protectedResearchSteps) ? result.protectedResearchSteps : null,
       publicWrites: Number.isSafeInteger(result?.publicActionWrites) ? result.publicActionWrites : null,
       publicActionJobId: typeof result?.publicActionJobId === 'string' ? result.publicActionJobId : null,
+      publicActionJobIds: Array.isArray(result?.publicActionJobIds)
+        ? result.publicActionJobIds.filter(id => typeof id === 'string').slice(0, 3) : [],
       researchItemsSaved: Number.isSafeInteger(result?.researchItemsSaved) ? result.researchItemsSaved : null,
       discussionSourceDiagnostics: Array.isArray(result?.discussionSourceDiagnostics)
         ? result.discussionSourceDiagnostics.slice(0, 7) : null,
