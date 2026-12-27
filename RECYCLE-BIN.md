@@ -7505,3 +7505,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Preserve #297 and #445/#448/#447 as closed-unmerged work; preserve the no-PR profile-check summary branch. Merged #1459/#932/#1451/#1435 and #1434 event-IDs are exact-snapshotted. No new archive refs.
 - Correction to prior protected-tail note: profile-check wake-slot branch now equals merged PR #1451 head exactly; the older claim of five unique commits is stale. All ten current tips are retained unchanged.
 - No original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:01:03.283Z UTC — fix/ public readback and recovery audit (10 branches)
+
+- Ten public-action, profile/readback, queue-reporting, diagnostics, QA/RSS and held-post recovery branches screened. All ten current source tips match their existing archive snapshots exactly; no new archive refs required.
+- PR associations: #1428 merged; #493 merged; #1450 closed-unmerged; #444 closed-unmerged; #497 merged; #1458 and #1457 both merged on the shared public-readback-reserve branch; #492 merged; #935 closed-unmerged; #488 closed-unmerged; #434 merged.
+- Preserve closed-unmerged originals #1450/#444/#935/#488 despite exact snapshots. Current public-readback-reserve branch equals later merged #1458 head ee37bf03; it is 16 commits ahead of older merged #1457 head aec14368, with no unmerged tail beyond #1458. The #492 public-write-diagnostics branch equals its merged PR head and archive exactly; this corrects older register statements claiming two unique source-only commits. #1428/#493/#497/#434 are also exact current-tip snapshots.
+- No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
