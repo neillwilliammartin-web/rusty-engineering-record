@@ -1520,3 +1520,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Do not rerun the failed release job against the stale merge SHA, force-update the branch, or bypass the guard. A fresh owner-approved PR is required to establish a new exact merge SHA from the current release head.
 - The clean revalidation PR adds no production logic change to the already-validated research repair. It documents the UTC reset boundary for Workers AI daily Neuron quota deferrals and adds a focused regression asserting that a quota-exhausted discussion candidate is persisted as `ai-deferred` until the next UTC midnight. Existing 15-minute no-progress retry, longer cooldown preservation, checkpoint behavior and all budgets remain unchanged.
 - No production state or public activity has been changed by this follow-on test/documentation update. The new exact-head Source CI, writing regression, offline verification, CPU profile and controlled release gates must all pass before deployment.
+
+
+## PR #1465 review — 2026-12-27T08:49:51.492Z — stop same-wake research after AI daily quota exhaustion
+
+- Review finding: the AI quota path already persists the candidate as `ai-deferred` with `nextAttemptAt` at the next UTC midnight. However, it increments `initialCommentsSkipped`, so the generic no-progress deferral block does not run. The work unit can therefore be reported complete without the explicit deferred marker; the coordinator may select another candidate in the same wake and hit the exhausted quota again.
+- Decision: when a discussion-candidate work unit has `aiBudgetUnavailable`, mark it as deferred for the Workflow coordinator without overwriting its already-saved `ai-deferred` status/retry timestamp. The validated deferred marker must end research for that wake; independent notification work remains unaffected.
+- Extend the AI quota regression to assert the deferred marker/reason/count and selector ineligibility before midnight plus eligibility after midnight. Correct the adjacent code comment to say the next natural wake selects other work.
+- Keep the existing 15-minute transient read retry, next-UTC-midnight AI quota retry, longer cooldown preservation, all research/public budgets and all production safeguards unchanged. Offline tests only; no production write, public action, challenge replay, heartbeat or deployment.
