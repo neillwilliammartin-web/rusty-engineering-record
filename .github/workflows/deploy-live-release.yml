@@ -1059,8 +1059,22 @@ jobs:
               | length == 1
             )
           ' <<< "$workflows" >/dev/null
-          echo "Verified the existing Worker-level usage_model setting and production D1/AI bindings, Rusty Workflow binding/resource/script/class, intended identity, live-action setting and test mode; account-wide Free reserve checks are separate."
+          workflow_versions="$(curl --fail --silent --show-error -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow/versions?per_page=1")"
+          jq -e --arg version "$WORKFLOW_VERSION_ID" '.success == true and .result[0].id == $version' <<< "$workflow_versions" >/dev/null
+          workflow_version="$(curl --fail --silent --show-error -H "$auth" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow/versions/$WORKFLOW_VERSION_ID")"
+          jq -e --arg id "$WORKFLOW_ID" --arg version "$WORKFLOW_VERSION_ID" '
+            .success == true and
+            .result.id == $version and
+            .result.workflow_id == $id and
+            .result.class_name == "RustyResearchWorkflow" and
+            .result.limits.steps == 1024 and
+            .result.default_retention.success_retention == 259200000 and
+            .result.default_retention.error_retention == 259200000
+          ' <<< "$workflow_version" >/dev/null
+          echo "Verified the exact live Workflow class version $WORKFLOW_VERSION_ID on resource $WORKFLOW_ID, plus Worker usage_model, D1/AI/secret bindings, intended identity, live-action setting and test mode; account-wide Free reserve checks are separate."
         env:
+          WORKFLOW_ID: ${{ steps.workflow_registration.outputs.workflow_id }}
+          WORKFLOW_VERSION_ID: ${{ steps.workflow_registration.outputs.workflow_version_id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
 
@@ -1096,12 +1110,14 @@ jobs:
         shell: bash
         env:
           CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
+          WORKFLOW_VERSION_ID: ${{ steps.workflow_registration.outputs.workflow_version_id }}
         run: |
           set -euo pipefail
           {
             echo "## RELEASED — production deployment confirmed"
             echo "- Exact source commit: \`${GITHUB_SHA}\`"
             echo "- Worker version: \`${CANDIDATE_VERSION_ID}\`"
+            echo "- Workflow class version: \`${WORKFLOW_VERSION_ID}\`"
             echo "- Traffic: **100%**"
             echo "- Cron: **unchanged** (\`15,45 * * * *\`)"
             echo "- Operational validation: **VALIDATION PENDING** — the next natural heartbeat and live CPU reports provide post-release evidence; they do not block release completion or subsequent safe promotions."
@@ -1115,6 +1131,8 @@ jobs:
           PREVIOUS_VERSION_ID: ${{ steps.previous_version.outputs.version_id }}
           STAGE_VERSION_ID: ${{ steps.stage_version.outputs.version_id }}
           CANDIDATE_VERSION_ID: ${{ steps.candidate_version.outputs.version_id }}
+          WORKFLOW_VERSION_ID: ${{ steps.workflow_registration.outputs.workflow_version_id }}
+          PREVIOUS_WORKFLOW_VERSION_ID: ${{ steps.workflow_preflight.outputs.previous_workflow_version_id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
@@ -1141,6 +1159,9 @@ jobs:
             echo "- Previous version reference: ${PREVIOUS_VERSION_ID:-NOT AVAILABLE}."
             echo "- Staged version reference: ${STAGE_VERSION_ID:-NOT AVAILABLE}."
             echo "- Candidate version reference: ${CANDIDATE_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Previous Workflow version reference: ${PREVIOUS_WORKFLOW_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Refreshed Workflow version reference: ${WORKFLOW_VERSION_ID:-NOT AVAILABLE}."
+            echo "- Preserve any refreshed Workflow version; do not delete/recreate the resource. Investigate and repair forward."
             echo "- Current deployment allocation was read only; investigate and repair forward."
             echo "- Emergency rollback requires a separate manual dispatch and exact version ID."
           } >> "$GITHUB_STEP_SUMMARY"
