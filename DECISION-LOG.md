@@ -1,3 +1,13 @@
+## 2026-12-27T09:14:31Z UTC — partition scheduled Cron CPU history into two 24-hour reads with a 30-minute buffer
+
+- Controlled release run #52085762355 on merge SHA `3d451796e474f1812b3db93db5235e8f0dfbd30e` failed safely at the scheduled CPU-history gate: three reads each returned 95/96 rows with zero GraphQL errors. No upload, staging, promotion or production mutation occurred.
+- Independent read-only Cloudflare query for the same 48-hour interval returned 96/96 unique successful natural `:15`/`:45` Cron records; p95 8.55 ms and maximum 13.802 ms. Two adjacent 24-hour queries returned 48/48 each. Repeating those halves with a 30-minute ingestion buffer also returned 48/48 per half.
+- Decision: create one release-preflight-only candidate from exact current release head `3d451796e474f1812b3db93db5235e8f0dfbd30e`. Split the unchanged 48-hour lookback into two adjacent 24-hour GraphQL reads, retain up to three bounded read-only retries per half, and use a 30-minute ingestion buffer. Each half must contain all 48 expected unique successful slots; the combined evaluator still requires all 96 unique slots and unchanged script/Cron/status/timestamp checks.
+- No CPU threshold, 96-slot requirement, D1/Cloudflare Free reserve, Workflow/Cron/Worker configuration, model, secret, plan, budget or public-action policy is changed. Incomplete or duplicate data still fails closed. No production upload, D1/KV write, migration, synthetic heartbeat, challenge replay, or public Moltbook action occurred.
+- PR #1474 remains closed unmerged; its original branch and exact-SHA work are preserved. The new candidate uses the latest release head and does not alter that original branch.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
