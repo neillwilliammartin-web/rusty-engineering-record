@@ -1,3 +1,18 @@
+# Branch / PR status — 2026-12-27T21:04:00Z UTC
+
+## Current branch hygiene and release candidate
+
+- Live inventory has **one open PR only: #1503**, draft and mergeable, branch `release/after-d1-reset-20261228`, exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`, base `2973b54d8572ef17714c18c74b250a92eaef9c69`. It is the sole protected release candidate. Do not merge before 2026-12-28T00:00:00Z; first re-read D1 account-wide usage and require reads <3.75m and writes <75k, then use only the controlled release workflow.
+- Production remains Worker v477 / 100% traffic until a controlled release is independently verified.
+- Current branch search spans several thousand refs. The recycle-bin archive contains a large number of exact-SHA snapshots; original branches are retained by user instruction, so this process preserves evidence but does not reduce the visible GitHub branch count.
+- Three newly completed archive entries: closed unmerged PR #1489 (retry superseded by #1490), #1464 (release marker retry superseded by #1462), and #1463 (promotion retry superseded by #1461). Archive refs and original source refs independently read back to the exact PR-head SHAs. Details are at the top of `RECYCLE-BIN.md`.
+- Protected: `main`, `rusty-production-release-20261211`, #1503, #1493's parked separate Account Analytics credential alternative, active production/release/recovery evidence, and any unique or unfinished diagnostic/evidence work. No automatic archival of ambiguous branches.
+- Other merged changes #1499–#1502 are release dependencies and remain protected until the controlled release and post-release natural acceptance are complete.
+- Weekly branch hygiene automation is enabled for Sunday evenings Europe/London. It inventories branches/PRs, archives only clearly superseded/duplicate/merged work at exact SHAs, verifies both archive and original refs, updates the recycle-bin register, and never deletes or rewrites original refs. Immediate post-merge/close reconciliation remains required.
+- No branch deletion, move, force-update or rewrite occurred. No production Worker/Workflow/Cron/D1/KV change or public Moltbook action occurred during this cleanup.
+
+---
+
 # Branch / PR status — 2026-12-27T13:58:30Z UTC
 
 ## Current release and candidate
