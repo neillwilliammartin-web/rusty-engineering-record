@@ -6855,3 +6855,16 @@ Eight branches across four small families were screened:
 | release-marker/targeted-cpu-slot-recovery-20261227 | No matching PR; existing archive/source SHA d356577bc457870907250f477d609d7aaf03bac1 is exact. | Retain as historical release-marker evidence. |
 
 All eight registered archive refs matched their recorded SHAs (8/8). The targeted readback branch's live tip is one commit ahead of its archive; that is the only non-identical source/archive relationship in this batch and remains protected. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:37:08.375Z UTC — docs/ branch audit, batch 4 (10 branches)
+
+- Ten documentation-index branches screened. Four PR associations were confirmed: #1279, #1282, #1284 and #1288; six branches had no exact matching PR association in this pass.
+- All ten branches have an existing exact-SHA archive/checkpoint snapshot (10/10 matched). The #1279, #1282, #1284 and #1288 PRs are merged. Do not infer that every current branch tip equals its merged PR head: #1284's source branch is two commits ahead of its merged PR head and remains protected. The #1279 and #1282 source branches equal their exact PR-head snapshots. #1288 is likewise at its merged PR head.
+- The #625 index branch has multiple historical snapshots: the current source exactly matches its head-2a1d14b2c1 snapshot; another older snapshot is 12 commits behind and must not be substituted for the current tip. The #696 index branch exactly matches its recorded secondary alias snapshot.
+- No new archive refs were created in this batch. No original refs changed/deleted/rewritten and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## 2026-12-27T22:37:08.375Z UTC — protected checkpoint, not retirement
+
+- Created archive/recycle-bin/2026-12/branch-docs-rusty-evolution-readme-link-20261226-bbfa00ef at exact source SHA bbfa00ef85b41347a9000dd12f541e528961ed85 after confirming PR #1382 is merged and the live source branch is one commit ahead of the merged PR head.
+- This exact-SHA copy is a recovery checkpoint only. The original source branch remains protected because its one-commit tail is unique; it is not classified as retired, and no original ref was changed.
