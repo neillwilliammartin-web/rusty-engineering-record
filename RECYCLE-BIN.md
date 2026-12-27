@@ -7415,3 +7415,11 @@ Across these five batches, all checked existing archive refs matched their recor
 - Compared each current branch against its recorded PR head. Unique tails: #451 branch is 1 commit ahead; #1421/#1423 shared branch is 3 ahead of #1421 and 2 ahead of #1423; #446 branch is 6 ahead. #454, #1299, #1298, #437, #442, #465 and #464 are exact to their PR heads.
 - **Correction:** the older register note claiming `fix/rusty-comment-lane-isolation-20261224` had five source-only commits beyond merged #1299 is not supported by the current live comparison. Current branch equals PR #1299 head exactly (0 ahead / 0 behind). Preserve the original and archive snapshot, but do not describe a unique post-merge tail.
 - Preserve all closed-unmerged originals and the three unique tails. No new archive refs, no original-ref changes/deletions, and no production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:57:50.026Z UTC — fix/ comment-voice and consolidated-recovery audit, batch 6 (10 branches)
+
+- Ten fix branches screened. PRs #443, #441, #436, #435, #425, #352, #1448, #1449, #1446 and #1452 were matched. #443/#425/#352 are merged; the other seven are closed-unmerged.
+- Current branch-to-PR-head comparisons: #441's branch is five commits ahead; #1446's branch is one commit ahead. #443/#436/#435/#425/#352/#1448/#1449/#1452 match their recorded PR heads exactly. Preserve the unique #441 and #1446 tails and all closed-unmerged originals.
+- **Correction:** prior register notes claiming #425's community-writing budget branch has 8 unique commits and #352's verified-community routing branch has 2 unique commits are not supported by current live refs; both currently equal their merged PR heads (0 ahead / 0 behind). Retain them as merged-source references, but remove those stale unique-tail claims from current protection reasoning.
+- No new archive refs or original-ref changes/deletions. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
