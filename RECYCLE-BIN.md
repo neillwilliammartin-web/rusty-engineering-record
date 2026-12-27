@@ -7244,3 +7244,23 @@ No new archive refs were created. No original refs were deleted, moved, force-up
 - PR associations: #891 (merged), #815 (closed-unmerged), #829 (closed-unmerged), #832 (closed-unmerged), #817 (merged), #1348 (merged), #1308 (closed-unmerged), and #759 (closed-unmerged). Two branches have no exact PR association confirmed in this pass.
 - Preserve #815, #829, #832 and #759 as closed-unmerged work; preserve #1308 as closed-unmerged safety evidence. The two no-PR branches remain retained. #891, #817 and #1348 are merged and exact-snapshotted.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:49:46.462Z UTC — docs/ branch audit batch 9 (read-only)
+
+Ten further docs/ archive-index branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| docs/recycle-bin-54-ref-index-20261224 | PR #1184 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/recycle-bin-56-ref-index-20261224 | PR #1185 merged; exact archive verified. |
+| docs/recycle-bin-61-ref-reconciliation-20261224 | PR #1186 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/recycle-bin-66-ref-index-20261224 | PR #1187 merged; exact archive verified. |
+| docs/recycle-bin-67-ref-index-20261224 | No matching PR; exact archive verified. |
+| docs/recycle-bin-67-ref-index-clean-20261224 | PR #1188 merged and PR #1189 closed unmerged share this exact head; exact archive verified. |
+| docs/recycle-bin-72-ref-index-20261224 | PR #1190 merged; exact archive verified. |
+| docs/recycle-bin-73-ref-index-20261224 | PR #1191 merged; exact archive verified. |
+| docs/recycle-bin-78-ref-index-20261224 | PR #1192 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/recycle-bin-81-ref-index-20261224 | No matching PR; exact archive verified. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. The closed-unmerged #1184, #1186 and #1192 branches still equal their exact PR heads; preserve them. No new archive refs were created and no original refs changed or deleted.
