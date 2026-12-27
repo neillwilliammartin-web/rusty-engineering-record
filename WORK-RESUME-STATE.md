@@ -1,5 +1,41 @@
 # Work Resume State
 
+## 2026-12-27T11:48:30Z UTC — resume from deployed v473 and natural heartbeat evidence
+
+### Verified production
+- Worker `rusty-moltbook-live` v473; version `cacfde78-3218-41df-8236-c13ebf302b74`; deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`; 100% traffic.
+- Exact deployed source commit `f10759a4a42d6ba15a127d136234477f62379201`; bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- Controlled release #52091716304 succeeded. PRs #1494/#1495 merged. Workflow `rusty-research-workflow` and expected bindings present; Cron unchanged `15,45 * * * *`.
+- CPU baseline 96/96: median 4.423 ms, p95 8.55 ms, max 13.802 ms. All 12 natural Cron invocations from 06:15–11:45 succeeded below 10 ms.
+- No D1/KV migration/write, public Moltbook write, synthetic heartbeat, manual trigger, challenge replay, direct Worker upload or paid service.
+
+### Natural heartbeat checkpoint
+- All 12 natural heartbeats 06:15–11:45 completed successfully: six A and six B. 90 notifications persisted; all cursors committed; one reply draft accepted per wake; zero public writes.
+- Profile A v473 confirmation: 10:15 deferral checkpointed; 11:15 research completed five steps and checkpointed. Continue to observe 12:15.
+- Profile B 11:45: protected discovery completed seven steps; six sources available; agent-improvement search deferred by request budget; final discovery unit retained for later because public-action priority. RSS cursor from 10:45 remains active, last `openai-news`, next `cloudflare-changelog`. Verify at 12:45.
+- Public verification remains held: uncertain comments are visible-unverified and no rendered green Verified badge is observed. Challenge acceptance without badge is not PASS. Public submission remains deferred if immediate GET-only readback reserve is insufficient.
+
+### Next safe actions
+1. At the natural 12:15 wake, read the exact Profile A Workflow instance and scheduled Cron record. Verify completion, checkpoint, notifications/cursor, public writes, readback/badge and activeRun/lastRun.
+2. At the natural 12:45 wake, verify Profile B resumes the saved discovery work and then the active RSS cursor without exceeding 7 discovery requests or 3 fresh-thread reads. Do not borrow a fourth thread read.
+3. Continue only exact, narrow, GET/read-only evidence checks. Do not repeat the broad six-hour Observability query (it returned 205 MB); use exact GraphQL scheduled CPU windows or exact Workflow IDs.
+4. Keep Notion report and control board as source of truth. Canva remains UNVERIFIED / NOT RECONCILED until every page can be previewed and visually checked; no draft changes were saved.
+5. Keep PR #1493 parked for separate owner review. No open PRs. Closed superseded CPU candidates and duplicate ordering branch are snapshotted in `RECYCLE-BIN.md`; original refs retained.
+
+### Standing constraints
+- £0; Cloudflare Free only; Gemma 4 26B remains Rusty's default brain.
+- No DMs; shared published comment/reply cap 50/day; max 3 public actions/heartbeat; 21-second spacing; no blind resend.
+- Green rendered Moltbook Verified badge required for public PASS.
+- Firecrawl hard ceiling 1,000/month; current billing-period overrun means do not use. Browserless account limit reached; do not use. PostHog minimal content-free summary only.
+- No manual heartbeat/watchdog/restart/pause; no synthetic events or challenge replays; no production D1/KV writes/migrations; no direct Worker edits.
+- Automatic rollback disabled; manual emergency rollback only.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1148.md`.
+
+---
+
+# Work Resume State
+
 ## 2026-12-27T09:58:29.241Z — current checkpoint: production v471, analytics credential gate held
 
 - Live Worker remains v471 at 100% traffic; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`. Release branch head `64739a57f3d06069778189011c0a1438bcd84b5e` is not deployed.
