@@ -1589,6 +1589,9 @@ function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null
     };
   }
   if (!['held', 'deferred'].includes(job?.state)) return null;
+  // An existing public-action record is a readback-only recovery, never a
+  // draft candidate. Preserve it even when first-pass-only drafting is active.
+  if (READBACK_ONLY_NOTIFICATION_JOB_REASONS.has(job?.reason)) return null;
   if (firstPassOnly) {
     return {
       allowed: false,
