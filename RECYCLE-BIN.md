@@ -4360,3 +4360,10 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-heartbeat-import-timestamp-order-20261226` — `8da230a7e4245ba269a010b9bf8fdf1f241c6f08`; despite later merged PR #1405, this branch has 3 commits ahead / 25 behind with distinct importer/docs/tests changes; retain.
 - `fix/rusty-heartbeat-recovery-20261214-clean` — `06261df09e9161e87f453819640fe0c5a992fe80`; PR #322 merged, but branch tip has 28 commits ahead / 1 behind including workflow, verification, notification and replay-test changes; retain.
 - No new archive ref or source-ref change was needed. No deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret or model change occurred.
+
+
+# Notification branch review — 2026-12-27T06:05:00Z
+
+- `fix/rusty-notification-policy-upgrade-backlog-20261215` — `4e8d511b9da04716e26a8ff1b42744089f6991e5`; PR #458 merged and the branch tip is contained in the merge (0 ahead / 1 behind). Existing archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-notification-policy-upgrade-backlog-20261215-4e8d511b` was independently verified at the exact SHA. Original branch retained.
+- `fix/rusty-notification-reply-prompt-budget-20261215` — `1c58645bec8ab45b5ea21a55692f211a4a3c285c`; no matching PR found. Keep protected pending ancestry and content review; do not archive based on age.
+- No source ref was changed and no new archive ref was needed. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
