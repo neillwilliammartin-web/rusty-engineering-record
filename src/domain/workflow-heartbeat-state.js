@@ -47,7 +47,7 @@ export function mergeWorkflowPublicActionHeartbeatState(persistedState, workflow
   const candidateLaneAt = Date.parse(candidateLane?.at ?? '');
   const persistedLaneAt = Date.parse(persistedLane?.at ?? '');
   if (candidateLane && ['notification', 'discussion'].includes(candidateLane.lane) &&
-      typeof candidateLane.dayUtc === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/u.test(candidateLane.dayUtc) &&
+      typeof candidateLane.dayUtc === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(candidateLane.dayUtc) &&
       Number.isFinite(candidateLaneAt) &&
       (!Number.isFinite(persistedLaneAt) || candidateLaneAt >= persistedLaneAt)) {
     merged.lastCommentLane = {
@@ -63,7 +63,7 @@ export function mergeWorkflowPublicActionHeartbeatState(persistedState, workflow
     const slots = { ...(persistedState.postCountReadbackSlotAtByUtcDate ?? {}) };
     const statuses = { ...(persistedState.postCountReadbackStatusByUtcDate ?? {}) };
     for (const [utcDate, slotAt] of Object.entries(workflowReadbackSlots)) {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/u.test(utcDate) ||
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(utcDate) ||
           typeof slotAt !== 'string' || !Number.isFinite(Date.parse(slotAt))) continue;
       const persistedSlotAt = slots[utcDate];
       if (typeof persistedSlotAt !== 'string' || slotAt > persistedSlotAt) {
