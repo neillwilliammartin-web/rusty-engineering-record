@@ -1,3 +1,17 @@
+## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
+
+**Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.
+
+**Repair in progress:** the release-preflight tool now retries only the dedicated scheduled-CPU GraphQL read up to three total attempts, waiting 20 seconds between incomplete responses. Each attempt logs expected, received and valid row counts plus GraphQL-error count. The final response still goes through the unchanged strict evaluator; persistent incomplete data fails closed with the actual count.
+
+**Unchanged gates:** 96 expected natural :15/:45 slots over the same 48-hour window; exact timestamps, script, status and Cron validation; all CPU thresholds; account-wide Cloudflare Free and D1 reserve limits; no-write/migration checks; heartbeat-idle, unchanged Cron and 100% traffic/binding readback. No sample is fabricated or filled.
+
+**Production impact:** none. Run #52084881598 stopped before upload/staging/promotion. No Worker upload, Workflow change, D1/KV write, migration, traffic change or Cron change occurred. Production remains v471 pending independent readback.
+
+This retry is release-preflight only. It does not change Rusty Worker runtime behaviour, the Profile A checkpoint repair or public-activity safeguards. The new owner-merged PR must pass exact-commit Source CI and the complete controlled release workflow; any further incomplete history still blocks deployment.
+
+---
+
 ## 2026-12-27T08:55:39Z — Cloudflare scheduled-CPU analytics query repair in progress
 
 **Release attempt:** controlled run #52083672803 passed exact-commit/source/first-pass checks, offline CPU profile, dry-run, no-migration, production D1 no-write and D1 reserve gates. It stopped at the Cloudflare Free reserve check before any Worker upload or activation.
