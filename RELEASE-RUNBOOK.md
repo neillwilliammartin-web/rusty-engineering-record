@@ -1,3 +1,13 @@
+## 2026-12-27T09:03:10Z — PR #1466 merged; controlled release held at CPU-history completeness
+
+- PR #1466 merged as `df669551d83d832c65f47ee2b245aa59a53780ba`; its split scheduled-CPU GraphQL query retains all 96-slot, uniqueness, Cron, status and time-window gates.
+- Controlled release run #52084881598 passed stale-promotion guard, exact Source CI, first-pass writing and offline CPU profile; D1 reserve passed (3,043,392 reads / 5,629 writes; 1.25m read / 25k write headroom).
+- The release runner still returned an incomplete scheduled CPU history result and stopped before Worker upload/promotion. Independent read-only query returns 96/96, but no further retry before natural 09:15 Profile A and 10-minute ingestion.
+- At/after 09:25, inspect the exact rolling 48-hour window and retry the same controlled job only if the release head remains unchanged. If the mismatch persists, add safe diagnostics for received row count/unique slots/missing/duplicates; do not relax the 96-slot gate.
+- Production remains Worker v471 at 100%. No direct upload, D1/KV manual write/migration, public action, Worker restart/pause or automatic rollback.
+
+---
+## Historical release records
 ## 2026-12-27T08:57:36.076Z — repeated CPU analytics completeness hold; bounded read-only retry candidate
 
 - Release run #52083672803 attempt 3 again stopped before upload at the Cloudflare Free CPU history check. D1 reserve passed. Production remains v471.
