@@ -6292,3 +6292,16 @@ All 18 archive/recycle-bin refs returned alongside page 6 were checked against t
 The next fix/ branch-search page (cursor NTY1) returned no results. Therefore the page-6 fix/ branch-name screening and the 18 archive refs surfaced on that page are complete. This is not a full repository-wide ref inventory or a full audit of every archive ref in the repository.
 
 No archive refs were created, and no original refs were changed, moved, deleted, force-updated or rewritten. PR #1503 remains open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:22:08.617Z UTC — editorial/readback branch sample reconciliation
+
+A final targeted check of three earlier fix/ branches was reconciled with the existing page-6 audit:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/8-of-10-editorial-fairness-post-safety-20261213-r2 | PR #273 merged; source is one commit beyond PR head. Existing archive snapshot matches current source tip 83cd6aa07409d3e25822dcc6abd27403f95ed662. | Protect unique post-merge tail; keep exact snapshot and original ref. |
+| fix/8-of-10-editorial-fairness-post-safety-20261213 | PR #272 closed unmerged; existing archive snapshot matches source SHA 962156d3a27b0f8c00a0396b5a81b1c3d721d3e8. | Preserve closed-unmerged history; exact snapshot verified. |
+| fix/0945-readback-independence-and-post-output-limit-20261216 | PR #551 merged; source and archive match SHA dc78d6a4505d47882b84544c9519cf4dd2464e44. | Already archived; exact snapshot verified. |
+
+All three existing archive refs were identical to their registered SHAs. This check creates no archive refs and changes no original branch. The earlier page-6 reconciliation already records all 46 fix/ branch names and all 18 archive refs surfaced on that page as screened/verified; this note adds the focused rationale for the three older branches.
