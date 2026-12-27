@@ -1450,6 +1450,32 @@ test('durable Workflow diagnostics preserve bounded opaque job IDs for heartbeat
 });
 
 
+test('research workflow preserves and aggregates bounded per-source discovery outcomes', () => {
+  const first = compactResearchStepDiagnostics({
+    discussionSourceDiagnostics: [
+      { source: 'posts:new', status: 'available', itemCount: 40, platformError: 'PRIVATE_UPSTREAM_BODY' },
+      { source: 'search:broad', status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted' },
+      { source: 'submolt:technology', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR', errorStatus: 503, platformHint: 'PRIVATE_HINT' },
+      { source: 'Bearer-private-token', status: 'available', itemCount: 1 }
+    ]
+  });
+  const second = compactResearchStepDiagnostics({
+    discussionSourceDiagnostics: [
+      { source: 'posts:new', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR' },
+      { source: 'submolt:agents', status: 'available', itemCount: 12 }
+    ]
+  });
+  const aggregate = aggregateResearchStepDiagnostics([{ diagnostics: first }, { diagnostics: second }]);
+  assert.deepEqual(aggregate.discussionSourceDiagnostics, [
+    { source: 'posts:new', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR' },
+    { source: 'search:broad', status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted' },
+    { source: 'submolt:technology', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR', errorStatus: 503 },
+    { source: 'submolt:agents', status: 'available', itemCount: 12 }
+  ]);
+  assert.doesNotMatch(JSON.stringify(aggregate), /PRIVATE_UPSTREAM_BODY|PRIVATE_HINT|Bearer|private-token/u);
+});
+
+
 test('research workflow aggregates partial initial-comment diagnostics across bounded work units', () => {
   const first = compactResearchStepDiagnostics({
     initialCommentsDraftFailures: 1,
