@@ -509,7 +509,7 @@ export function createRustyWorkerRuntime(env, {
     ) ?? null;
   };
   const liveHeartbeatPlatform = createMoltbookHeartbeatPlatform({
-    apiKey, agentName, agentId, defaultSubmolt, readClient, readbackClient,
+    apiKey, agentName, agentId, defaultSubmolt, readClient, readbackClient, readbackRecoveryClient,
     fetchImpl: publicActionFetch, verificationHandler: verificationAdapter, loadPendingChallenge
   });
   const publicWritesEnabled = env.RUSTY_PUBLIC_ACTIONS_ENABLED === 'true';
