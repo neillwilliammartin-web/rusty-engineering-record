@@ -1,3 +1,13 @@
+## 2026-12-27T11:54:30Z UTC — open sole Profile B discovery-continuation candidate PR #1497
+
+- Natural Profile B 11:45 run reproduced a same-wake continuation bug. The final protected search `search:agent-improvement` was budget-deferred after the discovery lane reached 7/7. The discovery source loop correctly ended the scan, but the coordinator returned `completed` instead of `deferred` for `deferredDiscoveryScanId`. After notifications, the same heartbeat selected the incomplete discovery finaliser again and ended partial with no progress.
+- PR #1497 changes the returned step status to `deferred` when `deferredDiscoveryScanId` is present, matching existing RSS and candidate deferral semantics. It preserves independent notification processing and the durable schedule-anchored plan for the next natural Profile B wake. Regression tests cover coordinator and full-instance behaviour.
+- PR #1497 exact head `f7d4785fd6e5148c70647a18c2550373b8220d04`, base `6974238b2d28caf36392071fc5241946db68dda9`, GitHub mergeable. First-pass writing #52104543404 passed; Source CI #52104543418, fast feedback #52104543416 and offline CPU profile #52104543402 were running at checkpoint. Decision: do not merge until every exact-head check passes and current head/base/open-PR guard is re-read.
+- PR #1496 is closed unmerged because the base moved; its original branch/ref remains protected until #1497 is validated. PR #1493 remains parked for owner review. #1497 is the sole open candidate.
+- Production remains v473 / version `cacfde78-3218-41df-8236-c13ebf302b74` / 100% traffic / exact deployed source `f10759a4a42d6ba15a127d136234477f62379201`. Release branch advanced to `6974238b2d28caf36392071fc5241946db68dda9` only through documentation commits. No production change, public write, manual trigger, D1/KV write or challenge replay.
+
+---
+
 ## 2026-12-27T11:48:30Z UTC — v473 release accepted; archive superseded CPU candidates
 
 - PRs #1494 and #1495 merged; controlled production release #52091716304 completed successfully on exact release commit `f10759a4a42d6ba15a127d136234477f62379201`.
