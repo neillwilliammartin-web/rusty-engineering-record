@@ -3190,8 +3190,17 @@ test('full reply queue pauses new drafts but preserves inbox scanning and durabl
   for (const job of repository.jobs.values()) job.state = 'completed';
   now = '2026-12-11T21:00:00.000Z';
   const third = await sync.sync();
-  assert.equal(third.draftAttempts, 2);
-  assert.equal(third.replyJobsCreated, 2);
+  assert.equal(third.draftAttempts, 1,
+    'the bounded post reader drafts one saved notification at a time');
+  assert.equal(third.replyJobsCreated, 1);
+  assert.equal(draftCalls, 1);
+  assert.equal(repository.jobs.size, 3);
+  assert.equal([...repository.notifications.values()].filter(item => item.replyJobId).length, 1);
+
+  now = '2026-12-11T21:15:00.000Z';
+  const fourth = await sync.sync();
+  assert.equal(fourth.draftAttempts, 1);
+  assert.equal(fourth.replyJobsCreated, 1);
   assert.equal(draftCalls, 2);
   assert.equal(repository.jobs.size, 4);
   assert.ok([...repository.notifications.values()].every(item => item.replyJobId));
