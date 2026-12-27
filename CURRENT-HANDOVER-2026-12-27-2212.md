@@ -2324,3 +2324,14 @@ Continue root-level `rusty-` from `rusty-ci-parallel-commit-tests-20261214`; scr
 ## Next safe step
 
 The 62 unsnapshotted tips have now been individually dispositioned or tied to a protected class: 27 fix/ after the one superseded 55/15 snapshot, 13 feature/, 8 docs/, 5 feat/, 2 candidate/, plus diagnose/evidence/release-marker/release/test/main/production. Re-run the live inventory after any future archive creation or source movement; continue only if a branch has clear merged/superseded/duplicate proof and no unique tail. Keep PR #1503 and production separate.
+
+
+## 2026-12-27T23:49:07.339Z UTC — root-level `rusty-` cleanup batch 6
+
+- Five refs screened; all five source/archive pairs exact. #736 closed-unmerged comedy restoration preserved; #288/#573/#173 merged with source equal to PR head and archive; no-PR comment-repair branch preserved.
+- RECYCLE-BIN.md batch-6 record committed/read back: 990304166da7ab74736b0cd7d7156d6df67ca89b.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` from `rusty-comment-repair-512-final-20261212`, with the next five refs. Keep first-pass/challenge and public-action safeguards intact while classifying historical branches.
