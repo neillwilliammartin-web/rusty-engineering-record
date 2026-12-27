@@ -4202,3 +4202,14 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-first-pass-neuron-efficiency-20261215` — `795c3be161a48ce872cc5bb4d2adeca05ba0b7eb`; PRs #423/#422 closed unmerged.
 - `fix/rusty-first-pass-neuron-efficiency-v191-20261215` — `35144508856c8172470ab24bef6d70573d87feab`; no matching PR found; preserve pending exact scope review.
 - No source refs deleted or rewritten; no deployment, production data change, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret or model change.
+
+
+# Archive reconciliation — 2026-12-27T05:52:05Z
+
+- **Source branch:** `fix/rusty-public-profile-readback-20261216` (original ref retained); exact tip `751f03037a6ac55c04673da7c311f99a36379a7e`. PR #493 merged as `e5f1296b383148de8db59486a45d43fb7552be47`; comparison confirms zero source-only commits (0 ahead / 1 behind).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-profile-readback-20261216-751f0303`, independently read back at the exact source SHA.
+- **Source branch:** `fix/rusty-public-read-host-fallback-20261216` (original ref retained); exact tip `e59543393130dbec823fe3354df2f3aeeef62173`. PR #497 merged as `e89d209cd753ef0bbb512d55f8179a8b53402d96`; comparison confirms zero source-only commits (0 ahead / 3 behind).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-read-host-fallback-20261216-e5954339`, independently read back at the exact source SHA.
+- **Disposition:** both archive refs already existed and matched the exact branch tips; this entry registers them. Original branches retained; no ref deletion or rewrite. No production, D1/KV, Worker/Workflow or public Moltbook action.
+
+**Protected during this pass:** `fix/rusty-public-read-fallbacks-20261215` (PR #444 closed unmerged), `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` (PR #935 closed unmerged), and `fix/rusty-readback-gemma-score-20261216` (PR #488 closed unmerged). Their closure is not proof of replacement; preserve for later equivalence review.
