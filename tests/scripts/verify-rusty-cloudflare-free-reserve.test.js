@@ -1501,8 +1501,22 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
     workflowCpuStart: '2026-12-27T00:00:00.000Z',
     workflowActivatedOn: '2026-12-20T02:30:00.000Z'
   };
+  const workflowStepEvents = buildWorkflowStepEvents({
+    workflowCpuStart: window.workflowCpuStart,
+    cpuUntil: window.cpuUntil,
+    activationTimestamp: window.workflowActivatedOn
+  });
+  const analytics = graphqlResponse({
+    cpuStart: window.cpuStart,
+    cpuUntil: window.cpuUntil,
+    workflowCpuStart: window.workflowCpuStart,
+    workflowCpuRequestsPerGroup: 45,
+    workflowCpuEventType: 'worker_rpc',
+    workflowStepEvents
+  });
   const result = evaluate({
     ...window,
+    graphqlResponse: analytics,
     workflowResponse: activeRustyWorkflow({
       instances: {
         queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
@@ -1515,6 +1529,7 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [expected.id]);
   assert.throws(() => evaluate({
     ...window,
+    graphqlResponse: analytics,
     workflowResponse: activeRustyWorkflow({
       instances: {
         queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
