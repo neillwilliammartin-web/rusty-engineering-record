@@ -4759,3 +4759,28 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-post-comedy-community-routing-20261214` — `340b9a5de027d941309ae28dd7a96e38e71c6b59`; PR #342 closed unmerged. Preserve.
 - `fix/rusty-post-comment-wit-variety-20261215` — `790b27a6a09494163510ae810dc95222c209a9e8`; PR #460 closed unmerged. Preserve.
 - No new archive ref or source-ref change was required. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Unindexed pre-existing archive refs — 2026-12-27T06:16:23Z
+
+- Full `archive/` branch scan returned 1,979 existing refs. Eighteen refs were present in GitHub but absent from this register. Their exact commit SHAs have now been read directly from each archive ref and indexed below; no archive ref was created, moved, deleted or rewritten in this pass.
+- `archive/recycle-bin/2026-12/branch-candidate-rusty-consolidated-final-20261224` — `6d25e4fcf860185edbb31c8bebbc1d4944e4fa86`.
+- `archive/recycle-bin/2026-12/branch-fix-failure-report-requires-unexpired-lease-20261224-head-5efa8981` — `5efa898124893e661aa438ea9203c52faa22a5b0`.
+- `archive/recycle-bin/2026-12/branch-fix-heartbeat-report-nested-public-evidence-20261225` — `4db692d02b4ea848d288d28717d17c583c15b4f7`.
+- `archive/recycle-bin/2026-12/branch-fix-profile-fair-comment-pacing-20261225` — `2aa17f4220cdc813ccc0eab3ac6b31dd1a946788`.
+- `archive/recycle-bin/2026-12/branch-fix-public-action-attempt-wake-accounting-20261225` — `983f38b90524cd91cc38ca1e1af02811a2bbf9f6`.
+- `archive/recycle-bin/2026-12/branch-fix-recover-stale-public-action-readback-20261225` — `b605a30a51b3a0840d34a628bb217345c8698a99`.
+- `archive/recycle-bin/2026-12/branch-fix-reuse-profile-check-summary-across-public-continuations-20261227-70188354` — `70188354c5688289286081b1f712699dd0218492`.
+- `archive/recycle-bin/2026-12/branch-fix-rusty-0545-compact-reply-prompt-fit-20261215-ad1839cb` — `ad1839cbd918084ac46c7cde66a5b892ace64958`.
+- `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-activation-timestamp-scope-20261223-c9e2b165` — `c9e2b16558be8ccd07752ad3765cbde2ea639cba`.
+- `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-api-optional-metadata-20261223-82c14922` — `82c14922d0fae50a6b2788fe2a216faefcdd5187`.
+- `archive/recycle-bin/2026-12/branch-fix-unavailable-readback-isolation-and-workflow-failure-report-20261224-head-de7e5d91` — `de7e5d91637cdb2ea2528630fad8f29567b1ff27`.
+- `archive/recycle-bin/2026-12/branch-release-trigger-final-heartbeat-remediation-20261224-head-5889638247` — `5889638247330ab8b4305d072ec1b07f34cc72bf`.
+- `archive/recycle-bin/2026-12/branch-release-trigger-final-heartbeat-remediation-v2-20261224-head-410b2fba` — `410b2fbaccd05fd7a277f2879c06228901d798d7`.
+- `archive/2026-12/pr-1361-ea599058` — `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b`.
+- `archive/2026-12/pr-1362-41055f8d` — `41055f8daf715f1b912eb2587d8d6fe437d06355`.
+- `archive/2026-12/pr-1363-followup-b36c8fb2` — `b36c8fb28e66f67fe2536c1df3e670171333f2b2`.
+- `archive/2026-12/pr-1363-merged-d91049e2` — `d91049e2e38b4b4852284ad4ae1cdf39abd63cea`.
+- `archive/2026-12/pr-1365-duplicate-29d6dd89` — `29d6dd89d6db2922278fe14c5b5c1f133e0ce544`.
+- This is an index reconciliation only. The presence of an archive snapshot does not by itself authorise deleting or changing its source branch; original refs remain protected unless a separate exact source/merge equivalence check says otherwise.
+- No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret change or model change occurred.
