@@ -1509,3 +1509,14 @@ Continue original fix/ branches after fix/20261225-consolidated-comment-flow on 
 ## Next safe step
 
 Continue feature/ from index 10 onward in the 25-branch result. Preserve all closed-unmerged evidence intake/import work and no-PR branches until exact successor equivalence is proven.
+
+
+## 2026-12-27T23:31:00Z UTC — fix/ Workflow, editorial and comment-throughput audit
+
+- Ten branches screened; nine exact source/archive matches. Workflow-failure-ledger remains protected with four unique failure/lease commits and no archive.
+- Closed-unmerged #1005/#1111/#272/#1362 retained. Merged #1003/#273/#551/#1363. Preserve #273 r2's one-commit post-merge tail; #1362 superseded by #1363 and exact-snapshotted; #1363 has its separate exact post-merge snapshot and remains protected. #1003/#551 exact-archived.
+- No new archive refs or original-ref mutations; no production/public activity.
+
+## Next safe step
+
+Continue with next original fix/ names: fix/20261225-no-comment-backlog, fix/20261225-notification-attempt-accounting-hardening, fix/20261225-notification-inference-attempt-budget, fix/20261225-notification-total-inference-cap, fix/20261225-question-aware-writing-reporting, and fix/20261225-repair-attempt-reservation-accounting; then inspect the remaining dated cap branch and archive aliases separately.
