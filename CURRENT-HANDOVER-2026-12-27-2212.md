@@ -1715,3 +1715,15 @@ Continue the next original `fix/` branches after `fix/rusty-integrated-release-2
 ## Next safe step
 
 Continue after `fix/rusty-load-held-scheduled-posts-20261215` in the current fix/ cursor page.
+
+
+## 2026-12-27T23:17:00.000Z UTC — fix/ branch audit, batch 18
+
+- Ten comment/heartbeat/Profile A branches screened; all ten selected source/archive comparisons exact.
+- #194, #765, #1302 and #1461 merged; #183, #1465, #1336, #1338, #1337 and #1463 closed-unmerged. #1302 has a separately archived post-merge current tip. #1336 is one commit ahead of its closed-unmerged PR head; preserve its unique tail.
+- Important correction: #1461 is merged at 08:44:20 UTC (head 7d52b4053a468d825131eb6d47482f09fd94855c). Earlier register text describing it as open/unmerged is stale. #1463 is superseded by #1461 but its exact historical snapshot remains.
+- Full checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2317.md. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after profile-a-research-candidate-promotion-retry. Preserve the #1336 one-commit tail and #1465 owner-review history; reconcile stale #1461 register wording.
