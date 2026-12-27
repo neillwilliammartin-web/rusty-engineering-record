@@ -628,3 +628,13 @@ Continue docs/ from cursor MTUw in another bounded ten-branch batch. Keep all do
 ## Next safe step
 
 Continue the docs/ family using the exact cursor returned by the latest branch search (MjAw). Continue in ten-branch batches, verifying each current source head against its registered snapshots and PR heads. Do not archive or retire any branch with unique tail work.
+
+
+## 2026-12-27T22:36:58Z UTC — docs/ archive reconciliation audit, batch 7
+
+- Ten docs branches from the MTYw page screened. PRs #1225/#1247/#1248 are merged; seven branches have no exact PR association. All ten existing source/archive pairs matched exactly (10/10); no new archive refs.
+- Merged PR branches are already snapshotted. Seven unmatched documentation/index branches remain retained pending proof of supersession. No original-ref changes, production changes or public activity.
+
+## Next safe step
+
+Continue docs/ from cursor MTcw in a bounded ten-branch batch. Preserve unmatched and evidence-bearing documentation branches.
