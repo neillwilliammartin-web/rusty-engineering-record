@@ -5101,3 +5101,25 @@ Follow-up read of the current original branch commit `0f265dc6909168000d7cf99731
 - The archive ref created earlier points to the historical merged PR head only; it is **not** a snapshot of the current original branch tip and must not be counted as a completed archive of that branch.
 - **Disposition:** protect and retain the original branch pending explicit lifecycle/owner-review classification. Keep the historical PR-head snapshot quarantined as a reference only. Do not archive the current branch tip, delete, move, rewrite or force-update either ref.
 - Audit performed read-only; no source refs changed.
+
+
+## 2026-12-27T21:14:00Z — pre-archive audit for 13 merged PR branches
+
+The following merged PR branches were checked against their exact merged PR-head SHAs using GitHub compare. Each comparison returned identical (ahead 0 / behind 0). They are not PR #1503, not the protected PR #1497 follow-up, and their merged changes are already retained in the release history. Planned action: create archive-only refs at the exact listed SHA, independently read back each archive and original ref, then record results. Originals remain unchanged; no delete/move/force-update/rewrite.
+
+| PR | Branch | Exact SHA | Decision |
+|---|---|---|---|
+| #1502 | `fix/retry-incomplete-workflow-error-list-20261227` | `0f32841fc2828da89348868a8caf5c0690b16fd9` | Snapshot exact merged head; retain original |
+| #1499 | `fix/pending-public-submission-priority-20261227` | `a13a083d5d4165d1d2e5b05cc5ed2d84f687b05b` | Snapshot exact merged head; retain original |
+| #1495 | `fix/observability-budgeted-recovery-20261227` | `a36418fa756d4d0365916188316df932cc331911` | Snapshot exact merged head; retain original |
+| #1494 | `fix/observability-exact-slot-cpu-recovery-20261227` | `a96a1fcdb7fe02f146e4f8996ad3f8b841f070a0` | Snapshot exact merged head; retain original |
+| #1492 | `fix/exact-minute-targeted-cpu-read-20261227` | `92a93e3c8b68e9585fd11dc56a386e05851d1e72` | Snapshot exact merged head; retain original |
+| #1490 | `fix/targeted-cron-cpu-readback-retry-20261227` | `ed8170fa0c8d8a72eefee0b25420e85994026f4f` | Snapshot exact merged head; retain original |
+| #1486 | `release-marker-targeted-cron-cpu-recovery-20261227` | `549de6c4ebf9653e59bd1d07e4be3f6491dedd4c` | Snapshot exact merged head; retain original |
+| #1476 | `fix/cloudflare-cron-cpu-partitioned-reads-20261227` | `6ef31a58305229643adb32c43afacbb09c2861f3` | Snapshot exact merged head; retain original |
+| #1473 | `fix/cloudflare-scheduled-cpu-history-retry-20261227` | `bd04a7e3b0dc51ca669753d1a58f81138aaffd16` | Snapshot exact merged head; retain original |
+| #1466 | `fix/cloudflare-scheduled-cpu-analytics-query-20261227` | `ec9ccb7fd1202f0ff78d3abb0a4be194267c95af` | Snapshot exact merged head; retain original |
+| #1462 | `release-marker/profile-a-research-checkpoint-20261227` | `5fd1e04bfb0edaff2e17806242e44ff4ff3ac462` | Snapshot exact merged head; retain original |
+| #1460 | `fix/rusty-finalized-heartbeat-result-state-20261227` | `fdaef5d7c67618d06713c8e04c3d2c5019f04f91` | Snapshot exact merged head; retain original |
+| #1459 | `fix/rusty-preserve-completion-on-readback-deferral-20261227` | `a640bfb9c33bca1cf45cc52a565ea926d008f1f1` | Snapshot exact merged head; retain original |
+
