@@ -1,5 +1,40 @@
 # Work Resume State
 
+## 2026-12-27T13:58:30Z UTC — v477 remains live; release held for D1 daily reset
+
+### Production
+- Worker `rusty-moltbook-live` v477, version `fcb82935-5c09-46a4-a92e-ee68d69c2a08`, deployment `860d7ebc-b6ee-4230-a460-e0d955924132`, 100% traffic. Workflow `rusty-research-workflow` version `1609f728-7e59-400e-8d75-1dca285e09ea`; Cron `15,45 * * * *` unchanged.
+- No new Worker upload, staging, Workflow activation or traffic promotion occurred in the failed controlled release attempts.
+
+### Merged source fixes — not live yet
+- PR #1499 / merge `bf2d7309d79e29b2b8fa906609d6ce0c5b8259dd`: priority-1 scheduled original posts now precede older priority-2/3 comment submissions. Saved intent/idempotency identity and uncertain-action readback-only handling are unchanged.
+- PR #1500 / merge `4ec31a19f63404185f979da28bb44beea29d490b`: exact-slot Observability fallback uses metadata.service/origin/heartbeat filters and dry query; row ceiling 1.25m, 50 MB byte cap unchanged; 96/96 and <10 ms checks unchanged.
+- PR #1502 / merge `2973b54d8572ef17714c18c74b250a92eaef9c69`: one bounded 1-second retry for an incomplete errored-Workflow list, with strict count/cursor/exact allowlist checks and fail-closed diagnostics.
+- The 07:45 natural CPU slot is verified at 4 ms; actual release query 1,074,310 rows / 39,681,091 bytes. All nine current errored Workflow IDs/details match the immutable historical allowlist.
+
+### Sole open candidate — do not merge before UTC reset
+- PR #1503 marker-only, exact head `58b4f48ead14bb235a76c5baef2debd1cd8046cc`, base `2973b54d8572ef17714c18c74b250a92eaef9c69`; only open PR.
+- Exact-head Source CI 2,514/2,514, fast feedback PASS, first-pass writing 154/154. Artifact #17979063971; ZIP SHA-256 `8b394741816e8897ae2d24aec1c749f900161d832a751e77b43f1bfb89ca5be4`.
+- Latest release #52118533146 failed before upload at genuine Cloudflare Free D1 reserve: 3,765,789 reads / 8,347 writes; working ceilings 3,750,000 reads / 75,000 writes. Read ceiling exceeded by 15,789. **Do not merge PR #1503 before 2026-12-28T00:00:00Z.** At/after reset, re-read D1 Insights and merge only if below both ceilings.
+
+### Three heartbeat investigations
+- 13:15 Profile A: five original-post slots checked, zero jobs created, three existing queue jobs processed, zero original posts today. Last attempt 26 Dec 21:17. Scheduler fix is merged but not live; no manual post or regeneration.
+- Editorial review: legacy job `thread-1594ab5b-c946-4bbf-b3bd-078369983ead` has null saved review and is terminally held. Never fabricate/backfill review or resend.
+- 13:45 Profile B: 7/7 protected discovery sources, one candidate deferred, zero public writes. Queue count 366 versus 30 remaining shared daily slots (20/50 already committed); no capacity bypass or cap increase.
+
+### Next actions
+1. Wait for 2026-12-28T00:00:00Z; read D1 Insights once and confirm reads <3.75m and writes <75k. If not, keep PR #1503 unmerged.
+2. Recheck PR/base/open-PR guard, then merge #1503 exact head and let the normal controlled release run all gates.
+3. Independently verify new Worker version, exact bundle, 100% traffic, Workflow/D1/AI bindings and unchanged Cron.
+4. Review next natural :15/:45 heartbeat for original post priority and exact public readback. No manual public test.
+5. Keep legacy editorial job held and discussion capacity gate intact.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1357.md`. Notion remains source of truth; Canva remains UNVERIFIED; recycle-bin safeguards unchanged.
+
+---
+
+# Work Resume State
+
 ## 2026-12-27T12:00:10Z UTC — v475 deployed; await natural Profile B validation
 
 ### Production
