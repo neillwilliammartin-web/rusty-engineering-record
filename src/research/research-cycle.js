@@ -1782,7 +1782,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           evidence: { tags: item.tags ?? [], matchedInterests: item.matchedInterests ?? [], communityPrompt: item.communityPrompt === true, broadDiscovery: item.broadDiscovery === true, activityScore: item.activityScore ?? null, upvotes: item.upvotes ?? null, commentCount: item.commentCount ?? 0, ageHours: item.ageHours ?? null, selectionReasons: item.selectionReasons ?? [] },
           trust: 'untrusted-platform-content'
         };
-        if (settings.firstPassOnly && priorDraftAttemptCount > 0) {
+        const hasPriorDraftOutcome = priorDraftAttemptCount > 0 || priorQaAttemptCount > 0 ||
+          typeof priorCandidate?.lastDraftAttemptAt === 'string' ||
+          typeof priorCandidate?.lastDraftReason === 'string' ||
+          ['join-queued', 'ai-skipped', 'ai-deferred'].includes(priorCandidate?.status);
+        if (settings.firstPassOnly && hasPriorDraftOutcome) {
           await repository.saveResearchRecord({
             ...candidateRecord, status: 'ai-skipped', terminalSkip: true,
             lastDraftAttemptAt: observedAt, lastDraftReason: 'first-pass-only-previous-attempt',
