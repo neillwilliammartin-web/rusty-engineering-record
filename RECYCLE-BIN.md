@@ -4427,3 +4427,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-public-read-fallbacks-20261215` — `37818ba70f4e97f0f5a466a1ccac7498556a6d30`; PR #444 closed unmerged; keep protected.
 - `fix/rusty-public-write-diagnostics-20261216` — `7f4f8af8ba34059f0e339650a8b6c97ed6d50ec8`; PR #492 merged, but branch tip has 2 commits ahead / 7 behind with distinct executor and unit-test changes; keep protected.
 - No new archive ref or source-ref change was required. No deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Archive reconciliation and protected-tail audit — 2026-12-27T06:01:42Z
+
+- **Source branch:** `fix/verification-notification-discussion-fairness-20261218`; exact tip `edbfab5e76436c62c327233446825b17266c2f60`. PR #734 merged as `0a9865f75c668b378f7a1c9780d28462f26098f1`; 0 source-only commits (0 ahead / 1 behind). Created and verified archive ref `archive/recycle-bin/2026-12/branch-fix-verification-notification-discussion-fairness-20261218-edbfab5e`.
+- **Source branch:** `fix/verified-public-outcome-reporting`; exact tip `6f7a845fad4179c878dc27c15de9d7e9504260f4`. PR #757 merged as `59f3ae261401d96c4c766c33893192bc21fdb77c`; 0 source-only commits (0 ahead / 1 behind). Created and verified archive ref `archive/recycle-bin/2026-12/branch-fix-verified-public-outcome-reporting-6f7a845f`.
+- Both original branches remain intact; no deletion or rewrite.
+- **Protected unique tails:** `fix/submitted-post-count-readback-20261223` (30 commits ahead of PR #1132 merge); `fix/verification-decimal-feedback-diagnostics-20261223` (2 ahead of PR #1098 merge); `fix/verification-learning-and-comment-opening-variety-20261214` (122 ahead of PR #319 merge); `fix/verification-ocr-and-notification-backlog-20261214` (11 ahead of PR #320 merge); `fix/worker-usage-model-plan-clarity-20261222` (1 ahead of PR #999 merge). Preserve for explicit equivalence review.
+- **Protected closed-unmerged candidates:** `fix/v359-heartbeat-report-counter-research-diagnostics-20261223` (PR #1123); `fix/verification-comment-notification-flow-20261214` (PR #321); `fix/verification-decimal-precision-diagnostics-20261223` (PR #1099); `fix/verification-precision-diagnostic-20261223` (PR #1100); `fix/sync-combined-isolated-proof-to-release-20261213` (PR #190); `fix/sync-reviewed-production-release-gate-20261215` (PR #376); `fix/utc-post-attempt-reconciliation-20261223` (PR #1118). Preserve; closure alone does not establish replacement.
+- No source refs deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
