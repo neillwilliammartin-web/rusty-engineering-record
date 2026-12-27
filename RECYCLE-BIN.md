@@ -7574,3 +7574,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Current source versus PR-head comparisons: exact for #1028/#1118/#933/#1123/#1098/#1099/#319; #1325 is two commits ahead and #321 is one commit ahead. Preserve all five closed-unmerged branches. The no-PR usage-model branch matches its registered exact archived SHA.
 - Register conflict flags: #1098 and #319 have older entries claiming substantial source-only tails, while current live PR-head comparisons show identical tips. Do not archive these two based on the new comparison alone; retain pending ancestry/diff reconciliation. #1325 also has a registered later source snapshot and unique reservation-identity work; preserve. #321's one-commit tail remains protected.
 - #1028 and #933 are merged and already exactly snapshotted. No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:04:54.673Z UTC — fix/ release-proof, profile-check and second-comment audit (10 branches)
+
+- Ten release-proof, release-readiness, workflow-inventory, safe-stack diagnostic, heartbeat-report, profile-check reuse, second-comment and seven-source discovery branches screened. All ten source/archive comparisons are identical (10/10 exact SHA matches; zero ahead/behind).
+- PRs #558, #457 and #727 are closed-unmerged; #1029, #1445 and #1424 are merged; #1444, #1442 and #1447 are closed-unmerged. #1442/#1447 share the same head; both branch aliases point to the same exact archived SHA. #945 is closed-unmerged and remains under the existing CPU safety hold.
+- Preserve all closed-unmerged work (#558/#457/#727/#1444/#1442/#1447/#945); their exact snapshots are evidence, not retirement approval. Merged #1029/#1445/#1424 are exact-snapshotted. No new archive refs.
+- No original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
