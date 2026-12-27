@@ -1,3 +1,30 @@
+# Resume checkpoint — 2026-12-27 01:34 UTC
+
+**Production now v459 at 100%:** version `ad17592f-fb70-4820-8c32-6ee567b5ca70`; deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`; bundle SHA-256 `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`. Controlled release #52038488574 succeeded. Exact bundle hash verified. Cron `15,45 * * * *`, existing Workflow ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, bindings and settings unchanged.
+
+**PR #1445** merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`. Exact-head checks passed: Source CI 2,471/2,471, fast feedback, first-pass writing, offline CPU profile and controlled release gates. Fixes now live:
+- Profile-check summary reused across same-wake continuations (PR #1443).
+- Budget-deferred RSS feed stops further same-wake research selection and leaves cursor for next wake (PR #1441).
+- Full deduplicated public-action history retained in heartbeat report.
+- Notification reply cap restored to 15/day within shared 50/day.
+- Up to eight sanitized local challenge failure codes retained in receipt; no challenge text/answers/raw attempts.
+No D1 writes/migrations; no paid services or resource-limit increase.
+
+**Next natural validation — 01:45 Profile B:**
+1. Confirm one or more queued comments progress to accepted public write without duplicate event IDs or redundant profile GET/subrequest exhaustion.
+2. Confirm Federal Reserve RSS is retried from durable cursor `nextFeedId=federal-reserve-press`, `lastScannedFeedId=bank-of-england-news`, and no same-wake SEC mismatch occurs.
+3. Check pending notification reply GET-only readback due around 01:46:03.922Z. No duplicate POST or challenge replay.
+4. Verify heartbeat report counts every distinct public action and reports holds accurately.
+5. Inspect exact public comment and challenge outcome; green rendered Moltbook Verified badge is required for PASS.
+
+**Current queue baseline from read-only D1:** 8 discussion candidates join-queued, 11 discovered, 1 AI-skipped since 23:00Z. Profile A comment `381acc2a-459a-4446-bbcc-9b54d219af28` remains quarantined/visible-unverified because challenge requests impulse with distance and force only; four local solver attempts failed, zero answers submitted. No green badge proof.
+
+**Candidate hygiene:** PR #1442 and #1447 closed unmerged, branches retained; #1445 merged. No refs deleted. No other active code-fix PR required for the just-released changes.
+
+**Safety:** no manual or synthetic heartbeats, public/challenge replay, production D1 writes/migrations, paid/metered services, Worker restart/pause, auto rollback, Cron/binding/model/secret changes. Continue only from the latest natural run.
+
+---
+
 # Resume checkpoint — 2026-12-27 01:32 UTC
 
 **Production:** v457 remains last verified live version at 100% (version `a6cedfaa-a291-40b3-98e3-bed0a1455756`, deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`). The next candidate has merged but is not yet deployed.
