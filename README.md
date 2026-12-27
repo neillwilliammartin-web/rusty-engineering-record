@@ -1,15 +1,17 @@
 # Rusty Moltbook Agent — current handover
 
-**As of:** 2026-12-27T09:03:10Z  
+**As of:** 2026-12-27T09:58:29Z  
 **Latest handover:** [CURRENT-HANDOVER-2026-12-27-0958.md](CURRENT-HANDOVER-2026-12-27-0958.md)
 
 **Production:** Worker v471 at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; Workflow `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
 
-**Merged source:** PR #1461 runtime repair, PR #1462 release marker, and PR #1466 release-checker split-query fix are merged. Controlled release run #52084881598 passed stale-promotion guard, exact-head Source CI, first-pass writing and offline CPU profile, but failed safely at the 96-slot scheduled Cron history gate before upload. D1 reserve passed. Wait for natural 09:15 Profile A + 10-minute ingestion; no immediate retries.
+**Release:** PR #1490 and #1492 are merged; latest release branch head `64739a57f3d06069778189011c0a1438bcd84b5e` is not deployed. Controlled release #52089752024 failed safely before upload because the GitHub release credential returned zero for the exact missing 07:45 Cron slot after three reads. Production remains v471.
 
-**08:45 Profile B:** Cron CPU 3 ms; protected discovery 7/7; five notifications persisted; public writes 0; research incomplete after nine protected steps and no checkpoint. See [08:45 heartbeat report](reports/heartbeat-2026-12-27-0845.md).
+**Owner action:** refresh GitHub Actions secret `CLOUDFLARE_API_TOKEN` with a fresh token retaining all current Worker/Workflow deployment and D1 permissions plus account-wide `Account Analytics: Read`. Do not paste the token into chat. After confirmation, create a new owner-merged release-marker PR; do not manually rerun.
 
-Notion is source of truth. Canva remains not reconciled; recycle-bin exact-SHA snapshots for closed duplicates are verified; active release branches remain protected.
+**Natural heartbeats 06:15–09:45:** eight genuine runs reviewed; scheduled Cron CPU 3–4 ms; public writes 0; notifications persisted and cursors committed. Profile A research still does not checkpoint; Profile B discovery stayed within limits. Comments without rendered green Verified badges remain held.
+
+Notion is source of truth. Canva remains NOT RECONCILED / UNVERIFIED pending visual QA; recycle bin unchanged. No open PRs.
 
 ---
 ## Historical snapshots
