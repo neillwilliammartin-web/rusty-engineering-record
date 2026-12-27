@@ -1,3 +1,13 @@
+## 2026-12-27T09:42:46.282Z UTC — dedicated limit-one descending targeted CPU lookup
+
+The previous controlled release returned 47/48 in partition 2. Three identical targeted reads with `orderBy: [datetime_ASC]` returned only the prior 07:15 row, not the missing 07:45 slot. A connected read-only Cloudflare query over the same exact bounds using `limit: 1, orderBy: [datetime_DESC]` returned exactly the real 07:45:46 successful natural Cron record (4,576 µs). This does not override the runner's failed evidence.
+
+The candidate uses a dedicated targeted query with the same narrow ±30-minute bounds, `limit: 1` and `orderBy: [datetime_DESC]`. It accepts only exactly one actual record whose scheduled minute matches the missing slot. The existing full-window evaluator still checks original 48-hour bounds, Worker identity, successful status, exact Cron, uniqueness and CPU. No repeated identical reads, retries, wider acceptance window or sample substitution. 48/48 per partition, 96/96 overall, 10-minute ingestion boundary, CPU thresholds, Cloudflare Free/D1 reserves, no-write/migration, idle, binding, traffic and Cron gates remain unchanged.
+
+Production remains v471 / 100% traffic until the normal exact-SHA controlled release and independent final readback prove otherwise. No manual dispatch, direct upload, staging bypass or gate bypass.
+
+---
+
 ## 2026-12-27T09:33:56.046Z UTC — explicit ordering for scheduled CPU history
 
 The shared scheduled-invocation GraphQL query now requests `orderBy: [datetime_ASC]` for both 24-hour partitions and the targeted missing-slot lookup. Cloudflare Analytics sorting documentation states that explicit ordering uses the dataset primary key as an additional ordering key for consistent results. This improves determinism but does not prove the runner inconsistency's root cause and does not replace strict completeness checks. The bounded zero-match retry remains limited to three total read-only targeted reads, 20 seconds apart; exactly one matching real record is required. The 48/48 and 96/96 gates and all other release safeguards remain unchanged.
