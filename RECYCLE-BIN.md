@@ -6229,3 +6229,23 @@ Ten branches reviewed:
 | fix/worker-usage-model-plan-clarity-20261222 | PR #999 merged; register records one additional deploy-live-release Workflow commit beyond the merge. | Protect unique release-workflow change; no archive. |
 
 Four existing archive refs were independently compared with their recorded SHAs: 4/4 identical, zero mismatches (PR #734, PR #757, both #1371 snapshots, and #1373 branch-tip snapshot). No new archive refs were created. Branches with unique post-merge or closed-unmerged work remain protected. No original refs were deleted, moved, force-updated or rewritten. This is a targeted sample, not completion of the full audit.
+
+
+## 2026-12-27T22:20:33.815Z UTC — page-6 branch audit, verification/recovery batch
+
+Ten branches were rechecked against exact PR metadata, merge commits and the existing archive register:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/verification-notification-discussion-fairness-20261218 | PR #734 merged; existing archive ref matches exact source SHA edbfab5e76436c62c327233446825b17266c2f60. | Already archived; exact readback PASS. |
+| fix/verification-ocr-and-notification-backlog-20261214 | PR #320 merged, but source tip has 11 unique commits beyond merge commit 06c270cc2655631f5a5ae3a6321cf86770ef4b8f. | Protect unique follow-up work. |
+| fix/verification-precision-diagnostic-20261223 | PR #1100 closed unmerged; source tip has one commit beyond the PR head. | Protect. |
+| fix/verified-public-outcome-reporting | PR #757 merged; existing archive ref matches exact source SHA 6f7a845fad4179c878dc27c15de9d7e9504260f4. | Already archived; exact readback PASS. |
+| fix/verified-visible-comment-recovery-isolation-20261226 | PR #1371 closed unmerged as superseded by merged #1372. Tested PR-head snapshot and later source-tip snapshot both exist and both match exact SHAs dc58270b2b529f561452e3800b0d3c45dad46a83 and 45764677f3137acee7f9dad650e0883c7a16c8c4. | Both snapshots already archived; retain original ref unchanged. |
+| fix/verified-workflow-incidents-20261225 | PR #1347 closed unmerged; branch is the exact PR head. | Protect historical safety evidence; no archive based on closure alone. |
+| fix/visible-comment-recovery-final-20261226 | PR #1373 closed unmerged; branch is exact PR head, with no verified merged successor. | Protect. |
+| fix/wake-readback-not-attempt-20261225 | PR #1343 merged; source has two unique commits beyond merge commit. Existing archive snapshot captures exact PR-head SHA only. | Protect original unique tail; archive remains a historical PR-head snapshot. |
+| fix/wire-daily-post-slot-scheduler-20261225 | PR #1354 merged; source has two unique commits beyond merge commit. Existing archive snapshot captures exact PR-head SHA only. | Protect original unique tail; archive remains a historical PR-head snapshot. |
+| fix/worker-usage-model-plan-clarity-20261222 | PR #999 merged; source has one unique commit beyond merge commit. | Protect original unique workflow tail. |
+
+Six existing archive/source comparisons passed: 6/6 identical, zero mismatches. Merge-commit comparisons confirmed unique tails on #320, #1343, #1354 and #999; those originals must not be retired. PR #1371's two existing snapshots were both independently verified. No archive refs were created and no original refs changed or deleted. This is a targeted batch only.
