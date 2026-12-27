@@ -7653,3 +7653,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Current source versus selected PR head: exact for #1005/#1003/#1111/#272/#551/#1362; #273 r2 is one commit ahead; #1363 consolidated comment-flow is one commit ahead of its merged PR head. No-PR workflow-completion matches its registered archive SHA exactly; workflow-failure-ledger matches its registered tip and remains four commits of unique Workflow failure-reporting/lease-preservation work.
 - Preserve closed-unmerged #1005/#1111/#272. The #1362 branch is already exactly snapshotted and documented as superseded by #1363; no duplicate archive created. Preserve #273 r2's unique post-merge commit and #1363's post-merge follow-up commit. Protect workflow-failure-ledger unique implementation. Merged #1003/#551 are exact archived snapshots; workflow-completion is already exactly snapshotted.
 - No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:08:21.266Z UTC — feature/ heartbeat evidence intake audit, batch 1 (10 branches)
+
+- Ten feature branches screened. The two PostHog telemetry branches are already exact-snapshotted (#922 merged for the main branch; dated 20261220 branch has no PR and its existing archive matches). No new archive refs created.
+- Evidence-intake PRs #1391/#1386/#1390 and heartbeat-import PRs #1395/#1389 are closed-unmerged. #1391 current branch is two commits ahead of its closed PR head; preserve that unique tail. The other four current tips equal their PR heads exactly but remain protected because their PRs are closed-unmerged.
+- No-PR branches rusty-heartbeat-evidence-import, heartbeat-import-hardening-final and heartbeat-import-hardening-v2 remain protected pending scope/equivalence review. No branch retired or changed.
+- No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
