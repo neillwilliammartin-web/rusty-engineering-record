@@ -1,3 +1,14 @@
+## 2026-12-27T09:32:09.514Z UTC — implement bounded retry and diagnostics for zero-match targeted reads
+
+- Implemented in `scripts/verify-rusty-d1-free-reserve.mjs`: when a uniquely identified missing natural Cron slot's targeted read returns zero exact matches, retry that same read-only ±30-minute query up to three total attempts, 20 seconds apart.
+- Every attempt logs the exact slot and query bounds, returned row count, valid scheduled-timestamp count, exact-match count and returned scheduled-minute values. Accept exactly one match; multiple matches fail immediately; GraphQL/HTTP errors and malformed response shapes fail immediately; persistent zero matches fail closed with the last response diagnostics.
+- The recovered actual row still enters the original strict evaluator. No 48/48, 96/96, lookback, 10-minute ingestion boundary, target range, max-gap, CPU, Free/D1 reserve, no-write/migration, idle, binding, traffic or Cron gate changed.
+- Added offline regression coverage for first-read success, empty-then-one recovery, persistent zero-match exhaustion after three reads, immediate duplicate-match failure and GraphQL-error failure. Tests inject sleep; no live Cloudflare credentials, heartbeat, Moltbook action or challenge replay.
+- Production remains v471 at 100%; no production mutation. Exact-head CI and review are pending.
+- Recorded at 2026-12-27T09:32:09.514Z.
+
+---
+
 ## 2026-12-27T09:30:35.301Z UTC — targeted lookup read inconsistency; bounded read-only retry proposal
 
 - Controlled release run #52087921196 failed before upload when the second 24-hour partition returned 47/48. It identified the missing natural scheduled slot as `2026-12-27T07:45:00.000Z`; the runner's single targeted ±30-minute lookup returned zero matching records.
