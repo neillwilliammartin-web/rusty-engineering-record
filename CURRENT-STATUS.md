@@ -1,3 +1,15 @@
+## 2026-12-27 01:32 UTC — PR #1445 merged; controlled release queued
+
+- **PR #1445** merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9` after all four exact-head checks passed on `735654c147704ab1ba88df8de9625bf7e6f74544`: Source CI 2,471/2,471; fast feedback 2,341/2,341; first-pass writing; offline CPU profile.
+- **Changes:** retain deduplicated public-action evidence history in the existing heartbeat report event; restore the 15/day notification-reply sub-cap inside the shared 50/day limit; persist only up to eight bounded local challenge-check failure codes in the safe submission receipt. No challenge text, answer, raw solver attempt or response body is persisted.
+- **Release:** controlled production workflow run #52038488574 is queued behind supersede-stale-promotion; source CI run #52038488517 is validating the merged head; first-pass writing run #52038488579 is running. Do not call it deployed until the controlled release reports success and Cloudflare shows the new version at 100%.
+- **Candidate hygiene:** #1445 is merged. Duplicate PRs #1442, #1446 and #1447 are closed unmerged; #1444 was already closed unmerged. Branch refs retained.
+- **Operational follow-up:** RSS cursor still points to `federal-reserve-press` (last scanned `bank-of-england-news`, updated 00:46:30.800Z). This is correct durable retry state, but only the next natural Profile B heartbeat can prove the feed/work-unit selector no longer disagrees. The 01:15 heartbeat predates v457 and this merged follow-up. Next natural Profile B wake is 01:45; notification GET-only readback was scheduled around 01:46:03.922Z. Rendered green Verified proof remains outstanding.
+- **Safety:** no manual heartbeat, synthetic activity, challenge replay, duplicate POST, production D1 write/migration, paid service, Worker restart/pause, automatic rollback, Cron/binding/model/secret change.
+
+
+---
+
 ## 2026-12-27 01:32 UTC — v457 baseline; consolidated follow-up PR #1445 under validation
 
 - **Production:** Worker v457 remains at 100% under deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`; version `a6cedfaa-a291-40b3-98e3-bed0a1455756`. Controlled release #52037535132 succeeded. No natural heartbeat has run on v457 yet: latest natural instance remains 01:15 Profile A (pre-v457). Next Profile B wake is 01:45 UTC.
