@@ -3436,3 +3436,44 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Content:** superseded alternative that proposed a fixed optional-lane/thread-read reallocation; its exact test status was incomplete, as stated in the PR record.
 - **Verification:** source SHA `212ba3fdbb709d45cb611a2ad9ee961b30102822`; archive SHA `212ba3fdbb709d45cb611a2ad9ee961b30102822`; exact SHA verified.
 - **Safety:** archived only as a historical audit snapshot. Original branch remains intact; no production resources, D1 data or live Moltbook activity changed.
+
+
+## Archive record — 2026-12-27T03:24:24Z — PR #1408
+
+- **Source branch:** `fix/research-budget-refresh-and-question-first-pass-20261226` (original ref retained).
+- **Exact archived commit:** `4a9bbac6a3288a627ea943ad2553205755b8500f`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-research-budget-refresh-and-question-first-pass-20261226-4a9bbac6`.
+- **Related PR:** #1408 — Fix RSS budget continuation and initial-comment question alignment; closed unmerged.
+- **Disposition:** Closed unmerged as a follow-up to #1409; the continuation and exact-question preservation work was carried into the later #1412 release candidate.
+- **Verification:** source and archive refs independently read back at exact SHA; verified.
+- **Safety:** no deletion, movement, rewrite or force-update of source refs; no production resources, D1 data, or live Moltbook activity changed.
+
+## Archive record — 2026-12-27T03:24:24Z — PR #1412
+
+- **Source branch:** `fix/research-budget-refresh-question-first-pass-v2-20261226` (original ref retained).
+- **Exact archived commit:** `c98daff03090fa10824f29c588120491364f1209`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-research-budget-refresh-question-first-pass-v2-20261226-c98daff0`.
+- **Related PR:** #1412 — Complete RSS continuation and preserve full discussion questions; merged as `f5478483f57b0d0ac615346e04c1f1648011489b`.
+- **Disposition:** Merged follow-up to #1409; preserves post-execution RSS budget continuation, full direct-question context through compact prompt projections, and bounded question-alignment diagnostics.
+- **Verification:** source and archive refs independently read back at exact SHA; verified.
+- **Safety:** no deletion, movement, rewrite or force-update of source refs; no production resources, D1 data, or live Moltbook activity changed.
+
+## Archive record — 2026-12-27T03:24:24Z — PR #1369
+
+- **Source branch:** `fix/research-thread-budget-priority-20261226` (original ref retained).
+- **Exact archived commit:** `11c5a4b14167ac6758bde27e35a83e2209ecaae7`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-research-thread-budget-priority-20261226-11c5a4b1`.
+- **Related PR:** #1369 — Let discussion candidates borrow unused optional research capacity; merged as `5a09f3ab0f79d01ab23b56956f3b1983df14313c`.
+- **Disposition:** Merged; preserves the rule that discussion reads may use only unused optional-lane capacity after the dedicated thread-read pool is exhausted, never protected discovery capacity.
+- **Verification:** source and archive refs independently read back at exact SHA; verified.
+- **Safety:** no deletion, movement, rewrite or force-update of source refs; no production resources, D1 data, or live Moltbook activity changed.
+
+## Archive record — 2026-12-27T03:24:24Z — PR #1410
+
+- **Source branch:** `fix/rss-reserve-and-first-pass-question-alignment-20261226` (original ref retained).
+- **Exact archived commit:** `cc2252f2c73dcb4043aeffe4b6ad0466eaa5e6b9`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rss-reserve-and-first-pass-question-alignment-20261226-cc2252f2`.
+- **Related PR:** #1410 — Protect due RSS work and retain first-pass question alignment diagnostics; closed unmerged.
+- **Disposition:** Closed unmerged as superseded by #1409; the PR explicitly says duplicate RSS and first-pass prompt changes were superseded, while the remaining telemetry allow-list issue was handled in the subsequent question-context work.
+- **Verification:** source and archive refs independently read back at exact SHA; verified.
+- **Safety:** no deletion, movement, rewrite or force-update of source refs; no production resources, D1 data, or live Moltbook activity changed.
