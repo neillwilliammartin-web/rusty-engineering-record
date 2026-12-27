@@ -1562,3 +1562,14 @@ Continue fix/ from cursor Mzgw in another ten-branch batch. Preserve closed-unme
 ## Next safe step
 
 Continue feature/ at index 20 onward in the 25-branch result. Preserve #1387/#538 tails, all closed-unmerged evidence branches and the no-PR validator-hardening branch.
+
+
+## 2026-12-27T23:10:02.842Z UTC — fix/ 20261225 notification and repair audit
+
+- Seven dated notification/repair branches screened. Five exact source/archive comparisons passed (#1361/#1367/no-PR inference-budget/#1359/#1366).
+- #1365 closed unmerged/superseded by #1364; its registered archive compare returned 404, so keep protected and mark archive verification unresolved. #1360 closed unmerged 55/day proposal conflicts with current 50/day cap; preserve history, do not revive.
+- No new archive refs or original-ref mutations; no production/public activity.
+
+## Next safe step
+
+The remaining original fix/ item on the page is fix/20261225-restore-approved-55-15-cap, now screened. Next reconcile archive aliases in the result set and perform a fresh open-PR/protected-branch check before declaring cleanup complete.
