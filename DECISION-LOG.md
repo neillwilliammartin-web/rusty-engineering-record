@@ -1,3 +1,13 @@
+## 2026-12-27T09:46:40.559Z UTC — read-only diagnosis of GitHub release token's Cloudflare analytics view
+
+- Controlled release #52089752024 failed before upload: the exact one-minute GraphQL query for 2026-12-27T07:45:00Z–07:46:00Z returned zero rows on all three reads. The connected Cloudflare account view can see the actual successful 07:45:46Z record. The approved account ID is hardcoded in the release workflow and matches the connected account.
+- Query-shape changes have now been tried without resolving the runner discrepancy: explicit ordering, bounded retries, a one-hour target range and the exact one-minute target range. Stop changing release acceptance/query windows until the GitHub Actions token is diagnosed.
+- Decision: add a temporary push-triggered, read-only GitHub Actions diagnostic on this isolated branch. It will verify the existing CLOUDFLARE_API_TOKEN, inspect token policy metadata if the token permits it, and compare the exact historical GraphQL queries (24-hour partition, one-hour ASC/DESC, exact-minute ASC/DESC). It must never print the token, write Cloudflare state, or include RELEASE-MARKER.txt; therefore it cannot trigger the controlled production release.
+- Preserve the existing release safety gate. Production remains v471 at 100%. The diagnostic branch is not a deployment candidate and will not be merged.
+- Recorded at 2026-12-27T09:46:40.559Z.
+
+---
+
 ## 2026-12-27T09:35:51.479Z UTC — correct targeted-query test lookup after full-suite failure
 
 - PR #1490 exact-head Source CI ran 2,500 tests successfully and found one assertion failure in the new targeted-read regression. The test assumed the targeted query came after both partition queries, but the implementation recovers each partition immediately before querying the next one. When the missing slot is in partition 1, the targeted read therefore appears between the two partition reads.
