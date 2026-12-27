@@ -1103,3 +1103,15 @@ The release/ search has now returned 17 branches across two pages. Verify no fur
 ## Next safe step
 
 Continue the fix/ family from the next ten branches after fix/readback-recovery-work-fairness-20261213 on cursor MzAw. Keep closed-unmerged mismatch diagnostics and editorial-quality work protected pending explicit supersession proof.
+
+
+## 2026-12-27T22:53:10.000Z UTC — fix/ branch audit, batch 4
+
+- Ten Cloudflare CPU/analytics branches screened. Seven source/archive pairs are identical. #1470 is one commit ahead of its PR head, #1478 two commits ahead and #1474 one commit ahead; preserve all three current tails. #1476 merged and matches its exact archive; #1468, #1469, #1475 and #1477 match their archives.
+- Seven associated PRs are closed-unmerged (#1475, #1477, #1470, #1469, #1478, #1468, #1474); #1476 is merged. Two no-PR diagnostic branches remain protected: per-window retry and CPU-window partition v2.
+- RECYCLE-BIN.md updates hit repeated 409 conflicts; no overwrite forced. Exact audit details saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2253.md for later register reconciliation.
+- No new archive refs or original-ref changes. No production/public activity.
+
+## Next safe step
+
+Reconcile the checkpoint into RECYCLE-BIN.md when its head is stable, then continue the fix/ family with the next ten branches after the Cloudflare CPU partition group.
