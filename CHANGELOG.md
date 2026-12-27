@@ -1,3 +1,8 @@
+## RUSTY-20261227-024 — 2026-12-27T02:52:00Z — correct heartbeat test source-age fixtures
+
+- **CI finding:** the shared heartbeat test-job helper stamped every discussion with the current test time even when a deliberately old scheduled source time was supplied. A direct submission-time handoff fixture also omitted the source timestamp required by the production gate.
+- **Decision:** derive fixture source time from the supplied source/scheduled time and give the direct handoff case an explicit recent source timestamp.
+- **Safety:** test-only corrections; stale discussions still expire before submission and unknown-age discussions still fail closed. No D1 writes, public activity, or deployment.
 ## RUSTY-20261227-024 — 2026-12-27T02:53:10Z — repair freshness and shared-budget test fixtures without weakening guards
 
 - **CI finding:** multiple community-action tests failed before reaching their intended submission/readback assertions. Their test storage adapters omitted the required zero-valued pending/uncertain counters, so the real shared 50/day budget reader correctly failed closed. Two freshness tests also accidentally received synthetic source timestamps from their common fixture helper, while the heartbeat handoff fixture omitted source creation evidence entirely.
