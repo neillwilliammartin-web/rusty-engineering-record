@@ -1,3 +1,12 @@
+## 2026-12-27T12:01:30Z UTC — park non-blocking duplicate object-key warning
+
+- Controlled release #52104751457 logs include a build warning at `src/research/research-cycle.js:1412–1413`: duplicate `sourceCreatedAt: conversation.sourceCreatedAt` property in one object literal.
+- Both assignments are identical, so the duplicate does not change the value or runtime behaviour; it is a non-blocking warning, not a release failure.
+- Decision: keep the deployed v475 release and PR #1497 scope unchanged. Do not bundle unrelated cleanup. Revisit as a tiny follow-up only after natural 12:45 Profile B validation; preserve one candidate at a time.
+- No code or production change made for this warning.
+
+---
+
 ## 2026-12-27T12:00:10Z UTC — controlled release #52104751457 succeeded; Worker v475 independently verified
 
 - PR #1497 merged at exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`; merge SHA `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. All exact-head checks passed, including 2,502/2,502 full tests, 192/192 focused regressions, 11/11 release fixtures, first-pass writing, fast feedback and offline CPU profile.
