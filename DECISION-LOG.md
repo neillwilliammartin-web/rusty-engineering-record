@@ -1462,3 +1462,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 **Safety:** Offline source/test change only. No change to the 11-request research allocation, 50-subrequest Cloudflare Free ceiling, public-action reserve, 3-action heartbeat limit, challenge/green-badge verification, Cron, Workflow binding, model, secrets or D1 schema. No production D1 write, synthetic heartbeat, public action, challenge replay or manual Workflow trigger. Release only through the existing controlled release workflow after exact-head checks and all current resource/CPU gates pass; no automatic rollback.
 
 **Recorded at:** `2026-12-27T08:30:24Z`.
+
+
+## PR #1461 validation update — 2026-12-27T08:36:55.603Z
+
+- Exact candidate head under review: `22ea443a2e0e3ef2857a418bd0b748656df3ec59`, based on live v471 source `b75a21a8870481b2482b6af759d88792117f3cc1`.
+- The first Source CI and CPU profile attempt at earlier heads exposed two stale assertions in `tests/research/research-cycle.test.js`; both now assert that no-progress candidates save a bounded retry and complete the durable work unit. The dedicated new regression also proves retry-time selection behaviour.
+- At the exact head above, Offline verification regression checks passed; First-pass writing regression passed; the isolated offline CPU profile passed and uploaded 40 profile files. No live credentials were available to that profiling job. No measured production CPU claim is made from this offline result.
+- Rusty Source CI and fast PR feedback were cancelled by GitHub rather than reporting test failures. Fast PR feedback is being retried; Source CI still needs a completed exact-head result. Do not merge or deploy until that gate is green and the full PR check set is reconciled.
+- No production deployment, Workflow/Cron change, D1/KV write, public Moltbook action, challenge replay, or synthetic heartbeat has occurred. No safeguards or budgets were relaxed.
