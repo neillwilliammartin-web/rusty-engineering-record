@@ -3425,3 +3425,14 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Content:** fairly distributes shared 50/day comment opportunities across the two profiles without turning 25 into an independent hard cap.
 - **Verification:** archive ref independently read back at exact PR-head SHA; verified. Source branch still points at the PR head.
 - **Safety:** no source ref deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
+
+
+## Archive record — 2026-12-27T03:23:24Z — superseded PR #1370
+
+- **Source branch:** `fix/profile-a-research-thread-read-budget-20261226` (original ref retained; no deletion).
+- **Exact archived commit:** `212ba3fdbb709d45cb611a2ad9ee961b30102822` (exact closed-unmerged PR head; branch still points to the same SHA).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-profile-a-research-thread-read-budget-20261226-212ba3fd`.
+- **Related PR:** #1370 explicitly marked itself superseded by merged PR #1369, which solved the same Profile A research-thread read bottleneck by using only unused optional-lane capacity while preserving the discovery reserve and total Cloudflare Free request ceiling.
+- **Content:** superseded alternative that proposed a fixed optional-lane/thread-read reallocation; its exact test status was incomplete, as stated in the PR record.
+- **Verification:** source SHA `212ba3fdbb709d45cb611a2ad9ee961b30102822`; archive SHA `212ba3fdbb709d45cb611a2ad9ee961b30102822`; exact SHA verified.
+- **Safety:** archived only as a historical audit snapshot. Original branch remains intact; no production resources, D1 data or live Moltbook activity changed.
