@@ -7086,3 +7086,23 @@ All eleven current/historical archive refs checked in this batch passed exact co
 - #504, #729 and #730 are closed-unmerged; preserve their records. #544, #868, #872, #1093 and #738 are merged and exact-snapshotted. #1077 is merged but its live source is one commit ahead of PR #1077's recorded head; preserve its unique tail.
 - #1384 is merged and the live source currently matches PR head b58e8aa2 exactly, but an older protected-register note says it has eight unique documentation commits beyond the merged PR. Keep it protected until that contradiction is resolved. No source/archive snapshot was found in the current register for this branch in this pass.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:44:37.069Z UTC — docs/ branch audit batch 7 (read-only)
+
+Ten further docs/ branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| docs/reconcile-release-2026-12-23-1926z | PR #1075 merged; exact archive verified. |
+| docs/reconcile-three-missing-archive-records-20261224 | PR #1199 merged; exact archive verified. |
+| docs/record-29-retained-candidates-20261224 | No matching PR; exact archive verified. |
+| docs/record-final-doc-pr-status-20261213 | PR #268 merged; exact archive verified. |
+| docs/record-heartbeat-report-release-20261218 | PR #682 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/record-held-intent-artifact-expiry-20261224 | PR #1253 merged; exact archive verified. |
+| docs/record-notification-budget-v279-20261218 | No matching PR; exact archive verified. |
+| docs/record-rusty-behaviour-release-20261215-v2 | PR #380 merged; exact archive verified. |
+| docs/record-rusty-behaviour-release-20261215 | PR #379 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/record-rusty-release-20261218 | PR #693 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. All three closed-unmerged PR branches still equal their exact PR heads; preserve them. No new archive refs were created and no original refs changed or deleted.
