@@ -1,3 +1,9 @@
+## 2026-12-27T09:33:56.046Z UTC — explicit ordering for scheduled CPU history
+
+The shared scheduled-invocation GraphQL query now requests `orderBy: [datetime_ASC]` for both 24-hour partitions and the targeted missing-slot lookup. Cloudflare Analytics sorting documentation states that explicit ordering uses the dataset primary key as an additional ordering key for consistent results. This improves determinism but does not prove the runner inconsistency's root cause and does not replace strict completeness checks. The bounded zero-match retry remains limited to three total read-only targeted reads, 20 seconds apart; exactly one matching real record is required. The 48/48 and 96/96 gates and all other release safeguards remain unchanged.
+
+---
+
 ## 2026-12-27T09:33:51.766Z UTC — sorted scheduled CPU queries with bounded exact-slot recovery
 
 - The prior controlled release stopped before upload at 47/48 in partition 2; targeted lookup for `2026-12-27T07:45:00Z` returned zero under the release runner credential.
