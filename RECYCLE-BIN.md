@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T01:25:00Z
+
+- **Source branch:** `fix/reuse-profile-check-summary-across-public-continuations-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `70188354c5688289286081b1f712699dd0218492` (exact tested PR #1443 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-reuse-profile-check-summary-across-public-continuations-20261227-70188354`.
+- **Related PR:** #1443 merged as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`; controlled release run #52037535132 deployed Worker v457 at 100%.
+- **Content:** carry the latest profile-check summary forward after each same-heartbeat public-action continuation, preventing a redundant profile GET and a Worker subrequest-budget failure on later continuations. Regression coverage reproduces readback-only recovery -> first continuation profile check -> second continuation reuses the refreshed summary.
+- **Disposition:** merged and deployed. Exact tested PR-head snapshot retained for audit/recovery. Original source branch and commit remain intact. No production D1 writes/migration, public activity, synthetic heartbeat or protected evidence resource was altered by this archive action.
+
+---
+
 # Archive record — 2026-12-27T01:05:00Z
 
 - **Source branch:** `fix/rusty-deferred-rss-workflow-stop-20261227` (original ref retained; no deletion).
