@@ -8108,3 +8108,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - GPT-OSS output-budget branch PR #572 merged; live tip and archive match exact SHA 067e48cc3923cb3234b9989c4c6d971a8ba2b880. This is historical branch cleanup only; Gemma 4 26B remains Rusty's brain and no model/config change was made.
 - #1356/#1143/#708 merged and current source/archive snapshots are exact. #929 closed-unmerged; live source is three commits ahead of its PR head, and the later current tip matches its separate exact archive snapshot. Preserve the unique tail and closed-unmerged history.
 - All five current source/archive comparisons exact. No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:25:19.057Z UTC — fix/ Workflow cleanup and recovery-tail audit, batch 24 (10 branches)
+
+- Ten original refs screened. Five existing archive refs independently matched exact source SHAs: merged #1024 `fix/rusty-workflow-api-optional-metadata-release-20261223`; merged #973 `fix/rusty-workflow-cleanup-preserve-instances-20261222`; merged #972 `fix/rusty-workflow-registration-cleanup-20261222`; closed-unmerged/superseded #1439 `fix/rusty-workflow-continuation-event-idempotency-20261227`; and closed-unmerged/superseded #1493 `fix/separate-cloudflare-analytics-token-20261227`. For #1024/#973/#972, comparisons confirm zero source-only commits (0 ahead / 1 behind).
+- Preserve `fix/rusty-workflow-binding-readback-jq-20261223`: closed-unmerged #1030 and seven unique commits beyond merged #1029, changing the guarded live-release workflow, release marker and staging tests. Preserve `fix/rusty-workflow-call-input-type-20261216` (no matching PR), and `fix/rusty-writing-notification-reliability-20261216` (no PR; unique notification/follow-reconciliation regression coverage).
+- Preserve `fix/rusty-writing-readback-combined-20261216` (26 commits beyond merged #505) and `fix/scheduled-post-recovery-same-day-only-20261216` (14 commits beyond merged #503). Their current source histories are materially larger than the merged PR snapshots; do not archive or discard them.
+- No new archive refs. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action; no secret was created or changed.
