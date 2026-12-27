@@ -1,3 +1,8 @@
+## RUSTY-20261227-019 — 2026-12-27T02:40:15Z — add end-to-end coverage for bounded notification batch path
+
+- **Test gap:** the D1 repository regression proved atomic batch writes, while the notification synchronizer's three-record bounded batch path did not yet have a direct integration test.
+- **Decision:** add a focused sync test proving three stale records use one bulk job lookup and one atomic expiry batch, with a visible-unverified reply job left held/readback-only and no drafting.
+- **Safety:** test-only change; no production D1 writes, public actions, challenge replay, synthetic heartbeat or deployment.
 ## RUSTY-20261227-018 — 2026-12-27T02:39:00Z — complete post-activation natural Cron evidence in reserve fixture
 
 - **CI finding:** the exact 01:45 incident was now correctly before the candidate activation boundary, but the analytics fixture ended at 02:05 UTC and therefore contained no natural Cron invocation after the 01:50 candidate activation.
