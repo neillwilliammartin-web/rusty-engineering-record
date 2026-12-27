@@ -680,3 +680,14 @@ Continue docs/ from cursor MTYw in another bounded ten-branch batch. Preserve un
 ## Next safe step
 
 Continue docs/ from cursor MTgw in a bounded ten-branch batch. Keep closed-unmerged and unmatched evidence branches protected.
+
+
+## 2026-12-27T22:38:36.313Z UTC — docs/ branch audit, batch 6
+
+- Ten branches screened; all ten have merged PRs (#1231, #1235, #1234, #1229, #1238, #1358, #262, #836, #741, #1375). All ten current tips matched existing exact-SHA snapshots.
+- Correction to earlier handover note: #1358 branch tip 224be56fbc6087065d43ef1735d25974e218a29e is exactly the PR head according to current GitHub PR metadata and source/archive comparison; the earlier “10 unique commits beyond PR head” claim is not supported. Keep the handover as useful evidence, but do not claim a unique post-PR tail.
+- No new archive refs or original-ref changes. No production/public activity.
+
+## Next safe step
+
+Continue the docs/ family from the next page cursor (Mzc0), in ten-branch batches. Keep source refs intact and verify archive SHA plus PR-head relationship before classifying.
