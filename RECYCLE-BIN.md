@@ -5675,3 +5675,21 @@ The following eight PRs are closed/merged. Each original source branch tip was i
 | #1318 | `release/trigger-consolidated-heartbeat-fix-20261224` | `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d` | `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224-b62eb0bd` |
 
 Do not delete, move, rewrite, force-update or alter original refs. No runtime or production action.
+
+
+## 2026-12-27T21:40:05Z — eight merged PR branches archived and verified
+
+Created the following eight archive refs at exact merged PR-head SHAs. For every entry, the archive ref and original source branch were independently read back after creation and both matched the expected SHA. A 200-item PR inventory confirmed exactly one merged PR per source branch and no branch-only tail. All original source refs remain unchanged.
+
+| PR | Original branch | Exact SHA | Archive ref | Verification |
+|---|---|---|---|---|
+| #1345 | `fix/public-action-attempt-wake-accounting-20261225` | `983f38b90524cd91cc38ca1e1af02811a2bbf9f6` | `archive/recycle-bin/2026-12/branch-fix-public-action-attempt-wake-accounting-20261225-983f38b9` | PASS — archive and original source refs independently read back to exact SHA |
+| #1343 | `fix/wake-readback-not-attempt-20261225` | `9b84c5b76978ff7de873b0e8024c30be13fcaf07` | `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225-9b84c5b7` | PASS — archive and original source refs independently read back to exact SHA |
+| #1342 | `fix/heartbeat-wake-public-action-report-20261225` | `545aef35940e4557516a80b4bcb37b722fccf983` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-wake-public-action-report-20261225-545aef35` | PASS — archive and original source refs independently read back to exact SHA |
+| #1340 | `fix/durable-discussion-job-ids-in-heartbeat-reports-20261225` | `4589ae28846e4b8c3eeea47123d639cd80430c50` | `archive/recycle-bin/2026-12/branch-fix-durable-discussion-job-ids-in-heartbeat-reports-20261225-4589ae28` | PASS — archive and original source refs independently read back to exact SHA |
+| #1339 | `fix/readback-completion-continuation-20261225` | `f3c70dce86b18c83d8e336778d3c38de1682e48a` | `archive/recycle-bin/2026-12/branch-fix-readback-completion-continuation-20261225-f3c70dce` | PASS — archive and original source refs independently read back to exact SHA |
+| #1335 | `candidate/rusty-notification-reply-continuation-20261225` | `72d82c3104db411cbce448e41a4bbd6b03d15af5` | `archive/recycle-bin/2026-12/branch-candidate-rusty-notification-reply-continuation-20261225-72d82c31` | PASS — archive and original source refs independently read back to exact SHA |
+| #1321 | `release/trigger-settled-reservation-heartbeat-remediation-20261224` | `7e0ce309e055da8458e9a7052bd38d0b52210171` | `archive/recycle-bin/2026-12/branch-release-trigger-settled-reservation-heartbeat-remediation-20261224-7e0ce309` | PASS — archive and original source refs independently read back to exact SHA |
+| #1318 | `release/trigger-consolidated-heartbeat-fix-20261224` | `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d` | `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224-b62eb0bd` | PASS — archive and original source refs independently read back to exact SHA |
+
+Eight archive refs added: repository total rises from 3,768 to **3,776**; archive namespace rises from 2,034 to **2,042**. This is the exact increment from successful create/readback, not a fresh full pagination pass. No original ref deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action.
