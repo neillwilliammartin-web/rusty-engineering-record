@@ -5,7 +5,8 @@ import { createPublicActionIntent } from '../../src/domain/public-actions.js';
 import { createJob as createDomainJob } from '../../src/domain/jobs.js';
 
 function createJob(input) {
-  const payload = input.kind === 'thread-participation' && !input.payload?.sourceCreatedAt
+  const hasExplicitSourceCreatedAt = Object.prototype.hasOwnProperty.call(input.payload ?? {}, 'sourceCreatedAt');
+  const payload = input.kind === 'thread-participation' && !hasExplicitSourceCreatedAt
     ? { ...input.payload, sourceCreatedAt: new Date(Date.parse(input.createdAt ?? input.scheduledAt) - 60_000).toISOString() }
     : input.payload;
   return createDomainJob({ ...input, payload });
@@ -145,8 +146,14 @@ test('community executor passes submission verification into readback and persis
     async settleCommunityAction() { return true; },
     async releaseCommunityAction() { return true; },
     async getCommunityActionReservation() { return null; },
-    async getBudgetSnapshot() { return { committed: 0 }; },
-    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; },
+    async getBudgetSnapshot() {
+      return { status: 'available', committed: 0, used: 0, pending: 0, uncertain: 0, limit: 50, remaining: 50 };
+    },
+    async getCommunityActionBudgetSnapshot() {
+      return { status: 'available', buckets: { ordinary_comment: {
+        committed: 0, used: 0, pending: 0, uncertain: 0, remaining: 50
+      } } };
+    },
     async saveResearchRecord(record) { conversationRecords.push(record); return true; }
   };
   const communityActions = {
@@ -661,6 +668,7 @@ test('discussion jobs older than the discovery window expire before public submi
     sourceId: 'stale-before-submit',
     payload: {
       threadId: 'stale-before-submit',
+      sourceCreatedAt: null,
       commentText: 'A useful contribution.',
       commentDraftEditorialReview: validCommentEditorialReview,
       aiWriting: {
@@ -748,6 +756,7 @@ test('discussion jobs without source creation evidence are held before public su
     sourceId: 'missing-source-time',
     payload: {
       threadId: 'missing-source-time',
+      sourceCreatedAt: null,
       commentText: 'A useful contribution.',
       commentDraftEditorialReview: validCommentEditorialReview,
       aiWriting: {
