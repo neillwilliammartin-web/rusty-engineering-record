@@ -8207,3 +8207,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Four test/ branches screened. PRs #267, #1377 and #845 merged; #1407 closed-unmerged. All four current source tips match their selected PR heads exactly (4/4).
 - Exact archive snapshots already exist for #267, #1377 and #845. Preserve #1407 as closed-unmerged offline packet-validation evidence; do not archive it as retired or run it against production. The old claim that #1377 had 11 source-only commits is superseded: the current source tip is identical to its PR head, not 11 commits ahead.
 - No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:29:02.987Z UTC — verified-comment recovery, posting slots and Workflow branch audit, batch 26 (10 branches)
+
+- Ten original refs screened across verification OCR/precision, public-outcome reporting, visible-comment recovery, wake readback, daily post slots, Worker usage wording and Workflow metrics ingestion.
+- Six existing archive refs independently read back at exact source/PR-tip SHAs: merged #757 `fix/verified-public-outcome-reporting`; both historical snapshots for #1371 `fix/verified-visible-comment-recovery-isolation-20261226` (closed unmerged as superseded by #1372); #1373 `fix/visible-comment-recovery-final-20261226` (superseded by merged #1372); #1343 `fix/wake-readback-not-attempt-20261225`; and #1005 `fix/workflow-analytics-ingestion-buffer-20261223` (duplicate/superseded by merged #1007).
+- Preserve `fix/verification-ocr-and-notification-backlog-20261214`: 11 commits beyond merged #320. Preserve `fix/verification-precision-diagnostic-20261223` (#1100 closed unmerged), `fix/verified-workflow-incidents-20261225` (#1347 closed unmerged), and the current visible-comment-recovery source branch (both #1371/#1373 histories are closed unmerged; #1372 is the merged successor, and exact historical snapshots are retained).
+- Preserve unique post-merge tails: `fix/wake-readback-not-attempt-20261225` (two reporting/test commits beyond #1343), `fix/wire-daily-post-slot-scheduler-20261225` (two Workflow runtime/test commits beyond #1354), and `fix/worker-usage-model-plan-clarity-20261222` (one workflow commit beyond #999). #1005 source tip is contained in merged #1007 and its exact snapshot is verified.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
