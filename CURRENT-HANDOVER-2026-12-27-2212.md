@@ -383,3 +383,14 @@ Finish the remaining `feat/` branches in one small batch, then move to the next 
 ## Next safe step
 
 Continue the candidate/ family with the next bounded batch. Keep release-marker automation references and divergent public-readback work protected until their dependencies are reconciled.
+
+
+## 2026-12-27T22:29:30.158Z UTC — feat/ branch audit, batch 5 (final)
+
+- Final nine branches screened; eight PR records across eight branches. One unmatched Social Pulse error branch remains protected.
+- Eight existing archive/source pairs verified identical (8/8, zero SHA mismatches). #534 and #519 are merged; all other matched PRs are closed-unmerged and originals remain protected.
+- The 55-action cap branch #918 is historical only and conflicts with the current 50/day limit. Specialist-routing experiments do not change Gemma 4 26B as Rusty's default. No new archive refs or original-ref mutations; no production/public activity.
+
+## Next safe step
+
+The `feat/` audit is complete. Verify the branch-search continuation is empty, then select the next branch family and continue in bounded batches. Do not alter protected work or PR #1503.
