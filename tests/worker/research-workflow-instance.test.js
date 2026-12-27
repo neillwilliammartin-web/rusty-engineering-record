@@ -1918,7 +1918,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
     completionReason: 'idle',
     deadlineReached: false
   };
-  await runResearchWorkflowInstance({
+  const workflowOutcome = await runResearchWorkflowInstance({
     event: {
       payload: {
         heartbeatId: runId,
@@ -2000,6 +2000,13 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   });
 
   const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.equal(workflowOutcome.heartbeatCompletionStatus, 'completed');
+  assert.equal(workflowOutcome.pendingHeartbeatCompletion, null,
+    'the final Workflow result must not retain a completion record after the report step finalises it');
+  assert.equal(workflowOutcome.heartbeatState.activeRun, null,
+    'the final Workflow result must expose the persisted post-finalisation lease state');
+  assert.equal(workflowOutcome.heartbeatState.lastRun?.runId, runId);
+  assert.equal(workflowOutcome.heartbeatState.lastRun?.finishedAt, actualWorkflowFinish);
   assert.equal(state.lastRun.finishedAt, actualWorkflowFinish);
   assert.equal(reportEvent.at, slot,
     'the logical heartbeat event retains its scheduled-slot timestamp for idempotency');
