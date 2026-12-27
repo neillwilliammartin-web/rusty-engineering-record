@@ -1,3 +1,13 @@
+## 2026-12-27T09:14:44.464Z UTC — read-only scheduled CPU query completeness handling
+
+- The release verifier may retry only the dedicated Cloudflare `workersInvocationsScheduled` GraphQL query. It is a read-only query (HTTP POST transport, no mutation); this exception is confined to release preflight and does not change the non-retry rule for Moltbook public POSTs or one-use verification submissions.
+- Retry is bounded to five total attempts, 30 seconds apart, only while the returned scheduled CPU rows, unique expected slots or GraphQL result remain incomplete. Every attempt logs the exact UTC window and sanitized received/valid/unique/missing/duplicate/error counts.
+- The final result still passes through the unchanged 96-slot strict evaluator. No sample is fabricated, filled, duplicated or substituted. A persistent gap, duplicate, wrong script/Cron/status/time, GraphQL error, CPU threshold breach or Free/D1 reserve breach still blocks deployment.
+- The 48-hour window, 10-minute ingestion boundary, 96 natural :15/:45 slots, CPU limits, Cloudflare Free/D1 reserves, no-write/migration, heartbeat-idle, exact artifact, binding, 100% traffic and unchanged Cron gates are unchanged.
+- This is release-preflight tooling only. No Worker runtime change or production write. No manual retry of the failed run, direct upload or gate bypass.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
