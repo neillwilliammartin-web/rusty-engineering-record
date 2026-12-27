@@ -1,3 +1,8 @@
+## RUSTY-20261227-025 — 2026-12-27T02:55:20Z — correct two stale discussion fixture assumptions
+
+- **CI finding:** one stale-discussion test still used the old `listOpenJobs` path while the engine now refreshes via `listDueJobs`; a separate Workflow handoff fixture lacked the source thread creation timestamp required by the new freshness gate.
+- **Decision:** make the stale-job test return its candidate from `listDueJobs`, and give the handoff test explicit source creation evidence within its 72-hour window.
+- **Safety:** test-only changes; production stale-source checks, public-write caps, and readback-only handling remain unchanged. No D1 writes, public activity, or deployment.
 ## RUSTY-20261227-024 — 2026-12-27T02:52:00Z — correct heartbeat test source-age fixtures
 
 - **CI finding:** the shared heartbeat test-job helper stamped every discussion with the current test time even when a deliberately old scheduled source time was supplied. A direct submission-time handoff fixture also omitted the source timestamp required by the production gate.
