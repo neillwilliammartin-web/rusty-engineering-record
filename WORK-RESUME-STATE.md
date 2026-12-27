@@ -1,5 +1,36 @@
 # Work Resume State
 
+## 2026-12-27T11:55:40Z UTC — PR #1497 merged; controlled release #52104751457 running
+
+### Production
+- Worker `rusty-moltbook-live` remains v473; version `cacfde78-3218-41df-8236-c13ebf302b74`; deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`; 100% traffic.
+- Deployed source `f10759a4a42d6ba15a127d136234477f62379201`; bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- Release branch head/merge SHA is `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. Controlled release #52104751457 started automatically; exact-head guard passed; merge-SHA writing passed; merge-SHA Source CI and offline CPU profile are still running. No upload/staging/promotion yet.
+- PR #1497 exact head `f7d4785fd6e5148c70647a18c2550373b8220d04`; all four exact-head checks passed (2,502/2,502 full suite, fast feedback, writing, offline CPU profile). PR merged. Open PRs: 0.
+
+### Fix under release
+- Profile B's budget-deferred discovery scan previously returned step status `completed` instead of `deferred`, causing the post-notification research loop to select the same incomplete finaliser again in the same heartbeat.
+- PR #1497 propagates `deferredDiscoveryScanId` as `deferred`, preserving the durable plan for a later natural B wake and allowing notifications to finish. No discovery/request/thread-read/public-action limits were raised.
+- PR #1496 is closed unmerged and its original branch/ref remains protected until the replacement is deployed and naturally validated. PR #1493 remains parked.
+
+### Live evidence and next steps
+- Twelve natural heartbeats 06:15–11:45 completed; 12/12 scheduled Cron invocations below 10 ms; 90 notifications persisted; zero public writes.
+- Profile A checkpoint improvement confirmed at 10:15 and 11:15. Profile B 11:45 scan remains durably due; after the fix is live, the next natural B wake should finish the deferred scan without a same-wake finaliser retry.
+1. Continue monitoring existing release run #52104751457; do not manually dispatch or bypass gates.
+2. If release succeeds, independently verify exact Cloudflare Worker version, 100% traffic, bundle hash, Workflow/D1/AI bindings and unchanged Cron. If it fails, diagnose exact gate and keep v473 live.
+3. Review natural 12:15 Profile A and 12:45 Profile B; no synthetic triggers.
+4. Keep Notion report/board current. Canva remains UNVERIFIED / NOT RECONCILED; no saved changes.
+5. Archive PR #1496 exact head only after #1497 release and natural validation; original ref remains protected meanwhile.
+
+### Standing constraints
+£0 / Cloudflare Free; Gemma 4 26B remains default. No synthetic heartbeats, manual triggers, restart/pause, challenge replay, direct Worker upload, D1/KV writes/migrations, paid services or secret exposure. Public-only; shared 50/day published comment/reply cap; max 3 public actions/heartbeat; 21-second spacing; no blind resend. Green rendered Verified badge required for public PASS.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1155.md`.
+
+---
+
+# Work Resume State
+
 ## 2026-12-27T11:54:30Z UTC — v473 live; PR #1497 is the sole candidate
 
 ### Production
