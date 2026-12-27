@@ -2101,7 +2101,6 @@ async function draftNotificationReplyWorkUnit({
       draftAttemptsUsedBefore >= MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY) {
     throw new Error('notification-draft-attempt-budget-inconsistent');
   }
-  const remainingDraftAttempts = MAX_NOTIFICATION_DRAFT_ATTEMPTS_PER_UTC_DAY - draftAttemptsUsedBefore;
   const maxRewriteAttempts = 0; // First-pass-only public reply drafting.
   // Preserve the previous QA result before the in-progress marker is
   // written. The next draft receives only structured diagnostics,
