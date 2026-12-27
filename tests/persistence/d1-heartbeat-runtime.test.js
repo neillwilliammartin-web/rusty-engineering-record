@@ -1081,7 +1081,7 @@ test('persistent thread replies use the shared ordinary-comment budget', async (
   const comment = createJob({
     id: 'thread-comment-1', idempotencyKey: 'thread-comment-1-key',
     priority: 1, reason: 'useful discussion', kind: 'thread-participation',
-    sourceId: 'thread-42', payload: { text: 'A useful contribution', commentDraftEditorialReview: validCommentEditorialReview },
+    sourceId: 'thread-42', payload: { text: 'A useful contribution', commentDraftEditorialReview: validCommentEditorialReview, sourceCreatedAt: new Date(Date.parse(clock.now()) - 60_000).toISOString() },
     createdAt: clock.now(), scheduledAt: clock.now()
   });
   await runtime.repository.saveJob(comment);
@@ -2515,7 +2515,8 @@ test('uncertain community reply is rechecked after restart without a second publ
       commentText: 'Rusty has a useful follow-up.', commentDraftEditorialReview: validCommentEditorialReview, followUp: true,
       followUpCount: 1, pendingReplyJobId: 'uncertain-conversation-reply',
       joinedAt, lastCommentCount: 4, lastCommentIds: ['human-4'], newCommentsSinceJoin: 2,
-      creativeInspirationIds: ['inspiration-follow-up'], creativeResearchIds: ['research-follow-up']
+      creativeInspirationIds: ['inspiration-follow-up'], creativeResearchIds: ['research-follow-up'],
+      sourceCreatedAt: new Date(Date.parse(joinedAt) - 60_000).toISOString()
     }
   }));
 
