@@ -340,3 +340,14 @@ Continue the `feat/` family with the next ten branches. Keep all closed-unmerged
 ## Next safe step
 
 Continue the candidate/ family in small batches. Preserve unique diagnostics, safety evidence and closed-unmerged work even when an exact archive snapshot exists.
+
+
+## 2026-12-27T22:28:17.418Z UTC — feat/ branch audit, batch 3
+
+- Ten branches screened; eight PR records across seven branches. Three unmatched branches remain protected.
+- Seven existing archive/source pairs verified identical (7/7, zero SHA mismatches). Only #370 is merged; all other matched PRs are closed-unmerged and their originals remain protected.
+- No new archive refs or original-ref mutations. No production or public activity.
+
+## Next safe step
+
+Continue the `feat/` family with the next ten branches, retaining all closed-unmerged and unmatched work unless exact successor/equivalence is proven.
