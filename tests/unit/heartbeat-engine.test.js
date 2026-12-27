@@ -2448,7 +2448,7 @@ test('notification replies cannot exceed the shared three-comment heartbeat cap'
   assert.equal(h.heartbeatState.notificationReplyActionsByHeartbeat?.count ?? 0, 0);
 });
 
-test('notification replies and ordinary comments share the full 50/day pool', async () => {
+test('notification replies keep their 15/day sub-cap without blocking ordinary comments', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({
     now,
@@ -2469,11 +2469,12 @@ test('notification replies and ordinary comments share the full 50/day pool', as
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(result.status, 'processed');
+  assert.equal(result.status, 'deferred');
   assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.publicWrites, 1);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(result.job.reason, 'notification-reply-daily-limit');
+  assert.equal(result.publicWrites, 0);
+  assert.notEqual(h.heartbeatState.notificationReplyDailyLimitHold, null);
+  assert.equal(h.platform.writes.length, 0);
 
   h.clock.advanceBy(21_000);
   const ordinary = job('ordinary-after-notification', 'ordinary-comment', 2, h.clock.now());
@@ -2487,11 +2488,11 @@ test('notification replies and ordinary comments share the full 50/day pool', as
 
   assert.equal(spillover.status, 'processed');
   assert.equal(spillover.publicWrites, 1);
-  assert.equal(h.platform.writes.length, 2);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
+  assert.equal(h.platform.writes.length, 1, 'the notification-only sub-cap must not consume ordinary comment capacity');
+  assert.notEqual(h.heartbeatState.notificationReplyDailyLimitHold, null);
 });
 
-test('a legacy 15/day notification-only hold is cleared so replies use the shared pool', async () => {
+test('a persisted 15/day notification-only hold continues to block notification replies', async () => {
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({ now, visibleIds: ['legacy-notification-subcap'] });
   h.heartbeatState.notificationReplyDailyLimitHold = {
@@ -2510,10 +2511,18 @@ test('a legacy 15/day notification-only hold is cleared so replies use the share
     heartbeatState: h.heartbeatState
   }, h.ports);
 
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null);
+  assert.deepEqual(h.heartbeatState.notificationReplyDailyLimitHold, {
+    status: 'exhausted',
+    resetAt: '2026-12-20T00:00:00.000Z',
+    reason: 'notification-reply-daily-limit',
+    limitingBuckets: ['notificationReplies'],
+    snapshot: { status: 'exhausted', committed: 15, dailyLimit: 15, workingLimit: 15, remaining: 0 }
+  });
   assert.equal(result.job.kind, 'notification-reply');
-  assert.equal(result.status, 'processed');
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(result.job.state, 'deferred');
+  assert.equal(result.job.reason, 'notification-reply-daily-limit');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
 });
 
 test('shared 50-per-day exhaustion is identified as Rusty internal policy with its exact counters', async () => {
