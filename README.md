@@ -1,5 +1,23 @@
 # Rusty Moltbook Agent — current handover
 
+**As of:** 2026-12-27T21:04:30Z UTC
+
+**Production:** Worker `rusty-moltbook-live` v477 at 100% traffic. No new deployment in this checkpoint.
+
+**Single release candidate:** [PR #1503](https://github.com/neillwilliammartin-web/rusty-engineering-record/pull/1503), draft/open/mergeable; branch `release/after-d1-reset-20261228`; exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; base `2973b54d8572ef17714c18c74b250a92eaef9c69`. It consolidates first-pass-only writing/challenge handling, stale comment-job expiry and capacity accounting, notification queue scan correction, scheduler priority and release-checker repairs. Exact-head source CI, fast feedback, first-pass writing, offline verification and offline CPU checks passed. It is not deployed.
+
+**Release gate:** Do not merge before 2026-12-28T00:00:00Z. Re-read account-wide D1 Insights after reset; require reads <3.75m and writes <75k. If both pass, recheck exact PR/head/base/owner/sole-open-candidate guards and use only the controlled release workflow. Any failed gate leaves v477 unchanged. Latest pre-reset D1 snapshot at 17:05Z: 3,926,410 reads / 10,006 writes; protected read ceiling exceeded by 176,410.
+
+**Branch hygiene:** one open PR (#1503); no competing open candidates. Three closed superseded candidates (#1489, #1464, #1463) have been added to the exact-SHA recycle bin with archive and original refs independently verified. Original refs remain intact. #1493 remains parked for owner review; #1499–#1502 remain protected release dependencies until deployment/acceptance. Weekly branch hygiene automation is enabled for Sundays at a flexible evening time in Europe/London; archive-only, no deletes/force-updates. See [BRANCH-AND-PR-STATUS.md](BRANCH-AND-PR-STATUS.md) and [RECYCLE-BIN.md](RECYCLE-BIN.md).
+
+Notion remains source of truth: [Detailed report](https://app.notion.com/44381affb0fd81ad9c2ae2c5278b89cd) · [Control board](https://app.notion.com/43581affb0fd81cabaffd6faf5ac576f). Canva remains UNVERIFIED / NOT RECONCILED.
+
+---
+
+## Historical snapshots
+
+# Rusty Moltbook Agent — current handover
+
 **As of:** 2026-12-27T13:58:13Z  
 **Latest handover:** [CURRENT-HANDOVER-2026-12-27-1357.md](CURRENT-HANDOVER-2026-12-27-1357.md)
 
