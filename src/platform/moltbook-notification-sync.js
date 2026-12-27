@@ -1368,6 +1368,7 @@ const POLICY_UPGRADE_FROM_VERSIONS = new Set([
   'notification-reply-draft-v5', 'notification-reply-draft-v4', 'notification-reply-draft-v3'
 ]);
 const MAX_NOTIFICATION_REPLY_AGE_MS = 72 * 60 * 60 * 1000;
+const MAX_NOTIFICATION_EXPIRIES_PER_STEP = 3;
 const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
   'public-readback-not-confirmed',
   'public-readback-unavailable',
@@ -2670,10 +2671,17 @@ export function createMoltbookNotificationSynchronizer({
       // jobs pending forever. Existing public submissions awaiting verification
       // are preserved by READBACK_ONLY_NOTIFICATION_JOB_REASONS and remain GET-only.
       let expiredNotificationCount = 0;
+      let expiryAttempts = 0;
+      let expiryBatchLimitReached = false;
       const expiryWarnings = [];
       for (const notification of records) {
         if (!notification || notification.acknowledgedAt || notification.retiredAt ||
             notification.expiredAt || !isNotificationReplyExpired(notification.receivedAt, at)) continue;
+        if (expiryAttempts >= MAX_NOTIFICATION_EXPIRIES_PER_STEP) {
+          expiryBatchLimitReached = true;
+          continue;
+        }
+        expiryAttempts += 1;
         try {
           const expiry = await expireNotificationReplyWork(repository, notification, at);
           if (expiry.expired) expiredNotificationCount += 1;
@@ -2682,6 +2690,7 @@ export function createMoltbookNotificationSynchronizer({
           expiryWarnings.push('notification-expiry-write-failed');
         }
       }
+      if (expiryBatchLimitReached) expiryWarnings.push('notification-expiry-batch-limit-reached');
       const activeRecords = records.filter(notification =>
         !notification?.acknowledgedAt && !notification?.retiredAt &&
         !notification?.expiredAt && !isNotificationReplyExpired(notification?.receivedAt, at)
@@ -3093,11 +3102,18 @@ export function createMoltbookNotificationSynchronizer({
 
       let expiredNotifications = 0;
       let expiredReplyJobs = 0;
+      let notificationExpiryAttempts = 0;
+      let notificationExpiryBatchLimitReached = false;
       const expiredReplyJobIds = new Set();
       const expiryWarnings = [];
       const expiredPendingNotificationIds = new Set();
       for (const pendingNotification of pendingNotificationRecords) {
         if (!isNotificationReplyExpired(pendingNotification?.receivedAt, checkedAt)) continue;
+        if (notificationExpiryAttempts >= MAX_NOTIFICATION_EXPIRIES_PER_STEP) {
+          notificationExpiryBatchLimitReached = true;
+          continue;
+        }
+        notificationExpiryAttempts += 1;
         try {
           const expiry = await expireNotificationReplyWork(repository, pendingNotification, checkedAt);
           if (expiry.expired) expiredNotifications += 1;
@@ -3112,8 +3128,12 @@ export function createMoltbookNotificationSynchronizer({
           expiredPendingNotificationIds.add(pendingNotification.id);
         }
       }
+      if (notificationExpiryBatchLimitReached) {
+        expiryWarnings.push('Notification expiry is being processed in small batches; remaining old records will be retired on later natural heartbeats.');
+      }
       pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
-        !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
+        !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt &&
+        !isNotificationReplyExpired(item?.receivedAt, checkedAt)
       );
       // Keep the linked-job result from the joined pending-notification read.
       // The comment scan later in this wake can reuse it instead of issuing
