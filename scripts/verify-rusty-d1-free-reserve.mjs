@@ -499,7 +499,7 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, analyticsHeaders,
     for (let attempt = 1; attempt <= maxTargetedAttempts; attempt += 1) {
       const lookupResponse = await requestCloudflareJson(fetchImpl, url, {
         method: 'POST',
-        headers,
+        headers: analyticsHeaders,
         body: JSON.stringify({
           query: SCHEDULED_CPU_ANALYTICS_QUERY,
           variables: {
@@ -1453,7 +1453,7 @@ export async function runCloudflareFreeReserveCheck({
     scheduledCpuResponses.push(await recoverMissingScheduledCpuSlots(
       fetchImpl,
       CLOUDFLARE_API_BASE + '/graphql',
-      headers,
+      analyticsHeaders,
       accountId,
       window,
       index + 1,
