@@ -7130,3 +7130,8 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 - PR associations: #1429, #295, #1096, #916, #920, #195, #201, #747, #753 and #1080. Seven are merged; #916 (Social Pulse deployment readback), #201 (v138 platform access) and #1080 (v350 handover) are closed-unmerged and remain protected despite exact archive snapshots.
 - The seven merged branches are exact-snapshotted. The v446 release handover (#1429) is preserved at exact SHA e9c16ba2; older v135/v138/v278/v280 release notes are historical evidence only. No new archive refs or original-ref changes.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:46:29.591Z UTC — correction to protected documentation-tail list (#1358)
+
+The earlier protected-list bullet at line 5275 described docs/rusty-1141-heartbeat-release-handover-20261225 as having ten unique documentation commits beyond merged PR #1358. That claim is incorrect. Current PR metadata gives exact head SHA 224be56fbc6087065d43ef1735d25974e218a29e, and direct source-branch comparison is identical (0 ahead / 0 behind). The existing archive ref archive/recycle-bin/2026-12/branch-docs-rusty-1141-heartbeat-release-handover-20261225-224be56f independently matches the same SHA. Preserve this handover branch as useful release evidence, but do not describe it as having a unique post-PR tail. This correction supersedes only the stale unique-tail wording; it does not remove the branch from the protected evidence set.
