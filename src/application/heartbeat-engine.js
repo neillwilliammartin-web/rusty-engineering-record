@@ -2439,7 +2439,6 @@ export async function runHeartbeat(input, ports) {
     }
     return selected;
   };
-  let staleDiscussionJobsExpired = 0;
   const staleDiscussionJobIdsChecked = new Set();
   const expireStaleDiscussionJobs = async () => {
     if (staleDiscussionJobIdsChecked.size >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
@@ -2492,7 +2491,6 @@ export async function runHeartbeat(input, ports) {
       if (saved === false) continue;
       const index = input.jobs.findIndex(item => item.id === candidate.id);
       if (index >= 0) input.jobs[index] = expired;
-      staleDiscussionJobsExpired += 1;
     }
   };
   const refreshOpenJobs = async () => {
