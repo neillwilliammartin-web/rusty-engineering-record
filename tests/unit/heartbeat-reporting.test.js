@@ -3152,7 +3152,8 @@ test('report distinguishes a committed notification page from queued follow-up w
         replyWorkPendingCount: 3,
         discussionSourceDiagnostics: [
           { source: 'posts:new', status: 'available', itemCount: 40 },
-          { source: 'search:broad', status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted' }
+          { source: 'search:broad', status: 'deferred', itemCount: 0, reason: 'discovery-request-budget-exhausted' },
+          { source: 'submolt:technology', status: 'unavailable', itemCount: 0, errorCode: 'HTTP_ERROR', errorStatus: 503 }
         ]
       }
     }
@@ -3174,5 +3175,5 @@ test('report distinguishes a committed notification page from queued follow-up w
   assert.ok(report.problems.every(problem =>
     !problem.includes('before advancing the saved cursor')));
   const formatted = formatHeartbeatReport(report);
-  assert.match(formatted, /Protected discussion discovery sources: posts:new=available \(40\); search:broad=deferred \(0\) \[discovery-request-budget-exhausted\]/u);
+  assert.match(formatted, /Protected discussion discovery sources: posts:new=available \(40\); search:broad=deferred \(0\) \[discovery-request-budget-exhausted\]; submolt:technology=unavailable \(0\) \[HTTP_ERROR 503\]/u);
 });
