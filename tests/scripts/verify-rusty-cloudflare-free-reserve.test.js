@@ -1762,7 +1762,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
       }
       if (urlText.includes('/workflows/rusty-research-workflow/instances/') && urlText.includes('?simple=true')) {
         workflowInstanceLookups.push(urlText);
-        const match = urlText.match(/\/instances\/(rusty-online-\\d{17})\\?simple=true$/u);
+        const match = urlText.match(/\/instances\/(rusty-online-\d{17})\?simple=true$/u);
         if (!match) {
           return new Response(JSON.stringify({ success: false, errors: [{ message: 'invalid exact heartbeat instance path' }] }), {
             status: 400, headers: { 'content-type': 'application/json' }
