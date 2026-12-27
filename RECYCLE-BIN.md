@@ -6069,3 +6069,16 @@ Each live Git ref was independently fetched and matched the exact SHA recorded i
 | `archive/recycle-bin/2026-12/pr-1464-profile-a-release-marker-retry-4f6f2acb` | `4f6f2acb54c94d8a0bdb9acd3dc74f658ad06315` | PASS |
 
 No refs changed. Original refs remain untouched. This is incremental verification only.
+
+
+## 2026-12-27T22:14:04.767Z UTC — page-5 candidate decisions (no archive mutations)
+
+Three original `fix/*` refs were screened against their matching PR records:
+
+| Original branch | PR result | Exact branch-tip comparison | Decision |
+|---|---|---|---|
+| `fix/rusty-live-comment-cooldown-inbox-retry-20261215` | No matching PR found by exact head-branch search | No PR head available for merge comparison | Retain; unlinked work is not safe to archive without independent proof of supersession or duplication. |
+| `fix/rusty-original-post-comedy-20261218` | PR #737 merged at 2026-12-18T14:44:56Z; PR head `4deecbbedb1a80b7fa25fdee5ab391137d0f6eff` | Current original branch tip `90cec7a5e7fe6cf4fd8791c843173155349ad0bc`; two commits ahead of the merged PR head | Protect original; unique post-merge tail exists. No archive snapshot created. |
+| `fix/rusty-profile-read-and-inspiration-cooldown-20261215` | PR #445 closed, not merged; head `f115367fc73c181bfda0b108a38438b47b3f4037` | Original branch tip identical to PR head | Retain; unmerged work is not eligible for retirement. |
+
+All three decisions are **retain / no archive**. No original refs were changed, and no archive refs were created. This is a small targeted sample, not a complete branch inventory. PR #1503 remains open, draft and unmerged; its exact head/base are unchanged. No production, Cloudflare, D1/KV or public Moltbook actions occurred.
