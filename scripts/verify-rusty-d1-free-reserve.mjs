@@ -493,8 +493,8 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
   const recoveredGroups = [...groups];
   for (const slot of missingSlots) {
     const scheduledAt = slot * 60_000;
-    const lookupStart = new Date(scheduledAt - 30 * 60_000).toISOString();
-    const lookupUntil = new Date(scheduledAt + 30 * 60_000).toISOString();
+    const lookupStart = new Date(scheduledAt).toISOString();
+    const lookupUntil = new Date(scheduledAt + 60_000).toISOString();
     let recovered = null;
     for (let attempt = 1; attempt <= maxTargetedAttempts; attempt += 1) {
       const lookupResponse = await requestCloudflareJson(fetchImpl, url, {

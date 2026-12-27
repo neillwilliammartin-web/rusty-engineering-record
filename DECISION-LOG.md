@@ -1640,3 +1640,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Exact-head Source CI for PR #1490 found one failing assertion because the test assumed the targeted lookup always occupied GraphQL request index 3. The verifier recovers each partition immediately, so the request order varies with which partition is incomplete.
 - The test now locates targeted queries by their exact ±30-minute variables and checks the chronological order clause. This is test-only; production code is unchanged.
 - The new exact head must pass Source CI, fast feedback and first-pass writing before merge.
+
+
+## 2026-12-27T09:40:52.315Z — narrow targeted missing-slot query to the exact scheduled minute
+
+- Controlled release #52089212393 returned 47/48 rows in the second 24-hour partition. The exact 07:45 missing slot's one-hour targeted lookup returned only the adjacent 07:15 row on all three attempts; the release stopped before upload.
+- Independent Cloudflare read-only checks showed the actual 07:45:46 record is present in the exact one-minute interval [07:45:00, 07:46:00). Across all 48 rows in the full partition, actual `datetime` lagged `scheduledDatetime` by 0–1 seconds.
+- Decision: narrow each targeted lookup to the exact one-minute interval [scheduledAt, scheduledAt + 1 minute), retain exact scheduled-minute matching, chronological ordering, and up to three zero-match attempts 20 seconds apart. The original 48-hour window, 48/48 per partition, 96/96 total, final timestamp/status/Worker/Cron/CPU validation and all resource/deployment gates remain unchanged. Zero after three reads still fails closed; duplicate or malformed results still fail immediately.
+- This reduces query ambiguity; it does not substitute connected-tool data, widen acceptance, fabricate rows or change production runtime.
