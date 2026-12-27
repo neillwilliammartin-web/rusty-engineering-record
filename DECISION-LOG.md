@@ -1,3 +1,13 @@
+## 2026-12-27T11:53:20Z UTC — candidate v2 on latest release head; preserve deferred discovery status
+
+- PR #1496 passed all four exact-head checks, including the 2,502-test full offline suite, but the release branch advanced by two audit-only commits after the PR opened. The PR is therefore behind the current base and GitHub reports it unmergeable. No merge or deployment was attempted.
+- Recreated the same focused code/test patch on a fresh branch from the latest release head `6974238b2d28caf36392071fc5241946db68dda9`. This candidate propagates the existing `deferredDiscoveryScanId` as a `deferred` Workflow-step status so the post-notification research loop is skipped for that wake.
+- Regression coverage verifies that Profile B notification processing still runs, the scan is not falsely finalised, and the heartbeat remains completed-with-holds/incomplete at the research level. The seven-source, three-thread-read, optional-budget and all public-action protections remain unchanged.
+- New branch: `fix/profile-b-deferred-discovery-status-20261227-r2`. Exact-head CI is pending. PR #1496 is retained until the replacement candidate is open and validated; its branch/ref is not deleted. The replacement is the only candidate intended for merge.
+- No production Worker/Workflow/Cron/D1/KV or secret change, public Moltbook write, manual trigger, synthetic heartbeat or challenge replay.
+
+---
+
 ## 2026-12-27T11:51:37.884Z UTC — root cause confirmed for Profile B discovery-scan no-progress hold
 
 - Exact v473 Workflow step evidence shows the final protected source `search:agent-improvement` was deferred with reason `discovery-request-budget-exhausted` after the seven-request discovery lane reached 7/7. The plan checkpoint correctly records `allowSearches=true` and remaining-at-decision 1; the earlier `search:broad` consumed the final request.
