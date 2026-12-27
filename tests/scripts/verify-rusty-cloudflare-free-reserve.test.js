@@ -1892,6 +1892,108 @@ test('fails closed when Workflow inventory is incomplete or malformed', () => {
   }), /Workflow list is incomplete/);
 });
 
+test('retries underfilled scheduled Cron analytics until the exact 96-slot window is complete', async () => {
+  const calls = [];
+  const sleeps = [];
+  let graphAttempts = 0;
+  const fetchImpl = async (url, options) => {
+    calls.push({ url: String(url), method: options?.method });
+    let body;
+    if (String(url).endsWith('/graphql')) {
+      graphAttempts += 1;
+      body = graphAttempts < 3
+        ? graphqlResponse({ cpuSamples: Array.from({ length: 95 }, () => 1_000) })
+        : graphqlResponse();
+    } else if (String(url).endsWith('/settings')) {
+      body = workerSettingsResponse();
+    } else {
+      body = workflowResponse();
+    }
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date(until),
+    analyticsRetryAttempts: 3,
+    analyticsRetryDelayMs: 25,
+    sleepImpl: async milliseconds => { sleeps.push(milliseconds); }
+  });
+
+  assert.equal(graphAttempts, 3);
+  assert.deepEqual(sleeps, [25, 25]);
+  assert.equal(result.scheduledCpuSampleCount, 96);
+  assert.equal(result.scheduledCpuAnalyticsAttempts, 3);
+  assert.equal(calls.filter(call => call.url.endsWith('/graphql')).length, 3);
+});
+
+test('fails closed with actual and expected Cron sample counts after bounded analytics retries', async () => {
+  const sleeps = [];
+  let graphAttempts = 0;
+  const fetchImpl = async url => {
+    let body;
+    if (String(url).endsWith('/graphql')) {
+      graphAttempts += 1;
+      body = graphqlResponse({ cpuSamples: Array.from({ length: 95 }, () => 1_000) });
+    } else if (String(url).endsWith('/settings')) {
+      body = workerSettingsResponse();
+    } else {
+      body = workflowResponse();
+    }
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date(until),
+    analyticsRetryAttempts: 2,
+    analyticsRetryDelayMs: 10,
+    sleepImpl: async milliseconds => { sleeps.push(milliseconds); }
+  }), /95\/96 expected natural Cron samples in 2026-12-20T02:20:00.000Z\.\.2026-12-22T02:20:00.000Z/);
+
+  assert.equal(graphAttempts, 2);
+  assert.deepEqual(sleeps, [10]);
+});
+
+test('does not retry an overfull Cron analytics response', async () => {
+  let graphAttempts = 0;
+  const fetchImpl = async url => {
+    let body;
+    if (String(url).endsWith('/graphql')) {
+      graphAttempts += 1;
+      body = graphqlResponse({ cpuSamples: Array.from({ length: 97 }, () => 1_000) });
+    } else if (String(url).endsWith('/settings')) {
+      body = workerSettingsResponse();
+    } else {
+      body = workflowResponse();
+    }
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
+  };
+
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl,
+    now: new Date(until),
+    analyticsRetryAttempts: 4,
+    sleepImpl: async () => { throw new Error('overfull data must not be retried'); }
+  }), /97\/96 expected natural Cron samples/);
+  assert.equal(graphAttempts, 1);
+});
+
 test('performs read-only GraphQL and Workflow inventory requests for the current UTC day', async () => {
   const calls = [];
   const fetchImpl = async (url, options) => {
