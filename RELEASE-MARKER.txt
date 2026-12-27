@@ -1,3 +1,13 @@
+## 2026-12-27T09:40:55.592Z UTC — four-minute exact-slot lookup for scheduled Cron CPU recovery
+
+- Controlled release #52089212393 stopped before upload after partition 2 returned 47/48. The sorted ±30-minute targeted query for missing slot `2026-12-27T07:45:00Z` returned one valid neighbouring 07:15 record rather than the expected slot on all three attempts.
+- Independent read-only Cloudflare queries for `07:43–07:47Z`, `07:44–07:46Z` and `07:45–07:47Z` each returned exactly one real successful 07:45:46 record.
+- Candidate narrows only the targeted lookup to ±2 minutes around the expected scheduled minute (four-minute window), retains explicit `orderBy: [datetime_ASC]` and three zero-match attempts 20 seconds apart, and still requires exactly one actual record.
+- The recovered record must pass the original 48-hour window and strict Worker/status/Cron/unique-slot/CPU evaluator. The 10-minute ingestion boundary, 96/96 requirement, 48/48 partitions, CPU thresholds, Free/D1 reserve and all no-write/idle/traffic gates are unchanged.
+- This release marker triggers the existing controlled production workflow after merge. No manual dispatch, direct upload, staging promotion, fabricated sample or gate bypass.
+
+---
+
 ## 2026-12-27T09:33:56.046Z UTC — explicit ordering for scheduled CPU history
 
 The shared scheduled-invocation GraphQL query now requests `orderBy: [datetime_ASC]` for both 24-hour partitions and the targeted missing-slot lookup. Cloudflare Analytics sorting documentation states that explicit ordering uses the dataset primary key as an additional ordering key for consistent results. This improves determinism but does not prove the runner inconsistency's root cause and does not replace strict completeness checks. The bounded zero-match retry remains limited to three total read-only targeted reads, 20 seconds apart; exactly one matching real record is required. The 48/48 and 96/96 gates and all other release safeguards remain unchanged.
