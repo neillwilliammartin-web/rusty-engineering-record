@@ -1,3 +1,9 @@
+## RUSTY-20261227-005 — 2026-12-27T01:22:00Z — align the continuation fixture with the persisted wake slot
+
+- **Evidence:** First exact-head CI for PR #1442 passed first-pass writing but failed the same-heartbeat continuation fixture in three suites. The implementation correctly reused the supplied same-wake profile summary, so that continuation emitted no new profile-check event; the fixture still expected two profile-check events from the pre-fix behaviour.
+- **Decision:** Make the test assert zero new profile-check events when the same-wake summary is supplied, while retaining two independently scoped inbox-failure diagnostics. Add an assertion to the normal heartbeat snapshot test that the generated profile summary carries the exact scheduled wake slot.
+- **Validation:** Re-run exact-head targeted tests and all four required checks. No merge/deploy until every check passes.
+
 ## RUSTY-20261227-004 — 2026-12-27T01:19:00Z — reuse the same-wake profile check across continuations
 
 - **Evidence:** Natural Profile A heartbeat `rusty-online-20261227011500000` on v455 completed with holds. Its first continuation had a successful profile check at 01:17:27Z; the next continuation repeated `GET /api/v1/agents/profile` at 01:17:54Z and failed with `WORKER_SUBREQUEST_BUDGET_EXHAUSTED`. This exhausted the shared read allowance and prevented a further independent comment opportunity. The initial `profileCheckSummary` did not carry the `wakeSlot` that `canReuseProfileCheck` requires, so a same-heartbeat continuation could not recognise the still-current check.
