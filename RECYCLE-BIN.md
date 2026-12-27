@@ -7598,3 +7598,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - PR associations: #734 merged; #320 merged; #1100 closed-unmerged; #757 merged; #1371 closed-unmerged; #1347 closed-unmerged; #1373 closed-unmerged; #1343 merged; #1354 merged; #999 merged.
 - Preserve #1100's one-commit tail beyond its closed PR head; preserve #1371/#1373 divergent work (both current tips match the later exact snapshot; each is 7 ahead / 4 behind merged #1372). Preserve #1347 safety evidence. #734/#320/#757/#1343/#1354/#999 current tips match their PR heads exactly; #320's prior +11, #1343's +2, #1354's +2 and #999's +1 unique-tail claims are stale. No ref changed.
 - #1098/#319 stale-tail corrections from the previous batch remain confirmed. No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:05:46.266Z UTC — fix/ workflow, reconciliation and verification audit (10 branches)
+
+- Ten branches reviewed: workflow activation timestamp, unavailable-readback isolation, usage-model second-check, UTC post-attempt reconciliation, v323 budget readback, v359 heartbeat diagnostics, notification flow, decimal feedback/precision, and learning/comment variety.
+- Exact current source/archive matches confirmed for nine branches; unavailable-readback isolation source is two commits ahead of the PR #1325 head. Its current source tip has a separate exact snapshot already registered (`...-head-de7e5d91`), preserving reservation-identity regression work. The older PR-head snapshot is not the current branch tip.
+- PR #1028/#933/#1098/#319 merged; #1325/#1118/#1123/#321/#1099 closed-unmerged. Preserve all closed-unmerged branches. Also preserve #1098/#319 originals pending the register's historical equivalence review, despite exact current tip/PR/archive matches. Usage-model branch has no matching PR confirmed; register maps its archived SHA to merged PR #1000 and exact current snapshot. No new archive refs or original-ref changes.
+- Existing archive mappings for #321 and #1099 are exact; closed-unmerged status means retain. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
