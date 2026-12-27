@@ -516,3 +516,11 @@ Continue the docs/ family from cursor MTIw in a ten-branch batch. Keep closed-un
 ## Next safe step
 
 Continue the docs/ family from cursor MTMw in another bounded ten-branch batch. Treat documentation branches as evidence: preserve unique tails, owner handovers, audit records, unmatched branches and any closed-unmerged work.
+
+
+## 2026-12-27T22:34:01.515Z UTC — automation/* branch-family audit
+
+- Both automation/ branches correspond to merged PRs, but each retains unique work beyond its merge commit: #325 has 3 unique commits; #326 has 2.
+- Both existing archive snapshots match exact source tips (2/2, zero mismatches). Preserve both original refs; no new archive refs or ref mutations.
+- Do not enable automatic production promotion or release. Manual-only safeguard remains in force.
+- RECYCLE-BIN.md updated and read back. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
