@@ -1,3 +1,15 @@
+## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
+
+- PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
+- An independent connected read-only query returned 96/96 successful natural :15/:45 slots, but it is not the same credential/path as the runner and cannot override the failed release gate.
+- The next release-preflight fix adds up to three total reads of the dedicated scheduled-CPU query, 20 seconds apart, only when the row set is incomplete or GraphQL reports errors. It logs expected/received/valid counts and GraphQL-error count.
+- The final response is still passed to the unchanged strict evaluator. Persistent incomplete data, invalid slots, duplicates, bad status/Cron or GraphQL errors remain release blockers. No retry fills or synthesizes samples.
+- No CPU threshold, 48-hour window, 96-slot requirement, Cloudflare Free/D1 reserve, no-write/migration, heartbeat-idle, Cron or traffic gate changes.
+- Run #52084881598 stopped before upload/staging/promotion; no Worker/Workflow/traffic/D1/KV/Cron production changes occurred. Production remains v471.
+- Release only through the new owner-merged PR and exact-commit controlled workflow. No manual upload or gate bypass.
+
+---
+
 ## 2026-12-27T08:55:39Z — Cloudflare Free reserve query repair after run #52083672803
 
 - Run #52083672803 passed exact-head, Source CI/first-pass, offline CPU profile, dry-run, no-migration, production D1 no-write and D1 reserve gates.
