@@ -1,3 +1,13 @@
+## 2026-12-27T08:57:36.076Z — repeated CPU analytics completeness hold; bounded read-only retry candidate
+
+- Release run #52083672803 attempt 3 again stopped before upload at the Cloudflare Free CPU history check. D1 reserve passed. Production remains v471.
+- The same exact 48-hour query window returns 96/96 successful natural Cron slots via the Cloudflare connector, but the GitHub release verifier's Cloudflare API token response is still incomplete. Last successful run #52076112026 showed 96 samples from the same verifier. Treat this as a transient/inconsistent analytics response until the retry proves otherwise.
+- Candidate branch `fix/cloudflare-cron-analytics-retry-20261227` adds up to three read-only GraphQL reads (20s apart) only while the expected 96 scheduled CPU groups are incomplete, and improves the final error to include the actual count. The gate still requires exactly all 96 expected slots, unique and successful; all CPU thresholds/reserves remain unchanged. Persistent incompleteness still blocks release.
+- This is not a Worker runtime change, not a synthetic sample, and not a production experiment. It adds at most two Cloudflare GraphQL reads to the controlled release preflight only.
+- Do not write to the production release branch after the next approved merge. Let the merged code PR itself trigger the single controlled release workflow, then use Notion/main branch for post-merge audit notes.
+
+---
+
 ## 2026-12-27T08:52:13Z — PR #1461 release retry in progress
 
 - PR #1461 runtime fix merged as `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; PR #1462 release marker merged as `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`.
