@@ -2076,3 +2076,13 @@ Continue feat/ from the next ten branches after feat/rusty-heartbeat-packet-vali
 ## Next safe step
 
 Reconcile any remaining `fix/` originals against the current register and protect unresolved/no-PR/closed-unmerged/unique-tail work. Then continue the remaining original branch families in bounded batches. Keep PR #1503's midnight D1 reserve gate separate; do not alter or merge it as part of branch hygiene.
+
+
+## 2026-12-27T23:38:00Z UTC — candidate/ quota, retries, editorial and release-validator audit
+
+- Ten branches screened. #150/#179/#202/#187/#151/#954/#138/#709 merged; #956 closed-unmerged; D1 replay-order branch has no exact PR match and belongs to shared-head aliases. Notification-retries is +2 beyond #179; others exact to selected PR/registered SHA.
+- Existing snapshots cover all ten. Preserve notification retry/status tail, #956, D1 alias group and manual-release-validator history; retain unique quota/editorial/documentation/deferred-post/test/diagnostic work. No new refs or original-ref changes; no production/public activity.
+
+## Next safe step
+
+Continue candidate/ from the next ten original branches after candidate/fix-research-profile-log-nesting-20261218. Ignore archive/recycle-bin refs; protect unique histories and shared-head aliases pending explicit equivalence review.
