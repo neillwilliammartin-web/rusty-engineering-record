@@ -1132,7 +1132,7 @@ test('default initial-discussion drafting capacity is three while preserving the
       accepted: true,
       text: draftTexts[writerCalls - 1],
       editorialReview: validCommentEditorialReview,
-      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'default-cap-reservation-' + writerCalls, usageVerified: true }
     };
   } };
