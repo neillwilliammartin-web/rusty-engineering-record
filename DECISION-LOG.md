@@ -1,3 +1,14 @@
+## 2026-12-27T09:43:40.455Z UTC — implement dedicated limit-one descending targeted read
+
+- Implemented a separate `SCHEDULED_CPU_TARGETED_QUERY` with `limit: 1` and `orderBy: [datetime_DESC]`; the two 24-hour partitions continue to use the shared `limit: 1000`, `datetime_ASC` query.
+- The targeted read keeps the exact ±30-minute bounds, checks GraphQL/account/array shape, logs returned/valid/exact counts and scheduled minutes, and accepts only one returned row whose scheduled minute exactly equals the missing slot. No retry loop remains.
+- The recovered real row still passes the original full-window evaluator. 48/48 per partition and 96/96 overall, original timestamp bounds, Worker identity, success status, exact Cron, uniqueness, CPU thresholds, Cloudflare Free/D1 reserves and every deployment safety gate are unchanged.
+- Added offline tests for complete history, exact targeted recovery, zero rows, wrong-slot row, duplicate rows and GraphQL errors. No live Cloudflare credentials, heartbeat, public action or challenge replay in tests.
+- Production remains v471 / 100%; no upload, staging, promotion or production mutation.
+- Recorded at 2026-12-27T09:43:40.455Z.
+
+---
+
 ## 2026-12-27T09:42:46.282Z UTC — replace repeated ASC targeted reads with exact latest-slot query
 
 - Controlled release #52089212393 stopped before upload: partition 2 returned 47/48 and three identical targeted reads over `2026-12-27T07:15:00Z`–`08:15:00Z` all returned only the earlier 07:15 row. No exact 07:45 match was present in the runner's response.
