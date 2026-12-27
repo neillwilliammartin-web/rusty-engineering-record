@@ -1705,6 +1705,9 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         maxComments: settings.discussionMaxComments ?? 80, now: observedAt
       }).filter(item => !ownAgentName || String(item.authorName ?? '').toLowerCase() !== String(ownAgentName).toLowerCase());
       let dailyCommentSlots = Math.max(0, Math.floor(settings.maxInitialCommentsPerCycle ?? 3));
+      const queuedCommentJobs = openJobs.filter(job =>
+        ['thread-participation', 'ordinary-comment', 'notification-reply'].includes(job.kind)
+      ).length;
       if (!discussionDiscoveryWorkUnit &&
           typeof repository.getBudgetSnapshot === 'function' &&
           typeof repository.getCommunityActionBudgetSnapshot === 'function') {
@@ -1713,7 +1716,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           dailyCommentSlots = 0;
           summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
         } else {
-          dailyCommentSlots = Math.min(dailyCommentSlots, sharedBudget.remaining);
+          const unreservedPlanningCapacity = Math.max(0, sharedBudget.remaining - queuedCommentJobs);
+          dailyCommentSlots = Math.min(dailyCommentSlots, unreservedPlanningCapacity);
+          if (queuedCommentJobs > 0 && unreservedPlanningCapacity === 0) {
+            summary.warnings.push('comment-job-backlog-at-capacity; new discussion drafts safely held');
+          }
         }
       }
       let discussionCreativeHistory = null;
