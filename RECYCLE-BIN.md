@@ -4171,3 +4171,9 @@ All listed original refs remain untouched. No branch deletion, force-update, pro
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-postdeploy-workflow-cpu-acceptance-d69d6116`. Source and archive refs were independently read back and match the exact SHA. Original source ref retained unchanged.
 - Additional review findings kept protected: `fix/rusty-post-slot-source-link-20261216` has two source-only commits beyond PR #568; `fix/rusty-pr-ci-cancel-stale-runs-20261214-r2` has a source-only workflow change beyond PR #298; `fix/rusty-moltbook-recovery-discovery-20261216` has nine source-only commits and distinct D1/research changes beyond PR #567.
 - No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Audit event — 2026-12-27T05:51:20Z
+
+- A register update using an older RECYCLE-BIN.md blob SHA was rejected by GitHub with HTTP 409; no file content was overwritten.
+- Fresh readback showed the exact #972 branch/archive reconciliation had already been recorded at 05:50:57Z, with matching source and archive SHA. No duplicate entry or retry was made.
