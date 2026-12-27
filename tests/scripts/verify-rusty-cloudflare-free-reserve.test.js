@@ -1217,7 +1217,7 @@ test('fails closed when scheduled CPU history is too short or incomplete', () =>
   }), /returned 95 of 96 expected natural Cron invocations/);
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuSamples: Array.from({ length: 47 }, () => 1_000) })
-  }), /all 96 expected natural Cron invocations/);
+  }), /returned 47 of 96 expected natural Cron invocations/);
   assert.throws(() => evaluate({
     graphqlResponse: graphqlResponse({ cpuStatus: 'error' })
   }), /did not complete successfully/);
