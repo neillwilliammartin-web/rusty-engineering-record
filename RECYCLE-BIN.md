@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T03:16:53Z
+
+- **Source branch:** `fix/rusty-public-queue-notification-reporting-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `f6c18b3b1b0559125cceeafcf70c248dcdb036ff` (exact closed-unmerged PR #1450 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-queue-notification-reporting-20261227-f6c18b3b`.
+- **Disposition:** superseded by the current production-release implementation and consolidated PR #1456. The branch's three changed paths not present in #1456 were compared directly with production head `3cd2bfe70b909d22d572c3c294cd802d51f30756`: the coordinator file is byte-identical; production's Workflow report uses stronger Map-based per-action deduplication without the candidate's four-item truncation; production tests use the durable report repository and assert both action history and report counters. The remaining candidate changes are represented by the consolidated release tree.
+- **Content:** earlier queue reservation/backpressure, notification reply queue bound and 15/day sub-cap, 72-hour stale notification/discussion handling, source freshness checks, and complete public-action report evidence.
+- **Verification:** archive ref independently read back at exact SHA `f6c18b3b1b0559125cceeafcf70c248dcdb036ff`. Original source branch remains at the same SHA. No deletion, movement, rewrite or force-update; no production resources or D1 data changed.
+
+---
+
 # Archive record — 2026-12-27T03:15:44Z
 
 - **Source branch:** `fix/rusty-profile-check-wake-slot-20261227` (original ref retained; no deletion).
