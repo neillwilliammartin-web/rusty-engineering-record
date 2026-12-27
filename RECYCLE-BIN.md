@@ -6744,3 +6744,11 @@ Ten docs/ branches screened against exact PR-head searches and the recycle-bin r
 | docs/correct-v354-release-step-count-20261223 | PR #1106 merged; current source is two commits ahead of PR head. Existing archive matches current source tip fdecca0f0f8dac05f114248928796c5a1c2788d7. | Protect unique two-commit documentation tail; keep exact snapshot. |
 
 All ten existing archive refs independently matched their registered SHAs: 10/10 identical, zero mismatches. The #1106 branch's two-commit tail is preserved by the exact source-tip archive. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:33:29.316Z UTC — docs/ archive-index audit, batch 3 (10 branches)
+
+- Ten further docs archive-index branches screened. PRs matched: #1279, #1282, #1284 and #1288; all four are merged. Six other branch names have no exact matching PR.
+- Eight source/archive comparisons are identical (8/8). Two are not: `docs/index-398-archive-refs-20261224` is one commit ahead of its existing archive snapshot, and `docs/index-625-archive-refs-20261224` is 12 commits ahead. Preserve both current source refs and do not overwrite their archive snapshots.
+- #1279, #1282 and #1288 have exact existing source/archive matches. #1284 is merged but its source is one commit ahead of the existing snapshot; keep its live tip protected until the extra commit is reviewed and separately snapshotted if appropriate. The six unmatched refs also remain retained pending proof of supersession.
+- No new archive refs, no original-ref changes/deletions, and no production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
