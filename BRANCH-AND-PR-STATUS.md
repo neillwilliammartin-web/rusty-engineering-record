@@ -1,3 +1,32 @@
+# Branch / PR status — 27 December 2026, 08:52 UTC
+
+## Production
+- Worker `rusty-moltbook-live` v471; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; 100% traffic.
+- Workflow `rusty-research-workflow`, version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+- Last verified production source SHA `b75a21a8870481b2482b6af759d88792117f3cc1`.
+
+## PR and release state
+| PR | State | Purpose |
+|---|---|---|
+| #1461 | MERGED `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6` | Profile A research candidate retry/checkpoint and durable deferral diagnostics. |
+| #1462 | MERGED `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3` | Guarded release-marker trigger for #1461. |
+
+Open-PR inventory: **zero**. No parallel code candidate.
+
+Controlled release run #52083672803:
+- Stale-promotion guard, offline CPU profile, exact merge-SHA Source CI and first-pass writing passed.
+- First validate-and-deploy attempt stopped because the 48-hour natural Cron history query had not yet ingested all 96 expected slots.
+- Read-only re-query now returns 96/96 unique expected slots, no duplicates. D1 reserve passed: 3,043,392 rows read / 5,629 written; 1.25m read and 25k write protected headroom.
+- Failed validate-and-deploy job is running again within the same controlled workflow. Do not issue a duplicate retry.
+- No Worker upload/promotion verified yet; v471 remains live until Cloudflare readback confirms otherwise.
+
+## Housekeeping
+- Recycle-bin audit 08:52: no archive entries; branches for #1461/#1462 protected until production release and first natural post-release validation.
+- Current handover: [CURRENT-HANDOVER-2026-12-27-0852.md](CURRENT-HANDOVER-2026-12-27-0852.md).
+- 08:45 evidence: [reports/heartbeat-2026-12-27-0845.md](reports/heartbeat-2026-12-27-0845.md).
+
+---
+## Historical branch and PR snapshots
 # Branch / PR status — 27 December 2026, 08:36 UTC
 
 **Production source/release line:** `rusty-production-release-20261211`; deployed source SHA `b75a21a8870481b2482b6af759d88792117f3cc1` (PR #1460).
