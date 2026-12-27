@@ -8653,3 +8653,13 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five first-pass/notification branches screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #627 checker-aligned final brief is merged and source equals exact PR head/archive. Preserve closed-unmerged #649 public-verification, #642 notification-writing, #645 writing/readback-CI and #516 first-pass-release candidates. Their exact snapshots preserve history but do not make the PRs merged or release-approved.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:55:34.453Z UTC — pre-action review: community-writing and compact-guidance lineage (five refs)
+
+- Independently re-read all five source/archive pairs; each current tip matches its existing recycle-bin alias exactly.
+- `rusty-community-repair-release-current-20261212` has no PR, but its tip is an ancestor of merged PR #72 head (11 commits behind, 0 ahead); it has no unique tail beyond #72. Propose classifying it superseded by #72, retaining its existing exact archive snapshot and original ref.
+- `rusty-community-writing-repair-20261212` (#62) and `rusty-community-writing-repair-clean-20261212` (#64) are closed unmerged; preserve both and their distinct writing-service histories.
+- `rusty-compact-first-pass-guidance-20261219` is merged PR #854, with branch tip equal to exact PR head and archive SHA; classify as merged history.
+- `rusty-compact-unit-evidence-20261214` (#311) is closed unmerged; preserve. Do not mistake its historical merge_commit_sha field for a merged PR; GitHub reports merged=false.
+- No new archive refs proposed. No source refs changed; no production/runtime/public action.
