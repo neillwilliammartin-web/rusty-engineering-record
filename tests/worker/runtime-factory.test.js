@@ -15,7 +15,7 @@ function createTestRuntime(env, options = {}) {
   // Most runtime-factory tests exercise wiring, persistence and accounting,
   // not editorial scoring. Production release explicitly enables the gate;
   // quality-specific tests opt in below with enforceEditorialScore: true.
-  return createRustyWorkerRuntime(env, { enforceEditorialScore: false, ...options });
+  return createRustyWorkerRuntime(env, { enforceEditorialScore: false, firstPassOnly: false, ...options });
 }
 
 function createD1() {
@@ -564,7 +564,8 @@ test('accepted comment openings are saved and repeated two-word starts are skipp
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
     clock: { now: () => '2026-12-14T08:00:00.000Z' },
-    enforceEditorialScore: true
+    enforceEditorialScore: true,
+    firstPassOnly: true
   });
   await runtime.repository.saveJob({
     id: 'history-job-1', idempotencyKey: 'history-job-1', state: 'completed',
@@ -626,7 +627,8 @@ test('live community writer skips an incomplete first draft without a repair cal
     return { response: 'That is a fair', finish_reason: 'length', usage: { neurons: 8 } };
   } } }), {
     fetchImpl: async () => { throw new Error('no network expected'); },
-    clock: { now: () => '2026-12-12T09:00:00.000Z' }
+    clock: { now: () => '2026-12-12T09:00:00.000Z' },
+    firstPassOnly: true
   });
   const result = await runtime.writing.draftComment({
     purpose: 'community-comment',
