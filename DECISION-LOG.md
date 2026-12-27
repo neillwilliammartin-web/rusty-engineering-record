@@ -1,3 +1,10 @@
+## Controlled release CPU-history second attempt — 2026-12-27T08:56:15Z
+
+- Retry attempt 2 of run #52083672803 also stopped at the same 96-slot count check. Its exact release-branch query included the `cron` field; the earlier hypothesis that the field was omitted was incorrect and no code change is justified on that basis.
+- Reproduced the complete GraphQL query read-only with the exact prior 08:54 window: 96 rows, 96 unique expected slots, all Cron values `15,45 * * * *`, all statuses `success`, no duplicates. A fresh 08:56 window also returns 96/96 with no missing slots.
+- The release branch still resolves to exact merge SHA `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`. D1 reserve remains below protected thresholds; no production writes/migrations by the release job.
+- **Decision:** rerun only the failed `validate-and-deploy` job again in run #52083672803 now that the current 48-hour query is complete. Do not change or weaken the 96-slot gate, and do not create synthetic heartbeats or direct Worker uploads. All gates will be rechecked by the same controlled workflow.
+
 ## Controlled release retry after CPU-history ingestion delay — 2026-12-27T08:52:13Z
 
 - PR #1461 runtime fix is merged; PR #1462 release-marker PR is merged. Current exact release-branch tip resolves to `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`; no open PRs.
