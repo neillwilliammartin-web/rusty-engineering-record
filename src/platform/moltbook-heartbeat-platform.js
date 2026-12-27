@@ -736,8 +736,8 @@ export function createMoltbookHeartbeatPlatform({
           reason: ownId ? 'profile-id-does-not-match-configured-rusty-account' : 'own-profile-response-had-no-agent-id',
           expectedId: expectedAgentId, actualId: ownId === null ? null : String(ownId) };
       }
-      if (typeof client.getPublicAgentProfile !== 'function' ||
-          typeof client.getPublicPosts !== 'function' ||
+      if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
+          typeof readbackClient.getPublicPosts !== 'function' ||
           typeof readbackClient.getPublicAgentComments !== 'function') {
         return { available: false, reason: 'anonymous-public-profile-read-capabilities-incomplete' };
       }
@@ -749,8 +749,8 @@ export function createMoltbookHeartbeatPlatform({
       // rendered cards remain an optional extra cross-check when available.
       publicReadBatchStarted = true;
       const [publicResponse, postsResponse, commentsResponse] = await Promise.all([
-        client.getPublicAgentProfile(expectedAgent),
-        client.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
+        readbackClient.getPublicAgentProfile(expectedAgent),
+        readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 }),
         readbackClient.getPublicAgentComments(expectedAgent, { limit: 50 })
       ]);
       const publicRoot = rootData(publicResponse);
@@ -952,13 +952,13 @@ export function createMoltbookHeartbeatPlatform({
     return { available: true, post, readbackSource: 'anonymous-public-individual-post-api' };
   }
   async function readProfileRecentPosts(client = readbackClient) {
-    if (typeof readbackClient.getPublicAgentProfile !== 'function' ||
-        typeof readbackClient.getPublicPosts !== 'function') {
+    if (typeof client.getPublicAgentProfile !== 'function' ||
+        typeof client.getPublicPosts !== 'function') {
       return { available: false, posts: null, evidence: 'anonymous-public-profile-read-capabilities-incomplete' };
     }
     const [response, listResponse] = await Promise.all([
-      readbackClient.getPublicAgentProfile(expectedAgent),
-      readbackClient.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 })
+      client.getPublicAgentProfile(expectedAgent),
+      client.getPublicPosts({ author: expectedAgent, sort: 'new', limit: 20 })
     ]);
     const root = rootData(response);
     const profileAgent = object(root?.agent) ?? object(root?.profile) ?? root;
@@ -1150,7 +1150,7 @@ export function createMoltbookHeartbeatPlatform({
     if (!remoteId) {
       return { available: false, visible: false, verificationStatus: 'unknown', evidence: 'anonymous-public-profile-post-has-no-id' };
     }
-    return verifyProfilePost(String(remoteId), intent);
+    return verifyProfilePost(String(remoteId), intent, client);
   }
   async function readRenderedCommentEvidence(postId, commentId, commentText, client = readbackClient) {
     if (typeof client.getPublicPostPage !== 'function' || !canSpendOptionalRead(client)) {
@@ -1294,7 +1294,7 @@ export function createMoltbookHeartbeatPlatform({
               const parentRelationConfirmed = parentMetadataComplete && (expectedParent
                 ? parentId === String(expectedParent)
                 : parentId === null);
-              const rendered = await readRenderedCommentEvidence(expectedPostId, idOf(comment), expectedText);
+              const rendered = await readRenderedCommentEvidence(expectedPostId, idOf(comment), expectedText, client);
               const statusConflict = ['pending', 'quarantined', 'rejected', 'failed', 'invalid', 'blocked', 'unverified'].includes(status);
               const verified = rendered.verified && rendered.commentId === String(idOf(comment)) && !statusConflict && parentRelationConfirmed;
               return {
