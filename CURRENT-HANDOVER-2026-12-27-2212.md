@@ -1890,3 +1890,13 @@ Continue sync/ from the next ten original branches after sync/rusty-staged-relea
 ## Next safe step
 
 Continue with the next ten original fix/ refs after fix/rusty-verification-and-comment-voice-20261214, beginning with fix/rusty-verification-diagnostics-and-notification-voice-20261216. Re-read RECYCLE-BIN.md and this handover before further decisions. Keep closed-unmerged histories and unique tails protected; archive only proven merged/superseded duplicates at exact SHA.
+
+
+## 2026-12-27T23:23:00Z UTC — sync/ staged-release workflow and two-stage CI audit, batch 4
+
+- Ten sync branches screened; all ten exact to archive and PR heads. #982/#981/#988/#978/#984/#1002 merged; #985/#980/#1017/#1013 closed-unmerged and retained.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Finish the last three sync-family branches (100-percent first-pass gate, 100-percent production proof gate and workflow-sync rollback-cleanup). Preserve closed-unmerged staged-release candidates; do not change release automation during archive cleanup.
