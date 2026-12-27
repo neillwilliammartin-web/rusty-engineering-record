@@ -5146,3 +5146,10 @@ All 13 source branches compared identical to their merged PR-head SHAs before sn
 | #1459 | `fix/rusty-preserve-completion-on-readback-deferral-20261227` | `a640bfb9c33bca1cf45cc52a565ea926d008f1f1` | `archive/recycle-bin/2026-12/pr-1459-fix-rusty-preserve-completion-on-readback-deferral-20261227-a640bfb9` | PASS — both refs match |
 
 No original refs deleted, moved, rewritten or force-updated. PR #1503 remains protected. PR #1497's one-commit substantive follow-up remains protected. PR #1483's two-commit documentation/evidence tail remains protected because it contains unique decision-log and release-marker corrections beyond the merged PR head; it was not archived as obsolete. No production/runtime or public Moltbook action.
+
+
+## 2026-12-27T21:18:00Z — pre-archive audit: PR #1493 closed unmerged and superseded
+
+- PR #1493 (“Use a separate read-only Cloudflare Account Analytics token”) closed unmerged at 09:52:18Z. Its body explicitly records that the protected-workflow/source-CI guard rejected the production-workflow edit, the PR was closed as superseded, and no secret was created or changed.
+- Source branch `fix/separate-cloudflare-analytics-token-20261227` compares identical to PR-head SHA `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6` (ahead 0 / behind 0).
+- Decision: archive exact snapshot only, preserve original ref, and retain the PR evidence. No protected workflow bypass or secret action.
