@@ -1776,6 +1776,16 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           draftQaAttemptCount: priorQaAttemptCount,
           draftPromptVersion: INITIAL_DISCUSSION_PROMPT_VERSION,
           draftQaFeedback: priorQaFeedback,
+          ...(typeof priorCandidate?.firstDraftRejectedText === 'string'
+            ? { firstDraftRejectedText: priorCandidate.firstDraftRejectedText } : {}),
+          ...(priorCandidate?.firstDraftEditorialReview && typeof priorCandidate.firstDraftEditorialReview === 'object'
+            ? { firstDraftEditorialReview: priorCandidate.firstDraftEditorialReview } : {}),
+          ...(typeof priorCandidate?.lastDraftRejectedText === 'string'
+            ? { lastDraftRejectedText: priorCandidate.lastDraftRejectedText } : {}),
+          ...(priorCandidate?.lastDraftEditorialReview && typeof priorCandidate.lastDraftEditorialReview === 'object'
+            ? { lastDraftEditorialReview: priorCandidate.lastDraftEditorialReview } : {}),
+          ...(priorCandidate?.lastDraftResponseDiagnostics && typeof priorCandidate.lastDraftResponseDiagnostics === 'object'
+            ? { lastDraftResponseDiagnostics: priorCandidate.lastDraftResponseDiagnostics } : {}),
           summary: String(item.summary ?? '').slice(0, 1600), sourceUrl: item.url ?? null,
           sourceAuthorId: item.authorId ?? null, sourceAuthorName: item.authorName ?? null,
           sourceCreatedAt: item.createdAt ?? null,
