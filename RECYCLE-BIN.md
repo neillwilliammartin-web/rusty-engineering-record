@@ -4850,3 +4850,12 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `feat/rusty-heartbeat-import-v1-current-main-20261226` tip `9b16ac5dc2e9f83684d9ec095b70cdd72cee413a` is the exact head of merged PR #1394 (merge `59633d22431ae8404400c42ec70f11404703b1f7`; 0 ahead / 1 behind). Its pre-existing archive ref `archive/recycle-bin/2026-12/branch-feat-rusty-heartbeat-import-v1-current-main-20261226-9b16ac5d` was independently read back and matches the exact source SHA. Original branch retained; no duplicate ref created.
 - **Protected:** `feat/rusty-evidence-packet-hardening-main-20261226` (no PR); `feat/rusty-heartbeat-evidence-hardening-20261226` (no PR); `feat/rusty-heartbeat-import-v1-20261226` (closed-unmerged PRs #1388/#1392); `feat/rusty-heartbeat-import-v1-review-20261226` (closed-unmerged PR #1393); and `feat/rusty-heartbeat-packet-validator-20261226` (no PR). Similar names do not prove replacement equivalence. Preserve all five.
 - Operator handbook and recycle-bin register read before the decision. No source refs deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Production handoff / subrequest / PR-CI branch review — 2026-12-27T07:03:00Z
+
+- `fix/rusty-single-production-handoff-20261216` — `876232ebbbaf1ab5370349a0fb81ef6cbcc2d1c2`; PR #539 merged and branch tip contained in merge (0 ahead / 1 behind). Existing exact archive ref and register entry verified; source branch retained.
+- `fix/rusty-subrequest-budget-post-recovery-20261216` — `8d431a2b0b7312e2eb662a452885a4b8730c55d1`; PR #565 merged, but branch tip has 13 commits ahead / 1 behind across heartbeat engine, read client, research, runtime and tests. Preserve.
+- `fix/rusty-pr-ci-cancel-stale-runs-20261214-r2` — `8de7b32d326ebd52d1d5f56dfff479a9b4892173`; PR #298 merged, but branch tip has one workflow commit ahead / one behind. Preserve.
+- `fix/rusty-pr-ci-cancel-stale-runs-20261214` — `8119e58e6dafdd27c1994ae8461a39b3c909f000`; PR #298 merged, but branch tip diverges by two commits ahead / two behind with workflow changes. Preserve.
+- No new archive ref or source-ref change was required. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
