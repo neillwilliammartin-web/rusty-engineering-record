@@ -1,3 +1,13 @@
+## 2026-12-27T09:18:22.796Z — retry only incomplete 24-hour Cron CPU window
+
+- Controlled release #52086531698 stopped before upload because window 2 returned 47/48 samples. All prior gates including exact Source CI, first-pass writing, offline CPU profile and D1 reserve passed. Production remains v471.
+- Independent Cloudflare read-only queries returned 48/48 in each half; the release-token second half is one row short and the missing slot was not logged.
+- Candidate keeps the two non-overlapping 24-hour windows, existing 10-minute ingestion buffer, and strict 48/48 + 96/96 requirements. Retry only an incomplete half up to three times with 20-second waits; log actual/valid counts, GraphQL errors and missing UTC slots. Never accept 47/48.
+- No CPU thresholds, Cloudflare Free/D1 reserves, Cron, Worker runtime, Workflow bindings, model, secret, £0 budget or public-action safeguards change. No direct upload or bypass.
+- Based on current release head `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9`; owner-merged PR must trigger the normal controlled release workflow.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
