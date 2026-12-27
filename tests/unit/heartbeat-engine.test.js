@@ -5051,6 +5051,64 @@ test('a stale held scheduled post with a saved public intent is never expired or
   assert.equal(h.storage.intents.length, 1);
 });
 
+test('stale scheduled-post cleanup bulk-reads action state once for a large candidate set', async () => {
+  const now = '2026-12-27T02:45:00.000Z';
+  const scheduledAt = '2026-12-24T09:00:00.000Z';
+  const stalePosts = Array.from({ length: 20 }, (_, index) => {
+    const slotKey = '2026-12-24:bulk-' + index;
+    return createJob({
+      id: 'scheduled-post:' + slotKey,
+      idempotencyKey: 'post-slot:' + slotKey,
+      priority: 1,
+      state: 'queued',
+      reason: 'ai-post-writing-quality-rejected',
+      nextAttemptAt: null,
+      kind: 'post',
+      sourceId: slotKey,
+      payload: {
+        postSlotName: 'bulk-' + index,
+        postSlotKey: slotKey,
+        postDraftAttemptCount: 1,
+        postDraftTechnicalRetryCount: 0,
+        postSlotRecoveryAttemptCount: 0
+      },
+      scheduledAt,
+      createdAt: scheduledAt
+    });
+  });
+  const h = createHarness({ now });
+  let bulkReads = 0;
+  let individualIntentReads = 0;
+  h.storage.listPublicActionStatesForJobs = async jobIds => {
+    bulkReads += 1;
+    assert.equal(jobIds.length, stalePosts.length);
+    return [];
+  };
+  h.storage.getPublicActionIntent = async () => {
+    individualIntentReads += 1;
+    return null;
+  };
+
+  await engine.runHeartbeat({
+    runId: 'bulk-stale-post-action-state-lookup',
+    leaseMs: 60_000,
+    jobs: stalePosts,
+    heartbeatState: h.heartbeatState,
+    utcDateCount: 0,
+    researchCycleAllowed: false,
+    deferResearchToCoordinator: true
+  }, h.ports);
+
+  assert.equal(bulkReads, 1, 'the full candidate set should be checked with one bulk lookup');
+  assert.equal(individualIntentReads, 0, 'stale-post checks must not issue one D1 read per job');
+  assert.equal(h.storage.jobs.length, stalePosts.length);
+  assert.ok(h.storage.jobs.every(job =>
+    job.state === 'held' && job.reason === 'scheduled-post-slot-expired'
+  ));
+  assert.equal(h.platform.writes.length, 0);
+});
+
+
 test('same-day scheduled-post recovery includes the 09:45 retry for a 09:00 slot', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
