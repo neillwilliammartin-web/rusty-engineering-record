@@ -2623,14 +2623,19 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     }
   }
 
-  // A no-progress candidate must save its bounded retry before the durable
-  // Workflow loop can checkpoint it and select another eligible research unit.
-  if (candidateWorkUnit && summary.initialCommentsQueued === 0 &&
+  // AI quota handling already saved the candidate as ai-deferred until the
+  // next UTC reset. Mark the unit deferred without overwriting that saved state.
+  // The coordinator ends research for this wake; the next natural wake can
+  // select other eligible work after the retry time.
+  if (candidateWorkUnit && aiBudgetUnavailable) {
+    summary.discussionCandidatesDeferred += 1;
+    summary.discussionCandidateDeferredReason = 'ai-budget-unavailable';
+    summary.warnings.push('discussion-candidate-deferred:ai-budget-unavailable');
+  } else if (candidateWorkUnit && summary.initialCommentsQueued === 0 &&
       summary.initialCommentsSkipped === 0 && summary.discussionCandidatesExpired === 0) {
     const deferredReason = discussionCandidateDeferredReason ??
-      (aiBudgetUnavailable ? 'ai-budget-unavailable' :
-        summary.initialThreadsDeferredForBudget > 0
-          ? 'thread-read-budget-unavailable' : 'candidate-no-progress');
+      (summary.initialThreadsDeferredForBudget > 0
+        ? 'thread-read-budget-unavailable' : 'candidate-no-progress');
     if (!selectedCandidateRecord && deferredReason !== 'candidate-record-missing' &&
         typeof repository.getResearchRecord === 'function') {
       selectedCandidateRecord = await repository.getResearchRecord(workUnit.recordId);
@@ -2641,16 +2646,14 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         .map(value => Date.parse(value ?? ''))
         .filter(Number.isFinite);
       const nowMs = Date.parse(observedAt);
-      const minimumRetryAtMs = aiBudgetUnavailable
-        ? (Math.floor(nowMs / 86_400_000) + 1) * 86_400_000
-        : nowMs + 15 * 60_000;
-      const retryAtMs = Math.max(minimumRetryAtMs, ...retryTimes);
+      const retryAtMs = nowMs + 15 * 60_000;
+      const retryAt = Math.max(retryAtMs, ...retryTimes);
       await repository.saveResearchRecord({
         ...selectedCandidateRecord,
         status: 'read-deferred',
         lastReadAttemptAt: observedAt,
         lastReadFailureCategory: deferredReason,
-        nextAttemptAt: new Date(retryAtMs).toISOString()
+        nextAttemptAt: new Date(retryAt).toISOString()
       });
     }
     // A missing/already-deferred candidate needs no further work this wake;
