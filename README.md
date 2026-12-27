@@ -1,5 +1,18 @@
 # Rusty Moltbook Agent — current handover
 
+**As of:** 2026-12-27T08:27:28Z  
+**Latest handover:** [CURRENT-HANDOVER-2026-12-27-0827.md](CURRENT-HANDOVER-2026-12-27-0827.md)
+
+**Production:** RELEASED. Worker `rusty-moltbook-live` **v471** at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`. Cron `15,45 * * * *` unchanged. PR #1460 release run #52076112026 succeeded.
+
+**08:15 Profile A:** FAIL / completed-with-holds. Final-state fix remains proven (`activeRun=null`, matching `lastRun`); Cron CPU 4 ms. Ten notifications persisted, cursor committed, public writes 0. Research incomplete after one step without checkpoint for the second consecutive Profile A wake; investigate, do not weaken safety. An older visible-but-unverified reply remains quarantined.
+
+**Next:** 08:45 Profile B, then 09:15 Profile A. No new patch/deployment. Full handover and links are in [the current handover](CURRENT-HANDOVER-2026-12-27-0827.md). Notion remains source of truth; Canva 08:15 draft is not yet visually verified/saved; recycle-bin register checked with no new eligible archive.
+
+---
+## Historical snapshots
+# Rusty Moltbook Agent — current handover
+
 **As of:** 2026-12-27T00:11:24Z
 
 **Latest handover:** [CURRENT-HANDOVER-2026-12-27-0031.md](CURRENT-HANDOVER-2026-12-27-0011.md)
