@@ -6764,3 +6764,11 @@ Both automation/ branches map to merged PRs, but their current source histories 
 | automation/sync-auto-promotion-to-release | PR #326 merged; source matches PR head d1b99df415a7d92256f80cca3be72a27a54591ce. Compared with merge commit 85595fbbaa4914a6829d359ea0db52dfa8890915, branch has 2 unique commits and is 1 commit behind. Existing archive snapshot matches exact source tip. | Protect unique release-handoff tail; preserve manual-only production safeguards. |
 
 Both existing archive refs independently matched their source SHAs (2/2, zero mismatches). No new archive refs or original-ref changes/deletions. These are release-workflow history branches, not permission to enable automatic deployment or promotion.
+
+
+## 2026-12-27T22:34:09.973Z UTC — docs/ branch audit, batch 2 (10 branches)
+
+- Ten documentation index branches screened. Six exact PR associations were found: #1271, #1273, #1275, #1276, #1277 and #1278. Four branches have no matching PR association in the search and remain retained.
+- All ten existing source/archive pairs independently matched exactly (10/10, zero SHA mismatches). No new archive refs were required.
+- #1271, #1273, #1275 and #1278 are merged. #1276 and #1277 are closed-unmerged; their exact PR heads are separately preserved in archive refs. Keep the original branches and PR-head snapshots. The four no-PR index branches are also exact-snapshotted; retain originals because these are archive-index/admin histories and no separate successor proof was established.
+- No original refs changed/deleted/rewritten and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
