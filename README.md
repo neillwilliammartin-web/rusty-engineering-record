@@ -1,3 +1,16 @@
+# Branch hygiene continuation — 2026-12-27T21:19:37Z UTC
+
+- Repository-wide GitHub branch inventory remains **3,765 refs** (complete paginated inventory; five duplicate page returns were excluded from the unique count in the earlier reconciliation). All branch names are represented in `RECYCLE-BIN.md`: **zero missing names**.
+- Current archive namespace `archive/recycle-bin/`: **2,031 refs**, all returned names indexed in `RECYCLE-BIN.md`. This is name/index verification, not a fresh exact-SHA readback of all 2,031 snapshots.
+- Current protected original branches: **7**. Four divergent CPU-window alternatives, one post-readback/style-review branch, one exact-observability original branch, and one Profile B post-PR test tail. Their exact SHAs and reasons are in the current protected table in `RECYCLE-BIN.md`. Keep all seven protected.
+- Exact-SHA archive checks completed in this continuation: 13 merged PR heads (#1502, #1499, #1495, #1494, #1492, #1490, #1486, #1476, #1473, #1466, #1462, #1460, #1459) each have archive and original refs independently read back to the exact recorded SHA. Two older CPU diagnostic snapshots (#1476 ancestors) were also reconciled against their existing archive/source refs. Two further pre-existing snapshots (targeted latest-slot query and release-marker targeted recovery) were confirmed strict ancestors of merged PR #1476 and read back to exact source/archive SHAs. No original refs changed.
+- Closed PR inventory: 1,000 most recent closed PRs inspected; 532 merged. Every merged PR branch name in that result is represented in the recycle-bin register. No unregistered merged-PR branch name found.
+- Open PR inventory: **one only**, PR #1503, draft, exact head `a8342528e35d63c305a106224c3dc1de90bf5ebf`. Keep protected and do not merge before the 2026-12-28T00:00:00Z D1 reserve gate.
+- Weekly Rusty Branch Hygiene automation remains enabled for Sundays at 19:00 Europe/London. Its instructions have now been corrected to calculate the archive folder from the actual UTC year/month at execution time, rather than hardcoding December 2026. Next run: 2027-01-03 19:00 Europe/London.
+- No original branch was deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action occurred. Canva remains UNVERIFIED.
+
+---
+
 # Branch cleanup checkpoint — 2026-12-27T21:55:00Z UTC
 
 - Complete repository-wide branch-name search: **3,765 refs** across 37 full pages plus 65 on the final populated page; the next page was empty. Every branch name matched an entry in RECYCLE-BIN.md: **zero missing names**.
