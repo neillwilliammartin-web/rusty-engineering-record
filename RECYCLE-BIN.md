@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T03:20:14Z
+
+- **Source branch:** `fix/rusty-two-comment-continuations-20261226-v2` (original ref retained; no deletion).
+- **Exact archived commit:** `606a6877918eeb4b7f306d798f03a4d9040c6aa7` (exact tested, merged PR #1434 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-two-comment-continuations-20261226-v2-606a6877`.
+- **Related PR:** #1434 merged as `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`.
+- **Content:** bounded additional comment-only continuation after GET-only recovery and a successful new public write; exact same-heartbeat lease/deadline checks; three-action and step-budget safeguards; pending-action exclusion; safe notification-inbox failure diagnostics.
+- **Disposition:** exact tested PR-head snapshot preserved and archive ref independently read back at the identical SHA. Post-merge documentation-only tails are separately preserved. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+---
+
 # Archive record — 2026-12-27T03:18:37Z
 
 - **Source branch:** `release/rusty-v451-event-id-reconciliation-20261227` (original ref retained; no deletion).
