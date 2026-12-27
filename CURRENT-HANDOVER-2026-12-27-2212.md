@@ -2312,3 +2312,15 @@ Continue root-level `rusty-` from `rusty-capacity-readback-rss-20261217-v4` with
 ## Next safe step
 
 Continue root-level `rusty-` from `rusty-ci-parallel-commit-tests-20261214`; screen the next five refs and verify each exact current tip against its archive and PR head.
+
+
+## 2026-12-27T23:48:44.582Z UTC — remaining unsnapshotted docs and protected branch triage
+
+- Eight docs/ tips with no exact recycle-bin snapshot were individually reviewed; all remain protected (four no-PR evidence/design docs, four closed-unmerged intake/import PR branches #1381/#1397/#1383/#1385). No archive refs created.
+- Two candidate/ branches are no-PR owner-review candidates; preserve. Preserve diagnose-cloudflare-scheduled-cpu-count (2 unique commits beyond closed #1472), evidence/heartbeat-0245 review (closed #1404, distinct from v2 #1406), release-marker targeted CPU readback (1 unique decision-log commit beyond #1487), and test packet validation #1407 closed unmerged.
+- release/after-d1-reset remains open PR #1503; main and rusty-production-release remain protected. Five feat/ and 13 feature/ unsnapshotted tips remain protected as previously documented.
+- RECYCLE-BIN.md triage entry committed/read back: 9abdb91237ae981a60a8a95440fbdbde8dbb5bd7. No new archive refs or original-ref changes.
+
+## Next safe step
+
+The 62 unsnapshotted tips have now been individually dispositioned or tied to a protected class: 27 fix/ after the one superseded 55/15 snapshot, 13 feature/, 8 docs/, 5 feat/, 2 candidate/, plus diagnose/evidence/release-marker/release/test/main/production. Re-run the live inventory after any future archive creation or source movement; continue only if a branch has clear merged/superseded/duplicate proof and no unique tail. Keep PR #1503 and production separate.
