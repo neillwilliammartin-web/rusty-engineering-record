@@ -1500,8 +1500,7 @@ test('notification output-limit failure is terminal after one first-pass draft',
   assert.equal(aiCalls.length, 1, JSON.stringify(result));
   assert.deepEqual(aiCalls.map(call => call.input.max_completion_tokens ?? call.input.max_tokens), [256], JSON.stringify(result));
   assert.equal(result.replyJobsCreated, 0);
-  assert.equal(result.replyJobIds.length, 0);
-  assert.equal(result.replyJobsCreated, 0, 'an incomplete first-pass reply is not queued for later publication');
+  assert.equal(result.replyJobIds.length, 0, 'an incomplete first-pass reply is not queued for later publication');
 });
 
 test('first-run launch time survives heartbeats and a runtime restart so a missed 09:00 post is not discarded', async () => {
