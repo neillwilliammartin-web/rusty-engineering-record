@@ -1,3 +1,9 @@
+## 27 December 2026 — bounded retry for an incomplete targeted CPU lookup
+
+The targeted missing-slot recovery remains read-only and accepts only one actual record whose scheduled minute exactly matches the missing natural :15/:45 slot. If a targeted lookup returns zero exact matches, it may retry that same narrow ±30-minute query up to three total reads, 20 seconds apart. Log each attempt's UTC bounds, total rows, valid scheduled timestamps, exact-match count and returned scheduled minutes. Multiple exact matches, GraphQL/HTTP errors, malformed account data, or persistent zero matches stop the release. The recovered actual record still passes the unchanged original 48-hour datetime, Worker identity, successful status, exact Cron, uniqueness and CPU checks. This does not relax 48/48 per partition or 96/96 overall and does not retry any public Moltbook write or one-use challenge submission.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
