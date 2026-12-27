@@ -7730,3 +7730,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - #550 and #547 merged; current tips match merged PR heads exactly. #846 closed-unmerged; current tip matches its PR head and exact archive but remains preserved as unmerged work. Social Pulse error-coverage has no PR and its existing snapshot matches current tip.
 - Learning-ledger-validator has closed-unmerged PRs #1378/#1376 on one branch. Current tip equals newer #1378 head and is six commits ahead of older #1376; preserve as closed-unmerged work. No evidence to retire it.
 - No original-ref changes/deletions/rewrites, no new archive refs, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:11:14.993Z UTC — fix/ Workflow, editorial and comment-flow audit (15 branches)
+
+- Workflow five-branch batch reconciled: #1005/#1111 closed-unmerged and retained; #1003 merged with exact current-tip archive; completion-cap diagnostics has no PR but exact archive; failure-ledger has no PR and four unique failure-reporting/lease-preservation commits, protected. Four existing source/archive pairs compared identical.
+- Next ten: #273 merged but its r2 source has one unique post-merge commit (current archive snapshot already matches the later tip); #272 closed-unmerged and exact-snapshotted; #551 merged and exact-snapshotted. #1362/#1361 closed-unmerged superseded by #1363 and exact-snapshotted; #1363 merged but current source is one commit ahead, with an existing exact post-merge follow-up snapshot. #1367/#1365 closed-unmerged duplicates consolidated into #1366/#1364 respectively and exact-snapshotted. #1359 merged and exact-snapshotted. fix/20261225-notification-inference-attempt-budget has no PR and its exact snapshot is already registered.
+- Nine source-vs-PR-head comparisons: #273 r2 +1; #1363 +1; all other associated branches exact. The two +1 tails are already separately snapshotted at current tip. Closed-unmerged branches remain protected even where snapshots exist. No new archive refs; original refs unchanged. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+- No permanent deletion or source-ref mutation.
