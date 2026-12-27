@@ -4451,3 +4451,10 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-256-purpose-caps-release-20261215` — `b8d9e724db9fc4823de8caad94caf3f46145b4ae`; PR #402 merged, but branch tip has 20 commits ahead / 1 behind with distinct workflow, writing, research, verification and tests changes. Keep protected.
 - `fix/rusty-256-purpose-output-caps-20261215` — `49dded08f10b2b231dcc51994ec25cfc6e9fe4e3`; no matching PR found. Keep protected.
 - No candidate in this batch met the safe-to-archive standard. No source ref changed; no production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Archive reconciliation — 2026-12-27T06:02:39Z
+
+- **Source branch:** `fix/20261225-repair-attempt-reservation-accounting`; exact tip `4726175e3f9dfd4eff73573f60a160035aedc899`. PR #1366 merged as `653619df738126b384a022aef9a789383d0c9a3a`; comparison confirms 0 source-only commits (0 ahead / 1 behind). Existing archive ref `archive/recycle-bin/2026-12/branch-fix-20261225-repair-attempt-reservation-accounting-4726175e` independently read back at the exact source SHA. Original source branch retained unchanged.
+- **Protected:** `fix/20261225-restore-approved-55-15-cap`, tip `58c9dfd22676340b7738218d939cd2f7351558e9`, PR #1360 closed unmerged; its 55/day proposal conflicts with the current 50/day shared publishing ceiling, but the historical ref is preserved, not deleted.
+- No source ref deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
