@@ -1,3 +1,8 @@
+## RUSTY-20261227-011 — 2026-12-27T02:33:30Z — bound Workflow-level CPU groups to the test window
+
+- **CI finding:** the Cron CPU series now has exactly 48 samples, but the Workflow invocation CPU fixture still emits its default 12 half-hour groups through 05:30Z while the requested acceptance window ends at 02:05Z.
+- **Decision:** supply exactly five Workflow invocation CPU groups (00:00Z through 02:00Z) for the 00:00–02:05Z window; preserve all four natural Workflow execution event slots and exact failure verification.
+- **Safety:** test-only adjustment; no production changes, D1 writes, public activity, or deployment.
 ## RUSTY-20261227-009 — 2026-12-27T02:32:30Z — constrain CPU fixture to the requested 24-hour interval
 
 - **CI finding:** the explicit Workflow event fixture is now present, but the GraphQL test helper still emits its default 96 half-hour CPU samples (48 hours) while the reserve-gate request covers exactly 24 hours (48 samples). The production verifier correctly rejects the extra rows.
