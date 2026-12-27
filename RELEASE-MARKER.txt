@@ -1,3 +1,9 @@
+## 2026-12-27T09:43:40.455Z UTC — implementation complete; exact latest-slot query
+
+The preflight now uses a dedicated targeted GraphQL query with `limit: 1` and `orderBy: [datetime_DESC]` over the unchanged ±30-minute bounds. It accepts only one returned actual row whose scheduled minute exactly matches the missing slot. The normal 24-hour partition queries remain chronological ascending with limit 1000. No repeated targeted reads or retries. Zero rows, wrong slot, multiple rows, malformed response or GraphQL/HTTP errors fail closed. The recovered record still passes the unchanged 48-hour/96-slot evaluator and CPU checks. All Cloudflare Free/D1, no-write/migration, idle, staging, promotion, binding, traffic and Cron gates remain mandatory.
+
+---
+
 ## 2026-12-27T09:42:46.282Z UTC — dedicated limit-one descending targeted CPU lookup
 
 The previous controlled release returned 47/48 in partition 2. Three identical targeted reads with `orderBy: [datetime_ASC]` returned only the prior 07:15 row, not the missing 07:45 slot. A connected read-only Cloudflare query over the same exact bounds using `limit: 1, orderBy: [datetime_DESC]` returned exactly the real 07:45:46 successful natural Cron record (4,576 µs). This does not override the runner's failed evidence.
