@@ -1,3 +1,9 @@
+## RUSTY-20261227-003 — 2026-12-27T00:59:00Z — preserve existing discovery-scan semantics
+
+- **Evidence:** Follow-up CI on the corrected test exposed that the pre-existing budget-held Profile B discovery-search case returns `completed` for its durable source-step checkpoint while deliberately leaving the overall discovery scan unfinalised. The RSS fix must not change that established contract.
+- **Decision:** Restore that discovery test's original `completed` expectation and retain its existing assertions that no later work starts and the scan is not finalised. The new `deferred` status applies only when an RSS feed has been budget-deferred. RSS-specific regression coverage remains separate.
+- **Validation:** Re-run exact-head CI; no merge/deploy until all required checks pass.
+
 ## RUSTY-20261227-002 — 2026-12-27T00:58:00Z — correct regression expectation after first CI run
 
 - **Evidence:** First exact-commit CI run on candidate #1441 passed 187/188 coordinator tests. The sole failure was an existing Profile B budget-held discovery test that still expected the generic `completed` outcome after the coordinator began returning the new explicit `deferred` outcome. Its existing assertions already confirmed no next work unit and no discovery finalisation.
