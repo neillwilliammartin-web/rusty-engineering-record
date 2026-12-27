@@ -1050,7 +1050,8 @@ async function runResearchWorkflowWork({
             startedAt: followOnActiveRun.startedAt,
             leaseExpiresAt: followOnActiveRun.leaseExpiresAt
           },
-          profileCheckSummary: initialPublicActionOutcome.profileCheckSummary ?? null,
+          profileCheckSummary: publicActionOutcome.profileCheckSummary ??
+            initialPublicActionOutcome.profileCheckSummary ?? null,
           commentOnlyContinuation: true,
           runtimeFactory
         });
