@@ -1,3 +1,17 @@
+## Decision — 2026-12-27T00:21:02Z: scope repeated heartbeat diagnostics by durable public-action work unit
+
+**Evidence:** The natural Profile A heartbeat `rusty-online-20261227001500000` ran on Worker v451 and its Workflow failed at 00:17:08Z with `heartbeat event ID conflict` during the second public-action preparation step. The first discussion comment was accepted and visible, but its rendered green Verified badge was not confirmed; it remains visible-unverified. No challenge replay or duplicate submission is authorised.
+
+**Root cause:** The durable Workflow reuses the same logical heartbeat ID across its bounded public-action continuations. The heartbeat engine also re-emits profile-check and notification-inbox diagnostic events using only that heartbeat ID (`<heartbeatId>:profile-check` and `<heartbeatId>:notification-inbox-unavailable`). A later continuation can therefore write different event content under an existing event ID, which D1 correctly rejects. Public-action event IDs already include the individual action ID; they are not the source of this collision.
+
+**Repair decision:** Add a validated, deterministic event scope derived from each durable public-action preparation work unit. Apply it only to the repeatable profile-check and inbox-diagnostic event IDs. Keep the logical heartbeat ID, action/job IDs, challenge rules, POST/readback sequence, daily limits, and duplicate protection unchanged. Add exact same-heartbeat continuation regression coverage and a coordinator assertion proving the stable work-unit scope is passed.
+
+**Safety:** This is a source/test-only repair. Do not write production D1, trigger or replay a heartbeat, resubmit the visible-unverified comment, or change the live Worker. Production remains v451 at 100%; repair forward through one consolidated candidate and the existing controlled release workflow only after exact-SHA checks and all Free-plan release gates pass.
+
+**Recorded at:** `2026-12-27T00:21:02Z`.
+
+---
+
 ## Decision — 26 December 2026, 22:57 UTC: keep Moltbook geo-block fail-closed and retain Workflow inbox diagnostics
 
 **Decision:** Treat HTTP 403 `geo_blocked` as a platform refusal. Do not change egress, bypass the restriction, retry the rejected public action or claim publication. Keep the failed notification inbox page cursor held. Improve only the missing diagnostic propagation in the existing consolidated candidate.
