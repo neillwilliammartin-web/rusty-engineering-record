@@ -1,3 +1,8 @@
+## RUSTY-20261227-005 — 2026-12-27T02:13:20Z — correct the new reserve-gate regression fixture
+
+- **CI finding:** PR #1455's new direct historical-instance verifier test passed, but its additional integration test failed because it constructed incomplete CPU analytics (only one Cron record) while the production reserve gate correctly requires all 48 expected natural Cron invocations.
+- **Decision:** retain the integration assertion but use the existing test helper that builds the complete, valid 48-slot analytics fixture. This corrects test setup only; it does not relax the reserve gate or production evidence requirements.
+- **Safety:** no production changes, public activity, D1 writes, deployment, or synthetic heartbeat.
 ## RUSTY-20261227-004 — 2026-12-27T02:09:01Z — reconcile exact 01:45 D1-limit failure in release evidence
 
 - **Release gate result:** controlled release run #52041774016 stopped before deployment because the Free-reserve verifier found an errored Workflow instance not yet present in the exact historical-failure allowlist. D1 account-wide row reserves themselves passed.
