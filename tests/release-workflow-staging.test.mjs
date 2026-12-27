@@ -134,8 +134,11 @@ test('account-wide Cloudflare Free reserve is checked before staging and release
     'normal natural-heartbeat reports are the monitor; do not create a separate observer job');
   assert.match(cloudflareFreeReserveCli, /runCloudflareFreeReserveCheck/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN/);
+  assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_API_TOKEN/);
   assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN/);
-  assert.doesNotMatch(releaseWorkflow.slice(accountReserve, uploadStage), /CLOUDFLARE_API_TOKEN/);
+  assert.match(releaseWorkflow.slice(accountReserve, uploadStage), /CLOUDFLARE_API_TOKEN/);
+  assert.match(cloudflareFreeReserveCli, /analyticsToken: getCloudflareAccountAnalyticsToken/);
+  assert.match(cloudflareFreeReserveCli, /token: process\.env\.CLOUDFLARE_API_TOKEN/);
   assert.match(cloudflareFreeReserveCli, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(releaseWorkflow, /!["']scripts\/verify-rusty-cloudflare-free-reserve\.mjs["']/);
   assert.match(cloudflareFreeReserveCli, /RUSTY_WORKFLOW_ACTIVATED_AT/);
