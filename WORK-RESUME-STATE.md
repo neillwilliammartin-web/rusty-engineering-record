@@ -1,3 +1,11 @@
+## Resource gate detail — 2026-12-27 01:35 UTC
+
+v459 controlled release's Cloudflare Free gate passed. Account-wide D1 Insights (read-only) from 00:00–01:33:43Z across 10 databases: 1,620,754 rows read, 1,120 rows written; protected read/write reserves passed. No production D1 row reads/writes/migrations were performed by the release workflow.
+
+48-hour natural Cron baseline: scheduled CPU p95 8.663 ms (accepted threshold <10 ms), median 4.319 ms, max 13.802 ms. p95 meets agreed acceptance; maximum remains an outlier to observe. The isolated CPU benchmark scopes were skipped because this change did not touch those benchmarked components; the profile job succeeded but did not measure a new optimisation. Post-v459 natural heartbeat CPU and Workflow-step CPU remain pending.
+
+---
+
 # Resume checkpoint — 2026-12-27 01:34 UTC
 
 **Production now v459 at 100%.** PR #1445 merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`; controlled release run #52038488574 succeeded. Worker version `ad17592f-fb70-4820-8c32-6ee567b5ca70`, deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`, deployed 01:34:03.288Z. Exact bundle SHA-256 `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`.
