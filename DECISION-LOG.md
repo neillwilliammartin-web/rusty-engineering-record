@@ -2265,3 +2265,12 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 - Read-only Cloudflare query of the exact dedicated query and same window `2026-12-25T08:51Z`–`2026-12-27T08:51Z` now returns all 96 expected natural slots, no missing/duplicates, including the 08:45Z sample. This supports a Cloudflare analytics-ingestion timing explanation; no threshold or window has been changed.
 - Decision: rerun only the failed controlled `validate-and-deploy` job on the same exact merge SHA, repeating every gate. If it fails again, keep v471 live and investigate. No direct upload, manual Worker action, D1/KV write, synthetic heartbeat, public action or threshold reduction.
 - Recycle-bin register updated: duplicate retry/delay branches from closed PRs #1468/#1469/#1470 archived at exact SHA; original refs retained. PR #1466 branch remains protected pending release and natural operational acceptance.
+
+
+## 2026-12-27T09:06:53.384Z — query-split release attempt #2 still fails CPU history completeness
+
+- PR #1466's dedicated scheduled-CPU query split is merged and passed exact-merge Source CI, first-pass writing and release-owned offline CPU profile. Controlled release #52084881598 attempt 2 nevertheless stopped before upload at the unchanged 96-natural-Cron-sample check. D1 reserve passed; no production mutation.
+- The release error does not report the actual row count or missing slot, so the precise second-stage cause is not proven. Cloudflare's current GraphQL documentation says every dataset has node-specific limits on time range, fields and maximum records per query; therefore a dedicated 48-hour query may still be too large or otherwise partial. A 30-minute ingestion buffer is also justified conservatively by the 08:45 event being only 16–19 minutes old at the last checks.
+- Decision: next release-preflight-only PR will request the same 48-hour window in two 24-hour chunks (48 natural slots each), increase ingestion delay from 10 to 30 minutes, and report actual received/missing counts if still incomplete. Preserve exactly 96 unique successful natural Cron slots, the 48-hour window, all p95/max CPU thresholds, all Cloudflare Free/D1 reserves and every other release gate. No synthetic data or threshold relaxation.
+- This changes only the release verifier; no Worker runtime code, Cron, Workflow, D1/KV, model, secret, plan, public-action policy or production resources. Release branch remains at `df669551d83d832c65f47ee2b245aa59a53780ba`; production remains v471.
+- Recorded at `2026-12-27T09:06:53.384Z`.
