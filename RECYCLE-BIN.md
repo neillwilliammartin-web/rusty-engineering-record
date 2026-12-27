@@ -4886,3 +4886,13 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - Verified existing exact archive snapshots for `fix/rusty-verification-budget-final-expectation-20261216` (`7650d6d4732e661ffa943c35395375bf3f04530a`, PR #549) and `fix/rusty-verification-budget-tests-20261216` (`3927302a1a130b5a6403bff72487045571b33249`, PR #548). Both tips are contained in merged PRs (0 ahead); archive refs and register entries verified. Source branches retained.
 - `fix/rusty-verification-diagnostics-and-notification-voice-20261216` — `73e95f12f48c02b4b53735e407814242a51b608e`; PR #545 closed unmerged. Preserve.
 - No new archive ref or source-ref change was needed. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Cross-family branch inventory completion — 2026-12-27T06:25:24Z
+
+- Completed paginated branch-family scans across `fix/`, `docs/`, `candidate/`, `feat/`, `feature/`, `test/`, `repair/`, `chore/`, `sync/`, `integration/`, `safety/`, `automation/`, `backup/`, `workflow-sync/`, release, production, and broader `rusty-`, heartbeat, Moltbook and Social Pulse name searches.
+- Every non-archive branch returned by those completed scans has a corresponding entry in this register as an archived exact snapshot or explicitly protected source. **No unregistered branch names were found in the completed scans.** Search categories overlap; counts are not added together.
+- The `fix/` scan specifically covered 519 branches over seven pages, with zero unregistered. The release/production scan covered 254 release-matching and 18 production-matching branches (including historical archive names filtered out of the non-archive reconciliation), with zero unregistered.
+- The 06:19 checkpoint remains valid: fresh open-PR search returned zero; PR #1434, #1457 and #1458 were directly confirmed merged. Merge status is not deployment proof.
+- No branch refs deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred during these inventory scans.
+- Operator handbook and recycle-bin register read before recording.
