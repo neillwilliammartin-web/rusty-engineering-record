@@ -1,3 +1,13 @@
+## 2026-12-27T11:48:04.108Z UTC — post-v473 natural heartbeat acceptance note
+
+- Release and operational acceptance are separate. Worker v473 is deployed at 100%; exact bundle/source evidence and unchanged Cron are verified. Operational acceptance is still partial where a natural heartbeat's research phase does not checkpoint.
+- Profile A has one natural checkpoint success at 11:15 after a safe deferral at 10:15. Profile B has two consecutive no-progress discovery-scan holds at 10:45 and 11:45 despite all 7 protected discovery sources completing. Do not conflate Profile A discussion-candidate handling with Profile B discovery-scan handling.
+- A research scan is not PASS merely because the source requests completed. Require a durable completed/deferred checkpoint, non-identical next work unit (or an explicit safe terminal state), and no repeated same-wake no-progress loop. Report the exact diagnostics and preserve resource limits.
+- Public visibility is not verification. A visible comment with challenge quarantine, missing rendered green badge, or uncertain readback remains held. Use GET-only reconciliation; never blindly resend or replay a one-use challenge.
+- Continue only on natural :15/:45 heartbeats. No manual trigger, synthetic heartbeat, challenge replay, public test post/comment, restart/pause, automatic rollback, paid service, or Cloudflare Free quota increase. Keep £0 and Gemma 4 26B default.
+
+---
+
 ## 2026-12-23T19:26:10Z — operator addendum: promotion and validation are separate
 
 - **RELEASED** means the exact Worker version is deployed at 100% traffic and the existing production Cron is read back unchanged. Record operational validation separately as PENDING / PASS / FAILED.
