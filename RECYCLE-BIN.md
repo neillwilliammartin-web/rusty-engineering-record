@@ -6724,3 +6724,23 @@ PR #1503 was re-read at 2026-12-27T22:31:51.983Z: still open, draft and unmerged
 - All ten existing source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve closed-unmerged originals for #1277 and #1276. The four unmatched branches remain retained pending evidence. Merged #1271/#1273/#1275/#1278 already have exact snapshots. Similar index names are not proof of equivalence.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:32:59.575Z UTC — docs/* branch audit, batch 2
+
+Ten docs/ branches screened against exact PR-head searches and the recycle-bin register:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| docs/close-stale-prs-and-resume-22-09-20261223 | PR #1127 merged; existing archive exact. | Already archived; retain original. |
+| docs/complete-84-candidate-audit-20261224 | No matching PR; exact existing archive snapshot. | Retain original; no retirement inference. |
+| docs/complete-v354-step-count-correction-20261223 | PR #1107 merged; existing archive exact. | Already archived; retain original. |
+| docs/consolidated-heartbeat-release-handover-20261224 | PR #1328 merged; existing archive exact. | Already archived; retain original. |
+| docs/correct-118-archive-capability-count-20261224 | PR #1220 merged; existing archive exact. | Already archived; retain original. |
+| docs/correct-230-archive-capability-and-source-20261224 | PR #1258 merged; existing archive exact. | Already archived; retain original. |
+| docs/correct-first-pass-pr-records-20261224 | No matching PR; exact existing archive snapshot. | Retain original; no retirement inference. |
+| docs/correct-live-249-archive-capability-20261224 | No matching PR; exact existing archive snapshot. | Retain original; no retirement inference. |
+| docs/correct-pr1240-working-head-source-20261224 | No matching PR; exact existing archive snapshot. | Retain original; no retirement inference. |
+| docs/correct-v354-release-step-count-20261223 | PR #1106 merged; current source is two commits ahead of PR head. Existing archive matches current source tip fdecca0f0f8dac05f114248928796c5a1c2788d7. | Protect unique two-commit documentation tail; keep exact snapshot. |
+
+All ten existing archive refs independently matched their registered SHAs: 10/10 identical, zero mismatches. The #1106 branch's two-commit tail is preserved by the exact source-tip archive. No new archive refs or original-ref changes/deletions.
