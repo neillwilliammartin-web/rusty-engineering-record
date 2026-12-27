@@ -4236,3 +4236,14 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Protected:** `fix/rusty-recover-held-scheduled-posts-20261215` has two source-only commits beyond PR #433's merge. PRs #467/#468 on the release-final branches are closed unmerged; those branches remain protected.
 - **Tool audit:** an archive-ref create call returned HTTP 422 (reference already exists). Independent readback confirmed both target refs exist at their expected exact SHAs; no existing ref was updated or overwritten.
 - No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# Gemma, release-validation and importer branch protection — 2026-12-27T05:53:20Z
+
+- Reviewed the next five exact branch tips and matching PR records. No matching PR is present for two branches; the remaining PRs are closed without merge. Preserve all five source refs pending change-equivalence review.
+- `fix/rusty-gemma-live-editorial-alignment-20261215` — `9b34de528fa511bd7e77c76a920d5e6d8f03592d`; no matching PR found.
+- `fix/rusty-gemma-live-editorial-alignment-v2-20261215` — `e50de063afe0c8450b7ae9171e392e1b0af8248b`; PR #462 closed unmerged.
+- `fix/rusty-handoff-final-validation-20261216` — `9ea4584f3a9c062c125eb6728de0324c7b27ef2f`; PR #532 closed unmerged.
+- `fix/rusty-heartbeat-import-policy-alignment-20261226` — `ff911936b4bd2af01ee00427f8a5632ee0524500`; no matching PR found. Keep distinct from the v2 source reviewed in PR #1401.
+- `fix/rusty-heartbeat-import-timestamp-order-20261226-v2` — `2d7a1d78b7bef848760f603309079f88444a3978`; PR #1402 closed unmerged. The v3 branch is separately archived; do not infer v2 is redundant without exact comparison.
+- No source refs deleted or rewritten; no production deployment, production data change, live Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
