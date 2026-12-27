@@ -2150,3 +2150,14 @@ Updated `WORK-RESUME-STATE.md` on `main` with the verified 14:45 Workflow facts,
 **Next:** observe the natural 00:15 Profile A heartbeat and review at 00:30 UTC. Verify exact Observability/Workflow evidence, discovery usage, public-action counts, notification cursor and rendered green Verified badge on any public item.
 
 **recorded_at:** `2026-12-27T00:10:43Z`.
+
+
+## 2026-12-27T03:16:41Z — housekeeping decision: PR #1450 is superseded by the production-release tree and may be archived
+
+- **Evidence:** PR #1450 is closed unmerged at exact head `f6c18b3b1b0559125cceeafcf70c248dcdb036ff`. Its branch is 38 commits ahead / 29 behind the current production-release head `3cd2bfe70b909d22d572c3c294cd802d51f30756`, so branch-name or merge-base assumptions are unsafe.
+- **Changed-file comparison:** 20 of 23 paths changed by #1450 are also changed by consolidated PR #1456. The three paths absent from #1456 were checked directly against the production-release tree:
+  - `src/worker/public-action-workflow-coordinator.js` is byte-identical at the #1450 head and production-release head (blob `fddfcc58fe654ace0de3ed21310597971266b2b5`).
+  - `src/worker/research-workflow-instance.js` differs, but production has the stronger per-action-ID Map deduplication across full evidence history; #1450's later patch uses a first-match filter and truncates to four items. The production implementation is not missing the candidate's intended report-history behaviour.
+  - `tests/worker/research-workflow-instance.test.js` differs, but production tests use the durable report repository and assert both public actions and report counters, which is stronger coverage than the candidate's two-action assertion.
+- **Decision:** PR #1450 is superseded by the current production-release implementation. Preserve its exact reviewed head in the recycle bin. Do not delete, move, rewrite or force-update its original source branch.
+- **Safety:** archive-only Git ref operation. No production source change, deployment, D1 write/migration, Workflow/Cron change, secret/model/budget change, public Moltbook activity or paid service.
