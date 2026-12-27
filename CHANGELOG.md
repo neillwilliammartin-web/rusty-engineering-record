@@ -13,6 +13,7 @@
 - **Decision:** Carry the most recent `profileCheckSummary` forward after each continuation and pass that exact result into the next continuation. Preserve the existing per-wake cache and request limits; do not add budget, retries or requests. A valid summary (including an unavailable result) is reused only within the same wake slot.
 - **Scope:** Workflow-instance orchestration and offline regression tests only. No production D1 changes, no public action or challenge replay, no manual heartbeat, no Worker restart, no cap changes, and no paid services.
 - **Validation plan:** exact-head instance/coordinator tests, full Source CI, fast feedback, first-pass writing and isolated CPU profile; merge and deploy only through the controlled release workflow if all gates pass.
+- **Final release:** PR #1443 merged as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`; controlled release run #52037535132 succeeded at 2026-12-27T01:24:54Z. Worker v457 (`a6cedfaa-a291-40b3-98e3-bed0a1455756`) is live at 100%; deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`; bundle SHA-256 `a2060b42d98b193bb40d81a6dd785d413b45f4abfa3ead373f109bc39326bb15`. Cron `15,45 * * * *` unchanged; existing Workflow resource reused and binding enabled. Source CI passed 2,469/2,469 tests; fast feedback, first-pass writing, isolated CPU profile and Cloudflare Free/D1 reserve gates passed. No production D1 write or migration. Operational validation pending the 01:45 natural Profile B heartbeat.
 
 ## RUSTY-20261227-003 — 2026-12-27T00:59:00Z — preserve existing discovery-scan semantics
 
