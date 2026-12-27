@@ -1,3 +1,8 @@
+## RUSTY-20261227-006 — 2026-12-27T02:42:00Z — correct heartbeat report output and regression assertion
+
+- **CI evidence:** the consolidated candidate's offline CPU-profile workflow found three heartbeat-reporting test failures. Two are clear report-contract defects: the test reads a non-existent top-level `errors` field instead of `counts.errors`; and the implementation computes a corrected public-action summary but returns the original summary, leaving a stale held-job pointer visible.
+- **Decision:** correct the assertion to the established report shape and return the already-computed corrected summary. Preserve all public verification rules and error classification pending separate diagnosis of the remaining historical-error count assertion.
+- **Safety:** source/test-only changes; no production writes, public actions, synthetic heartbeat, Worker operation or deployment.
 ## RUSTY-20261227-019 — 2026-12-27T02:40:15Z — add end-to-end coverage for bounded notification batch path
 
 - **Test gap:** the D1 repository regression proved atomic batch writes, while the notification synchronizer's three-record bounded batch path did not yet have a direct integration test.
