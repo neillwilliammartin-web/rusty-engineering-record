@@ -120,9 +120,18 @@ export function aggregateResearchStepDiagnostics(outcomes = []) {
     .map(outcome => outcome?.diagnostics)
     .filter(value => value && typeof value === 'object' && !Array.isArray(value));
   const aggregate = {};
-  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted']) {
+  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted', 'discussionCandidatesDeferred']) {
     const values = diagnostics.map(item => item[key]).filter(value => Number.isSafeInteger(value) && value >= 0);
     if (values.length) aggregate[key] = values.reduce((total, value) => total + value, 0);
+  }
+  const deferredReasons = {};
+  for (const item of diagnostics) {
+    const reason = item.discussionCandidateDeferredReason;
+    if (typeof reason !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/u.test(reason)) continue;
+    deferredReasons[reason] = (deferredReasons[reason] ?? 0) + 1;
+  }
+  if (Object.keys(deferredReasons).length) {
+    aggregate.discussionCandidateDeferredReasons = Object.freeze(deferredReasons);
   }
   for (const key of ['initialCommentDraftFailureReasons', 'initialCommentDraftQaFailures']) {
     const maps = diagnostics.map(item => item[key]).filter(value => value && typeof value === 'object' && !Array.isArray(value));
