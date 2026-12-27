@@ -1,3 +1,13 @@
+## 27 December 2026 09:19 UTC — retry only an incomplete 24-hour CPU history window
+
+Runtime repair: PR #1461 merged `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`. Scheduled CPU analytics separation: PR #1466 merged `df669551d83d832c65f47ee2b245aa59a53780ba`. Minimal 24-hour partition: PR #1476 merged `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9`.
+
+Controlled release #52086531698 passed all pre-CPU gates but stopped before upload because second 24-hour CPU window returned 47/48. Independent Cloudflare queries returned 48/48 in both halves. Next candidate retains the 48-hour window, two 24-hour queries, existing 10-minute ingestion buffer, exact 48/48 per-half and 96/96 total requirements. It retries only incomplete windows up to three times with 20-second waits and logs missing UTC slots. If any slot remains missing, deployment remains blocked.
+
+All CPU thresholds, Cloudflare Free/D1 reserves, Cron schedule, Workflow identity/idle/bindings, no-write/migration requirements, Gemma 4 26B model, secrets, £0 budget and public-action safeguards remain unchanged. This is release-preflight-only; no Worker runtime changes. Normal owner-merged controlled release workflow required; no manual upload or bypass. Production remains v471 until independently verified at 100% traffic and first natural heartbeat acceptance.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
 
 **Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.
