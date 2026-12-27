@@ -8426,3 +8426,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Merge commits are not interchangeable with PR heads, especially for squash merges. The 11-commit count when comparing #1377 merge commit to source is PR-head history, not 11 post-PR commits; source equals PR head. #267/#845 also compare differently to merge commits, but source equals the exact merged PR head. Do not infer unique post-merge work from merge-commit comparisons alone.
 - Concurrency: the first update returned 409 because the register advanced. Refetched the latest file and appended against its current SHA; no concurrent content was overwritten.
 - No new archive refs. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:40:29.702Z UTC — feature/ learning-ledger, council, skills and Social Pulse audit, batch 3 (5 branches)
+
+- Five final feature/ refs screened. Four existing archive refs independently read back at exact source SHAs: Moltbook improvement council, skills registry, verification specialist team and Social Pulse error coverage.
+- Preserve `feature/rusty-learning-ledger-validator-20261226`: PRs #1378/#1376 are closed unmerged; keep this validator work protected until a clearly merged successor and equivalence are demonstrated.
+- No new archive refs. No original refs changed. Feature/ prefix inventory is now exhausted (25 refs across three batches).
