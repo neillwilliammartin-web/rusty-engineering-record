@@ -765,3 +765,14 @@ Continue docs/ from cursor MjEw in another bounded ten-branch batch. Protect the
 ## Next safe step
 
 Continue the docs/ family with the next ten branches returned by the docs search cursor Mzc0. Treat release handovers, evidence ledgers and branch inventories as protected unless their unique content and exact successors are established.
+
+
+## 2026-12-27T22:42:14.552Z UTC — test/ branch audit
+
+- Four branches screened; PRs #267, #1407, #1377 and #845. #267/#845 merged with existing exact snapshots. #1407 closed-unmerged at exact PR head; protect. #1377 merged and source equals PR head exactly.
+- Correction: earlier handover claim that #1377 has 11 commits beyond its PR head is not supported by current comparison. Added exact snapshot 32c2fe7d58e65638d03263daadbd50e5a112ee25 and verified it matches the source. Original retained.
+- No original-ref changes or production/public activity.
+
+## Next safe step
+
+Check any remaining branch prefixes and the unfinished fix/ family in bounded pages. Preserve active release and diagnostic branches; do not infer retirement from merged PR status alone.
