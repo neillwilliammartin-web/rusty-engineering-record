@@ -1519,3 +1519,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
 - Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
 - Recorded at `2026-12-27T08:46:41.794Z`.
+
+
+## 2026-12-27T08:56:02.184Z — Cloudflare analytics query split for Free-plan release preflight
+
+- Controlled release run #52083672803 attempt 1 and attempt 2 both stopped before upload/promotion at the 48-hour scheduled CPU completeness check. No production change occurred.
+- Read-only reproduction isolated a Cloudflare GraphQL query interaction: scheduled CPU alone returned 96/96 natural Cron records; scheduled CPU combined with `workflowsAdaptive` returned 69; the full combined query returned 55. Scheduled CPU combined with account AI/request and Worker invocation groups still returned 96.
+- Fix on branch `fix/cloudflare-analytics-query-split-20261227`: split Workflow-event analytics into its own GraphQL request, validate both responses independently, then combine only the returned account data for the unchanged reserve evaluator. All existing exact slot/status/cron/p95/max and Workflow event/step checks remain mandatory; no partial-data fallback.
+- Regression test asserts the two query shapes are separate and the complete 96-slot CPU history remains present. No runtime Rusty code, production D1/KV, Cron, Workflow, model, public action, secret or budget changes.
+- Production remains Worker v471 / 100% traffic. Deployment remains held until exact-head Source CI, fast feedback, first-pass writing, offline verification/CPU proof and the full controlled release gate pass.
