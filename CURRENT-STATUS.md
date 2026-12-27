@@ -1,3 +1,28 @@
+## 2026-12-27T11:48:04.108Z UTC — v473 live; Profile B discovery-scan checkpoint defect reproduced
+
+**Production release is confirmed; operational validation remains PARTIAL / WITH HOLDS.** This checkpoint supersedes the older v459 heading below; historical evidence is retained.
+
+### Production
+- Worker `rusty-moltbook-live` v473, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, 100% traffic.
+- Exact release source `f10759a4a42d6ba15a127d136234477f62379201`; controlled release run #52091716304 succeeded. Bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- Existing Workflow `rusty-research-workflow` remains registered, same resource identity; natural 11:45 Workflow version `f387882c-deac-4e06-bccd-44f2fba81feb`. Cron remains exactly `15,45 * * * *`. No production D1/KV row write or migration.
+- Account-wide Cloudflare Free/D1 reserve and strict 96/96 Cron CPU gate passed in the controlled release. 11:45 scheduled Cron CPU was 5 ms.
+
+### Latest natural heartbeat — 11:45 Profile B
+- Exact instance `rusty-online-20261227114500000`, Worker v473, Workflow version above; start 11:45:49.046Z, completed 11:47:08.660Z; 26 steps; final `completed-with-holds`, `lastRun.status=partial`, `activeRun=null`.
+- Protected discovery completed 7/7 sources. The research continuation then returned `incomplete` for `discussion-discovery:scan-1798371000000-b`; `workUnit` and `nextWorkUnit` were identical. Diagnostics: 0 conversations checked, 0 deferred, no job IDs, no draft failures/acceptances. Final reason: `workflow-research-phase-not-checkpointed`.
+- This repeats the Profile B no-progress discovery-scan pattern seen at 10:45. It is separate from Profile A's discussion-candidate retry/defer checkpoint issue. Do not claim Profile B fixed.
+- Notifications: 5 seen / 5 persisted, cursor committed and advanced, more pages remain. One notification reply draft accepted and queued, not submitted.
+- Public writes: 0. New public submission deferred for insufficient immediate readback reserve. Existing uncertain reply received GET-only recovery: visible in public thread but verification pending/quarantined, no rendered green badge. No answer submitted and no resend.
+- Cron Observability: exact heartbeat ID, scheduled event, outcome `ok`, exact Cron and Worker v473, CPU 5 ms; 66,963 rows / 7,539,394 bytes in the narrow 3-minute query.
+
+### Next
+- Investigate the Profile B discovery-scan phase/continuation transition against the exact v473 source. Compare 10:45 and 11:45 natural evidence, then write a focused regression before opening one consolidated candidate. Do not skip `incomplete`, fabricate a checkpoint, increase discovery budgets or alter production.
+- Next live acceptance point: natural **12:15 Profile A**. No manual trigger, replay, challenge replay, restart, pause or public test action.
+- Canva reusable dashboard is stale at the old v471 review and remains **UNVERIFIED**. The prior editing transaction no longer exists; no save was attempted. Recycle bin unchanged; no original refs deleted.
+
+---
+
 ## 2026-12-27T01:34:10Z — v459 released; operational validation pending
 
 **Production release is confirmed. Operational acceptance remains pending the next natural Profile B heartbeat.**
