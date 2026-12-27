@@ -6893,3 +6893,23 @@ Four no-PR branches remain unclassified and untouched: feature/rusty-heartbeat-e
 - All ten current source branch tips independently matched an existing exact-SHA archive/checkpoint snapshot (10/10, zero mismatches).
 - #1072 is merged and its source branch matches the merged PR head. #1290 is merged, but its current source branch is three commits ahead of the merged PR head; preserve that unique tail. #1082 and #1289 are closed-unmerged; preserve both original branches and their exact snapshots. The remaining no-PR branches are documentation/archive-index records and remain retained.
 - No new archive refs, no original refs changed/deleted/rewritten, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:37:46.783Z UTC — docs/ branch audit batch 4 (read-only)
+
+Ten further docs/ archive-index branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| docs/reconcile-94-ref-index-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-103-archive-refs-20261224 | PR #1211 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/reconcile-103-ref-index-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-104-ref-index-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-118-archive-refs-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-118-ref-index-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-123-archive-index-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-124-archive-index-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-124-archive-refs-20261224 | PR #1222 merged; exact archive verified. |
+| docs/reconcile-127-archive-refs-20261224 | PR #1224 merged; exact archive verified. |
+
+All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. The closed-unmerged #1211 branch still equals its exact PR head; preserve it. No new archive refs were created and no original refs changed or deleted.
