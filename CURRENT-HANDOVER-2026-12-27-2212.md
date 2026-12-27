@@ -638,3 +638,11 @@ Continue the docs/ family using the exact cursor returned by the latest branch s
 ## Next safe step
 
 Continue docs/ from cursor MTcw in a bounded ten-branch batch. Preserve unmatched and evidence-bearing documentation branches.
+
+
+## 2026-12-27T22:37:14.381Z UTC — feature/* branch-family audit reconciliation
+
+- All 25 feature/ branch names screened. Twelve existing archive refs matched their exact registered SHAs (12/12, zero mismatches).
+- Preserve closed-unmerged work: evidence intake (#1391/#1386/#1390), heartbeat import (#1395/#1389/#1398/#1387), learning ledger (#1379/#1378/#1376), independent critic (#537/#542/#538) and skills registry (#846). Unique tails include #1391 (+2), #1387 (+9) and #538 (+1).
+- Four no-PR branches remain unclassified and untouched: evidence-import, import-hardening-final, import-hardening-v2 and import-validator-hardening. Dated PostHog and Social Pulse branches have exact existing snapshots. Merged branches #922, #1396, #1399, #541, #550 and #547 are already snapshotted.
+- RECYCLE-BIN.md updated and read back. No new archive refs or original-ref mutations; no production or public activity.
