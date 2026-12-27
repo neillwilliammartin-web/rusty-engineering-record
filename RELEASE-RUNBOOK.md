@@ -1,3 +1,13 @@
+## 2026-12-27T09:40:55.592Z UTC — four-minute targeted scheduled CPU lookup
+
+- Controlled release #52089212393 failed safely before upload: partition 2 returned 47/48. Its sorted ±30-minute targeted query for the missing 07:45 UTC slot returned one valid neighbouring 07:15 record, not the exact slot, on all three attempts.
+- Independent read-only Cloudflare queries in the narrow ranges 07:43–07:47, 07:44–07:46 and 07:45–07:47 UTC each returned exactly one successful 07:45:46 record.
+- The targeted recovery query is now narrowed to ±2 minutes around the expected scheduled minute (four minutes total). It continues to use `orderBy: [datetime_ASC]`, up to three attempts spaced 20 seconds apart while zero matches are returned, and accepts exactly one actual matching record.
+- This narrow read does not change the original 48-hour acceptance window. The final evaluator still requires 96/96 unique natural :15/:45 slots, 48/48 per partition, correct Worker, successful status, exact Cron and CPU checks.
+- Keep the 10-minute ingestion boundary, maximum four targeted recoveries per partition, Free/D1 reserve, CPU thresholds, no-write/migration, idle, Workflow, Cron, traffic and final readback gates unchanged. Persistent zero or ambiguity blocks release. No manual retry or bypass.
+
+---
+
 ## 27 December 2026 — deterministic scheduled CPU analytics ordering
 
 The shared raw `workersInvocationsScheduled` query uses `orderBy: [datetime_ASC]` for both 24-hour partitions and every targeted missing-slot read. Cloudflare's sorting guidance explains that an explicit sort includes the dataset primary key in the ordering key, helping results remain consistent for pagination. This ordering is not a substitute for completeness: 48/48 per partition and 96/96 overall remain mandatory.
