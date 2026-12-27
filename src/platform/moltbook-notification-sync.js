@@ -1026,7 +1026,8 @@ export async function processNotificationCommentWorkUnit({
   agentName,
   homeLatestAt = null,
   eventType = null,
-  checkedAt = null
+  checkedAt = null,
+  firstPassOnly = false
 } = {}) {
   if (typeof postId !== 'string' || !postId.trim() || postId.length > 160 ||
       /[\u0000-\u001f]/u.test(postId)) {
@@ -2714,7 +2715,8 @@ export function createMoltbookNotificationSynchronizer({
         readClient,
         repository,
         agentName,
-        limit: input.limit ?? maxCommentsPerPost
+        limit: input.limit ?? maxCommentsPerPost,
+        firstPassOnly
       });
     },
     async selectReplyAcknowledgementWorkUnit({ checkedAt = clock.now() } = {}) {
