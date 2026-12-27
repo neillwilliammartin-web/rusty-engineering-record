@@ -4213,3 +4213,14 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Disposition:** both archive refs already existed and matched the exact branch tips; this entry registers them. Original branches retained; no ref deletion or rewrite. No production, D1/KV, Worker/Workflow or public Moltbook action.
 
 **Protected during this pass:** `fix/rusty-public-read-fallbacks-20261215` (PR #444 closed unmerged), `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` (PR #935 closed unmerged), and `fix/rusty-readback-gemma-score-20261216` (PR #488 closed unmerged). Their closure is not proof of replacement; preserve for later equivalence review.
+
+
+# First-pass quality branch protection — 2026-12-27T05:52:43Z
+
+- Reviewed the next five first-pass quality branches against their exact tips and PR states. All related PRs are closed without merge. Keep these source refs protected; they preserve distinct rejected-gate behaviour or require reconciliation, and are not recycle-bin candidates.
+- `fix/rusty-first-pass-provenance-heartbeat-20261219` — `ec6bbd617e6b3074a9bd21509de0f36c0bce0e95`; PR #850 closed unmerged and PR head differs from branch tip.
+- `fix/rusty-first-pass-quality-and-verification-20261215` — `af9e6b9c73950f203415412f5546a3f3960e4039`; PR #388 closed unmerged.
+- `fix/rusty-first-pass-slo-v5-20261215` — `a5862d33964d94d7cf7387b3934bc6301e2d0f77`; PR #409 closed unmerged; preserve the explicit first-pass quality rejection history.
+- `fix/rusty-first-pass-writing-gate-20261216` — `1dedadadcffb94247d14dbc0dfda71dc4bae9125`; PR #553 closed unmerged; preserve the strict 8/10 notification feedback gate.
+- `fix/rusty-first-pass-writing-verification-99-20261215` — `f1d9c8009186a0ad33ba1778f109fe1b4301ff67`; PR #390 closed unmerged.
+- No branch deletion, rewrite, deployment, production data change, live Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
