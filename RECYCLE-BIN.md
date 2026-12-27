@@ -1,3 +1,21 @@
+# Branch hygiene verification — 2026-12-27T21:25:26Z UTC
+
+- Re-read the current branch policy, status, recycle register, resume state, README and release runbook before this check.
+- Independently fetched all seven currently protected original branch tips listed in the latest authoritative section of `RECYCLE-BIN.md`. **7/7 exact SHA matches** against the register:
+  - `fix/cloudflare-cpu-history-24h-chunks-20261227` — `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1`
+  - `fix/cloudflare-cron-cpu-window-partition-20261227-v2` — `318da41ff5bd262fd61d1ea854501494ae8a4b37`
+  - `fix/cloudflare-cron-cpu-window-partition-current-20261227` — `fb5277327f1cd4b4919fdee985d430fd2fda3fcf`
+  - `fix/cloudflare-cron-cpu-window-partition-retry-20261227` — `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc`
+  - `fix/post-readback-reserve-and-post-diversity-20261227` — `c5fbb7b4fb97047aa5404aa22a7633005d29c80e`
+  - `fix/exact-cron-observability-window-20261227` — `bbdaf883881ab8a790d99e1d748eeb42417b39ba`
+  - `fix/profile-b-deferred-discovery-status-20261227-r2` — `0f265dc6909168000d7cf9973105a1962354897b`
+- The older eight-branch table remains as historical evidence and is explicitly superseded by the 21:19:37Z authoritative correction. The omitted eighth branch, `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`, is independently recorded as an exact-SHA archive snapshot; its original ref remains retained but it is not part of the current protected/unarchived count.
+- Repository inventory remains 3,765 branch refs; 2,031 archive namespace refs; all branch names indexed (zero missing). The archive count is name/index verified, not a fresh exact-SHA audit of every archived ref.
+- Open PR inventory remains one only: #1503, draft, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; hold for the 2026-12-28T00:00:00Z D1 reserve gate.
+- No branch refs were created or changed in this verification. No deletion, move, force-update, rewrite, production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 ## 2026-12-27T21:19:37Z UTC — protected-original inventory correction
 
 This section supersedes the 21:48 protected-original table below. The current protected/unarchived original branches are **7**, not 8. The earlier table still listed `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227`, but that branch's complete current tip `70c14dd0a554adba2af7364570ea7e60f085a48c` was subsequently proven to be contained in merged PR #1476 and archived at `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-targeted-slot-recovery-20261227-70c14dd0`; archive and original ref matched exactly. Its original ref remains intact.
