@@ -1847,3 +1847,13 @@ Continue sync/ after sync/rusty-release-workflow-parity-20261222 at index 20 onw
 ## Next safe step
 
 Continue sync/ from the next ten original branches after sync/rusty-release-workflow-parity-20261222. Ignore archive/recycle-bin refs; retain closed-unmerged release/CPU proof work.
+
+
+## 2026-12-27T23:21:39Z UTC — sync/ staged release and Source CI audit, batch 3
+
+- Eight sync branches screened; all eight exact source/archive matches. #1019/#987 closed-unmerged; #524/#975/#1021/#995/#989/#983 merged. #995 Source CI parity has +1 unique commit beyond merged PR head, but exact current-tip snapshot exists; preserve original.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue sync/ after sync/rusty-staged-release-current-20261222 at index 30 onward. Preserve #1019/#987 and the #995 one-commit tail; keep release/Workflow sync branches inert during archive cleanup.
