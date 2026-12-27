@@ -1900,3 +1900,14 @@ Continue with the next ten original fix/ refs after fix/rusty-verification-and-c
 ## Next safe step
 
 Finish the last three sync-family branches (100-percent first-pass gate, 100-percent production proof gate and workflow-sync rollback-cleanup). Preserve closed-unmerged staged-release candidates; do not change release automation during archive cleanup.
+
+
+## 2026-12-27T23:24:12.449Z UTC — branch cleanup continuation checkpoint, batch 23
+
+- Ten fix/ refs screened after fix/rusty-verification-and-comment-voice-20261214. Three merged branches (#1427, #1025, #1023) have independently verified exact archive refs and zero source-only commits. Preserve closed-unmerged #545/#546/#391/#561/#1027.
+- Preserve the two-commit OCR verification tail beyond merged #426 (source and tests) and the six-commit Workflow activation/release tail beyond merged #1026 (live release workflow, Cloudflare/D1 reserve verifiers and staging tests). Existing archive snapshots cover only the merged PR heads, not those tails.
+- RECYCLE-BIN.md batch-23 record committed and read back: 2ba8a77d1466dddf9b0339e0b6c1de5b7c958093. No new archive refs or original-ref changes; no runtime/public activity.
+
+## Next safe step
+
+Continue with the next ten original fix/ refs after fix/rusty-workflow-api-optional-metadata-20261223, beginning with fix/rusty-workflow-api-optional-metadata-release-20261223. Re-read RECYCLE-BIN.md and this handover before decisions; retain closed-unmerged and unique-tail histories.
