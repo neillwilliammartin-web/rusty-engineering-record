@@ -110,7 +110,7 @@ test('an overfull analytics response is returned immediately for duplicate-slot 
   const result = await requestAccountAnalyticsWithCpuHistory(
     async () => ({
       ok: true,
-      async json() { calls += 1; return analyticsResponse(96, [...slots, slots[0]]); }
+      async json() { calls += 1; return analyticsResponse(97, [...slots, slots[0]]); }
     }),
     'https://api.cloudflare.com/client/v4/graphql',
     { method: 'POST', body: '{}' },
