@@ -4079,3 +4079,23 @@ The following branches remain protected because their tips contain work beyond t
 
 - **Protected post-merge tails:** `fix/rusty-profile-check-wake-slot-20261227` has five source-only commits beyond merged PR #1451; `fix/rusty-internal-notification-budget-semantics-20261226` has fourteen commits beyond merged PR #1400; and `fix/rusty-public-write-diagnostics-20261216` has two commits beyond merged PR #492. Preserve all three until their tails are reviewed; do not archive based on the merged PR alone.
 - **Disposition:** no source refs deleted or rewritten. No production deployment, D1 write/migration, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# Branch reconciliation note — 2026-12-27T05:44:43Z
+
+The following exact branch tips remain protected because their work is not fully represented by the later merged candidates, or their PRs were closed without a confirmed replacement. They are not recycle-bin candidates yet:
+
+- `fix/research-budget-refresh-and-question-first-pass-20261226` — `4a9bbac6a3288a627ea943ad2553205755b8500f`; PR #1408 has 26 commits beyond the later #1412 merge base, including application, workflow and regression-test changes.
+- `fix/rss-reserve-and-first-pass-question-alignment-20261226` — `cc2252f2c73dcb4043aeffe4b6ad0466eaa5e6b9`; PR #1410 explicitly retains a unique question-alignment telemetry allow-list fix for a separate rebased follow-up.
+- `fix/rusty-public-queue-notification-reporting-20261227` — `f6c18b3b1b0559125cceeafcf70c248dcdb036ff`; PR #1450's queue-retirement/reporting changes are not proven equivalent to the later readback-reserve and counter-carry fixes.
+- `fix/rusty-bulk-expire-stale-notifications-20261227` — `a8d6e719b635024088936d5a93f49287957c6165`; six source-only commits remain beyond merged PR #1453, changing D1 repository and notification-sync behaviour/tests.
+- `fix/rusty-comment-lane-isolation-20261224` — `f06e095074d26ec2dc90c15dfb27c80e9df46df7`; five source-only commits remain beyond merged PR #1299 across research selection and Workflow execution/tests.
+- `fix/rusty-ambiguous-force-operand-guard-20261226` — `544df3a8b11a19008167f73aa74d29709fa020d5`; the challenge-parser guard is not contained by merged PR #1427.
+- `fix/rusty-bounded-readback-and-comment-progress-20261226` — `cae66027b75bc18cfa14f3343d305c4d8161ae45`; contains additional readback/comment progression changes beyond the merged #1427 candidate.
+- `fix/rusty-comment-continuation-verification-20261226` — `9994dc1977104e9383563aad6a3b07bb369404f2`; retains distinct challenge-verification changes beyond the merged #1427 candidate.
+- `fix/rusty-heartbeat-fairness-rss-badge-20261226` — `888b18e8ebf6795490f9a10c963fc21900ad97c1`; retains additional fairness/RSS/badge changes not contained by the merged #1427 candidate.
+- `fix/rusty-heartbeat-import-policy-alignment-20261226-v2` — branch retained as a closed candidate; its fixture-only correction was not accepted in PR #1401. Do not merge or archive until its remaining difference is reconciled with merged importer chronology.
+- `fix/rusty-workflow-activation-timestamp-release-20261223` and `fix/rusty-workflow-binding-readback-jq-20261223` remain protected as recorded above.
+- `fix/verified-workflow-incidents-20261225` remains protected because it adds exact failed-step and CPU-evidence validation not present in the merged incident-list update.
+
+All listed original refs remain untouched. No branch deletion, force-update, production deployment, D1 write/migration, Worker/Workflow restart, synthetic heartbeat or public Moltbook action occurred.
