@@ -5443,3 +5443,15 @@ Decision: archive an exact snapshot of the current branch tip; preserve the orig
 - Checked `candidate/` (107 refs across two pages), `main-` (90), `release-marker` (23), plus previously checked `feature/`, `release/`, `test/`, `chore/`, and `diagnose` results. Every returned branch name was already represented in RECYCLE-BIN.md; no additional unregistered branch names found.
 - Canva search found multiple dated heartbeat/report copies, not a clearly authoritative reusable master dashboard. The inspected 24 Dec v374 live-operations deck is historical and must not be treated as current. The 25 Dec 16:15 dashboard is also a dated snapshot. No Canva design was edited; dashboard remains explicitly UNVERIFIED until the reusable master is identified and reconciled with verified evidence.
 - Current branch inventory still has five CPU refs explicitly protected/unarchived; sole open PR #1503 remains draft and protected until midnight D1 gate. No original branch refs changed.
+
+
+## 2026-12-27T21:25:26Z — archive decision for two exact merged PR branch tips
+
+Read-only checks of the latest closed PR inventory confirm PRs #1500 and #1498 are merged. Their original source branches were independently read back and exactly match their respective merged PR head SHAs; no post-merge branch-only commits exist on either source ref. No other PR in the latest 100-item inventory uses either source branch. These two are therefore safe for archive-only snapshots at the exact SHA, with original refs retained:
+
+| PR | Source branch | Exact source / PR head SHA | Planned archive ref |
+|---|---|---|---|
+| #1500 | `fix/observability-exact-slot-read-budget-20261227` | `91061d93ea087b06d32812f4f84ccd5a218333b9` | `archive/recycle-bin/2026-12/branch-fix-observability-exact-slot-read-budget-20261227-91061d93` |
+| #1498 | `fix/public-readback-recovery-lane-and-post-titles-20261227` | `6a79ae372775969325f238781db4a1b2ad461c19` | `archive/recycle-bin/2026-12/branch-fix-public-readback-recovery-lane-and-post-titles-20261227-6a79ae37` |
+
+PR #1501's release-marker branch is already registered with its archive snapshot and is not duplicated here. PR #1497 is excluded because its original branch has one substantive commit beyond the merged PR head. No source refs have been changed; archive creation and independent readback follow this decision record.
