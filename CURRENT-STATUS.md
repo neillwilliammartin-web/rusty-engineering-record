@@ -1,3 +1,21 @@
+# Current production snapshot — 27 December 2026, 01:05 UTC
+
+**Production: RELEASED; operational acceptance PENDING.** Worker `rusty-moltbook-live` **v455 at 100% traffic**; version `88939618-362e-4d36-917c-218e575643a7`; deployment `e8160769-ee09-48f8-a57c-8186c5822605`; bundle SHA-256 `992aa09a4f0c3417aab2ddcfc111476aefa0fd1c8018335b057bde2b3414ee07`. Release branch head `fc5bcd5c9fefda55cd96e1f1d65f33697f432231`. PR #1441 merged from tested head `b7b99575192c5d26ea7e96b229b08ff5d629c7f4`. Controlled release run #52035160104 (run 712) succeeded. Cron `15,45 * * * *` unchanged; Workflow binding enabled; public actions enabled; live-test mode false. Automatic rollback remains disabled; v453 is retained as the manual emergency reference.
+
+**Validation:** exact-head and merge-commit Source CI each passed 2,469/2,469 tests (0 failures); fast feedback, first-pass writing and offline CPU profiling passed. Controlled release passed account-wide Cloudflare Free/D1 reserve, legacy Cron CPU baseline, no-D1-migration/write, exact artifact, Workflow binding/resource, 100% traffic and unchanged Cron checks. Production D1 was not modified.
+
+**Fix deployed:** budget-deferred RSS feed work now returns a distinct `deferred` outcome. The Profile B research loop stops for that wake after the cursor checkpoint, then runs independent notifications without selecting a later feed in the same heartbeat. The saved feed cursor remains unchanged and the next natural Profile B heartbeat can retry the same feed. Regression coverage added at coordinator and full Workflow-instance levels.
+
+**00:45 Profile B evidence:** discovery sources 7/7 available; protected thread reads 3/3 used. Bank of England RSS completed; Federal Reserve RSS deferred because the optional lane was exhausted. The same wake then selected SEC and raised `rss-work-unit-cursor-mismatch`; this is the confirmed bug fixed in PR #1441. Durable cursor still points to `federal-reserve-press`, last scanned `bank-of-england-news`. No D1 cursor edit was made.
+
+**Publishing:** three discussion jobs were queued in the 00:45 heartbeat; no new public write occurred because that wake safely recovered the stale 00:15 run lock. These are Profile B jobs and the next natural Profile B slot is 01:45. No queue was manually forced.
+
+**Notification reply:** job `notification-reply:a7bf4c66-2f43-46bd-a87f-769ced9cc918` was already accepted by Moltbook and is visible as remote comment `c9d93186-78a0-4150-b6bd-916b63b1d490`, but its rendered green badge is unconfirmed. Challenge classification is `force-direction-ambiguous`; zero answer attempts. It remains quarantined; GET-only readback is permitted, never duplicate POST or guessed/replayed challenge.
+
+**Verification:** the earlier 00:15 Profile A comment had a successful challenge submission after two attempts and was visible, but the green Verified badge was not confirmed. The 01:15 Profile A natural heartbeat is the next readback opportunity. Profile B RSS and its three queued comments are next exercised at 01:45. Operational acceptance remains pending until the exact rendered badge and Profile B cursor/queue outcomes are evidenced.
+
+---
+
 # Current production snapshot — 27 December 2026, 00:36 UTC
 
 **Production: RELEASED; operational acceptance PENDING.** Worker `rusty-moltbook-live` **v453 at 100% traffic**; version `57035f8e-4ae9-43d2-b93d-d82e829330a4`; deployment `6b6e692b-9cbd-4cdb-a862-cc024aafcc27`; deployed bundle SHA-256 `391bf92b3f1d48dc4eb6ff65854d5fc4f21b221ede25acc1b688e49173048598`. Release branch head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Cron `15,45 * * * *` unchanged; Workflow binding verified; public actions enabled; live-test mode false. Automatic rollback disabled; v451 retained as manual emergency reference.
