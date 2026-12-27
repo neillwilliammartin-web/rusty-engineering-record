@@ -1059,3 +1059,14 @@ Continue release/ from cursor MTAw in another ten-branch batch. Keep PR #1503 pr
 - Challenge replay branches are historical only; never replay against live Moltbook. Old owner-gated release pipeline remains historical; manual-only deployment stays in force.
 - Targeted CPU slot correction: the live original is 7 commits ahead of #1476, not contained in it. The exact archive is a forensic snapshot only; keep original protected.
 - No new archive refs, no original-ref mutations, and no production/Cloudflare/D1/KV/Worker/Workflow/public activity. RECYCLE-BIN.md update read back.
+
+
+## 2026-12-27T22:52:55.922Z UTC — fix/ branch audit, batch 3
+
+- Ten branches screened. Nine selected source/archive comparisons identical; #1482's current CPU partitioned-buffer branch is two commits ahead of its archived checkpoint and stays protected.
+- #169 merged; #162, #164, #165, #159, #163, #161, #1467 and #1482 closed-unmerged; CPU history branch has no PR and five diagnostic commits. Preserve all challenge replay evidence offline only and keep current CPU diagnostics protected.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches from cursor MTAw. Do not run historical challenge replay work against live Moltbook; preserve any current Cloudflare CPU diagnostic branches and unique tails.
