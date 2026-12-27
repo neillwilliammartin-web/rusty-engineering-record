@@ -1,5 +1,25 @@
 # Current Status
 
+## 2026-12-27T11:48:30Z UTC — production v473 live; 12 natural heartbeats reviewed
+
+- Production Worker `rusty-moltbook-live` is **v473**, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, **100% traffic**. Exact source commit `f10759a4a42d6ba15a127d136234477f62379201`; deployed bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- Controlled release #52091716304 succeeded after PRs #1494/#1495. The exact missing 07:45 scheduled CPU record was recovered with one narrowly filtered Workers Observability query (35,224,345 bytes, under the 50 MB cap). Strict 96/96 evaluation and all CPU/resource/Cloudflare Free/D1/no-write gates remained intact.
+- Workflow `rusty-research-workflow` and its expected bindings are live; Cron remains `15,45 * * * *`. No D1/KV write or migration occurred during release.
+- CPU baseline: 96 scheduled samples, median 4.423 ms, p95 8.55 ms (below 10 ms), max 13.802 ms. The 12 natural scheduled invocations from 06:15–11:45 all succeeded and each was below 10 ms.
+- Twelve natural heartbeats reviewed: six Profile A and six Profile B; all 12 Workflow instances completed successfully with holds. 90 notifications persisted; all 12 cursors committed; one reply draft accepted per wake; **zero public writes**.
+- Profile A: pre-v473 wakes deferred discussion candidates before checkpoint; v473 at 10:15 safely deferred with a durable checkpoint, and 11:15 completed five research steps with a checkpoint. Continue monitoring.
+- Profile B: 11:45 completed seven protected discovery steps; six sources were available and the optional agent-improvement search was deferred by its request budget. The final discovery unit is retained for later work because public-action priority took the remaining time. The 10:45 RSS cursor is durable and active: last feed `openai-news`, next feed `cloudflare-changelog`. Next B wake at 12:45 should resume the saved work with a fresh budget.
+- Public actions remain safely held: no rendered green Verified badge has been observed for uncertain comments; challenge success alone is not PASS. New reply drafts are queued but were not submitted because immediate readback reserve was unavailable. Never resend uncertain actions.
+- Branch housekeeping: 12 closed superseded PR-head snapshots plus one duplicate working branch are in the recycle bin; exact SHA refs verified; original refs retained. PR #1493 remains parked for owner review. Open PRs: 0.
+- Canva saved design remains unchanged and UNVERIFIED / NOT RECONCILED; the preview thumbnails could not be visually checked, so no Canva edits were saved.
+- Next: inspect natural **12:15 Profile A**, then **12:45 Profile B**; verify the discovery scan and RSS cursor resume, notification cursors, public badge evidence and readback reserve. No synthetic heartbeat, manual trigger, challenge replay, direct Worker upload, D1/KV write or gate weakening.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1148.md`.
+
+---
+
+# Current Status
+
 ## 2026-12-27T09:58:29.241Z — current checkpoint: production v471, analytics credential gate held
 
 - Live Worker remains v471 at 100% traffic; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`. Release branch head `64739a57f3d06069778189011c0a1438bcd84b5e` is not deployed.
