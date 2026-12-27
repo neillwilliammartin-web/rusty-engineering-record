@@ -595,3 +595,15 @@ Corrected the prior register wording: seven PR-associated branches (#948, #1381,
 ## Next safe step
 
 Continue docs/ from cursor MTYw in another ten-branch batch. Keep closed-unmerged and unmatched documentation/evidence branches intact; only archive when exact replacement and current-tip evidence support it.
+
+
+## 2026-12-27T22:36:05.699Z UTC — docs/ branch audit batch 3
+
+- Ten more docs branches screened; all ten existing source/archive comparisons passed exact SHA verification (10/10).
+- #1240 and #1206 are closed-unmerged and their live branches still equal their exact PR heads; preserve both. #1239, #193, #266, #265, #752, #1292 and #1204 are merged with exact snapshots. The no-PR README branch is 221 commits behind main with zero unique commits, but its documentation checkpoint remains retained.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue docs/ from cursor MTUw in another bounded ten-branch batch. Keep all documentation/evidence branches and closed-unmerged archive-index work preserved.
