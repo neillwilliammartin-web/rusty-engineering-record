@@ -7193,3 +7193,11 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 - PR associations: #1113 (merged), #1126 (merged), #1115 (merged), #1129 (closed-unmerged), #1120 (merged), #1128 (closed-unmerged) and #1130 (merged). Three branches have no PR association confirmed: v356 release handover, v359 pending handover and final-retirement-controls review.
 - Preserve #1129 and #1128 closed-unmerged branches, plus the three no-PR branches. The four merged PR branches (#1113, #1126, #1115, #1120, #1130) are exact-snapshotted; no new archive refs or original-ref changes.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:48:30Z UTC — docs/ recycle-bin final audit and diagnostics, batch 17 (10 branches)
+
+- Ten docs recycle-bin branches screened. PRs #1151, #1159, #1160, #1172, #1162, #1180, #1181, #1150 and #1154 were found. #1151/#1160/#1172/#1162/#1150/#1154 are merged; #1159/#1180/#1181 are closed-unmerged. docs/recycle-bin-index-reconciliation-20261224 has no exact PR association.
+- All ten current source/archive comparisons passed exact identity (10/10, zero SHA mismatches). No new archive refs.
+- Preserve closed-unmerged final audit #1159 and notification-diagnostics branches #1180/#1181. The index-reconciliation branch remains retained as register evidence. Merged PR branches have exact snapshots; no original-ref changes.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
