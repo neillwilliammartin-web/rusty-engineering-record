@@ -1487,45 +1487,52 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
     item.id === 'rusty-online-20261227014500000'
   );
   assert.ok(expected);
-  const instance = {
+  const failedInstance = {
     id: expected.id,
     created_on: expected.startedAt,
     status: 'errored',
     trigger_source: 'binding'
   };
+  const postActivationInstance = {
+    id: 'rusty-online-20261227021500000',
+    created_on: '2026-12-27T02:15:48.000Z',
+    status: 'complete',
+    trigger_source: 'binding'
+  };
   const window = {
     since: '2026-12-27T00:00:00.000Z',
-    until: '2026-12-27T02:05:00.000Z',
-    cpuStart: '2026-12-26T02:05:00.000Z',
-    cpuUntil: '2026-12-27T02:05:00.000Z',
-    workflowCpuStart: '2026-12-27T00:00:00.000Z',
-    workflowActivatedOn: null
+    until: '2026-12-27T02:30:00.000Z',
+    cpuStart: '2026-12-26T02:30:00.000Z',
+    cpuUntil: '2026-12-27T02:30:00.000Z',
+    workflowCpuStart: '2026-12-26T20:30:00.000Z',
+    workflowActivatedOn: '2026-12-27T02:00:00.000Z'
   };
   const workflowStepEvents = buildWorkflowStepEvents({
     workflowCpuStart: window.workflowCpuStart,
     cpuUntil: window.cpuUntil,
-    activationTimestamp: '2026-12-20T02:30:00.000Z'
+    activationTimestamp: '2026-12-27T02:00:00.000Z'
   });
   const analytics = graphqlResponse({
     cpuStart: window.cpuStart,
     cpuUntil: window.cpuUntil,
     cpuSamples: Array.from({ length: 48 }, () => 1_000),
-    workflowCpuSamples: Array.from({ length: 5 }, () => ({ p95: 1_000, p999: 1_000 })),
+    workflowCpuSamples: Array.from({ length: 12 }, () => ({ p95: 1_000, p999: 1_000 })),
     workflowCpuStart: window.workflowCpuStart,
     workflowCpuRequestsPerGroup: 45,
     workflowCpuEventType: 'worker_rpc',
     workflowStepEvents
   });
+  const instances = [failedInstance, postActivationInstance];
   const result = evaluate({
     ...window,
     graphqlResponse: analytics,
     workflowResponse: activeRustyWorkflow({
       instances: {
         queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
-        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+        complete: 1, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
       }
     }),
-    workflowInstancesResponse: workflowInstancesResponse([instance]),
+    workflowInstancesResponse: workflowInstancesResponse(instances),
     verifiedHistoricalErroredWorkflowInstanceIds: [expected.id]
   });
   assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [expected.id]);
@@ -1535,10 +1542,10 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
     workflowResponse: activeRustyWorkflow({
       instances: {
         queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
-        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+        complete: 1, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
       }
     }),
-    workflowInstancesResponse: workflowInstancesResponse([instance]),
+    workflowInstancesResponse: workflowInstancesResponse(instances),
     verifiedHistoricalErroredWorkflowInstanceIds: []
   }), /active or errored instances/u);
 });
