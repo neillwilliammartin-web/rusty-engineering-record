@@ -6000,6 +6000,7 @@ test('same-heartbeat Workflow continuations scope profile and inbox diagnostics 
   const profileCheckSummary = {
     available: true,
     profileName: 'rustybollocks',
+    wakeSlot: scheduledAt,
     checkedAt: now
   };
   const notificationSyncSummary = {
@@ -6048,12 +6049,11 @@ test('same-heartbeat Workflow continuations scope profile and inbox diagnostics 
   const events = [...savedEvents.values()];
   const profileEvents = events.filter(event => event.type === 'profile-check-completed');
   const inboxEvents = events.filter(event => event.type === 'notification-inbox-unavailable');
-  assert.equal(profileEvents.length, 2);
-  assert.equal(inboxEvents.length, 2);
-  assert.equal(new Set(profileEvents.map(event => event.id)).size, 2);
+  assert.equal(profileEvents.length, 1, 'a profile check from this exact scheduled wake is reused by its continuation');
+  assert.equal(inboxEvents.length, 2, 'failed inbox diagnostics remain scoped to each durable continuation');
   assert.equal(new Set(inboxEvents.map(event => event.id)).size, 2);
   assert.ok(profileEvents.some(event => event.id === runId + ':next-due:profile-check'));
-  assert.ok(profileEvents.some(event => event.id === runId + ':next-due:continuation:32:profile-check'));
+  assert.equal(profileEvents.some(event => event.id === runId + ':next-due:continuation:32:profile-check'), false);
   assert.ok(inboxEvents.some(event => event.id === runId + ':next-due:notification-inbox-unavailable'));
   assert.ok(inboxEvents.some(event => event.id === runId + ':next-due:continuation:32:notification-inbox-unavailable'));
 });
