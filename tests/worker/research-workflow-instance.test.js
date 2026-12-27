@@ -1999,7 +1999,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
     })
   });
 
-  const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(state.lastRun.finishedAt, actualWorkflowFinish);
   assert.equal(reportEvent.at, slot,
     'the logical heartbeat event retains its scheduled-slot timestamp for idempotency');
