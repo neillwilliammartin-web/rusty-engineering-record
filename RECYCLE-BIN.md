@@ -5699,3 +5699,61 @@ Created the following eight archive refs at exact merged PR-head SHAs. For every
 | #1318 | `release/trigger-consolidated-heartbeat-fix-20261224` | `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d` | `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224-b62eb0bd` | PASS — archive and original source refs independently read back to exact SHA |
 
 Eight archive refs added: repository total rises from 3,768 to **3,776**; archive namespace rises from 2,034 to **2,042**. This is the exact increment from successful create/readback, not a fresh full pagination pass. No original ref deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, deployment, Workflow or public Moltbook action.
+
+
+## 2026-12-27T21:46:00Z — incremental archive-ref SHA audit (40 refs)
+
+Forty additional archived Git refs were independently read through GitHub's Git References API and compared to their exact register SHAs: **40/40 matches, zero mismatches**. The audit is incremental and does not claim all archive refs or all original source refs have been individually revalidated.
+
+| Archive ref | Expected SHA | Result |
+|---|---|---|
+| `archive/recycle-bin/2026-12/branch-rusty-one-release-candidate-20261226-0c878646` | `0c87864659d6a9e999c09548c3faa5f8aa716869` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-reconcile-expired-workflow-error-inventory-20261226-2815b38e` | `2815b38e6b7d3ef0cc334890a645c4c3b9c28c21` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-bounded-readback-and-comment-progress-20261226-cae66027` | `cae66027b75bc18cfa14f3343d305c4d8161ae45` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-heartbeat-fairness-rss-badge-20261226-a0556adf` | `a0556adf9b63a214863b5493cb7d71ec317c81c6` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-comment-continuation-verification-20261226-04ccb9ae` | `04ccb9ae1829316c97af5698933981df2a14df81` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/20261225-notification-attempt-accounting-hardening-82b6d63c` | `82b6d63c42d18656030e5aecb38da142fc829e2c` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-notification-total-attempt-budget-20261225` | `7bcf49516e57d774590e00855f8290305cf293d4` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-notification-total-attempt-budget-20261225-head-fc48de4e` | `fc48de4eadd8713c8a3dc084aa99f01a12811aa1` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/20261225-no-comment-backlog` | `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/20261225-comment-throughput-no-backlog` | `41055f8daf715f1b912eb2587d8d6fe437d06355` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/20261225-question-aware-writing-reporting` | `0423955846b68e1acef016e8322815f3b5b92a02` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/heartbeat-writing-diagnostics-20261225` | `1391d995b5895c189e901826e7e2d61d3f320a1c` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-heartbeat-ledger-reporting-20261224` | `c4a04e1efbeac6a8b06f814409edfc3a491c324e` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-release-gate-known-2245-error-20261224` | `03bb4e17258a39e408f4c436252e3ad06a7dbe1b` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224` | `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-reconcile-1345-settled-reservation-20261224` | `e788d05900ad58b9514e07a55624cd92c9ec42d5` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/recover-stale-public-action-readback-20261225` | `b605a30a51b3a0840d34a628bb217345c8698a99` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/public-action-attempt-wake-accounting-20261225` | `983f38b90524cd91cc38ca1e1af02811a2bbf9f6` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/consolidated-public-action-recovery-accounting-20261225` | `4f6761ecf409728179316e2384a5a394b408001c` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/readback-completion-continuation-20261225` | `f3c70dce86b18c83d8e336778d3c38de1682e48a` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/durable-discussion-job-ids-in-heartbeat-reports-20261225` | `4589ae28846e4b8c3eeea47123d639cd80430c50` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix/heartbeat-wake-public-action-report-20261225` | `545aef35940e4557516a80b4bcb37b722fccf983` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225` | `9b84c5b76978ff7de873b0e8024c30be13fcaf07` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-historical-workflow-errors-20261223` | `40979f993e18402449106cbfa909086f5d964331` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-manual-only-rollback-20261223` | `568340d20e6e2b819ba197a42d4ac227060cb4ed` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-post-recovery-order-20261223` | `3b2b7f0866e8bc2d739d54b1ac3165bcec01caa0` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-release-preflight-terminal-workflow-errors-20261223` | `965a6009d2b4a708ae9578213c53389cd395583d` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-scheduled-post-retry-critique-budget-20261219` | `0c019d264379177ea2fbdb18b9af00b737ffb608` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-workflow-completion-analytics-buffer-20261223` | `d064fde08fa86e5323ecca0f900f4f603d2731f5` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-manual-production-release-approval-20261219` | `7068f8b15b4c3e452bed7b0eaa90418953e481e2` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-moltbook-transport-error-class-20261216` | `ffb836ab1404e0dbfe54c1de7b34c4b2807679b1` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-notification-safe-retirement-20261219` | `bde23572bc69c591ced2d02ebbd0471a9564b7b1` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-notification-safe-retirement-design` | `26e2abcda300e0a464014e334bf15a2b15bd2547` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-pin-gemma-writing-model-20261216` | `511025058a59f3825b0408fda3696736ee72ceb5` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-readback-only-public-profile-recovery-20261217` | `eb55cb1bd49e09f926632636b2e10259d13fee8f` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-readback-public-thread-isolated-20261217` | `d53f7941addf1f658791ae94d9db9a5806de93bb` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-record-verified-rusty-release-20261219` | `3d07086073fdfa7c5bf1958b65c7ded6bc6941c0` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-recover-held-post-slots-after-writing-upgrade-20261218` | `9aba8503cad6fbabefcad4f6e8753bbf89a27867` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-release-rusty-consolidated-repair-forward-20261223` | `1968f5e3f66974b5db656e5fbe957259be693c1d` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-release-trigger-post-recovery-20261223` | `284bc1168beb0805f8b5bb6114d7ee86eac7b119` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-retry-approved-rusty-release-20261219` | `97bc165b0eb68ea1b1ccc1734ff786ed437fa2f6` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-heartbeat-feed-scan-model-log-20261219` | `9a6d26e69440969cc2a888e808c7e7b49cc751ac` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-heartbeat-first-pass-log-readback-20261219` | `9d0c9b2d182221c0538b624c262297fb5d4e4886` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-heartbeat-first-pass-reporting-20261219` | `a8e1a583b2bd044b3cfd6b91aae514822c3530ae` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-heartbeat-report-comment-diagnostics-20261219` | `150451afd967ad3a78d9aaafa31a4d387c66c945` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-heartbeat-report-diagnostic-format-20261219` | `b6cd0f38c7b30138a68048ba1d02946bfe0ea3b0` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-heartbeat-telemetry-readback-20261219` | `5d76647e45b34eb982126f578df50154f2dbbb94` | PASS — exact Git ref SHA |
+| `archive/recycle-bin/2026-12/branch-fix-notification-defence-evidence-v300-20261219` | `ac3e0502d475f9b6ace4f732c07b73dd71117f96` | PASS — exact Git ref SHA |
+
+No refs changed. No original refs deleted, moved, force-updated or rewritten. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
