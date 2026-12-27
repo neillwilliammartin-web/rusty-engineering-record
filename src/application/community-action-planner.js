@@ -90,6 +90,10 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
   const content = cleanText(commentDraft, 'commentDraft', 2_000);
   const editorialReview = sanitiseCommentDraftEditorialReview(commentDraftEditorialReview);
   if (!editorialReview) throw new Error('comment draft must include a validated saved editorial review');
+  const sourceCreatedAtValue = discussion.createdAt ?? discussion.created_at ?? null;
+  const sourceCreatedAt = typeof sourceCreatedAtValue === 'string' &&
+    Number.isFinite(Date.parse(sourceCreatedAtValue))
+      ? new Date(Date.parse(sourceCreatedAtValue)).toISOString() : null;
   const parentCommentId = discussion.parentCommentId ? cleanText(discussion.parentCommentId, 'parentCommentId', 128) : null;
   const submoltName = typeof discussion.submolt === 'string' ? discussion.submolt
     : typeof discussion.submolt?.name === 'string' ? discussion.submolt.name
@@ -117,6 +121,7 @@ export function createThreadParticipationJob({ discussion, ownAgentId, commentDr
       threadAuthorId: discussion.authorId ?? null,
       threadAuthorName: discussion.authorName ?? null,
       threadUrl: discussion.url ?? null,
+      ...(sourceCreatedAt ? { sourceCreatedAt } : {}),
       joinedAt: observedAt
     }
   });
