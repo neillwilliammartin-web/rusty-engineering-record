@@ -1,3 +1,15 @@
+## 2026-12-27T09:13:46.067Z — partition scheduled Cron CPU history into two exact 24-hour reads
+
+- Controlled release run #52085762355 passed exact-head, Source CI, first-pass, offline CPU profile, build/artifact and dry-run gates, then failed the scheduled CPU completeness check. Its three dedicated 48-hour attempts each returned exactly 95/96 valid rows with zero GraphQL errors.
+- The 96-slot history remains a hard requirement. Independent read-only Cloudflare checks show the same 48-hour interval can be retrieved as two complete adjacent 24-hour windows, each with 48/48 natural :15/:45 slots.
+- Decision: split the scheduled CPU query into two adjacent 24-hour requests; require exactly 48 valid rows from each before combining. Retain the existing bounded read-only retry for each half, exact 96-slot evaluator, unique timestamp/status/Cron/Worker validation, CPU thresholds and Cloudflare Free/D1 reserves. No sample synthesis or gate relaxation.
+- PR #1474's partition approach is being re-applied to the current release head while retaining PR #1473's retry helper. This is release-preflight tooling only; no Worker runtime change.
+- Run #52085762355 stopped before upload/staging/promotion. No Worker upload, Workflow change, traffic change, D1/KV write or migration occurred. Production remains v471.
+
+**Recorded at:** `2026-12-27T09:13:46.067Z`.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.

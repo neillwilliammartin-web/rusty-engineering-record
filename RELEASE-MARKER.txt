@@ -1,3 +1,9 @@
+## 2026-12-27T09:13:46.067Z — partition scheduled Cron CPU history into 24-hour windows
+
+Controlled release run #52085762355 received 95/96 valid rows on all three 48-hour GraphQL attempts, with zero GraphQL errors. Independent read-only checks show two adjacent 24-hour windows each return 48/48 successful natural :15/:45 slots. The new preflight change requires 48/48 from each window before combining into the same strict 96/96 validation. The bounded retry remains read-only and does not fill samples. No threshold or reserve gate changes. Run #52085762355 stopped before upload/promotion; v471 remains live.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
 
 **Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.

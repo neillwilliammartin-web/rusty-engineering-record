@@ -1,3 +1,11 @@
+## 2026-12-27T09:13:46.067Z — partition the scheduled CPU history query
+
+- Run #52085762355 received 95/96 valid rows on all three 48-hour queries. The runner had zero GraphQL errors; the missing row persisted across retries.
+- Independent read-only checks confirm two adjacent 24-hour queries each return 48/48 expected natural Cron slots. The preflight now queries each 24-hour half separately, requires 48/48 in each, then combines them for the unchanged 96-slot evaluator. The bounded read-only retry remains available per half.
+- No sample synthesis, fallback, threshold relaxation, reserve change, production D1/KV write, migration, Worker/Workflow/Cron change or public action. Run #52085762355 stopped before upload; v471 remains live.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
