@@ -1,3 +1,27 @@
+# Protected branch inventory correction — 2026-12-27T21:48:20Z UTC
+
+The current protected/unarchived inventory is **11 original refs**, not seven or eight. All eleven current original branch tips were independently fetched at 21:47 UTC and matched their recorded exact 40-character SHAs (11/11 PASS). The eight-branch list in the 21:46:52Z correction remains valid; three additional refs with meaningful unmerged tails or protected release evidence must also remain protected:
+
+| Protected original branch | Exact current SHA | Reason to retain |
+|---|---|---|
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1` | Unique Source CI, D1 reserve-verifier and CPU-window tests |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | `318da41ff5bd262fd61d1ea854501494ae8a4b37` | Distinct release-gate/runbook and reserve-verifier history |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | `fb5277327f1cd4b4919fdee985d430fd2fda3fcf` | Unique decision/release-marker/runbook evidence |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc` | Separate retry implementation and regression history |
+| `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | Seven commits beyond PR #1476 head and two beyond PR #1483 head; archive at same SHA is forensic only |
+| `fix/post-readback-reserve-and-post-diversity-20261227` | `c5fbb7b4fb97047aa5404aa22a7633005d29c80e` | Unique scheduling, writing and platform-test work |
+| `fix/exact-cron-observability-window-20261227` | `bbdaf883881ab8a790d99e1d748eeb42417b39ba` | Unique D1 reserve-verifier and forensic test work |
+| `fix/profile-b-deferred-discovery-status-20261227-r2` | `0f265dc6909168000d7cf9973105a1962354897b` | One unique test commit beyond merged PR #1497 |
+| `fix/rusty-consolidated-recovery-20261227` | `1caa88be780a97162c29714631a39c8f51cb6418` | Three commits beyond merged PR #1456; latest is a Gemma-model research-cycle test fixture |
+| `fix/profile-a-research-candidate-checkpoint-20261227` | `7d52b4053a468d825131eb6d47482f09fd94855c` | Divergent from current release base; 30 source-only commits remain outside it despite PR #1461 merged flag |
+| `release/marker-trigger-pr1499-pr1500-20261227` | `eb5939fe6771e2894d157ce14f7827e02eb9f4cc` | Controlled-release marker; retain until deployment/release evidence is reconciled |
+
+Do not archive these eleven current branch tips yet. Historical PR-head snapshots may exist but do not retire later branch tails or release evidence. Original refs remain unchanged.
+
+Branch count is changing during the concurrent archive audit: a full REST pagination pass at 21:45 returned 3,796 refs and zero unregistered names; a 21:47 recheck showed 99 refs on page 38 and page 39 empty (3,799 total). Archive/original split needs a fresh full recount before publishing a new split. Earlier 3,776/3,783 figures are superseded. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Protected-branch correction — 2026-12-27T21:46:52.443Z
 
 A live recheck confirms **8 protected original branches**, not 7. The previous 21:19:37Z correction that removed `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` is withdrawn: its live head is `70c14dd0a554adba2af7364570ea7e60f085a48c`; GitHub comparison shows it is **7 commits ahead / 0 behind** merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3`, and **2 commits ahead / 0 behind** merged PR #1483 head `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`. The existing archive snapshot at the same SHA is a forensic copy only; it does not establish retirement. Keep the original branch protected and unchanged.
