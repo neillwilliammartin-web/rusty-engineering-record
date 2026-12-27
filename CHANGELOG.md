@@ -1,3 +1,10 @@
+## RUSTY-20261227-017 — 2026-12-27T02:37:45Z — consolidate recovery fixes on current production-release base
+
+- **Rebase decision:** create one candidate from current release commit `3301087f6e33e978420aa1ad979e3556ffef8459`, carrying the queue-depth, source-freshness, notification cap, bounded expiry, reporting-history, shared-budget and continuation safeguards from the earlier consolidated branch.
+- **D1 incident integration:** preserve PR #1453's atomic D1 notification-expiry batch and readback-only job exclusions; adapt its use to the candidate's stricter maximum of three expiry records per sync/selection step. Add the D1 repository regression proving a 149-record batch is atomic and preserves a visible-unverified reply job.
+- **D1 error classification:** include PR #1454's exact per-Worker-invocation query-limit classifier. This remains distinct from daily row-read/write allowances and routes the known query ceiling through existing fail-closed resource handling.
+- **Release evidence:** include PR #1455's exact historical 01:45 Workflow failure entry and verifier tests. The allowlist remains bound to exact version, profile, schedule, timestamps, count, error text and both failed step names; unknown or changed failures still stop release.
+- **Scope:** this is source/test consolidation only. No direct production D1 write/migration, public POST, challenge replay, synthetic heartbeat, manual trigger, Worker restart, plan upgrade or deployment. Operational proof still requires natural heartbeats and a rendered green Moltbook Verified badge.
 ## RUSTY-20261227-006 — 2026-12-27T02:25:00Z — fix heartbeat report summary declaration order
 
 - **CI finding on consolidated queue candidate:** `buildHeartbeatReport` references `reportWorkflowSummary` while constructing the proof object, but the `const` was declared later. JavaScript throws a temporal-dead-zone ReferenceError, cascading into many otherwise unrelated report, notification, and Workflow tests.
