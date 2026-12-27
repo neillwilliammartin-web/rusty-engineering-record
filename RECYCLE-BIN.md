@@ -4866,3 +4866,10 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - Correction to the 06:14:21Z release/test/docs audit: the complete search covered 13 `release/` refs, 4 `test/` refs and 374 `docs/` refs (391 total). **20**, not 8, were initially unindexed across the full set. Five exact merged snapshots were archived and 15 candidates were retained as protected; all 20 are now represented in the register. The earlier wording counted only the first 217-result pass and omitted the 12 additional unindexed documentation refs found on the final page.
 - Follow-up scans also completed: 1,779 refs matching `rusty-` (six missing `feat/` refs were reconciled, one archived, five protected); 732 refs matching `fix-`; and 532 refs matching `release-`. No unregistered refs were found in the latter two groups after the register updates.
 - No branch refs changed in this correction. No deployment, D1/KV mutation, live Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Provenance / held scheduled-post branch review — 2026-12-27T07:05:00Z
+
+- `fix/rusty-lazy-community-provenance-20261215` — `bbf3b2455c788e8958bd1d590e0e6cad2789bced`; no matching PR found. Preserve pending ancestry and content review.
+- `fix/rusty-load-held-scheduled-posts-20261215` — `94e48174bdfcf9c837b85ebbcd6e0d3791b0c68a`; PR #439 closed unmerged. Preserve.
+- No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
