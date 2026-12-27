@@ -3,7 +3,9 @@ import test from 'node:test';
 import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
-  runCloudflareFreeReserveCheck
+  KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
+  runCloudflareFreeReserveCheck,
+  verifyHistoricalWorkflowInstance
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const since = '2026-12-22T00:00:00.000Z';
@@ -1428,6 +1430,55 @@ test('fails closed when another active Workflow could consume account step allow
       instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }])
   }), /Another active Cloudflare Workflow exists/);
+});
+
+
+test('reconciles only the exact 01:45 D1 invocation-limit failure and both failed steps', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261227014500000'
+  );
+  assert.ok(expected, 'the exact 01:45 incident must be in the narrow historical allowlist');
+  assert.equal(expected.resolvedByCommit, '3301087f6e33e978420aa1ad979e3556ffef8459');
+  const error = { name: expected.errorName, message: expected.errorMessage };
+  const steps = expected.failedStepNames.map(name => ({
+    name,
+    success: false,
+    attempts: [{ success: false, error }]
+  }));
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: expected.workProfile
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    start: expected.startedAt,
+    end: expected.endedAt,
+    status: 'errored',
+    success: false,
+    step_count: expected.stepCount,
+    error,
+    steps
+  };
+  const until = '2026-12-27T02:10:00.000Z';
+  assert.equal(verifyHistoricalWorkflowInstance(instance, expected, until), expected.id);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    error: { ...error, message: error.message + ' changed' }
+  }, expected, until), /exact approved historical incident/u);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    steps: [...steps, {
+      name: 'unexpected-extra-failed-step',
+      success: false,
+      attempts: [{ success: false, error }]
+    }]
+  }, expected, until), /exact approved historical incident/u);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    steps: steps.map((step, index) => index === 0 ? { ...step, name: 'wrong-failed-step' } : step)
+  }, expected, until), /exact approved historical incident/u);
 });
 
 test('permits only the two exact independently verified pre-release Workflow failures', () => {
