@@ -7745,3 +7745,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - fix/20261225-repair-attempt-reservation-accounting: PR #1366 merged; live source and existing archive compare identical at 4726175e3f9dfd4eff73573f60a160035aedc899. Existing snapshot retained; no new ref.
 - fix/20261225-restore-approved-55-15-cap: PR #1360 closed unmerged. Historical 55/day proposal conflicts with current shared 50/day cap; retain as protected historical evidence and do not revive. No archive or source-ref mutation.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:12:10.489Z UTC — feat/ discussion voice and heartbeat-evidence audit (10 branches)
+
+- Ten feat/ branches screened. PRs: #357 merged; #369/#367 closed-unmerged on one branch; #387 closed-unmerged; #1392/#1388 closed-unmerged on one branch; #1394 merged; #1393 closed-unmerged. Three branches have no matching PR: evidence-packet-hardening-main, heartbeat-evidence-hardening and heartbeat-packet-validator. Full-voice-variety also has no PR match in the exact-head search but has an existing exact archive snapshot.
+- Current source versus PR heads: #357 +19; #369 +15 and +26 against the two PR heads; #387 exact; heartbeat-import branch exact against #1392 and +24 against older #1388; #1394 exact; #1393 exact. Existing register snapshots are already present for the voice/fairness branch and current-main import branch. No new archive refs created.
+- No-PR evidence-hardening branches compared with main: evidence-packet-hardening +9/-964; heartbeat-evidence-hardening +9/-956; packet-validator +2/-995. These are distinct divergent candidates, not safely retired. Full-voice-variety remains protected; its comparison with main is deeply divergent and it has an exact archive snapshot.
+- Preserve all closed-unmerged branches, all no-PR branches and every unique tail. The current-main import PR #1394 is merged and exact-snapshotted; do not confuse that with the separate closed-unmerged import/review/validator candidates. No production/public/Cloudflare/Worker/D1/KV activity.
