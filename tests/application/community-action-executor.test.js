@@ -658,7 +658,7 @@ test('joined-discussion crypto payment instructions are held even when editorial
 
 test('discussion jobs older than the discovery window expire before public submission while readback recovery is preserved', async () => {
   const now = '2026-12-27T01:20:00.000Z';
-  const staleJob = createJob({
+  const staleJob = createDomainJob({
     id: 'thread-stale-before-submit',
     idempotencyKey: 'thread-participation:stale-before-submit',
     priority: 2,
@@ -746,7 +746,7 @@ test('discussion jobs older than the discovery window expire before public submi
 
 test('discussion jobs without source creation evidence are held before public submission', async () => {
   const now = '2026-12-27T01:20:00.000Z';
-  const job = createJob({
+  const job = createDomainJob({
     id: 'thread-missing-source-time',
     idempotencyKey: 'thread-participation:missing-source-time',
     priority: 2,
