@@ -584,3 +584,14 @@ Continue the `docs/` family with the next ten branches. Preserve all closed-unme
 ## 2026-12-27T22:35:57.580Z UTC — docs/ batch 4 count correction
 
 Corrected the prior register wording: seven PR-associated branches (#948, #1381, #1397, #1382, #1094, #1383, #1385) plus three no-PR branches = ten screened branches. Classifications and archive decisions unchanged.
+
+
+## 2026-12-27T22:36:06.911Z UTC — docs/ archive reconciliation audit, batch 6
+
+- Ten docs reconciliation/index branches screened; ten existing source/archive pairs match exactly. No new archive refs.
+- #1222/#1224 merged. #1211 closed-unmerged; preserve original. Seven unmatched docs branches remain retained pending proof of supersession.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue docs/ from cursor MTYw in another ten-branch batch. Keep closed-unmerged and unmatched documentation/evidence branches intact; only archive when exact replacement and current-tip evidence support it.
