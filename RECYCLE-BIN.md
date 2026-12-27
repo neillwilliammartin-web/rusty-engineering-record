@@ -8337,3 +8337,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve closed-unmerged PR branches #384, #385, #393, #365, #360/#358 and #348; #348's record says it was superseded by merged #350, but the original remains retained. Preserve no-PR `feat/rusty-one-candidate-voice-variety-verification-20261214` and `feat/rusty-one-consolidated-release-candidate-20261214` pending a proven successor.
 - PR #370 for `feat/rusty-one-candidate-voice-variety-verification-reliability-20261214` is marked merged and its current source/archive tip is exact. However, a direct comparison from the recorded merge commit to the branch tip unexpectedly reports divergence (436 commits ahead / 1 behind); do not infer zero unique commits or retire the original until ancestry is reconciled. Exact snapshot remains safe.
 - No new archive refs. No original refs deleted, moved, rewritten or force-updated.
+
+
+## 2026-12-27T23:33:46.363Z UTC — fix/ Moltbook transport/auth and notification-budget audit (10 branches)
+
+- #499/#198/#335/#336/#1491/#911/#377/#735/#742 screened. #499 and #198 merged; #335/#336/#377/#742 closed-unmerged; #1491 closed-unmerged and superseded by exact-slot CPU recovery; #911/#735 merged. All original refs and exact current-tip snapshots remain preserved.
+- Unique tails: readback-transport diagnostics branch b is +4 from #499; unsuffixed branch is diverged (+2/-13); token-redaction branch is +9 from #198. All three current tips match separate existing archive snapshots; keep originals protected. Remaining seven PR-associated branches match their PR heads exactly.
+- No credential reads or changes, no Moltbook API/public actions, no heartbeat replay, no D1 migration or Worker changes. No new archive refs or original-ref mutations.
