@@ -1624,7 +1624,7 @@ test('public-submit step fails closed when its prepared marker is missing', asyn
   assert.deepEqual(calls, [], 'the marker check must stop before marker creation or POST');
 });
 
-test('a same-wake started marker remains charged once while recovery stays GET-only', async () => {
+test('a same-wake started marker remains recoverable when the fresh-write readback reserve is exhausted', async () => {
   const step = durableStep();
   const calls = [];
   const state = {
@@ -1664,7 +1664,7 @@ test('a same-wake started marker remains charged once while recovery stays GET-o
         }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot()
+    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 7 } })
   };
   const result = await runPublicActionSubmissionStep({
     step,
