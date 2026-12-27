@@ -702,3 +702,14 @@ Continue the docs/ family from the next page cursor (Mzc0), in ten-branch batche
 ## Next safe step
 
 Continue docs/ from cursor MTkw in a bounded ten-branch batch. Preserve unmatched documentation/index records and exact archive evidence.
+
+
+## 2026-12-27T22:39:27.166Z UTC — release/ branch audit, batch 1
+
+- Ten release branches screened; all ten have PRs (#1503, #919, #269, #1464, #1485, #1501, #1037, #1036, #1440, #915). Nine existing source/archive pairs matched exactly; the #1503 branch remains the sole protected draft candidate at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf.
+- #919, #269, #1501, #1037, #1440 and #915 merged. #1464/#1485 are closed-unmerged superseded markers with exact snapshots. #1036 is closed-unmerged and preserved. The old 55/day cap remains historical only; current limit is 50/day.
+- No new archive refs or original-ref changes. No production/public activity.
+
+## Next safe step
+
+Continue the remaining release/ branches using the next search cursor (MTc). Keep PR #1503 protected and do not trigger any release workflow as part of branch cleanup.
