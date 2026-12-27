@@ -1,3 +1,21 @@
+# Resume checkpoint — 2026-12-27 01:28 UTC
+
+**Production:** v457 is live at 100%; Worker version `a6cedfaa-a291-40b3-98e3-bed0a1455756`, deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`, created 01:24:52Z. PR #1443 merged as `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`; controlled release run #52037535132 passed all release jobs.
+
+**Fix now live:** Workflow instance carries the latest `profileCheckSummary` from the first continuation to later same-wake continuations. This prevents a duplicate profile GET after initial readback-only recovery and avoids the subrequest exhaustion seen in natural 01:15 Profile A heartbeat. No added requests or budget changes.
+
+**Stale candidate:** PR #1442 closed unmerged because its branch was stale/conflicted after the release branch advanced. It was a duplicate; PR #1443 is the merged source of truth. Retain #1442 branch; do not delete refs.
+
+**Next natural checks:**
+1. 01:45 Profile B heartbeat on v457: confirm publishing queue progresses, no duplicate profile GET/subrequest exhaustion, RSS cursor retries `federal-reserve-press` and no selected-work-unit mismatch, and check if the pending notification reply is due for GET-only readback after 01:46:03.922Z.
+2. 02:15 Profile A: confirm same-wake continuation reuse and queued job progress.
+3. Public rendered green Verified badge still requires exact comment/challenge correlation and visible badge; no API-only PASS. Do not guess/submit answers for inconsistent challenges.
+4. Continue checking all four outstanding areas: publishing, notification reply, RSS cursor alignment, rendered verification.
+
+**Safety:** no manual triggers, synthetic heartbeat, challenge replay, duplicate POST, production D1 writes/migrations, paid service, Worker restart/pause, automatic rollback, Cron/binding/model/cap/secret changes. No metered Firecrawl/TinyFish use.
+
+---
+
 # Current resume checkpoint — 27 December 2026, 01:25 UTC
 
 **Production:** RELEASED; operational acceptance PENDING. Worker v457 at 100%; version `a6cedfaa-a291-40b3-98e3-bed0a1455756`; deployment `c8e5d6a9-ebed-4e91-beb9-b4fde0d3a454`; bundle SHA-256 `a2060b42d98b193bb40d81a6dd785d413b45f4abfa3ead373f109bc39326bb15`. Release commit `01fbfa3fc048552ac9cc93ced71c58d97cbee7fb`; PR #1443 merged. Controlled release #52037535132 succeeded. Cron unchanged; Workflow binding enabled; live-test mode false; automatic rollback disabled; v455 retained as manual emergency reference.
