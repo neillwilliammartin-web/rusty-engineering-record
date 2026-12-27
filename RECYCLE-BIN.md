@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T00:12:10Z
+
+- **Source branch:** `fix/rusty-two-comment-continuations-20261226-v2` (original ref retained; no deletion).
+- **Exact archived commit:** `cd0c8ad895bd32f6823ec79d54a93ad732af1943`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-two-comment-continuations-20261226-v2-doc-tail-cd0c8ad`.
+- **Related PR:** #1434 is already merged at `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`; this later commit is documentation-only and was not part of the deployed runtime candidate.
+- **Content:** two-line clarification to `CONSOLIDATED-CANDIDATE-SCOPE.md` covering inbox reporting and D1 scope. The exact file content has been copied to main.
+- **Disposition:** superseded documentation tail archived at exact SHA; original source branch and commit remain intact. No runtime source, release branch, production Worker, D1 data or protected diagnostic branch was altered.
+
+---
+
 # Archive record — 2026-12-27T00:11:24Z
 
 - **Source branch:** `fix/rusty-two-comment-continuations-20261226-v2` (original ref retained; no deletion).
