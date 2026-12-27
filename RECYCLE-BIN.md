@@ -6997,3 +6997,11 @@ All ten existing archive refs matched their registered source SHAs (10/10, zero 
 - PR associations: #1082 (closed-unmerged), #1289 (closed-unmerged), #1290 (merged), and #1072 (merged). The remaining six had no exact PR association confirmed in this pass.
 - Several branches have multiple historical archive aliases. The selected current-tip snapshots were checked explicitly; older historical snapshots were not substituted for current heads. Original branches remain untouched.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:41:30.620Z UTC — test/ branch audit (4 branches)
+
+- Four test branches screened. PR associations: #267, #1407, #1377 and #845.
+- #267 and #845 are merged and already have exact archive snapshots. #1407 is closed-unmerged; source equals its PR head and remains protected as offline packet-validation evidence. #1377 is merged and the current source equals its exact PR head SHA 32c2fe7d58e65638d03263daadbd50e5a112ee25.
+- Corrected an earlier register statement: the current #1377 branch is not 11 commits beyond its PR head; direct comparison shows identical source and PR-head SHA. Created an exact-SHA archive snapshot at archive/recycle-bin/2026-12/test-rusty-learning-ledger-offline-20261226-32c2fe7d and independently verified 0 ahead / 0 behind. Original source branch retained.
+- No original refs changed/deleted/rewritten and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
