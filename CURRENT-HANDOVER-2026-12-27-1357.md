@@ -40,3 +40,8 @@
 
 **Canva:** UNVERIFIED / NOT RECONCILED.  
 **Recycle bin:** archive-only safeguards unchanged; no new archive action in this checkpoint.
+
+
+## 2026-12-27T14:00:06.576Z UTC — correction to PR #1503 head and release-gate sequence
+
+A second commit was added to the marker branch after the first snapshot. Current PR #1503 head is now `11ebd0d562bff73eab5f6235ba6a4bb542633283` (not the earlier `58b4f48ead14bb235a76c5baef2debd1cd8046cc`); base remains `2973b54d8572ef17714c18c74b250a92eaef9c69`. PR is marked draft, still the sole open PR, one changed file, and the new exact-head Source CI #52119068785, fast feedback #52119068782 and first-pass writing #52119068795 all passed. The marker wording now correctly states that release #52118533146 stopped at the D1 reserve gate before scheduled CPU-history and Workflow-error inventory checks; offline CPU profile passed, but those later checks were not reached. **Do not merge before 2026-12-28T00:00:00Z.** After reset, re-read D1 Insights and merge only if reads <3.75m and writes <75k.
