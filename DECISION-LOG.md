@@ -1,3 +1,16 @@
+## 2026-12-27T08:54:34Z — split the Cloudflare scheduled-CPU analytics request after a fail-closed release check
+
+- Evidence: controlled release run #52083672803 passed the exact-head, source, first-pass, offline CPU, dry-run and D1 reserve gates, then failed the Cloudflare Free reserve check because its combined GraphQL response did not contain all 96 expected scheduled Cron samples.
+- Independent GET-only GraphQL verification against the same 48-hour window showed the scheduled Cron history exists: the combined account-analytics query returned 55 rows (including null entries), while a dedicated `workersInvocationsScheduled` query returned all 96 expected natural :15/:45 slots, all successful, with no missing or duplicate slots.
+- Root cause: the Cloudflare GraphQL response shape/partial-result behaviour truncates the scheduled-invocation field when requested alongside the account-wide AI, Worker request and Workflow analytics fields. The release script currently treats that partial field as authoritative and fails closed.
+- Decision: separate scheduled Cron CPU history into its own GraphQL request, validate both GraphQL responses and merge only the dedicated scheduled-CPU field into the account analytics result before running the unchanged evaluator.
+- Preserve the 96-slot completeness check, approved Worker/Cron/status checks, all current CPU thresholds, post-activation CPU acceptance, account-wide Cloudflare Free and D1 reserve thresholds. No sample count, threshold, time window or failure condition is relaxed.
+- Regression coverage must prove that a truncated combined response plus a complete dedicated CPU response evaluates with all 96 samples, and that a missing/partial dedicated response still fails closed.
+- This is release-preflight tooling only; no Worker runtime code, D1 schema/data, KV, Cron, Workflow binding, model, secret, budget or public-activity behaviour changes.
+- Run #52083672803 failed before upload/staging/promotion; production remains v471. A fresh owner-merged PR must trigger the controlled release against its exact merge SHA. If the release branch advances again, the exact-head guard must stop promotion.
+
+---
+
 ## PR #1461 test-fixture correction — 2026-12-27T08:39:52Z
 
 - Review of the new durable-report test found its fixture supplied an already-aggregated plural reason map to a single research-cycle result. The Workflow coordinator intentionally compacts one safe singular reason per unit and aggregates those across outcomes.
