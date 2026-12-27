@@ -3519,3 +3519,14 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - The archived PR #1457 snapshot remains pinned to `aec14368c4a273732e793ff5b0e628d92053cae7`; the archive ref is unchanged. The active follow-up branch must not be archived or deleted while PR #1458 remains in flight.
 - The prior correction's `aa726...` SHA records the earlier intermediate tip only. The current follow-up is preserved at `cbab7f...`.
 - No original branch was deleted, rewritten or force-updated.
+
+
+## Archive record — 2026-12-27T03:55:36.075Z — merged PR #1458
+
+- **Source branch:** `fix/rusty-public-readback-reserve-preflight-20261227` (original ref retained; source tip at archive check: `ee37bf03f72fef43e3200af2db305cdc7749b103`).
+- **Exact archived commit:** `ee37bf03f72fef43e3200af2db305cdc7749b103` (exact merged PR #1458 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-readback-reserve-preflight-20261227-ee37bf03`.
+- **Related PR:** #1458 — Accumulate public-action counters across Workflow continuations; merged as `d8107557479b25634769662268a8f3ef38da9dee`.
+- **Content:** carry the latest heartbeat state from one public-action continuation into the next, merge it with fresh persisted state under the exact active-run lease, and preserve max-not-add counter semantics; tests cover two thread comments and mixed notification-reply/comment continuations.
+- **Verification:** archive ref resolves to the exact PR head `ee37bf03f72fef43e3200af2db305cdc7749b103`. Earlier merged PR #1457 preflight snapshot remains separately archived at `aec14368c4a273732e793ff5b0e628d92053cae7`.
+- **Disposition:** exact merged PR snapshot preserved. Original source branch retained; no deletion, movement, rewrite or force-update. No production resources or D1 data changed by the archive operation.
