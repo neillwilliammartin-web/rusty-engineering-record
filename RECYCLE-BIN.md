@@ -4437,3 +4437,17 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Protected unique tails:** `fix/submitted-post-count-readback-20261223` (30 commits ahead of PR #1132 merge); `fix/verification-decimal-feedback-diagnostics-20261223` (2 ahead of PR #1098 merge); `fix/verification-learning-and-comment-opening-variety-20261214` (122 ahead of PR #319 merge); `fix/verification-ocr-and-notification-backlog-20261214` (11 ahead of PR #320 merge); `fix/worker-usage-model-plan-clarity-20261222` (1 ahead of PR #999 merge). Preserve for explicit equivalence review.
 - **Protected closed-unmerged candidates:** `fix/v359-heartbeat-report-counter-research-diagnostics-20261223` (PR #1123); `fix/verification-comment-notification-flow-20261214` (PR #321); `fix/verification-decimal-precision-diagnostics-20261223` (PR #1099); `fix/verification-precision-diagnostic-20261223` (PR #1100); `fix/sync-combined-isolated-proof-to-release-20261213` (PR #190); `fix/sync-reviewed-production-release-gate-20261215` (PR #376); `fix/utc-post-attempt-reconciliation-20261223` (PR #1118). Preserve; closure alone does not establish replacement.
 - No source refs deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# 75/99/256 reliability branch review — 2026-12-27T06:20:00Z
+
+- `fix/rusty-75-repair-prompt-alignment-20261216` — `5f104d8fcf802533ce354e8aba07c874522e1f28`; PR #495 merged, but branch tip has 12 commits ahead / 2 behind with distinct writing-quality and runtime-test changes. Keep protected.
+- `fix/rusty-99-first-pass-plus-forum-diversity-20261215` — `2b1b5f3a0790935369bea20d9d0c3fbae6edfd65`; PR #394 closed unmerged. Keep protected.
+- `fix/rusty-99-reliability-diversity-final-20261215` — `6c96243b69e506005678d15dabc87532bdf3d528`; PR #397 closed unmerged. Keep protected.
+- `fix/rusty-99-reliability-diversity-rebased-20261215` — `0215153cdb46bf2cb76f5397287fe2ac20756071`; PR #396 closed unmerged. Keep protected.
+- `fix/rusty-99-reliability-diversity-release-20261215` — `c3a8ccbc19bb8b17cbfeee4a2d1a6b7fad341b5c`; PR #399 closed unmerged. Keep protected.
+- `fix/rusty-256-first-pass-comments-20261215` — `491238a4abb2b26f069b488c8da63c29ebf2b827`; no matching PR found. Keep protected.
+- `fix/rusty-256-first-pass-comments-release-20261215` — `e62b0f31a04645a6639c090cdb9dca5bda8ac4da`; PR #401 closed unmerged. Keep protected.
+- `fix/rusty-256-purpose-caps-release-20261215` — `b8d9e724db9fc4823de8caad94caf3f46145b4ae`; PR #402 merged, but branch tip has 20 commits ahead / 1 behind with distinct workflow, writing, research, verification and tests changes. Keep protected.
+- `fix/rusty-256-purpose-output-caps-20261215` — `49dded08f10b2b231dcc51994ec25cfc6e9fe4e3`; no matching PR found. Keep protected.
+- No candidate in this batch met the safe-to-archive standard. No source ref changed; no production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
