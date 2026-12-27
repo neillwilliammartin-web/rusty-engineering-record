@@ -1737,3 +1737,13 @@ Continue the fix/ family with the next ten branches after profile-a-research-can
 ## Next safe step
 
 Continue after `fix/rusty-post-comedy-community-routing-20261214` in the current fix/ cursor page.
+
+
+## 2026-12-27T23:16:09.278Z UTC — feat/ specialist-routing, voice and social-pulse audit
+
+- Nine final feat/ branches screened. #534/#519 merged; #520/#364/#368/#361/#918/#904 closed-unmerged; social-pulse-errors-integrated has no PR match. Eight current tips match selected heads/snapshots; #361 is +22.
+- Keep closed-unmerged and no-PR branches protected. #918's 55/day cap is inert and conflicts with current shared 50/day. Specialist AI routing remains historical; Gemma 4 26B stays default. Preserve #361 unique tail. No new archive refs or original-ref changes.
+
+## Next safe step
+
+The 49 original feat/ branches on this search page have now been screened. Next, check the next cursor page for any additional feat/ originals, then move to the next branch family. Keep all closed-unmerged/no-PR work and unique tails protected; no production/public changes.
