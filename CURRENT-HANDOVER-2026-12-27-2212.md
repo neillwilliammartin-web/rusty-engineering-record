@@ -1253,3 +1253,15 @@ Continue the fix/ family with the next ten branches after the discussion-fairnes
 ## Next safe step
 
 Continue fix/ after fix/rusty-public-action-event-ids-20261227, starting with the next unreviewed branches on cursor NTEw. Preserve closed-unmerged and no-PR work; check exact ancestry before changing any protected classification.
+
+
+## 2026-12-27T23:01:03.283Z UTC — fix/ public readback and recovery audit
+
+- Ten public-action/readback/queue/diagnostics/recovery branches screened; all ten have exact current-tip archive snapshots.
+- #1428/#493/#497/#492/#434 merged; #1457/#1458 both merged on shared branch (current tip exactly later #1458 head, 16 ahead of earlier #1457); #1450/#444/#935/#488 closed-unmerged and protected.
+- Correction: #492 public-write-diagnostics branch exactly matches its merged PR head/archive; prior +2 unique-tail claim is stale. No new archive refs or original-ref mutations.
+- No production/public activity.
+
+## Next safe step
+
+Continue fix/ after fix/rusty-recover-held-and-deferred-posts-20261215 using cursor NTEw. Keep the closed-unmerged public queue/read-fallback/QA/Gemma-score branches protected; verify subsequent current tips against both PR heads and registered archive snapshots.
