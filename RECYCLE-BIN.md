@@ -3670,3 +3670,42 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Post-merge tail:** no later commits.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-final-gemma-inbox-variety-ci-20261215-079ec009`.
 - **Disposition:** merged historical branch snapshot preserved at its exact current tip, including all PR and post-merge history. Original branch remains unchanged; no deletion, movement, rewrite or force-update. No migration applied and no production resource or D1 data changed by this archive operation.
+
+# Archive record — 2026-12-27T04:06:32.481Z
+
+- **Source branch:** `fix/rusty-final-release-20261215-ci4` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `b71a7b4a864f8c26aba1505869aee14208047400`.
+- **Related PR:** #471 merged.
+- **Post-merge tail:** none; branch tip equals PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-final-release-20261215-ci4-b71a7b4a`.
+- **Disposition:** merged branch snapshot preserved at exact current tip, including any post-merge tail. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:06:32.481Z
+
+- **Source branch:** `fix/rusty-first-pass-and-forum-diversity-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `8b0cb17fc3ec15fc5691e704354c6c416c9dda00`.
+- **Related PR:** #395 merged.
+- **Post-merge tail:** none; branch tip equals PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-first-pass-and-forum-diversity-20261215-8b0cb17f`.
+- **Disposition:** merged branch snapshot preserved at exact current tip, including any post-merge tail. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:06:32.481Z
+
+- **Source branch:** `fix/rusty-first-pass-discussion-drafts-20261216` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `778efd48e002d32b523dfd6ae67b5db3fc9d969a`.
+- **Related PR:** #517 merged.
+- **Post-merge tail:** none; branch tip equals PR head.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-first-pass-discussion-drafts-20261216-778efd48`.
+- **Disposition:** merged branch snapshot preserved at exact current tip, including any post-merge tail. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+
+# Archive record — 2026-12-27T04:06:32.481Z
+
+- **Source branch:** `fix/rusty-first-pass-flat-verification-voice-20261215` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `13134634de3bdeef226e6407581943b5f2332551`.
+- **Related PR:** #424 merged.
+- **Post-merge tail:** four post-merge commits containing pooled-community-writing code/tests, also delivered by merged PR #425.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-first-pass-flat-verification-voice-20261215-13134634`.
+- **Disposition:** merged branch snapshot preserved at exact current tip, including any post-merge tail. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
