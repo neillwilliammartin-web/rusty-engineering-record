@@ -1,3 +1,28 @@
+# Archive ref SHA audit — 2026-12-27T21:37:40Z UTC
+
+A fresh read-only verification pass checked 14 distinct recent recycle-bin refs against the exact 40-character SHA recorded in the register. All 14 archive refs independently returned the expected SHA (**14/14 PASS; zero mismatches**):
+
+| Archive ref | Expected and observed SHA | Result |
+|---|---|---|
+| `archive/recycle-bin/2026-12/branch-fix-exact-cron-observability-window-20261227-v2-03a9c230` | `03a9c23091186e60fdf497157edc2ced044b81e3` | PASS |
+| `archive/recycle-bin/2026-12/branch-diagnostics-cloudflare-release-token-20261227-6180f5dd` | `6180f5dd9ad1d3a1de9ced1eae4ebb10f50ba22d` | PASS |
+| `archive/recycle-bin/2026-12/branch-diagnostics-cloudflare-release-token-flat-20261227-95733f82` | `95733f823ea4de5bd83d728221f85b9f52d2dfeb` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-targeted-cron-cpu-latest-slot-query-20261227-ddeb8e11` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | PASS |
+| `archive/recycle-bin/2026-12/branch-release-marker-targeted-cpu-slot-recovery-20261227-d356577b` | `d356577bc457870907250f477d609d7aaf03bac1` | PASS |
+| `archive/recycle-bin/2026-12/pr-1486-release-marker-targeted-cron-cpu-recovery-20261227-549de6c4` | `549de6c4ebf9653e59bd1d07e4be3f6491dedd4c` | PASS |
+| `archive/recycle-bin/2026-12/pr-1476-fix-cloudflare-cron-cpu-partitioned-reads-20261227-6ef31a58` | `6ef31a58305229643adb32c43afacbb09c2861f3` | PASS |
+| `archive/recycle-bin/2026-12/pr-1473-fix-cloudflare-scheduled-cpu-history-retry-20261227-bd04a7e3` | `bd04a7e3b0dc51ca669753d1a58f81138aaffd16` | PASS |
+| `archive/recycle-bin/2026-12/pr-1466-fix-cloudflare-scheduled-cpu-analytics-query-20261227-ec9ccb7f` | `ec9ccb7fd1202f0ff78d3abb0a4be194267c95af` | PASS |
+| `archive/recycle-bin/2026-12/pr-1462-release-marker-profile-a-research-checkpoint-20261227-5fd1e04b` | `5fd1e04bfb0edaff2e17806242e44ff4ff3ac462` | PASS |
+| `archive/recycle-bin/2026-12/pr-1460-fix-rusty-finalized-heartbeat-result-state-20261227-fdaef5d7` | `fdaef5d7c67618d06713c8e04c3d2c5019f04f91` | PASS |
+| `archive/recycle-bin/2026-12/pr-1459-fix-rusty-preserve-completion-on-readback-deferral-20261227-a640bfb9` | `a640bfb9c33bca1cf45cc52a565ea926d008f1f1` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-cpu-per-window-retry-20261227-932e74bb` | `932e74bb9d62002b5dd10e5ae979c8d29d8257c6` | PASS |
+| `archive/recycle-bin/2026-12/pr-1490-fix-targeted-cron-cpu-readback-retry-20261227-ed8170fa` | `ed8170fa0c8d8a72eefee0b25420e85994026f4f` | PASS |
+
+This is a targeted tranche, not a complete audit of all archive refs. The register contains 1,931 distinct archive-ref/SHA mappings in the parsed entries; a further 100 or so archive names do not have a SHA mapping on the same line and need separate register reconciliation. The 2,031 archive namespace count is therefore not yet a claim that every archive ref has had its SHA re-read. No refs were created or changed in this pass; no delete, move, force-update, rewrite, production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Merged-PR archive reconciliation — 2026-12-27T21:35:29Z UTC
 
 A second pass over merged PRs #1457 through #1437 found no missing archive refs for the reviewed entries. Existing archive refs were independently read back against exact PR-head SHAs:
