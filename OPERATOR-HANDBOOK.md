@@ -1,3 +1,16 @@
+## 2026-12-27T11:58:45Z UTC — PR #1497 RELEASED as Worker v475; operational validation pending
+
+- PR #1497 merged exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04` as merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. PR #1496 was closed unmerged because its base moved; both original branch refs are preserved.
+- Controlled release run #52104751457 (run 733) completed SUCCESS. Exact-head Source CI #52104751423 passed 2,502/2,502 offline tests (focused research/editorial regressions 192/192; release-validator fixtures 11/11); first-pass writing #52104751422 passed; offline CPU profile passed.
+- Cloudflare independently confirms Worker v475, version `b58e18ad-4122-42a9-9d68-ff1a5e728f1e`, deployment `0d2ba2db-a4af-48e0-8fac-9020634ede0c`, 100% traffic. Exact release commit is in the version annotation/tag. Controlled release verified bundle SHA-256 `93706a10da5e5da057a484c26ab128e1ee1b1837b18bf9a6a81b8fa82e368d28` against the approved artifact.
+- Live bindings: AI, expected Rusty D1 binding, secret bindings (never expose values), public actions enabled, live test mode false, Workflow binding to existing `rusty-research-workflow`, required Workflow flag true. Workflow resource ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, class `RustyResearchWorkflow`.
+- Cron remains exactly `15,45 * * * *`; schedule modification timestamp unchanged. Strict 96/96 natural scheduled CPU history, each under 10 ms, passed. Cloudflare Free/D1 reserve passed. No D1/KV row write or migration; historical D1 migrations excluded. Legacy-safe staging, Workflow registration, idle checks, final promotion and final version/binding/Cron checks all passed.
+- **RELEASED** does not mean operationally accepted. First post-release proof is the next natural 12:15 Profile A heartbeat on v475. Check exact Workflow result, research checkpoint, final lease, notification cursor, scheduled Cron CPU and any public-action evidence. Profile B discovery fix remains unproven until a natural B heartbeat.
+- No public write during release. Uncertain/visible-unverified or challenge-quarantined comments remain held; only an individual rendered green Verified badge permits public PASS. No synthetic heartbeat, manual trigger or challenge replay.
+- Canva remains UNVERIFIED / NOT RECONCILED pending full nine-page visual QA. Recycle bin unchanged; no original refs deleted.
+
+---
+
 ## 2026-12-27T11:53:20Z UTC — candidate v2 on latest release head; preserve deferred discovery status
 
 - PR #1496 passed all four exact-head checks, including the 2,502-test full offline suite, but the release branch advanced by two audit-only commits after the PR opened. The PR is therefore behind the current base and GitHub reports it unmergeable. No merge or deployment was attempted.
