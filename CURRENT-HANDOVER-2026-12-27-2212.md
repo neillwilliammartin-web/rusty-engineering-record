@@ -967,3 +967,14 @@ Continue docs/ from cursor MjMw in another bounded ten-branch batch. Preserve sh
 ## Next safe step
 
 Continue the docs/ family with the next four branches after docs/22-10-control-board-priority-v2-20261223 on the 74-result page at cursor MzAw. Reconcile the final docs-page entries, then inspect the next branch-name family.
+
+
+## 2026-12-27T22:48:30Z UTC — docs/ recycle-bin final audit and diagnostics, batch 17
+
+- Ten docs branches screened; all ten source/archive comparisons passed exact identity. No new archive refs.
+- #1151/#1160/#1172/#1162/#1150/#1154 merged. #1159/#1180/#1181 closed-unmerged; preserve originals. The unmatched index-reconciliation branch remains retained.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue the docs/ recycle-bin branch family from cursor Mjcw in another ten-branch batch. Preserve closed-unmerged diagnostics and audit evidence.
