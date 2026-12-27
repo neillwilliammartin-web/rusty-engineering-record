@@ -2547,6 +2547,14 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(outcome.publicActionEvidenceHistory.length, 2);
   assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible-unverified');
   assert.equal(outcome.publicActionEvidenceHistory[1].jobId, secondActionId);
+  const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
+  assert.deepEqual(reportEvent.details.publicActionEvents.map(event => event.details.actionId),
+    [firstActionId, secondActionId],
+    'the durable report event must retain every public action in the heartbeat, not only the last continuation');
+  const report = runtime.reportRepository.reports[0];
+  assert.equal(report.counts.publicActionsAttempted, 2);
+  assert.equal(report.counts.publicActionsVisible, 2);
+  assert.equal(report.counts.commentActionsNotVerified, 2);
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
   assert.equal(outcome.envelope.publicWrites, 2);
   assert.ok(outcome.envelope.stepCount <= 48, 'the durable sleep remains inside the existing heartbeat step ceiling');
