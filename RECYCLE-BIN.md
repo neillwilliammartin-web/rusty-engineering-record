@@ -8064,3 +8064,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Ten branches screened. #1492/#763/#1329/#271/#1413 merged; #276/#908 closed-unmerged. #276 is the old owner-gated auto-release proposal; retain as history, do not revive. #908 redaction work remains preserved. The no-PR eight-point fairness branch has an exact archive snapshot. The two exact-CRON branches have six and three unique commits respectively, each with an exact forensic snapshot; preserve both.
 - Current source vs PR-head comparisons: failure-report-requires-unexpired-lease (#1329) is +3; all other six associated branches exact. Its current tip matches the later exact archive snapshot at 5efa898124893e661aa438ea9203c52faa22a5b0, so the complete tail is preserved. Exact-minute targeted CPU read (#1492) is merged and exact.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:24:01.694Z UTC — fix/ verification and Workflow activation audit, batch 23 (10 branches)
+
+- Ten original refs screened. Three merged branches have exact archive snapshots independently read back and compare 0 ahead / 1 behind their merge commits: `fix/rusty-verified-readback-30m-ocr-guard-20261226` (#1427), `fix/rusty-workflow-activation-timestamp-scope-20261223` (#1025), and `fix/rusty-workflow-api-optional-metadata-20261223` (#1023).
+- Preserve closed-unmerged verification branches #545, #546, #391 and #561, plus closed-unmerged Workflow activation cutover #1027. Closure is not proof that these histories are obsolete.
+- Preserve `fix/rusty-verification-ocr-force-increase-20261215`: two unique commits beyond merged #426, changing Moltbook verification source and tests. Preserve `fix/rusty-workflow-activation-timestamp-release-20261223`: six unique commits beyond merged #1026, changing the live release workflow, Cloudflare/D1 reserve verifiers and staging tests. Existing merged PR snapshots do not capture these unique tails.
+- No new archive refs. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
