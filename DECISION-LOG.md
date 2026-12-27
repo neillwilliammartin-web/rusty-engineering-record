@@ -1510,3 +1510,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Historical 07:15/08:15 no-progress branch remains unknown; the source-level completion/checkpoint gap is confirmed, but the exact branch that fired in those runs is not proven.
 - No production deployment, D1/KV write or migration, Cron/model/secret/plan change, public Moltbook action, challenge replay, synthetic heartbeat, Worker restart/pause or automatic rollback occurred as part of the merge itself. Await controlled release readback and then a genuine natural heartbeat for operational validation.
 - Notion report and control board updated at 08:44 UTC. Canva remains NOT RECONCILED pending visual QA. Recycle bin unchanged: no new archive eligible; PR #1461 was protected in-flight work and is now merged. Original refs preserved.
+
+
+## 2026-12-27T08:46Z — release attempt #52083229829 safely blocked by post-merge documentation commits
+
+- The controlled release run passed authorised-owner PR verification for PR #1461 and exact merged head `7d52b4053a468d825131eb6d47482f09fd94855c`, then stopped at the exact-current-release-branch-head check. The approved merge SHA was `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; subsequent documentation-only commits moved the release branch to `34195c1bb5e2339ad56126e89a9c8908719223d1` and `16e87643301b35427510ff60f8ba20a95087e68f` before the gate checked it.
+- This was an operator sequencing error: audit/runbook updates were committed directly to the release branch after the approved merge. The guard correctly prevented stale-SHA deployment. No upload, Workflow mutation, Worker promotion, traffic change, D1/KV write or public action occurred.
+- Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
+- Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
+- Recorded at `2026-12-27T08:46:41.794Z`.

@@ -1,3 +1,13 @@
+## 2026-12-27T08:46Z — controlled release safely held at exact-head guard; marker retry prepared
+
+- Release run #52083229829 verified the owner-merged PR #1461 and its exact approved merge SHA, then correctly stopped because two audit-only documentation commits had moved the release branch after that merge. This was an operator sequencing error, not a code/test or resource failure. No upload/promotion/production mutation occurred.
+- Current branch tip before marker PR: `16e87643301b35427510ff60f8ba20a95087e68f`. New marker branch `release-marker/profile-a-research-checkpoint-20261227` is being prepared from this exact tip. Its owner-merged marker PR will trigger a fresh release run on one new exact head. Do not manually dispatch or bypass.
+- The Profile A fix is tested and merged: candidate head `7d52b4053a468d825131eb6d47482f09fd94855c`, merge `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`. Candidate Source CI (2,500 tests), offline CPU profile, offline verification, first-pass writing and merge-SHA Source CI/first-pass writing all passed.
+- Production remains v471 at 100% traffic until the fresh controlled release independently verifies Cloudflare Free/D1 reserves, exact artifact, no migrations/writes, Workflow identity/idle/bindings, safe natural-heartbeat gap, unchanged Cron and final 100% traffic. Operational validation then waits for natural heartbeat evidence.
+- No D1/KV write/migration, public action, challenge replay, synthetic/manual heartbeat, restart/pause, secret/model/plan/Cron change or automatic rollback.
+
+---
+
 ## 2026-12-27T08:44Z — PR #1461 merged; controlled release pending
 
 - PR #1461 fixes Profile A's no-progress discussion-candidate checkpoint gap. Merge commit: `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; tested head: `7d52b4053a468d825131eb6d47482f09fd94855c`; base: v471 source `b75a21a8870481b2482b6af759d88792117f3cc1`.
