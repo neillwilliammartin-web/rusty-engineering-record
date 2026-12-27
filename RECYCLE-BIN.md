@@ -7590,3 +7590,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Current branch-to-PR-head checks: nine branches match exactly; `fix/rusty-first-pass-flat-verification-voice-20261215` is four commits ahead of merged #424. Preserve that unique tail. #423/#422 share one exact head. No new archive refs.
 - **Corrections:** old register claims that #395 is 3 ahead / 1 behind and #424 is 12 ahead / 1 behind are stale; #395 now matches its PR head exactly and #424 is four ahead. Old claims that #411 is 3 ahead / 1 behind and #415 is 1 ahead / 4 behind are also stale; both now match their merged PR heads exactly. Keep #424's four-commit tail protected.
 - Preserve all closed-unmerged SLO/reliability candidates. No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:05:37.064Z UTC — fix/ verified-outcome and visible-comment recovery audit (10 branches)
+
+- Ten verification fairness/OCR/precision, public-outcome, visible-comment recovery, incident, wake-readback, daily-slot and Worker-plan branches screened. Nine current tips have exact archive snapshots; fix/verified-workflow-incidents-20261225 has no verified archive ref and remains protected.
+- PR associations: #734 merged; #320 merged; #1100 closed-unmerged; #757 merged; #1371 closed-unmerged; #1347 closed-unmerged; #1373 closed-unmerged; #1343 merged; #1354 merged; #999 merged.
+- Preserve #1100's one-commit tail beyond its closed PR head; preserve #1371/#1373 divergent work (both current tips match the later exact snapshot; each is 7 ahead / 4 behind merged #1372). Preserve #1347 safety evidence. #734/#320/#757/#1343/#1354/#999 current tips match their PR heads exactly; #320's prior +11, #1343's +2, #1354's +2 and #999's +1 unique-tail claims are stale. No ref changed.
+- #1098/#319 stale-tail corrections from the previous batch remain confirmed. No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
