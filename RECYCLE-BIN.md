@@ -7308,3 +7308,11 @@ Correct the earlier 2026-12-27T21:19:37Z register statement that described fix/c
 - PR associations: #760 (merged), #378 (closed-unmerged), #274 (merged), #275 (merged), and #156, #157, #158, #160, #166, #168 (all closed-unmerged). All branches have exact archive snapshots.
 - Preserve #378 D1-apply-guard work and all six closed-unmerged challenge diagnostic/replay branches as historical evidence. These archived challenge experiments are not permission to replay challenges or test against live Moltbook. The owner-gated release-pipeline PRs #274/#275 are historical; they do not override the current prohibition on automatic production rollout.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:51:47.392Z UTC — release/ branch audit, batch 1 (10 branches)
+
+- Ten release branches screened. PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69; it is the sole active candidate and remains protected.
+- Nine other branches were matched to PRs #919, #269, #1464, #1485, #1501, #1037, #1036, #1440 and #915. Nine existing source/archive comparisons passed exact identity (9/9, zero mismatches). No new archive refs.
+- #919/#269/#1501/#1037/#1440/#915 are merged. #1464 and #1485 are closed-unmerged marker-only retries superseded by merged #1462 and #1486 respectively; exact snapshots exist. #1036 is closed-unmerged; preserve the historical consolidated-candidate trigger branch. All originals remain untouched.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity. No release action was taken.
