@@ -1,3 +1,8 @@
+## RUSTY-20261227-023 — 2026-12-27T02:50:20Z — align full-queue notification replay test with bounded-read policy
+
+- **CI finding:** the notification backlog regression failed because it expected one comment readback during the second sync, but the current implementation deliberately defers saved-reply post reads while the reply queue is full unless the post is on the current inbox page, explicitly prioritised by /home, or already has a durable retry checkpoint.
+- **Decision:** preserve that bounded-read policy and change the stale assertion to expect zero post reads in this specific saved-only/full-queue case. The test still proves the inbox page is scanned and saved on the first sync, the two pending notification records are loaded on the second, no new drafts are made while full, and both are drafted once the two existing jobs are durably completed.
+- **Safety:** test-only correction; no reduction in queue safeguards, no public activity, no D1 writes, and no deployment.
 ## RUSTY-20261227-021 — 2026-12-27T02:47:00Z — keep inbox readback active under reply-queue pressure
 
 - **CI finding:** the full-queue path correctly paused new AI drafts, but it also removed saved pending-notification posts from the bounded scan list. That contradicted the intended separation between inbox coverage and drafting capacity, and prevented readback/reconciliation of saved replies while the queue was full.
