@@ -71,6 +71,8 @@ test('Profile A checkpoints a discussion candidate after an unavailable fresh-th
 
   const saved = records.get(candidate.id);
   assert.equal(result.workUnit.completed, true);
+  assert.equal(result.workUnit.deferred, true);
+  assert.equal(result.workUnit.deferredReason, 'thread-read-unavailable');
   assert.equal(result.discussionCandidatesDeferred, 1);
   assert.equal(result.discussionCandidateDeferredReason, 'thread-read-unavailable');
   assert.equal(saved.status, 'read-deferred');
