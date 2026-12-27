@@ -7033,3 +7033,23 @@ Correct the earlier test/ audit wording that described test/rusty-learning-ledge
 - Two diagnostic branches screened. #1138 is merged; its current source matches its exact archive snapshot at SHA 3b62e73c5f231db57fa71ccf723a73ad0994adc8 (0 ahead / 0 behind).
 - #1472 is closed-unmerged. Its current source branch diagnose-cloudflare-scheduled-cpu-count-20261227 is two commits ahead of the existing archived PR-head snapshot at 5d2421e7aa9d9089633eb989bb451f89cb6806bd. Preserve the live two-commit diagnostic tail; do not replace it with the older PR-head snapshot or retire it as superseded without reviewing those commits.
 - No new archive refs, no original refs changed/deleted/rewritten, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:42:37.945Z UTC — docs/ branch audit batch 6 (read-only)
+
+Ten further docs/ archive-index branches were screened:
+
+| Branch | PR / current disposition |
+|---|---|
+| docs/reconcile-723-live-archive-refs-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-741-live-archive-index-20261224 | No matching PR; exact archive verified. |
+| docs/reconcile-1079-merged-state-2026-12-23 | PR #1082 closed unmerged; live source equals exact PR head and archive snapshot. Preserve original. |
+| docs/reconcile-archive-636-refs-20261224 | PR #1289 closed unmerged; live source equals exact PR head and the latest registered archive snapshot. Preserve original and its historical head snapshots. |
+| docs/reconcile-archive-live-635-20261224 | PR #1290 merged, but current branch is three commits ahead of the merged PR head; latest archive alias matches current tip d7ace76feb8d6539cc627bee67832ebe51a1eb84. Protect the three-commit documentation tail. |
+| docs/reconcile-final-696-archive-refs-20261224 | No matching PR; exact current archive verified. |
+| docs/reconcile-live-575-archive-refs-20261224 | No matching PR; exact current archive verified. |
+| docs/reconcile-live-archive-index-20261224 | No matching PR; current branch is 27 commits ahead of the older main snapshot 3b93ef6e1c1b12ee29578d9e4836add87db7a347. A separate current-tip archive at 06a066122649c22819875f4d2932030821247081 matches exactly. Protect the newer live tail. |
+| docs/reconcile-main-operator-records-20261223-1805 | PR #1072 merged; exact archive verified. |
+| docs/reconcile-recycle-bin-81-refs-20261224 | No matching PR; exact archive verified. |
+
+All eleven current/historical archive refs checked in this batch passed exact comparison: **11/11 identical, zero mismatches**. Preserve closed-unmerged #1082/#1289, the three-commit #1290 tail, and the 27-commit live-archive-index tail. No new archive refs were created and no original refs changed or deleted.
