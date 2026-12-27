@@ -8145,3 +8145,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Merged: #1313/#316/#758/#731/#681/#683/#1342. Closed-unmerged: #1341/#917/#1331; preserve all three, including #1331's duplicate/test-only audit evidence. All current tips have exact archive snapshots.
 - Current source vs PR-head comparison: heartbeat-report-final-rebuild (#681) is one commit ahead; the later current tip is already separately archived. The other nine branches match their PR heads exactly.
 - No new archive refs, original-ref changes, or production/public activity.
+
+
+## 2026-12-27T23:26:43.994Z UTC — structured errors, submitted-post count, sync and targeted-CPU branch audit, batch 24 (9 branches)
+
+- Nine original refs screened. Five existing archive snapshots independently read back at the exact current original SHAs: `fix/targeted-cron-cpu-latest-slot-query-20261227` (`ddeb8e1196c8084366bcea2547a98c2f557d214e`; no matching PR found), merged #1490 `fix/targeted-cron-cpu-readback-retry-20261227`, merged #833 `fix/technical-depth-comment-guidance-20261219`, current `fix/submitted-post-count-readback-20261223` tip, and `fix/structured-runtime-error-codes-20261220` forensic snapshot.
+- Preserve the current submitted-post-count original tip `7b71b1ef719520a4f49a1bcb78574bc0bb7b8819`: it is 30 commits ahead of merged PR #1132 and contains substantive unique work. Preserve the technical-depth original branch: although its exact snapshot is archived, comparison to merged PR #833 shows two unique commits beyond that merge; do not treat the existing snapshot as authority to retire the source ref.
+- Preserve structured-runtime-error-codes: PR #907 closed unmerged and the register explicitly protects successor/review work. Preserve both sync branches #190 and #376: closed unmerged, with no proven merged replacement. Their existing forensic snapshots do not change that disposition.
+- Merged #762, #1028 and #1490 source branches match their existing exact archive snapshots; merged PR #833 also has an exact snapshot but its unique post-merge tail remains protected. No new archive refs created.
+- No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
