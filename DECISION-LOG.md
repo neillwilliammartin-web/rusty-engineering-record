@@ -1551,3 +1551,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: add diagnostic-only reporting of total rows, non-null rows, unique scheduled slots and exact query window, with tests for 95 rows and a 55-row response containing a null. Keep the fail-closed 96-sample requirement, 48-hour window, all Cron/status/time checks, CPU thresholds and Cloudflare Free/D1 reserves unchanged. No retries or relaxed gates are added.
 - The release marker is deliberate and only triggers the existing controlled release after owner merge. All exact-head Source CI, first-pass, offline proof, CPU profile and full production gates must run again. If diagnostics show an incomplete response, leave v471 live and investigate the actual returned field/count before another release attempt.
 - No Worker runtime source, D1/KV data/schema, Cron/Workflow, public action, challenge, model, secret, plan or resource budget is changed. No synthetic heartbeat, direct upload, restart or pause occurred.
+
+
+## PR #1472 test-fixture correction — 2026-12-27T09:04:53.952Z
+
+- First exact-head Source CI on the diagnostic-only candidate ran 2,501 tests: 2,500 passed and one new diagnostic assertion failed because its regular expression contained an extra escape before a literal parenthesis. The actual production error text correctly reported `95 rows (95 non-null, 95 unique scheduled slots)` and the exact 48-hour window.
+- This is a test-regex fixture error only; the fail-closed diagnostic code behaved as intended. Corrected the regex escaping. No production or release-branch code changed, and no deployment was attempted.
+- Rerun exact-head Source CI and fast feedback before any merge. The diagnostic PR remains the only active candidate.
