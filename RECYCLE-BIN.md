@@ -4247,3 +4247,16 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-heartbeat-import-policy-alignment-20261226` — `ff911936b4bd2af01ee00427f8a5632ee0524500`; no matching PR found. Keep distinct from the v2 source reviewed in PR #1401.
 - `fix/rusty-heartbeat-import-timestamp-order-20261226-v2` — `2d7a1d78b7bef848760f603309079f88444a3978`; PR #1402 closed unmerged. The v3 branch is separately archived; do not infer v2 is redundant without exact comparison.
 - No source refs deleted or rewritten; no production deployment, production data change, live Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# Branch reconciliation and archive audit — 2026-12-27T05:53:09Z
+
+- Reviewed eight additional unregistered branches against exact PR head and merge ancestry. Four were safe to archive; the other four were retained where the branch had source-only commits or a closed-unmerged PR.
+- **Archived exact merged PR heads:**
+  - `fix/rusty-recover-held-and-deferred-posts-20261215` — `a13906c545ebfd0fb05e79773f7d01088d0b7403`; PR #434 merged as `726750d90cbd7ca2b42dbc596c6ef110712d6a47`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-rusty-recover-held-and-deferred-posts-20261215-a13906c5`.
+  - `fix/rusty-recover-held-posts-from-durable-store-20261215` — `2571401e94379ded6a3372283e00f532534c1b22`; PR #438 merged as `9fca8d043f05c2560aefd4c94041968bfd36c26d`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-rusty-recover-held-posts-from-durable-store-20261215-2571401e`.
+  - `fix/rusty-release-handoff-policy-tests-20261216` — `0d7f6aac31b28172822e651413bc77c9eb6e866f`; PR #523 merged as `b13a555049f6ea2778d7886b0d06191e0018c015`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-rusty-release-handoff-policy-tests-20261216-0d7f6aac`.
+  - `fix/rusty-release-handoff-workflow-call-20261216` — `d4901d790f50d0c2e2c0e5b1831983c793b2be60`; PR #522 merged as `ade341c794ecc00713f94b3eb5355fe52dd2148c`; zero source-only commits (0 ahead / 1 behind). Archive: `archive/recycle-bin/2026-12/branch-fix-rusty-release-handoff-workflow-call-20261216-d4901d79`.
+- All four source and archive refs were independently read back and matched exact SHAs. Original source refs retained unchanged.
+- **Protected:** `fix/rusty-recover-held-scheduled-posts-20261215` has two source-only commits in heartbeat-engine/runtime tests beyond PR #433; `fix/rusty-release-gate-activation-contract-20261223` has one source-only reserve-verifier change beyond PR #1038. The #468 release-final candidates remain closed unmerged.
+- No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
