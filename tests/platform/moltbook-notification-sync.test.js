@@ -3161,6 +3161,122 @@ test('notifications older than 72 hours expire instead of being retried after th
   assert.equal((await repository.listPendingNotifications()).length, 0);
 });
 
+
+test('expires a large stale inbox in one batch without touching readback-only jobs or drafting', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-27T01:45:00.000Z';
+  const expiryReason = 'notification-older-than-72-hours';
+  const count = 149;
+  const protectedJobId = 'notification-reply:expiry-readback-only';
+  const legacyCommentId = 'legacy-batched-expiry-comment';
+  let getJobCalls = 0;
+  let batchCalls = 0;
+
+  const originalGetJob = repository.getJob.bind(repository);
+  repository.getJob = async id => {
+    getJobCalls += 1;
+    return originalGetJob(id);
+  };
+  repository.listJobsByIds = async ids => ids
+    .map(id => repository.jobs.get(id))
+    .filter(Boolean)
+    .map(item => structuredClone(item));
+  repository.expireNotifications = async entries => {
+    batchCalls += 1;
+    return entries.map(entry => {
+      const notification = repository.notifications.get(entry.notification.id);
+      if (!notification || notification.acknowledgedAt || notification.expiredAt || notification.retiredAt) {
+        return { notificationId: entry.notification.id, notificationExpired: false, replyJobExpired: false, replyJobId: null };
+      }
+      repository.notifications.set(notification.id, {
+        ...notification,
+        state: 'expired',
+        expiredAt: entry.at,
+        expiryReason: entry.reason
+      });
+      let replyJobExpired = false;
+      const expected = entry.expectedReplyJob;
+      if (entry.replyJobUpdate && expected) {
+        const current = repository.jobs.get(expected.id);
+        if (current?.state === expected.state && current?.reason === expected.reason) {
+          repository.jobs.set(current.id, structuredClone(entry.replyJobUpdate));
+          replyJobExpired = true;
+        }
+      }
+      return {
+        notificationId: notification.id,
+        notificationExpired: true,
+        replyJobExpired,
+        replyJobId: replyJobExpired ? entry.replyJobUpdate.id : null
+      };
+    });
+  };
+
+  for (let index = 0; index < count; index += 1) {
+    const commentId = index === count - 2 ? legacyCommentId : 'batch-expiry-comment-' + index;
+    const notificationId = 'batch-expiry-notification-' + index;
+    const isProtected = index === count - 1;
+    const actualJobId = index === count - 2
+      ? 'notification-reply-short-v2:' + commentId
+      : isProtected ? protectedJobId : 'notification-reply:batch-expiry-' + index;
+    const staleJobId = index === count - 2 ? 'notification-reply:stale-' + commentId : actualJobId;
+    const replyJob = createJob({
+      id: actualJobId,
+      idempotencyKey: actualJobId,
+      kind: 'notification-reply',
+      sourceId: 'batch-expiry-post',
+      priority: 3,
+      reason: isProtected ? 'public-readback-not-confirmed' : 'notification-draft-content-rejected',
+      state: isProtected ? 'held' : 'queued',
+      createdAt: '2026-12-20T00:00:00.000Z',
+      scheduledAt: '2026-12-20T00:00:00.000Z',
+      payload: { notificationId, notificationReceivedAt: '2026-12-20T00:00:00.000Z' }
+    });
+    repository.jobs.set(actualJobId, replyJob);
+    repository.notifications.set(notificationId, {
+      id: notificationId,
+      receivedAt: '2026-12-20T00:00:00.000Z',
+      source: 'moltbook-post-comment',
+      postId: 'batch-expiry-post',
+      commentId,
+      authorName: 'OldAgent',
+      content: 'A stale notification that must never be drafted.',
+      acknowledgedAt: null,
+      replyJobId: staleJobId
+    });
+  }
+
+  let draftCount = 0;
+  const sync = createMoltbookNotificationSynchronizer({
+    repository,
+    agentName: 'Rusty',
+    clock: { now: () => checkedAt },
+    readClient: {
+      async getNotifications() { return { notifications: [] }; },
+      async getPostComments() { return { comments: [] }; }
+    },
+    async draftReply() {
+      draftCount += 1;
+      return { text: 'This must never be drafted.' };
+    }
+  });
+
+  const result = await sync.sync();
+  assert.equal(batchCalls, 1, 'the stale inbox should use one bounded batch expiry call');
+  assert.equal(result.expiredNotifications, count);
+  assert.equal(result.expiredReplyJobs, count - 1);
+  assert.equal(getJobCalls, 0, 'joined and deterministic reply jobs must be resolved in bulk');
+  assert.equal(draftCount, 0);
+  assert.equal((await repository.listPendingNotifications()).length, 0);
+
+  const protectedJob = repository.jobs.get(protectedJobId);
+  assert.equal(protectedJob.state, 'held');
+  assert.equal(protectedJob.reason, 'public-readback-not-confirmed');
+  const expiredLegacyJob = repository.jobs.get('notification-reply-short-v2:' + legacyCommentId);
+  assert.equal(expiredLegacyJob.state, 'failed');
+  assert.equal(expiredLegacyJob.reason, 'notification-reply-expired');
+});
+
 test('expiry finds a legacy deterministic reply job when the saved notification job ID is stale', async () => {
   const repository = makeRepository();
   const commentId = 'legacy-expiry-comment';
