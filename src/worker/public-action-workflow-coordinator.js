@@ -766,6 +766,7 @@ export async function runPublicActionPreparationStep({
     const result = await heartbeatRunner({
       runId: current.heartbeatId,
       logicalHeartbeatId: current.heartbeatId,
+      wakeSlot: current.scheduledAt,
       eventScopeId: preparationWorkUnitId,
       leaseMs: MAX_HEARTBEAT_MS,
       deadlineAt,
