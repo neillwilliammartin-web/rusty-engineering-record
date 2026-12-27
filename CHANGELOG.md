@@ -1,3 +1,8 @@
+## RUSTY-20261227-020 — 2026-12-27T02:42:00Z — correct missing source-age evidence in offline fixtures
+
+- **CI finding:** the final public freshness gate correctly held discussion jobs whose fixtures omitted the source thread's creation timestamp. The affected tests were still modelling pre-freshness jobs and did not exercise the new durable evidence contract.
+- **Decision:** add explicit, independent `sourceCreatedAt` values to the relevant discussion-job fixtures in application, heartbeat, and D1 runtime tests. Production code continues to fail closed when both the job and durable candidate record lack source-age evidence.
+- **Safety:** test-only changes; no synthetic production activity, public POST, challenge replay, D1 write, or deployment.
 ## RUSTY-20261227-021 — 2026-12-27T02:42:20Z — align notification queue tests with the durable queue contract
 
 - **CI finding:** three notification-sync assertions were stale after the bounded queue implementation switched its authoritative depth read to `listOutstandingJobs`, capped new drafts by the smaller pending-queue limit, and continued bounded readback of saved pending notifications while drafting was paused.
