@@ -4873,3 +4873,16 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-lazy-community-provenance-20261215` — `bbf3b2455c788e8958bd1d590e0e6cad2789bced`; no matching PR found. Preserve pending ancestry and content review.
 - `fix/rusty-load-held-scheduled-posts-20261215` — `94e48174bdfcf9c837b85ebbcd6e0d3791b0c68a`; PR #439 closed unmerged. Preserve.
 - No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Two-comment continuation / verification budget branch review — 2026-12-27T07:08:00Z
+
+- PR #1434 is now confirmed MERGED as `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`. The separate branch `fix/rusty-public-action-event-ids-20261227` points exactly to that merge commit; its existing archive snapshot and register entry are exact. This confirms merge only, not production deployment.
+- `fix/rusty-two-comment-continuations-20261226-v2` — `cd0c8ad895bd32f6823ec79d54a93ad732af1943`; PR #1434 merged, but this branch has 2 commits ahead / 1 behind with a candidate-scope document change. Preserve.
+- `fix/rusty-two-comment-continuations-20261226` — `de67740e6eb7e5b348b809f4cde5dcbc0f78545f`; PR #1434 merged, but branch tip has 2 commits ahead / 59 behind with distinct research-workflow code and tests. Preserve.
+- `fix/rusty-v185-verification-and-forum-priority-20261215` — `d8e40c0f431e2355548b9e0d706f4a68cb139a32`; PR #400 closed unmerged. Preserve.
+- `fix/rusty-verification-320-on-v185-20261215` — `98439b1afa7eefd67f849f9436e33ae2ba361096`; PR #398 closed unmerged. Preserve.
+- `fix/rusty-verification-and-comment-voice-20261214` — `f29a113b9697cc06ebde71161aef74cfea503e2f`; PRs #318/#317 closed unmerged. Preserve.
+- Verified existing exact archive snapshots for `fix/rusty-verification-budget-final-expectation-20261216` (`7650d6d4732e661ffa943c35395375bf3f04530a`, PR #549) and `fix/rusty-verification-budget-tests-20261216` (`3927302a1a130b5a6403bff72487045571b33249`, PR #548). Both tips are contained in merged PRs (0 ahead); archive refs and register entries verified. Source branches retained.
+- `fix/rusty-verification-diagnostics-and-notification-voice-20261216` — `73e95f12f48c02b4b53735e407814242a51b608e`; PR #545 closed unmerged. Preserve.
+- No new archive ref or source-ref change was needed. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
