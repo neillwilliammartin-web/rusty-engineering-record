@@ -1590,3 +1590,10 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Both halves must independently return 48/48 expected slots. The combined 96 slots still pass the existing exact Worker identity, successful status, :15/:45 Cron, timestamp, uniqueness and CPU-threshold checks. Persistent gaps fail closed after the fifth read of the affected half.
 - Retries apply only to the dedicated read-only Cloudflare GraphQL query in release preflight. They do not apply to Moltbook public POSTs, challenge submissions or any Worker runtime operation. No sample substitution, threshold change, production write, migration, Cron/Workflow/model/secret change or public-action policy change.
 - The 30-minute buffer is a conservative safeguard, not a proven root cause. Independent connected Cloudflare reads returned complete 48/48 windows, while the release runner saw 47/48; exact discrepancy remains under investigation.
+
+
+## 2026-12-27T09:22:30.359Z — align offline release-query fixtures with 30-minute CPU window
+
+- Pre-validation review found two end-to-end Free-reserve test fixtures still generated scheduled CPU rows for the previous 10-minute window, while the new verifier correctly requests the 30-minute-buffered window.
+- Updated those fixtures to return the exact expected 48-hour window and six-hour Workflow measurement start. This is test-only; no production runtime, release threshold, query limit or account resource behavior changed.
+- The full exact-head Source CI and fast-feedback runs must pass after this final test-only correction before the candidate can be merged.
