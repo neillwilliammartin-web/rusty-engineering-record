@@ -398,7 +398,7 @@ export async function executeCommunityActionJob({ job, now, storage, communityAc
       }
     }
     const sourceCreatedAt = job.payload?.sourceCreatedAt ??
-      candidateRecord?.sourceCreatedAt ?? job.scheduledAt ?? job.createdAt;
+      candidateRecord?.sourceCreatedAt ?? null;
     const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
     const observedAtMs = Date.parse(observedAt);
     if (!Number.isFinite(sourceCreatedAtMs) || sourceCreatedAtMs > observedAtMs) {
