@@ -351,3 +351,12 @@ Continue the candidate/ family in small batches. Preserve unique diagnostics, sa
 ## Next safe step
 
 Continue the `feat/` family with the next ten branches, retaining all closed-unmerged and unmatched work unless exact successor/equivalence is proven.
+
+
+## 2026-12-27T22:28:47.310Z UTC — chore/* branch-family audit
+
+- Three chore/ branches screened. All three existing archive refs match exact source SHAs (3/3, zero mismatches).
+- D1 read-efficiency migration branch remains protected: PRs #476/#477 are closed unmerged; current tip matches #477 and is one commit beyond #476. No migration or D1 change was applied.
+- #186 and #1016 are merged and their exact source snapshots are verified.
+- RECYCLE-BIN.md updated and read back. No new archive refs or original-ref mutations. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+- The feature/ family findings are being reconciled with a parallel feat/ audit; avoid duplicating those branches. Next family after coordination: other branch prefixes and broader archive-register consistency.
