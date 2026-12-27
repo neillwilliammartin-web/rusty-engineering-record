@@ -1633,6 +1633,84 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
+test('fetches the 96 scheduled Cron CPU samples separately when combined analytics is partial', async () => {
+  const now = new Date('2026-12-27T08:50:00.000Z');
+  const cpuStart = '2026-12-25T08:40:00.000Z';
+  const cpuUntil = '2026-12-27T08:40:00.000Z';
+  const workflowCpuStart = '2026-12-27T02:40:00.000Z';
+  const completeAnalytics = graphqlResponse({ cpuStart, cpuUntil, workflowCpuStart });
+  const fullCpuGroups = completeAnalytics.data.viewer.accounts[0].workersInvocationsScheduled;
+  const partialAnalytics = structuredClone(completeAnalytics);
+  partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
+  const graphqlQueries = [];
+
+  const makeFetch = ({ cpuGroups = fullCpuGroups, scheduledErrors = null } = {}) => async (url, options) => {
+    const urlText = String(url);
+    if (urlText.endsWith('/graphql')) {
+      const body = JSON.parse(options.body);
+      graphqlQueries.push(body.query);
+      if (body.query.includes('workersInvocationsScheduled')) {
+        return new Response(JSON.stringify({
+          errors: scheduledErrors,
+          data: { viewer: { accounts: [{ workersInvocationsScheduled: cpuGroups }] } }
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(JSON.stringify(partialAnalytics), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.endsWith('/settings')) {
+      return new Response(JSON.stringify(workerSettingsResponse()), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.includes('/workflows?per_page=100')) {
+      return new Response(JSON.stringify(activeRustyWorkflow()), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    if (urlText.includes('/instances?')) {
+      return new Response(JSON.stringify(workflowInstancesResponse([])), {
+        status: 200, headers: { 'content-type': 'application/json' }
+      });
+    }
+    throw new Error('unexpected Cloudflare request: ' + urlText);
+  };
+
+  const result = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch(),
+    now
+  });
+
+  assert.equal(graphqlQueries.length, 2);
+  assert.match(graphqlQueries[0], /workersInvocationsAdaptive/u);
+  assert.doesNotMatch(graphqlQueries[0], /workersInvocationsScheduled/u);
+  assert.match(graphqlQueries[1], /workersInvocationsScheduled/u);
+  assert.equal(result.scheduledCpuSampleCount, 96);
+  assert.equal(result.scheduledCpuBaselineSampleCount, 96);
+
+  graphqlQueries.length = 0;
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
+    now
+  }), /all 96 expected natural Cron invocations/u);
+
+  graphqlQueries.length = 0;
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      scheduledErrors: [{ message: 'partial scheduled CPU response' }]
+    }),
+    now
+  }), /scheduled CPU analytics returned GraphQL errors/u);
+});
+
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
   const calls = [];
   const now = new Date('2026-12-25T07:53:00.000Z');
