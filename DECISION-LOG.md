@@ -1,3 +1,14 @@
+## 2026-12-27T09:23:33.183Z UTC — re-open validation against the exact current candidate branch
+
+- The candidate branch `fix/cloudflare-partitioned-cpu-window-retry-20261227` now contains the retry-exhaustion code correction, the corrected two distinct query-count assertions, and the UTC audit/runbook/marker records. Its exact branch head is being treated as authoritative.
+- GitHub's PR #1481 head/ref and commit listing did not advance with the branch ref after the later Contents-API commits; PR #1481 therefore does not identify the latest branch head, and the successful test run on `5f424b385aaf0ad84348be5536c6a0591939999c` predates the immediate-stop code correction and final test assertion.
+- Decision: do not merge PR #1481 or rely on its stale checks. Close it unmerged, preserve the branch/ref, and open one replacement PR from the exact current branch to the same release base so all checks bind to the exact final head. No source or safety gate is being bypassed.
+- The final test semantics are: persistent missing second window = six scheduled queries (one complete first half + five second-half attempts); GraphQL errors in the first window = five scheduled queries only (the helper throws immediately after that partition exhausts retries).
+- No production action. Production remains last verified v471 at 100%; no upload, staging, promotion, D1/KV write, migration, heartbeat, or public Moltbook action.
+- Recorded at 2026-12-27T09:23:33.183Z.
+
+---
+
 ## 2026-12-27T09:22:44.410Z UTC — align GraphQL-error regression with immediate retry exhaustion
 
 - Reviewed the retry-exhaustion correction in `requestScheduledCpuWindowWithRetry`: after five incomplete attempts in a partition, it now throws that partition's exact diagnostics immediately and does not query the next partition. This avoids unnecessary Cloudflare reads while preserving fail-closed behaviour.
