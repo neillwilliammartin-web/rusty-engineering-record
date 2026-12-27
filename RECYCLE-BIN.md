@@ -7264,3 +7264,11 @@ Ten further docs/ archive-index branches were screened:
 | docs/recycle-bin-81-ref-index-20261224 | No matching PR; exact archive verified. |
 
 All ten existing archive/source comparisons passed: **10/10 identical, zero mismatches**. The closed-unmerged #1184, #1186 and #1192 branches still equal their exact PR heads; preserve them. No new archive refs were created and no original refs changed or deleted.
+
+
+## 2026-12-27T22:49:55Z UTC — docs/ recycle-bin retained-candidate and stale-reservation audit (additional 10 refs)
+
+- Ten additional docs recycle-bin branches screened from the recycle-bin index subfamily. PRs #1155/#1164/#1165/#1152/#1178/#1194 merged; #1166/#1167/#1193 closed-unmerged. docs/recycle-bin-stale-pr-heads-20261224 has no matching PR.
+- All ten current source/archive comparisons passed exact identity (10/10, zero SHA mismatches). No new archive refs.
+- Preserve closed-unmerged shared-head reviews #1166/#1167 and stale-reservation scope #1193. The no-PR stale-PR-heads branch remains retained as historical workflow evidence. Merged branches are exact-snapshotted.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
