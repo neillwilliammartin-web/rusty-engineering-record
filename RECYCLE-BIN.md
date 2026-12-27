@@ -6658,3 +6658,23 @@ PR #1503 was re-read at 2026-12-27T22:30:19.010Z: still open, draft and unmerged
 - #898 and #869 are merged and already exactly archived. #324, #909 and #704 are closed-unmerged; preserve their offline test/profile/cache evidence. `perf/parallel-offline-tests-20261214` has no matching PR but is already exactly snapshotted; retain the original pending proof of supersession.
 - Important exception: #700 is merged, but its current branch tip is heavily divergent from the merged PR head (604 ahead / 5 behind). Preserve the branch and its exact archive snapshot; do not treat the merged PR as proof that the current branch tip is obsolete.
 - No new archive refs, no original-ref changes/deletions, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:31:28.315Z UTC — docs/* branch audit, batch 1
+
+Ten docs/ branches screened against exact PR-head searches and the recycle-bin register:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| docs/align-editorial-floor-20261218 | PR #743 merged; existing archive exact. | Already archived; retain original. |
+| docs/archive-325-candidate-refs-20261224 | PR #1283 merged; current source is three commits ahead of the PR head. Existing archive matches current source tip 33eb5d8c26cd26b40587c8e8b658df8cddb56cb3. | Protect unique documentation tail; keep exact snapshot. |
+| docs/archive-closed-prs-1296-1309-20261224 | PR #1312 merged; exact archive snapshot. | Already archived; retain original. |
+| docs/archive-five-writing-candidates-20261224 | PR #1227 closed unmerged; exact archive snapshot. | Preserve closed-unmerged documentation history. |
+| docs/archive-only-wording-20261224 | PR #1287 merged; exact archive snapshot. | Already archived; retain original. |
+| docs/audit-candidate-shared-head-20261224 | No matching PR; exact existing archive snapshot. | Keep original; archive snapshot verified, no retirement inference. |
+| docs/authoritative-v350-paperwork-2026-12-23 | No matching PR; exact existing archive snapshot. | Keep original; archive snapshot verified, no retirement inference. |
+| docs/branch-pr-status-v354-merge-correction-20261223 | PR #1104 closed unmerged; exact archive snapshot. | Preserve closed-unmerged documentation history. |
+| docs/canonical-host-release-20261214 | PR #338 merged; exact archive snapshot. | Already archived; retain original. |
+| docs/close-out-paperwork-pr-status-2026-12-23 | PR #1083 merged; current source is one commit ahead of PR head. Existing archive matches current source tip 3a1ef302ac08e4f1eb4858b1d9b11be735b80232. | Protect unique documentation tail; keep exact snapshot. |
+
+All ten existing archive refs were independently compared with their registered SHAs: 10/10 identical, zero mismatches. Unique post-PR documentation tails remain protected; closed-unmerged #1227 and #1104 remain preserved. No new archive refs or original-ref changes/deletions.
