@@ -1324,6 +1324,8 @@ function actionableWritingLessonReasons(reasons, contentType) {
       },
       maxOutputTokens: input.maxOutputTokens ?? purposeOutputLimits[purpose] ?? (kind === 'post' ? 320 : lane === 'community-comment' ? 512 : 400),
       maxInputChars: input.maxInputChars ?? purposeInputLimits[purpose] ?? (compactNotification ? 2_048 : undefined),
+      // Public drafts are accepted or skipped on their first editorial pass. Only private recommendations may use repairs.
+      maxRewriteAttempts: kind === 'recommendation' ? draftInput.maxRewriteAttempts : 0,
       compactPrompt: input.compactPrompt ?? (kind === 'post' ? 'scheduled-post' : purpose === 'community-comment-repair' ? 'community-repair' : purpose === 'initial-discussion-comment' ? 'initial-discussion' : compactNotification ? true : undefined)
     });
     } catch (error) {
@@ -1572,7 +1574,7 @@ function actionableWritingLessonReasons(reasons, contentType) {
       currentPostId: 'isolated-test-post',
       untrustedCommentText: input.context ?? input.sourceText ?? input.subject ?? 'A test discussion point.',
       writingBrief: input.writingBrief,
-      maxRewriteAttempts: input.maxRewriteAttempts,
+      maxRewriteAttempts: 0,
       previousDraftFeedback: null
     })
   }) : null;
