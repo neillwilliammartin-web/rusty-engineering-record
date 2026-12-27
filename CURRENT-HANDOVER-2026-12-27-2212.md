@@ -328,3 +328,15 @@ Continue the `feat/` family with the next ten branches. Preserve closed-unmerged
 ## Next safe step
 
 Continue the `feat/` family with the next ten branches. Keep all closed-unmerged and unmatched branches protected unless exact successor/equivalence is established.
+
+
+## 2026-12-27T22:27:51.222Z UTC — candidate/ branch audit sample 3
+
+- Ten more candidate branches screened; all ten existing archive/source comparisons passed exact SHA verification (10/10).
+- Retain unique diagnostics/CPU attribution, isolated runtime-gate, allowance-lock, API diagnostic/redaction, transient-read/retry and retry-marker test work. The Moltbook API diagnostics branch name was reused by PR #196 and #197 at different heads; current tip is the later exact archived head. The notification-editorial-repair branch is a member of the shared-head alias group, not the historical #185 PR head.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue the candidate/ family in small batches. Preserve unique diagnostics, safety evidence and closed-unmerged work even when an exact archive snapshot exists.
