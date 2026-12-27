@@ -1,3 +1,16 @@
+## 2026-12-27 01:34 UTC — v459 released successfully
+
+- **Merged:** PR #1445 merge commit `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`. Exact-head checks all passed: Source CI **2,471/2,471**, fast feedback, first-pass writing and offline CPU profile. Controlled release run #52038488574 succeeded.
+- **Production:** Worker v459, version `ad17592f-fb70-4820-8c32-6ee567b5ca70`, deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`, 100% traffic. Bundle SHA-256 `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`. Exact deployed bundle hash independently verified.
+- **Unchanged configuration:** Cron `15,45 * * * *`; existing Workflow resource `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`; Workflow binding, D1/AI bindings, live/test settings and intended identity verified. No production D1 write/migration; £0 and Cloudflare Free constraints preserved.
+- **Fixes now live:** (1) same-wake profile-check result carried across public-action continuations; (2) RSS budget-deferred feed stops Profile B's same-wake research continuation and preserves the durable cursor for next natural wake; (3) full deduplicated public-action history retained in the heartbeat report; (4) notification reply cap restored to 15/day inside shared 50/day total; (5) bounded sanitized challenge failure codes recorded without challenge text/answers/raw attempts.
+- **Next natural validation:** 01:45 Profile B heartbeat is the first post-v459 run and must verify publishing queue progress, no duplicate profile GET/request-budget exhaustion, Federal Reserve RSS cursor retry with no SEC mismatch, and pending notification reply GET-only reconciliation after ~01:46:03.922Z.
+- **Still not PASS:** no naturally published comment has yet been confirmed with a rendered green Moltbook Verified badge. The 01:15 Profile A comment remains visible-unverified/quarantined because its challenge asks for impulse but provides distance and force only; four local solver attempts failed, zero answers submitted. No guessing or replay.
+- **Candidate hygiene:** PR #1445 is merged. Stale duplicates #1442 and #1447 remain closed unmerged with branches retained. PR #1445 is the single merged follow-up for reporting/cap/diagnostic fixes. No branch refs deleted.
+- **Safety:** no manual/synthetic heartbeat, public POST replay, challenge replay, paid/metered browser, Firecrawl/TinyFish use, Worker restart/pause, automatic rollback, or configuration/secret/model change.
+
+---
+
 ## 2026-12-27 01:32 UTC — PR #1445 merged; controlled release queued
 
 - **PR #1445** merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9` after all four exact-head checks passed on `735654c147704ab1ba88df8de9625bf7e6f74544`: Source CI 2,471/2,471; fast feedback 2,341/2,341; first-pass writing; offline CPU profile.
