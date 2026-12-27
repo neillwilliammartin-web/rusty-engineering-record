@@ -1,3 +1,9 @@
+## PR #1461 — aggregate candidate deferral diagnostics — 2026-12-27T08:35:24Z
+
+- Source review found that `compactResearchStepDiagnostics` retained the new `discussionCandidatesDeferred` count and reason, but `aggregateResearchStepDiagnostics` did not forward either field into the final Workflow report.
+- Added bounded aggregation of the deferred count and a safe reason-count map, with a focused regression covering multiple deferral reasons.
+- No production runtime change beyond report visibility; no change to request budgets, retry duration, selection priority, public-action policy, D1 schema, or production resources. Exact-head CI and CPU profiling must rerun after this addition.
+
 ## PR #1461 exact-head validation correction — 2026-12-27T08:34:48Z
 
 - Candidate PR #1461 is based on the exact live v471 source SHA `b75a21a8870481b2482b6af759d88792117f3cc1`; current reviewed candidate head before this correction: `92ca48ca0a205e24a5472b5209276d870d2a8732`.
