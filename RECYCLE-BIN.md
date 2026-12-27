@@ -1,3 +1,25 @@
+# Archive record — 2026-12-27T03:15:44Z
+
+- **Source branch:** `fix/rusty-profile-check-wake-slot-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `7a4d1ba848b27846ffe2bc30a53b27a87fb86a0e` (exact merged PR #1451 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-profile-check-wake-slot-20261227-7a4d1ba8`.
+- **Related PR:** #1451 merged as `d580228a5064a5206d221809a6a737bfd52eb0ca`.
+- **Content:** passes the exact scheduled `current.scheduledAt` wake slot through the durable public-action continuation and stores it in `profileCheckSummary.wakeSlot`; permits same-wake profile-check reuse while requiring refresh on a later scheduled wake.
+- **Disposition:** exact tested PR-head snapshot preserved and archive ref independently read back at the identical SHA. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+---
+
+# Archive record — 2026-12-27T03:15:44Z
+
+- **Source branch:** `fix/rusty-bulk-expire-stale-notifications-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `a8d6e719b635024088936d5a93f49287957c6165` (exact merged PR #1453 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-bulk-expire-stale-notifications-20261227-a8d6e719`.
+- **Related PR:** #1453 merged as `3301087f6e33e978420aa1ad979e3556ffef8459`.
+- **Content:** bounded D1 batch expiry for stale notifications and linked unsubmitted reply jobs; bulk lookup of legacy deterministic reply-job IDs; preserved the 72-hour rule and GET-only protection for uncertain/visible-unverified submissions; retained the single-record adapter fallback.
+- **Disposition:** exact tested PR-head snapshot preserved and archive ref independently read back at the identical SHA. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource or D1 data changed by this archive operation.
+
+---
+
 # Archive record — 2026-12-27T03:03:24Z
 
 - **Source branch:** `fix/rusty-consolidated-queue-recovery-20261227` (original ref retained; no deletion).
