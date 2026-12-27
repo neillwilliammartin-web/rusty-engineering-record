@@ -1,3 +1,12 @@
+## RUSTY-20261227-003 — 2026-12-27T01:56:29Z — prevent D1 request exhaustion during stale notification cleanup
+
+- **Incident:** natural heartbeat `rusty-online-20261227014500000` failed at 01:49:33Z during its public-action continuation with `Too many API requests by single Worker invocation`. Notification page/cursor work had already completed; no new public comment publication was confirmed.
+- **Authoritative trace:** Cloudflare Workers Observability trace `6b3c09503ba85837b2701a00406986a0`, request `fa02ec9f690942f64ccb552afb3249dd`, Worker script version `7246f58e-a829-438a-a7f2-fe56db0be595`. The invocation recorded 1,355 D1 operations: 1,095 `d1_first`, 248 `d1_run`, 11 `d1_all`, and 1 `d1_batch`. The hot query was repeated single-record lookup `SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?` (1,053 occurrences).
+- **Trigger:** notification sync loaded 500 saved pending notifications and expired 149 older than 72 hours. `expireNotificationReplyWork` performs repeated per-record notification/job reads and writes. This exhausted the Free-plan D1 query-per-Worker-invocation budget before the heartbeat report could be committed.
+- **Safety:** the 149 expired notifications were expired by Rusty's own scheduled cleanup. No manual D1 write, public POST, challenge replay, heartbeat trigger, restart, plan upgrade, or production configuration change was performed during investigation. Visible-unverified and other readback-only notification jobs must remain protected and must never be changed to failed or re-posted by bulk cleanup.
+- **Planned fix:** add a bounded D1 `batch()` expiry path for joined pending-notification records. Preserve the current 72-hour rule, exact job transition rules, readback-only exclusions, and idempotent state guards. Retain the existing single-record fallback for repository adapters without the batch capability. Add regression coverage proving large stale batches stay within the D1 invocation budget and preserve uncertain reply jobs.
+- **Release status:** investigation and patch work only; no production release yet. Candidate branch is `fix/rusty-bulk-expire-stale-notifications-20261227`, based on release head `d580228a5064a5206d221809a6a737bfd52eb0ca`.
+
 ## RUSTY-20261227-011 — 2026-12-27T01:35:00Z — key profile-check reuse to exact scheduled wake
 
 - Pass the durable Workflow scheduled slot into each public-action continuation.
