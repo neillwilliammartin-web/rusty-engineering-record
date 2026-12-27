@@ -2510,3 +2510,14 @@ Continue root-level `rusty-` after `rusty-first-pass-writing-quality-final-candi
 ## Next safe step
 
 Continue root-level `rusty-` after `rusty-exact-candidate-promotion-20261212` with the next ten source branches. Preserve merged branches with unique tails, and keep closed-unmerged/no-PR candidates intact.
+
+
+## 2026-12-27T23:59:18.616Z UTC — root-level `rusty-` cleanup batch 15
+
+- Five first-pass writing-quality/rebase branches screened; all five source/archive pairs exact. #599 is the same head as merged #600 and explicitly superseded; preserve historical original. #597 and #640 closed-unmerged with unique current tails (one and two commits respectively); #595/#615 closed-unmerged. Preserve all.
+- RECYCLE-BIN.md batch-15 record committed/read back: 0e1bb301ecb6e268ab5904808ed04cc39501ca5f.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` from `rusty-first-pass-writing-rebased-20261217` with the next five refs from the current live cursor. Preserve unique first-pass tails and no-PR work.
