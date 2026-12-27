@@ -524,3 +524,14 @@ Continue the docs/ family from cursor MTMw in another bounded ten-branch batch. 
 - Both existing archive snapshots match exact source tips (2/2, zero mismatches). Preserve both original refs; no new archive refs or ref mutations.
 - Do not enable automatic production promotion or release. Manual-only safeguard remains in force.
 - RECYCLE-BIN.md updated and read back. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T22:34:09.973Z UTC — docs/ branch audit, batch 2
+
+- Ten documentation index branches screened; six PR associations (#1271, #1273, #1275–#1278) and four no-PR branches.
+- All ten existing source/archive pairs matched exactly (10/10). #1271, #1273, #1275 and #1278 are merged; #1276/#1277 are closed-unmerged with exact PR heads separately preserved. All original branches remain untouched.
+- No new archive refs or production/public activity.
+
+## Next safe step
+
+Continue the `docs/` family from the next page, preserving documentation index history and all closed-unmerged PR heads.
