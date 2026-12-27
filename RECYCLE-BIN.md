@@ -8403,3 +8403,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Screened migration/ (1), monitor/ (3), diagnostics/ (4), ci/ (1), process/ (1) and workflow-sync/ (1). Ten existing archive refs independently read back at exact source SHAs: migration #0009 review; all three monitoring branches; all three offline CPU profiling branches; CI heartbeat-replay exclusion; session-continuity release test; and rollback-cleanup workflow-sync.
 - Preserve `diagnostics/cloudflare-release-token-20261227` separately: it has one unique decision-log commit and is a read-only credential investigation. No archive snapshot was used to infer that it is safe to retire.
 - Keep migration and monitoring/CPU evidence originals unchanged; no new archive refs. No original refs deleted, moved, rewritten or force-updated. No Cloudflare secret access/change, Worker, Workflow, D1/KV, production or public Moltbook action.
+
+
+## 2026-12-27T23:38:56.095Z UTC — feature/ PostHog and heartbeat evidence-import audit, batch 1 (10 branches)
+
+- Ten `feature/` refs screened. Both PostHog heartbeat telemetry branches have existing archive refs independently read back at exact source SHAs.
+- Preserve eight evidence/import branches: evidence-intake main/offline/verified (#1391/#1386/#1390 closed unmerged); heartbeat-import-clean #1395 and heartbeat-import-hardening #1389 (closed unmerged); and heartbeat-evidence-import, hardening-final and hardening-v2 (no matching PR). Keep all protected until exact successor/equivalence proof; do not infer that a historical archive entry retires them.
+- No new archive refs. No original refs changed. No secret access/change, PostHog request, D1/KV write, Worker/Workflow action or public Moltbook activity.
