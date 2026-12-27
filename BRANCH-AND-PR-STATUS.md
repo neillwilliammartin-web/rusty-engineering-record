@@ -1,7 +1,7 @@
 # Branch hygiene update — 2026-12-27T21:18:30Z UTC
 
 - PR #1493 was closed unmerged as superseded; its protected-workflow edit was rejected by the source-CI guard and no secret was created or changed. Source branch compared identical to PR head. Exact archive snapshot created and both archive/original refs read back to expected SHA `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6`. Original ref retained; no workflow bypass or secret action.
-- Recent merged PR inventory (last 100) now has no unarchived merged branches except #1483, deliberately protected for its two unique audit/evidence commits. Recent closed-unmerged inventory has no unarchived branches except PR #1496/#1493? #1496 is superseded by #1497 and remains in existing recycle register; #1493 now archived.
+- Recent merged PR inventory (last 100) now has no unarchived merged branches except #1483, deliberately protected for its two unique audit/evidence commits. Recent closed-unmerged inventory has no unarchived branches: PR #1496 is already recorded as superseded in the recycle register, and PR #1493 has now been archived.
 - #1503 remains the sole open draft candidate and protected. #1497 substantive follow-up branch remains protected. #1483 evidence tail remains protected. Canva UNVERIFIED.
 
 ---
