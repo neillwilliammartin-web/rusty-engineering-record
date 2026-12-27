@@ -6378,3 +6378,30 @@ All 17 release/ branches returned by the current search were matched to their PR
 - **Active protected candidate:** PR #1503 remains the sole open release candidate on release/after-d1-reset-20261228, open/draft/unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf, base 2973b54d8572ef17714c18c74b250a92eaef9c69. It remains untouched pending the midnight D1 gate.
 
 No archive refs were created; no original refs were changed, moved, deleted, force-updated or rewritten. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:24:52.175Z UTC — release/* branch-family audit
+
+All 17 release/ branches returned by the repository search were matched to exact PR records and source tips:
+
+| Branch | PR disposition | Decision |
+|---|---|---|
+| release/after-d1-reset-20261228 | #1503 open, draft; exact head a8342528e35d63c305a106224c3dc1de90bf5ebf. | Protect as the sole active candidate; do not change. |
+| release/consolidated-heartbeat-cap-20261220 | #919 merged; existing archive snapshot exact. | Already archived; retain original. |
+| release/marker-initial-comment-quality-20261213 | #269 merged; existing archive snapshot exact. | Already archived; retain original. |
+| release/marker-profile-a-checkpoint-20261227 | #1464 closed unmerged; stale retry marker superseded by merged #1462. Existing archive exact. | Already archived; retain original. |
+| release/marker-targeted-cpu-recovery-20261227 | #1485 closed unmerged; superseded marker-only trigger, merged trigger #1486. Existing archive exact. | Already archived; retain original. |
+| release/marker-trigger-pr1499-pr1500-20261227 | #1501 merged; existing archive exact. | Already archived; retain original. |
+| release/rusty-consolidated-20261223 | #1037 merged; existing archive exact. | Already archived; retain original. |
+| release/rusty-consolidated-candidate-trigger-20261223 | #1036 closed unmerged; existing snapshot exact, but closure alone does not retire it. | Preserve historical release candidate and original ref. |
+| release/rusty-v451-event-id-reconciliation-20261227 | #1440 merged; existing archive exact. | Already archived; retain original. |
+| release/social-pulse-worker-only-20261220 | #915 merged; existing archive exact. | Already archived; retain original. |
+| release/trigger-comment-fairness-and-profile-b-fix | #1306 merged; existing archive exact. | Already archived; retain original. |
+| release/trigger-consolidated-heartbeat-fix-20261224 | #1318 merged; existing archive exact. | Already archived; retain original. |
+| release/trigger-consolidated-writing-inbox-candidate-20261226 | #1418 merged; existing archive exact. | Already archived; retain original. |
+| release/trigger-final-heartbeat-remediation-20261224 | #1332 closed unmerged; exact historical snapshot exists. | Preserve closed-unmerged release evidence and original ref. |
+| release/trigger-final-heartbeat-remediation-v2-20261224 | #1334 closed unmerged; current source is three commits ahead of PR head; existing snapshot covers only the PR head. | Protect unique three-commit tail; do not archive current tip or alter original. |
+| release/trigger-lease-expiry-hardening-20261224 | #1333 merged; existing archive exact. | Already archived; retain original. |
+| release/trigger-settled-reservation-heartbeat-remediation-20261224 | #1321 merged; existing archive exact. | Already archived; retain original. |
+
+All 16 existing archive refs associated with these branches were compared to their registered exact SHAs: 16/16 identical, zero mismatches. All 17 source branches matched their recorded PR heads except the #1334 v2 branch, which is three commits ahead and remains protected. Closed-unmerged release candidates #1036, #1332 and #1334 remain preserved; #1464 and #1485 are superseded one-time markers already snapshotted. No archive refs were created and no original refs changed, moved, deleted, force-updated or rewritten.
