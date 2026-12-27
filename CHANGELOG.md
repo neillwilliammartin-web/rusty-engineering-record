@@ -1,3 +1,8 @@
+## RUSTY-20261227-009 — 2026-12-27T02:36:40Z — align historical reserve fixture to the exact Workflow CPU window
+
+- **CI finding:** the 01:45 historical incident integration test still failed after the date-window correction because the generic analytics helper emitted 12 Workflow CPU groups at 30-minute intervals, extending past the fixture's 02:05 UTC cutoff.
+- **Decision:** explicitly supply five half-hour Workflow CPU groups (00:00 through 02:00 UTC) for this test. The full 48 natural Cron samples and exact historical Workflow evidence remain required; no production gate was relaxed.
+- **Safety:** test-only correction; no D1 writes, public activity, synthetic heartbeat, merge or deployment.
 ## RUSTY-20261227-011 — 2026-12-27T02:33:30Z — bound Workflow-level CPU groups to the test window
 
 - **CI finding:** the Cron CPU series now has exactly 48 samples, but the Workflow invocation CPU fixture still emits its default 12 half-hour groups through 05:30Z while the requested acceptance window ends at 02:05Z.
