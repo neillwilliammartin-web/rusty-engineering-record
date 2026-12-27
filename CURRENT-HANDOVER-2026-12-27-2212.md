@@ -1028,3 +1028,14 @@ Continue the fix/ family with the next ten branches from the first-page cursor M
 ## 2026-12-27T22:51:18.479Z UTC — critical correction: targeted CPU slot branch protection
 
 The earlier statement that fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227 was contained in merged PR #1476 had the comparison direction reversed. Fresh compare with base=#1476 merge head and head=live branch shows the original is 7 commits ahead / 0 behind #1476, 2 ahead of merged #1483, and 2 ahead of PR #1503. Its archive snapshot matches its exact live tip, but the original remains protected because the tail is not merged into the current candidate. Do not retire, delete, move or rewrite it. RECYCLE-BIN.md records this correction and was read back.
+
+
+## 2026-12-27T22:51:42.064Z UTC — fix/ branch audit, batch 2
+
+- Ten branches screened; all ten source/archive pairs matched exactly. PR #760, #274 and #275 merged; #378 closed-unmerged; #156, #157, #158, #160, #166 and #168 closed-unmerged.
+- Preserve the D1 apply-guard and challenge diagnostic/replay histories. Do not replay challenges or use these historical branches for live Moltbook testing. Old owner-gated release-pipeline work does not supersede the current manual-only release policy.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches from cursor MTAw. Preserve challenge-replay evidence and never exercise it against live Moltbook.
