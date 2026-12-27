@@ -7862,3 +7862,11 @@ Continue with the next original `fix/` branch after `fix/rusty-post-comedy-commu
 - Current source versus PR/registered snapshot: #361 is 22 commits ahead; the other eight branches match their selected PR-head or registered archive SHA exactly. Existing archive snapshots cover all nine current tips; no new archive refs required.
 - Preserve all closed-unmerged work and the no-PR social-pulse-errors branch pending proof of supersession. The 55-action cap proposal #918 conflicts with the current shared 50/day ceiling and remains inert historical evidence. Specialist AI routing/mix branches remain historical only; Gemma 4 26B stays Rusty's default. #361's 22-commit tail is protected. #534/#519 are merged but their specialist routing history does not authorise changing the default model.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:16:45Z UTC — monitor/ and perf/ branch audit (10 branches)
+
+- Ten monitor/performance branches screened. Nine current source tips match existing exact-SHA archive snapshots; perf/parallel-offline-tests-main-20261214 is closed-unmerged PR #324 and has no exact archive snapshot verified in this pass.
+- Monitor #701/#695 merged; monitor public-readback-known-schedule has no PR. All three monitor tips are exact to their archive snapshots. Perf #898/#869 merged; #324/#909/#704 closed-unmerged; parallel-offline-tests has no PR; #700 merged.
+- Preserve #324/#909/#704 closed-unmerged work. The #700 JSON-equality source tip matches its exact archive snapshot but diverges heavily from merged PR #700 head (604 ahead / 5 behind); keep original protected pending diff review. No assumption that its archive means retirement.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
