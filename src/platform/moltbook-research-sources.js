@@ -110,18 +110,21 @@ export function planDiscussionDiscoverySources({
     { sourceId: 'posts:rising', type: 'posts', sort: 'rising' }
   ];
   if (profileB) {
-    if (hasSearch) {
-      descriptors.push(
-        { sourceId: 'search:broad', type: 'search', query: broadSearchOne, broadDiscovery: true },
-        { sourceId: 'search:agent-improvement', type: 'search', query: agentImprovementSearch }
-      );
-    }
+    // Protected community feeds must run before supplementary searches. A
+    // search deferred for lack of reserve ends this heartbeat's discovery
+    // phase, so keep all protected non-search sources ahead of it.
     descriptors.push(
       { sourceId: 'submolt:' + DISCUSSION_COMMUNITY_ROTATION[communityStart],
         type: 'submolt', submolt: DISCUSSION_COMMUNITY_ROTATION[communityStart] },
       { sourceId: 'submolt:' + DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length],
         type: 'submolt', submolt: DISCUSSION_COMMUNITY_ROTATION[(communityStart + 1) % DISCUSSION_COMMUNITY_ROTATION.length] }
     );
+    if (hasSearch) {
+      descriptors.push(
+        { sourceId: 'search:broad', type: 'search', query: broadSearchOne, broadDiscovery: true },
+        { sourceId: 'search:agent-improvement', type: 'search', query: agentImprovementSearch }
+      );
+    }
   } else if (useCommunitySource) {
     const submolt = DISCUSSION_COMMUNITY_ROTATION[communityStart];
     descriptors.push({ sourceId: 'submolt:' + submolt, type: 'submolt', submolt });
