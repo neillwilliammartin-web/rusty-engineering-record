@@ -1,3 +1,10 @@
+## 2026-12-27T09:04:31.883Z — correct the diagnostic assertion escape
+
+- The first exact-head test run for PR #1471 found a JavaScript regex syntax error in the new assertion: the literal opening parenthesis was double-escaped. This was test syntax only; the release guard logic and thresholds were unchanged.
+- Corrected the assertion to use one regex escape. Rerun the full Source CI and first-pass/fast checks on the new exact head before merge.
+
+---
+
 ## 2026-12-27T09:02:51.800Z — add exact counts to Cloudflare scheduled-CPU release diagnostics
 
 - Controlled release run #52084881598 passed owner/exact-head validation, Source CI, first-pass, offline CPU profile, build/artifact, no-migration and D1 reserve gates, then failed the Cloudflare Free CPU completeness check with the generic 96-slot message. No Worker upload, staging, Workflow change, traffic change, D1/KV write or migration occurred.
