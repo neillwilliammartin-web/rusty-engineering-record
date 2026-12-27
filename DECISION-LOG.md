@@ -1,3 +1,14 @@
+## 2026-12-27T09:31:24.130Z UTC — add explicit chronological ordering to scheduled CPU GraphQL reads
+
+- Controlled release #52087921196 failed safely at the strict scheduled CPU gate after all earlier checks passed. Partition 2 returned 47/48; targeted recovery for the exact missing expected slot `2026-12-27T07:45:00Z` returned zero matching records using the release runner's credential.
+- Independent read-only Cloudflare query for the same narrow window returned the actual successful 07:45:46 record (4.576 ms CPU). Repeating with explicit `orderBy: [datetime_ASC]` also returned it. Both 24-hour halves of the exact 10-minute-buffered 48-hour interval returned 48/48 with explicit ordering.
+- Cloudflare Analytics guidance recommends explicit sorting to improve consistency. Decision: add `orderBy: [datetime_ASC]` to the shared scheduled-invocation GraphQL query used by both partition reads and targeted lookups. Add regression assertions that all scheduled reads include the explicit chronological sort.
+- Preserve the 10-minute ingestion boundary, exact 48-hour lookback, 96/96 unique natural Cron slots, per-half 48/48 validation, max four targeted recoveries per partition, CPU thresholds, Cloudflare Free/D1 reserve and all no-write/idle/traffic gates. No public action, production data mutation, Worker runtime change or sample substitution.
+- Correction to the earlier 09:20:13 audit entry: controlled release #52086531698 failed in the second 24-hour partition (window 2), not the first. The exact job log says “window 2 returned 47 of 48”; its missing timestamp was not identified.
+- This is the sole active runtime candidate. The release marker is included in the same PR to trigger the existing exact-SHA controlled workflow after merge. Do not manually rerun failed releases.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
