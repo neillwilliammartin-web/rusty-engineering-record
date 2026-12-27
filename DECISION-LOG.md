@@ -1,3 +1,15 @@
+## 2026-12-27T09:14:44.464Z UTC — extend only the read-only CPU-history retry and expose missing slots
+
+- Evidence: controlled release #52085762355 received 95/96 valid rows with zero GraphQL errors on all three attempts (20 seconds apart) for `2026-12-25T08:57:00.000Z`–`2026-12-27T08:57:00.000Z`. A later independent read-only Cloudflare query for that exact window returned 96/96 unique successful slots. The exact row missing from the runner response remains unknown; transient analytics availability is plausible but unproven.
+- This candidate raises the dedicated read-only scheduled-CPU GraphQL query bound to five total attempts, 30 seconds apart (maximum 2 minutes). It also logs the exact window, received/valid/unique counts, missing expected slot timestamps and duplicate slots. The strict evaluator reports the same diagnostics if data remains incomplete.
+- All 96 natural :15/:45 slots, 48-hour lookback, 10-minute ingestion boundary, Worker/Cron/status/time checks, CPU thresholds, Cloudflare Free/D1 reserves and every deployment gate remain unchanged. No synthetic or substituted sample; persistent incomplete evidence still blocks release.
+- The retried GraphQL request is a read-only query sent using HTTP POST. This is specific to release preflight and does not change the non-retry rule for Moltbook public POSTs or one-use verification submissions.
+- No production runtime, D1/KV, Workflow, Cron, model, secret, plan, budget or public activity changes. No manual release rerun or upload. New controlled release only after exact-head validation and owner merge.
+- Branch created from exact release head `3d451796e474f1812b3db93db5235e8f0dfbd30e`.
+- Timestamp: 2026-12-27T09:14:44.464Z.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
