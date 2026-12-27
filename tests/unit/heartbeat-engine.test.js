@@ -6115,3 +6115,37 @@ test('same-heartbeat Workflow continuations scope profile and inbox diagnostics 
   assert.ok(inboxEvents.some(event => event.id === runId + ':next-due:notification-inbox-unavailable'));
   assert.ok(inboxEvents.some(event => event.id === runId + ':next-due:continuation:32:notification-inbox-unavailable'));
 });
+
+
+test('readback-deferred heartbeat completion finalises as partial and releases only its matching active lease', async () => {
+  const now = '2026-12-27T06:16:40.000Z';
+  const h = createHarness({ now });
+  const runId = 'rusty-online-20261227061500000';
+  h.heartbeatState.activeRun = {
+    runId,
+    startedAt: '2026-12-27T06:15:00.000Z',
+    leaseExpiresAt: '2026-12-27T06:46:07.000Z'
+  };
+  const pendingHeartbeatCompletion = Object.freeze({
+    finishedAt: now,
+    finalStatus: 'partial',
+    completionReason: 'public-submit-deferred-for-immediate-readback-reserve',
+    deadlineReached: false
+  });
+
+  const completed = await engine.completeHeartbeatAfterResearch({
+    runId,
+    heartbeatState: h.heartbeatState,
+    pendingHeartbeatCompletion,
+    researchPhaseInvokedThisStep: true,
+    researchPhaseSkippedThisStep: false
+  }, h.ports, { pendingHeartbeatCompletion });
+
+  assert.equal(completed.status, 'partial');
+  assert.equal(h.heartbeatState.activeRun, null,
+    'the matching lease must be finalised instead of lingering until its expiry');
+  assert.equal(h.heartbeatState.lastRun?.runId, runId);
+  assert.equal(h.heartbeatState.lastRun?.status, 'partial');
+  assert.equal(h.heartbeatState.lastRun?.reason,
+    'public-submit-deferred-for-immediate-readback-reserve');
+});

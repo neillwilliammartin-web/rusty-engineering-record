@@ -271,9 +271,15 @@ test('public-action preparation defers before POST when five immediate readback 
   assert.equal(result.envelope.workUnit, null);
 });
 
-test('public-submit leaves a prepared action untouched when immediate readback reserve is exhausted', async () => {
+test('public-submit leaves a prepared action untouched and preserves heartbeat completion when immediate readback reserve is exhausted', async () => {
   const step = durableStep();
   const calls = [];
+  const pendingHeartbeatCompletion = {
+    finishedAt: '2026-12-22T00:30:35.000Z',
+    finalStatus: 'public-action-prepared',
+    completionReason: 'public-action-prepared-for-durable-submission',
+    deadlineReached: false
+  };
   const preparedMarker = {
     ...marker,
     state: 'prepared',
@@ -281,6 +287,10 @@ test('public-submit leaves a prepared action untouched when immediate readback r
     preparedAt: now,
     usageReservationId: 'usage-reservation:one'
   };
+  const readbackLimitedBudget = snapshot({ used: { 'authoritative-readback': 3 } });
+  assert.equal(readbackLimitedBudget.lanes['authoritative-readback'].remaining, 4);
+  assert.equal(readbackLimitedBudget.lanes['public-actions'].remaining, 8,
+    'public-action capacity is a separate lane and cannot replace readback reserve');
   const runtime = {
     repository: {
       async getHeartbeatState() { return heartbeatState(); },
@@ -298,7 +308,7 @@ test('public-submit leaves a prepared action untouched when immediate readback r
         async submit() { calls.push('POST'); throw new Error('must not POST without readback reserve'); }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 3 } })
+    getSubrequestBudgetSnapshot: () => readbackLimitedBudget
   };
 
   const result = await runPublicActionSubmissionStep({
@@ -309,9 +319,13 @@ test('public-submit leaves a prepared action untouched when immediate readback r
       stepCount: 3
     }),
     env: {},
+    pendingHeartbeatCompletion,
+    workflowHeartbeatState: heartbeatState(),
     runtimeFactory: () => runtime
   });
 
+  assert.equal(result.pendingHeartbeatCompletion, pendingHeartbeatCompletion,
+    'a safe submission deferral must preserve the durable heartbeat completion contract');
   assert.equal(result.status, 'public-readback-capacity-deferred');
   assert.equal(result.reason, 'minimum-immediate-readback-reserve-unavailable');
   assert.equal(result.publicWrites, 0);

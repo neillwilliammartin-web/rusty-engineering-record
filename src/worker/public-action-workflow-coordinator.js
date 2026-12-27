@@ -1110,7 +1110,7 @@ export async function runPublicActionSubmissionStep({
           actionId,
           publicWrites: 0,
           lastPublicWriteAt: current.lastPublicWriteAt,
-          pendingHeartbeatCompletion: null,
+          pendingHeartbeatCompletion: pendingHeartbeatCompletion ?? null,
           heartbeatState,
           subrequestBudgetSnapshot: immediateReadbackBudget
         };

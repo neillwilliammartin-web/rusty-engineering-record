@@ -3425,7 +3425,7 @@ test('Profile B continues public comments after readback-only notification-reply
   assert.equal(outcome.envelope.phase, 'complete');
 });
 
-test('an incomplete protected Profile B research unit is carried forward without starving notifications', async () => {
+test('research checkpointing carries an incomplete protected Profile B unit forward without marking it complete or starving notifications', async () => {
   const candidateWorkUnit = {
     id: 'discussion-candidate:incomplete-protected-unit',
     kind: 'discussion-candidate',
