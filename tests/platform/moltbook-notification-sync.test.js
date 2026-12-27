@@ -3179,7 +3179,7 @@ test('full reply queue pauses new drafts but preserves inbox scanning and durabl
   now = '2026-12-11T20:30:00.000Z';
   const second = await sync.sync();
   assert.equal(second.pendingNotificationRecordsLoaded, 2);
-  assert.equal(second.postsChecked, 1, 'durable pending notification replay may perform a bounded readback while drafting remains paused');
+  assert.equal(second.postsChecked, 0, 'saved-only reply reads remain deferred while the reply queue is full');
   assert.equal(second.draftAttempts, 0);
   assert.equal(second.replyJobsCreated, 0);
   assert.equal(draftCalls, 0);
