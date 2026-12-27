@@ -1,3 +1,11 @@
+# Branch inventory correction — 2026-12-27T21:31:00Z UTC
+
+A full paginated repository branch scan was completed in four consecutive ranges (0–999, 1000–1999, 2000–2999, 3000–3772). **3,773 branch refs total**: **2,031** under `archive/recycle-bin/` and **1,742** original/non-archive refs. Every one of the 3,773 branch names was checked against `RECYCLE-BIN.md`; **zero unregistered names**. The previous 3,765 total was an incomplete earlier inventory and is superseded by this complete scan. This is branch-name/register coverage, not an exact-SHA audit of every archive ref.
+
+Current open PR inventory: 1 open PR(s): #1503 (draft, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`). #1503 remains the sole draft candidate and is held for the 2026-12-28T00:00:00Z D1 reserve gate. No branch refs changed in this scan; no deletion, move, force-update, rewrite, deployment, production, Cloudflare, D1/KV or public Moltbook action.
+
+---
+
 # Archive verification — 2026-12-27T21:33:00Z UTC
 
 **PR #1458 test-only branch archived successfully.** Original `fix/rusty-public-readback-reserve-preflight-20261227` and new archive ref `archive/recycle-bin/2026-12/pr-1458-fix-rusty-public-readback-reserve-preflight-20261227-ee37bf03` were independently fetched after archive creation. Both resolve to exact SHA `ee37bf03f72fef43e3200af2db305cdc7749b103`. GitHub reports PR #1458 merged, and the source commit is a strict ancestor of current release base `2973b54d8572ef17714c18c74b250a92eaef9c69`; the test-only change is already contained in that history. Original source ref remains unchanged.
