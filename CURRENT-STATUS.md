@@ -1,5 +1,23 @@
 # Current Status
 
+## 2026-12-27T12:00:10Z UTC — Worker v475 live; Profile B fix awaiting natural confirmation
+
+- Production Worker `rusty-moltbook-live` is **v475**, version `b58e18ad-4122-42a9-9d68-ff1a5e728f1e`, deployment `0d2ba2db-a4af-48e0-8fac-9020634ede0c`, **100% traffic**.
+- Deployed `index.js` SHA-256 `93706a10da5e5da057a484c26ab128e1ee1b1837b18bf9a6a81b8fa82e368d28` matches the exact approved artifact. Version tag/message identify merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`.
+- PR #1497 merged at exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`; controlled release #52104751457 succeeded. All release jobs passed; merge-SHA Source CI and writing passed; offline CPU profile passed.
+- Workflow `rusty-research-workflow` is present (resource `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, class `RustyResearchWorkflow`, version `a643acb7-50fa-4ebd-bc63-e904bbdb60c5`). Expected AI/D1/Workflow bindings are present. Cron independently read back unchanged as `15,45 * * * *`.
+- The live fix reports budget-deferred discovery scans as `deferred`, so the same heartbeat does not reselect the same discovery finaliser after notifications. It preserves the durable plan for the next natural Profile B wake. Request caps and public-action gates are unchanged.
+- Natural validation remains pending: 12:15 Profile A checks for regressions; 12:45 Profile B must verify the deferred discovery plan resumes cleanly, no same-wake finaliser repeat, notification cursor commit, and zero public writes unless all readback/badge gates pass.
+- Twelve natural heartbeats 06:15–11:45 were 12/12 complete; all Cron invocations below 10 ms; 90 notifications persisted; zero public writes. Profile A checkpoint improvement was confirmed at 10:15 and 11:15.
+- PR #1496 remains closed unmerged and its original branch/ref is retained until the new fix is naturally validated; PR #1493 remains parked. Open PRs: 0.
+- No D1/KV row writes or migrations, public writes, synthetic heartbeats, manual triggers, challenge replays or direct Worker uploads occurred. Canva remains unchanged and UNVERIFIED / NOT RECONCILED.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1200.md`.
+
+---
+
+# Current Status
+
 ## 2026-12-27T11:55:40Z UTC — PR #1497 merged; controlled release running, v473 still live
 
 - Production Worker remains **v473**, version `cacfde78-3218-41df-8236-c13ebf302b74`, deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`, 100% traffic. Deployed source `f10759a4a42d6ba15a127d136234477f62379201`; bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
