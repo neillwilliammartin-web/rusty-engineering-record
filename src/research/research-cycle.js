@@ -1716,10 +1716,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
           dailyCommentSlots = 0;
           summary.warnings.push('joined-discussion-budget-unavailable; new discussion drafts safely held');
         } else {
-          dailyCommentSlots = Math.min(
-            dailyCommentSlots,
-            Math.max(0, sharedBudget.remaining - queuedCommentJobs)
-          );
+          const unreservedPlanningCapacity = Math.max(0, sharedBudget.remaining - queuedCommentJobs);
+          dailyCommentSlots = Math.min(dailyCommentSlots, unreservedPlanningCapacity);
+          if (queuedCommentJobs > 0 && unreservedPlanningCapacity === 0) {
+            summary.warnings.push('comment-job-backlog-at-capacity; new discussion drafts safely held');
+          }
         }
       }
       let discussionCreativeHistory = null;
