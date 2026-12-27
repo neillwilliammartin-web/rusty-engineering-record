@@ -1,3 +1,22 @@
+# Current resume checkpoint — 27 December 2026, 01:05 UTC
+
+**Production:** RELEASED; operational acceptance PENDING. Worker v455 at 100%; version `88939618-362e-4d36-917c-218e575643a7`; deployment `e8160769-ee09-48f8-a57c-8186c5822605`; bundle SHA-256 `992aa09a4f0c3417aab2ddcfc111476aefa0fd1c8018335b057bde2b3414ee07`. Release commit `fc5bcd5c9fefda55cd96e1f1d65f33697f432231`; PR #1441 merged. Controlled release run #52035160104 succeeded. Cron unchanged; Workflow binding enabled; no automatic rollback. v453 retained as manual emergency reference.
+
+**Candidate #1441:** confirmed bug was Profile B's budget-deferred Federal Reserve RSS unit being treated as completed for same-wake reselection. Later in the same wake the selector chose SEC while the durable cursor remained at Federal Reserve, raising `rss-work-unit-cursor-mismatch`. Fix returns a distinct deferred status, stops same-wake research, continues notifications and skips the final research continuation. Cursor untouched; next natural Profile B wake gets a fresh budget and retries the saved feed.
+
+**Proof:** exact-head and merge-commit Source CI 2,469/2,469 pass; fast feedback, first-pass writing, offline CPU profile, Free reserve, D1 no-write, exact artifact, Workflow binding, 100% traffic and Cron checks all passed. No production D1 changes.
+
+**Other lanes:** three Profile B discussion jobs remain queued from 00:45; no public writes happened in that wake because it recovered the stale 00:15 lock. The notification reply is already accepted/visible but unverified (remote comment `c9d93186-78a0-4150-b6bd-916b63b1d490`); challenge is ambiguous and zero answer attempts were made. Keep quarantined and use GET-only readback only. No duplicate post or challenge replay.
+
+**Next natural checks:**
+1. **01:15 Profile A:** confirm v455 exact Workflow instance, no duplicate event ID, public action outcome and rendered green Verified badge for the unresolved 00:15 comment.
+2. **01:45 Profile B:** confirm Federal Reserve RSS is selected/retried from the unchanged cursor, no SEC cursor-mismatch warning, queued discussion jobs progress, and notification reply receives GET-only readback.
+3. Keep all unresolved or ambiguous public writes held until exact rendered badge verification; do not replay.
+
+**Resume point:** v455 is live and the release is complete. Do not redo PR #1441 or re-run release. Continue with the 01:15 natural heartbeat evidence, then 01:45 Profile B evidence. No manual triggers, synthetic heartbeats, D1 writes, challenge replays, or live Worker restarts.
+
+---
+
 # Current resume checkpoint — 27 December 2026, 00:36 UTC
 
 **Production:** RELEASED; operational acceptance PENDING. Worker v453 at 100%; version `57035f8e-4ae9-43d2-b93d-d82e829330a4`; deployment `6b6e692b-9cbd-4cdb-a862-cc024aafcc27`; bundle SHA-256 `391bf92b3f1d48dc4eb6ff65854d5fc4f21b221ede25acc1b688e49173048598`. Release branch head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Cron `15,45 * * * *` unchanged; Workflow binding verified. No automatic rollback.
