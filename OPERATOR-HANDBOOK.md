@@ -1,3 +1,14 @@
+## 2026-12-27T13:58:30Z UTC — current production and release hold
+
+- Cloudflare confirms Worker `rusty-moltbook-live` v477 at 100%; version `fcb82935-5c09-46a4-a92e-ee68d69c2a08`; deployment `860d7ebc-b6ee-4230-a460-e0d955924132`. Workflow `rusty-research-workflow` version `1609f728-7e59-400e-8d75-1dca285e09ea`; Cron `15,45 * * * *` unchanged.
+- PR #1499 scheduler priority fix, #1500 exact CPU-history fallback repair and #1502 bounded Workflow-error-list retry are merged and tested but not live. The latest controlled release #52118533146 failed before upload at the Cloudflare Free D1 read reserve: 3,765,789 reads / 8,347 writes; working ceilings 3.75m reads / 75k writes. Reads exceed the working ceiling by 15,789. Do not lower the protected 1.25m read / 25k write reserves.
+- PR #1503 is the sole open marker-only candidate. **Do not merge before 2026-12-28T00:00:00Z.** At/after UTC reset, read fresh D1 Insights; merge only if reads <3.75m and writes <75k, and all other release guards pass. Let the existing controlled workflow deploy; no manual dispatch/direct upload.
+- Scheduler acceptance: 13:15 Profile A published no original post; five slots checked, zero new jobs; priority fix is merged but not deployed. After release, verify only through the next natural Profile A :15 heartbeat and exact public readback.
+- Editorial legacy job with null review remains terminally held; do not backfill/retry. Discussion candidate was correctly deferred because 366 queued comment/reply jobs exceed 30 remaining shared daily slots; preserve the 50/day cap.
+- Notion is source of truth. Canva remains UNVERIFIED / NOT RECONCILED. Recycle-bin archive-only safeguards unchanged. Full checkpoint: [CURRENT-HANDOVER-2026-12-27-1357.md](CURRENT-HANDOVER-2026-12-27-1357.md).
+
+---
+
 ## 2026-12-27T11:59:53.650Z UTC — Profile B deferred-discovery fix released as Worker v475; live acceptance pending
 
 - PR #1497 merged exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04` into base `6974238b2d28caf36392071fc5241946db68dda9`; merge commit `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`. PR #1496 was closed unmerged and preserved; no open PRs remain.
