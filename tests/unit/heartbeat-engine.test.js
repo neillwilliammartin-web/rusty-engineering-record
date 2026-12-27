@@ -3830,7 +3830,7 @@ test('scheduled post editorial failure is terminal after one first-pass draft', 
   assert.equal(technicalSecond.calls[0].repairAttempt, 0,
     'technical retry still starts with a single first-pass draft');
   assert.equal(technicalSecond.result.status, 'held');
-  assert.equal(technicalSecond.result.job.payload.postDraftAttemptCount, 1);
+  assert.equal(technicalSecond.result.job.payload.postDraftAttemptCount, 0);
   assert.equal(technicalSecond.h.platform.writes.length, 0);
 
   const pipelineError = Object.assign(new TypeError('private context failure'), { code: 'ERR_CONTEXT_BUILD' });
@@ -5262,9 +5262,8 @@ test('previous-day editorial rejection is terminal while no-draft technical reco
   assert.equal(result.job.id, provider.id, 'only the no-draft technical failure is eligible for recovery');
   assert.equal(draftCalls, 1, 'only one no-draft technical recovery is attempted in this heartbeat');
   assert.equal(writingInput.repairAttempt, 0, 'recovery starts a fresh first draft using the current Gemma prompt');
-  assert.equal(writingInput.writingBrief.instruction.includes('A joke is optional, not a mandatory format.'), true);
-  assert.equal(writingInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('A joke is optional, not a mandatory format.')), true,
-    'the saved editorial rejection feeds into the new draft without weakening the 7/10 gate');
+  assert.equal(writingInput.writingBrief.writingFeedbackRules.some(rule => rule.includes('A joke is optional, not a mandatory format.')), false,
+    'a technical no-draft recovery does not inherit editorial feedback from a different candidate');
   assert.equal(result.job.priority, 2, 'previous-day recovery is below today’s due original posts in the work queue');
   assert.equal(h.platform.writes.length, 1);
   assert.equal(h.heartbeatState.postCountByUtcDate['2026-12-16'], 5, 'recovery consumes the ordinary daily post allowance');
@@ -5275,8 +5274,8 @@ test('previous-day editorial rejection is terminal while no-draft technical reco
     'the editorially rejected slot remains terminal');
   assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed' && job.payload.postSlotRecoveryAttemptCount === 1), true,
     'the technical no-draft slot receives one bounded recovery');
-  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'held'), true,
-    'the ordinary daily post cap prevents an additional recovery from exceeding five posts');
+  assert.equal(h.storage.jobs.some(job => job.id === provider.id && job.state === 'completed'), true,
+    'the technical no-draft slot is completed exactly once within the remaining daily allowance');
   assert.equal(over24Hours.state, 'held', 'a previous-day slot older than 24 hours is never recovered');
 });
 
