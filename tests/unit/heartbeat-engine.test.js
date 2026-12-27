@@ -60,6 +60,43 @@ test('ordinary comments and notification replies cannot bypass the crypto paymen
   }
 });
 
+test('stale unsubmitted discussion jobs are retired before the public-action selector can publish them', async () => {
+  const now = '2026-12-27T01:20:00.000Z';
+  const h = createHarness({ now });
+  const stale = job('stale-discussion-queue-item', 'thread-participation', 2, now,
+    '2026-12-20T00:00:00.000Z');
+  const statesRequested = [];
+  const candidateReads = [];
+  h.storage.getResearchRecord = async id => {
+    candidateReads.push(id);
+    return { id, kind: 'discussion-candidate', sourceCreatedAt: '2026-12-19T00:00:00.000Z' };
+  };
+  h.storage.listPublicActionStatesForJobs = async ids => {
+    statesRequested.push(...ids);
+    return [];
+  };
+
+  const result = await engine.runHeartbeat({
+    runId: 'stale-discussion-expiry-sweep',
+    logicalHeartbeatId: 'stale-discussion-expiry-sweep',
+    scheduledTime: Date.parse(now),
+    leaseMs: 60_000,
+    jobs: [stale],
+    heartbeatState: h.heartbeatState,
+    isContinuation: true,
+    profileCheckSummary: { available: true },
+    deferResearchToCoordinator: true
+  }, h.ports);
+
+  assert.deepEqual(candidateReads, ['discussion-candidate:stale-discussion-queue-item']);
+  assert.deepEqual(statesRequested, ['stale-discussion-queue-item']);
+  assert.equal(h.storage.jobs[0].state, 'failed');
+  assert.equal(h.storage.jobs[0].reason, 'discussion-expired');
+  assert.equal(result.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0, 'expired queued work must never reach Moltbook');
+});
+
+
 test('explicit work profile fails closed when it conflicts with the natural wake slot', async () => {
   const h = createHarness({ now: '2026-12-22T00:45:00.000Z' });
   await assert.rejects(() => engine.runHeartbeat({
