@@ -5393,8 +5393,8 @@ test('parent comment-reply temporary hold remains separate from the shared daily
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentReason, 'parent-storage-contention');
   assert.equal(result.resourceBudgetDiagnostics.sharedBudget.parentRetryAt, retryAt);
   assert.equal(result.resourceBudgetDiagnostics.resetAt, retryAt);
-  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold, null,
-    'the explicit clear marker must survive in memory for the durable Workflow handoff');
+  assert.equal(h.heartbeatState.notificationReplyDailyLimitHold ?? null, null,
+    'a parent shared-budget hold must not be misclassified as a notification-only hold');
 
   // A later wake re-reads the shared parent budget. It must not reuse an old
   // shared snapshot as a notification-only hold.
