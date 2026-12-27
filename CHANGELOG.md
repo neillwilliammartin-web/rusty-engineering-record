@@ -1,3 +1,12 @@
+## RUSTY-20261227-022 — 2026-12-27T02:48:00Z — record natural Profile B RSS and recovery evidence
+
+- **Natural heartbeat:** `rusty-online-20261227024500000` completed successfully at 02:47:23Z on the existing production Worker version, with 29 successful Workflow steps and no Workflow error.
+- **Discovery:** all seven protected discovery requests completed; all three fresh discussion-thread reads were used; the optional research lane was used once.
+- **RSS resolution:** the previously deferred `federal-reserve-press` feed completed. `sec-press-releases` was then selected and correctly deferred when the protected/optional request lanes were exhausted. Read-only D1 evidence confirms the durable Profile B cursor now points to `sec-press-releases`, with `federal-reserve-press` as the last completed feed. The earlier work-unit/cursor discrepancy did not recur; no RSS code patch is justified by this run.
+- **Notifications:** five inbox records were processed and the page cursor committed. Both reply-selection steps returned empty. One linked reply remains safely held: `notification-reply:a7bf4c66-2f43-46bd-a87f-769ced9cc918`, reason `public-readback-recovery-exhausted`; its notification remains pending and unacknowledged. It must stay GET-only and must not be reposted.
+- **Publishing/recovery:** the public-action step performed stale-run recovery for the failed 01:45 run, confirmed no in-flight public action, and released the stale lease. It made no public write. The heartbeat therefore completed-with-holds; queue publication is still awaiting the next natural wake.
+- **Verification:** no new public comment was published, so no new green Moltbook Verified badge could be established. The earlier 01:15 visible-unverified comment remains not PASS.
+- **Safety:** all D1 checks in this review were read-only. No manual D1 write, public POST, challenge replay, heartbeat trigger, lease edit, Worker restart or deployment.
 ## RUSTY-20261227-023 — 2026-12-27T02:50:20Z — align full-queue notification replay test with bounded-read policy
 
 - **CI finding:** the notification backlog regression failed because it expected one comment readback during the second sync, but the current implementation deliberately defers saved-reply post reads while the reply queue is full unless the post is on the current inbox page, explicitly prioritised by /home, or already has a durable retry checkpoint.
