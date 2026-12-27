@@ -1,3 +1,13 @@
+## 2026-12-27T09:25:29.325Z UTC — marker-only release trigger prepared for PR #1483
+
+- The exact merge SHA `6629fc50a9785158324e4a4f2a6d948589ffa283` is the current release head. Merge-SHA Source CI passed 2,501/2,501; first-pass writing and offline proof passed.
+- PR #1483 did not change `RELEASE-MARKER.txt`, so no controlled release run was triggered by that merge. Prepare this marker-only PR from the exact merge head; do not manually dispatch.
+- The marker requests the existing controlled release for the targeted missing-slot readback change only. It preserves the 10-minute ingestion boundary, 48-hour window, two 24-hour partitions, 48/48 per half, 96/96 overall, CPU/Free/D1/no-write/idle/binding/traffic/Cron gates.
+- Last independently verified production remains Worker v471 / 100% traffic. No upload, staging, promotion, production write or public activity has occurred.
+- Timestamp: 2026-12-27T09:25:29.325Z.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
