@@ -24,7 +24,7 @@
 - Authoritative readback: 5/7 used; two remain, while five are required for a new public POST. New action safely held.
 - Older reply `a3edc03f-993c-4677-98d6-acc61be90a55` was visible in anonymous thread read but not profile listing; rendered green Verified badge not found. Keep quarantined; do not resend.
 - Research ran one step and ended incomplete without checkpoint. Deferred candidate: `discussion-candidate:a265aaf7-aace-4d68-876a-1873d9a15060`, reason `public-action-after-research`.
-- Profile A repeated the one-step/no-checkpoint pattern at 07:15. The earlier candidate was `discussion-candidate:2dc261ed-56ee-4250-b6cc-513f64201719`; IDs differ, so resumption is not proven. This is a source-investigation item, not yet an attributed code defect.
+- Profile A repeated the one-step/no-checkpoint pattern at 07:15. The earlier candidate was `discussion-candidate:2dc261ed-56ee-4250-b6cc-513f64201719`; IDs differ, so resumption is not proven. Source review at 08:33 confirms incomplete units are deliberately not retried in the same heartbeat; next natural wake reselects eligible durable candidates by score/time. Different candidate IDs alone do not prove lost work. Exact 08:15 incomplete reason remains unknown because Workflow step diagnostics are truncated; no D1 query made. No patch justified. See `docs/incidents/RUSTY-20261227-0815-research.md`.
 - No new patch, deployment, manual heartbeat, challenge replay, public POST or production D1/KV write.
 
 ## Performance and resources
