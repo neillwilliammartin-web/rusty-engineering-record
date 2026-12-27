@@ -1,3 +1,17 @@
+## 27 December 2026 09:08 UTC — Profile A checkpoint repair release preflight hardening
+
+The runtime fix is PR #1461 merged as `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`, tested source head `7d52b4053a468d825131eb6d47482f09fd94855c`. PR #1466 merged as `df669551d83d832c65f47ee2b245aa59a53780ba` and separates the scheduled Cron CPU dataset from the combined account analytics query. Its full Source CI, first-pass writing and release-owned offline CPU profile passed.
+
+Controlled release #52084881598 attempts 1–2 still stopped before upload at the unchanged 96-sample completeness check. The received count was not included in the log, so the exact second-stage cause remains unproven. The next verifier candidate:
+- keeps the 48-hour history and 96 required unique successful natural Cron samples;
+- queries two non-overlapping 24-hour chunks (48 slots each) to stay below per-query dataset record/time limits;
+- uses a 30-minute analytics ingestion buffer (increased from 10 minutes; no CPU threshold is relaxed);
+- reports actual received count and up to six missing slots on failure.
+
+All Cloudflare Free/D1 reserves, CPU p95/max thresholds, Workflow identity/idle/bindings, no-migration/no-production-write gates, Cron schedule, model, secrets, £0 budget and public-action safeguards remain unchanged. The next owner-merged PR must trigger the existing controlled release workflow; no manual upload or bypass. Production remains v471 until exact Worker readback proves 100% traffic and unchanged Cron, followed by natural heartbeat validation.
+
+---
+
 ## 2026-12-27T08:55:39Z — Cloudflare scheduled-CPU analytics query repair in progress
 
 **Release attempt:** controlled run #52083672803 passed exact-commit/source/first-pass checks, offline CPU profile, dry-run, no-migration, production D1 no-write and D1 reserve gates. It stopped at the Cloudflare Free reserve check before any Worker upload or activation.
