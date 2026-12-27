@@ -691,3 +691,14 @@ Continue docs/ from cursor MTgw in a bounded ten-branch batch. Keep closed-unmer
 ## Next safe step
 
 Continue the docs/ family from the next page cursor (Mzc0), in ten-branch batches. Keep source refs intact and verify archive SHA plus PR-head relationship before classifying.
+
+
+## 2026-12-27T22:39:12.115Z UTC — docs/ archive reconciliation audit, batch 9
+
+- Ten further docs reconciliation/index branches screened; no exact PR matches. All ten existing source/archive pairs match exactly. No new archive refs.
+- All ten unmatched documentation/index branches remain retained pending proof of supersession.
+- RECYCLE-BIN.md updated and read back. No original-ref changes or production/public actions.
+
+## Next safe step
+
+Continue docs/ from cursor MTkw in a bounded ten-branch batch. Preserve unmatched documentation/index records and exact archive evidence.
