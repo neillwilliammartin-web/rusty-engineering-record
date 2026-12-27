@@ -1572,3 +1572,12 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: replace the full-48-hour retry path with two adjacent 24-hour scheduled CPU queries. Require exactly 48/48 in each half before merging, then retain the original 96-slot uniqueness, Worker identity, success status, Cron schedule, timestamp and CPU threshold checks. The 48-hour lookback and all 96 natural slots remain mandatory. No retry loop or sample substitution.
 - The first PR #1474 attempt failed one stale test assertion (2,500/2,501 passed); the branch's latest follow-up commit corrected the expected error wording. This clean PR is based on the current release head and carries that corrected regression.
 - No Worker runtime code, D1/KV schema or data, Cron/Workflow, model, secret, account plan, public action or research budget changes. No direct upload, synthetic heartbeat, restart or pause. Controlled release must rerun every exact-SHA, artifact, offline CPU, Free/D1, no-write, idle, staging, promotion and final readback gate.
+
+
+## 2026-12-27T09:18:12.814Z — bounded retry candidate after partitioned read remained 47/48
+
+- PR #1476 merged as `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9`. Its controlled release split the 48-hour CPU history into two adjacent 24-hour reads. The second half returned 47/48 and failed closed; no staging/upload/promotion occurred. Production remains v471.
+- Prior controlled release #52085762355 returned 95/96 on all three reads 20 seconds apart with zero GraphQL errors; a later independent read-only query for the exact same full window returned 96/96. The missing slot was not previously logged.
+- Decision: add up to five total reads of the dedicated read-only 48-hour scheduled CPU query, 30 seconds apart, and log exact missing/duplicate UTC slot timestamps on each attempt. This is a bounded evidence-availability wait, not a relaxed acceptance rule. It does not retry public Moltbook POSTs or challenge submissions.
+- The final result must still contain all 96 expected natural Cron slots, unique, successful, correct Worker and Cron, inside the exact 48-hour window. No sample fabrication, filling, substitution, or threshold change. Persistent incompleteness still blocks release.
+- No Worker runtime code, D1/KV schema/data, Cron/Workflow, model, secret, plan, public activity or resource budget changes. No direct upload, synthetic heartbeat, restart or pause. The normal controlled release reruns all exact-SHA, proof/artifact, Free/D1, no-write, idle, staging, promotion and final readback gates.
