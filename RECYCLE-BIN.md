@@ -7451,3 +7451,12 @@ Ten heartbeat/comment/accounting branches screened:
 | fix/discussion-fairness-rss-checkpoint-rendered-badge-20261226 | PR #1420 merged; exact archive/source SHA 609ca932306d10c5cdfbd9e81ea5f27d580b94b7. | Already archived. |
 
 Nine existing archive refs matched their live source branches (9/9, zero mismatches). #1415 is a distinct divergent branch and remains protected; #1125 has a three-commit tail beyond its closed PR head, but its current tip is exactly snapshotted. Closed-unmerged #1122/#278/#1121 remain preserved. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:59:09.390Z UTC — fix/ post-comedy, CPU and CI audit (10 branches)
+
+- Ten post-comedy, policy, source-link, CPU and CI branches screened. All ten current source/archive comparisons are identical (10/10 exact SHA matches).
+- PR associations: #737 merged, #480 closed-unmerged, #342 closed-unmerged, #460 closed-unmerged, #568 merged, #974 merged, #298 merged. The notification-reply prompt-budget branch has no matching PR. The two post-deploy CPU acceptance refs are exact merge commits from PRs #972 and #973.
+- Preserve the unique two-commit tail on #737's original-post-comedy branch (current source is 2 ahead / 0 behind its merged PR head). Keep #480/#342/#460 closed-unmerged originals and the no-PR notification-budget branch protected. The remaining merged branches match their PR heads/merge commits exactly.
+- Correction to older register notes: #568 post-slot-source-link and #298 PR-CI cancellation branches currently match their merged PR heads exactly; previously noted +2 and +1 source-only tails are stale. #974 postactivation CPU gate is also exactly archived at its current source tip. No ref changed.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
