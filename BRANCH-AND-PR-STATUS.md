@@ -1,3 +1,9 @@
+# Branch classification correction — 2026-12-27T21:12:00Z UTC
+
+PR #1497 merged at its tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`. Its original branch is one commit ahead at `0f265dc6909168000d7cf9973105a1962354897b`; GitHub compare confirms ahead_by=1, behind_by=0. The additional commit, “Exercise Profile B deferral after all seven protected sources”, contains substantive runtime-fixture and regression-test changes in `tests/worker/research-workflow-instance.test.js`. It is not obsolete. Protect the original branch pending lifecycle/owner review. The archive ref points only to the historical merged PR head and is not a complete branch archive. No refs changed.
+
+---
+
 # Current branch hygiene checkpoint — 2026-12-27T21:07:12Z UTC
 
 - Open PR inventory remains one: #1503, DRAFT and protected as the sole consolidated release candidate; do not merge before the 2026-12-28 00:00 UTC D1 reserve gate.
