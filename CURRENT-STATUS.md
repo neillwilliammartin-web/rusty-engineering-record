@@ -1,3 +1,16 @@
+## 2026-12-27 01:34 UTC — consolidated PR #1445 released as Worker v459
+
+- **Merge:** PR #1445 merged as `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`.
+- **Controlled release:** run #52038488574 succeeded. Cloudflare read-only verification confirms Worker v459, version ID `ad17592f-fb70-4820-8c32-6ee567b5ca70`, at 100% under deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`, created 01:34:03.288Z. Exact Worker bundle SHA-256: `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`.
+- **Settings verified:** Cron remains exactly `15,45 * * * *`; Workflow binding `RUSTY_WORKFLOW_REQUIRED=true` points to existing `rusty-research-workflow`; live-test mode remains false; public actions remain enabled. No new Workflow resource, no D1 write/migration, no secret/model/cap/Cron change.
+- **Included fixes:** report all deduplicated public-action evidence from a heartbeat; enforce notification reply 15/day sub-cap inside shared 50/day pool; retain at most eight safe local challenge failure codes in the submission receipt, never challenge text or answers. Profile-check continuation fix from PR #1443 remains in the same production build.
+- **Release validation:** source CI 2,471/2,471; fast feedback 2,341/2,341; first-pass writing passed; offline CPU profile passed; supersede-stale-promotion passed; exact bundle hash, Cloudflare Free reserve, no-D1-write and 100%-traffic/Cron checks passed.
+- **Operational acceptance remains pending:** next natural Profile B heartbeat at 01:45 must prove queue progress, same-wake profile reuse and RSS cursor retry from `federal-reserve-press` without work-unit mismatch. Notification reply GET-only readback is due around 01:46:03.922Z. Rendered green Verified badge proof remains outstanding; no API-only PASS.
+- **Candidate hygiene:** PR #1445 merged; duplicate PRs #1442, #1444, #1446 and #1447 closed unmerged; branch refs retained. No other active release candidate remains from this set.
+
+
+---
+
 ## 2026-12-27 01:34 UTC — v459 released successfully
 
 - **Merged:** PR #1445 merge commit `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`. Exact-head checks all passed: Source CI **2,471/2,471**, fast feedback, first-pass writing and offline CPU profile. Controlled release run #52038488574 succeeded.
