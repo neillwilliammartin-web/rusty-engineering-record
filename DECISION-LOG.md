@@ -1,3 +1,9 @@
+## 2026-12-27T09:20:22.901Z UTC — stop immediately after a partition exhausts bounded retries
+
+The first exact-head Source CI attempt on PR #1481 found a test expectation mismatch: after five incomplete attempts in window 1, the code proceeded to query window 2 before the merge step rejected the incomplete first window. Correct the helper to throw the full fail-closed window/count/missing-slot diagnostic immediately after the fifth incomplete response. This avoids unnecessary Cloudflare requests and preserves the strict per-window 48/48 and combined 96/96 requirements. No retry, threshold, reserve or production behaviour is relaxed.
+
+---
+
 ## 2026-12-27T09:18:12.908Z UTC — combine partitioned CPU reads with bounded per-window recovery
 
 - PR #1476 merged as `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9`. Exact-head Source CI, fast feedback and first-pass writing passed. Controlled release #52086531698 failed before upload because its second 24-hour scheduled CPU query returned 47/48 rows.
