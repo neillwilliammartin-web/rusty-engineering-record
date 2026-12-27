@@ -4545,3 +4545,15 @@ The following original branches remain in the repository but are not recycle-bin
 - `fix/rusty-256-purpose-output-caps-20261215` tip `49dded08f10b2b231dcc51994ec25cfc6e9fe4e3` has no matching PR found. Preserve pending exact ownership/equivalence review.
 - `fix/rusty-combined-gemma-inbox-diversity-20261215` (#451), `fix/rusty-combined-gemma-inbox-diversity-ci-20261215` (#454), `fix/rusty-comment-style-guard-release-ready-20261215` (#437), `fix/rusty-comment-variety-inbox-recovery-20261215` (#446), `fix/rusty-comment-variety-minimal-20261215` (#442), `fix/rusty-comment-voice-clean-20261215` (#465), and `fix/rusty-comment-voice-variety-20261215-v2` (#464) all point to closed-unmerged PR candidates. Some branch tips differ from the PR head; none can be treated as merged or disposable based on title similarity. Preserve all seven pending full history/diff and successor review.
 - Operator handbook and recycle-bin register read before the decision. No branch refs created, deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Bounded recovery / Cockney voice branch review — 2026-12-27T06:27:00Z
+
+- `fix/rusty-ambiguous-force-operand-guard-20261226` — `544df3a8b11a19008167f73aa74d29709fa020d5`; PR #1426 closed unmerged. Preserve.
+- `fix/rusty-bounded-readback-and-comment-progress-20261226` — `cae66027b75bc18cfa14f3343d305c4d8161ae45`; PR #1425 closed unmerged. Preserve.
+- `fix/rusty-bounded-scheduled-slot-recovery-20261215` — `71830232d0fab6feeedeb5b8b76ac85d93c70623`; PR #449 merged, but branch tip has 2 commits ahead / 1 behind with heartbeat-engine and runtime-test changes. Preserve.
+- `fix/rusty-bulk-expire-stale-notifications-20261227` — `a8d6e719b635024088936d5a93f49287957c6165`; PR #1453 merged, but branch tip has 6 commits ahead / 1 behind with D1 repository, notification sync and tests changes. Preserve.
+- `fix/rusty-cockney-voice-ci3-20261218` — `e1b7ccacdb0b81773667813df10288c4f424206c`; PR #720 merged, but branch tip has 57 commits ahead / 1 behind across writing, quality rules, runtime and tests. Preserve.
+- `fix/rusty-cockney-voice-ci-20261218` / `fix/rusty-cockney-voice-final-20261218` — shared tip `b0de8ace791dcde40a781524c606157db2b0dffc`; PRs #718/#721 closed unmerged. Preserve.
+- `fix/rusty-cockney-voice-diagnostics-20261218` / `fix/rusty-cockney-voice-typeerror-check-20261218` — shared tip `66f4aadf1d3a3a5909c35a3f7db20174563a9bee`; PRs #724/#726 closed unmerged. Preserve.
+- No branch in this batch met the safe-to-archive standard. No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
