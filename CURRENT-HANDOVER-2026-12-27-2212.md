@@ -456,3 +456,14 @@ The `test/` and `perf/` families are screened. Continue the `docs/` family in sm
 - Merged #743, #1312, #1287 and #338 are already snapshotted exactly. No new archive refs or original-ref mutations.
 - RECYCLE-BIN.md was updated and read back. No production or public activity.
 - Continue docs/ in the next small batch; do not confuse existing archive snapshots with permission to remove original refs.
+
+
+## 2026-12-27T22:31:55.826Z UTC — docs/ archive-index audit, batch 1
+
+- Ten documentation archive-index branches screened; ten existing source/archive snapshots match exactly (10/10). No new archive refs.
+- #1268/#1269 merged and already archived. #1270/#1272 closed-unmerged; preserve originals. Six branches without exact matching PRs remain retained pending further evidence.
+- RECYCLE-BIN.md updated and read back. No original-ref mutations or production/public actions.
+
+## Next safe step
+
+Continue the docs/ family from cursor MTEw with another bounded batch. For each branch, inspect exact PR association, merged/closed status, unique history and existing archive SHA; preserve handovers, evidence, unique docs and closed-unmerged work.
