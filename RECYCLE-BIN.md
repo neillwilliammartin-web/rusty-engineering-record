@@ -4142,3 +4142,23 @@ All listed original refs remain untouched. No branch deletion, force-update, pro
 - **Protected incident follow-ups:** `fix/reconcile-20261225-known-workflow-errors` (`e5bda5c4ef933756f9f2183182f40694f3d7ae0c`) contains two commits beyond the merged incident reconciliation; `fix/reconcile-rusty-0145-d1-limit-incident-20261227` remains an unmerged exact-incident release-gate candidate. Preserve pending review.
 - **Archive verification:** the older unsuffixed archive refs for PR #731 (`c9cb6921015b965e94397865726cc4dbe1b7641d`) and PR #899 (`c8169649997fc5dfcf4c191425d186a54ecf2ba4`) were already registered and independently read back at their exact SHAs; no duplicate refs created.
 - **Disposition:** no original refs deleted or rewritten. No production deployment, D1 change, live heartbeat experiment or public Moltbook action.
+
+
+# Branch reconciliation — 2026-12-27T05:51:02Z
+
+- Read the current Operator Handbook and recycle-bin register before disposition. Reviewed exact branch tips and matching pull-request records for the following older candidates. Each associated PR is closed without merge, has no merge commit, or has unique/divergent post-PR changes. These are **protected**, not archive candidates; no source ref was changed.
+- `fix/rusty-ai-run-timeout-20261214` — `b7bb72c2f1ac9bd583f685ce707ae1f759e6dad3`; PR #299 closed unmerged.
+- `fix/rusty-ambiguous-force-first-pair-20261216` — `037eed72634197d55c0399872152b0f9cafb9fde`; PR #559 closed unmerged.
+- `fix/rusty-and-minus-force-current-base-20261216` — `298dcd483a57894db0423ab2d60873458e74db9e`; PR #563 closed unmerged; branch tip contains an additional verification-test change beyond the PR head.
+- `fix/rusty-and-minus-force-evidence-20261216` — `6d6ffd3e1131bd7cf6bb0364aa158ca3db3ad8f3`; PRs #562/#543 closed without a confirmed merge.
+- `fix/rusty-cockney-voice-ci2-20261218` — `f57c5914009765024cc30aa0bb15e98a4c46f22e`; PR #719 closed unmerged.
+- `fix/rusty-cockney-voice-final-review-20261218` — `59a848ec259b201db4e44605bcae84d6573c513d`; PR #725 closed unmerged.
+- `fix/rusty-cockney-voice-minimal-20261218` — `69a2fda98cbb5a7b6aed734d937093c280d4ea4e`; PR #722 closed unmerged.
+- `fix/rusty-cockney-voice-restore-20261218` — `59752353996cdb922b8b45cefc77d45c9299d5ba`; PR #717 closed unmerged.
+- `fix/rusty-cockney-voice-reviewed-20261218` — `09b659e62837bc970934e949e2a20c104368639c`; PR #723 closed unmerged.
+- `fix/rusty-consolidated-reliability-20261223` — `2fb0521080f50d0784bde1e35e9851926b280e00`; no matching PR found; preserve pending scope review.
+- `fix/rusty-cpu-gate-and-heartbeat-telemetry-20261223` — `d62256e48ea3f80e581af8f139d3acd947bcd152`; PR #1047 closed unmerged.
+- `fix/rusty-cron-cpu-warning-20261218` — `92c045d069dce52a136efe13e97e57289ddd8367`; PR #696 closed unmerged.
+- `fix/rusty-d1-hot-path-indexes-20261215` — `0f3231f459c433890daf517d6339e2225167cf53`; PR #474 closed unmerged; tip differs from the PR head and requires exact change reconciliation.
+- The comment-voice-variety family and `fix/rusty-99-*` / `fix/rusty-256-*` candidates were also reviewed at PR-state level; their PRs are closed-unmerged or contain branch-only changes. They remain protected and are not archived in this pass.
+- No branch deletion, rewrite, production deployment, D1/KV change, live Worker action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret or model change occurred.
