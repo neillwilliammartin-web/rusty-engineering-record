@@ -1432,3 +1432,14 @@ Continue fix/ after fix/worker-usage-model-plan-clarity-20261222 at cursor NTEw 
 ## Next safe step
 
 Continue the fix/ branch search after fix/verification-learning-and-comment-opening-variety-20261214 using cursor NTY1. Keep all closed-unmerged branches and any originals flagged for historic equivalence review protected.
+
+
+## 2026-12-27T23:20:00Z UTC — fix/ verification fairness, recovery and release audit
+
+- Ten branches screened. Merged #734/#320/#757/#1343/#1354/#999; closed-unmerged #1100/#1371/#1347/#1373. Current PR-head deltas: #1100 +1, #1371 +2, all other compared heads exact.
+- Preserve all four closed-unmerged branches. Also preserve #320/#1343/#1354/#999 pending reconciliation of register claims about unique post-merge tails; exact PR-head equality alone does not resolve merge-commit ancestry. #1371 retains two archived snapshots and diverges from merged #1372; #757/#734 already archived.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue the remaining original fix/ names after fix/worker-usage-model-plan-clarity-20261222 from the same cursor page; ignore archive/recycle-bin refs. Keep all disputed ancestry, closed-unmerged branches and unique recovery/Workflow tails protected.
