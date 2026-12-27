@@ -137,12 +137,22 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         let protectedJob = existingJob;
         if (preparedNeverStarted && existingJob &&
             ['held', 'deferred'].includes(existingJob.state)) {
-          // The exact durable marker proves no POST was authorised. Requeue the
-          // same intent/idempotency key; never create a replacement intent.
-          protectedJob = transitionJob(existingJob, 'queued', {
-            reason: 'prepared-action-not-started-retry',
-            nextAttemptAt: null
-          });
+          // The exact durable marker proves no POST was authorised. Restore the
+          // same job to running so the pending-submission selector finds this
+          // prepared marker and the submission step can claim it. A queued job
+          // would bypass that selector and fall into readback-only recovery.
+          protectedJob = existingJob.state === 'held'
+            ? transitionJob(transitionJob(existingJob, 'queued', {
+                reason: 'prepared-action-not-started-retry',
+                nextAttemptAt: null
+              }), 'running', {
+                reason: 'prepared-action-not-started-retry',
+                nextAttemptAt: null
+              })
+            : transitionJob(existingJob, 'running', {
+                reason: 'prepared-action-not-started-retry',
+                nextAttemptAt: null
+              });
         } else if (verificationPending && !verificationPassed && existingJob?.state === 'completed') {
           // Repair legacy completion rows from releases that counted a pending
           // challenge as a successful post. This only reopens readback recovery.
