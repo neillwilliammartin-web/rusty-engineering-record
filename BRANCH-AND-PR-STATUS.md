@@ -1,5 +1,14 @@
 # Branch / PR status — 27 December 2026, 09:15 UTC
 
+## 2026-12-27T09:58:29.241Z — branch and PR inventory
+
+- Release branch `rusty-production-release-20261211` head: `64739a57f3d06069778189011c0a1438bcd84b5e`; not deployed.
+- PR #1490 merged `5ce2593eb8c04620d98583e26a8fd35a5e7c21aa`; PR #1492 merged `64739a57f3d06069778189011c0a1438bcd84b5e`.
+- PR #1488 closed unmerged (superseded), #1491 closed unmerged (superseded), #1493 closed unmerged (protected release-workflow parity guard). Original refs preserved.
+- Open PRs: **0**. No branch deletions, force-updates or rewrites. Recycle bin unchanged.
+- Current hold: release #52089752024 failed before upload because GitHub Actions Cloudflare analytics read returned zero for exact missing slot after three attempts. Owner must refresh `CLOUDFLARE_API_TOKEN` with all existing scopes plus Account Analytics: Read. Do not paste secret into chat.
+
+
 ## Production
 - Worker `rusty-moltbook-live` v471; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; 100% traffic.
 - Workflow `rusty-research-workflow`, version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
