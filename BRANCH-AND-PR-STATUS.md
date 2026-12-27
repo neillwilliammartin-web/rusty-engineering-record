@@ -1,3 +1,27 @@
+# Branch / PR status — 27 December 2026, 00:36 UTC
+
+**Production release branch:** `rusty-production-release-20261211`; current release head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Worker v453 is deployed at 100%; controlled release #52031707448 succeeded.
+
+| PR | State | Classification / result |
+|---|---|---|
+| #1435 | MERGED / CLOSED | Direct fix: public-action event ID now includes the durable job ID; merge `fa7697a5f5540a461b3def16c248accd8a74a72b`. |
+| #1436 | MERGED / CLOSED | Complementary diagnostic event scoping; merge `ad0d09588cb8af645b06b703a6078d2c10e2f2b1`. |
+| #1437 | MERGED / CLOSED | Exact 00:15 errored Workflow incident register entry; unknown errors remain blockers; merge `89897fb521ee8c595fe5af0e1cab68fa8118b5bb`. |
+| #1438 | MERGED / CLOSED | Durable event identity documentation. |
+| #1440 | MERGED / CLOSED | Release marker and guarded retry evidence; release head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. |
+| #1406 | OPEN / DRAFT | Heartbeat evidence packet; protected, do not close. |
+| #1368 | OPEN / DRAFT | Offline CPU diagnostic work; protected, do not close. |
+
+No open runtime candidate remains. The only open PRs are the two protected evidence/diagnostic PRs above; do not create a parallel candidate.
+
+**Production:** Worker v453, version `57035f8e-4ae9-43d2-b93d-d82e829330a4`, deployment `6b6e692b-9cbd-4cdb-a862-cc024aafcc27`, 100% traffic; bundle SHA-256 `391bf92b3f1d48dc4eb6ff65854d5fc4f21b221ede25acc1b688e49173048598`. Cron `15,45 * * * *` unchanged; Workflow resource reused and binding verified.
+
+**Next operational proof:** natural 00:45 Profile B / 01:00 UTC review. Check v453 still live, Profile B protected-feed ordering, per-source diagnostics, job-scoped public-action event IDs, continuation diagnostic scope, cursor/research checkpoint, resource budgets and rendered green Verified badge. No manual trigger or replay.
+
+Current handover: [CURRENT-HANDOVER-2026-12-27-0031.md](CURRENT-HANDOVER-2026-12-27-0031.md).
+
+---
+
 # Branch / PR status — 27 December 2026, 00:11 UTC
 
 **Production release branch:** `rusty-production-release-20261211`; current merged release commit `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`.
