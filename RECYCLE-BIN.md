@@ -7854,3 +7854,11 @@ Continue with the next original `fix/` branches after `fix/rusty-load-held-sched
 ## Next safe step
 
 Continue with the next original `fix/` branch after `fix/rusty-post-comedy-community-routing-20261214`. Keep unique post-merge tails, no-PR work and closed-unmerged proposals protected.
+
+
+## 2026-12-27T23:16:09.278Z UTC — feat/ specialist-routing, voice and social-pulse audit (9 branches)
+
+- Final nine feat/ branches screened. PRs: #534 and #519 merged; #520/#364/#368/#361/#918/#904 closed-unmerged. social-pulse-errors-integrated has no exact-head PR association.
+- Current source versus PR/registered snapshot: #361 is 22 commits ahead; the other eight branches match their selected PR-head or registered archive SHA exactly. Existing archive snapshots cover all nine current tips; no new archive refs required.
+- Preserve all closed-unmerged work and the no-PR social-pulse-errors branch pending proof of supersession. The 55-action cap proposal #918 conflicts with the current shared 50/day ceiling and remains inert historical evidence. Specialist AI routing/mix branches remain historical only; Gemma 4 26B stays Rusty's default. #361's 22-commit tail is protected. #534/#519 are merged but their specialist routing history does not authorise changing the default model.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
