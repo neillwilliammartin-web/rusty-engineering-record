@@ -1,3 +1,13 @@
+## 2026-12-27T09:58:24.641Z UTC — one Observability fallback per release, 50 MB hard cap
+
+- Controlled release #52091050123 successfully reached Workers Observability using the existing GitHub Cloudflare token, but the response read 640,712 rows / 35,501,296 bytes and exceeded the initial 10 MB cap. It failed closed before parsing; no upload or promotion.
+- Candidate permits one exact-minute Observability fallback total per release (shared across both partitions), with maximum 1,000,000 rows / 50,000,000 bytes. The observed 35.5 MB query fits; no more than 50 MB can be read for this fallback in one release.
+- Exact heartbeat ID, one correlated Workflow-start and successful scheduled CPU record, exact Cron/minute/Worker, non-empty version and CPU <10 ms remain mandatory. The record still passes the original 48-hour 96/96 evaluator.
+- A second missing slot, API error, oversized query, zero/duplicate/malformed data or failed validation blocks release. No repeated/broad Observability search, no synthetic data and no gate relaxation.
+- This marker triggers the normal controlled release after exact owner merge. No manual dispatch, direct upload, staging promotion or bypass.
+
+---
+
 ## 2026-12-27T09:50:49.916Z UTC — exact Workers Observability fallback for GraphQL-missing Cron slot
 
 - Controlled release #52089752024 stopped before upload: GraphQL partition 2 returned 47/48 and the exact one-minute GraphQL lookup for 07:45 UTC returned zero after three reads.
