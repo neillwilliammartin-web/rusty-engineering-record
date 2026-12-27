@@ -1616,3 +1616,14 @@ Move to the next original branch family (for example chore/ or test/), first inv
 ## Next safe step
 
 Continue with the next branch family, beginning chore/ or release/. Preserve test/rusty-0245-packet-validation-20261226 until its closed-unmerged evidence is explicitly superseded.
+
+
+## 2026-12-27T23:12:10.489Z UTC — feat/ discussion voice and heartbeat-evidence audit
+
+- Ten branches screened. #357/#1394 merged; #369/#367/#387/#1392/#1388/#1393 closed-unmerged; evidence-packet-hardening, heartbeat-evidence-hardening and packet-validator have no PR match; full-voice-variety also has no exact-head PR match but has an existing snapshot.
+- Deltas: #357 +19; #369 +15/+26; #387 exact; import-v1 exact to #1392 and +24 to #1388; #1394/#1393 exact. Three no-PR evidence branches diverge from main with 9/9/2 unique commits. Preserve all closed-unmerged/no-PR work and unique tails.
+- No new archive refs or original-ref changes. No production/public activity.
+
+## Next safe step
+
+Continue feat/ from the next original branches after feat/rusty-heartbeat-packet-validator-20261226; ignore archive/recycle-bin refs. Protect the unmerged voice candidates and all offline heartbeat-evidence branches until equivalence is proven.
