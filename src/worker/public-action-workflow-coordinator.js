@@ -1023,28 +1023,6 @@ export async function runPublicActionSubmissionStep({
       subrequestBudgetSnapshot: preflightRuntime.getSubrequestBudgetSnapshot()
     });
   }
-  const preflightBudget = preflightRuntime.getSubrequestBudgetSnapshot();
-  if (!hasMinimumImmediatePublicReadbackCapacity(preflightBudget)) {
-    const next = advanceHeartbeatWorkflowEnvelope(current, {
-      phase: 'notification-page',
-      workUnit: null,
-      cursor: current.cursor,
-      completedWorkUnit: true,
-      subrequestBudgetSnapshot: preflightBudget
-    });
-    return Object.freeze({
-      status: 'public-readback-capacity-deferred',
-      reason: 'minimum-immediate-readback-reserve-unavailable',
-      envelope: next,
-      job: null,
-      actionId,
-      publicWrites: 0,
-      lastPublicWriteAt: current.lastPublicWriteAt,
-      pendingHeartbeatCompletion,
-      heartbeatState: preflightState,
-      subrequestBudgetSnapshot: preflightBudget
-    });
-  }
   const deadlineAt = Date.parse(current.scheduledAt) + MAX_HEARTBEAT_MS;
 
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
@@ -1109,6 +1087,25 @@ export async function runPublicActionSubmissionStep({
         (existingMarker.usageReservationId ?? null) !== reservationId ||
         !['prepared', 'started', 'receipt-saved', 'readback-saved'].includes(existingMarker.state)) {
       throw new Error('prepared public-action submission marker is missing or conflicts with its intent and reservation');
+    }
+    // Started or receipt-saved markers may require GET-only recovery; never
+    // block that path behind the fresh-write reserve. Only a prepared marker
+    // can create a new POST, so require the immediate readback reserve here.
+    if (existingMarker.state === 'prepared') {
+      const immediateReadbackBudget = runtime.getSubrequestBudgetSnapshot();
+      if (!hasMinimumImmediatePublicReadbackCapacity(immediateReadbackBudget)) {
+        return {
+          status: 'public-readback-capacity-deferred',
+          reason: 'minimum-immediate-readback-reserve-unavailable',
+          job: safeJob(job),
+          actionId,
+          publicWrites: 0,
+          lastPublicWriteAt: current.lastPublicWriteAt,
+          pendingHeartbeatCompletion: null,
+          heartbeatState,
+          subrequestBudgetSnapshot: immediateReadbackBudget
+        };
+      }
     }
     if (existingMarker.state === 'prepared' && Date.parse(now) >= deadlineAt) {
       const resolution = resolvePublicAction(intent, 'not-sent', 'not-visible');
