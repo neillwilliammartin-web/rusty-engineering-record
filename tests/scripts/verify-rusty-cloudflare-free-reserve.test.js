@@ -1706,7 +1706,7 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
     now
-  }), /window 2 \\[2026-12-26T08:20:00\\.000Z, 2026-12-27T08:20:00\\.000Z\\) returned 47\\/48 rows \\(47 valid\\); missing slots: 2026-12-27T08:15:00\\.000Z/u);
+  }), error => error.message.includes('window 2 [2026-12-26T08:20:00.000Z, 2026-12-27T08:20:00.000Z) returned 47/48 rows (47 valid); missing slots: 2026-12-27T08:15:00.000Z'));
 
   graphqlQueries.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
