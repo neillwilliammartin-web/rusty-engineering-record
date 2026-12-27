@@ -1,3 +1,15 @@
+## 2026-12-27T08:52:13Z — PR #1461 release retry in progress
+
+- PR #1461 runtime fix merged as `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; PR #1462 release marker merged as `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`.
+- First controlled release attempt failed safely at the 48-hour Cron history gate because not all 96 expected natural invocations had arrived in telemetry at query time.
+- A read-only re-query now returns 96/96 unique expected Cron slots, no duplicates, all successful. This was an ingestion delay; no synthetic heartbeat or manual invocation was used.
+- D1 reserve passed in the first attempt: 3,043,392 rows read / 5,629 written; protected headroom 1,250,000 reads / 25,000 writes.
+- The failed `validate-and-deploy` job is running again within the same controlled workflow run #52083672803. Do not issue a duplicate retry while it is active.
+- Legacy pre-activation 48h Cron baseline p95 8.55 ms / max 13.802 ms is monitoring-only. Post-activation measured p95 and max must both be below 10 ms.
+- Production remains Worker v471 at 100% until Cloudflare GET readback confirms a new version. No direct upload, D1/KV manual write, migration, public action, Worker restart/pause or automatic rollback.
+
+---
+## Historical release records
 ## 2026-12-27T08:51Z — CPU history gate held; exact-window readback complete
 
 - Controlled release #52083672803 stopped before any upload at the Cloudflare Free CPU-history completeness check. D1 reserve gate passed: 10 databases; 3,043,392 rows read / 5,629 written; protected reserves 1,250,000 reads / 25,000 writes.
