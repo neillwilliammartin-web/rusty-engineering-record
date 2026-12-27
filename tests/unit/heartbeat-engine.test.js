@@ -63,9 +63,21 @@ test('ordinary comments and notification replies cannot bypass the crypto paymen
 test('stale unsubmitted discussion jobs are retired before the public-action selector can publish them', async () => {
   const now = '2026-12-27T01:20:00.000Z';
   const h = createHarness({ now });
-  const stale = job('stale-discussion-queue-item', 'thread-participation', 2, now,
-    '2026-12-20T00:00:00.000Z');
-  stale.payload = { ...stale.payload, sourceCreatedAt: null };
+  const stale = createJob({
+    id: 'stale-discussion-queue-item',
+    idempotencyKey: 'moltbook:stale-discussion-queue-item',
+    priority: 2,
+    reason: 'queued thread-participation',
+    kind: 'thread-participation',
+    sourceId: 'stale-discussion-queue-item',
+    payload: {
+      text: 'A useful source-grounded comment with a clear next step.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      sourceCreatedAt: null
+    },
+    scheduledAt: '2026-12-20T00:00:00.000Z',
+    createdAt: now
+  });
   const statesRequested = [];
   const candidateReads = [];
   h.storage.getResearchRecord = async id => {
