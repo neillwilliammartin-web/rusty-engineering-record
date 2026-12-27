@@ -1,3 +1,13 @@
+## 2026-12-27T09:08:51.314Z — chunked scheduled CPU preflight candidate
+
+- Controlled release #52084881598 attempts 1–2 stopped before upload at the unchanged 96-natural-Cron-slot check after PR #1466's query split. The release log did not report the actual returned count; do not assume 55 or 95.
+- Next candidate uses two non-overlapping 24-hour scheduled-CPU queries (48 slots each) for the same 48-hour history, and a 30-minute ingestion buffer. It reports actual returned count and up to six missing slots if incomplete. The merged set must still contain exactly 96 unique successful samples on `15,45 * * * *`.
+- No CPU threshold, D1/AI reserve, account-wide request ceiling, Cron schedule or production runtime behaviour changes. The 30-minute buffer is conservative; it does not discard the 48-hour window or relax any gate.
+- PR is release-preflight-only. The owner-merged controlled workflow must rerun exact-SHA Source CI, offline CPU profile, build/proof, all Cloudflare Free/D1 reserve and final Worker/Cron checks. If incomplete, leave v471 live.
+- After merge, do not commit audit docs directly to the release branch; keep all audit updates inside this PR or on main/Notion until the controlled run is complete.
+
+---
+
 ## 2026-12-27T08:55:39Z — Cloudflare Free reserve query repair after run #52083672803
 
 - Run #52083672803 passed exact-head, Source CI/first-pass, offline CPU profile, dry-run, no-migration, production D1 no-write and D1 reserve gates.
