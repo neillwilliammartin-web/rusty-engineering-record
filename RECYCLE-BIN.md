@@ -6367,3 +6367,14 @@ All 17 release/ branches returned by the prefix search were screened against exa
 | release/trigger-settled-reservation-heartbeat-remediation-20261224 | PR #1321 merged; exact archive exists. | Already archived; retain original. |
 
 No new archive refs were created and no original refs changed, moved, deleted, force-updated or rewritten. The 15 archive comparisons cover the nine branches in the first batch and six in the second. PR #1503 remains untouched. No production, Worker, Workflow, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:24:05.854Z UTC — release/ branch audit and archive verification
+
+All 17 release/ branches returned by the current search were matched to their PR records:
+
+- **14 archived release-marker/release-trigger refs:** PRs #919, #269, #1464, #1485, #1501, #1037, #1036, #1440, #915, #1306, #1318, #1418, #1333 and #1321. Their registered archive refs were independently compared with their exact recorded SHAs: **14/14 identical, zero mismatches**. This includes the closed-unmerged marker-only retries #1464 and #1485, which were superseded by successful merged release triggers.
+- **Protected, not retired:** #1036 (closed unmerged candidate-trigger branch), #1332 (closed unmerged final remediation trigger) and #1334 (closed unmerged v2 trigger whose live tip differs from its PR head). Existing historical snapshots do not make these original refs safe to retire.
+- **Active protected candidate:** PR #1503 remains the sole open release candidate on release/after-d1-reset-20261228, open/draft/unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf, base 2973b54d8572ef17714c18c74b250a92eaef9c69. It remains untouched pending the midnight D1 gate.
+
+No archive refs were created; no original refs were changed, moved, deleted, force-updated or rewritten. No production, Cloudflare, D1/KV or public Moltbook action occurred.
