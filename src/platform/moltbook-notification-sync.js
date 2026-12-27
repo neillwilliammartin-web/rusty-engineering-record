@@ -3656,6 +3656,22 @@ export function createMoltbookNotificationSynchronizer({
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
       }
 
+      if (summary.draftingPausedByBacklog) {
+        const savedPendingPostIds = new Set(pendingNotificationScanRecords
+          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+          .filter(Boolean));
+        const persistedRetryPostIds = new Set(persistedRetryStates
+          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+          .filter(Boolean));
+        const shouldPauseSavedReplyRetry = id => savedPendingPostIds.has(id) &&
+          !currentPagePostIdSet.has(id) && !homePriority.has(id) && !persistedRetryPostIds.has(id);
+        retryPostIds = retryPostIds.filter(id => !shouldPauseSavedReplyRetry(id));
+        postIds = postIds.filter(id => !shouldPauseSavedReplyRetry(id));
+        orderedPostIds = postIds.slice().sort((a, b) =>
+          Number(homePriority.has(b)) - Number(homePriority.has(a))
+        );
+      }
+
       // A bounded per-wake draft budget controls throughput. Durable pacing
       // markers are advisory only and must never make Rusty go quiet: only the
       // actual shared free-resource ledger may deny an AI draft.
