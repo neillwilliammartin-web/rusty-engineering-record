@@ -1,3 +1,8 @@
+## RUSTY-20261227-024 — 2026-12-27T02:53:10Z — repair freshness and shared-budget test fixtures without weakening guards
+
+- **CI finding:** multiple community-action tests failed before reaching their intended submission/readback assertions. Their test storage adapters omitted the required zero-valued pending/uncertain counters, so the real shared 50/day budget reader correctly failed closed. Two freshness tests also accidentally received synthetic source timestamps from their common fixture helper, while the heartbeat handoff fixture omitted source creation evidence entirely.
+- **Decision:** correct only the test fixtures: provide complete zero-valued shared-budget snapshots; make the application-test helper distinguish an explicitly absent source timestamp from an omitted fixture field; ensure the stale-candidate case actually exercises persisted-record fallback; keep the missing-evidence case genuinely missing; and use the test heartbeat's actual scheduled time for generated source timestamps.
+- **Safety:** do not relax production freshness checks, queue caps, badge verification, or budget fail-closed behaviour. No production changes, D1 writes, public activity, or deployment.
 ## RUSTY-20261227-023 — 2026-12-27T02:50:30Z — align action fixtures with fail-closed budget and freshness contracts
 
 - **CI finding:** several action tests were stopping before the public-action/readback path because their fake budget snapshots omitted pending/uncertain counts. The application test wrapper also silently filled an explicitly missing source timestamp, invalidating its negative freshness case.
