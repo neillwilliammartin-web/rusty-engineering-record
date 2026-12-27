@@ -1584,3 +1584,15 @@ The remaining original fix/ item on the page is fix/20261225-restore-approved-55
 ## Next safe step
 
 Continue feat/ from the next ten original branches after feat/rusty-confident-comebacks-adult-voice-20261213. Ignore archive/recycle-bin refs in branch results; protect all closed-unmerged candidates and any unique tails.
+
+
+## 2026-12-27T23:12:00.000Z UTC — fix/ branch audit, batch 15
+
+- Ten Moltbook transport/auth, CPU-profile and notification-budget branches screened; all ten source/archive comparisons identical.
+- #499, #198, #911 and #735 merged; #335, #336, #1491, #377 and #742 closed-unmerged. The older no-suffix transport diagnostics branch is a separate archived historical ref.
+- Preserve two unique tails: transport diagnostics -b is four commits beyond merged #499 head; token redaction is nine commits beyond merged #198 head. #742 notification snapshot forwarding has three commits beyond its merged baseline. All current tips have exact archive snapshots.
+- Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2312.md. No production/public activity or credential changes.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after notification-budget-snapshot-forwarding. Keep auth/token diagnostics and notification-budget history protected where unique.
