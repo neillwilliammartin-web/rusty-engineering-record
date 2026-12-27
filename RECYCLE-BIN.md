@@ -8526,3 +8526,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five root-level refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - All five linked PRs are closed unmerged: #584 heartbeat review/follow-up evidence; #583 research/readback protection; #589/#590/#591 discussion priority and deferred RSS/readback alternatives. Preserve each original and its exact archive snapshot; do not treat the duplicate-looking v2/v3/v4 names as safe to collapse because each PR is a distinct historical candidate.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:48:01.655Z UTC — root-level `rusty-` branch audit, batch 5 (5 branches; eight PR records)
+
+- Five source refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- `rusty-capacity-readback-rss-20261217` is a reused source branch with four distinct closed-unmerged PR heads (#585 and #589/#590/#591 v2–v4); each version's own current head has an exact archive snapshot. Preserve all four candidates separately.
+- #805 challenge audit-flag fix is closed unmerged; preserve. `rusty-ci-assertions-cleanup-20261212` has no matching PR; preserve. #296 parallel-commit tests is merged and exact source/archive match.
+- `rusty-checker-otherwise-contrast-20261217` is one source head referenced by two merged PRs (#633 and #635); source/archive exact. Preserve the single original ref and record both merge histories; do not create duplicate archive refs.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
