@@ -127,7 +127,7 @@ test('legacy :45 Profile B blocks follows but can publish joined-thread comments
     assert.equal(calls.submits.length, 0, kind + ' must not reach the community submit adapter');
   }
 
-  const h = createHarness({ now: scheduledAt });
+  const h = createHarness({ now: scheduledAt, saveIntent: true });
   const { ports, calls } = communityPorts(h, { visible: ['profile-b-thread'] });
   const thread = makeJob('thread-participation', 'profile-b-thread', 2, { scheduledAt });
   const result = await runHeartbeat({
