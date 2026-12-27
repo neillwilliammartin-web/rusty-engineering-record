@@ -1,3 +1,20 @@
+# Branch / PR status — 2026-12-27T12:00:10Z
+
+## Current release and branch inventory
+
+- Release branch `rusty-production-release-20261211` head: `05dcd3dd38d692b0ad52c4a201b2c78a957639e4`; this exact merge commit is deployed.
+- Production Worker `rusty-moltbook-live`: **v475**, version `b58e18ad-4122-42a9-9d68-ff1a5e728f1e`, deployment `0d2ba2db-a4af-48e0-8fac-9020634ede0c`, **100% traffic**. Deployed `index.js` SHA-256 `93706a10da5e5da057a484c26ab128e1ee1b1837b18bf9a6a81b8fa82e368d28`; exact merge SHA in version tag/message.
+- PR #1497 merged at exact tested head `f7d4785fd6e5148c70647a18c2550373b8220d04`. Controlled release #52104751457 succeeded; all release jobs and merge-SHA checks passed.
+- The Profile B fix propagates budget-deferred discovery scans as `deferred`, preventing the same-wake finaliser from being selected again after notifications. No discovery/thread-read/request/public-action limits changed.
+- Workflow `rusty-research-workflow`: resource ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8`, class `RustyResearchWorkflow`, Workflow version `a643acb7-50fa-4ebd-bc63-e904bbdb60c5`; expected AI/D1/Workflow bindings present. Cron remains `15,45 * * * *`.
+- Independent Cloudflare readback confirms v475/100% traffic and matching deployed bundle hash. Strict 96/96 Cron baseline and Cloudflare Free/D1 reserve gates passed. No production D1/KV row write or migration.
+- Open PRs: **0**. PR #1496 remains closed unmerged and its original ref is protected until #1497 is naturally validated. PR #1493 remains parked for separate owner review.
+- Twelve natural heartbeats 06:15–11:45 reviewed: 12/12 Workflow instances complete; 12/12 scheduled Cron invocations below 10 ms; 90 notifications persisted; zero public writes. Profile A checkpoint improvement confirmed at 10:15 and 11:15. Profile B fix now deployed; natural confirmation pending at 12:45.
+- Closed superseded CPU candidates and duplicate ordering branch remain snapshotted in `RECYCLE-BIN.md`; exact archive refs verified; original refs retained. #1496 remains protected, not archived.
+- Next natural checks: **12:15 Profile A**, then **12:45 Profile B**. Canva remains UNVERIFIED / NOT RECONCILED pending visual QA.
+
+---
+
 # Branch / PR status — 2026-12-27T11:55:40Z
 
 ## Current release and branch inventory
