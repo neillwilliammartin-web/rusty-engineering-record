@@ -4722,3 +4722,13 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-integrated-release-20261215` — `6c4f16a52e5d6528715a95c382369cd9044dea9b`; PR #455 closed unmerged. Preserve.
 - `fix/rusty-internal-notification-budget-semantics-20261226` — `7fc58569668ddd2dc2cdc31f6d231945ce8d2854`; PR #1400 merged, but branch tip has 14 commits ahead / 1 behind with importer docs, tooling and tests changes. Preserve.
 - No new archive ref or source-ref change was required. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Live challenge / verification / discussion branch review — 2026-12-27T06:46:00Z
+
+- `fix/rusty-live-challenge-token-and-community-diversity-20261215` — `760381d2c7a63a14df44de9962c91f7d1a8983a3`; PR #382 closed unmerged. Preserve.
+- `fix/rusty-live-comment-cooldown-inbox-retry-20261215` — `9362da0ad36131f2f5c94d59cb8d1144a79282ec`; no matching PR found. Preserve pending review.
+- `fix/rusty-live-verification-json-and-comment-wit-20261215` — `409035aeede71c1966d872b6ecbf28e485b185e6`; PR #381 merged, but branch tip has 34 commits ahead / 1 behind with writing, verification, performance and replay-test changes. Preserve.
+- `fix/rusty-live-voice-broad-discussion-discovery-20261215-v183` — `36c8d1473aba0c019953a93a117a39c908e1c1d6`; PR #386 closed unmerged. Preserve.
+- `fix/rusty-live-voice-broad-discussion-discovery-20261215` — `88979ae2a785318b43ada74901850a7efc3ac476`; PRs #386/#383 closed unmerged. Preserve.
+- No candidate in this batch met the safe-to-archive standard. No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
