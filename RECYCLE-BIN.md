@@ -8581,3 +8581,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Batch 7: `rusty-comment-repair-context-fix`, `current-head`, `final-safe`, `output-limit-fix`, `quality`, `release-base`, `reserve323`, and three `community-comment-calibration` variants. Four have no matching PR (context-fix, output-limit-fix, calibration base and calibration-final); six have closed PR records. Preserve all originals. In particular, retain the known four-commit unique writing-service/test tail on `rusty-comment-repair-final-safe` (#69); do not flatten it into the closed PR head.
 - Batch 8: `rusty-community-comment-output-repair`, three `community-comment-readback` variants, three `community-comment-repair` variants, `community-repair-512-release-candidate`, `community-repair-budget-safe`, and `community-repair-current`. All ten exact archive pairs verified; no source refs changed.
 - No new archive refs created. Existing originals remain intact. No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
+
+
+## 2026-12-27T23:51:53.097Z UTC — root-level `rusty-` branch audit, batch 9 (5 branches)
+
+- Five community-comment output/readback/repair refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #60 and #71 are closed unmerged; preserve. `rusty-community-comment-readback-20261213` has no matching PR; preserve. #181 is merged and source equals exact PR head/archive. #175 is closed unmerged; current branch tip `7f5c09470f34389c45377a450943499ede4bd8ba` is one commit ahead of PR head `304eee821c426af7f4228154b12fc23e4b37190d`; preserve that additional history (compare reports one ahead, zero behind; no file diff surfaced).
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
