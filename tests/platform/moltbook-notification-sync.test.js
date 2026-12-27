@@ -202,6 +202,74 @@ test('one saved notification reply work unit never drafts inbox or private-messa
   assert.equal(repository.jobs.size, 0);
 });
 
+test('Workflow reply selection retires expired notifications but preserves visible-unverified public jobs', async () => {
+  const repository = makeRepository();
+  const checkedAt = '2026-12-27T01:20:00.000Z';
+  const expiredId = 'moltbook-notification:expired-queued';
+  const visibleId = 'moltbook-notification:visible-unverified';
+  const freshId = 'moltbook-notification:fresh';
+
+  await repository.saveNotification({
+    id: expiredId, source: 'moltbook-post-comment', postId: 'post-expired',
+    commentId: 'comment-expired', authorName: 'Ada',
+    content: 'An old notification with a reply that was never submitted.',
+    receivedAt: '2026-12-20T00:00:00.000Z'
+  });
+  repository.notifications.set(expiredId, {
+    ...repository.notifications.get(expiredId), replyJobId: 'notification-reply:expired-queued'
+  });
+  repository.jobs.set('notification-reply:expired-queued', {
+    id: 'notification-reply:expired-queued', kind: 'notification-reply',
+    state: 'queued', reason: 'notification-reply-queued',
+    payload: { notificationId: expiredId }
+  });
+
+  await repository.saveNotification({
+    id: visibleId, source: 'moltbook-post-comment', postId: 'post-visible',
+    commentId: 'comment-visible', authorName: 'Grace',
+    content: 'A public reply already visible but awaiting its green badge.',
+    receivedAt: '2026-12-20T00:05:00.000Z'
+  });
+  repository.notifications.set(visibleId, {
+    ...repository.notifications.get(visibleId), replyJobId: 'notification-reply:visible-unverified'
+  });
+  repository.jobs.set('notification-reply:visible-unverified', {
+    id: 'notification-reply:visible-unverified', kind: 'notification-reply',
+    state: 'deferred', reason: 'public-comment-visible-verification-pending',
+    payload: { notificationId: visibleId }
+  });
+
+  await repository.saveNotification({
+    id: freshId, source: 'moltbook-post-comment', postId: 'post-fresh',
+    commentId: 'comment-fresh', authorName: 'Ada',
+    content: 'A fresh public comment that still deserves a reply.',
+    receivedAt: '2026-12-27T01:10:00.000Z'
+  });
+
+  const synchronizer = createMoltbookNotificationSynchronizer({
+    readClient: { async getNotifications() { return { notifications: [] }; }, async getPostComments() { return { comments: [] }; } },
+    repository,
+    agentName: 'Rusty',
+    draftReply: async () => ({ accepted: false }),
+    clock: { now: () => checkedAt }
+  });
+  const selected = await synchronizer.selectReplyWorkUnit({ checkedAt });
+
+  assert.equal(repository.notifications.get(expiredId).state, 'expired');
+  assert.equal(repository.jobs.get('notification-reply:expired-queued').state, 'failed');
+  assert.equal(repository.jobs.get('notification-reply:expired-queued').reason, 'notification-reply-expired');
+  assert.equal(repository.notifications.get(visibleId).state, 'expired');
+  assert.equal(repository.jobs.get('notification-reply:visible-unverified').state, 'deferred',
+    'a visible public submission awaiting verification must remain readback-only');
+  assert.equal(repository.jobs.get('notification-reply:visible-unverified').reason,
+    'public-comment-visible-verification-pending');
+  assert.equal(selected.status, 'available');
+  assert.equal(selected.notificationId, freshId);
+  assert.equal(selected.expiredNotificationCount, 2);
+  assert.deepEqual(selected.expiryWarnings, []);
+});
+
+
 test('reply selection skips self-authored and malformed public comment records', async () => {
   const repository = makeRepository();
   const checkedAt = '2026-12-21T22:45:00.000Z';
