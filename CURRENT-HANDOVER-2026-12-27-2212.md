@@ -505,3 +505,14 @@ Continue the docs/ family from cursor MTIw in a ten-branch batch. Keep closed-un
 - #1127, #1107, #1328, #1220 and #1258 are merged and archived. #1106 is merged, but its source branch carries two commits beyond its PR head; the existing archive preserves that exact current tip. Four branches without matching PRs remain on their original refs with exact snapshots.
 - RECYCLE-BIN.md update for this batch was read back successfully. No new archive refs or original-ref mutations; no production or public activity.
 - Continue the wider docs/ search from the current documented cursor, avoiding duplicate archive-index work being handled in parallel.
+
+
+## 2026-12-27T22:33:29.316Z UTC — docs/ archive-index audit, batch 3
+
+- Ten further branches screened; PRs #1279, #1282, #1284 and #1288 are merged. Eight archive/source comparisons are identical.
+- Protect docs/index-398-archive-refs-20261224 (one commit beyond its archive) and docs/index-625-archive-refs-20261224 (12 commits beyond its archive). #1284 is merged but its live branch has a one-commit tail beyond its archive. Six unmatched branches remain retained.
+- RECYCLE-BIN.md updated and read back. No new archive refs or original-ref mutations; no production/public activity.
+
+## Next safe step
+
+Continue the docs/ family from cursor MTMw in another bounded ten-branch batch. Treat documentation branches as evidence: preserve unique tails, owner handovers, audit records, unmatched branches and any closed-unmerged work.
