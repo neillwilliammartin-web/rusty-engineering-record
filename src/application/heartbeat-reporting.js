@@ -1285,6 +1285,20 @@ export function buildHeartbeatReport({
   const outcome = heartbeatIsFinal
     ? (failedOutcome ? 'FAIL' : safeCapacityDeferralPending ? 'NOT VERIFIED' : 'PASS')
     : null;
+  const workflowPublicActionHistory = Array.isArray(workflowSummary?.publicActionEvidenceHistory)
+    ? workflowSummary.publicActionEvidenceHistory : [];
+  const lastAttemptedWorkflowAction = workflowPublicActionEvents
+    .filter(event => event.type === 'public-action-attempted' ||
+      event.details?.attempted === true || Number(event.details?.publicWrites) > 0).at(-1);
+  const lastAttemptedWorkflowJobId = lastAttemptedWorkflowAction?.details?.jobId ??
+    lastAttemptedWorkflowAction?.details?.actionId ?? null;
+  const reportWorkflowSummary = workflowSummary ? {
+    ...structuredClone(workflowSummary),
+    publicActionJobId: lastAttemptedWorkflowJobId ??
+      (workflowPublicActionHistory.length || workflowPublicActionEvents.length
+        ? null : workflowSummary.publicActionJobId ?? null)
+  } : null;
+
   const proof = {
     heartbeatId: heartbeatId.trim(),
     eventIds: normalizedEvents.map((event) => event.id),
@@ -1597,19 +1611,6 @@ export function buildHeartbeatReport({
       publicReadbackStatus: cleanLine(event.details?.publicReadbackStatus),
       publicVerificationStatus: cleanLine(event.details?.publicVerificationStatus)
     }));
-  const workflowPublicActionHistory = Array.isArray(workflowSummary?.publicActionEvidenceHistory)
-    ? workflowSummary.publicActionEvidenceHistory : [];
-  const lastAttemptedWorkflowAction = workflowPublicActionEvents
-    .filter(event => event.type === 'public-action-attempted' ||
-      event.details?.attempted === true || Number(event.details?.publicWrites) > 0).at(-1);
-  const lastAttemptedWorkflowJobId = lastAttemptedWorkflowAction?.details?.jobId ??
-    lastAttemptedWorkflowAction?.details?.actionId ?? null;
-  const reportWorkflowSummary = workflowSummary ? {
-    ...structuredClone(workflowSummary),
-    publicActionJobId: lastAttemptedWorkflowJobId ??
-      (workflowPublicActionHistory.length || workflowPublicActionEvents.length
-        ? null : workflowSummary.publicActionJobId ?? null)
-  } : null;
   const report = {
     heartbeatId: heartbeatId.trim(),
     socialPulse,
