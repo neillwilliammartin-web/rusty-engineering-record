@@ -5970,3 +5970,21 @@ Eight further archive refs were independently read from GitHub and compared with
 | `archive/recycle-bin/2026-12/branch-fix-narrow-targeted-cpu-window-20261227-0df9200e` | `0df9200ea8456ad23729bbdcb3c021fbf6b44dbb` | PASS |
 
 No refs changed. No original refs deleted, moved, rewritten or force-updated; no production or public Moltbook action.
+
+
+## 2026-12-27T21:56:00Z UTC — incremental archive-ref SHA verification (batch 5)
+
+Eight further archived refs were independently read from GitHub and matched their recorded SHAs: **8/8 exact matches; zero mismatches**. Corrected cumulative sample: **80 archive refs** (48 + 8 + 8 + 8 + 8). This is still a sample, not a full archive audit.
+
+| Archive ref | SHA | Result |
+|---|---|---|
+| `archive/recycle-bin/2026-12/branch-fix-cloudflare-scheduled-cpu-graphql-ordering-20261227-55e6498d` | `55e6498d355aa841123b38f1fde53fd8b6e773c1` | PASS |
+| `archive/recycle-bin/2026-12/pr-1465-profile-a-checkpoint-followup-27bcf0e8` | `27bcf0e8695a04679af4c5dc5491b4d1def8ba27` | PASS |
+| `archive/recycle-bin/2026-12/pr-1467-cloudflare-reserve-query-duplicate-e5d25015` | `e5d250155cdfe9eae60559a1b3742c79b3147b5d` | PASS |
+| `archive/recycle-bin/2026-12/pr-1468-cron-ingestion-buffer-743d74da` | `743d74da4b4223a9c885d31fd1f40f7d76e183db` | PASS |
+| `archive/recycle-bin/2026-12/pr-1469-cron-analytics-retry-40b23561` | `40b235610b384df02aec02b2a9abcc103f052e25` | PASS |
+| `archive/recycle-bin/2026-12/pr-1470-cron-analytics-retry-3a29532f` | `3a29532f0ca8729ef0f4e126b29a32455e7b6b61` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-0615-1215-20261226-v3-cb6304da` | `cb6304da7970fe5443858bc5a3b0da84ac02d935` | PASS |
+| `archive/recycle-bin/2026-12/branch-fix-consolidated-heartbeat-0615-1215-20261226-v2-545268ac` | `545268acd197a73d5d834860cdfa79cdacaa2f6b` | PASS |
+
+No refs changed and no originals were modified. No production, Cloudflare, D1/KV or public Moltbook action.
