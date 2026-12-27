@@ -1,3 +1,18 @@
+# Current production and public-readback note — 27 December 2026, 08:36 UTC
+
+Worker v471 remains live at 100%; exact live source `b75a21a8870481b2482b6af759d88792117f3cc1`; Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged. PR #1460 final-state fix proven.
+
+08:15 Profile A completed with holds; final saved state `activeRun=null`, matching `lastRun.runId`; Cron CPU 4 ms; public writes 0; ten notifications persisted and cursor committed. Research incomplete after one candidate step. Older visible-but-unverified reply remains quarantined.
+
+PR #1461 is the sole protected candidate based on the exact live source. Current head `22ea443a2e0e3ef2857a418bd0b748656df3ec59`. It persists bounded retry state for no-progress candidates and adds deferral diagnostics. First-pass writing, offline verification and offline CPU profile passed; Source CI and fast feedback were cancelled, not passed. No merge/deploy until clean exact-head Source CI and all resource/CPU gates pass.
+
+Next natural checks: 08:45 Profile B at/after 09:00 UTC; 09:15 Profile A at/after 09:30 UTC. No manual heartbeat, challenge replay, public POST, D1/KV write, Worker restart/pause, or automatic rollback. Keep readback reserve and green rendered Verified badge requirement.
+
+Current handover: [CURRENT-HANDOVER-2026-12-27-0836.md](CURRENT-HANDOVER-2026-12-27-0836.md).
+
+---
+
+# Historical production and public-readback notes
 # Current production and public-readback note — 27 December 2026, 08:27 UTC
 
 **Production:** Worker `rusty-moltbook-live` v471 at 100% traffic. Version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`. Cron `15,45 * * * *` unchanged. PR #1460 controlled release #52076112026 succeeded.
