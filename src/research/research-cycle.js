@@ -1135,6 +1135,11 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
     return isDue;
   };
   let aiBudgetUnavailable = false;
+  // Shared across joined-conversation and new-discussion lanes. Keep this
+  // outside the optional conversation-read block so Profile A can use it too.
+  let remainingCommentActionSlots = settings.firstPassOnly
+    ? Math.max(0, Math.min(3, Math.floor(settings.maxCommentActionSlotsPerHeartbeat ?? 3)))
+    : Number.POSITIVE_INFINITY;
   let observedFollowingNamesForCycle = null;
 
   // Revisit discussions Rusty has already joined. These checks are read-only:
@@ -1187,9 +1192,6 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
         requestsAvailableForConversations
       ));
       let conversationChecksThisCycle = 0;
-      let remainingCommentActionSlots = settings.firstPassOnly
-        ? Math.max(0, Math.min(3, Math.floor(settings.maxCommentActionSlotsPerHeartbeat ?? 3)))
-        : Number.POSITIVE_INFINITY;
       for (const conversation of conversations) {
         if (conversation.status === 'closed' || conversation.status === 'muted') continue;
         if (conversationFollowUpLimitReached(conversation)) {
