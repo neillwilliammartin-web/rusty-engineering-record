@@ -1,3 +1,18 @@
+## 2026-12-27T00:10:43Z — PR #1434 RELEASED; Worker v451 at 100%
+
+- PR #1434 merged at `00:08:40Z` from exact tested head `606a6877918eeb4b7f306d798f03a4d9040c6aa7`; merge commit `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`.
+- Exact-head checks all SUCCESS: Source CI #52029222084, fast feedback #52029222025, first-pass writing #52029222061, offline verification #52029222016, offline CPU profile #52029222057.
+- Source artifact #17942693836; ZIP SHA-256 `1b5b2e5def2205a7af78a674a634e46877b64cbcd795692769f43e4c5793b1a2`; deterministic candidate bundle SHA-256 `67f6c2a7265f25dd6a14f825ebed1c24648b6f29ae1cfd620fa877d49159f4a1`.
+- Controlled release #52029434571 completed SUCCESS at `00:10:43Z`. Account-wide D1/Cloudflare Free reserve, legacy Cron CPU baseline, exact artifact/proof, no migration/no D1 write, heartbeat-idle, release-head, Cron and Workflow binding gates all passed.
+- Production Worker `rusty-moltbook-live` v451, version `8ebf0f86-510c-4f4d-ad58-0eedcec5b7e6`, deployment `2905dfb8-3d55-4c73-9b3b-58f811958b29`, 100% traffic. Deployed bundle hash matches approved artifact. Cron remains `15,45 * * * *`.
+- Controlled legacy-safe staging version v450 `5c326331-1daf-4aba-b8f6-eb02e34251a1` was briefly promoted at 100% before the final Workflow-enabled v451. Previous production v449 `0e65820f-21e6-4d9e-87d0-7656e3022bd9` was captured as the manual emergency reference.
+- Existing Workflow resource `rusty-research-workflow` ID `1d58ffe8-1579-4833-a57d-19ac3c3337d8` was reused without updating it. Live `RUSTY_RESEARCH_WORKFLOW` binding verified. Workflow instance summary: 0 queued/running/paused/unknown; 133 complete, 11 historical errored.
+- Fresh read-only D1 window `2026-12-27T00:00:00Z`–`00:03:22Z`: 0 rows read, 0 rows written; 10/10 databases; storage 142,983,168 bytes; largest DB 129,343,488 bytes; required Rusty DBs present. Release workflow repeated and passed the account-wide reserve check. No production D1 write/migration.
+- 23:45 Profile B review found seven planned discovery sources but only four protected reads, three unused. v451 fixes this by ordering community feeds before searches, sorting persisted plans, checking one protected request per search and running fallback searches sequentially. The same heartbeat's ambiguous force-direction challenge remained correctly quarantined (zero attempts); one public comment was visible-unverified, no green badge.
+- The 23:15 legacy EVM wallet/USDC solicitation remains visible-unverified; no retry/edit/delete. v451 blocks the narrow EVM wallet-transfer instruction pattern and requires the final saved editorial review at creation and publication. This is not a blanket monetisation ban.
+- **Operational acceptance remains pending.** First post-release natural heartbeat is 00:15 Profile A; review 00:30 UTC. Verify exact Cloudflare Observability and durable Workflow evidence, 7-source discovery accounting, CPU, public-action limits, notification cursor, and rendered green Verified badge for any public item.
+- No automatic rollback. Emergency rollback remains manual-only. No synthetic heartbeat, challenge replay, public test action, Worker restart/pause, D1 write/migration, paid service, secret/model/quota change.
+
 ## 2026-12-26T23:51:45Z — PR #1434 exact-head validation complete; fresh D1 reserve still required
 
 - PR #1434 exact head `5e44448f4a59b4386a7333db997fffda23ccfb38`, base `7e134c1f0ab0add0f25d8b5c39ba5b14ee577e32`; OPEN / UNMERGED / NOT DEPLOYED.
