@@ -1499,3 +1499,13 @@ Continue fix/ from cursor Mzcw in another ten-branch batch. Preserve the #850 ta
 ## Next safe step
 
 Continue original fix/ branches after fix/20261225-consolidated-comment-flow on the same cursor page; skip archive/recycle-bin refs. Preserve closed-unmerged branches, post-merge unique tails, and workflow-failure-ledger.
+
+
+## 2026-12-27T23:08:21.266Z UTC — feature/ heartbeat evidence intake audit, batch 1
+
+- Ten feature branches screened. PostHog telemetry snapshots already exact. Evidence intake #1391 has +2 unique commits beyond its closed PR; #1386/#1390/#1395/#1389 are exact to closed PR heads but remain protected. Three no-PR heartbeat-import branches remain protected.
+- No new archive refs or original-ref mutations. No production/public activity.
+
+## Next safe step
+
+Continue feature/ from index 10 onward in the 25-branch result. Preserve all closed-unmerged evidence intake/import work and no-PR branches until exact successor equivalence is proven.
