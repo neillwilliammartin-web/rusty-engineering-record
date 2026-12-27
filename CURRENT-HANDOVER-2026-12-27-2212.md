@@ -1879,3 +1879,14 @@ Continue with the next ten original fix/ refs after fix/rusty-second-comment-pas
 ## Next safe step
 
 Continue sync/ from the next ten original branches after sync/rusty-staged-release-workflow-20261222. Ignore archive/recycle-bin refs and preserve closed-unmerged workflow candidates.
+
+
+## 2026-12-27T23:23:22.164Z UTC — branch cleanup continuation checkpoint, batch 22
+
+- Ten fix/ refs screened after fix/rusty-second-comment-pass-20261226. Two merged branches (#539 and #440) have independently read exact archive snapshots and zero source-only commits. Preserve closed-unmerged #945/#994/#400/#398/#317/#318, including the #400 branch's one-commit tail beyond its PR head and #945's explicit CPU-limit hold.
+- Preserve the 13-commit unique tail on fix/rusty-subrequest-budget-post-recovery-20261216 beyond merged #565. Preserve the two-commit current tail on fix/rusty-two-comment-continuations-20261226-v2 beyond merged #1434; the existing archive is only the exact PR-head snapshot. Non-v2 #1433 is closed-unmerged and protected.
+- RECYCLE-BIN.md batch-22 record committed and read back: b0ddfda5fb8da2ab82015535b015ade2923f5ebe. No new archive refs or original-ref changes; no runtime/public activity.
+
+## Next safe step
+
+Continue with the next ten original fix/ refs after fix/rusty-verification-and-comment-voice-20261214, beginning with fix/rusty-verification-diagnostics-and-notification-voice-20261216. Re-read RECYCLE-BIN.md and this handover before further decisions. Keep closed-unmerged histories and unique tails protected; archive only proven merged/superseded duplicates at exact SHA.
