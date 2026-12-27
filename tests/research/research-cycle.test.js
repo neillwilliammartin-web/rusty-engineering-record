@@ -1228,7 +1228,7 @@ test('legacy open comment jobs do not consume current-day authoritative shared p
       async saveJob(job) { queued.push(job); return job; }
     }
   });
-  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(writerCalls, 1);
   assert.equal(queued.length, 1);
   assert.equal(queued[0].sourceId, discussion.id);
@@ -1490,7 +1490,7 @@ test('D1 AI budget exhaustion terminally skips a discussion without creating a d
   });
   assert.equal(result.initialThreadsChecked, 1);
   assert.equal(result.initialCommentsSkipped, 1);
-  assert.equal(calls, 1, 'D1 exhaustion must stop further optional AI drafts');
+  assert.equal(calls, 1, JSON.stringify({ calls, result }));
   const saved = await repository.listResearchRecords({ kind: 'discussion-candidate' });
   assert.equal(saved.length, 1);
   assert.equal(saved[0].status, 'ai-skipped');
@@ -2764,8 +2764,8 @@ test('a failed first-pass candidate is skipped while the next relevant discussio
   });
   const candidates = await repository.listResearchRecords({ kind: 'discussion-candidate' });
   const failed = candidates.find(item => item.subjectId === 'provider-failed-thread');
-  assert.equal(draftCalls, 2);
-  assert.equal(result.initialCommentsQueued, 1);
+  assert.equal(draftCalls, 2, JSON.stringify(result));
+  assert.equal(result.initialCommentsQueued, 1, JSON.stringify(result));
   assert.equal(result.initialCommentsSkipped, 1);
   assert.equal(failed.status, 'ai-skipped');
   assert.equal(failed.nextAttemptAt, null);
@@ -2809,8 +2809,8 @@ test('transient AI provider errors are terminal after the first public draft att
     sources, writing, repository: researchRepository
   });
   let candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))[0];
-  assert.equal(draftCalls, 1);
-  assert.equal(first.initialCommentsQueued, 0);
+  assert.equal(draftCalls, 1, JSON.stringify(first));
+  assert.equal(first.initialCommentsQueued, 0, JSON.stringify(first));
   assert.equal(candidate.status, 'ai-skipped');
   assert.equal(candidate.draftAttemptCount, 1);
   assert.equal(candidate.terminalSkip, true);
@@ -3024,7 +3024,7 @@ test('a thrown draft pipeline error is recorded safely and terminally skipped', 
   });
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
     .find(item => item.subjectId === 'pipeline-failure-thread');
-  assert.equal(result.initialCommentsDraftFailures, 1);
+  assert.equal(result.initialCommentsDraftFailures, 1, JSON.stringify(result));
   assert.equal(candidate.status, 'ai-skipped');
   assert.equal(candidate.terminalSkip, true);
   assert.equal(candidate.lastDraftFailureReason, 'draft-pipeline-failed');
