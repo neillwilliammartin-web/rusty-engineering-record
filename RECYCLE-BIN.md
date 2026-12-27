@@ -8619,3 +8619,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five release/solver/first-pass refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #659 is merged, but current branch tip `35a17ed6a47748798ad5a9529ac572f881e98fee` is one commit beyond merged PR head `c895e320b818b8126f5f5d1ab9e4507c2c160863`, changing `src/research/research-cycle.js`; preserve this distinct follow-up tail and archive snapshot. #644 first-pass contract is closed unmerged; preserve. #90 solver normalization, #616 first-pass current-base and #668 editorial alignment are merged; each current source equals exact PR head and archive.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:54:23.986Z UTC — post-action classification: community-repair lineage review
+
+- Marked `rusty-community-comment-repair-current-20261212` superseded by merged PR #72: its source tip is 41 commits behind the merged #72 head and has no unique tail. Its existing exact-SHA archive alias remains the recovery snapshot.
+- Marked `rusty-community-repair-current-20261212` superseded by merged PR #72: its source tip is 25 commits behind the merged #72 head and has no unique tail. Its existing exact-SHA archive alias remains the recovery snapshot.
+- `rusty-community-repair-512-release-candidate-20261212` is the merged #72 head and is already exactly archived.
+- Retain `rusty-community-comment-repair-final-20261212` and `rusty-community-repair-budget-safe-20261212` as protected divergent histories with unique commits. Their existing archive aliases were re-read and exact; no new archive refs created.
+- All five original source refs remain unchanged. No branch was deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
