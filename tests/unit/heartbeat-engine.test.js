@@ -5975,6 +5975,7 @@ test('heartbeat can safely close a deferred lease as partial when the Workflow r
 
 test('same-heartbeat Workflow continuations scope profile and inbox diagnostics by durable work unit', async () => {
   const now = '2026-12-27T00:16:00.000Z';
+  const scheduledAt = '2026-12-27T00:15:00.000Z';
   const h = createHarness({ now });
   const runId = 'same-heartbeat-diagnostic-scope';
   const lease = {
@@ -6003,7 +6004,7 @@ test('same-heartbeat Workflow continuations scope profile and inbox diagnostics 
   };
   const notificationSyncSummary = {
     available: true,
-    wakeSlot: now,
+    wakeSlot: scheduledAt,
     notificationInboxReadFailed: true,
     durableBacklogAvailable: true,
     notificationPagesRead: 1,
@@ -6019,8 +6020,9 @@ test('same-heartbeat Workflow continuations scope profile and inbox diagnostics 
   const baseInput = {
     runId,
     logicalHeartbeatId: runId,
-    scheduledSlot: now,
-    wakeSlot: now,
+    scheduledSlot: scheduledAt,
+    scheduledTime: Date.parse(scheduledAt),
+    wakeSlot: scheduledAt,
     leaseMs: 30 * 60_000,
     jobs: [],
     heartbeatState,
