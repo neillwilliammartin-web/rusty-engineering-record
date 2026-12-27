@@ -6268,3 +6268,18 @@ The final seven fix/ names from page 6 were screened:
 Six existing archive/source comparisons passed: **6/6 identical, zero mismatches**. The no-PR workflow-failure-ledger branch remains protected for unique work. The r2 editorial-fairness branch remains protected because it has a unique commit beyond the merged PR head. No new archive refs were created and no original refs changed.
 
 This completes the screening of all 46 fix/ branch names returned on page 6 across five batches. It does not constitute a full audit of the archive refs also present on that page or a full repository-wide branch inventory. PR #1503 was re-read at 2026-12-27T22:20:37.102Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
+
+
+## 2026-12-27T22:21:09.624Z UTC — page-6 Workflow branch audit batch
+
+Five final Workflow-related fix/ branches from this page were checked:
+
+| Branch | Evidence | Decision |
+|---|---|---|
+| fix/workflow-analytics-ingestion-buffer-20261223 | PR #1005 closed unmerged; exact existing archive snapshot matches source SHA 9b7b49e36dd0c19b7602c59ede567ca8502ad829. | Preserve as closed-unmerged work; existing snapshot verified; no retirement inference. |
+| fix/workflow-completion-cap-and-comment-diagnostics-20261224 | No matching PR; existing register ties source to consolidated candidate at 3b1b28a6e9b215fe0d7de992db37e7161c0c6172. | Existing archive snapshot verified; retain original ref. |
+| fix/workflow-cpu-telemetry-status-20261222 | PR #1003 merged; exact existing archive snapshot matches source SHA f98aff55f0576a156c2d69b31b5bf6f9c3d9da24. | Already archived; exact readback PASS. |
+| fix/workflow-failure-ledger-20261224 | No matching PR; register records four unique commits with Workflow failure-reporting and lease-preservation implementation/tests. | Protect unique work. |
+| fix/workflow-finalization-evidence-v355-20261223 | PR #1111 closed unmerged; exact existing archive snapshot matches source SHA 760a22e643022fcb5f8ca71221de15ee52a08264. | Preserve as closed-unmerged work; existing snapshot verified. |
+
+Four existing archive refs were independently compared: 4/4 identical, zero mismatches. No new archive refs were created; no original refs changed. The unmerged branches remain preserved and the failure-ledger branch remains protected. This completes only this five-branch sample, not the full repository inventory.
