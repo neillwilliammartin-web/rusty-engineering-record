@@ -1,3 +1,8 @@
+## RUSTY-20261227-026 — 2026-12-27T02:56:10Z — bound stale-discussion expiry checks once per heartbeat
+
+- **CI finding:** the stale-job expiry sweep can run after more than one durable queue refresh in a heartbeat. A candidate whose expiry update is not reflected in the refreshed in-memory queue could have its source record read repeatedly in the same wake.
+- **Decision:** track candidate IDs already checked during this heartbeat and cap the number checked, not just the number successfully expired. A failed/uncertain expiry update is left for the next natural wake rather than retried repeatedly.
+- **Safety:** the bulk intent check remains mandatory before expiry; any candidate with a saved public intent is preserved for readback recovery. No D1 writes, public activity, or deployment.
 ## RUSTY-20261227-026 — 2026-12-27T02:56:00Z — make stale-job refresh fixture reflect durable retirement
 
 - **CI finding:** the stale-discussion expiry test's fake `listDueJobs` returned the same queued job on every refresh, even after the test storage had durably saved it as failed. The heartbeat correctly reloaded the stale fake row and repeated the candidate-record read.
