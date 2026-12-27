@@ -105,6 +105,8 @@ export function evaluateD1FreeReserve({
 
 const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
 const EXPECTED_WORKFLOW_NAME = 'rusty-research-workflow';
+const EXPECTED_WORKER_SCRIPT_NAME = 'rusty-moltbook-live';
+const EXPECTED_CRON_SCHEDULE = '15,45 * * * *';
 export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
   Object.freeze({
     id: 'rusty-online-20261223061500000',
@@ -459,6 +461,126 @@ function summarizeTargetedScheduledSlots(groups) {
   return slots.length > 4 ? `${shown}, +${slots.length - 4} more` : shown;
 }
 
+
+function expectedRustyHeartbeatId(scheduledAt) {
+  const compact = new Date(scheduledAt).toISOString()
+    .replace(/[-:T]/gu, '')
+    .replace(/\.\d{3}Z$/u, '000');
+  return 'rusty-online-' + compact;
+}
+
+async function recoverScheduledCpuSlotFromObservability(fetchImpl, headers, accountId, scheduledAt) {
+  const expectedSlot = Math.floor(scheduledAt / 60_000);
+  const heartbeatId = expectedRustyHeartbeatId(scheduledAt);
+  const lookupUntil = scheduledAt + 60_000;
+  const url = CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
+    '/workers/observability/telemetry/query';
+  let response;
+  try {
+    response = await requestCloudflareJson(fetchImpl, url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        queryId: 'rusty-scheduled-cpu-' + heartbeatId,
+        timeframe: { from: scheduledAt, to: lookupUntil },
+        view: 'invocations',
+        limit: 50,
+        parameters: {
+          datasets: ['cloudflare-workers'],
+          filters: [
+            { key: '$workers.scriptName', operation: 'eq', type: 'string', value: EXPECTED_WORKER_SCRIPT_NAME },
+            { key: '$workers.eventType', operation: 'eq', type: 'string', value: 'scheduled' }
+          ],
+          filterCombination: 'and'
+        }
+      })
+    }, 'Workers Observability exact-slot lookup');
+  } catch (error) {
+    throw new Error(
+      'Workers Observability exact-slot lookup for ' + heartbeatId +
+      ' failed; the GitHub Cloudflare API token may require the account-scoped Observability Read permission. ' +
+      error.message
+    );
+  }
+  requireCondition(response?.success === true &&
+    (response.errors == null || (Array.isArray(response.errors) && response.errors.length === 0)),
+  'Workers Observability returned an unsuccessful or partial response for ' + heartbeatId +
+    '; Free CPU compliance cannot be verified.');
+  const statistics = response?.result?.statistics;
+  const rowsRead = safeAnalyticsInteger(statistics?.rows_read, 'Observability rows read');
+  const bytesRead = safeAnalyticsInteger(statistics?.bytes_read, 'Observability bytes read');
+  requireCondition(rowsRead <= 1_000_000 && bytesRead <= 10_000_000,
+    'Workers Observability exact-slot query exceeded its bounded read budget (' +
+    rowsRead + ' rows; ' + bytesRead + ' bytes).');
+  const invocations = response?.result?.invocations;
+  requireCondition(invocations && typeof invocations === 'object' && !Array.isArray(invocations),
+    'Workers Observability omitted invocation records for ' + heartbeatId + '.');
+  const matchingGroups = Object.entries(invocations).filter(([, rows]) =>
+    Array.isArray(rows) && rows.some(row =>
+      row?.$workers?.scriptName === EXPECTED_WORKER_SCRIPT_NAME &&
+      row?.$workers?.eventType === 'scheduled' &&
+      Number.isFinite(row?.$workers?.event?.scheduledTime) &&
+      Math.floor(row.$workers.event.scheduledTime / 60) === expectedSlot
+    )
+  );
+  requireCondition(matchingGroups.length === 1,
+    'Workers Observability returned ' + matchingGroups.length +
+    ' invocation groups for exact slot ' + heartbeatId + '; exactly one is required.');
+  const rows = matchingGroups[0][1];
+  const startRows = rows.filter(row => row?.source?.event === 'rusty-workflow-instance-started');
+  const cpuRows = rows.filter(row =>
+    row?.source?.message === EXPECTED_CRON_SCHEDULE &&
+    row?.$workers?.scriptName === EXPECTED_WORKER_SCRIPT_NAME &&
+    row?.$workers?.eventType === 'scheduled' &&
+    row?.$workers?.event?.cron === EXPECTED_CRON_SCHEDULE &&
+    row?.$workers?.outcome === 'ok'
+  );
+  requireCondition(startRows.length === 1 && cpuRows.length === 1,
+    'Workers Observability did not return one correlated Workflow-start and successful scheduled CPU record for ' +
+    heartbeatId + '.');
+  const start = startRows[0];
+  const cpu = cpuRows[0];
+  const cpuTimeMs = safeAnalyticsNumber(cpu?.$workers?.cpuTimeMs, 'Observability CPU time');
+  const invocationTimestamp = safeAnalyticsNumber(cpu?.timestamp, 'Observability invocation timestamp');
+  const scheduledTimeSeconds = safeAnalyticsNumber(cpu?.$workers?.event?.scheduledTime, 'Observability scheduled time');
+  const workflowScheduledTime = safeAnalyticsNumber(start?.source?.scheduledTime, 'Observability Workflow scheduled time');
+  const scriptVersionId = cpu?.$workers?.scriptVersion?.id;
+  requireCondition(
+    start?.source?.heartbeatId === heartbeatId &&
+    start?.source?.workflowInstanceId === heartbeatId &&
+    start?.source?.workflowName === EXPECTED_WORKFLOW_NAME &&
+    start?.source?.workflowStatus === 'created' &&
+    ['a', 'b'].includes(start?.source?.workProfile) &&
+    start?.source?.cron === EXPECTED_CRON_SCHEDULE,
+    'Workers Observability Workflow-start record did not match the exact Rusty heartbeat ' + heartbeatId + '.'
+  );
+  requireCondition(
+    Math.floor(invocationTimestamp / 60_000) === expectedSlot &&
+    Math.floor(scheduledTimeSeconds / 60) === expectedSlot &&
+    Math.floor(workflowScheduledTime / 60_000) === expectedSlot,
+    'Workers Observability timestamps did not match exact scheduled minute ' + heartbeatId + '.'
+  );
+  requireCondition(typeof scriptVersionId === 'string' && scriptVersionId.length > 0 && cpuTimeMs < 10,
+    'Workers Observability record for ' + heartbeatId +
+    ' has missing version data or CPU time at/above 10 ms.');
+  console.info(
+    '[rusty-release] Workers Observability recovered exact slot ' + heartbeatId +
+    ': CPU ' + cpuTimeMs + ' ms, outcome ok, version ' + scriptVersionId +
+    ', ' + rowsRead + ' rows/' + bytesRead + ' bytes read, ABR level ' +
+    (statistics.abr_level ?? 'unknown') + '.'
+  );
+  return {
+    cpuTimeUs: Math.round(cpuTimeMs * 1_000),
+    datetime: new Date(invocationTimestamp).toISOString(),
+    scheduledDatetime: new Date(scheduledTimeSeconds * 1_000).toISOString(),
+    scriptName: EXPECTED_WORKER_SCRIPT_NAME,
+    status: 'success',
+    cron: EXPECTED_CRON_SCHEDULE,
+    evidenceSource: 'workers-observability',
+    heartbeatId
+  };
+}
+
 async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountId, window, windowNumber, response, {
   sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)),
   maxTargetedAttempts = 3,
@@ -535,9 +657,14 @@ async function recoverMissingScheduledCpuSlots(fetchImpl, url, headers, accountI
         break;
       }
       if (attempt === maxTargetedAttempts) {
-        throw new Error(
-          `Targeted Cloudflare CPU lookup for missing slot ${new Date(scheduledAt).toISOString()} returned zero exact matches after ${maxTargetedAttempts} reads (${lookupGroups.length} rows returned; ${validTimestampCount} valid scheduled timestamps; returned slots [${summarizeTargetedScheduledSlots(lookupGroups)}]); Free CPU compliance cannot be verified.`
+        console.info(
+          '[rusty-release] GraphQL targeted reads exhausted for ' +
+          new Date(scheduledAt).toISOString() + '; checking the exact Workers Observability heartbeat.'
         );
+        recovered = await recoverScheduledCpuSlotFromObservability(
+          fetchImpl, headers, accountId, scheduledAt
+        );
+        break;
       }
       await sleep(targetedRetryDelayMs);
     }
