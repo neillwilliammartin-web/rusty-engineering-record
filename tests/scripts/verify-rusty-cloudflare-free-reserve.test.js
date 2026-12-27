@@ -1499,12 +1499,12 @@ test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Wor
     cpuStart: '2026-12-26T02:05:00.000Z',
     cpuUntil: '2026-12-27T02:05:00.000Z',
     workflowCpuStart: '2026-12-27T00:00:00.000Z',
-    workflowActivatedOn: '2026-12-20T02:30:00.000Z'
+    workflowActivatedOn: '2026-12-27T01:50:00.000Z'
   };
   const workflowStepEvents = buildWorkflowStepEvents({
     workflowCpuStart: window.workflowCpuStart,
     cpuUntil: window.cpuUntil,
-    activationTimestamp: window.workflowActivatedOn
+    activationTimestamp: '2026-12-20T02:30:00.000Z'
   });
   const analytics = graphqlResponse({
     cpuStart: window.cpuStart,
