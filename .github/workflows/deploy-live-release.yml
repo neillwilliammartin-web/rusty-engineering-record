@@ -665,34 +665,66 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: "48715944d273f5e3af3b714c0004de1f"
         run: |
           set -euo pipefail
+          workflow_url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           if [[ "$WORKFLOW_PREEXISTING" == "true" ]]; then
             [[ "$EXISTING_WORKFLOW_ID" =~ ^[a-f0-9-]{36}$ ]] || {
               echo "::error::The pre-existing Workflow resource ID was not preserved from preflight."
               exit 1
             }
-            echo "workflow_id=$EXISTING_WORKFLOW_ID" >> "$GITHUB_OUTPUT"
-            echo "Reusing the already registered Rusty Workflow resource without updating it."
-            exit 0
-          fi
-          [[ "$WORKFLOW_PREEXISTING" == "false" ]] || {
+            before="$(curl --fail --silent --show-error -H "$auth" "$workflow_url")"
+            jq -e --arg id "$EXISTING_WORKFLOW_ID" '
+              .success == true and
+              .result.id == $id and
+              .result.name == "rusty-research-workflow" and
+              .result.script_name == "rusty-moltbook-live" and
+              .result.class_name == "RustyResearchWorkflow" and
+              (.result.script_deleted // false) == false and
+              (.result.instances | type == "object") and
+              ([.result.instances.queued, .result.instances.running, .result.instances.paused,
+                .result.instances.waiting, .result.instances.unknown,
+                .result.instances.waitingForPause, .result.instances.rollingBack] | all(. == 0))
+            ' <<< "$before" >/dev/null || {
+              echo "::error::The existing Workflow identity changed or an instance became active; refusing to update its definition."
+              exit 1
+            }
+          elif [[ "$WORKFLOW_PREEXISTING" == "false" ]]; then
+            response_file="$RUNNER_TEMP/rusty-workflow-create-preflight.json"
+            status="$(curl --silent --show-error --output "$response_file" --write-out '%{http_code}' -H "$auth" "$workflow_url")"
+            [[ "$status" == "404" ]] || {
+              echo "::error::Expected no pre-existing Rusty Workflow resource, but Cloudflare returned HTTP $status."
+              exit 1
+            }
+            jq -e '.success == false and (.errors | any(.code == 10200 and .message == "workflows.api.error.workflow.not_found"))' "$response_file" >/dev/null
+          else
             echo "::error::Workflow preflight did not establish resource state."
             exit 1
-          }
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          fi
+
+          # Re-register the exact staged class as a new Workflow version. Keep the
+          # existing resource ID, 1,024-step limit and three-day Free retention.
           workflow="$(curl --fail --silent --show-error --request PUT \
             -H "$auth" \
             -H "Content-Type: application/json" \
-            --data '{"script_name":"rusty-moltbook-live","class_name":"RustyResearchWorkflow"}' \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workflows/rusty-research-workflow")"
-          jq -e '.success == true' <<< "$workflow" >/dev/null
-          workflow_id="$(jq -er '.result.id // empty' <<< "$workflow")"
-          [[ "$workflow_id" =~ ^[a-f0-9-]{36}$ ]] || {
-            echo "::error::Cloudflare did not return the exact Workflow resource ID; cleanup will preserve the resource for manual review."
+            --data '{"script_name":"rusty-moltbook-live","class_name":"RustyResearchWorkflow","limits":{"steps":1024},"default_retention":{"success_retention":259200000,"error_retention":259200000}}' \
+            "$workflow_url")"
+          jq -e '.success == true' <<< "$workflow" >/dev/null || {
+            echo "::error::Cloudflare did not confirm the Workflow definition update."
             exit 1
           }
+          workflow_id="$(jq -er '.result.id // empty' <<< "$workflow")"
+          workflow_version_id="$(jq -er '.result.version_id // empty' <<< "$workflow")"
+          [[ "$workflow_id" =~ ^[a-f0-9-]{36}$ && "$workflow_version_id" =~ ^[a-f0-9-]{36}$ ]] || {
+            echo "::error::Cloudflare did not return the exact Workflow resource and version IDs."
+            exit 1
+          }
+          if [[ "$WORKFLOW_PREEXISTING" == "true" && "$workflow_id" != "$EXISTING_WORKFLOW_ID" ]]; then
+            echo "::error::Workflow update returned a different resource ID; refusing to continue."
+            exit 1
+          fi
           echo "workflow_id=$workflow_id" >> "$GITHUB_OUTPUT"
-          echo "Created the owner-approved Workflow resource $workflow_id after the class was deployed. The staging Worker remains live on the legacy Cron path."
-
+          echo "workflow_version_id=$workflow_version_id" >> "$GITHUB_OUTPUT"
+          echo "Updated the existing Rusty Workflow in place (or created it when absent); resource ID and Free-plan settings are preserved."
       - name: Verify Workflow resource registration while the old Worker remains live
         shell: bash
         env:
