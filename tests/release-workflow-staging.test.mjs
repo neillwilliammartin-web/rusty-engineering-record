@@ -203,6 +203,7 @@ test('pre-existing Workflow resources are updated in place only after an exact i
 });
 
 // Owner-approved lifecycle exception: the controlled release must refresh an existing Workflow version in place.
+// Keep this change covered by the protected-workflow owner-approval check.
 test('Workflow version readback proves the new latest version and preserved Free settings before final promotion', () => {
   const verifyResource = stepIndex('Verify Workflow resource registration while the old Worker remains live');
   const uploadFinal = stepIndex('Upload the exact validated candidate as an undeployed Workflow-enabled Worker version');
