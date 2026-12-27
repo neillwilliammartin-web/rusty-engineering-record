@@ -1,3 +1,13 @@
+## 2026-12-27T09:32:30.740Z UTC — ordered scheduled CPU reads and bounded exact-slot retries
+
+- Controlled release #52087921196 failed safely before upload at 47/48 in partition 2; targeted lookup for `2026-12-27T07:45:00Z` returned zero matches under the release runner credential.
+- Independent read-only Cloudflare query found the actual successful 07:45:46 record. Explicit `orderBy: [datetime_ASC]` also returned it; the two 24-hour partitions returned 48/48 each with this ordering.
+- All scheduled CPU GraphQL reads now use explicit chronological ordering. If a uniquely identified missing slot remains, its narrow ±30-minute read may be attempted up to three times, 20 seconds apart, only while zero matching records are returned.
+- Exactly one actual record is required and it still passes the original 48-hour bounds, Worker, success status, Cron, uniqueness and CPU validation. GraphQL errors, malformed data, duplicates or persistent zero matches block release.
+- Preserve the 10-minute ingestion boundary, exact 48-hour/96-slot requirement, 48/48 per partition, max four recoveries per partition, CPU thresholds, Cloudflare Free/D1 reserve, no-write/migration, idle, Workflow, Cron, traffic and final readback gates. No manual retry, direct upload or gate bypass.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
