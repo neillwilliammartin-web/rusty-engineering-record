@@ -1891,6 +1891,7 @@ export async function runHeartbeat(input, ports) {
       latestPublicCommentId: profileCheck?.publicFeed?.latestCommentId ?? null,
       latestPublicCommentAt: profileCheck?.publicFeed?.latestCommentAt ?? null,
       publicActivitySnapshot: profileCheck?.available === true ? profileCheck.publicFeed ?? null : null,
+      wakeSlot: typeof input.wakeSlot === 'string' ? input.wakeSlot : null,
       checkedAt: now
     };
 

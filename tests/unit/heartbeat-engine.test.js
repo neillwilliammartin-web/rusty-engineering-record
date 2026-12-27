@@ -1807,9 +1807,10 @@ test('every heartbeat saves the full public post and comment snapshot for owner 
   });
   const result = await engine.runHeartbeat({
     runId: 'run-profile-snapshot', logicalHeartbeatId: 'logical-profile-snapshot',
-    leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
+    wakeSlot: now, leaseMs: 60_000, jobs: [], heartbeatState: h.heartbeatState
   }, h.ports);
   assert.equal(result.status, 'idle');
+  assert.equal(result.profileCheck.wakeSlot, now);
   const saved = h.storage.heartbeatEvents.find(event => event.type === 'profile-check-completed');
   assert.ok(saved);
   assert.equal(saved.details.publicActivitySnapshot.posts[0].text, 'Exact public post text.');
