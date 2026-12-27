@@ -379,3 +379,7 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 
 ### Partitioned scheduled CPU history — 27 December 2026
 The 48-hour natural Cron baseline is read as two adjacent, non-overlapping 24-hour windows. Each window must independently contain all 48 expected :15/:45 slots. The two sets are then combined and the existing evaluator still verifies 96 total unique slots, exact Worker, successful status, correct Cron, timestamps and CPU thresholds. Any incomplete half fails closed; never treat 47/48 as acceptable or fill a missing sample.
+
+
+### Bounded retries and exact missing-slot diagnostics — 27 December 2026
+The dedicated scheduled CPU query may be retried up to five total times, 30 seconds apart, only when the returned natural Cron history is incomplete or has GraphQL errors. Each attempt logs the exact UTC window, total/valid/unique rows, missing expected slots and duplicates. After the final attempt, the original strict evaluator must still receive all 96 unique successful natural :15/:45 slots. Persistent incompleteness fails closed. This read-only release-preflight query retry does not authorize retries of public Moltbook writes or one-use challenge submissions.
