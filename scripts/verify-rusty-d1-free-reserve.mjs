@@ -276,12 +276,49 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     failedStepName: 'rusty-online-20261227001500000:32:public-write:public-action:0cd17991-1',
     resolvedByCommit: 'fa7697a5f5540a461b3def16c248accd8a74a72b',
     resolution: 'The second public action collided with the first action event key. PR #1435 appends the durable job ID to each public-action event key; the uncertain second action remains GET-only and is not replayed.'
+  }),
+  // Exact 01:45 Profile B D1 invocation-limit failure. PR #1453 batches
+  // stale-notification expiry and bulk-resolves legacy reply-job IDs; both
+  // failed steps are checked by exact name and exact error below.
+  Object.freeze({
+    id: 'rusty-online-20261227014500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-27T01:45:00.000Z',
+    workProfile: 'b',
+    startedAt: '2026-12-27T01:45:49.266Z',
+    endedAt: '2026-12-27T01:49:33.916Z',
+    errorName: 'Error',
+    errorMessage: 'Too many API requests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits',
+    stepCount: 24,
+    failedStepNames: [
+      'rusty-online-20261227014500000:21:public-write:public-action:05cf2ff5-1',
+      'rusty-research:rusty-online-20261227014500000:failure-report-1'
+    ],
+    resolvedByCommit: '3301087f6e33e978420aa1ad979e3556ffef8459',
+    resolution: 'Per-record stale-notification expiry exhausted the D1 per-Worker-invocation query budget while processing 149 notifications older than 72 hours. PR #1453 replaces this with bounded atomic D1 batch expiry and bulk legacy reply-job lookup. The uncertain notification/comment actions remain readback-only; no public POST was confirmed in this failed continuation.'
   })
 ]);
 
 export function verifyHistoricalWorkflowInstance(instance, expected, until) {
   const endedAt = Date.parse(instance?.end ?? '');
   const untilAt = Date.parse(until ?? '');
+  const expectedFailedStepNames = Array.isArray(expected.failedStepNames)
+    ? expected.failedStepNames
+    : expected.failedStepName ? [expected.failedStepName] : [];
+  const failedStepsMatch = expectedFailedStepNames.length === 0 || (
+    Array.isArray(instance?.steps) &&
+    instance.steps.filter(step => step?.success === false).length === expectedFailedStepNames.length &&
+    expectedFailedStepNames.every(expectedStepName => instance.steps.some(step =>
+      step?.name === expectedStepName &&
+      step?.success === false &&
+      Array.isArray(step?.attempts) &&
+      step.attempts.some(attempt =>
+        attempt?.success === false &&
+        attempt?.error?.name === expected.errorName &&
+        attempt?.error?.message === expected.errorMessage
+      )
+    ))
+  );
   requireCondition(
     instance?.params?.heartbeatId === expected.id &&
     instance?.params?.scheduledAt === expected.scheduledAt &&
@@ -295,20 +332,7 @@ export function verifyHistoricalWorkflowInstance(instance, expected, until) {
     instance?.step_count === expected.stepCount &&
     (!expected.startedAt || instance?.start === expected.startedAt) &&
     (!expected.endedAt || instance?.end === expected.endedAt) &&
-    (!expected.failedStepName || (
-      Array.isArray(instance?.steps) &&
-      instance.steps.filter(step => step?.success === false).length === 1 &&
-      instance.steps.some(step =>
-        step?.name === expected.failedStepName &&
-        step?.success === false &&
-        Array.isArray(step?.attempts) &&
-        step.attempts.some(attempt =>
-          attempt?.success === false &&
-          attempt?.error?.name === expected.errorName &&
-          attempt?.error?.message === expected.errorMessage
-        )
-      )
-    )) &&
+    failedStepsMatch &&
     Number.isFinite(endedAt) &&
     Number.isFinite(untilAt) &&
     endedAt <= untilAt,
