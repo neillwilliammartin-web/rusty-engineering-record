@@ -1,3 +1,14 @@
+# Current branch hygiene — 2026-12-27T21:19:37Z UTC
+
+- Sole open PR: #1503, draft, head `a8342528e35d63c305a106224c3dc1de90bf5ebf`; keep protected until the 2026-12-28 00:00 UTC D1 reserve gate.
+- Seven original branches remain protected/unarchived: four divergent CPU alternatives (`fix/cloudflare-cpu-history-24h-chunks-20261227`, `fix/cloudflare-cron-cpu-window-partition-20261227-v2`, `fix/cloudflare-cron-cpu-window-partition-current-20261227`, `fix/cloudflare-cron-cpu-window-partition-retry-20261227`), the post-readback/style-review branch, the exact-cron-observability original branch, and the Profile B post-PR test tail. Exact SHAs and reasons are in `RECYCLE-BIN.md`.
+- The PR #1483 branch tail has now been archived at its current tip after proving it was fully contained in merged PR #1476. The two diagnostics branches and other superseded branches also have exact-SHA archive snapshots. All original refs remain unchanged.
+- Repository-wide branch-name reconciliation previously found 3,765 refs and zero missing names from the recycle-bin register. This is name/index coverage, not an exact-SHA re-read of every archive ref. Original refs are intentionally retained, so GitHub's total branch count is not reduced.
+- Weekly Rusty Branch Hygiene automation is enabled, next scheduled 2027-01-03 19:00 Europe/London. Canva remains UNVERIFIED.
+- No production, Cloudflare, D1/KV, deployment, or public Moltbook action occurred during this branch pass.
+
+---
+
 # Branch index reconciliation — 2026-12-27T21:31:00Z UTC
 
 GitHub search enumerated 2,031 `archive/recycle-bin/` refs across 21 pages (20×100 plus 31). Every returned archive ref name is represented in RECYCLE-BIN.md; this is a name/index check, not a fresh exact-SHA readback of all 2,031 refs. The first 100 `fix/` refs are now all represented, including five explicitly protected CPU branches; the remaining 465 fix refs and 374 docs refs were also represented in the checked pages. Other checked first-page categories (feature, release, test, chore, diagnose) were represented. Sole open PR remains #1503, draft and protected until the D1 gate. No original refs deleted, moved, rewritten or force-updated. Continue other branch families and selective exact-SHA audits.
