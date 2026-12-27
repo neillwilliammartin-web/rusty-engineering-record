@@ -749,6 +749,14 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // exact unsampled STEP_SUCCESS samples are exposed. Missing or partial
   // per-step telemetry remains NOT AVAILABLE and cannot alone trigger rollback.
   const cpuGroups = accounts[0]?.workersInvocationsScheduled;
+  const cpuGroupCount = Array.isArray(cpuGroups) ? cpuGroups.length : 0;
+  const cpuNonNullCount = Array.isArray(cpuGroups)
+    ? cpuGroups.filter(group => group !== null && group !== undefined).length : 0;
+  const cpuUniqueScheduledSlotCount = Array.isArray(cpuGroups)
+    ? new Set(cpuGroups
+      .map(group => Date.parse(group?.scheduledDatetime ?? ''))
+      .filter(Number.isFinite)
+      .map(timestamp => Math.floor(timestamp / 60_000))).size : 0;
   requireCondition(Array.isArray(aiGroups) && aiGroups.length < 100,
     'Cloudflare Workers AI usage data is missing or may be truncated.');
   requireCondition(Array.isArray(requestGroups) && requestGroups.length < 1000,
@@ -785,7 +793,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // STEP_SUCCESS samples exist, readWorkflowStepCpu still enforces the
   // existing per-step p95 and max thresholds.
   requireCondition(Array.isArray(cpuGroups) && cpuGroups.length === expectedCronSlots.size,
-    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; Free CPU compliance cannot be verified.`);
+    `Cloudflare Rusty Worker CPU history must contain all ${expectedCronSlots.size} expected natural Cron invocations; received ${cpuGroupCount} rows (${cpuNonNullCount} non-null, ${cpuUniqueScheduledSlotCount} unique scheduled slots) for [${cpuStart}, ${cpuUntil}); Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
