@@ -1,3 +1,11 @@
+## 2026-12-27T09:32:09.514Z UTC — exact-target read retry implementation recorded
+
+The release-preflight script now retries only a zero-match exact targeted scheduled-CPU lookup up to three total reads, 20 seconds apart. Each attempt records the target slot, query bounds, returned row count, valid timestamp count, exact-match count and returned slot timestamps. Exactly one actual matching record is required. Multiple matches, GraphQL/HTTP errors, malformed response shapes or persistent zero matches still fail closed. The record is then validated by the unchanged full-window evaluator.
+
+Offline tests cover immediate success, empty-then-one recovery, persistent zero-match exhaustion, duplicate matches and GraphQL errors. No production runtime or state change. Strict 48/48 per partition, 96/96 overall, 48-hour lookback, 10-minute ingestion boundary, ±30-minute lookup window, four-gap cap, CPU/Free/D1/no-write/idle/binding/traffic/Cron gates remain unchanged. Production remains v471 until exact-SHA controlled release and independent final readback pass.
+
+---
+
 ## 2026-12-27T09:30:35.301Z UTC — bounded retry for transient targeted Cron CPU read gaps
 
 Controlled release run #52087921196 stopped before upload: partition 2 returned 47/48 and the runner's single exact targeted lookup for 2026-12-27T07:45:00.000Z returned zero matches. Independent connected-account read-only queries returned the exact 07:45:46Z successful natural Cron record and 48/48 for the same partition, but this independent result does not replace the runner's gate. Root cause remains unknown.
