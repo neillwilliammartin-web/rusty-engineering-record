@@ -1,3 +1,16 @@
+## 2026-12-27T08:27:28Z — 08:15 natural heartbeat reviewed; PR #1460 fix still proven
+
+- Profile A Workflow `rusty-online-20261227081500000` completed successfully on Worker v471; heartbeat outcome `completed-with-holds` / partial.
+- Final saved state has `activeRun=null` and matching `lastRun.runId`; PR #1460 regression remains PASS.
+- Scheduled Cron CPU 4 ms; Workflow event CPU 300 ms, 52.45s wall, 65 RPCs. 10 notifications persisted; cursor committed; public writes 0.
+- Profile A research again stopped after one step without checkpoint (same pattern at 07:15); candidate ID changed, so resumption is not proven. Investigate source; no patch or release yet.
+- An older reply remains quarantined because the rendered green Verified badge was not found. Readback reserve: 2 requests remain, 5 required for a new public POST.
+- Worker v471 remains at 100%; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`; Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`.
+- Full evidence: [reports/heartbeat-2026-12-27-0815.md](reports/heartbeat-2026-12-27-0815.md) and [Notion report](https://app.notion.com/p/44381affb0fd81ad9c2ae2c5278b89cd).
+- Next natural checks: 08:45 Profile B and 09:15 Profile A. No manual run, public POST, challenge replay, production D1/KV write or deployment.
+
+---
+
 ## 2026-12-27T03:21:26Z — PR #1426 remains protected; parser guard is not in production
 
 - PR #1426 closed-unmerged source branch `fix/rusty-ambiguous-force-operand-guard-20261226`, exact head `544df3a8b11a19008167f73aa74d29709fa020d5`.
