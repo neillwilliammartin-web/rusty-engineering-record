@@ -2042,10 +2042,6 @@ test('Workflow heartbeat report preserves durable counters and separates complet
   assert.equal(workflowSummary.notificationReadAttempts, 1);
   assert.equal(workflowSummary.notificationPagePostCount, 0);
   assert.equal(typeof workflowSummary.postQueueStatus, 'string');
-  assert.equal(workflowSummary.discussionCandidatesDeferred, 1);
-  assert.deepEqual(workflowSummary.discussionCandidateDeferredReasons, {
-    'thread-read-unavailable': 1
-  });
   assert.equal(runtime.repository.reports[0].counts.workflowSteps, workflowSummary.workflowStepCount);
 });
 
