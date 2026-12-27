@@ -8487,3 +8487,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve unique/important work: heartbeat-comment diagnostics #707 and isolated-runtime config #143 are merged but retain their distinct diagnostics/release-test value; isolated-runtime-gate has no PR and 199 commits of release-gate history; manual-resume lock tests #145 are closed-unmerged; heartbeat-reporting CPU diagnostics #950 has one commit beyond its merged PR head; notification editorial feedback is a current 15-alias shared-head group, not its historical #185 head.
 - Preserve current later tips: Moltbook API diagnostics branch is one commit beyond merged #196 and has closed-unmerged #197; Moltbook read transient retry is three commits beyond merged #203; notification retry marker #177 is closed-unmerged. Manual-resume v2 #146 is merged and source equals PR head; merge-commit comparison differs because it is not a direct ancestry substitute.
 - Exact archive snapshots are retention points only. No original refs deleted, moved, rewritten or force-updated; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:46:14.635Z UTC — root-level `rusty-` branch audit, batch 3 (5 branches)
+
+- Five root-level refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- Preserve #67 (closed-unmerged Neuron protected-reserve test), #581 (closed-unmerged research/readback protection), and #582 (closed-unmerged draft 48-wake proof candidate). Preserve no-PR `rusty-candidate-integration-20261219-1945` until its integration history is reconciled.
+- #580 is merged, but current branch tip `87207fc8a50c57006bdc539a2674d082e953409c` is one commit ahead of PR head `6d5940c6c7c3922718f9305ab741dc96db8bf108`; the unique tail changes `RUSTY-COMPLETION-REGISTER.md`. Keep that original branch and exact archive snapshot as a distinct documentation recovery point.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
