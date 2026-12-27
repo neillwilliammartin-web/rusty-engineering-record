@@ -78,6 +78,23 @@ test('D1 heartbeat repository implements the full repository contract', () => {
   assertD1HeartbeatRepository(repository);
 });
 
+test('durable research candidate lookup reads exact source creation evidence by ID', async () => {
+  const { repository } = fixture();
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:thread-freshness-check',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'thread-freshness-check',
+    createdAt: '2026-12-27T01:20:00.000Z',
+    sourceCreatedAt: '2026-12-20T00:00:00.000Z'
+  });
+  const record = await repository.getResearchRecord('discussion-candidate:thread-freshness-check');
+  assert.equal(record.id, 'discussion-candidate:thread-freshness-check');
+  assert.equal(record.sourceCreatedAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(await repository.getResearchRecord('discussion-candidate:missing'), null);
+});
+
+
 test('due job query uses the existing composite due index', async () => {
   const f = fixture();
   const statements = [];
@@ -1697,85 +1714,6 @@ test('no-reply notifications can be durably retired without using reply acknowle
     reopened.acknowledgeNotification('reaction-record', 'missing-reply-job', '2026-12-19T16:19:00.000Z'),
     /terminal-notification/
   );
-});
-
-
-test('D1 expires a large stale-notification batch in one atomic request and preserves readback-only reply jobs', async () => {
-  const f = fixture();
-  const checkedAt = '2026-12-27T01:45:00.000Z';
-  const expiryReason = 'notification-older-than-72-hours';
-  const count = 149;
-
-  for (let index = 0; index < count; index += 1) {
-    const id = 'expiry-batch-job-' + index;
-    const replyJob = {
-      ...job(id, 'notification-reply'),
-      ...(index === count - 1 ? {
-        state: 'held',
-        reason: 'public-readback-not-confirmed'
-      } : {})
-    };
-    await f.repository.saveJob(replyJob);
-    const notificationId = 'expiry-batch-notification-' + index;
-    await f.repository.saveNotification({
-      id: notificationId,
-      receivedAt: '2026-12-20T00:00:00.000Z',
-      source: 'moltbook-post-comment',
-      postId: 'expiry-batch-post',
-      commentId: 'expiry-batch-comment-' + index,
-      authorName: 'OldAgent',
-      content: 'A stale notification that must not be drafted.',
-      acknowledgedAt: null
-    });
-    await f.repository.linkNotificationReplyJob(notificationId, id);
-  }
-
-  const pending = await f.repository.listPendingNotificationsWithJobs(count);
-  assert.equal(pending.length, count);
-  const entries = pending.map(notification => {
-    const expectedReplyJob = notification.linkedReplyJob;
-    const replyJobUpdate = expectedReplyJob &&
-      ['queued', 'deferred', 'held'].includes(expectedReplyJob.state) &&
-      expectedReplyJob.reason !== 'public-readback-not-confirmed'
-      ? {
-          ...expectedReplyJob,
-          state: 'failed',
-          reason: 'notification-reply-expired',
-          nextAttemptAt: null,
-          payload: {
-            ...(expectedReplyJob.payload ?? {}),
-            expiredAt: checkedAt,
-            expiryReason
-          }
-        }
-      : null;
-    return { notification, at: checkedAt, reason: expiryReason, expectedReplyJob, replyJobUpdate };
-  });
-
-  let batchCalls = 0;
-  const originalBatch = f.db.batch.bind(f.db);
-  f.db.batch = async statements => {
-    batchCalls += 1;
-    return originalBatch(statements);
-  };
-
-  const results = await f.repository.expireNotifications(entries);
-  assert.equal(batchCalls, 1, '149 notifications and linked jobs must be expired in one D1 batch');
-  assert.equal(results.filter(item => item.notificationExpired).length, count);
-  assert.equal(results.filter(item => item.replyJobExpired).length, count - 1);
-  assert.equal((await f.repository.listPendingNotifications(count)).length, 0);
-
-  const expiredJob = await f.repository.getJob('expiry-batch-job-0');
-  assert.equal(expiredJob.state, 'failed');
-  assert.equal(expiredJob.reason, 'notification-reply-expired');
-  assert.equal(expiredJob.payload.expiryReason, expiryReason);
-
-  const protectedJob = await f.repository.getJob('expiry-batch-job-' + (count - 1));
-  assert.equal(protectedJob.state, 'held');
-  assert.equal(protectedJob.reason, 'public-readback-not-confirmed');
-  const protectedNotification = await f.repository.getNotification('expiry-batch-notification-' + (count - 1));
-  assert.equal(protectedNotification.state, 'expired');
-  assert.equal(protectedNotification.expiredAt, checkedAt);
 });
 
 function holdNextD1Update(db, sqlFragment) {

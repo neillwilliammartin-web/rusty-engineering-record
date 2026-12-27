@@ -1,15 +1,28 @@
-## RUSTY-20261227-003 — 2026-12-27T01:56:29Z — prevent D1 request exhaustion during stale notification cleanup
+## RUSTY-20261227-006 — 2026-12-27T02:25:00Z — fix heartbeat report summary declaration order
 
-- **Incident:** natural heartbeat `rusty-online-20261227014500000` failed at 01:49:33Z during its public-action continuation with `Too many API requests by single Worker invocation`. Notification page/cursor work had already completed; no new public comment publication was confirmed.
-- **Authoritative trace:** Cloudflare Workers Observability trace `6b3c09503ba85837b2701a00406986a0`, request `fa02ec9f690942f64ccb552afb3249dd`, Worker script version `7246f58e-a829-438a-a7f2-fe56db0be595`. The invocation recorded 1,355 D1 operations: 1,095 `d1_first`, 248 `d1_run`, 11 `d1_all`, and 1 `d1_batch`. The hot query was repeated single-record lookup `SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?` (1,053 occurrences).
-- **Trigger:** notification sync loaded 500 saved pending notifications and expired 149 older than 72 hours. `expireNotificationReplyWork` performs repeated per-record notification/job reads and writes. This exhausted the Free-plan D1 query-per-Worker-invocation budget before the heartbeat report could be committed.
-- **Safety:** the 149 expired notifications were expired by Rusty's own scheduled cleanup. No manual D1 write, public POST, challenge replay, heartbeat trigger, restart, plan upgrade, or production configuration change was performed during investigation. Visible-unverified and other readback-only notification jobs must remain protected and must never be changed to failed or re-posted by bulk cleanup.
-- **Planned fix:** add a bounded D1 `batch()` expiry path for joined pending-notification records. Preserve the current 72-hour rule, exact job transition rules, readback-only exclusions, and idempotent state guards. Retain the existing single-record fallback for repository adapters without the batch capability. Add regression coverage proving large stale batches stay within the D1 invocation budget and preserve uncertain reply jobs.
-- **Release status:** investigation and patch work only; no production release yet. Candidate branch is `fix/rusty-bulk-expire-stale-notifications-20261227`, based on release head `d580228a5064a5206d221809a6a737bfd52eb0ca`.
+- **CI finding on consolidated queue candidate:** `buildHeartbeatReport` references `reportWorkflowSummary` while constructing the proof object, but the `const` was declared later. JavaScript throws a temporal-dead-zone ReferenceError, cascading into many otherwise unrelated report, notification, and Workflow tests.
+- **Decision:** move the derived summary/history declaration above proof construction without changing its contents or the report schema.
+- **Safety:** no production changes, no public activity, no D1 writes, no deployment.
+## RUSTY-20261227-015 — 2026-12-27T01:41:00Z — preserve v457 continuation carry
 
-- **Patch:** PR #1453 adds a bounded `D1.batch()` expiry path (up to 200 notifications per batch), bulk-resolves legacy deterministic reply-job IDs, and preserves the existing readback-only reason exclusions. The fallback remains for adapters without batch and bulk job lookup support.
-- **Tests:** full offline suite passed **2,473/2,473** (0 failures); fast PR feedback passed; offline CPU profile passed; first-pass writing regression passed. New regression tests prove a 149-notification expiry is one atomic batch, legacy deterministic reply IDs are found in bulk, and visible-unverified/readback-only reply jobs remain held.
-- **Review state:** PR #1453 head `29a364ebe47a45cb57e44960a1928231037e3a0b` is fully green and ready for merge. No production D1 write/migration or live Worker change has been made.
+- Preserve the deployed continuation profile-check summary across every durable public-action continuation.
+- Keep the exact scheduled wake slot key from the current release so same-wake continuations reuse the profile check and later wakes refresh it.
+- Do not replace the existing workflow-instance continuation state with an older branch version.
+
+## RUSTY-20261227-016 — 2026-12-27T01:42:00Z — count reserved comment capacity once
+
+- Pending and uncertain reservations are already included in each durable ledger's committed total.
+- Keep reserved amounts visible as diagnostics, but subtract the committed total only once when calculating remaining shared capacity.
+- Queue-depth planning continues to subtract jobs that have not yet consumed a reservation.
+
+## RUSTY-20261227-014 — 2026-12-27T01:40:00Z — bounded queue recovery and source-freshness safeguards
+
+- Bound notification expiry to three records per sync/selection step; leave remaining expired inbox records for later natural heartbeats and keep them out of reply drafting.
+- Count queued and uncertain comment/reply work before creating more drafts, and cap notification reply queue depth.
+- Expire unsubmitted discussion jobs only when durable source-created timestamps prove they are beyond the 72-hour discovery window.
+- Fail closed before public submission when source freshness evidence is unavailable; never substitute the job's creation timestamp for the source thread timestamp.
+- Preserve visible-unverified actions for GET-only readback and never replay uncertain public submissions.
+- No D1 schema migration or direct production D1 mutation.
 
 ## RUSTY-20261227-011 — 2026-12-27T01:35:00Z — key profile-check reuse to exact scheduled wake
 

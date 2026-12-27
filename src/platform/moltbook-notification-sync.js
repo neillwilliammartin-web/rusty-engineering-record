@@ -1368,11 +1368,14 @@ const POLICY_UPGRADE_FROM_VERSIONS = new Set([
   'notification-reply-draft-v5', 'notification-reply-draft-v4', 'notification-reply-draft-v3'
 ]);
 const MAX_NOTIFICATION_REPLY_AGE_MS = 72 * 60 * 60 * 1000;
+const MAX_NOTIFICATION_EXPIRIES_PER_STEP = 3;
 const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
   'public-readback-not-confirmed',
   'public-readback-unavailable',
   'public-readback-not-found',
-  'retrying-readback-only-recovery'
+  'retrying-readback-only-recovery',
+  'public-comment-visible-verification-pending',
+  'comment-visible-verification-pending'
 ]);
 
 function isNotificationReplyExpired(receivedAt, checkedAt) {
@@ -1478,99 +1481,6 @@ async function expireNotificationReplyWork(repository, notification, checkedAt, 
   return { expired: Boolean(saved?.expiredAt), replyJobExpired, replyJobId: replyJobExpired ? replyJob.id : null };
 }
 
-async function expireNotificationReplyWorkBatch(repository, notifications, checkedAt, expiryReason = 'notification-older-than-72-hours') {
-  const eligible = (Array.isArray(notifications) ? notifications : []).filter(notification =>
-    notification && !notification.acknowledgedAt && !notification.expiredAt && !notification.retiredAt
-  );
-  const result = { expiredNotifications: 0, expiredReplyJobIds: [], warnings: [] };
-  if (!eligible.length) return result;
-
-  const useBatch = typeof repository.expireNotifications === 'function' &&
-    typeof repository.listJobsByIds === 'function' &&
-    eligible.every(notification => Object.hasOwn(notification, 'linkedReplyJob'));
-  if (!useBatch) {
-    for (const notification of eligible) {
-      try {
-        const expiry = await expireNotificationReplyWork(repository, notification, checkedAt, expiryReason);
-        if (expiry.expired) result.expiredNotifications += 1;
-        if (expiry.replyJobExpired && expiry.replyJobId) result.expiredReplyJobIds.push(expiry.replyJobId);
-      } catch (error) {
-        if (isD1DailyResourceLimitError(error)) throw error;
-        result.warnings.push('An old pending notification could not be durably expired; it remains held and will not be drafted in this run.');
-      }
-    }
-    return result;
-  }
-
-  const candidateIdsByNotification = new Map();
-  const candidateJobIds = [];
-  for (const notification of eligible) {
-    if (notification.linkedReplyJob) continue;
-    const linkedJobLookupCompleted = Object.hasOwn(notification, 'linkedReplyJob');
-    const ids = [
-      !linkedJobLookupCompleted ? notification.replyJobId : null,
-      notification.commentId ? deterministicId('notification-reply', notification.commentId) : null,
-      notification.commentId ? deterministicId('notification-reply-short-v1', notification.commentId) : null,
-      notification.commentId ? deterministicId('notification-reply-short-v2', notification.commentId) : null
-    ].filter((id, index, values) => typeof id === 'string' && id && values.indexOf(id) === index);
-    candidateIdsByNotification.set(notification.id, ids);
-    candidateJobIds.push(...ids);
-  }
-
-  const jobsById = new Map();
-  const uniqueJobIds = [...new Set(candidateJobIds)];
-  try {
-    for (let offset = 0; offset < uniqueJobIds.length; offset += 100) {
-      const jobs = await repository.listJobsByIds(uniqueJobIds.slice(offset, offset + 100));
-      if (!Array.isArray(jobs)) throw new Error('notification-expiry-job-batch-read-invalid');
-      for (const job of jobs) if (typeof job?.id === 'string') jobsById.set(job.id, job);
-    }
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    result.warnings.push('Old pending notifications could not be checked against their linked reply jobs; they remain held and will not be drafted in this run.');
-    return result;
-  }
-
-  const entries = eligible.map(notification => {
-    const candidateIds = candidateIdsByNotification.get(notification.id) ?? [];
-    const replyJob = notification.linkedReplyJob ??
-      candidateIds.map(id => jobsById.get(id)).find(Boolean) ?? null;
-    let replyJobUpdate = null;
-    if (replyJob?.kind === 'notification-reply' &&
-        ['queued', 'deferred', 'held'].includes(replyJob.state) &&
-        !READBACK_ONLY_NOTIFICATION_JOB_REASONS.has(replyJob.reason)) {
-      const failed = transitionJob(replyJob, 'failed', {
-        reason: 'notification-reply-expired',
-        nextAttemptAt: null
-      });
-      replyJobUpdate = {
-        ...failed,
-        payload: {
-          ...(replyJob.payload ?? {}),
-          expiredAt: checkedAt,
-          expiryReason
-        }
-      };
-    }
-    return { notification, at: checkedAt, reason: expiryReason, expectedReplyJob: replyJob, replyJobUpdate };
-  });
-
-  try {
-    const saved = await repository.expireNotifications(entries);
-    if (!Array.isArray(saved) || saved.length !== entries.length) {
-      throw new Error('notification-expiry-batch-result-invalid');
-    }
-    result.expiredNotifications = saved.filter(item => item?.notificationExpired === true).length;
-    result.expiredReplyJobIds = saved
-      .filter(item => item?.replyJobExpired === true && typeof item.replyJobId === 'string')
-      .map(item => item.replyJobId);
-  } catch (error) {
-    if (isD1DailyResourceLimitError(error)) throw error;
-    result.warnings.push('A batch of old pending notifications could not be durably expired; they remain held and will not be drafted in this run.');
-  }
-  return result;
-}
-
 function inspectRejectedDraftRetry(job, checkedAt, notificationReceivedAt = null) {
   if (isNotificationReplyExpired(
     notificationReceivedAt ?? job?.payload?.notificationReceivedAt,
@@ -1674,7 +1584,8 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
   ]);
   const result = [];
   for (const notification of records) {
-    if (!notification || notification.acknowledgedAt) continue;
+    if (!notification || notification.acknowledgedAt ||
+        isNotificationReplyExpired(notification.receivedAt, checkedAt)) continue;
     if (!notification.replyJobId) {
       result.push(notification);
       continue;
@@ -2756,7 +2667,36 @@ export function createMoltbookNotificationSynchronizer({
       }
       const records = await listPending(500);
       if (!Array.isArray(records)) throw new TypeError('pending notification reply selection returned an invalid list');
-      const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
+      // Workflow selection must durably retire expired inbox records itself.
+      // Filtering them out without this transition leaves their queued reply
+      // jobs pending forever. Existing public submissions awaiting verification
+      // are preserved by READBACK_ONLY_NOTIFICATION_JOB_REASONS and remain GET-only.
+      let expiredNotificationCount = 0;
+      let expiryAttempts = 0;
+      let expiryBatchLimitReached = false;
+      const expiryWarnings = [];
+      for (const notification of records) {
+        if (!notification || notification.acknowledgedAt || notification.retiredAt ||
+            notification.expiredAt || !isNotificationReplyExpired(notification.receivedAt, at)) continue;
+        if (expiryAttempts >= MAX_NOTIFICATION_EXPIRIES_PER_STEP) {
+          expiryBatchLimitReached = true;
+          continue;
+        }
+        expiryAttempts += 1;
+        try {
+          const expiry = await expireNotificationReplyWork(repository, notification, at);
+          if (expiry.expired) expiredNotificationCount += 1;
+          else if (expiry.reason) expiryWarnings.push('notification-expiry-not-confirmed');
+        } catch {
+          expiryWarnings.push('notification-expiry-write-failed');
+        }
+      }
+      if (expiryBatchLimitReached) expiryWarnings.push('notification-expiry-batch-limit-reached');
+      const activeRecords = records.filter(notification =>
+        !notification?.acknowledgedAt && !notification?.retiredAt &&
+        !notification?.expiredAt && !isNotificationReplyExpired(notification?.receivedAt, at)
+      );
+      const recoverable = await pendingNotificationsNeedingRecovery(activeRecords, repository, at);
       const candidates = [];
       for (const item of recoverable) {
         if (item?.source !== 'moltbook-post-comment' ||
@@ -2792,7 +2732,9 @@ export function createMoltbookNotificationSynchronizer({
       return Object.freeze({
         status: selected ? 'available' : 'empty',
         notificationId: selected?.id ?? null,
-        selectedCount: candidates.length
+        selectedCount: candidates.length,
+        expiredNotificationCount,
+        expiryWarnings: [...new Set(expiryWarnings)].slice(0, 5)
       });
     },
     async draftReplyWorkUnit({ notificationId, checkedAt = clock.now() } = {}) {
@@ -3161,29 +3103,38 @@ export function createMoltbookNotificationSynchronizer({
 
       let expiredNotifications = 0;
       let expiredReplyJobs = 0;
+      let notificationExpiryAttempts = 0;
+      let notificationExpiryBatchLimitReached = false;
       const expiredReplyJobIds = new Set();
       const expiryWarnings = [];
       const expiredPendingNotificationIds = new Set();
-      const expiredPendingNotifications = pendingNotificationRecords.filter(pendingNotification =>
-        isNotificationReplyExpired(pendingNotification?.receivedAt, checkedAt)
-      );
-      // Expired items are never drafted in this wake, even if the durable
-      // batch fails; a later natural heartbeat can safely retry the cleanup.
-      for (const pendingNotification of expiredPendingNotifications) {
-        if (typeof pendingNotification?.id === 'string') expiredPendingNotificationIds.add(pendingNotification.id);
-      }
-      if (expiredPendingNotifications.length) {
-        const expiry = await expireNotificationReplyWorkBatch(repository, expiredPendingNotifications, checkedAt);
-        expiredNotifications += expiry.expiredNotifications;
-        expiryWarnings.push(...expiry.warnings);
-        for (const replyJobId of expiry.expiredReplyJobIds) {
-          if (expiredReplyJobIds.has(replyJobId)) continue;
-          expiredReplyJobIds.add(replyJobId);
-          expiredReplyJobs += 1;
+      for (const pendingNotification of pendingNotificationRecords) {
+        if (!isNotificationReplyExpired(pendingNotification?.receivedAt, checkedAt)) continue;
+        if (notificationExpiryAttempts >= MAX_NOTIFICATION_EXPIRIES_PER_STEP) {
+          notificationExpiryBatchLimitReached = true;
+          continue;
+        }
+        notificationExpiryAttempts += 1;
+        try {
+          const expiry = await expireNotificationReplyWork(repository, pendingNotification, checkedAt);
+          if (expiry.expired) expiredNotifications += 1;
+          if (expiry.replyJobExpired && expiry.replyJobId && !expiredReplyJobIds.has(expiry.replyJobId)) {
+            expiredReplyJobIds.add(expiry.replyJobId);
+            expiredReplyJobs += 1;
+          }
+          expiredPendingNotificationIds.add(pendingNotification.id);
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          expiryWarnings.push('An old pending notification could not be durably expired; it remains held and will not be drafted in this run.');
+          expiredPendingNotificationIds.add(pendingNotification.id);
         }
       }
+      if (notificationExpiryBatchLimitReached) {
+        expiryWarnings.push('Notification expiry is being processed in small batches; remaining old records will be retired on later natural heartbeats.');
+      }
       pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
-        !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
+        !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt &&
+        !isNotificationReplyExpired(item?.receivedAt, checkedAt)
       );
       // Keep the linked-job result from the joined pending-notification read.
       // The comment scan later in this wake can reuse it instead of issuing
@@ -3593,16 +3544,22 @@ export function createMoltbookNotificationSynchronizer({
           .filter(job => job.state === 'queued' || job.state === 'deferred').length;
         summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
         summary.notificationReplyQueueChecked = true;
-        // Queue depth is diagnostic, not a veto on sociability. Draft throughput
-        // stays bounded per wake; the shared free-resource ledger is the only
-        // condition allowed to deny an AI draft.
-        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
-        summary.draftingPausedByBacklog = false;
+        // Do not create reply drafts faster than the bounded queue can publish
+        // them. Old queued jobs otherwise accumulate behind the 15/day sub-cap.
+        const pendingRoom = Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs);
+        const outstandingRoom = Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs);
+        summary.notificationReplyDraftBudget = Math.max(0, Math.min(
+          3, maxDraftsPerSync, pendingRoom, outstandingRoom
+        ));
+        summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0 &&
+          (pendingRoom === 0 || outstandingRoom === 0);
       } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
-        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
-        summary.draftingPausedByBacklog = false;
-        summary.warnings.push('The open notification reply queue could not be checked; continuing with the three-draft per-wake limit.');
+        // Fail closed when queue depth cannot be verified; scanning and
+        // persisting inbox events continues, but no new reply drafts are added.
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByBacklog = true;
+        summary.warnings.push('The open notification reply queue could not be checked; new reply drafts are safely paused.');
       }
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
