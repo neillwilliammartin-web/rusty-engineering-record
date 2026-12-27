@@ -1,3 +1,19 @@
+# Branch / PR status — 2026-12-27T13:58:30Z UTC
+
+## Current release and candidate
+
+- Production release branch `rusty-production-release-20261211` head: `2973b54d8572ef17714c18c74b250a92eaef9c69`. Live production remains Worker v477/version `fcb82935-5c09-46a4-a92e-ee68d69c2a08`, deployment `860d7ebc-b6ee-4230-a460-e0d955924132`, 100% traffic.
+- Merged PR #1499: scheduler priority fix; merge `bf2d7309d79e29b2b8fa906609d6ce0c5b8259dd`.
+- Merged PR #1500: bounded exact-slot Observability read; merge `4ec31a19f63404185f979da28bb44beea29d490b`.
+- Merged PR #1501: release marker trigger; merge `03a75591d41bff5d9ee9ee91ad653044610d038b`.
+- Merged PR #1502: bounded retry for incomplete Workflow error list; merge `2973b54d8572ef17714c18c74b250a92eaef9c69`.
+- **Only open PR #1503:** marker-only, branch `release/after-d1-reset-20261228`, head `58b4f48ead14bb235a76c5baef2debd1cd8046cc`, base `2973b54d8572ef17714c18c74b250a92eaef9c69`, one changed file `RELEASE-MARKER.txt`. Exact-head Source CI 2,514/2,514, fast feedback PASS, first-pass writing 154/154. It explicitly must not be merged before 2026-12-28T00:00:00Z.
+- Latest controlled release #52118533146 stopped before upload at the D1 Free reserve. Reads 3,765,789 > 3,750,000 working ceiling by 15,789; writes 8,347 < 75,000. Do not relax protected reserves. After UTC reset, re-read D1 Insights and merge #1503 only if both working ceilings pass.
+- Previous release blockers: #52115159699 exact CPU row cap fixed by #1500; #52117533686 incomplete Workflow-error inventory fixed by #1502; #52118533146 D1 reserve is genuine daily resource exhaustion. No Worker upload/staging/promotion in any failed attempt.
+- No unrelated open PRs. Do not archive or delete protected release evidence. Canva remains UNVERIFIED; recycle bin unchanged.
+
+---
+
 ## 2026-12-27T12:41:50.973Z UTC — PR #1498 source branch archived; original ref retained
 
 - PR #1498 merged and deployed as Worker version `fcb82935-5c09-46a4-a92e-ee68d69c2a08` at 100%.
