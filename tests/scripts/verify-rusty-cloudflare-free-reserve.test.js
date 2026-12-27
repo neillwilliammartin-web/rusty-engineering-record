@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
+import { getCloudflareAccountAnalyticsToken, withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
   KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
   runCloudflareFreeReserveCheck,
   verifyHistoricalWorkflowInstance
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
+
+test('Cloudflare reserve CLI requires a separate read-only account analytics token', () => {
+  assert.equal(
+    getCloudflareAccountAnalyticsToken({ CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN: '  analytics-read-token  ' }),
+    'analytics-read-token'
+  );
+  assert.throws(
+    () => getCloudflareAccountAnalyticsToken({ CLOUDFLARE_API_TOKEN: 'deployment-token-only' }),
+    /CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN is required/u
+  );
+});
 
 const since = '2026-12-22T00:00:00.000Z';
 const until = '2026-12-22T02:30:00.000Z';
