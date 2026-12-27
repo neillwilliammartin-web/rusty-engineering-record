@@ -601,3 +601,14 @@ For each build, decision, update, patch, test, merge, deployment, verification a
 - **Three changed paths absent from PR #1456's file list:** `src/worker/public-action-workflow-coordinator.js` is byte-identical to production; `src/worker/research-workflow-instance.js` has stronger production Map-based per-action deduplication across full evidence history (candidate used first-match filtering and truncated to four); `tests/worker/research-workflow-instance.test.js` has stronger production assertions using the durable report repository and verifying both actions plus report counters. Thus the candidate-specific work is superseded.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-queue-notification-reporting-20261227-f6c18b3b`; read-back matched exact source SHA.
 - **Preservation:** original source branch remains intact at the exact SHA; no deletion, movement, rewrite or force-update. No runtime/release branch change, deployment, D1 mutation, public Moltbook action, secret/model/budget change or paid service.
+
+
+## 2026-12-27T03:18:37Z — exact PR heads #1440 and #1444–#1449 archived
+
+- **Recorded at:** `2026-12-27T03:18:37Z`; GitHub's ref API does not expose archive-ref creation seconds, so this is the verified read-back/audit timestamp.
+- **PR #1440:** merged docs-only release marker, head `a471e37eaf68abba3a2a6f37fa29ebfc126c98a8`, merge `9e3bf90e1e4a370251e1dcdb458c07f791f16298`; archive ref `archive/recycle-bin/2026-12/branch-release-rusty-v451-event-id-reconciliation-20261227-a471e37e`.
+- **PR #1444:** closed duplicate of merged PR #1443, head `1eb252a40041f831876edf2a658320eab28f4bc8`; archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-reuse-profile-check-on-follow-on-20261227-1eb252a4`.
+- **PR #1446:** closed intermediate consolidated candidate, head `9cd47896eb032cc493c0a2d0c1a8f4b9d4a450a6`; archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-consolidated-heartbeat-report-notification-cap-20261227-9cd47896`.
+- **PR #1448:** closed intermediate v2 candidate, head `a152fe2e4a941eb2a48965c7ab8afa43d93e2f5e`; archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-consolidated-heartbeat-report-notification-cap-20261227-v2-a152fe2e`.
+- **PR #1449:** closed intermediate v3 candidate, head `e46a2f0f81108f93bc9f6d5896ff009c5667696f`; archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-consolidated-heartbeat-report-notification-cap-20261227-v3-e46a2f0f`.
+- All five archive refs were independently read back at their exact source SHAs. Original source branches remain intact; no deletion, movement, rewrite or force-update. No runtime/release branch mutation, production deployment, D1 write/migration, Worker/Cron/Workflow/secret/model/budget change or public Moltbook action occurred.
