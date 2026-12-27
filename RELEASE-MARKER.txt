@@ -1,3 +1,14 @@
+## 2026-12-27T09:31:24.130Z UTC — explicit chronological ordering for scheduled Cron CPU GraphQL reads
+
+- Controlled release #52087921196 passed exact-head/owner-merged PR authorization, artifact and offline proof, production/staging/isolated dry-runs, no D1 migration/write checks, and account-wide D1 reserve. It stopped before upload because partition 2 remained 47/48 after PR #1483's targeted recovery; the runner's targeted lookup for `2026-12-27T07:45:00Z` returned zero matching records.
+- Independent read-only Cloudflare GraphQL read for `2026-12-27T07:15:00Z`–`08:15:00Z` returned the actual successful 07:45:46 invocation (4.576 ms CPU). The same query with `orderBy: [datetime_ASC]` returned the same real record. Two adjacent 24-hour windows over the exact 10-minute-buffered 48-hour interval also returned 48/48 each with explicit chronological ordering.
+- Candidate change: add `orderBy: [datetime_ASC]` to the shared `workersInvocationsScheduled` GraphQL query used by both 24-hour partitions and targeted missing-slot lookups. Regression tests require the explicit sort on both normal and targeted reads.
+- Cloudflare Analytics guidance recommends explicit sorting for more consistent GraphQL results. This is a read-only release-preflight query change; it does not change the 10-minute ingestion boundary, exact 48-hour lookback, 96 natural :15/:45 slots, 48/48 partition requirement, targeted recovery limits, CPU thresholds, Free/D1 reserves or final strict validation.
+- Any incomplete, duplicate, invalid, wrong-script, wrong-status, wrong-Cron or ambiguous evidence still blocks release. No sample is fabricated or substituted. No Worker runtime/configuration, D1/KV, Workflow, Cron, model, secret, budget or public-action safeguard changes.
+- This marker is part of the same candidate PR so its exact merge SHA triggers the existing controlled production release. No manual dispatch, direct upload, staging promotion or gate bypass. Production remains v471 until independent readback proves otherwise.
+
+---
+
 ## 2026-12-27T09:24:32.861Z — targeted scheduled-CPU slot recovery candidate validated and merged; controlled release approval marker
 
 **Exact merged source:** PR #1483, merge SHA `6629fc50a9785158324e4a4f2a6d948589ffa283`, owner-merged at 09:22:42 UTC.
