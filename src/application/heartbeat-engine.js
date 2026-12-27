@@ -19,6 +19,7 @@ import { moltbookWritingPlaybook } from '../content/moltbook-performance-guidanc
 import { executeCommunityActionJob } from './community-action-executor.js';
 import { getSharedCommentReplyBudget } from '../domain/shared-comment-reply-budget.js';
 import { getProfileCommentPacingHold } from '../domain/profile-comment-pacing.js';
+import { DISCUSSION_MAX_AGE_HOURS } from '../research/discussion-candidate-policy.js';
 import { hasUnverifiedCryptoPaymentInstruction } from '../content/moltbook-comment-draft.js';
 import { MAX_COMMENT_ACTIONS_PER_HEARTBEAT, canAttemptCommentAction, commentActionsUsed, recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
 
@@ -28,6 +29,7 @@ const NOTIFICATION_REPLY_FAIRNESS_DELAY_MS = 30 * 60_000;
 // for less than 24 hours into the next London day; never publish stale slots.
 const POST_RECOVERY_WINDOW_MS = 24 * 60 * 60_000;
 const SCHEDULED_POST_REPAIR_LIMIT = 1;
+const MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN = 10;
 const PUBLIC_ACTION_KINDS = new Set(['post', 'ordinary-comment', 'notification-reply', 'follow-agent', 'thread-participation']);
 const READBACK_HELD_POST_EXPIRY_REASONS = new Set([
   'public-readback-not-confirmed',
@@ -2433,12 +2435,65 @@ export async function runHeartbeat(input, ports) {
     }
     return selected;
   };
+  let staleDiscussionJobsExpired = 0;
+  const expireStaleDiscussionJobs = async () => {
+    if (staleDiscussionJobsExpired >= MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN ||
+        typeof ports.storage.listPublicActionStatesForJobs !== 'function') return;
+    const candidates = input.jobs
+      .filter(candidate => candidate?.kind === 'thread-participation' &&
+        ['queued', 'deferred'].includes(candidate.state) &&
+        !candidate.payload?.communityReservationKey)
+      .sort((a, b) => (Date.parse(a.scheduledAt ?? a.createdAt ?? '') || 0) -
+        (Date.parse(b.scheduledAt ?? b.createdAt ?? '') || 0))
+      .slice(0, MAX_STALE_DISCUSSION_JOBS_EXPIRED_PER_RUN - staleDiscussionJobsExpired);
+    const stale = [];
+    for (const candidate of candidates) {
+      let candidateRecord = null;
+      if (!candidate.payload?.sourceCreatedAt && typeof ports.storage.getResearchRecord === 'function') {
+        try {
+          candidateRecord = await ports.storage.getResearchRecord('discussion-candidate:' + candidate.sourceId);
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          continue;
+        }
+      }
+      const sourceCreatedAt = candidate.payload?.sourceCreatedAt ??
+        candidateRecord?.sourceCreatedAt ?? candidate.scheduledAt ?? candidate.createdAt;
+      const sourceCreatedAtMs = Date.parse(sourceCreatedAt ?? '');
+      if (!Number.isFinite(sourceCreatedAtMs) || sourceCreatedAtMs > nowMs) continue;
+      if (nowMs - sourceCreatedAtMs > DISCUSSION_MAX_AGE_HOURS * 60 * 60_000) stale.push(candidate);
+    }
+    if (!stale.length) return;
+    let states;
+    try {
+      states = await ports.storage.listPublicActionStatesForJobs(stale.map(candidate => candidate.id));
+    } catch (error) {
+      if (isD1DailyResourceLimitError(error)) throw error;
+      return;
+    }
+    const jobsWithPublicIntent = new Set((Array.isArray(states) ? states : [])
+      .filter(state => state?.intent).map(state => state.jobId));
+    for (const candidate of stale) {
+      if (jobsWithPublicIntent.has(candidate.id) || candidate.payload?.communityReservationKey) continue;
+      const expired = transitionJob(candidate, 'failed', {
+        reason: 'discussion-expired',
+        nextAttemptAt: null,
+        updatedAt: now
+      });
+      await ports.storage.updateJob(expired);
+      const index = input.jobs.findIndex(item => item.id === candidate.id);
+      if (index >= 0) input.jobs[index] = expired;
+      staleDiscussionJobsExpired += 1;
+    }
+  };
   const refreshOpenJobs = async () => {
     const refreshed = typeof ports.storage.listDueJobs === 'function'
       ? await ports.storage.listDueJobs(refreshClock(), 500)
       : typeof ports.storage.listOpenJobs === 'function'
         ? await ports.storage.listOpenJobs(500) : null;
     if (refreshed) input.jobs.splice(0, input.jobs.length, ...refreshed);
+    now = refreshClock();
+    await expireStaleDiscussionJobs();
   };
   // Re-read durable jobs after the inbox await. A retry can become due during
   // that read, and the in-memory snapshot may also be stale after a continuation.
