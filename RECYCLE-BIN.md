@@ -3950,3 +3950,11 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Existing archive:** `archive/recycle-bin/2026-12/branch-fix-rusty-reuse-profile-check-same-wake-final-20261227-1b9afbb` already preserves the identical commit SHA.
 - **Disposition:** no duplicate archive ref was created. The additional source ref is retained unchanged; the exact commit is already recoverable from the existing archive snapshot. No deletion or rewrite.
 - **Separate protected candidate:** `fix/rusty-refresh-workflow-version-20261227` remains outside the recycle bin because it is eight commits ahead of the active release branch and contains unique release-workflow and regression-test changes. It has no open PR; preserve for review rather than classify as obsolete.
+
+
+# Branch reconciliation note — 2026-12-27T05:36:00Z
+
+- **Protected candidate:** `fix/rusty-refresh-workflow-version-20261227`, tip `fd5b8141d67e4f4af8c696395cca947c445baddf`. Eight commits ahead of `rusty-production-release-20261211`; includes unique live-release workflow, runbook and staging-test changes. No open PR located. Retain for review; do not archive or deploy by assumption.
+- **Protected candidate:** `fix/workflow-failure-ledger-20261224`, tip `9d352f36dadec6528c35ff420f9b90987002139f`. Four commits ahead of the release branch; contains unique Workflow failure-reporting and lease-preservation implementation/tests. No PR located. Retain pending review and integration assessment.
+- **Protected candidate:** `fix/rusty-writing-notification-reliability-20261216`, tip `078f75722725912f0ab5a58752dacf66a26e81b2`. Contains unique reporting regression coverage for later follow reconciliation without double-counting attempts. No PR located. Retain pending comparison with current mainline behavior.
+- **Disposition:** all three source refs remain unchanged. No deletion, archive snapshot, deployment, production data change or public Moltbook action was performed.
