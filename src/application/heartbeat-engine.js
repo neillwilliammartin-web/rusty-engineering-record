@@ -1802,6 +1802,11 @@ export async function runHeartbeat(input, ports) {
   // here before selecting any public action.
   const effectiveWorkProfile = resolveEffectiveWorkProfile(input);
   input.workProfile = effectiveWorkProfile;
+  // Workflow continuations share one heartbeat lease but are separate durable work units.
+  // Scope repeatable diagnostic events so a later unit cannot conflict with an earlier event.
+  const eventIdScope = typeof input.eventScopeId === 'string' &&
+    /^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,127}$/u.test(input.eventScopeId)
+    ? ':' + input.eventScopeId : '';
 
   let now = timestamp(ports.clock.now());
   let nowMs = Date.parse(now);
@@ -1892,7 +1897,7 @@ export async function runHeartbeat(input, ports) {
     if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
       const verified = input.profileCheckSummary.available;
       await ports.storage.recordHeartbeatEvent({
-        id: `${input.runId}:profile-check`,
+        id: `${input.runId}${eventIdScope}:profile-check`,
         heartbeatId: input.logicalHeartbeatId,
         at: now,
         type: verified ? 'profile-check-completed' : 'profile-check-unavailable',
@@ -2187,7 +2192,7 @@ export async function runHeartbeat(input, ports) {
       };
       if (typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
         await ports.storage.recordHeartbeatEvent({
-          id: `${input.runId}:notification-inbox-unavailable`,
+          id: `${input.runId}${eventIdScope}:notification-inbox-unavailable`,
           heartbeatId: input.logicalHeartbeatId,
           at: now,
           type: 'notification-inbox-unavailable',
@@ -2241,7 +2246,7 @@ export async function runHeartbeat(input, ports) {
   if (partialInboxSync?.available === true && partialInboxSync.notificationInboxReadFailed === true &&
       typeof ports.storage.recordHeartbeatEvent === 'function' && input.logicalHeartbeatId) {
     await ports.storage.recordHeartbeatEvent({
-      id: `${input.runId}:notification-inbox-unavailable`,
+      id: `${input.runId}${eventIdScope}:notification-inbox-unavailable`,
       heartbeatId: input.logicalHeartbeatId,
       at: now,
       type: 'notification-inbox-unavailable',
