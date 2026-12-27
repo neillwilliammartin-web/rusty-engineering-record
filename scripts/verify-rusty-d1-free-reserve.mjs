@@ -349,7 +349,7 @@ export const FREE_PLAN_LIMITS = Object.freeze({
   workerCpuLimitMs: 10,
   workerCronCpuP95WorkingLimitMs: 10,
   workerCronCpuLookbackHours: 48,
-  workerCronCpuIngestionDelayMinutes: 10,
+  workerCronCpuIngestionDelayMinutes: 30,
   workflowCpuLookbackHours: 6,
   workflowStepsPerDay: 3_000,
   workflowStepsWorkingLimit: 2_400,
@@ -466,12 +466,23 @@ function mergeScheduledCpuAnalytics(accountAnalyticsResponse, scheduledCpuRespon
     const groups = scheduledAccounts[0]?.workersInvocationsScheduled;
     requireCondition(Array.isArray(groups),
       'Cloudflare scheduled CPU analytics omitted the Cron history; Free-reserve check fails closed.');
-    const expectedCount = expectedNaturalCronSlots(
-      scheduledCpuWindows[index].from,
-      scheduledCpuWindows[index].to
-    ).size;
-    requireCondition(groups.length === expectedCount,
-      `Cloudflare scheduled CPU analytics window ${index + 1} returned ${groups.length} of ${expectedCount} expected natural Cron rows; Free CPU compliance cannot be verified.`);
+    const window = scheduledCpuWindows[index];
+    const expectedSlots = expectedNaturalCronSlots(window.from, window.to);
+    const receivedSlots = new Set();
+    let validCount = 0;
+    for (const group of groups) {
+      const timestamp = Date.parse(group?.scheduledDatetime ?? '');
+      if (!Number.isFinite(timestamp)) continue;
+      validCount += 1;
+      receivedSlots.add(Math.floor(timestamp / 60_000));
+    }
+    const missingSlots = [...expectedSlots]
+      .filter(slot => !receivedSlots.has(slot))
+      .slice(0, 6)
+      .map(slot => new Date(slot * 60_000).toISOString());
+    requireCondition(groups.length === expectedSlots.size &&
+      validCount === expectedSlots.size && missingSlots.length === 0,
+    `Cloudflare scheduled CPU analytics window ${index + 1} [${window.from}, ${window.to}) returned ${groups.length}/${expectedSlots.size} rows (${validCount} valid); missing slots: ${missingSlots.join(', ') || 'none identifiable'}; Free CPU compliance cannot be verified.`);
     return groups;
   });
   return {
@@ -1290,7 +1301,7 @@ export async function runCloudflareFreeReserveCheck({
   const since = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
   const until = date.toISOString();
   // Cloudflare's scheduled-invocation analytics can lag the most recent Cron.
-  // End the 48-hour CPU window ten minutes behind wall-clock time so the
+  // End the 48-hour CPU window thirty minutes behind wall-clock time so the
   // newest scheduled slot has time to appear; daily account totals still use
   // the current 'until' timestamp above.
   const { cpuStart, cpuUntil } = minuteAlignedCpuWindow(date);
