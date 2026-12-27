@@ -769,15 +769,82 @@ async function preserveOneDayScheduledPostRecovery(input, ports, candidate, now,
   return true;
 }
 
-async function expireStaleScheduledPosts(input, ports, now) {
+function createPublicActionStateLookup(storage) {
+  const cache = new Map();
+  const unavailable = Object.freeze({ available: false, intent: null, outcome: null });
+
+  async function load(jobIds) {
+    const ids = [...new Set((Array.isArray(jobIds) ? jobIds : [])
+      .filter(id => typeof id === 'string' && id.trim()).map(id => id.trim()))];
+    const missing = ids.filter(id => !cache.has(id));
+    if (!missing.length) return;
+
+    if (typeof storage.listPublicActionStatesForJobs === 'function') {
+      for (let offset = 0; offset < missing.length; offset += 500) {
+        const chunk = missing.slice(offset, offset + 500);
+        try {
+          const states = await storage.listPublicActionStatesForJobs(chunk);
+          if (!Array.isArray(states)) throw new Error('public-action-state-bulk-read-invalid');
+          const byJobId = new Map(states.map(state => [state.jobId, state]));
+          for (const id of chunk) {
+            const state = byJobId.get(id);
+            cache.set(id, {
+              available: true,
+              intent: state?.intent ?? null,
+              outcome: state?.outcome ?? null
+            });
+          }
+        } catch (error) {
+          if (isD1DailyResourceLimitError(error)) throw error;
+          for (const id of chunk) cache.set(id, unavailable);
+        }
+      }
+      return;
+    }
+
+    for (const id of missing) {
+      try {
+        if (typeof storage.getPublicActionIntent !== 'function') {
+          cache.set(id, unavailable);
+          continue;
+        }
+        const intent = await storage.getPublicActionIntent(id);
+        const outcome = intent && typeof storage.getPublicOutcome === 'function'
+          ? await storage.getPublicOutcome(intent.id ?? id) : null;
+        cache.set(id, { available: true, intent: intent ?? null, outcome: outcome ?? null });
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        cache.set(id, unavailable);
+      }
+    }
+  }
+
+  return {
+    load,
+    async get(jobId) {
+      await load([jobId]);
+      return cache.get(jobId) ?? unavailable;
+    },
+    invalidate(jobId) {
+      cache.delete(jobId);
+    }
+  };
+}
+
+async function expireStaleScheduledPosts(input, ports, now, publicActionStateLookup) {
   const todayLondon = getLondonDate(now);
   const nowMs = Date.parse(now);
-  for (const candidate of input.jobs) {
+  const candidates = input.jobs.filter(candidate => {
     const queuedOrDeferred = ['queued', 'deferred'].includes(candidate.state);
     const heldForReadback = candidate.state === 'held' &&
       READBACK_HELD_POST_EXPIRY_REASONS.has(candidate.reason);
-    if (candidate.kind !== 'post' || !candidate.payload?.postSlotKey ||
-        (!queuedOrDeferred && !heldForReadback)) continue;
+    return candidate.kind === 'post' && candidate.payload?.postSlotKey &&
+      (queuedOrDeferred || heldForReadback);
+  });
+  // Read all existing post intents/outcomes in one bounded bulk lookup. The
+  // same cached states are reused by held-post recovery and readback selection.
+  await publicActionStateLookup.load(candidates.map(candidate => candidate.id));
+  for (const candidate of candidates) {
     let scheduledLondonDate = null;
     if (typeof candidate.scheduledAt === 'string') {
       try { scheduledLondonDate = getLondonDate(candidate.scheduledAt); }
@@ -794,15 +861,9 @@ async function expireStaleScheduledPosts(input, ports, now) {
 
     // An existing public intent must always be reconciled by readback, never
     // expired or converted into a fresh scheduled-post attempt.
-    let savedIntent;
-    try {
-      if (typeof ports.storage.getPublicActionIntent !== 'function') continue;
-      savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-    } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
-      continue;
-    }
-    if (savedIntent) continue;
+    const actionState = await publicActionStateLookup.get(candidate.id);
+    if (!actionState.available || actionState.intent) continue;
+    const savedIntent = actionState.intent;
     if (await preserveOneDayScheduledPostRecovery(input, ports, candidate, now, todayLondon, nowMs, savedIntent)) continue;
 
     const expiredPayload = {
@@ -820,7 +881,7 @@ async function expireStaleScheduledPosts(input, ports, now) {
   }
 }
 
-async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs) {
+async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs, publicActionStateLookup) {
   // Recover held scheduled posts once per natural heartbeat within the 24-hour
   // recovery window. The existing UTC daily post cap still applies, so recovery
   // never adds allowance.
@@ -858,6 +919,10 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     'ai-post-ai-response-output-limited',
     'scheduled-post-slot-expired'
   ]);
+  await publicActionStateLookup.load((Array.isArray(heldJobs) ? heldJobs : [])
+    .filter(candidate => candidate?.kind === 'post' && candidate.state === 'held' &&
+      recoverableReasons.has(candidate.reason) && candidate.payload?.postSlotKey)
+    .map(candidate => candidate.id));
   for (const candidate of Array.isArray(heldJobs) ? heldJobs : []) {
     if (recoveredThisHeartbeat >= 1) break;
     const payload = candidate?.payload ?? {};
@@ -903,14 +968,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
       // Reconcile a missed same-day slot explicitly once its bounded catch-up
       // window closes. Never expire an action with a saved public intent:
       // that still requires readback-only reconciliation.
-      let expiredIntent;
-      try {
-        expiredIntent = await ports.storage.getPublicActionIntent(candidate.id);
-      } catch (error) {
-        if (isD1DailyResourceLimitError(error)) throw error;
-        continue;
-      }
-      if (expiredIntent) continue;
+      const expiredActionState = await publicActionStateLookup.get(candidate.id);
+      if (!expiredActionState.available || expiredActionState.intent) continue;
       if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
       const expired = createJob({
         ...candidate,
@@ -930,15 +989,8 @@ async function releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs)
     // remain bounded by the 48-wake/24-hour window; technical retries keep their
     // tighter count. The UTC daily post cap still applies before every write.
 
-    let savedIntent;
-    try {
-      savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-    } catch (error) {
-      if (isD1DailyResourceLimitError(error)) throw error;
-      // An unreadable intent is not proof that no public action was started.
-      continue;
-    }
-    if (savedIntent) continue;
+    const actionState = await publicActionStateLookup.get(candidate.id);
+    if (!actionState.available || actionState.intent) continue;
 
     if (!input.jobs.some(job => job.id === candidate.id)) input.jobs.push(candidate);
     const recoveryReason = editorialRecovery
@@ -1933,8 +1985,9 @@ export async function runHeartbeat(input, ports) {
       });
     }
   }
-  await expireStaleScheduledPosts(input, ports, now);
-  await releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs);
+  const publicActionStateLookup = createPublicActionStateLookup(ports.storage);
+  await expireStaleScheduledPosts(input, ports, now, publicActionStateLookup);
+  await releaseBoundedHeldScheduledPostRecovery(input, ports, now, nowMs, publicActionStateLookup);
   if (heartbeatDeadlineReached(input, ports)) return finishAtHeartbeatDeadline(input, ports);
 
   // A full daily post allowance parks post work only. It must not stop comments,
@@ -1978,48 +2031,29 @@ export async function runHeartbeat(input, ports) {
       isDue({ ...candidate, state: 'queued' }, nowMs));
     const unchecked = candidates.filter(candidate => !readbackRecoveryCheckCache.has(candidate.id));
     if (unchecked.length) {
-      if (typeof ports.storage.listPublicActionStatesForJobs === 'function') {
-        try {
-          const states = await ports.storage.listPublicActionStatesForJobs(unchecked.map(candidate => candidate.id));
-          if (!Array.isArray(states)) throw new Error('public-action-state-bulk-read-invalid');
-          const byJobId = new Map(states.map(state => [state.jobId, state]));
-          for (const candidate of unchecked) {
-            const state = byJobId.get(candidate.id);
-            if (!state?.intent) {
-              readbackRecoveryCheckCache.set(candidate.id, false);
-              continue;
-            }
-            const outcome = state.outcome ?? null;
-            const outcomeAllowsReadback = !outcome || outcome.publicReadback === 'visible-unverified' ||
-              (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
-                !['visible', 'not-visible'].includes(outcome.resolution?.state));
-            readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
-          }
-        } catch (error) {
-          if (isD1DailyResourceLimitError(error)) throw error;
-          // A failed bulk lookup is not evidence that an intent is absent.
-          for (const candidate of unchecked) readbackRecoveryCheckCache.set(candidate.id, true);
-        }
-      } else if (typeof ports.storage.getPublicActionIntent === 'function') {
+      try {
+        await publicActionStateLookup.load(unchecked.map(candidate => candidate.id));
         for (const candidate of unchecked) {
-          try {
-            const savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
-            if (!savedIntent) {
-              readbackRecoveryCheckCache.set(candidate.id, false);
-              continue;
-            }
-            const outcome = typeof ports.storage.getPublicOutcome === 'function'
-              ? await ports.storage.getPublicOutcome(candidate.id) : null;
-            const outcomeAllowsReadback = !outcome || outcome.publicReadback === 'visible-unverified' ||
-              (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
-                !['visible', 'not-visible'].includes(outcome.resolution?.state));
-            readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
-          } catch (error) {
-            if (isD1DailyResourceLimitError(error)) throw error;
-            // An unreadable intent/outcome remains held; never guess and never submit.
+          const state = await publicActionStateLookup.get(candidate.id);
+          if (!state.available) {
+            // A failed bulk lookup is not evidence that an intent is absent.
             readbackRecoveryCheckCache.set(candidate.id, true);
+            continue;
           }
+          if (!state.intent) {
+            readbackRecoveryCheckCache.set(candidate.id, false);
+            continue;
+          }
+          const outcome = state.outcome ?? null;
+          const outcomeAllowsReadback = !outcome || outcome.publicReadback === 'visible-unverified' ||
+            (['accepted', 'timeout', 'unknown-before-recovery'].includes(outcome.transportOutcome) &&
+              !['visible', 'not-visible'].includes(outcome.resolution?.state));
+          readbackRecoveryCheckCache.set(candidate.id, outcomeAllowsReadback);
         }
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        // A failed bulk lookup is not evidence that an intent is absent.
+        for (const candidate of unchecked) readbackRecoveryCheckCache.set(candidate.id, true);
       }
     }
     for (const candidate of candidates) {
@@ -2061,6 +2095,8 @@ export async function runHeartbeat(input, ports) {
         if (isD1DailyResourceLimitError(error)) throw error;
         continue;
       }
+      publicActionStateLookup.invalidate(candidate.id);
+      readbackRecoveryCheckCache.delete(candidate.id);
       if (result?.readbackRequestUsed === true) threadRecoveryJobsRemaining -= 1;
       if (result?.readbackOnlyRecovery !== true) continue;
       heldReadbackRecoveryIds.delete(candidate.id);
