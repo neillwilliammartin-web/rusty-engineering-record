@@ -349,6 +349,8 @@ test('Profile B runs all seven protected discovery sources on every wake', async
   const communityFeeds = feedCalls.filter(call => call.submolt).map(call => call.submolt);
   const searchCalls = calls.filter(call => call.kind === 'search');
   assert.deepEqual(globalFeeds, ['hot', 'new', 'rising']);
+  assert.deepEqual(calls.map(call => call.kind), ['feed', 'feed', 'feed', 'feed', 'feed', 'search', 'search'],
+    'Profile B must exhaust both protected community feeds before supplementary searches');
   assert.equal(searchCalls.length, 2);
   assert.equal(new Set(searchCalls.map(call => call.query)).size, 2);
   assert.equal(communityFeeds.length, 2);
