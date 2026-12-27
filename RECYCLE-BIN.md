@@ -4113,3 +4113,13 @@ All listed original refs remain untouched. No branch deletion, force-update, pro
 # Audit correction — 2026-12-27T05:46:52Z
 
 - Correction to the 05:46:39Z inventory note: the initial triage covered **15** unregistered source branches, not 20. The attempted 20-branch batch did not execute because the tool-call limit was reached. The 15 inspected branches produced no archive action; closed-unmerged and no-PR candidates remain preserved pending full equivalence review.
+
+
+# Branch reconciliation note — 2026-12-27T05:49:17Z
+
+- **Protected, no PR located:** `fix/comment-editorial-floor-20261225` tip `e04d522da60dcaa00afd8e830ad7d4bb81ccb3c4` is nine commits ahead of its common base with the production release branch; retain pending a content-level replacement check.
+- **Protected, no PR located:** `fix/comment-fairness-50-cap-and-post-recovery-20261223` tip `c53fd471848d75a59a6b98b990b096cc751582a1` is four commits ahead of its common base; retain pending a content-level replacement check.
+- **Protected:** `fix/explicit-verified-post-reporting` tip `61247bc504914695e1e3d5877d03d6b2cf1aa19e` has two commits beyond the release branch's common base; do not archive without confirming its exact reporting changes are represented elsewhere.
+- **Protected exact tip:** `fix/rusty-heartbeat-import-policy-alignment-20261226-v2` is `b32be923dd7f7671413dbe830237b27b6c453d8d`. PR #1401 records a fixture correction that was not accepted; retain this exact historical candidate until its test-only difference is reconciled.
+- **Existing archives independently checked:** `fix/durable-daily-post-count-20261223` (`dbf3cb8ea4f5eacc24c0f30d4ba3f49594a4ea69`) and `fix/heartbeat-public-verification-counts` (`d1b43dd19701a7656acb09cf52f6d5d06e6e1b3a`) already have registered archive refs pointing to those exact SHAs; no duplicate refs created.
+- **Disposition:** all protected source refs remain unchanged. No deletion, rewrite, deployment, production data change or public Moltbook action.
