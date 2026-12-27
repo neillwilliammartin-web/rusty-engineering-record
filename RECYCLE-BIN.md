@@ -8678,3 +8678,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five first-pass/reliability refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - `rusty-first-pass-release-candidate-v2-20261217` has no matching PR; preserve. #662 first-pass release fix, #508/#506 writing-fix (same source head), and #593 writing-quality v2 are closed unmerged; preserve. #575 discovery/readback/first-pass reliability is merged and source equals exact PR head/archive.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:56:45.914Z UTC — root-level `rusty-` discussion repair and release-note audit, batch 11 (10 branches)
+
+- Ten source refs independently compared with their existing archive refs; all ten exact SHA matches, including the shared-head archive used by both `rusty-discussion-repair-diagnostic` and `rusty-discussion-repair-final`.
+- PRs #776 and #207 merged. PRs #769/#774/#771/#773/#770/#768/#772/#624 are closed unmerged; preserve all corresponding branches and evidence. #771's recorded PR head is one commit behind the current diagnostic branch tip; #770's recorded PR head is two commits behind the current final-CI branch tip. Keep both current tails; do not substitute the older PR heads for the current source tips.
+- Shared current tip `83c54044105691cf739465443ff2223aa36dc980` for diagnostic/final discussion-repair aliases remains represented by one exact archive ref; do not create duplicate snapshots.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow, synthetic heartbeat, challenge replay or public Moltbook activity.
