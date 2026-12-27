@@ -4478,3 +4478,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-0515-writing-verification-readback-20261215` — `2acd3b1eadb36c32073eb81c57f4879be16705bf`; no matching PR found; retain.
 - `fix/rusty-0545-compact-reply-prompt-fit-20261215` — `ad1839cbd918084ac46c7cde66a5b892ace64958`; PR #419 merged and branch tip contained in merge (0 ahead / 1 behind). Existing archive path without suffix was already present at exact SHA. A second exact-SHA alias ending `-ad1839cb` was inadvertently created during verification; both refs point to the same immutable commit and are now explicitly documented. No original ref was deleted.
 - PR #417/#419 and all branch SHAs were verified. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Protected-branch review audit — 2026-12-27T06:00:14Z
+
+- Reviewed eight unregistered source branches; **none archived** because none met the safe exact-merged-successor rule.
+- `fix/consolidated-heartbeat-0615-1215-20261226` tip `90a568d69531fff16ba3d0e150825df0eb2ede0f` was compared with merged PR #1419 merge `fb9326fc1b1e25d540fd748cb723bc73ee90d6bd`: diverged, 14 commits ahead / 18 behind, with distinct AI-writing, quality-spec, runtime and tests. Preserve in full.
+- `fix/profile-a-notification-recovery-verified-20261225` tip `1654b64cd68a9135bedb96f74460b71e03741e32` is exact head of closed-unmerged PR #1337. Preserve.
+- `fix/record-profile-b-0645-triaged-workflow-error-20261224` tip `0ef8be4f72d6f13118f55e4ea9de35af7787e2d2` has no matching PR found. Preserve pending ownership/equivalence review.
+- `fix/rusty-99-first-pass-plus-forum-diversity-20261215` (#394), `fix/rusty-99-reliability-diversity-final-20261215` (#397), `fix/rusty-99-reliability-diversity-rebased-20261215` (#396), `fix/rusty-99-reliability-diversity-release-20261215` (#399), and `fix/rusty-256-first-pass-comments-release-20261215` (#401) are closed unmerged PR candidates. No verified merged successor or full replacement equivalence was established. Preserve all five; do not infer supersession from similar titles.
+- Operator handbook and recycle-bin register were read before the decision. No branch refs created, deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
