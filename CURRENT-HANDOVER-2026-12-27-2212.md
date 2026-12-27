@@ -2051,3 +2051,14 @@ Continue candidate/ from the next ten original branches after candidate/cpu-redu
 ## Next safe step
 
 Continue feat/ from the next ten branches after feat/rusty-confident-comebacks-adult-voice-20261213. Then screen integration/, chore/ and perf/ families in bounded batches, protecting closed-unmerged, no-PR and unique-tail work. Re-read RECYCLE-BIN.md and this handover before any material decision. Keep PR #1503's D1 gate separate.
+
+
+## 2026-12-27T23:32:36.676Z UTC — feat/ cleanup checkpoint, batch 2
+
+- Ten feat/ refs screened after the first feature batch. Five existing archive refs independently re-read at exact current source SHAs (discussion-variety, final-one-candidate current-base, first-pass 99%, full-voice variety, and heartbeat-import-v1 current-main #1394).
+- Preserve evidence-packet-hardening-main and heartbeat-evidence-hardening (no PR); heartbeat-import-v1 #1392 and review #1393 (closed unmerged); heartbeat-packet-validator (no PR). No new archive refs or original-ref changes.
+- RECYCLE-BIN.md batch-2 record committed and read back: b1d9ddd221f6a1755315776ef3311acb731642f4.
+
+## Next safe step
+
+Continue feat/ from the next ten branches after feat/rusty-heartbeat-packet-validator-20261226. Keep closed-unmerged and no-PR branches protected; exact archive snapshots alone do not make them eligible for retirement. Re-read the register and handover before further decisions.
