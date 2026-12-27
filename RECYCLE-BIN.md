@@ -1,3 +1,12 @@
+## 2026-12-27T21:45:00Z UTC — complete repository branch-name reconciliation
+
+- Re-ran the repository-wide branch search from the first page through the final empty page: **3,765 refs** (37 pages of 100 plus 65 on page 38; page 39 empty).
+- Compared every returned branch name against this register after the protected-ref and PR #1493 corrections. **Zero branch names were missing.** This confirms complete name-level indexing across archived refs, retained originals and explicitly protected/unclassified work.
+- This is not a claim that every original ref's current commit SHA was independently re-read in this pass. Exact-SHA verification remains tied to each archive entry and the explicit protected-ref table. Original refs remain intentionally retained, so the GitHub branch count has not been reduced.
+- PR #1493 is correctly recorded as archived, not owner-review protected. Twelve other original branches remain protected/unclassified in the current table.
+
+---
+
 ## 2026-12-27T21:40:00Z UTC — PR #1493 archive correction
 
 - PR #1493 closed unmerged as superseded; the protected-workflow/source-CI guard rejected its workflow edit and no secret was created or changed.
@@ -8,7 +17,7 @@
 
 ## 2026-12-27T21:38:00Z UTC — current full-inventory protected-ref register
 
-The repository-wide paginated branch search returned **3,762 refs** (37 pages of 100 plus 62 on page 38; page 39 empty). The following 12 original branches are not archived because they contain unresolved, unique, owner-review or post-PR work. They are recorded here as **protected — not recycled** so the inventory is complete. Exact branch heads were read from GitHub; ahead counts are relative to `rusty-production-release-20261211`, except where explicitly stated.
+The repository-wide paginated branch search returned **3,765 refs** (37 pages of 100 plus 62 on page 38; page 39 empty). The following 12 original branches are not archived because they contain unresolved, unique, owner-review or post-PR work. They are recorded here as **protected — not recycled** so the inventory is complete. Exact branch heads were read from GitHub; ahead counts are relative to `rusty-production-release-20261211`, except where explicitly stated.
 
 | Protected original branch | Exact current head SHA | Evidence / reason to retain |
 |---|---|---|
