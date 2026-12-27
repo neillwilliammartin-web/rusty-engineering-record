@@ -410,3 +410,7 @@ When a 24-hour scheduled Cron query returns fewer rows than its exact expected :
 
 ### Exact-minute targeted recovery — 27 December 2026
 When a partition is missing one or more expected scheduled Cron slots, the verifier queries each missing slot's exact one-minute interval `[scheduledAt, scheduledAt + 1 minute)`, using explicit chronological ordering and requiring exactly one row with that scheduled minute. A zero-match result may be retried up to three total read-only attempts, 20 seconds apart. Multiple matches, GraphQL errors, malformed results or persistent zero matches fail closed. Every recovered row still passes the original 48-hour window, Worker identity, successful status, exact Cron, timestamp, uniqueness and CPU checks.
+
+
+### Separate Cloudflare analytics credential
+The read-only reserve verifier now requires the GitHub Actions secret `CLOUDFLARE_ACCOUNT_ANALYTICS_TOKEN`, separate from `CLOUDFLARE_API_TOKEN` used for deployment and D1 API operations. Create an account-owned Cloudflare API token scoped to the entire Rusty account with only `Account Analytics: Read`, then add it as that repository secret. Do not paste the token into chat, source files, logs or commits. The release workflow fails before the CPU gate if the secret is absent. Changes to this preflight verifier do not trigger deployment; an owner-merged release marker is required after the secret is installed.
