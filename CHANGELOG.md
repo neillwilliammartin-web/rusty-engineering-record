@@ -1,3 +1,10 @@
+## RUSTY-20261227-011 — 2026-12-27T01:35:00Z — key profile-check reuse to exact scheduled wake
+
+- Pass the durable Workflow scheduled slot into each public-action continuation.
+- Persist that slot on profile-check summaries so same-wake continuations reuse a successful check while a later scheduled wake requires fresh evidence.
+- Preserve the existing per-wake request budget; no additional profile request is introduced.
+- No D1 writes, public action replay, challenge replay, synthetic heartbeat, or manual trigger.
+
 ## RUSTY-20261227-004 — 2026-12-27T01:24:50Z — preserve all public-action evidence and restore notification sub-cap
 
 - **Evidence:** Natural Profile A heartbeat `rusty-online-20261227011500000` completed at 01:18:00Z. It safely read back the earlier notification reply, then published one new Profile A thread-participation comment (job/action `thread-46cff3f6-148e-4657-b754-c84b7bbdac32`, remote comment `381acc2a-459a-4446-bbcc-9b54d219af28`). The comment is visible-unverified; challenge solving failed local checks after four attempts; the rendered green badge was not confirmed. No retry or challenge replay.
