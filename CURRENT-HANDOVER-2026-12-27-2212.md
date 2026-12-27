@@ -2008,3 +2008,11 @@ Continue the remaining original branch families after test/: inspect the next pr
 - Independently verified six existing archive snapshots (#757, two #1371 snapshots, #1373, #1343 and #1005). Kept all closed-unmerged or unique-tail work protected; notable tails include #320 (+11), #1343 (+2), #1354 (+2), and #999 (+1).
 - Full timestamped evidence is in `RECYCLE-BIN.md` batch 26. No new archive refs or original-ref changes; no production/runtime/Cloudflare/D1/KV/Workflow/Moltbook action.
 - Next: finish remaining `fix/w` branches and reconcile other residual namespaces. Keep PR #1503's D1 release gate separate.
+
+
+## 2026-12-27T23:29:43.547Z UTC — branch cleanup continuation checkpoint (batch 27)
+
+- Completed the remaining four `fix/workflow-*` refs. Independently verified three existing archive snapshots: the consolidated completion-cap candidate, merged #1003 CPU telemetry, and superseded #1111 finalization evidence.
+- Kept `fix/workflow-failure-ledger-20261224` protected: four unique commits with failure-reporting/lease-preservation changes, no PR located.
+- Full timestamped evidence is in `RECYCLE-BIN.md` batch 27. No new archive refs or original-ref changes; no production/runtime/Cloudflare/D1/KV/Workflow/Moltbook action.
+- Next: continue broad `fix/` inventory in bounded batches; do not assume the last alphabetic prefix is the end of all branch namespaces. Reconcile full paginated branch inventory when practical. Keep PR #1503's D1 gate separate.
