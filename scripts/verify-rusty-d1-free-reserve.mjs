@@ -385,6 +385,29 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuStart: Time!, $cpuUn
         quantiles { cpuTimeP95 cpuTimeP999 }
         dimensions { datetime scriptName status eventType }
       }
+      workersInvocationsScheduled(
+        limit: 1000,
+        filter: {
+          scriptName: "rusty-moltbook-live",
+          datetime_geq: $cpuStart,
+          datetime_lt: $cpuUntil
+        }
+      ) {
+        cpuTimeUs
+        datetime
+        scheduledDatetime
+        scriptName
+        status
+        cron
+      }
+    }
+  }
+}`;
+
+const WORKFLOW_ANALYTICS_QUERY = `
+query($accountTag: String!, $cpuUntil: Time!, $workflowCpuStart: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $accountTag }) {
       rustyWorkflowEvents: workflowsAdaptive(
         limit: 1000,
         filter: {
@@ -400,21 +423,6 @@ query($accountTag: String!, $start: Time!, $end: Time!, $cpuStart: Time!, $cpuUn
         stepCount
         sampleInterval
         workflowName
-      }
-      workersInvocationsScheduled(
-        limit: 1000,
-        filter: {
-          scriptName: "rusty-moltbook-live",
-          datetime_geq: $cpuStart,
-          datetime_lt: $cpuUntil
-        }
-      ) {
-        cpuTimeUs
-        datetime
-        scheduledDatetime
-        scriptName
-        status
-        cron
       }
     }
   }
@@ -1250,6 +1258,9 @@ export async function runCloudflareFreeReserveCheck({
     Authorization: 'Bearer ' + token.trim(),
     'Content-Type': 'application/json'
   };
+  // Cloudflare GraphQL Analytics truncates the scheduled-invocation dataset
+  // when workersInvocationsScheduled and workflowsAdaptive share one operation.
+  // Keep the 96-slot Cron history complete by fetching Workflow events separately.
   const graphqlResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
     method: 'POST',
     headers,
@@ -1258,6 +1269,39 @@ export async function runCloudflareFreeReserveCheck({
       variables: { accountTag: accountId.trim(), start: since, end: until, cpuStart, cpuUntil, workflowCpuStart }
     })
   }, 'account analytics');
+  const workflowAnalyticsResponse = await requestCloudflareJson(fetchImpl, CLOUDFLARE_API_BASE + '/graphql', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      query: WORKFLOW_ANALYTICS_QUERY,
+      variables: { accountTag: accountId.trim(), cpuUntil, workflowCpuStart }
+    })
+  }, 'Workflow CPU analytics');
+  requireCondition(
+    (graphqlResponse?.errors == null || (Array.isArray(graphqlResponse.errors) && graphqlResponse.errors.length === 0)) &&
+    (workflowAnalyticsResponse?.errors == null ||
+      (Array.isArray(workflowAnalyticsResponse.errors) && workflowAnalyticsResponse.errors.length === 0)),
+    'Cloudflare GraphQL returned errors; account-wide usage and Workflow CPU cannot be verified.'
+  );
+  const accountRows = graphqlResponse?.data?.viewer?.accounts;
+  const workflowAccountRows = workflowAnalyticsResponse?.data?.viewer?.accounts;
+  requireCondition(Array.isArray(accountRows) && accountRows.length === 1 &&
+    Array.isArray(workflowAccountRows) && workflowAccountRows.length === 1,
+  'Cloudflare GraphQL did not return exactly one account for both reserve and Workflow CPU checks.');
+  const combinedGraphqlResponse = {
+    ...graphqlResponse,
+    errors: null,
+    data: {
+      ...graphqlResponse.data,
+      viewer: {
+        ...graphqlResponse.data.viewer,
+        accounts: [{
+          ...accountRows[0],
+          rustyWorkflowEvents: workflowAccountRows[0]?.rustyWorkflowEvents
+        }]
+      }
+    }
+  };
   const workerSettingsResponse = await requestCloudflareJson(fetchImpl,
     CLOUDFLARE_API_BASE + '/accounts/' + encodeURIComponent(accountId.trim()) +
       '/workers/scripts/rusty-moltbook-live/settings',
@@ -1337,7 +1381,7 @@ export async function runCloudflareFreeReserveCheck({
     }
   }
   return evaluateCloudflareFreeReserve({
-    graphqlResponse, workflowResponse, workflowInstancesResponse,
+    graphqlResponse: combinedGraphqlResponse, workflowResponse, workflowInstancesResponse,
     workerSettingsResponse, since, until, cpuStart, cpuUntil, workflowCpuStart,
     workflowActivatedOn, verifiedHistoricalErroredWorkflowInstanceIds
   });
