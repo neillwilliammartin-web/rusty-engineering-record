@@ -1894,6 +1894,8 @@ async function runWorkflowHeartbeatReportStep({
       researchItemsSaved: Number.isSafeInteger(result?.researchItemsSaved) ? result.researchItemsSaved : null,
       discussionSourceDiagnostics: Array.isArray(result?.discussionSourceDiagnostics)
         ? result.discussionSourceDiagnostics.slice(0, 7) : null,
+      discussionCandidatesDeferred: Number.isSafeInteger(result?.discussionCandidatesDeferred) ? result.discussionCandidatesDeferred : null,
+      discussionCandidateDeferredReasons: safeWorkflowCountMap(result?.discussionCandidateDeferredReasons),
       initialCommentsDraftFailures: Number.isSafeInteger(result?.initialCommentsDraftFailures) ? result.initialCommentsDraftFailures : null,
       initialCommentsFirstPassAccepted: Number.isSafeInteger(result?.initialCommentsFirstPassAccepted) ? result.initialCommentsFirstPassAccepted : null,
       initialCommentsFirstPassFailures: Number.isSafeInteger(result?.initialCommentsFirstPassFailures) ? result.initialCommentsFirstPassFailures : null,
