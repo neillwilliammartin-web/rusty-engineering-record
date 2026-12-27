@@ -1,3 +1,38 @@
+## Audited refs — 24 distinct exact-SHA readbacks (2026-12-27T21:46:21.032Z)
+
+The 24 refs below were independently fetched from GitHub's live Git refs API. Every returned SHA matched the corresponding register SHA exactly.
+
+| Archive ref | Verified SHA |
+|---|---|
+| `archive/recycle-bin/2026-12/branch-fix/20261225-no-comment-backlog` | `ea5990580b1fce2cf8c1cf2aa188186df71e5f0b` |
+| `archive/recycle-bin/2026-12/branch-fix/20261225-comment-throughput-no-backlog` | `41055f8daf715f1b912eb2587d8d6fe437d06355` |
+| `archive/recycle-bin/2026-12/branch-fix/20261225-question-aware-writing-reporting` | `0423955846b68e1acef016e8322815f3b5b92a02` |
+| `archive/recycle-bin/2026-12/branch-fix/heartbeat-writing-diagnostics-20261225` | `1391d995b5895c189e901826e7e2d61d3f320a1c` |
+| `archive/recycle-bin/2026-12/branch-fix-heartbeat-ledger-reporting-20261224` | `c4a04e1efbeac6a8b06f814409edfc3a491c324e` |
+| `archive/recycle-bin/2026-12/branch-fix-release-gate-known-2245-error-20261224` | `03bb4e17258a39e408f4c436252e3ad06a7dbe1b` |
+| `archive/recycle-bin/2026-12/branch-release-trigger-consolidated-heartbeat-fix-20261224` | `b62eb0bd18b33e93b3f6ca57060dbbe05158d10d` |
+| `archive/recycle-bin/2026-12/branch-fix-reconcile-1345-settled-reservation-20261224` | `e788d05900ad58b9514e07a55624cd92c9ec42d5` |
+| `archive/recycle-bin/2026-12/branch-fix/recover-stale-public-action-readback-20261225` | `b605a30a51b3a0840d34a628bb217345c8698a99` |
+| `archive/recycle-bin/2026-12/branch-fix/public-action-attempt-wake-accounting-20261225` | `983f38b90524cd91cc38ca1e1af02811a2bbf9f6` |
+| `archive/recycle-bin/2026-12/branch-fix/consolidated-public-action-recovery-accounting-20261225` | `4f6761ecf409728179316e2384a5a394b408001c` |
+| `archive/recycle-bin/2026-12/branch-fix/readback-completion-continuation-20261225` | `f3c70dce86b18c83d8e336778d3c38de1682e48a` |
+| `archive/recycle-bin/2026-12/branch-fix/durable-discussion-job-ids-in-heartbeat-reports-20261225` | `4589ae28846e4b8c3eeea47123d639cd80430c50` |
+| `archive/recycle-bin/2026-12/branch-fix/heartbeat-wake-public-action-report-20261225` | `545aef35940e4557516a80b4bcb37b722fccf983` |
+| `archive/recycle-bin/2026-12/branch-fix-wake-readback-not-attempt-20261225` | `9b84c5b76978ff7de873b0e8024c30be13fcaf07` |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-historical-workflow-errors-20261223` | `40979f993e18402449106cbfa909086f5d964331` |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-manual-only-rollback-20261223` | `568340d20e6e2b819ba197a42d4ac227060cb4ed` |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-post-recovery-order-20261223` | `3b2b7f0866e8bc2d739d54b1ac3165bcec01caa0` |
+| `archive/recycle-bin/2026-12/branch-fix-rusty-release-preflight-terminal-workflow-errors-20261223` | `965a6009d2b4a708ae9578213c53389cd395583d` |
+| `archive/recycle-bin/2026-12/branch-fix-scheduled-post-retry-critique-budget-20261219` | `0c019d264379177ea2fbdb18b9af00b737ffb608` |
+| `archive/recycle-bin/2026-12/branch-fix-workflow-completion-analytics-buffer-20261223` | `d064fde08fa86e5323ecca0f900f4f603d2731f5` |
+| `archive/recycle-bin/2026-12/branch-manual-production-release-approval-20261219` | `7068f8b15b4c3e452bed7b0eaa90418953e481e2` |
+| `archive/recycle-bin/2026-12/branch-moltbook-transport-error-class-20261216` | `ffb836ab1404e0dbfe54c1de7b34c4b2807679b1` |
+| `archive/recycle-bin/2026-12/branch-notification-safe-retirement-20261219` | `bde23572bc69c591ced2d02ebbd0471a9564b7b1` |
+
+No ref was modified. This named batch is auditable and avoids treating repeated reads as new checks.
+
+---
+
 # Recycle-bin SHA audit batch — 2026-12-27T21:45:47.957Z
 
 Another 8 distinct archive refs were checked against the live GitHub Git refs API and matched their registered full SHAs exactly: **8/8, zero mismatches**. Across the three latest distinct batches recorded at 21:44, 21:45 and this timestamp, **24/24 distinct refs matched**. The overall audit remains incremental and sampled; it is not a full SHA audit of all registered archive refs. No ref changed; original refs remain untouched. No deletion, movement, force-update, rewrite, production, Cloudflare, D1/KV, deployment or public Moltbook action.
