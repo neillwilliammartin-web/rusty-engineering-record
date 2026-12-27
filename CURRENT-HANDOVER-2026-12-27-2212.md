@@ -1796,3 +1796,13 @@ Continue after `fix/rusty-public-action-event-ids-20261227` in the current fix/ 
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after profile-b-final-protected-source-optional-lane. Preserve all closed-unmerged research-budget candidates and the exact r2 current-tip snapshot.
+
+
+## 2026-12-27T23:19:12.000Z UTC — branch cleanup continuation: public-action/readback batch
+
+- Eight branches screened. #1428 and #1458 have independently read exact archive aliases. #1450/#444/#935 remain closed-unmerged and protected. #492 has two unique executor/test commits and stays protected. #493/#497 are merged with no source-only commits per register; alias readbacks remain outstanding. All original refs retained.
+- RECYCLE-BIN.md contains the full eight-branch audit. No new archive refs or original-ref mutations; no runtime/public activity.
+
+## Next safe step
+
+Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220`; resolve #493/#497 archive aliases separately.
