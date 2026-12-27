@@ -1,3 +1,15 @@
+## 2026-12-27T09:16:08Z — two-window scheduled Cron CPU reserve check
+
+- Run #52085762355 passed exact-merge Source CI, first-pass writing, offline CPU profile, dry-runs, no-migration and D1 reserve gates, then stopped before upload after three dedicated 48-hour CPU reads each returned 95/96 valid rows.
+- Independent read-only Cloudflare verification for the exact same 48-hour window returned 96/96 unique successful natural :15/:45 slots. Two adjacent 24-hour queries returned 48/48 each, with no missing, duplicate, invalid or failed rows.
+- The next preflight fix splits the unchanged 48-hour lookback into two adjacent 24-hour queries. Each must contain all 48 expected slots; each uses the existing three-attempt/20-second retry only for incomplete responses. Both halves must pass before combination; the final evaluator still requires all 96 unique expected slots.
+- Per-half expected/received/valid/error counts are logged. Persistent incomplete data, invalid slots, duplicates, wrong script/status/Cron or GraphQL errors remain release blockers.
+- No lookback duration, sample count, CPU threshold, Cloudflare Free/D1 reserve, no-write/migration, heartbeat-idle, Cron or traffic gate changes.
+- Run #52085762355 stopped before upload/staging/promotion. No Worker/Workflow/traffic/D1/KV/Cron production changes occurred. Production remains v471.
+- Release only through the owner-merged PR and exact-commit controlled workflow. No manual upload or gate bypass.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete scheduled Cron CPU history
 
 - PR #1466 merged the dedicated scheduled-CPU GraphQL query split, but controlled release run #52084881598 still stopped before upload because the GitHub runner's dedicated response was incomplete or invalid. The run did not log the actual received row count.
