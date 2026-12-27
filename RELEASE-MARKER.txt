@@ -1,3 +1,9 @@
+## 2026-12-27T09:22:44.410Z UTC — immediate-stop retry diagnostic test aligned
+
+The retry helper now stops at once when either 24-hour partition exhausts its five reads, emitting exact diagnostics and avoiding a read of the next partition. The persistent-missing-second-window test expects six scheduled reads (one complete first half plus five attempts in the second); the GraphQL-error-on-first-window test expects five because the helper now throws before querying the second half. Only that test expectation was corrected. All strict 48/48 and 96/96 gates, five-attempt/30-second cap, Cloudflare Free/D1 reserves, CPU limits and deployment safeguards remain unchanged. Final exact-head Source CI and fast feedback are required before merge. Production remains unchanged.
+
+---
+
 ## 2026-12-27T09:20:32.181Z UTC — retry regression assertion corrected; validation pending
 
 PR #1481's first exact-head Source CI/fast-feedback run reported 2,500/2,501 tests passing. The only failure was an incorrect test expectation: the GraphQL-error scenario performs five reads for the incomplete first 24-hour window and one successful read for the second window, so the scheduled-history query count is six, not five. The test assertion was corrected only; retry limits, strict 48/48-per-window and 96/96-overall checks, CPU/reserve limits, 48-hour lookback and all deployment/public-action safeguards remain unchanged. Exact-head validation must pass before merge. No production upload, staging, promotion, heartbeat or public action has occurred. Production remains last verified v471 until independently proven otherwise.
