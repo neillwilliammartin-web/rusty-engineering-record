@@ -1171,3 +1171,14 @@ Continue the fix/ family with the next ten branches after comment-outage-starvat
 ## Next safe step
 
 Continue fix/ from the next unreviewed branches after fix/rusty-consolidated-queue-recovery-20261227 on the current pagination cursor. Keep closed-unmerged branches and any unique tails protected; don't reactivate archived behaviour.
+
+
+## 2026-12-27T22:58:00.000Z UTC — fix/ branch audit, batch 7
+
+- Ten comment/readback/heartbeat branches screened; all ten selected source/archive comparisons identical.
+- #1310 closed-unmerged and #1311 merged share the same exact head. #710, #1296, #930, #712 and #1419 merged; #733 and #282 closed-unmerged; #1417 closed-unmerged and superseded by #1419. #1296's current source has a separately pinned exact current-tip archive beyond its PR-head snapshot.
+- Full checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2258.md. No original-ref mutations or production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after the consolidated heartbeat candidates. Preserve closed-unmerged repair evidence; do not alter public-comment safeguards or reintroduce durable queues.
