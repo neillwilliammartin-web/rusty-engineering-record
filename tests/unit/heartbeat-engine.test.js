@@ -2490,7 +2490,7 @@ test('notification replies keep their 15/day sub-cap without blocking ordinary c
   const now = '2026-12-19T20:15:00.000Z';
   const h = createHarness({
     now,
-    visibleIds: ['notification-after-former-subcap', 'ordinary-after-notification']
+    visibleIds: ['notification-after-subcap', 'ordinary-after-notification']
   });
   for (let index = 0; index < 15; index += 1) {
     const reservation = reserveUsage(h.ledger, 'notificationReplies', 1, 'prior-notification-' + index, now);
@@ -2498,10 +2498,10 @@ test('notification replies keep their 15/day sub-cap without blocking ordinary c
     settleUsage(h.ledger, reservation.reservation.id, 1);
   }
 
-  const notification = job('notification-after-former-subcap', 'notification-reply', 3, now);
+  const notification = job('notification-after-subcap', 'notification-reply', 3, now);
   const result = await engine.runHeartbeat({
-    runId: 'notification-shared-pool',
-    logicalHeartbeatId: 'notification-shared-pool',
+    runId: 'notification-subcap',
+    logicalHeartbeatId: 'notification-subcap',
     leaseMs: 60_000,
     jobs: [notification],
     heartbeatState: h.heartbeatState,
