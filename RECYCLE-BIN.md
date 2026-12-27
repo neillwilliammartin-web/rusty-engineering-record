@@ -7622,3 +7622,10 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - PR associations: #1005 closed-unmerged; workflow-completion-cap has no PR; #1003 merged; workflow-failure-ledger has no PR; #1111 closed-unmerged; #273 merged on r2; #272 closed-unmerged on original; #551 merged; #1362 closed-unmerged; #1363 merged.
 - Preserve #1005/#1111/#272/#1362 closed-unmerged histories. #273 r2 is one commit ahead of merged PR head; #1363 consolidated-comment-flow is one commit ahead of merged PR head at b36c8fb2; preserve both unique tails. #1003/#551 are exact to merged PR heads. Workflow-completion-cap candidate is exact-snapshotted with no PR; workflow-failure-ledger remains protected and unsnapshotted.
 - All nine archive/source pairs checked in this batch match exactly. No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:07:11.191Z UTC — fix/ verification, visible-recovery and workflow audit (10 branches)
+
+- Ten branches screened. Nine of nine existing source/archive pairs checked in this batch match exactly; `fix/verified-workflow-incidents-20261225` has no verified archive snapshot and remains protected.
+- PRs #734/#320/#757/#1343/#1354/#999 merged; #1100/#1371/#1347/#1373 closed-unmerged. Closed-unmerged branches remain protected. #320 retains its separately documented 11-commit post-merge OCR/notification tail; #1347 retains unique failed-step/CPU reserve evidence; #1343/#1354/#999 remain protected pending reconciliation of documented post-merge reporting/runtime/workflow changes. #1371 and #1373 have existing exact branch-tip snapshots; #1371 also has a separate PR-head snapshot. #1100 remains protected despite an exact snapshot because it is closed-unmerged.
+- #734 and #757 are already exact-archived merged branches. No new archive refs or original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
