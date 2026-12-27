@@ -2525,7 +2525,7 @@ test('a rejected discussion draft is closed after one bounded repair and is not 
 });
 
 
-test('a terminal editorial rejection gets one fresh attempt after the initial-comment prompt version changes', async t => {
+test('first-pass-only mode skips a legacy editorial rejection after the prompt version changes', async t => {
   const { repository } = await temporaryRepository(t);
   const queued = [];
   let draftCalls = 0;
@@ -2615,20 +2615,23 @@ test('a terminal editorial rejection gets one fresh attempt after the initial-co
   };
   const result = await runAutonomousResearchCycle({
     now: '2026-12-16T14:45:00.000Z',
-    settings: { interests: ['AI'], ownAgentId: 'rusty-id' },
+    settings: { interests: ['AI'], ownAgentId: 'rusty-id', firstPassOnly: true, maxCommentActionSlotsPerHeartbeat: 3, sharedCommentReplyBudget: { ok: true, remaining: 50 } },
     sources,
     writing,
     repository: { ...repository, async saveJob(job) { queued.push(job); } }
   });
   const candidate = (await repository.listResearchRecords({ kind: 'discussion-candidate' }))
     .find(item => item.subjectId === 'old-editorial-rejection');
-  assert.equal(draftCalls, 1);
-  assert.equal(result.initialCommentsQueued, 1);
-  assert.equal(queued.length, 1);
+  assert.equal(draftCalls, 0, JSON.stringify(result));
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(queued.length, 0);
   assert.equal(candidate.draftPromptVersion, 'rusty-final-v6-question-first-pass-2026-12-26');
-  assert.equal(candidate.draftQaAttemptCount, 0, 'a successful fresh draft clears the old QA retry counter');
-  assert.equal(candidate.draftQaFeedback, null, 'old QA feedback is consumed by the successful retry');
-  assert.equal(candidate.firstDraftRejectedText, 'Thanks for sharing, that is certainly something worth considering.');
+  assert.equal(candidate.draftQaAttemptCount, 1, 'the previous failed QA outcome remains recorded');
+  assert.equal(candidate.terminalSkip, true);
+  assert.equal(candidate.status, 'ai-skipped');
+  assert.equal(candidate.lastDraftReason, 'first-pass-only-previous-attempt');
+  assert.equal(candidate.nextAttemptAt, null);
+  assert.ok(candidate.draftQaFeedback, 'the previous editorial failure remains visible for audit');
   assert.deepEqual(candidate.firstDraftEditorialReview, {
     scores: { originality: 2, specificity: 1, personality: 1, readerValue: 1, witAndEdge: 1 },
     total: 6, passed: false, failedCategories: ['personality', 'witAndEdge'],
