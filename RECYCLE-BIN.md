@@ -3275,3 +3275,14 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - **Content:** documentation explaining the durable job-scoped public-action event identity and retry behaviour.
 - **Verification:** source and archive refs independently read back at the exact same SHA; verified.
 - **Disposition:** historical merged source snapshot preserved for audit/recovery. No branch deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed by this archive operation.
+
+
+## Archive record — 2026-12-27T03:19:35Z — superseded PR #1439
+
+- **Source branch:** `fix/rusty-workflow-continuation-event-idempotency-20261227` (original ref retained; no deletion).
+- **Exact archived commit:** `6db76ab50b367c580b57c488ad1e712fffd007ca` (exact closed-unmerged PR #1439 head).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-continuation-event-idempotency-20261227-6db76ab5`.
+- **Disposition:** PR #1439's continuation-summary carry and profile-check event-identity work is superseded by merged PRs #1435/#1436 (durable job-scoped event identity and diagnostic scoping), #1443 (profile-check summary carried through continuations), and #1451 (exact scheduled wake-slot handoff). The current consolidated release tree at `1f1061d656f4a5cfc387ca26c67801ae04670972` contains the continuation summary handoff and wake-slot guard; its profile-check event key uses the release's scoped event identity.
+- **Content:** workflow continuation evidence preservation, timestamped profile-check evidence, unique notification-inbox observations, and associated tests/candidate-scope documentation.
+- **Verification:** source ref SHA `6db76ab50b367c580b57c488ad1e712fffd007ca`; archive ref SHA `6db76ab50b367c580b57c488ad1e712fffd007ca`; expected exact PR head `6db76ab50b367c580b57c488ad1e712fffd007ca`. Both refs independently read back at the exact SHA.
+- **Safety:** original branch and commit remain intact; no deletion, movement, rewrite or force-update. No production resources, D1 data, or live Moltbook activity changed.
