@@ -2016,3 +2016,16 @@ Continue the remaining original branch families after test/: inspect the next pr
 - Kept `fix/workflow-failure-ledger-20261224` protected: four unique commits with failure-reporting/lease-preservation changes, no PR located.
 - Full timestamped evidence is in `RECYCLE-BIN.md` batch 27. No new archive refs or original-ref changes; no production/runtime/Cloudflare/D1/KV/Workflow/Moltbook action.
 - Next: continue broad `fix/` inventory in bounded batches; do not assume the last alphabetic prefix is the end of all branch namespaces. Reconcile full paginated branch inventory when practical. Keep PR #1503's D1 gate separate.
+
+
+## 2026-12-27T23:30:49.079Z UTC — branch cleanup continuation: fix/ completion and docs/ page 2 batches 1–2
+
+- Completed delayed RECYCLE-BIN.md documentation for fix/ batch 25 and the two docs/ page-2 batches; register commit d6a2df75028960d2d9023f54635a01b20714f200, readback verified.
+- fix/ test activation timestamp #1028: source and existing archive ref both read back at exact SHA 89aa0349f8be4eb6b18131907485742ef4106936; merged PR, 0 ahead / 1 behind merge commit. The v and w fix/ prefixes have no unreviewed current branches beyond the ones already screened in the recent audit batches; remaining fix/t entry was this #1028 branch.
+- docs/ page-2 batch 1: ten refs screened. Eight exact source/archive matches; archive snapshots for reconcile-636 and reconcile-live-635 are older than current source tips, and reconcile-live-archive-index's archive records the distinct main SHA, so all originals remain protected.
+- docs/ page-2 batch 2: ten refs screened. Nine exact archive/source matches independently re-read. Preserve docs/rusty-1141-heartbeat-release-handover-20261225 with ten unique documentation commits beyond merged #1358.
+- No new archive refs, no original refs deleted/moved/rewritten/force-updated, no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue docs/ page 2 from cursor Mzc0 with the next ten original branches. Continue read-only classification first; preserve no-PR, closed-unmerged, evidence, release, owner-review and unique-tail work. Keep PR #1503's midnight D1 reserve gate entirely separate. Re-read RECYCLE-BIN.md and this handover before the next material decision.
