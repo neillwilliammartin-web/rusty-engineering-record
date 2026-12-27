@@ -7637,3 +7637,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - PRs #1396 and #1399 merged; #1398, #1387, #537, #542, #538 and #1379 closed-unmerged; #541 merged. The validator-hardening branch has no PR and remains protected.
 - Preserve unique tails: heartbeat-packet-importer #1387 is nine commits ahead of its closed-unmerged PR head; independent-critic releasebase #538 is one commit ahead of its closed-unmerged PR head. Both are retained. #1398/#537/#542/#1379 match their PR heads exactly but remain protected because their PRs are closed-unmerged. #1396/#1399/#541 are merged and exact-snapshotted.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:07:25Z UTC — fix/ first-pass provenance, writing gate and readback audit, batch 11 (10 branches)
+
+- Ten fix branches screened. PRs #850, #388, #389, #409, #553, #555, #390, #487 and #431 were matched; fix/rusty-first-pass-neuron-efficiency-v191-20261215 has no PR.
+- Current branch-to-PR-head checks: first-pass-provenance-heartbeat is one commit ahead of closed-unmerged #850; the other eight PR-associated branches match their PR heads exactly. Preserve the one-commit #850 tail and all closed-unmerged candidates. No new archive refs.
+- Corrections: prior notes claiming #555 writing-gate-clean is 21 commits ahead, #487 readback is 6 ahead, and #431 Gemma preflight is 8 ahead are stale; all three currently equal their PR heads exactly. Keep the unmatched v191 neuron-efficiency branch pending scope review.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
