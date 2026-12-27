@@ -1,3 +1,23 @@
+# Resume checkpoint — 2026-12-27 01:25 UTC
+
+**Production:** v455 remains live at 100%; version `88939618-362e-4d36-917c-218e575643a7`, deployment `e8160769-ee09-48f8-a57c-8186c5822605`. No production D1 changes or manual heartbeat. RSS fix from PR #1441 is live.
+
+**Latest natural run:** Profile A heartbeat `rusty-online-20261227011500000` completed 01:17:57Z with holds. Ten notification items persisted. The old Profile A queued comment `thread-46cff3f6-148e-4657-b754-c84b7bbdac32` was accepted/visible but held because its Moltbook challenge was physically inconsistent (impulse asked without time evidence; distance-like metre and force in newtons). Four local solver attempts, zero answer submissions. No replay. The next Profile A job `thread-ca6d0804-ee25-43e8-bdf0-ddcec78d315c` remains queued.
+
+**Notification:** Profile B notification reply `notification-reply:a7bf4c66-2f43-46bd-a87f-769ced9cc918` got GET-only readback at 01:16:03Z, still visible-unverified. No duplicate POST or challenge answer. Next readback due 01:46:03.922Z; notification remains pending until rendered badge proof.
+
+**New code candidate:** PR #1442 fixes profile-check reuse after readback-only recovery. Root cause: initial readback-only outcome has no profile summary; first continuation creates it, but additional continuation was incorrectly passed the initial null summary. It repeated the profile GET and exhausted the subrequest budget. Fix passes exact `current.scheduledAt` as `wakeSlot`, persists it in the summary, and passes `continuationOutcome.profileCheckSummary` to the additional continuation. Tests cover same-wake reuse, later-wake refresh, slot propagation and Workflow handoff. Current head `3bdbd705b5578aed7fb8fb1078b9be2161016034`; exact-head CI revalidation pending. Do not merge/deploy until all checks pass.
+
+**Next natural checks:**
+1. PR #1442 exact-head checks; merge/deploy only through controlled release if all pass.
+2. 01:45 Profile B heartbeat: confirm Federal Reserve RSS retried from unchanged cursor; no SEC cursor mismatch; queued B comments progress; GET-only reply readback is due after 01:46:03Z.
+3. 02:15 Profile A if #1442 isn't deployed before then: confirm queued `thread-ca6...` progresses and no repeated profile GET blocks the next continuation.
+4. Rendered green badge proof remains outstanding. Do not infer it from API status. Browserless exhausted; no paid browser/Firecrawl/TinyFish use.
+
+**Safety:** no D1 writes, manual triggers, synthetic heartbeat, challenge replay, duplicate POST, paid service, Worker restart/pause, automatic rollback, Cron/binding/model/cap/secret changes.
+
+---
+
 # Current resume checkpoint — 27 December 2026, 01:05 UTC
 
 **Production:** RELEASED; operational acceptance PENDING. Worker v455 at 100%; version `88939618-362e-4d36-917c-218e575643a7`; deployment `e8160769-ee09-48f8-a57c-8186c5822605`; bundle SHA-256 `992aa09a4f0c3417aab2ddcfc111476aefa0fd1c8018335b057bde2b3414ee07`. Release commit `fc5bcd5c9fefda55cd96e1f1d65f33697f432231`; PR #1441 merged. Controlled release run #52035160104 succeeded. Cron unchanged; Workflow binding enabled; no automatic rollback. v453 retained as manual emergency reference.
