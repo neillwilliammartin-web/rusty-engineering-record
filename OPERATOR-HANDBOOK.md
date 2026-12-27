@@ -1,5 +1,16 @@
 # Current production and public-readback note — 27 December 2026, 09:03 UTC
 
+## 2026-12-27T09:58:29.241Z — current checkpoint: production v471, analytics credential gate held
+
+- Live Worker remains v471 at 100% traffic; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`. Release branch head `64739a57f3d06069778189011c0a1438bcd84b5e` is not deployed.
+- Controlled release #52089752024 failed closed before upload: the GitHub release credential returned zero rows for the exact missing 07:45 slot on all three attempts. Independent Cloudflare read-only context sees the record and full 48/48 partition; do not substitute that result.
+- Owner action required: refresh GitHub Actions secret `CLOUDFLARE_API_TOKEN` with a new token preserving all current deployment/D1/Worker/Workflow permissions plus account-wide `Account Analytics: Read`. Do not paste the token into chat. After owner confirms, create a new release-marker PR; do not manually rerun.
+- PR #1490 and #1492 merged; #1488, #1491 and #1493 closed unmerged. No open PRs. PR #1493 was blocked by the protected-workflow parity guard; no bypass or secret change.
+- Natural heartbeats 06:15–09:45 reviewed: eight runs, scheduled Cron CPU 3–4 ms, zero public writes, notifications persisted/cursors committed; Profile A research still fails to checkpoint after one step; Profile B discovery within limits. Public comments without rendered green badges remain held.
+- Next natural heartbeats to review: 10:15 A, 10:45 B, 11:15 A, 11:45 B, 12:15 A. Canva remains unverified; recycle bin unchanged.
+- Full handover: `CURRENT-HANDOVER-2026-12-27-0958.md`.
+
+
 Worker v471 remains live at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
 
 08:45 Profile B completed with holds: Cron CPU 3 ms; Workflow CPU 364 ms; wall 92.5s; 59 RPC calls. Protected discovery 7/7; five notifications persisted; cursor committed; one first-pass reply draft accepted; six pending; public writes 0. Research incomplete after nine protected steps, no normal research step/checkpoint; candidate `c363f5fd-7b16-4d8c-aeb5-8ddc6fd6f7b5` deferred as `protected-research-incomplete`. Older reply remains quarantined without a rendered green Verified badge.
