@@ -776,6 +776,33 @@ async function expireStaleScheduledPosts(input, ports, now) {
   const todayLondon = getLondonDate(now);
   const nowMs = Date.parse(now);
   for (const candidate of input.jobs) {
+    // Retire legacy editorial-repair jobs before selection. A public post that
+    // failed its first editorial review is terminal; only saved public intents
+    // survive this pass for readback-only reconciliation.
+    if (candidate.kind === 'post' &&
+        ['queued', 'deferred'].includes(candidate.state) &&
+        ['ai-post-writing-quality-repair-retry', 'ai-post-draft-repair-retry',
+          'scheduled-post-editorial-recovery-ready'].includes(candidate.reason)) {
+      let savedIntent;
+      try {
+        if (typeof ports.storage.getPublicActionIntent !== 'function') continue;
+        savedIntent = await ports.storage.getPublicActionIntent(candidate.id);
+      } catch (error) {
+        if (isD1DailyResourceLimitError(error)) throw error;
+        continue;
+      }
+      if (savedIntent) continue;
+      const terminal = transitionJob(candidate, 'held', {
+        reason: 'ai-post-writing-quality-rejected-terminal',
+        nextAttemptAt: null,
+        payload: {
+          ...(candidate.payload ?? {}),
+          postDraftFailureReason: 'ai-post-writing-quality-rejected'
+        }
+      });
+      await replaceAndSave(input, ports, candidate, terminal);
+      continue;
+    }
     const queuedOrDeferred = ['queued', 'deferred'].includes(candidate.state);
     const heldForReadback = candidate.state === 'held' &&
       READBACK_HELD_POST_EXPIRY_REASONS.has(candidate.reason);
