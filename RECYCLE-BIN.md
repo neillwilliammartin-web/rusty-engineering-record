@@ -7061,3 +7061,11 @@ All eleven current/historical archive refs checked in this batch passed exact co
 - All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
 - Preserve closed-unmerged #1163 and #1171 originals. Critical exception: `docs/recycle-bin-33-ref-reconciliation-20261224` is a later live tip beyond its PR heads: 5 commits ahead of merged #1174, 9 ahead of merged #1173, and 23 ahead / 4 behind closed-unmerged #1169. Protect this unique tail despite its exact current archive snapshot. #1169 remains a closed-unmerged record; do not flatten the distinct history. Other merged refs are exact; unmatched #21 ledger remains retained.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:43:38.429Z UTC — docs/ branch audit, batch 7 (10 branches)
+
+- Ten evidence/evolution documentation branches screened. PR associations: #948 (merged), #1381 (closed-unmerged), #1397 (closed-unmerged), #1382 (merged), #1094 (closed-unmerged), #1383 (closed-unmerged) and #1385 (closed-unmerged). Three branches have no PR: the two evidence-contract variants and the evolution policy/resume branch.
+- Existing archive/source comparisons passed for #948 evidence continuity, #1382 evolution README-link, and #1094 session-resilience (3/3 exact SHA matches). #1382's live branch is identical to its merged PR head and exact archive, correcting the earlier stale note that claimed a unique README tail. #948 is merged and exact-snapshotted.
+- Preserve all five closed-unmerged branches and all three no-PR branches; they contain active evidence-contract/intake/import design or unmerged work. Do not archive or retire them merely because a related PR exists. #1094 also remains protected despite its exact snapshot because its PR did not merge.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
