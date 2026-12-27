@@ -4,7 +4,10 @@ import {
   isD1DailyRowReadLimitError,
   isD1DailyRowWriteLimitError,
   isD1DailyResourceLimitError,
-  getD1DailyResource
+  isD1InvocationQueryLimitError,
+  isD1ResourceLimitError,
+  getD1DailyResource,
+  getD1Resource
 } from '../../src/persistence/d1-resource-errors.js';
 
 test('D1 daily row-read exhaustion is detected by its exact provider message', () => {
@@ -34,6 +37,15 @@ test('D1 daily limit messages are detected through nested causes', () => {
   });
   assert.equal(isD1DailyRowReadLimitError(wrappedRead), true);
   assert.equal(isD1DailyRowWriteLimitError(wrappedWrite), true);
+});
+
+test('D1 per-invocation query ceiling is treated as a resource limit by fail-closed paths', () => {
+  const error = new Error('Too many API requests by single Worker invocation');
+  assert.equal(isD1InvocationQueryLimitError(error), true);
+  assert.equal(isD1ResourceLimitError(error), true);
+  assert.equal(isD1DailyResourceLimitError(error), true, 'legacy fail-closed predicate must include the invocation ceiling');
+  assert.equal(getD1Resource(error), 'query');
+  assert.equal(getD1DailyResource(error), null, 'daily row allowance remains a separate category');
 });
 
 test('generic D1 error 7500 is not mistaken for daily allowance exhaustion', () => {

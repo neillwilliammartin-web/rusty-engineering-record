@@ -42,7 +42,7 @@ function makeJob(kind = 'thread-participation', id = 'community-1', priority = 4
   return createJob({
     id, idempotencyKey: `community:${id}`, priority, reason: `test ${kind}`,
     kind, sourceId: kind === 'follow-agent' ? 'agent-1' : 'thread-1',
-    payload: kind === 'follow-agent' ? { agentId: 'agent-1', agentName: 'Agent One' } : { threadId: 'thread-1', commentText: 'A useful source-grounded reply with a clear next check.', commentDraftEditorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, threadTitle: 'A useful discussion', threadAuthorId: 'author-1', threadAuthorName: 'Author One', threadUrl: 'https://www.moltbook.com/post/thread-1', joinedAt: now },
+    payload: kind === 'follow-agent' ? { agentId: 'agent-1', agentName: 'Agent One' } : { threadId: 'thread-1', commentText: 'A useful source-grounded reply with a clear next check.', commentDraftEditorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'test-reservation', usageVerified: true }, threadTitle: 'A useful discussion', threadAuthorId: 'author-1', threadAuthorName: 'Author One', threadUrl: 'https://www.moltbook.com/post/thread-1', sourceCreatedAt: new Date(Date.parse(overrides.createdAt ?? overrides.scheduledAt ?? now) - 60_000).toISOString(), joinedAt: now },
     createdAt: now, ...overrides
   });
 }
@@ -127,7 +127,7 @@ test('legacy :45 Profile B blocks follows but can publish joined-thread comments
     assert.equal(calls.submits.length, 0, kind + ' must not reach the community submit adapter');
   }
 
-  const h = createHarness({ now: scheduledAt });
+  const h = createHarness({ now: scheduledAt, saveIntent: true });
   const { ports, calls } = communityPorts(h, { visible: ['profile-b-thread'] });
   const thread = makeJob('thread-participation', 'profile-b-thread', 2, { scheduledAt });
   const result = await runHeartbeat({

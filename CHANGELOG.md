@@ -1,15 +1,174 @@
-## RUSTY-20261227-003 — 2026-12-27T01:56:29Z — prevent D1 request exhaustion during stale notification cleanup
+## RUSTY-20261227-025 — 2026-12-27T02:56:58Z — enable the intended public-submit paths in unit fixtures
 
-- **Incident:** natural heartbeat `rusty-online-20261227014500000` failed at 01:49:33Z during its public-action continuation with `Too many API requests by single Worker invocation`. Notification page/cursor work had already completed; no new public comment publication was confirmed.
-- **Authoritative trace:** Cloudflare Workers Observability trace `6b3c09503ba85837b2701a00406986a0`, request `fa02ec9f690942f64ccb552afb3249dd`, Worker script version `7246f58e-a829-438a-a7f2-fe56db0be595`. The invocation recorded 1,355 D1 operations: 1,095 `d1_first`, 248 `d1_run`, 11 `d1_all`, and 1 `d1_batch`. The hot query was repeated single-record lookup `SELECT payload_json FROM rusty_runtime_records WHERE record_type=? AND record_id=?` (1,053 occurrences).
-- **Trigger:** notification sync loaded 500 saved pending notifications and expired 149 older than 72 hours. `expireNotificationReplyWork` performs repeated per-record notification/job reads and writes. This exhausted the Free-plan D1 query-per-Worker-invocation budget before the heartbeat report could be committed.
-- **Safety:** the 149 expired notifications were expired by Rusty's own scheduled cleanup. No manual D1 write, public POST, challenge replay, heartbeat trigger, restart, plan upgrade, or production configuration change was performed during investigation. Visible-unverified and other readback-only notification jobs must remain protected and must never be changed to failed or re-posted by bulk cleanup.
-- **Planned fix:** add a bounded D1 `batch()` expiry path for joined pending-notification records. Preserve the current 72-hour rule, exact job transition rules, readback-only exclusions, and idempotent state guards. Retain the existing single-record fallback for repository adapters without the batch capability. Add regression coverage proving large stale batches stay within the D1 invocation budget and preserve uncertain reply jobs.
-- **Release status:** investigation and patch work only; no production release yet. Candidate branch is `fix/rusty-bulk-expire-stale-notifications-20261227`, based on release head `d580228a5064a5206d221809a6a737bfd52eb0ca`.
+- **CI finding:** the Profile B and Workflow handoff tests used the harness default that deliberately refuses intent persistence, so they stopped before reaching the public-submit/readback behaviour they were meant to exercise.
+- **Decision:** enable successful intent persistence only in those two tests. The stale-discussion expiry test now explicitly omits source creation time so it exercises the durable candidate-record fallback.
+- **Safety:** test-only corrections; production intent persistence, freshness gates, profile rules and badge verification are unchanged. No public activity, D1 writes, or deployment.
+## RUSTY-20261227-026 — 2026-12-27T02:56:10Z — bound stale-discussion expiry checks once per heartbeat
 
-- **Patch:** PR #1453 adds a bounded `D1.batch()` expiry path (up to 200 notifications per batch), bulk-resolves legacy deterministic reply-job IDs, and preserves the existing readback-only reason exclusions. The fallback remains for adapters without batch and bulk job lookup support.
-- **Tests:** full offline suite passed **2,473/2,473** (0 failures); fast PR feedback passed; offline CPU profile passed; first-pass writing regression passed. New regression tests prove a 149-notification expiry is one atomic batch, legacy deterministic reply IDs are found in bulk, and visible-unverified/readback-only reply jobs remain held.
-- **Review state:** PR #1453 head `29a364ebe47a45cb57e44960a1928231037e3a0b` is fully green and ready for merge. No production D1 write/migration or live Worker change has been made.
+- **CI finding:** the stale-job expiry sweep can run after more than one durable queue refresh in a heartbeat. A candidate whose expiry update is not reflected in the refreshed in-memory queue could have its source record read repeatedly in the same wake.
+- **Decision:** track candidate IDs already checked during this heartbeat and cap the number checked, not just the number successfully expired. A failed/uncertain expiry update is left for the next natural wake rather than retried repeatedly.
+- **Safety:** the bulk intent check remains mandatory before expiry; any candidate with a saved public intent is preserved for readback recovery. No D1 writes, public activity, or deployment.
+## RUSTY-20261227-026 — 2026-12-27T02:56:00Z — make stale-job refresh fixture reflect durable retirement
+
+- **CI finding:** the stale-discussion expiry test's fake `listDueJobs` returned the same queued job on every refresh, even after the test storage had durably saved it as failed. The heartbeat correctly reloaded the stale fake row and repeated the candidate-record read.
+- **Decision:** make the fake due-job list stateful and remove the job from subsequent refreshes once the durable update marks it failed. Keep the production expiry logic and readback protections unchanged.
+- **Safety:** test-only correction to model the real durable queue; no production changes, D1 writes, public activity, or deployment.
+## RUSTY-20261227-026 — 2026-12-27T02:56:30Z — make stale-job fixture reflect durable state transition
+
+- **CI finding:** the stale-discussion test now reaches the intended expiry path, but its `listDueJobs` stub kept returning the same job after the test had durably failed it. The second legitimate refresh therefore inspected the same candidate again.
+- **Decision:** make the test's durable due-job view stop returning the job after its first refresh, matching the saved `failed` state and preserving the one-pass cleanup assertion.
+- **Safety:** test-only fixture correction; no production cleanup limits or retry rules changed.
+## RUSTY-20261227-025 — 2026-12-27T02:54:20Z — make stale-job test exercise durable candidate fallback
+
+- **CI finding:** the stale-job fixture already carried a source timestamp, so expecting a D1 candidate-record lookup was inconsistent with the production fast path.
+- **Decision:** explicitly clear the fixture timestamp so this test proves the fallback candidate lookup and stale expiry path; the separate payload-timestamp path remains covered elsewhere.
+- **Safety:** test-only correction; expiry still requires proof that no public-action intent exists. No D1 writes, public activity, or deployment.
+## RUSTY-20261227-009 — 2026-12-27T02:52:00Z — correct stale-source test fixtures and pause saved inbox retries under a full reply queue
+
+- **CI evidence:** the full suite showed several test adapters returning incomplete shared-budget snapshots (omitting pending/uncertain counters), and helper factories were silently adding fresh source timestamps to tests intended to exercise missing/stale evidence. A Profile B fixture also reused a timestamp from an earlier test date. The queue-pressure test confirms saved-only notification-post reads should pause when the reply queue is full; the independent public-action readback lane remains separate.
+- **Decision:** complete the test snapshots; use the domain job factory for intentionally missing/stale source evidence; derive test source timestamps from the scheduled wake; suppress only saved-notification retry reads when drafting is paused by backlog, while preserving current-page, home-activity and durable comment-page retries.
+- **Safety:** no production D1 writes, no public action, no challenge replay, no synthetic heartbeat or deployment.
+## RUSTY-20261227-025 — 2026-12-27T02:54:20Z — make stale heartbeat fixture immutable and evidence-free
+
+- **CI finding:** the stale-discussion regression now reached its intended path but the test attempted to mutate a frozen domain job to remove its synthetic source timestamp.
+- **Decision:** construct that fixture with `sourceCreatedAt: null` from the outset, preserving the immutable job contract and exercising the persisted-candidate lookup as intended.
+- **Safety:** test-only correction; production freshness enforcement remains unchanged. No D1 writes, public activity, or deployment.
+## RUSTY-20261227-025 — 2026-12-27T02:55:20Z — correct two stale discussion fixture assumptions
+
+- **CI finding:** one stale-discussion test still used the old `listOpenJobs` path while the engine now refreshes via `listDueJobs`; a separate Workflow handoff fixture lacked the source thread creation timestamp required by the new freshness gate.
+- **Decision:** make the stale-job test return its candidate from `listDueJobs`, and give the handoff test explicit source creation evidence within its 72-hour window.
+- **Safety:** test-only changes; production stale-source checks, public-write caps, and readback-only handling remain unchanged. No D1 writes, public activity, or deployment.
+## RUSTY-20261227-024 — 2026-12-27T02:52:00Z — correct heartbeat test source-age fixtures
+
+- **CI finding:** the shared heartbeat test-job helper stamped every discussion with the current test time even when a deliberately old scheduled source time was supplied. A direct submission-time handoff fixture also omitted the source timestamp required by the production gate.
+- **Decision:** derive fixture source time from the supplied source/scheduled time and give the direct handoff case an explicit recent source timestamp.
+- **Safety:** test-only corrections; stale discussions still expire before submission and unknown-age discussions still fail closed. No D1 writes, public activity, or deployment.
+## RUSTY-20261227-024 — 2026-12-27T02:53:10Z — repair freshness and shared-budget test fixtures without weakening guards
+
+- **CI finding:** multiple community-action tests failed before reaching their intended submission/readback assertions. Their test storage adapters omitted the required zero-valued pending/uncertain counters, so the real shared 50/day budget reader correctly failed closed. Two freshness tests also accidentally received synthetic source timestamps from their common fixture helper, while the heartbeat handoff fixture omitted source creation evidence entirely.
+- **Decision:** correct only the test fixtures: provide complete zero-valued shared-budget snapshots; make the application-test helper distinguish an explicitly absent source timestamp from an omitted fixture field; ensure the stale-candidate case actually exercises persisted-record fallback; keep the missing-evidence case genuinely missing; and use the test heartbeat's actual scheduled time for generated source timestamps.
+- **Safety:** do not relax production freshness checks, queue caps, badge verification, or budget fail-closed behaviour. No production changes, D1 writes, public activity, or deployment.
+## RUSTY-20261227-023 — 2026-12-27T02:50:30Z — align action fixtures with fail-closed budget and freshness contracts
+
+- **CI finding:** several action tests were stopping before the public-action/readback path because their fake budget snapshots omitted pending/uncertain counts. The application test wrapper also silently filled an explicitly missing source timestamp, invalidating its negative freshness case.
+- **Decision:** make budget fixtures complete, preserve explicitly supplied null freshness evidence, and set stale source evidence explicitly so tests exercise the intended checks.
+- **Safety:** test-only fixture corrections; production freshness and badge verification rules remain unchanged. No D1 writes, public activity, or deployment.
+## RUSTY-20261227-023 — 2026-12-27T02:52:00Z — retain bounded saved-reply replay policy under full queue
+
+- **Review correction:** the full-queue regression distinguishes new inbox scanning from repeated saved-only reply-post reads. New/current inbox pages must still be read and durably saved while drafting is paused; replaying saved-only reply posts is deliberately deferred until the outstanding reply queue has room, preventing repeated reads from crowding out other work.
+- **Decision:** restore the saved-only retry filter. The queue remains bounded; the first scan is unaffected; saved notifications remain durable and are replayed after queue capacity becomes available.
+- **Safety:** no public POST, D1 write, challenge replay or deployment.
+## RUSTY-20261227-022 — 2026-12-27T02:48:00Z — record natural Profile B RSS and recovery evidence
+
+- **Natural heartbeat:** `rusty-online-20261227024500000` completed successfully at 02:47:23Z on the existing production Worker version, with 29 successful Workflow steps and no Workflow error.
+- **Discovery:** all seven protected discovery requests completed; all three fresh discussion-thread reads were used; the optional research lane was used once.
+- **RSS resolution:** the previously deferred `federal-reserve-press` feed completed. `sec-press-releases` was then selected and correctly deferred when the protected/optional request lanes were exhausted. Read-only D1 evidence confirms the durable Profile B cursor now points to `sec-press-releases`, with `federal-reserve-press` as the last completed feed. The earlier work-unit/cursor discrepancy did not recur; no RSS code patch is justified by this run.
+- **Notifications:** five inbox records were processed and the page cursor committed. Both reply-selection steps returned empty. One linked reply remains safely held: `notification-reply:a7bf4c66-2f43-46bd-a87f-769ced9cc918`, reason `public-readback-recovery-exhausted`; its notification remains pending and unacknowledged. It must stay GET-only and must not be reposted.
+- **Publishing/recovery:** the public-action step performed stale-run recovery for the failed 01:45 run, confirmed no in-flight public action, and released the stale lease. It made no public write. The heartbeat therefore completed-with-holds; queue publication is still awaiting the next natural wake.
+- **Verification:** no new public comment was published, so no new green Moltbook Verified badge could be established. The earlier 01:15 visible-unverified comment remains not PASS.
+- **Safety:** all D1 checks in this review were read-only. No manual D1 write, public POST, challenge replay, heartbeat trigger, lease edit, Worker restart or deployment.
+## RUSTY-20261227-023 — 2026-12-27T02:50:20Z — align full-queue notification replay test with bounded-read policy
+
+- **CI finding:** the notification backlog regression failed because it expected one comment readback during the second sync, but the current implementation deliberately defers saved-reply post reads while the reply queue is full unless the post is on the current inbox page, explicitly prioritised by /home, or already has a durable retry checkpoint.
+- **Decision:** preserve that bounded-read policy and change the stale assertion to expect zero post reads in this specific saved-only/full-queue case. The test still proves the inbox page is scanned and saved on the first sync, the two pending notification records are loaded on the second, no new drafts are made while full, and both are drafted once the two existing jobs are durably completed.
+- **Safety:** test-only correction; no reduction in queue safeguards, no public activity, no D1 writes, and no deployment.
+## RUSTY-20261227-021 — 2026-12-27T02:47:00Z — keep inbox readback active under reply-queue pressure
+
+- **CI finding:** the full-queue path correctly paused new AI drafts, but it also removed saved pending-notification posts from the bounded scan list. That contradicted the intended separation between inbox coverage and drafting capacity, and prevented readback/reconciliation of saved replies while the queue was full.
+- **Decision:** remove only the scan-suppression filter. Queue capacity still sets the draft budget to zero; saved notification posts continue through bounded reads and durable reconciliation, with no new AI drafts.
+- **Safety:** no public submission or challenge replay; no production D1 mutation or deployment.
+## RUSTY-20261227-008 — 2026-12-27T02:48:00Z — preserve bounded readback while reply drafting is paused
+
+- **Reassessment:** the first queue-pressure patch suppressed reads of saved notification posts when the drafting queue was full. The focused regression test confirms that one bounded readback of durable pending notification work must still run while new AI drafts remain paused; this is needed to reconcile already-saved work safely.
+- **Decision:** remove the read suppression. Keep the queue-depth fail-closed rule for new drafts, but continue bounded readback/reconciliation of saved notifications and independent home/comment-page retries.
+- **Safety:** no public write, challenge replay, D1 production mutation, synthetic heartbeat or deployment.
+## RUSTY-20261227-022 — 2026-12-27T02:45:20Z — make pending-notification replay fixtures durable
+
+- **CI finding:** the queue-full replay regression supplied inbox objects without stable event IDs, explicit comment types or source timestamps. Those are required to model durable, replayable comment notifications, so the fixture did not represent the real inbox contract.
+- **Decision:** give both test notifications stable IDs, explicit `comment` types and valid source timestamps. Keep the queue-full assertions: inbox scanning and pending replay continue, but new drafting remains paused.
+- **Safety:** test fixture only; no change to live queue policy, public activity, D1 data, or deployment.
+## RUSTY-20261227-022 — 2026-12-27T02:46:10Z — assert notification replay drafts after queue drain
+
+- **CI finding:** once the test explicitly freed both queue slots, the correct behaviour is to draft and save both pending replies. The prior assertions still expected zero draft attempts and zero created jobs, contradicting the scenario's stated purpose.
+- **Decision:** assert two draft attempts and two durable reply jobs after the queue is drained; keep the first two full-queue wakes at zero drafts.
+- **Safety:** test-only correction; queue caps and production behaviour unchanged. No D1 writes, public activity, or deployment.
+## RUSTY-20261227-021 — 2026-12-27T02:45:10Z — make notification replay test release queue capacity explicitly
+
+- **CI finding:** the backlog regression test expected two new drafts while both of its configured pending-reply slots were still occupied. The implementation correctly kept drafting paused; the fixture never modelled either queued job finishing.
+- **Decision:** mark the two fixture jobs completed before the third sync, then assert the saved notification records replay into drafts once capacity is genuinely available. Keep the full-queue assertions unchanged for the first two syncs.
+- **Safety:** test-only correction; no change to queue limits, production state, D1, public activity, or deployment.
+## RUSTY-20261227-022 — 2026-12-27T02:45:10Z — correct queue-drain regression fixture
+
+- **CI finding:** the final notification queue test expected two new drafts on its third pass while still leaving both existing queue jobs queued/deferred. That contradicts the new rule that no further drafts are created while the bounded queue is full.
+- **Decision:** mark the two existing fixture jobs completed before the third sync, then verify the saved notifications can be drafted into the newly available capacity. Production queue limits and fail-closed behaviour are unchanged.
+- **Safety:** test-only change; no production D1 writes, public actions, challenge replay, synthetic heartbeat or deployment.
+## RUSTY-20261227-007 — 2026-12-27T02:44:00Z — repair freshness metadata, notification queue gating and combined budget lookup
+
+- **CI evidence:** full offline tests showed the new freshness gate safely holding legacy fixtures without source timestamps; the conversation follow-up creator also omitted the source thread timestamp, which would hold legitimate follow-ups. Notification retry selection continued re-reading saved notifications while the reply queue was full. The combined D1 budget snapshot path was rejected by an obsolete storage-method precondition.
+- **Decision:** propagate source creation time for conversation replies; give test jobs explicit recent source timestamps; suppress saved-notification retry reads while drafting is paused by a full/unverifiable queue; let the combined budget snapshot satisfy the community-budget read contract. Correct stale fixture expectations only where they contradict the intended bounded queue (2 pending slots) or call the obsolete repository method.
+- **Safety:** no relaxation of source-age checks, no public POST/retry, no D1 production write, no synthetic heartbeat or deployment.
+## RUSTY-20261227-020 — 2026-12-27T02:42:00Z — correct missing source-age evidence in offline fixtures
+
+- **CI finding:** the final public freshness gate correctly held discussion jobs whose fixtures omitted the source thread's creation timestamp. The affected tests were still modelling pre-freshness jobs and did not exercise the new durable evidence contract.
+- **Decision:** add explicit, independent `sourceCreatedAt` values to the relevant discussion-job fixtures in application, heartbeat, and D1 runtime tests. Production code continues to fail closed when both the job and durable candidate record lack source-age evidence.
+- **Safety:** test-only changes; no synthetic production activity, public POST, challenge replay, D1 write, or deployment.
+## RUSTY-20261227-021 — 2026-12-27T02:42:20Z — align notification queue tests with the durable queue contract
+
+- **CI finding:** three notification-sync assertions were stale after the bounded queue implementation switched its authoritative depth read to `listOutstandingJobs`, capped new drafts by the smaller pending-queue limit, and continued bounded readback of saved pending notifications while drafting was paused.
+- **Decision:** make the queue-failure test fail the actual authoritative lookup, expect the configured two-job per-sync cap, and assert that pending replay may perform one bounded read while no new reply draft is created.
+- **Safety:** no production policy relaxation. Queue inspection still fails closed; draft allowance remains zero on an unreadable queue; readback does not publish or draft. No D1 writes or public actions.
+## RUSTY-20261227-020 — 2026-12-27T02:40:30Z — correct three heartbeat-reporting regression expectations
+
+- **CI finding:** the isolated reporting suite exposed three failures: platform-access 403s are intentionally warnings (so the historical error count is 2, not 3); heartbeat reports expose error counts under `counts.errors` rather than an `errors` array; and the last attempted public-action job ID was not recovered from the Workflow's durable action-history envelope when no separate event row existed.
+- **Decision:** align the first two assertions with the established report contract, and derive the last attempted job ID from durable public-action history as a fallback after checking exact public-action events.
+- **Safety:** this preserves the existing severity policy and does not promote warnings to errors, lower verification requirements, or treat visible-unverified actions as confirmed. No production changes, D1 writes, public activity, or deployment.
+## RUSTY-20261227-006 — 2026-12-27T02:42:00Z — correct heartbeat report output and regression assertion
+
+- **CI evidence:** the consolidated candidate's offline CPU-profile workflow found three heartbeat-reporting test failures. Two are clear report-contract defects: the test reads a non-existent top-level `errors` field instead of `counts.errors`; and the implementation computes a corrected public-action summary but returns the original summary, leaving a stale held-job pointer visible.
+- **Decision:** correct the assertion to the established report shape and return the already-computed corrected summary. Preserve all public verification rules and error classification pending separate diagnosis of the remaining historical-error count assertion.
+- **Safety:** source/test-only changes; no production writes, public actions, synthetic heartbeat, Worker operation or deployment.
+## RUSTY-20261227-019 — 2026-12-27T02:40:15Z — add end-to-end coverage for bounded notification batch path
+
+- **Test gap:** the D1 repository regression proved atomic batch writes, while the notification synchronizer's three-record bounded batch path did not yet have a direct integration test.
+- **Decision:** add a focused sync test proving three stale records use one bulk job lookup and one atomic expiry batch, with a visible-unverified reply job left held/readback-only and no drafting.
+- **Safety:** test-only change; no production D1 writes, public actions, challenge replay, synthetic heartbeat or deployment.
+## RUSTY-20261227-018 — 2026-12-27T02:39:00Z — complete post-activation natural Cron evidence in reserve fixture
+
+- **CI finding:** the exact 01:45 incident was now correctly before the candidate activation boundary, but the analytics fixture ended at 02:05 UTC and therefore contained no natural Cron invocation after the 01:50 candidate activation.
+- **Decision:** extend the evidence window to 02:35 UTC and include the natural 02:15 slot. The 01:45 incident remains pre-activation; the 02:15 invocation provides the required post-activation Cron evidence. Keep all 48 scheduled CPU samples and the exact Workflow step evidence.
+- **Safety:** test-only fixture correction; no live heartbeat, production change, D1 write, public action or deployment.
+## RUSTY-20261227-017 — 2026-12-27T02:37:45Z — consolidate recovery fixes on current production-release base
+
+- **Rebase decision:** create one candidate from current release commit `3301087f6e33e978420aa1ad979e3556ffef8459`, carrying the queue-depth, source-freshness, notification cap, bounded expiry, reporting-history, shared-budget and continuation safeguards from the earlier consolidated branch.
+- **D1 incident integration:** preserve PR #1453's atomic D1 notification-expiry batch and readback-only job exclusions; adapt its use to the candidate's stricter maximum of three expiry records per sync/selection step. Add the D1 repository regression proving a 149-record batch is atomic and preserves a visible-unverified reply job.
+- **D1 error classification:** include PR #1454's exact per-Worker-invocation query-limit classifier. This remains distinct from daily row-read/write allowances and routes the known query ceiling through existing fail-closed resource handling.
+- **Release evidence:** include PR #1455's exact historical 01:45 Workflow failure entry and verifier tests. The allowlist remains bound to exact version, profile, schedule, timestamps, count, error text and both failed step names; unknown or changed failures still stop release.
+- **Scope:** this is source/test consolidation only. No direct production D1 write/migration, public POST, challenge replay, synthetic heartbeat, manual trigger, Worker restart, plan upgrade or deployment. Operational proof still requires natural heartbeats and a rendered green Moltbook Verified badge.
+## RUSTY-20261227-006 — 2026-12-27T02:25:00Z — fix heartbeat report summary declaration order
+
+- **CI finding on consolidated queue candidate:** `buildHeartbeatReport` references `reportWorkflowSummary` while constructing the proof object, but the `const` was declared later. JavaScript throws a temporal-dead-zone ReferenceError, cascading into many otherwise unrelated report, notification, and Workflow tests.
+- **Decision:** move the derived summary/history declaration above proof construction without changing its contents or the report schema.
+- **Safety:** no production changes, no public activity, no D1 writes, no deployment.
+## RUSTY-20261227-015 — 2026-12-27T01:41:00Z — preserve v457 continuation carry
+
+- Preserve the deployed continuation profile-check summary across every durable public-action continuation.
+- Keep the exact scheduled wake slot key from the current release so same-wake continuations reuse the profile check and later wakes refresh it.
+- Do not replace the existing workflow-instance continuation state with an older branch version.
+
+## RUSTY-20261227-016 — 2026-12-27T01:42:00Z — count reserved comment capacity once
+
+- Pending and uncertain reservations are already included in each durable ledger's committed total.
+- Keep reserved amounts visible as diagnostics, but subtract the committed total only once when calculating remaining shared capacity.
+- Queue-depth planning continues to subtract jobs that have not yet consumed a reservation.
+
+## RUSTY-20261227-014 — 2026-12-27T01:40:00Z — bounded queue recovery and source-freshness safeguards
+
+- Bound notification expiry to three records per sync/selection step; leave remaining expired inbox records for later natural heartbeats and keep them out of reply drafting.
+- Count queued and uncertain comment/reply work before creating more drafts, and cap notification reply queue depth.
+- Expire unsubmitted discussion jobs only when durable source-created timestamps prove they are beyond the 72-hour discovery window.
+- Fail closed before public submission when source freshness evidence is unavailable; never substitute the job's creation timestamp for the source thread timestamp.
+- Preserve visible-unverified actions for GET-only readback and never replay uncertain public submissions.
+- No D1 schema migration or direct production D1 mutation.
 
 ## RUSTY-20261227-011 — 2026-12-27T01:35:00Z — key profile-check reuse to exact scheduled wake
 

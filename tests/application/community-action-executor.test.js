@@ -2,7 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { executeCommunityActionJob } from '../../src/application/community-action-executor.js';
 import { createPublicActionIntent } from '../../src/domain/public-actions.js';
-import { createJob } from '../../src/domain/jobs.js';
+import { createJob as createDomainJob } from '../../src/domain/jobs.js';
+
+function createJob(input) {
+  const hasExplicitSourceCreatedAt = Object.prototype.hasOwnProperty.call(input.payload ?? {}, 'sourceCreatedAt');
+  const payload = input.kind === 'thread-participation' && !hasExplicitSourceCreatedAt
+    ? { ...input.payload, sourceCreatedAt: new Date(Date.parse(input.createdAt ?? input.scheduledAt) - 60_000).toISOString() }
+    : input.payload;
+  return createDomainJob({ ...input, payload });
+}
 
 const validCommentEditorialReview = Object.freeze({
   passed: true,
@@ -138,8 +146,14 @@ test('community executor passes submission verification into readback and persis
     async settleCommunityAction() { return true; },
     async releaseCommunityAction() { return true; },
     async getCommunityActionReservation() { return null; },
-    async getBudgetSnapshot() { return { committed: 0 }; },
-    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; },
+    async getBudgetSnapshot() {
+      return { status: 'available', committed: 0, used: 0, pending: 0, uncertain: 0, limit: 50, remaining: 50 };
+    },
+    async getCommunityActionBudgetSnapshot() {
+      return { status: 'available', buckets: { ordinary_comment: {
+        committed: 0, used: 0, pending: 0, uncertain: 0, remaining: 50
+      } } };
+    },
     async saveResearchRecord(record) { conversationRecords.push(record); return true; }
   };
   const communityActions = {
@@ -247,8 +261,8 @@ test('readback-only recovery keeps a visible but unverified discussion reply hel
     async getCommunityActionReservation() {
       return { idempotencyKey: 'community-reservation-1', status: 'reserved' };
     },
-    async getBudgetSnapshot() { return { committed: 1 }; },
-    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 1 } } }; },
+    async getBudgetSnapshot() { return { committed: 1, used: 1, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 1, used: 1, pending: 0, uncertain: 0 } } }; },
     async markCommunityActionUncertain() { uncertainCalls += 1; return true; },
     async settleCommunityAction() { settleCalls += 1; return true; },
     async releaseCommunityAction() { return true; }
@@ -318,9 +332,9 @@ test('community executor propagates nested D1 exhaustion before any public actio
     async settleCommunityAction() { return true; },
     async releaseCommunityAction() { return true; },
     async getCommunityActionReservation() { throw error; },
-    async getBudgetSnapshot() { return { committed: 0 }; },
+    async getBudgetSnapshot() { return { committed: 0, used: 0, pending: 0, uncertain: 0 }; },
     async getCommunityActionBudgetSnapshot() {
-      return { buckets: { ordinary_comment: { committed: 0 } } };
+      return { buckets: { ordinary_comment: { committed: 0, used: 0, pending: 0, uncertain: 0 } } };
     }
   };
   const communityActions = {
@@ -436,8 +450,8 @@ async function runThreadActionWithReadback(readback) {
     async settleCommunityAction() { return true; },
     async releaseCommunityAction() { return true; },
     async getCommunityActionReservation() { return null; },
-    async getBudgetSnapshot() { return { committed: 0 }; },
-    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0 } } }; },
+    async getBudgetSnapshot() { return { committed: 0, used: 0, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() { return { buckets: { ordinary_comment: { committed: 0, used: 0, pending: 0, uncertain: 0 } } }; },
     async saveResearchRecord() { return true; }
   };
   const communityActions = {
@@ -639,4 +653,151 @@ test('joined-discussion crypto payment instructions are held even when editorial
   assert.equal(result.publicWrites, 0);
   assert.equal(submissions, 0);
   assert.equal(updatedJobs.at(-1).state, 'held');
+});
+
+
+test('discussion jobs older than the discovery window expire before public submission while readback recovery is preserved', async () => {
+  const now = '2026-12-27T01:20:00.000Z';
+  const staleJob = createDomainJob({
+    id: 'thread-stale-before-submit',
+    idempotencyKey: 'thread-participation:stale-before-submit',
+    priority: 2,
+    state: 'queued',
+    reason: 'join a relevant discussion',
+    kind: 'thread-participation',
+    sourceId: 'stale-before-submit',
+    payload: {
+      threadId: 'stale-before-submit',
+      sourceCreatedAt: null,
+      commentText: 'A useful contribution.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+        neurons: 10, reservationId: 'stale-discussion-writing', usageVerified: true
+      }
+    },
+    scheduledAt: '2026-12-26T00:00:00.000Z',
+    createdAt: '2026-12-26T00:00:00.000Z'
+  });
+  const updatedJobs = [];
+  let researchRecordReads = 0;
+  let publicSubmissions = 0;
+  const storage = {
+    async saveIntent() { throw new Error('expired discussions must not save a public intent'); },
+    async recordOutcome() { throw new Error('expired discussions must not record a public outcome'); },
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async reserveCommunityAction() { throw new Error('expired discussions must not reserve a public action'); },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { committed: 0, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() {
+      return { buckets: { ordinary_comment: { committed: 0, pending: 0, uncertain: 0 } } };
+    },
+    async getResearchRecord(id) {
+      researchRecordReads += 1;
+      assert.equal(id, 'discussion-candidate:stale-before-submit');
+      return { id, kind: 'discussion-candidate', sourceCreatedAt: '2026-12-22T00:00:00.000Z' };
+    }
+  };
+  const communityActions = {
+    async submit() { publicSubmissions += 1; throw new Error('stale discussion must not be submitted'); },
+    async readback() { throw new Error('stale unsubmitted discussion has no readback to perform'); }
+  };
+
+  const expired = await executeCommunityActionJob({
+    job: staleJob, now, storage, communityActions, jobs: [staleJob]
+  });
+  assert.equal(expired.status, 'processed');
+  assert.equal(expired.reason, 'discussion-expired');
+  assert.equal(expired.job.state, 'failed');
+  assert.equal(expired.publicWrites, 0);
+  assert.equal(researchRecordReads, 1);
+  assert.equal(publicSubmissions, 0);
+  assert.equal(updatedJobs.at(-1).reason, 'discussion-expired');
+
+  const staleReadbackJob = createJob({
+    ...staleJob,
+    id: 'thread-stale-readback-only',
+    idempotencyKey: 'thread-participation:stale-readback-only',
+    state: 'deferred',
+    sourceId: 'stale-readback-only',
+    payload: { ...staleJob.payload, sourceCreatedAt: '2026-12-20T00:00:00.000Z' }
+  });
+  const readbackOnly = await executeCommunityActionJob({
+    job: staleReadbackJob,
+    now,
+    storage: {
+      ...storage,
+      async getResearchRecord() { throw new Error('readback-only recovery must not fetch candidate freshness'); },
+      async getCommunityActionReservation() { return null; }
+    },
+    communityActions,
+    jobs: [staleReadbackJob],
+    readbackOnly: true
+  });
+  assert.equal(readbackOnly.status, 'held');
+  assert.equal(readbackOnly.reason, 'readback-recovery-reservation-not-found');
+  assert.equal(readbackOnly.job.state, 'held');
+  assert.equal(publicSubmissions, 0);
+});
+
+
+test('discussion jobs without source creation evidence are held before public submission', async () => {
+  const now = '2026-12-27T01:20:00.000Z';
+  const job = createDomainJob({
+    id: 'thread-missing-source-time',
+    idempotencyKey: 'thread-participation:missing-source-time',
+    priority: 2,
+    state: 'queued',
+    reason: 'join a relevant discussion',
+    kind: 'thread-participation',
+    sourceId: 'missing-source-time',
+    payload: {
+      threadId: 'missing-source-time',
+      sourceCreatedAt: null,
+      commentText: 'A useful contribution.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+        neurons: 10, reservationId: 'missing-source-time-writing', usageVerified: true
+      }
+    },
+    scheduledAt: '2026-12-27T00:50:00.000Z',
+    createdAt: '2026-12-27T00:50:00.000Z'
+  });
+  let savedJob = null;
+  let researchRecordReads = 0;
+  let publicSubmissions = 0;
+  const storage = {
+    async saveIntent() { throw new Error('freshness evidence is required before a public intent'); },
+    async recordOutcome() { throw new Error('freshness evidence is required before a public outcome'); },
+    async updateJob(updated) { savedJob = updated; return true; },
+    async reserveCommunityAction() { throw new Error('freshness evidence is required before a reservation'); },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { committed: 0, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() {
+      return { buckets: { ordinary_comment: { committed: 0, pending: 0, uncertain: 0 } } };
+    },
+    async getResearchRecord(id) {
+      researchRecordReads += 1;
+      assert.equal(id, 'discussion-candidate:missing-source-time');
+      return null;
+    }
+  };
+  const communityActions = {
+    async submit() { publicSubmissions += 1; throw new Error('must not publish without source freshness evidence'); },
+    async readback() { throw new Error('no prior submission exists'); }
+  };
+
+  const result = await executeCommunityActionJob({ job, now, storage, communityActions, jobs: [job] });
+  assert.equal(result.status, 'held');
+  assert.equal(result.reason, 'discussion-freshness-evidence-unavailable');
+  assert.equal(savedJob.reason, 'discussion-freshness-evidence-unavailable');
+  assert.equal(researchRecordReads, 1);
+  assert.equal(publicSubmissions, 0);
 });

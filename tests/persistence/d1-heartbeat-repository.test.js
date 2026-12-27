@@ -78,6 +78,23 @@ test('D1 heartbeat repository implements the full repository contract', () => {
   assertD1HeartbeatRepository(repository);
 });
 
+test('durable research candidate lookup reads exact source creation evidence by ID', async () => {
+  const { repository } = fixture();
+  await repository.saveResearchRecord({
+    id: 'discussion-candidate:thread-freshness-check',
+    kind: 'discussion-candidate',
+    lane: 'moltbook',
+    subjectId: 'thread-freshness-check',
+    createdAt: '2026-12-27T01:20:00.000Z',
+    sourceCreatedAt: '2026-12-20T00:00:00.000Z'
+  });
+  const record = await repository.getResearchRecord('discussion-candidate:thread-freshness-check');
+  assert.equal(record.id, 'discussion-candidate:thread-freshness-check');
+  assert.equal(record.sourceCreatedAt, '2026-12-20T00:00:00.000Z');
+  assert.equal(await repository.getResearchRecord('discussion-candidate:missing'), null);
+});
+
+
 test('due job query uses the existing composite due index', async () => {
   const f = fixture();
   const statements = [];

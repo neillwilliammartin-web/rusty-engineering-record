@@ -1368,11 +1368,14 @@ const POLICY_UPGRADE_FROM_VERSIONS = new Set([
   'notification-reply-draft-v5', 'notification-reply-draft-v4', 'notification-reply-draft-v3'
 ]);
 const MAX_NOTIFICATION_REPLY_AGE_MS = 72 * 60 * 60 * 1000;
+const MAX_NOTIFICATION_EXPIRIES_PER_STEP = 3;
 const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
   'public-readback-not-confirmed',
   'public-readback-unavailable',
   'public-readback-not-found',
-  'retrying-readback-only-recovery'
+  'retrying-readback-only-recovery',
+  'public-comment-visible-verification-pending',
+  'comment-visible-verification-pending'
 ]);
 
 function isNotificationReplyExpired(receivedAt, checkedAt) {
@@ -1477,6 +1480,7 @@ async function expireNotificationReplyWork(repository, notification, checkedAt, 
   );
   return { expired: Boolean(saved?.expiredAt), replyJobExpired, replyJobId: replyJobExpired ? replyJob.id : null };
 }
+
 
 async function expireNotificationReplyWorkBatch(repository, notifications, checkedAt, expiryReason = 'notification-older-than-72-hours') {
   const eligible = (Array.isArray(notifications) ? notifications : []).filter(notification =>
@@ -1674,7 +1678,8 @@ async function pendingNotificationsNeedingRecovery(records, repository, checkedA
   ]);
   const result = [];
   for (const notification of records) {
-    if (!notification || notification.acknowledgedAt) continue;
+    if (!notification || notification.acknowledgedAt ||
+        isNotificationReplyExpired(notification.receivedAt, checkedAt)) continue;
     if (!notification.replyJobId) {
       result.push(notification);
       continue;
@@ -2756,7 +2761,36 @@ export function createMoltbookNotificationSynchronizer({
       }
       const records = await listPending(500);
       if (!Array.isArray(records)) throw new TypeError('pending notification reply selection returned an invalid list');
-      const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
+      // Workflow selection must durably retire expired inbox records itself.
+      // Filtering them out without this transition leaves their queued reply
+      // jobs pending forever. Existing public submissions awaiting verification
+      // are preserved by READBACK_ONLY_NOTIFICATION_JOB_REASONS and remain GET-only.
+      let expiredNotificationCount = 0;
+      let expiryAttempts = 0;
+      let expiryBatchLimitReached = false;
+      const expiryWarnings = [];
+      for (const notification of records) {
+        if (!notification || notification.acknowledgedAt || notification.retiredAt ||
+            notification.expiredAt || !isNotificationReplyExpired(notification.receivedAt, at)) continue;
+        if (expiryAttempts >= MAX_NOTIFICATION_EXPIRIES_PER_STEP) {
+          expiryBatchLimitReached = true;
+          continue;
+        }
+        expiryAttempts += 1;
+        try {
+          const expiry = await expireNotificationReplyWork(repository, notification, at);
+          if (expiry.expired) expiredNotificationCount += 1;
+          else if (expiry.reason) expiryWarnings.push('notification-expiry-not-confirmed');
+        } catch {
+          expiryWarnings.push('notification-expiry-write-failed');
+        }
+      }
+      if (expiryBatchLimitReached) expiryWarnings.push('notification-expiry-batch-limit-reached');
+      const activeRecords = records.filter(notification =>
+        !notification?.acknowledgedAt && !notification?.retiredAt &&
+        !notification?.expiredAt && !isNotificationReplyExpired(notification?.receivedAt, at)
+      );
+      const recoverable = await pendingNotificationsNeedingRecovery(activeRecords, repository, at);
       const candidates = [];
       for (const item of recoverable) {
         if (item?.source !== 'moltbook-post-comment' ||
@@ -2792,7 +2826,9 @@ export function createMoltbookNotificationSynchronizer({
       return Object.freeze({
         status: selected ? 'available' : 'empty',
         notificationId: selected?.id ?? null,
-        selectedCount: candidates.length
+        selectedCount: candidates.length,
+        expiredNotificationCount,
+        expiryWarnings: [...new Set(expiryWarnings)].slice(0, 5)
       });
     },
     async draftReplyWorkUnit({ notificationId, checkedAt = clock.now() } = {}) {
@@ -3161,19 +3197,24 @@ export function createMoltbookNotificationSynchronizer({
 
       let expiredNotifications = 0;
       let expiredReplyJobs = 0;
+      let notificationExpiryAttempts = 0;
+      let notificationExpiryBatchLimitReached = false;
       const expiredReplyJobIds = new Set();
       const expiryWarnings = [];
       const expiredPendingNotificationIds = new Set();
       const expiredPendingNotifications = pendingNotificationRecords.filter(pendingNotification =>
         isNotificationReplyExpired(pendingNotification?.receivedAt, checkedAt)
       );
-      // Expired items are never drafted in this wake, even if the durable
-      // batch fails; a later natural heartbeat can safely retry the cleanup.
+      // Never draft expired records in this wake, even when only a bounded
+      // subset can be retired. The remaining records stay eligible for a later
+      // natural wake and are not mistaken for completed cleanup.
       for (const pendingNotification of expiredPendingNotifications) {
         if (typeof pendingNotification?.id === 'string') expiredPendingNotificationIds.add(pendingNotification.id);
       }
-      if (expiredPendingNotifications.length) {
-        const expiry = await expireNotificationReplyWorkBatch(repository, expiredPendingNotifications, checkedAt);
+      const expiryBatch = expiredPendingNotifications.slice(0, MAX_NOTIFICATION_EXPIRIES_PER_STEP);
+      if (expiryBatch.length) {
+        notificationExpiryAttempts += expiryBatch.length;
+        const expiry = await expireNotificationReplyWorkBatch(repository, expiryBatch, checkedAt);
         expiredNotifications += expiry.expiredNotifications;
         expiryWarnings.push(...expiry.warnings);
         for (const replyJobId of expiry.expiredReplyJobIds) {
@@ -3182,12 +3223,13 @@ export function createMoltbookNotificationSynchronizer({
           expiredReplyJobs += 1;
         }
       }
+      if (expiredPendingNotifications.length > expiryBatch.length) {
+        notificationExpiryBatchLimitReached = true;
+        expiryWarnings.push('Notification expiry is being processed in small batches; remaining old records will be retired on later natural heartbeats.');
+      }
       pendingNotificationRecords = pendingNotificationRecords.filter((item) =>
         !expiredPendingNotificationIds.has(item?.id) && !item?.expiredAt
       );
-      // Keep the linked-job result from the joined pending-notification read.
-      // The comment scan later in this wake can reuse it instead of issuing
-      // one getJob D1 lookup for each notification already in the batch.
       const pendingNotificationsById = new Map(
         pendingNotificationRecords.map(item => [item.id, item])
       );
@@ -3593,19 +3635,41 @@ export function createMoltbookNotificationSynchronizer({
           .filter(job => job.state === 'queued' || job.state === 'deferred').length;
         summary.outstandingNotificationReplyJobs = outstandingNotificationJobs.length;
         summary.notificationReplyQueueChecked = true;
-        // Queue depth is diagnostic, not a veto on sociability. Draft throughput
-        // stays bounded per wake; the shared free-resource ledger is the only
-        // condition allowed to deny an AI draft.
-        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
-        summary.draftingPausedByBacklog = false;
+        // Do not create reply drafts faster than the bounded queue can publish
+        // them. Old queued jobs otherwise accumulate behind the 15/day sub-cap.
+        const pendingRoom = Math.max(0, maxPendingReplyJobs - summary.pendingNotificationReplyJobs);
+        const outstandingRoom = Math.max(0, maxOutstandingReplyJobs - summary.outstandingNotificationReplyJobs);
+        summary.notificationReplyDraftBudget = Math.max(0, Math.min(
+          3, maxDraftsPerSync, pendingRoom, outstandingRoom
+        ));
+        summary.draftingPausedByBacklog = summary.notificationReplyDraftBudget === 0 &&
+          (pendingRoom === 0 || outstandingRoom === 0);
       } catch (error) {
           if (isD1DailyResourceLimitError(error)) throw error;
-        summary.notificationReplyDraftBudget = Math.min(3, maxDraftsPerSync);
-        summary.draftingPausedByBacklog = false;
-        summary.warnings.push('The open notification reply queue could not be checked; continuing with the three-draft per-wake limit.');
+        // Fail closed when queue depth cannot be verified; scanning and
+        // persisting inbox events continues, but no new reply drafts are added.
+        summary.notificationReplyDraftBudget = 0;
+        summary.draftingPausedByBacklog = true;
+        summary.warnings.push('The open notification reply queue could not be checked; new reply drafts are safely paused.');
       }
       if (pendingNotificationReadFailed) {
         summary.warnings.push('Previously saved pending notifications could not be read; new inbox items will still be handled with idempotent persistence checks.');
+      }
+
+      if (summary.draftingPausedByBacklog) {
+        const savedPendingPostIds = new Set(pendingNotificationScanRecords
+          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+          .filter(Boolean));
+        const persistedRetryPostIds = new Set(persistedRetryStates
+          .map(item => typeof item?.postId === 'string' ? item.postId.trim() : '')
+          .filter(Boolean));
+        const shouldPauseSavedReplyRetry = id => savedPendingPostIds.has(id) &&
+          !currentPagePostIdSet.has(id) && !homePriority.has(id) && !persistedRetryPostIds.has(id);
+        retryPostIds = retryPostIds.filter(id => !shouldPauseSavedReplyRetry(id));
+        postIds = postIds.filter(id => !shouldPauseSavedReplyRetry(id));
+        orderedPostIds = postIds.slice().sort((a, b) =>
+          Number(homePriority.has(b)) - Number(homePriority.has(a))
+        );
       }
 
       // A bounded per-wake draft budget controls throughput. Durable pacing

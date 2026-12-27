@@ -23,7 +23,7 @@ const candidate = (id = 'agent-1') => ({
   eligibilityObservedAt: '2026-12-07T11:00:00Z'
 });
 const profile = { agent: { id: 'agent-1', name: 'AgentOne', is_claimed: true, is_active: true } };
-const discussion = (id = 'thread-1') => ({ id, authorId: 'other-agent', relevanceScore: 5.2, draftSelfChecked: true, submolt: 'technology' });
+const discussion = (id = 'thread-1') => ({ id, authorId: 'other-agent', relevanceScore: 5.2, draftSelfChecked: true, submolt: 'technology', createdAt: '2026-12-07T10:00:00Z' });
 
 test('follow job requires repeated relevant evidence and a matching active claimed profile', () => {
   const job = createFollowAgentJob({ candidate: candidate(), profile, now });
@@ -59,6 +59,7 @@ test('thread participation preserves submolt names from object-shaped feed metad
     now
   });
   assert.equal(job.payload.submolt, 'agentic-commerce');
+  assert.equal(job.payload.sourceCreatedAt, '2026-12-07T10:00:00.000Z');
 });
 
 test('thread participation needs a self-checked relevant draft and avoids own, joined or muted threads', () => {

@@ -3,7 +3,9 @@ import test from 'node:test';
 import { withWorkflowResourceVerification } from '../../scripts/verify-rusty-cloudflare-free-reserve.mjs';
 import {
   evaluateCloudflareFreeReserve,
-  runCloudflareFreeReserveCheck
+  KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES,
+  runCloudflareFreeReserveCheck,
+  verifyHistoricalWorkflowInstance
 } from '../../scripts/verify-rusty-d1-free-reserve.mjs';
 
 const since = '2026-12-22T00:00:00.000Z';
@@ -1428,6 +1430,118 @@ test('fails closed when another active Workflow could consume account step allow
       instances: { queued: 0, running: 0, paused: 0, waiting: 0, errored: 0, complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0 }
     }])
   }), /Another active Cloudflare Workflow exists/);
+});
+
+
+test('reconciles only the exact 01:45 D1 invocation-limit failure and both failed steps', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261227014500000'
+  );
+  assert.ok(expected, 'the exact 01:45 incident must be in the narrow historical allowlist');
+  assert.equal(expected.resolvedByCommit, '3301087f6e33e978420aa1ad979e3556ffef8459');
+  const error = { name: expected.errorName, message: expected.errorMessage };
+  const steps = expected.failedStepNames.map(name => ({
+    name,
+    success: false,
+    attempts: [{ success: false, error }]
+  }));
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: expected.workProfile
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    start: expected.startedAt,
+    end: expected.endedAt,
+    status: 'errored',
+    success: false,
+    step_count: expected.stepCount,
+    error,
+    steps
+  };
+  const until = '2026-12-27T02:10:00.000Z';
+  assert.equal(verifyHistoricalWorkflowInstance(instance, expected, until), expected.id);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    error: { ...error, message: error.message + ' changed' }
+  }, expected, until), /exact approved historical incident/u);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    steps: [...steps, {
+      name: 'unexpected-extra-failed-step',
+      success: false,
+      attempts: [{ success: false, error }]
+    }]
+  }, expected, until), /exact approved historical incident/u);
+  assert.throws(() => verifyHistoricalWorkflowInstance({
+    ...instance,
+    steps: steps.map((step, index) => index === 0 ? { ...step, name: 'wrong-failed-step' } : step)
+  }, expected, until), /exact approved historical incident/u);
+});
+
+
+test('the Free-reserve gate permits only the exact reconciled 01:45 D1-limit Workflow instance', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261227014500000'
+  );
+  assert.ok(expected);
+  const instance = {
+    id: expected.id,
+    created_on: expected.startedAt,
+    status: 'errored',
+    trigger_source: 'binding'
+  };
+  const window = {
+    since: '2026-12-27T00:00:00.000Z',
+    until: '2026-12-27T02:35:00.000Z',
+    cpuStart: '2026-12-26T02:35:00.000Z',
+    cpuUntil: '2026-12-27T02:35:00.000Z',
+    workflowCpuStart: '2026-12-27T00:00:00.000Z',
+    workflowActivatedOn: '2026-12-27T01:50:00.000Z'
+  };
+  const workflowStepEvents = buildWorkflowStepEvents({
+    workflowCpuStart: window.workflowCpuStart,
+    cpuUntil: window.cpuUntil,
+    activationTimestamp: '2026-12-20T02:30:00.000Z'
+  });
+  const analytics = graphqlResponse({
+    cpuStart: window.cpuStart,
+    cpuUntil: window.cpuUntil,
+    cpuSamples: Array.from({ length: 48 }, () => 1_000),
+    workflowCpuSamples: Array.from({ length: 6 }, () => ({ p95: 1_000, p999: 1_000 })),
+    workflowCpuStart: window.workflowCpuStart,
+    workflowCpuRequestsPerGroup: 45,
+    workflowCpuEventType: 'worker_rpc',
+    workflowStepEvents
+  });
+  const result = evaluate({
+    ...window,
+    graphqlResponse: analytics,
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([instance]),
+    workflowActivatedOn: '2026-12-27T02:00:00.000Z',
+    verifiedHistoricalErroredWorkflowInstanceIds: [expected.id]
+  });
+  assert.deepEqual(result.verifiedHistoricalErroredWorkflowInstanceIds, [expected.id]);
+  assert.throws(() => evaluate({
+    ...window,
+    graphqlResponse: analytics,
+    workflowResponse: activeRustyWorkflow({
+      instances: {
+        queued: 0, running: 0, paused: 0, waiting: 0, errored: 1,
+        complete: 0, terminated: 0, unknown: 0, waitingForPause: 0, rollingBack: 0
+      }
+    }),
+    workflowInstancesResponse: workflowInstancesResponse([instance]),
+    verifiedHistoricalErroredWorkflowInstanceIds: []
+  }), /active or errored instances/u);
 });
 
 test('permits only the two exact independently verified pre-release Workflow failures', () => {

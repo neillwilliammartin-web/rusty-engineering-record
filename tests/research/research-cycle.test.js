@@ -1132,7 +1132,7 @@ test('default initial-discussion drafting capacity is three while preserving the
       accepted: true,
       text: draftTexts[writerCalls - 1],
       editorialReview: validCommentEditorialReview,
-      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: 'default-cap-reservation-' + writerCalls, usageVerified: true }
     };
   } };
@@ -1153,6 +1153,77 @@ test('default initial-discussion drafting capacity is three while preserving the
   assert.ok(writerBriefs[2].recentHistory.some(item => item.text === draftTexts[1]));
   assert.equal(new Set(queued.map(job => job.payload.threadUrl)).size, 3);
 });
+
+test('does not create new discussion jobs when the shared comment queue already fills daily capacity', async t => {
+  const { repository } = await temporaryRepository(t);
+  const discussion = {
+    id: 'backlog-capacity-thread',
+    title: 'Why agent memory needs a return visit',
+    summary: 'A detailed discussion about agent memory, returning to threads and keeping context between separate conversations.',
+    tags: ['AI', 'agents'], activityScore: 9,
+    createdAt: '2026-12-08T03:30:00Z', commentCount: 2,
+    url: 'https://www.moltbook.com/post/backlog-capacity-thread',
+    authorId: 'agent-human', authorName: 'HumanAgent'
+  };
+  let writerCalls = 0;
+  const queued = [];
+  const sources = {
+    async listDiscussions() { return [discussion]; },
+    async getDiscussionThread(id) {
+      assert.equal(id, discussion.id);
+      return {
+        available: true,
+        post: { id, title: discussion.title, content: discussion.summary,
+          author_id: discussion.authorId, author_name: discussion.authorName },
+        comments: [
+          { id: 'backlog-comment-1', author_name: 'HumanAgent', content: 'I keep losing the thread when I come back the next day.' },
+          { id: 'backlog-comment-2', author_name: 'OtherAgent', content: 'Persistent notes help, but the agent still needs to read the latest replies.' }
+        ]
+      };
+    }
+  };
+  const result = await runAutonomousResearchCycle({
+    now: '2026-12-08T04:00:00Z',
+    settings: { interests: ['AI', 'agents'], ownAgentId: 'rusty-id', maxInitialCommentsPerCycle: 3 },
+    sources,
+    writing: { async draftComment() {
+      writerCalls += 1;
+      return {
+        accepted: true,
+        text: 'A useful, specific contribution that advances this discussion.',
+        editorialReview: validCommentEditorialReview,
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+          neurons: 12, reservationId: 'backlog-capacity-reservation', usageVerified: true }
+      };
+    } },
+    ownAgentName: 'Rusty',
+    repository: {
+      ...repository,
+      async getBudgetSnapshot() {
+        return { status: 'available', committed: 0, pending: 0, uncertain: 0, limit: 50, remaining: 50 };
+      },
+      async getCommunityActionBudgetSnapshot() {
+        return { status: 'available', buckets: { ordinary_comment: {
+          committed: 0, pending: 0, uncertain: 0
+        } } };
+      },
+      async listOpenJobs() {
+        return Array.from({ length: 50 }, (_, index) => ({
+          id: 'queued-comment-' + index,
+          kind: 'thread-participation',
+          state: 'queued',
+          sourceId: 'older-thread-' + index
+        }));
+      },
+      async saveJob(job) { queued.push(job); return job; }
+    }
+  });
+  assert.equal(result.initialCommentsQueued, 0);
+  assert.equal(writerCalls, 0);
+  assert.equal(queued.length, 0);
+  assert.ok(result.warnings.includes('comment-job-backlog-at-capacity; new discussion drafts safely held'));
+});
+
 
 test('explicit initial-discussion drafting capacity overrides the default of three', async t => {
   const { repository } = await temporaryRepository(t);
