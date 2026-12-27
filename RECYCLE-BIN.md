@@ -5544,3 +5544,20 @@ Other reviewed PRs remain protected: #1461's current branch tip is 30 commits ah
 - Verification: archive ref and original source ref independently read back to the exact same SHA; PASS. No later branch-only commits; PR #1461 is merged and no other PR in the latest 100-item inventory uses the branch.
 - Original source ref retained unchanged. One archive ref added: repository branch count rises from 3,767 to **3,768**, archive namespace from 2,033 to **2,034**. This is an exact increment from create/readback, not a fresh full pagination pass.
 - No deletion, move, rewrite, force-update, production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+
+## 2026-12-27T21:35:46Z — archive decision for seven merged PR branch tips
+
+The following seven PRs are closed/merged. For every branch, the current source tip was independently read and exactly matched the merged PR head SHA. A 200-item PR inventory showed exactly one PR per source branch. No post-merge branch-only commits or competing branch users were found. These branches are therefore safe for archive-only snapshots; original source refs will remain unchanged.
+
+| PR | Source branch | Exact source / PR-head SHA | Planned archive ref |
+|---|---|---|---|
+| #1372 | `fix/public-action-readback-fairness-20261226` | `37b2a0501ae3d765364860b8b402ed07c2ad7e0d` | `archive/recycle-bin/2026-12/branch-fix-public-action-readback-fairness-20261226-37b2a050` |
+| #1359 | `fix/20261225-question-aware-writing-reporting` | `0423955846b68e1acef016e8322815f3b5b92a02` | `archive/recycle-bin/2026-12/branch-fix-20261225-question-aware-writing-reporting-04239558` |
+| #1358 | `docs/rusty-1141-heartbeat-release-handover-20261225` | `224be56fbc6087065d43ef1735d25974e218a29e` | `archive/recycle-bin/2026-12/branch-docs-rusty-1141-heartbeat-release-handover-20261225-224be56f` |
+| #1357 | `fix/heartbeat-writing-diagnostics-20261225` | `1391d995b5895c189e901826e7e2d61d3f320a1c` | `archive/recycle-bin/2026-12/branch-fix-heartbeat-writing-diagnostics-20261225-1391d995` |
+| #1354 | `fix/wire-daily-post-slot-scheduler-20261225` | `2dfa2a0348cf3c240fc26b2b3d04d6200cda7d2f` | `archive/recycle-bin/2026-12/branch-fix-wire-daily-post-slot-scheduler-20261225-2dfa2a03` |
+| #1352 | `fix/profile-b-joined-thread-workflow-accounting-20261225` | `ebdf649ebc87154456b8e6d393bbd24ae1fa30c5` | `archive/recycle-bin/2026-12/branch-fix-profile-b-joined-thread-workflow-accounting-20261225-ebdf649e` |
+| #1351 | `fix/profile-b-comments-50-daily-allowance` | `d5b817efe5529f21735bdf24c8954a1af66d094c` | `archive/recycle-bin/2026-12/branch-fix-profile-b-comments-50-daily-allowance-d5b817ef` |
+
+Create archive refs at these exact SHAs, then independently read back each archive and source ref. If any mismatch occurs, leave that source branch untouched and report the exception. No deletion, movement, rewrite, force-update or runtime action.
