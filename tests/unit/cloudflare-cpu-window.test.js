@@ -18,7 +18,7 @@ test('expected Cron slots include start minute and exclude end minute', () => {
   const slots = expectedNaturalCronSlots(window.cpuStart, window.cpuUntil);
   assert.equal(slots.size, 96);
   const first = Date.parse('2026-12-23T09:45:46.000Z');
-  const end = Date.parse('2026-12-25T09:15:46.000Z');
+  const end = Date.parse('2026-12-25T09:45:46.000Z');
   assert.ok(first >= Date.parse(window.cpuStart) && first < Date.parse(window.cpuUntil));
   assert.ok(slots.has(Math.floor(first / 60_000)));
   assert.ok(end >= Date.parse(window.cpuUntil));
