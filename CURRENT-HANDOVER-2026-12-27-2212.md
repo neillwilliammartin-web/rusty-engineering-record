@@ -1660,3 +1660,15 @@ Continue with release/ branches next. Preserve D1 migration source; do not apply
 ## Next safe step
 
 Continue feat/ from the next ten original branches after feat/rusty-post-variety-ci-final-20261214. Ignore archive/recycle-bin refs; retain closed-unmerged and no-PR candidates until replacement is independently proven.
+
+
+## 2026-12-27T23:15:30.000Z UTC — fix/ branch audit, batch 17
+
+- Ten Observability/post-recovery/counter branches screened; all ten source/archive comparisons identical.
+- Merged: #1500, #270, #518, #852, #1499, #339, #1112. Closed-unmerged: #373 and #323. No-PR: post-readback reserve/diversity branch (nine unique commits; content/style review pending).
+- Important correction: live PR #1500 is merged at 13:38:16 UTC (merge SHA 4ec31a19f63404185f979da28bb44beea29d490b). An older RECYCLE-BIN.md statement that it was closed-unmerged/rejected is stale; correct it during register reconciliation. Merged change sets exact-slot row ceiling 1.25M with the 50MB byte ceiling retained.
+- Detailed checkpoint saved and verified in BRANCH-CLEANUP-CHECKPOINT-2026-12-27-2315.md. No production/public activity.
+
+## Next safe step
+
+Continue the fix/ family with the next ten branches after pr321-rebased. Preserve #373/#323 historical evidence and the unreviewed nine-commit post-readback reserve/diversity branch.
