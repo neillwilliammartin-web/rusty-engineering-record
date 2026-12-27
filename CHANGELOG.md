@@ -1,3 +1,8 @@
+## RUSTY-20261227-022 — 2026-12-27T02:45:20Z — make pending-notification replay fixtures durable
+
+- **CI finding:** the queue-full replay regression supplied inbox objects without stable event IDs, explicit comment types or source timestamps. Those are required to model durable, replayable comment notifications, so the fixture did not represent the real inbox contract.
+- **Decision:** give both test notifications stable IDs, explicit `comment` types and valid source timestamps. Keep the queue-full assertions: inbox scanning and pending replay continue, but new drafting remains paused.
+- **Safety:** test fixture only; no change to live queue policy, public activity, D1 data, or deployment.
 ## RUSTY-20261227-022 — 2026-12-27T02:46:10Z — assert notification replay drafts after queue drain
 
 - **CI finding:** once the test explicitly freed both queue slots, the correct behaviour is to draft and save both pending replies. The prior assertions still expected zero draft attempts and zero created jobs, contradicting the scenario's stated purpose.
