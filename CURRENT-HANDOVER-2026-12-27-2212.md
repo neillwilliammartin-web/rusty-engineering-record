@@ -776,3 +776,8 @@ Continue the docs/ family with the next ten branches returned by the docs search
 ## Next safe step
 
 Check any remaining branch prefixes and the unfinished fix/ family in bounded pages. Preserve active release and diagnostic branches; do not infer retirement from merged PR status alone.
+
+
+## 2026-12-27T22:41:55.038Z UTC — correction to test/* learning-ledger audit
+
+Correction: test/rusty-learning-ledger-offline-20261226 is identical to merged PR #1377's PR-head SHA 32c2fe7d58e65638d03263daadbd50e5a112ee25. The earlier +11 figure was based on comparison with the merge commit, not unique source-only work. An exact source-tip archive snapshot now exists at archive/recycle-bin/2026-12/test-rusty-learning-ledger-offline-20261226-32c2fe7d and has been read back as identical. Original branch retained. This supersedes the earlier protected-11-commit claim.
