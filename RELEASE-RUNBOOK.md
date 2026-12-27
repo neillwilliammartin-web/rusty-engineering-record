@@ -1,3 +1,12 @@
+## 2026-12-27T09:06:53.384Z — second query-split release attempt blocked; bounded CPU-window query candidate
+
+- PR #1466 correctly separates scheduled CPU analytics from the combined account analytics, but controlled release #52084881598 attempt 2 still failed the unchanged 96-slot completeness check before upload. Actual received count was not logged; do not claim whether it was 55, 95 or another value. D1 reserve passed; production remains v471.
+- Cloudflare GraphQL docs state each dataset has per-node max time range, fields and record count. Next release-verifier candidate: split the exact 48h window into two 24h scheduled-CPU queries (48 expected slots each), increase ingestion delay to 30m, and include received/missing-slot diagnostics. All 96 slots must still be unique and successful. No threshold or reserve change.
+- New branch will be based on exact release head `df669551d83d832c65f47ee2b245aa59a53780ba`. It is release-preflight-only. Merge must trigger the existing controlled workflow; no manual upload or bypass.
+- No production data writes/migrations, Cron/Workflow change, synthetic heartbeat, public action, challenge replay, model/secret/plan change or Worker restart/pause.
+
+---
+
 ## 2026-12-27T09:03:10Z — PR #1466 merged; controlled release held at CPU-history completeness
 
 - PR #1466 merged as `df669551d83d832c65f47ee2b245aa59a53780ba`; its split scheduled-CPU GraphQL query retains all 96-slot, uniqueness, Cron, status and time-window gates.
