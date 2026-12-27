@@ -7480,3 +7480,11 @@ Ten comment/recovery branches screened against PR lifecycle and exact current-so
 | fix/consolidated-heartbeat-0615-1215-20261226-v3 | PR #1419 merged; exact archive/source SHA cb6304da7970fe5443858bc5a3b0da84ac02d935. | Already archived. |
 
 All ten existing current-tip archive refs matched their original branches (10/10, zero mismatches). #710 and #1296 current branches have post-PR commits but each has a separate exact current-tip snapshot. Closed-unmerged #733 and #282 remain protected; #1310/#1417 retain their original identities as superseded candidates. No new archive refs or original-ref changes/deletions.
+
+
+## 2026-12-27T22:59:32.261Z UTC — fix/ consolidated recovery and D1/CPU audit, batch 7 (10 branches)
+
+- Ten fix branches screened. PRs #1456, #1047, #696, #479, #474, #1454, #472, #478 and #1441 were found; `fix/rusty-consolidated-reliability-20261223` has no matching PR.
+- Compared current branches against PR heads: #1456 branch is 3 commits ahead; #479 is 1 ahead; #474 is 2 ahead; #472 is 2 ahead; #478 is 1 ahead. Preserve all five unique tails. #1047/#696/#1454/#1441 current tips match their PR heads exactly. The no-PR consolidated-reliability branch remains retained pending scope review.
+- #1456 is merged, but its current three-commit tail includes the Gemma-model research-cycle test fixture; do not archive the current tip as obsolete. #479/#472/#478 are merged but have unique branch-only tails. #1047/#696/#474/#1454 are closed-unmerged; #1441 is merged and exact.
+- No new archive refs or original-ref changes/deletions. Do not apply D1 migrations or change production CPU gates in this cleanup. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
