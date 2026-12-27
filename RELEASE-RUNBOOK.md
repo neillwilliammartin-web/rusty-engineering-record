@@ -379,3 +379,7 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 
 ### Partitioned scheduled CPU history — 27 December 2026
 The 48-hour natural Cron baseline is read as two adjacent, non-overlapping 24-hour windows. Each window must independently contain all 48 expected :15/:45 slots. The two sets are then combined and the existing evaluator still verifies 96 total unique slots, exact Worker, successful status, correct Cron, timestamps and CPU thresholds. Any incomplete half fails closed; never treat 47/48 as acceptable or fill a missing sample.
+
+
+### 30-minute analytics buffer and exact missing-slot diagnostics — 27 December 2026
+The partitioned scheduled CPU check now ends its 48-hour history 30 minutes behind wall-clock time, while preserving the full 48-hour duration and all 96 expected natural Cron slots. Each 24-hour query reports its exact UTC bounds, returned row count, valid timestamp count and up to six missing scheduled timestamps if it is incomplete. The evaluator still requires 48/48 in each half and 96/96 unique successful :15/:45 slots overall. The longer buffer is a conservative ingestion safeguard, not evidence that ingestion delay caused the prior 47/48 response. Any missing or duplicate slot continues to fail closed.
