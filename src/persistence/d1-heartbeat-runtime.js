@@ -1098,6 +1098,7 @@ export function createD1HeartbeatRuntime({
           'follow-agent': 'follow',
           'thread-participation': 'discussion reply'
         })[result.job.kind] ?? 'public action';
+        // A single Workflow run may complete multiple durable jobs; key each event by its job so same-job retries remain idempotent.
         const actionEvent = {
           id: `${runId}:public-action:${result.job.id}`,
           heartbeatId: logicalHeartbeatId,
