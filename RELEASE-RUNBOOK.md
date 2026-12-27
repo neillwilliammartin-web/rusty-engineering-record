@@ -363,3 +363,7 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
+
+
+### Scheduled CPU analytics diagnostics — 27 December 2026
+The scheduled Cron CPU dataset is fetched in a dedicated GraphQL request. If the 96-slot completeness assertion fails, the verifier now reports total rows, non-null rows, unique scheduled slots and the exact 48-hour query window. Treat this as diagnostic evidence only: incomplete, duplicate, unexpected, failed, wrong-Cron or out-of-window records still fail closed. Never reduce the 96-sample requirement or alter CPU thresholds to make a release pass.
