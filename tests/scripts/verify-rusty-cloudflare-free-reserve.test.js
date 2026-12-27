@@ -1668,7 +1668,7 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
               .filter(group => omitSlotMinute == null ||
                 Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000) !== omitSlotMinute);
           } else {
-            const targetSlot = Math.floor((Date.parse(body.variables.cpuStart) + 30 * 60_000) / 60_000);
+            const targetSlot = Math.floor(Date.parse(body.variables.cpuStart) / 60_000);
             const attempt = targetedAttemptCounts.get(targetSlot) ?? 0;
             targetedAttemptCounts.set(targetSlot, attempt + 1);
             const scripted = targetedResponsesByAttempt?.[Math.min(attempt, targetedResponsesByAttempt.length - 1)];
@@ -1744,8 +1744,8 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 3);
   assert.deepEqual(retryDelays, []);
   assert.equal(recovered.scheduledCpuSampleCount, 96);
-  const targetedStart = new Date(missingSlotMinute * 60_000 - 30 * 60_000).toISOString();
-  const targetedUntil = new Date(missingSlotMinute * 60_000 + 30 * 60_000).toISOString();
+  const targetedStart = new Date(missingSlotMinute * 60_000).toISOString();
+  const targetedUntil = new Date((missingSlotMinute + 1) * 60_000).toISOString();
   const targetedQueries = graphqlQueries.filter(query =>
     query.query.includes('workersInvocationsScheduled') &&
     query.variables.cpuStart !== cpuStart &&
