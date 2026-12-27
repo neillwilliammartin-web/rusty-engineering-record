@@ -7917,3 +7917,20 @@ Continue after `fix/rusty-public-action-event-ids-20261227` with the next origin
 - Current source matches #477 head exactly and is one commit ahead of older #476. The streamlined-ops #186 and controlled-release-workflow #1016 branches match their merged PR heads exactly. Existing exact archive snapshots are already registered for all three branches.
 - Preserve D1 source/migration work as closed-unmerged evidence; do not merge or apply migrations under current production constraints. The two merged branches are already exactly snapshotted. No new archive refs.
 - No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:17:51.227Z UTC — fix/ public-action handoff, readback and QA audit (8 branches)
+
+- `fix/rusty-public-action-state-handoff-20261226` (`9fef2c60f1299071fc12f68fef33fe155280b075`) PR #1428 merged; its exact archive alias independently re-read at the same SHA.
+- `fix/rusty-public-profile-readback-20261216` (`751f03037a6ac55c04673da7c311f99a36379a7e`) PR #493 merged, zero source-only commits per register; archive alias path not resolved for fresh readback in this pass.
+- Preserve `fix/rusty-public-queue-notification-reporting-20261227` (`f6c18b3b1b0559125cceeafcf70c248dcdb036ff`), PR #1450 closed-unmerged; equivalence to later readback-reserve/counter work is unproven.
+- Preserve `fix/rusty-public-read-fallbacks-20261215` (`37818ba70f4e97f0f5a466a1ccac7498556a6d30`), PR #444 closed-unmerged.
+- `fix/rusty-public-read-host-fallback-20261216` (`e59543393130dbec823fe3354df2f3aeeef62173`) PR #497 merged, zero source-only commits per register; archive alias path not resolved for fresh readback in this pass.
+- `fix/rusty-public-readback-reserve-preflight-20261227` (`ee37bf03f72fef43e3200af2db305cdc7749b103`) PR #1458 confirmed merged; exact archive alias independently re-read at the same SHA. This confirms only the archived PR-head snapshot.
+- Preserve `fix/rusty-public-write-diagnostics-20261216` (`7f4f8af8ba34059f0e339650a8b6c97ed6d50ec8`), PR #492 merged but two unique executor/test commits remain beyond merge.
+- Preserve `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` (`aa02368239423a0e7eed230bb329d97b99a3320e`), PR #935 closed-unmerged.
+- No new archive refs. No original branch refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+## Next safe step
+
+Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with the next original `fix/` refs. Resolve outstanding archive aliases for #493/#497 before claiming fresh exact snapshot readback.
