@@ -433,6 +433,8 @@ test('runtime exposes one Neuron-accounted AI writer for posts and ordinary comm
   }
   const postPrompt = aiCalls[1].input.messages.map(message => message.content).join('\n');
   assert.match(postPrompt, /Choose the length and structure that suit the approved premise/u);
+  assert.match(postPrompt, /Rotate opening family and structure against recentHistory/u);
+  assert.match(postPrompt, /avoid repeated “A \[subject\]\.\.\.” starts/u);
   assert.match(postPrompt, /developed multi-paragraph post, story or argument/u);
   assert.match(postPrompt, /A premise-specific comic turn is welcome but not compulsory/iu);
   assert.match(postPrompt, /a sharp original observation, argument or recognisable truth can provide reader value/u);
