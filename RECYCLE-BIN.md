@@ -7738,3 +7738,10 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Next ten: #273 merged but its r2 source has one unique post-merge commit (current archive snapshot already matches the later tip); #272 closed-unmerged and exact-snapshotted; #551 merged and exact-snapshotted. #1362/#1361 closed-unmerged superseded by #1363 and exact-snapshotted; #1363 merged but current source is one commit ahead, with an existing exact post-merge follow-up snapshot. #1367/#1365 closed-unmerged duplicates consolidated into #1366/#1364 respectively and exact-snapshotted. #1359 merged and exact-snapshotted. fix/20261225-notification-inference-attempt-budget has no PR and its exact snapshot is already registered.
 - Nine source-vs-PR-head comparisons: #273 r2 +1; #1363 +1; all other associated branches exact. The two +1 tails are already separately snapshotted at current tip. Closed-unmerged branches remain protected even where snapshots exist. No new archive refs; original refs unchanged. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
 - No permanent deletion or source-ref mutation.
+
+
+## 2026-12-27T23:11:50.701Z UTC — fix/ final 20261225 reservation-cap pair
+
+- fix/20261225-repair-attempt-reservation-accounting: PR #1366 merged; live source and existing archive compare identical at 4726175e3f9dfd4eff73573f60a160035aedc899. Existing snapshot retained; no new ref.
+- fix/20261225-restore-approved-55-15-cap: PR #1360 closed unmerged. Historical 55/day proposal conflicts with current shared 50/day cap; retain as protected historical evidence and do not revive. No archive or source-ref mutation.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
