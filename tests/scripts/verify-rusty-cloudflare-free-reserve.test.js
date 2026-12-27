@@ -1918,6 +1918,59 @@ test('partitions scheduled Cron CPU history and retries only empty exact targete
   graphqlQueries.length = 0;
   retryDelays.length = 0;
   observabilityQueries.length = 0;
+  workflowInstanceLookups.length = 0;
+  const mismatchedWorkflowInstance = {
+    success: true,
+    errors: [],
+    result: {
+      params: {
+        heartbeatId: 'rusty-online-wrong-instance',
+        scheduledAt: new Date(observabilityScheduledAt).toISOString(),
+        workProfile: 'b'
+      },
+      start: new Date(expectedWorkflowInstanceStart).toISOString()
+    }
+  };
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      workflowInstanceResponse: mismatchedWorkflowInstance,
+      observabilityResponse: observabilityFixture(observabilityScheduledAt)
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /did not match exact Rusty heartbeat/u);
+  assert.equal(workflowInstanceLookups.length, 1);
+  assert.equal(observabilityQueries.length, 0,
+    'a mismatched Workflow instance must fail before any Observability query');
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  workflowInstanceLookups.length = 0;
+  const overBudgetObservabilityResponse = observabilityFixture(observabilityScheduledAt);
+  overBudgetObservabilityResponse.result.statistics.rows_read = 1_000_001;
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [], []],
+      observabilityResponse: overBudgetObservabilityResponse
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /exceeded its bounded read budget/u);
+  assert.equal(observabilityQueries.length, 1,
+    'the existing row-read ceiling must remain in force');
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  observabilityQueries.length = 0;
+  workflowInstanceLookups.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
