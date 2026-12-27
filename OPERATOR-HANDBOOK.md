@@ -1,3 +1,16 @@
+# Current production and public-readback note — 27 December 2026, 09:03 UTC
+
+Worker v471 remains live at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
+
+08:45 Profile B completed with holds: Cron CPU 3 ms; Workflow CPU 364 ms; wall 92.5s; 59 RPC calls. Protected discovery 7/7; five notifications persisted; cursor committed; one first-pass reply draft accepted; six pending; public writes 0. Research incomplete after nine protected steps, no normal research step/checkpoint; candidate `c363f5fd-7b16-4d8c-aeb5-8ddc6fd6f7b5` deferred as `protected-research-incomplete`. Older reply remains quarantined without a rendered green Verified badge.
+
+PR #1461, #1462 and #1466 are merged. Controlled release run #52084881598 passed stale guard, exact Source CI, first-pass writing and offline CPU profile, but failed before upload at the 96-slot scheduled Cron history check. D1 reserve passed. Wait for natural 09:15 Profile A and 10-minute ingestion; no immediate retries. Production remains v471.
+
+Current handover: [CURRENT-HANDOVER-2026-12-27-0903.md](CURRENT-HANDOVER-2026-12-27-0903.md).
+
+---
+
+# Historical production and public-readback notes
 # Current production and public-readback note — 27 December 2026, 08:52 UTC
 
 Worker v471 remains live at 100%; version `c70ceabc-5787-4002-b9e1-24e62c4aa582`; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`. Workflow version `41cb83b3-14f8-4460-b7c0-1d97fe11614c`; Cron `15,45 * * * *` unchanged.
