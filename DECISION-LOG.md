@@ -1,3 +1,11 @@
+## Controlled release third attempt — add CPU-history diagnostics without weakening gate — 2026-12-27T08:57:15Z
+
+- Controlled release run #52083672803 attempt 3 again stopped at the 96-slot CPU-history count check. No Worker upload, promotion, Workflow update, D1/KV write or public action occurred.
+- The production release branch query already selects `cron`; the earlier missing-field hypothesis was incorrect. Independent execution of the full GraphQL query with the exact account and time variables returns 96 rows, 96 unique slots, approved Cron, success status and no duplicates.
+- The GitHub runner's Cloudflare API token/query result still differs from the independent read-only result, or the data arrives after its query. The current error message hides whether the runner receives null, 95/97 rows, duplicates or missing slots.
+- Decision: create one narrow release-checker diagnostic PR on the current release branch. It will report only row count, unique slot count, missing/duplicate slot counts and first missing slot timestamps. It will not relax the 96-slot gate, alter CPU limits, change Worker runtime code, access or log secrets, or synthesize Cron events.
+- Once merged, the existing controlled workflow will re-run on the new exact release head and re-evaluate all gates. Production remains v471.
+
 ## Controlled release CPU-history second attempt — 2026-12-27T08:56:15Z
 
 - Retry attempt 2 of run #52083672803 also stopped at the same 96-slot count check. Its exact release-branch query included the `cron` field; the earlier hypothesis that the field was omitted was incorrect and no code change is justified on that basis.
