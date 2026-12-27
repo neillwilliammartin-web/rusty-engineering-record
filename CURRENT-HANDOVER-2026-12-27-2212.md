@@ -1990,3 +1990,13 @@ Continue docs/ page 2 after docs/index-246-pr1268-head-20261224 on cursor MjAw. 
 - Independently re-read three existing archive refs at exact source SHAs (#933, #1000, #734). Kept closed-unmerged and unique-tail work protected, including #1325, #1118, #1123, #321, the two decimal-diagnostics branches, and the 122-commit post-merge tail beyond #319.
 - Full timestamped detail recorded in `RECYCLE-BIN.md` batch 25. No new archive refs or original-ref changes; no production/runtime/Cloudflare/D1/KV/Workflow/Moltbook action.
 - Next: continue remaining `fix/v`, `fix/w`, and other residual prefixes; reconcile branch inventory and the current handover when complete. Keep PR #1503 midnight D1 gate separate.
+
+
+## 2026-12-27T23:34:00Z UTC — test/ regression and offline-evidence audit
+
+- Four test/ branches screened; #267/#1377/#845 merged and #1407 closed-unmerged. All four source tips equal their PR heads. Existing snapshots cover the three merged branches.
+- Keep #1407 protected as offline packet-validation evidence. Corrected the stale #1377 +11 claim: current source equals PR head. No new archive refs or original-ref changes; no production/public activity.
+
+## Next safe step
+
+Continue the remaining original branch families after test/: inspect the next prefix inventory, filtering archive/recycle-bin refs and protecting active release, evidence, recovery and owner-review work.
