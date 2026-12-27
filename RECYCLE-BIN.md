@@ -1,3 +1,22 @@
+## 2026-12-27T21:03:30Z UTC — three stale candidate refs archived and independently verified
+
+| PR | Original source branch | Exact SHA | Archive ref | Disposition |
+|---|---|---|---|---|
+| #1489 | `fix/retry-targeted-cron-slot-read-20261227` | `f39c6a9abf06c07e69153ce5429218eaf3314e85` | `archive/recycle-bin/2026-12/pr-1489-targeted-cron-empty-slot-retry-f39c6a9a` | Closed unmerged; single empty-slot retry superseded by the merged ordered bounded read in #1490. |
+| #1464 | `release/marker-profile-a-checkpoint-20261227` | `4f6f2acb54c94d8a0bdb9acd3dc74f658ad06315` | `archive/recycle-bin/2026-12/pr-1464-profile-a-release-marker-retry-4f6f2acb` | Closed unmerged; stale retry marker superseded by merged #1462 after #1461. |
+| #1463 | `fix/profile-a-research-candidate-promotion-retry-20261227` | `c9a8404aa66ef904d8dd248ce7c0c6823bbf0f89` | `archive/recycle-bin/2026-12/pr-1463-profile-a-promotion-retry-c9a8404a` | Closed unmerged; stale promotion retry superseded by merged/deployed #1461. |
+
+**Independent verification:** GitHub commit readback by each archive ref returned the exact SHA shown. A separate readback by each original source branch also returned the same SHA. All original refs remain unchanged. No deletion, movement, force-update or rewrite. No production or public activity changed.
+
+### Branch hygiene checkpoint — 21:04 UTC
+
+- Open PR count: 1 — #1503 only (protected midnight release candidate).
+- Protected: `main`, `rusty-production-release-20261211`, #1503 candidate branch, #1493 parked owner-review branch, live/release evidence, unfinished recovery and unique diagnostics.
+- Closed duplicate/superseded refs are archived by exact commit snapshot but original branches remain intentionally retained under the user's archive-only instruction.
+- Next audit: weekly automated review; also reconcile immediately after each merge/close/release. Never auto-delete or force-update refs.
+
+---
+
 # Branch hygiene audit — 2026-12-27T21:01:00Z UTC
 
 - Current GitHub inventory: 1 open PR (#1503 only); no competing open candidates. Several thousand refs exist, including a large exact-SHA recycle-bin archive and retained original historical refs.
