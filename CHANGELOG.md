@@ -1,3 +1,8 @@
+## RUSTY-20261227-021 — 2026-12-27T02:45:10Z — make notification replay test release queue capacity explicitly
+
+- **CI finding:** the backlog regression test expected two new drafts while both of its configured pending-reply slots were still occupied. The implementation correctly kept drafting paused; the fixture never modelled either queued job finishing.
+- **Decision:** mark the two fixture jobs completed before the third sync, then assert the saved notification records replay into drafts once capacity is genuinely available. Keep the full-queue assertions unchanged for the first two syncs.
+- **Safety:** test-only correction; no change to queue limits, production state, D1, public activity, or deployment.
 ## RUSTY-20261227-022 — 2026-12-27T02:45:10Z — correct queue-drain regression fixture
 
 - **CI finding:** the final notification queue test expected two new drafts on its third pass while still leaving both existing queue jobs queued/deferred. That contradicts the new rule that no further drafts are created while the bounded queue is full.
