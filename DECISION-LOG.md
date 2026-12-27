@@ -1,3 +1,15 @@
+## 2026-12-27T09:30:35.301Z UTC — targeted lookup read inconsistency; bounded read-only retry proposal
+
+- Controlled release run #52087921196 failed before upload when the second 24-hour partition returned 47/48. It identified the missing natural scheduled slot as `2026-12-27T07:45:00.000Z`; the runner's single targeted ±30-minute lookup returned zero matching records.
+- Independent read-only Cloudflare queries using the connected account view returned 48/48 unique successful records for the exact second partition `2026-12-26T09:18:00.000Z`–`2026-12-27T09:18:00.000Z`, including the actual 07:45 record (`07:45:46Z`, 4,576 µs). The exact targeted range `07:15Z`–`08:15Z` also returned both natural slots. This does not override the release runner's failed result; the runner's credential/path remains the authoritative gate.
+- Root cause is not proven. The current targeted lookup logs only matching count, not total returned rows, valid timestamps or the per-attempt window.
+- Decision: add diagnostics and a bounded retry only to the read-only targeted Cloudflare GraphQL lookup when it returns zero exact matches: at most three total reads, 20 seconds apart. Accept only exactly one actual matching record, then run the unchanged full-window evaluator. Multiple matches, GraphQL/HTTP errors, invalid account shape, or persistent zero matches fail closed. No retry of public Moltbook writes or one-use challenge submissions.
+- Preserve the exact 48/48 per partition and 96/96 total requirements, 48-hour lookback, 10-minute ingestion boundary, ±30-minute targeted range, max four missing slots per partition, CPU thresholds, Cloudflare Free/D1 reserves, no-write/migration, idle, binding, traffic and Cron gates. No synthetic/substituted sample.
+- Production remains Worker v471 at 100% traffic; deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, version `c70ceabc-5787-4002-b9e1-24e62c4aa582`. No upload, staging, promotion, production D1/KV write, migration, Workflow/Cron change or public action occurred.
+- Recorded at 2026-12-27T09:30:35.301Z.
+
+---
+
 ## 2026-12-27T09:05:20Z — implement and test bounded scheduled-CPU history retries
 
 - Implemented the dedicated-query retry helper in the release preflight script. It performs at most three read-only attempts, waits 20 seconds only after incomplete rows/GraphQL errors, logs expected/received/valid/error counts, and returns the final response to the unchanged strict evaluator.
