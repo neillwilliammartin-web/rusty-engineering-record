@@ -1727,3 +1727,13 @@ Continue after `fix/rusty-load-held-scheduled-posts-20261215` in the current fix
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after profile-a-research-candidate-promotion-retry. Preserve the #1336 one-commit tail and #1465 owner-review history; reconcile stale #1461 register wording.
+
+
+## 2026-12-27T23:16:02.778Z UTC — fix/ notification and post-comedy continuation
+
+- Six additional live branches screened. Notification-policy backlog (#458) has an exact live archive SHA readback. Noisy operator evidence (#536) and original-post comedy (#737) each retain unique post-merge commits. Notification reply prompt budget has no PR. Policy harmony (#480) and post-comedy routing (#342) are closed-unmerged. All six are preserved; no new archive refs.
+- RECYCLE-BIN.md updated as commit `8095034cad3d99d5f37306aa6d3b268a66fd43a0`. No original-ref mutations or runtime/public activity.
+
+## Next safe step
+
+Continue after `fix/rusty-post-comedy-community-routing-20261214` in the current fix/ cursor page.
