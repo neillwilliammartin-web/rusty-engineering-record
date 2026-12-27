@@ -1980,10 +1980,11 @@ test('post heartbeat automatically publishes its saved, self-checked draft witho
   const { ideaCards } = await import('../../src/content/idea-cards.js');
   const now = '2026-12-07T09:00:00.000Z';
   const h = createHarness({ now, visibleIds: ['post-idea-auto'] });
+  h.ports.firstPassOnly = true;
   const slot = createDailyPostSlots('2026-12-07')[0];
   const post = createJob({ id: 'post-idea-auto', idempotencyKey: 'moltbook:auto-post', priority: 1,
     reason: 'scheduled original post', kind: 'post', sourceId: slot.key,
-    payload: { postSlotName: slot.name, postSlotKey: slot.key, postDraftQaFeedback: { errors: ['editorial-score-below-threshold'] } }, scheduledAt: now, createdAt: now });
+    payload: { postSlotName: slot.name, postSlotKey: slot.key }, scheduledAt: now, createdAt: now });
   const limits = createLimitTable({
     aiNeurons: { dailyLimit: 10000, workingLimit: 6821, emergencyReserve: 3179 },
     aiCalls: { dailyLimit: null }, ordinaryComments: { dailyLimit: 50, parent: 'commentReplyAttempts' },
@@ -3730,6 +3731,7 @@ test('scheduled post editorial failure is terminal after one first-pass draft', 
 
   async function runPost(job, generated) {
     const h = createHarness({ now });
+    h.ports.firstPassOnly = true;
     const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
     const records = [];
     const calls = [];
@@ -3854,6 +3856,7 @@ test('a deferred scheduled post with prior editorial failure is held without ano
   const { ideaCards } = await import('../../src/content/idea-cards.js');
   const now = '2026-12-13T12:45:00.000Z';
   const h = createHarness({ now });
+  h.ports.firstPassOnly = true;
   const slot = createDailyPostSlots('2026-12-13').find(item => item.name === 'provocative-opinion');
   const post = createJob({
     id: 'post-due-deferred-retry',
@@ -4760,6 +4763,7 @@ test('same-day recovery retries held no-draft scheduled slots once within the or
 
   for (const reason of recoverableReasons) {
     const h = createHarness({ now });
+    h.ports.firstPassOnly = true;
     const held = createJob({
       id: 'scheduled-post:' + slot.key,
       idempotencyKey: 'post-slot:' + slot.key,
@@ -5231,6 +5235,7 @@ test('previous-day editorial rejection is terminal while no-draft technical reco
     postDraftAttemptCount: 1, postDraftTechnicalRetryCount: 0
   }, '2026-12-15T00:00:00.000Z');
   const h = createHarness({ now, visibleIds: [quality.id] });
+  h.ports.firstPassOnly = true;
   h.storage.listHeldJobs = async () => [quality, provider, over24Hours];
   await Promise.all([quality, provider, over24Hours].map(item => h.ports.storage.saveJob(item)));
   const limits = createLimitTable({
