@@ -1921,3 +1921,13 @@ Continue with the next ten original fix/ refs after fix/rusty-workflow-api-optio
 ## Next safe step
 
 Continue with any remaining branch families (e.g. docs/, feat/, test/, or miscellaneous prefixes), reconciling duplicate names and current exact SHA evidence. Do not merge or deploy release candidates as part of cleanup.
+
+
+## 2026-12-27T23:31:00Z UTC — sync/ two-stage CI, staged Workflow and production-proof audit
+
+- Eleven branches screened. #988/#978/#984/#1002/#554/#556/#976 merged; #985/#980/#1017/#1013 closed-unmerged. All eleven source tips equal their PR heads and have existing exact archive snapshots.
+- Preserve the four closed-unmerged staged workflow candidates. No new archive refs or original-ref changes; no production/public activity.
+
+## Next safe step
+
+Continue with the remaining sync/ originals after workflow-sync/rusty-rollback-cleanup-env-20261222. Ignore archive/recycle-bin refs; retain closed-unmerged staged release candidates and keep all live release controls unchanged.
