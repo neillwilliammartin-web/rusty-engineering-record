@@ -244,6 +244,7 @@ test('final Workflow-enabled promotion follows refreshed-version readback and a 
 test('release uses a short just-in-time heartbeat-idle guard instead of a ten-minute quiet window', () => {
   for (const name of [
     'Confirm heartbeat is idle before activating the legacy-safe staging Worker',
+    'Confirm heartbeat is idle before refreshing the production Workflow version',
     'Confirm heartbeat is idle before activating the Workflow-enabled candidate'
   ]) {
     const start = stepIndex(name);
@@ -311,6 +312,8 @@ test('release completion records RELEASED only after exact traffic and Cron veri
   assert.match(block, /VALIDATION PENDING/);
   assert.match(block, /GITHUB_STEP_SUMMARY/);
   assert.match(block, /CANDIDATE_VERSION_ID/);
+  assert.match(block, /Workflow class version/);
+  assert.match(block, /WORKFLOW_VERSION_ID/);
   assert.match(block, /100%/);
   assert.match(block, /Cron/);
   assert.doesNotMatch(block, /VALIDATION VERIFIED/);
@@ -357,6 +360,7 @@ test('release summary distinguishes deployed status from pending operational val
   const block = releaseWorkflow.slice(released, failureRecord);
   assert.match(block, /RELEASED/);
   assert.match(block, /VALIDATION PENDING/);
+  assert.match(block, /Workflow class version/);
   assert.match(block, /natural heartbeat/);
   assert.match(block, /live CPU reports/);
   assert.match(block, /do not block release completion/);
@@ -438,6 +442,10 @@ test('Cloudflare Workflow optional metadata is accepted while exact identity and
   assert.doesNotMatch(rollbackBlock, /--request DELETE|--request PATCH|wrangler rollback/);
   assert.ok(verifyResourceBlock.includes('.result.instances | type == "object"'));
   assert.ok(verifyBindingsBlock.includes('.instances | type == "object"'));
+  assert.ok(verifyResourceBlock.includes('WORKFLOW_VERSION_ID'));
+  assert.ok(verifyResourceBlock.includes('versions?per_page=1'));
+  assert.ok(verifyBindingsBlock.includes('WORKFLOW_VERSION_ID'));
+  assert.ok(verifyBindingsBlock.includes('versions?per_page=1'));
   assert.doesNotMatch(releaseWorkflow, /(?:\\.result)?\\.script_deleted == false/);
 });
 
