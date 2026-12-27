@@ -7668,3 +7668,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Ten branches screened. Nine current source/archive comparisons are exact; `fix/workflow-failure-ledger-20261224` has no PR association and its four unique failure-reporting/lease-preservation commits remain protected (no archive ref).
 - PR #1005/#1111/#272/#1362 closed-unmerged; #1003/#273/#551/#1363 merged. Closed-unmerged work remains protected. #273 r2 has a one-commit post-merge tail, although its current tip is already exactly snapshotted. #1362 is explicitly superseded by #1363 and has an exact snapshot. #1363 current tip matches the separate post-merge follow-up snapshot `b36c8fb2`; preserve that original because its follow-up diverges from merged #1363 and is not retired. #1003/#551 are exact-archived merged tips.
 - Workflow-completion-cap source matches the previously archived consolidated candidate commit exactly. No new archive refs, no original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:08:45.007Z UTC — feature/ learning-ledger and specialist-team audit (5 branches)
+
+- Five remaining feature/ branches screened. Four existing source/archive pairs match exactly: Moltbook improvement council #550, skills registry #846, verification specialist #547, and Social Pulse error coverage (no PR).
+- Learning-ledger validator is shared by closed-unmerged PRs #1378 and #1376. Current branch tip matches newer PR #1378 exactly and is six commits ahead of older #1376. Preserve the shared branch and both PR histories; do not archive or retire based on one sibling PR.
+- #550 and #547 are merged and exact-snapshotted. #846 is closed-unmerged and remains protected despite its exact snapshot. Social Pulse error coverage has no PR but has an exact existing archive snapshot; retain original.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
