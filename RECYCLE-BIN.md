@@ -8250,3 +8250,26 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 ## 2026-12-27T23:30:21.997Z UTC — audit correction: duplicate batch-30 entry
 
 - Correction: the preceding batch-30 heading repeats the same ten source refs already screened and recorded in batch 29. Its exact-SHA readbacks and dispositions are valid corroboration, but it is not an additional ten-branch tranche. Count the source refs once only. No new branch decision or archive operation resulted from the repeated pass.
+
+
+## 2026-12-27T23:30:34.755Z UTC — fix/ shared-comment and Source CI audit, batch 25 (10 branches; delayed register entry)
+
+- Ten original refs after `fix/separate-cloudflare-analytics-token-20261227` screened. Existing exact snapshots independently confirmed for merged #333 `fix/shared-comment-reliability-clean-20261214` and merged #761 `fix/source-ci-watch-first-pass-workflow`; the closed-unmerged #1350 duplicate `fix/shared-50-comment-cap-profile-b-commenting-retries-20261225` also has an exact source snapshot.
+- Preserve the three-commit D1 migration tail beyond merged #475; preserve the 60-commit shared-comment allowance tail beyond merged #329; preserve closed-unmerged #330/#331/#332/#334; and preserve the unique Source CI workflow tails on #997/#998/#1000. No original refs changed.
+- This batch's initial register writes hit repeated 409 conflicts while other branch-family records were landing. This delayed entry is being added only after a fresh read of the current register; no concurrent content was replaced.
+
+## 2026-12-27T23:30:34.755Z UTC — docs/ archive reconciliation audit, page 2 batch 1 (10 branches)
+
+- Ten docs/ originals screened. Eight source tips match their existing archive refs exactly: reconcile-723, reconcile-741, reconcile-1079, reconcile-final-696, reconcile-live-575, reconcile-main-operator-records, reconcile-recycle-bin-81, and reconcile-live-archive-index's documented snapshot needs careful handling (its archive points to the separately recorded `main` SHA, not the current branch SHA).
+- The two archive refs for `docs/reconcile-archive-636-refs-20261224` and `docs/reconcile-archive-live-635-20261224` are older snapshots than the current source tips; retain both original branches and historical archive refs. Do not describe these as current exact matches.
+- No new archive refs or original-ref changes.
+
+## 2026-12-27T23:30:34.755Z UTC — docs/ review and historical handover audit, page 2 batch 2 (10 branches)
+
+- Ten docs/ originals screened. Nine existing archive refs independently read back at exact current source SHAs: five review/head-group notes, PR260 runtime verification, adaptive-writing v294, branch-status cleanup, and development-brain ledger.
+- Preserve `docs/rusty-1141-heartbeat-release-handover-20261225`: it has ten unique documentation commits beyond merged PR #1358. Existing evidence explicitly classifies it as protected; do not retire it as a duplicate.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## 2026-12-27T23:30:34.755Z UTC — fix/ test branch exact-snapshot confirmation
+
+- `fix/test-rusty-workflow-activation-timestamp-20261223` (#1028 merged) was rechecked: source tip and existing archive ref both equal `89aa0349f8be4eb6b18131907485742ef4106936`; it is 0 ahead / 1 behind merge commit `ea4d62de4ba0f7da70c2c5c31de1a2068a715694`. Original ref remains unchanged.
