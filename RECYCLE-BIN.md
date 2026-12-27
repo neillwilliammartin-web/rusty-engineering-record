@@ -8565,3 +8565,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five comment-repair refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - Preserve no-PR `rusty-comment-repair-context-fix-20261212` and `rusty-comment-repair-output-limit-fix-20261212` pending code/equivalence review. #66 and #59 are closed unmerged; preserve their exact branch heads. #69 is closed unmerged and its current branch tip `ef37106ef1e866fb0edfdb123a04665923c85222` is four commits beyond PR head `a790a75e842ecb6ceb8c7226cefabb1163ef9bda`, touching writing-service code and tests; retain the unique tail.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:50:53.268Z UTC — root-level `rusty-` branch audit, batch 8 (5 branches)
+
+- Five comment-repair/community-calibration refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- #65 comment-repair release-base and #63 community calibration release are closed unmerged; preserve. `rusty-community-comment-calibration-20261212` and `...-final` have no matching PR; preserve pending source/equivalence review.
+- #70 reserve323 repair PR is closed unmerged. Current source tip `74203d167f957a9e7e4bccf93b6aad68652437ef` is two commits ahead of its PR head `ec49477fb75619aaf0b60d66ba141e0a3f1222dc`, changing writing-service code and tests; retain unique tail and exact snapshot.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
