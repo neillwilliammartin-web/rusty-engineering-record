@@ -4386,3 +4386,12 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Protected closed-unmerged candidates:** `fix/shared-comment-allowance-clean-20261214` (PRs #330/#331); `fix/shared-comment-reliability-v2-20261214` (PRs #332/#334). Preserve.
 - **Protected Source CI tails:** `fix/source-ci-expression-parity-20261222` (1 source-only commit beyond #997); `fix/source-ci-release-echo-parity-20261222` (1 beyond #998); `fix/source-ci-usage-model-wording-20261222` (1 beyond #1000). Preserve; do not archive based on merged PR alone.
 - No source refs deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# Comment lane / continuation branch review — 2026-12-27T06:09:00Z
+
+- `fix/rusty-comment-voice-variety-ci-20261215` — `e25f4c2c6def3ab8477bbaa73a22abc88745ab0b`; PR #443 merged and branch tip is contained in merge (0 ahead / 1 behind). Existing archive ref independently verified at the exact SHA; source branch retained.
+- `fix/rusty-comment-continuation-verification-20261226` — `9994dc1977104e9383563aad6a3b07bb369404f2`; associated PRs #1423/#1421 closed unmerged; PR head differs from branch tip. Keep protected.
+- `fix/rusty-comment-lane-isolation-20261224` — `f06e095074d26ec2dc90c15dfb27c80e9df46df7`; PR #1299 merged, but branch tip has 5 commits ahead / 1 behind with distinct research-selector and public-action coordination changes/tests. Keep protected.
+- `fix/rusty-comment-starvation-consolidated-20261224` — `608a9bf3bd0c281a49d511bfac1ef550015805f0`; PR #1298 closed unmerged. Keep protected.
+- No new archive ref or source-ref change was required. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
