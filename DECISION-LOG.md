@@ -1559,3 +1559,11 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - Decision: keep the production branch untouched while a single marker PR is prepared from the current exact head. It includes the honest audit record and a new RELEASE-MARKER entry; the owner-approved merge will provide a new exact head and trigger all controlled gates again. No manual dispatch, force-push, rollback, upload or gate bypass.
 - Candidate validation remains PASS on tested head `7d52b4053a468d825131eb6d47482f09fd94855c`: full 2,500-test Source CI, offline CPU profile, offline verification and first-pass writing. Merge-SHA Source CI/first-pass writing passed. Production release remains NOT DEPLOYED; last verified production is v471.
 - Recorded at `2026-12-27T08:46:41.794Z`.
+
+
+## 2026-12-27T09:06:55.123Z — bounded read-only retry for incomplete Cloudflare scheduled CPU history
+
+- After PR #1466 split the scheduled Cron query from the other analytics datasets, the controlled release still failed the 96-slot guard twice. An independent query of the exact failing window returned 96/96 unique successful slots. The runner's actual returned row count was not previously included.
+- PR #1471 now reports actual row count, null rows and exact query window on failure. Add a bounded retry only to the dedicated read-only scheduled-CPU GraphQL request: maximum 3 attempts, 30 seconds between attempts, only when the returned array is incomplete. GraphQL errors and HTTP failures are not retried; overfull arrays return immediately for duplicate-slot rejection.
+- The final incomplete response is returned unchanged to the existing evaluator, which still fails closed unless all 96 expected slots are present and valid. No rows are synthesized, no thresholds or lookback rules change, and no heartbeat/public-action retries are introduced.
+- Tests cover 95→96 recovery, persistent 95/96 after three attempts, and immediate stop on GraphQL errors. Production remains v471 / 100%; no deployment or live mutation.
