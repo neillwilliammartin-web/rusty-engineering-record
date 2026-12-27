@@ -7272,3 +7272,10 @@ All ten existing archive/source comparisons passed: **10/10 identical, zero mism
 - All ten current source/archive comparisons passed exact identity (10/10, zero SHA mismatches). No new archive refs.
 - Preserve closed-unmerged shared-head reviews #1166/#1167 and stale-reservation scope #1193. The no-PR stale-PR-heads branch remains retained as historical workflow evidence. Merged branches are exact-snapshotted.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:50:28.847Z UTC — fix/ branch audit, batch 2 (10 branches)
+
+- Ten heartbeat reporting/verification fix branches screened. All ten existing source/archive pairs matched exactly (10/10, zero SHA mismatches).
+- PR associations: #1313, #316, #758, #731, #681, #1341, #683, #917, #1342 and #1331. Seven merged (#1313, #316, #758, #731, #681, #683, #1342); three closed-unmerged (#1341, #917, #1331) remain protected. #1331 is marked superseded by #1327 in the register, but is retained as test-only audit evidence; #1341 and #917 are retained pending separate supersession proof.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
