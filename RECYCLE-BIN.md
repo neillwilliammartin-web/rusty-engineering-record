@@ -4025,3 +4025,19 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Protected, not archived:** `fix/structured-runtime-error-codes-20261220` (`bbb7e0f51d152f11b81a0e78df7f0c0f2ba0c755`) is carried into still-unmerged PR #913; do not treat its closure as merged approval.
 - **Protected, not archived:** the branch tips for PRs #1003, #1005, #1343 and #1354 each contain extra release-workflow or runtime/reporting changes beyond their merged PR commits. Keep until those tails are reconciled individually.
 - **Disposition:** all protected source refs remain untouched. No live production, D1, Worker, Workflow, Cron or Moltbook activity changed.
+
+
+# Branch reconciliation note — 2026-12-27T05:42:46Z
+
+The following branches remain protected because their tips contain work beyond the related merged/closed PR, or the PR was closed without an approved equivalent. They are intentionally not archived:
+
+- `fix/workflow-cpu-telemetry-status-20261222`: archived exact reviewed PR commit above; its merged branch history is now preserved.
+- `fix/rusty-workflow-binding-readback-jq-20261223`, tip `bedc65d0ad71b76e1b0ece5a7888bf3de2f3dc5a`: compared with PR #1031 merge; seven commits ahead and five behind, with distinct release workflow, release marker and staging-test changes. Do not archive or merge independently until reconciled.
+- `fix/unavailable-readback-isolation-and-workflow-failure-report-20261224`, tip `de7e5d91637cdb2ea2528630fad8f29567b1ff27`: PR #1327 is merged, but branch tip diverges substantially (20 ahead / 13 behind relative to merge) across reporting/coordinator/runtime and tests. Preserve for explicit equivalence review.
+- `fix/verified-workflow-incidents-20261225`, tip `90cc9a4d97724a88c12ea9428c3e996bf7094519`: one commit ahead of PR #1348 merge with a distinct reserve-verifier change. Preserve.
+- `fix/wake-readback-not-attempt-20261225`, tip `9b84c5b76978ff7de873b0e8024c30be13fcaf07`: two commits ahead of PR #1343 merge with distinct reporting/test changes. Preserve.
+- `fix/wire-daily-post-slot-scheduler-20261225`, tip `2dfa2a0348cf3c240fc26b2b3d04d6200cda7d2f`: two commits ahead of PR #1354 merge with distinct Workflow runtime and regression-test changes. Preserve.
+- `fix/structured-runtime-error-codes-20261220`, tip `bbb7e0f51d152f11b81a0e78df7f0c0f2ba0c755`: retain. The older error-classification PR #908 was explicitly superseded by #913, and this branch tip has a later test-name change; do not infer that this differently named branch is disposable.
+- `fix/rusty-workflow-continuation-event-idempotency-20261227` and `fix/rusty-seven-source-first-pass-20261221` remain protected as recorded in the earlier note.
+
+**No action taken on these protected branches.** No source refs deleted or rewritten. No production deployment, live heartbeat, D1/KV mutation or Moltbook public action.
