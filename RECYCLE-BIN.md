@@ -4041,3 +4041,41 @@ The following branches remain protected because their tips contain work beyond t
 - `fix/rusty-workflow-continuation-event-idempotency-20261227` and `fix/rusty-seven-source-first-pass-20261221` remain protected as recorded in the earlier note.
 
 **No action taken on these protected branches.** No source refs deleted or rewritten. No production deployment, live heartbeat, D1/KV mutation or Moltbook public action.
+
+
+# Archive record — 2026-12-27T05:43:32Z
+
+- **Source branch:** `fix/rusty-workflow-registration-cleanup-20261222` (original ref retained).
+- **Exact archived branch-tip commit:** `1552f6be4a5f948c233649b14424fac9c2a0455d`.
+- **Related PR:** #972 merged as `d69d6116dcc584e2b198eddfe3b0189343d94000`; source tip is the exact parent of the merge commit, with no source-only commits.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-registration-cleanup-20261222-1552f6be`.
+- **Disposition:** exact branch-tip snapshot retained and verified. Original source branch remains unchanged.
+
+# Archive record — 2026-12-27T05:43:32Z
+
+- **Source branch:** `fix/rusty-heartbeat-import-timestamp-order-20261226-v4` (original ref retained).
+- **Exact archived branch-tip commit:** `92a9a5bafe4a648453c69b48dd8a36faa454189b`.
+- **Related PR:** #1405 merged as `92fe73349be268cc649187e4d88c04c376c0b748`; source tip is the exact parent of the merge commit.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-heartbeat-import-timestamp-order-20261226-v4-92a9a5ba`.
+- **Disposition:** exact branch-tip snapshot retained and verified. Original source branch remains unchanged.
+
+# Archive record — 2026-12-27T05:43:32Z
+
+- **Source branch:** `fix/rusty-profile-b-visibility-and-budget-reporting-20261220` (original ref retained).
+- **Exact archived branch-tip commit:** `8373df71cda00eaaa9246dc698c8f65301caeb3d`.
+- **Related PR:** #932 merged as `e84acd1a80a3fb422e7e53cfa24e40ef3a88d760`; source tip is the exact parent of the merge commit.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-profile-b-visibility-and-budget-reporting-20261220-8373df71`.
+- **Disposition:** exact branch-tip snapshot retained and verified. Original source branch remains unchanged.
+
+# Archive record — 2026-12-27T05:43:32Z
+
+- **Source branch:** `fix/rusty-postactivation-cpu-gate-20261222` (original ref retained).
+- **Exact archived branch-tip commit:** `ec5b91635e45f61b5a59b144d2fcb5c6ac2b677b`.
+- **Related PR:** #974 merged as `1f1c9e35ee471dc175e069f882fe19a8aae08af7`; source tip is the exact parent of the merge commit.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-postactivation-cpu-gate-20261222-ec5b9163`.
+- **Disposition:** exact branch-tip snapshot retained and verified. Original source branch remains unchanged.
+
+# Branch reconciliation note — 2026-12-27T05:43:32Z
+
+- **Protected post-merge tails:** `fix/rusty-profile-check-wake-slot-20261227` has five source-only commits beyond merged PR #1451; `fix/rusty-internal-notification-budget-semantics-20261226` has fourteen commits beyond merged PR #1400; and `fix/rusty-public-write-diagnostics-20261216` has two commits beyond merged PR #492. Preserve all three until their tails are reviewed; do not archive based on the merged PR alone.
+- **Disposition:** no source refs deleted or rewritten. No production deployment, D1 write/migration, synthetic heartbeat, challenge replay or public Moltbook action.
