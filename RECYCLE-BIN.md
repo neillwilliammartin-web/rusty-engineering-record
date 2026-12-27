@@ -1,6 +1,14 @@
+## 2026-12-27T21:40:00Z UTC — PR #1493 archive correction
+
+- PR #1493 closed unmerged as superseded; the protected-workflow/source-CI guard rejected its workflow edit and no secret was created or changed.
+- Exact source head: `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6`. Archive ref: `archive/recycle-bin/2026-12/pr-1493-fix-separate-cloudflare-analytics-token-20261227-ed952e72`. Independent readback of both refs confirms the exact same SHA. Original source ref retained unchanged.
+- Remove PR #1493 from the current protected-not-archived list. Earlier statements that it remained parked for owner review are superseded by the 21:18:30Z archive record.
+
+---
+
 ## 2026-12-27T21:38:00Z UTC — current full-inventory protected-ref register
 
-The repository-wide paginated branch search returned **3,762 refs** (37 pages of 100 plus 62 on page 38; page 39 empty). The following 13 original branches are not archived because they contain unresolved, unique, owner-review or post-PR work. They are recorded here as **protected — not recycled** so the inventory is complete. Exact branch heads were read from GitHub; ahead counts are relative to `rusty-production-release-20261211`, except where explicitly stated.
+The repository-wide paginated branch search returned **3,762 refs** (37 pages of 100 plus 62 on page 38; page 39 empty). The following 12 original branches are not archived because they contain unresolved, unique, owner-review or post-PR work. They are recorded here as **protected — not recycled** so the inventory is complete. Exact branch heads were read from GitHub; ahead counts are relative to `rusty-production-release-20261211`, except where explicitly stated.
 
 | Protected original branch | Exact current head SHA | Evidence / reason to retain |
 |---|---|---|
@@ -14,11 +22,10 @@ The repository-wide paginated branch search returned **3,762 refs** (37 pages of
 | `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | PR #1483 merged at `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`; this original branch has two additional unique commits in DECISION-LOG.md and RELEASE-MARKER.txt. Preserve the tail. |
 | `fix/exact-cron-observability-window-20261227-v2` | `03a9c23091186e60fdf497157edc2ced044b81e3` | Three commits ahead; alternative read-budget implementation, no PR lifecycle proof. |
 | `fix/post-readback-reserve-and-post-diversity-20261227` | `c5fbb7b4fb97047aa5404aa22a7633005d29c80e` | Nine commits ahead across post scheduling, writing and platform tests; preserve pending content-level review. |
-| `fix/separate-cloudflare-analytics-token-20261227` | `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6` | PR #1493 is parked for owner review; preserve the separate read-only Account Analytics credential alternative. |
 | `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | Seven commits ahead; older targeted-slot query approach, no PR lifecycle proof. |
 | `release-marker/targeted-cpu-slot-recovery-20261227` | `d356577bc457870907250f477d609d7aaf03bac1` | Three commits ahead; release-marker/decision-log alternative, no PR lifecycle proof. |
 
-The earlier 21:16 note listed two additional branches as unassociated: `fix/rusty-preserve-completion-on-readback-deferral-20261227` and `fix/rusty-finalized-heartbeat-result-state-20261227`. That classification is superseded: PRs #1459 and #1460 are merged and their exact PR-head snapshots are now registered above. Their original refs remain retained. The existing forensic snapshot of `fix/exact-cron-observability-window-20261227` is also registered; its original branch remains protected/unclassified.
+The earlier 21:16 note listed two additional branches as unassociated: `fix/rusty-preserve-completion-on-readback-deferral-20261227` and `fix/rusty-finalized-heartbeat-result-state-20261227`. That classification is superseded: PRs #1459 and #1460 are merged and their exact PR-head snapshots are now registered above. Their original refs remain retained. The 21:38 table's PR #1493 owner-review row is also superseded: PR #1493 was closed unmerged as superseded and its exact source-head snapshot is now registered at `archive/recycle-bin/2026-12/pr-1493-fix-separate-cloudflare-analytics-token-20261227-ed952e72`; both original and archive refs resolve to `ed952e725b6b13c6f127389cf5aaeb5721ab8eb6`. The protected-workflow edit was rejected by the source-CI guard; no secret was created or changed. The existing forensic snapshot of `fix/exact-cron-observability-window-20261227` is also registered; its original branch remains protected/unclassified.
 
 No original branch was deleted, moved, force-updated or rewritten. No new archive ref was created in this inventory pass.
 
