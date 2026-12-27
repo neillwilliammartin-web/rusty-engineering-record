@@ -4591,3 +4591,12 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - `fix/rusty-draft-slo-v5-reconciled-20261215` — `ce56ae709512ca157a16b72ad214de9333ee0669`; PR #410 closed unmerged. Preserve.
 - `fix/rusty-draft-voice-variety-scoring-20261215` — `4fa6c3b5a675fbdd1f2df47b3785f02d60115166`; PR #461 closed unmerged. Preserve.
 - No candidate in this batch met the safe-to-archive standard. No source ref changed; no production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
+
+
+# Protected-branch review audit — 2026-12-27T06:06:38Z
+
+- Reviewed eight more unregistered branches; **none archived** because the current tips are not safely accounted for by merged successors.
+- `fix/rusty-held-follow-job-dedup-20261216` tip `a8e7c85d4c202c2b750ccb9aa8f8acbb2d98a638` matches closed-unmerged PR #500, not merged PR #501. Compared with #501 merge `af3e4ed663d296782693c80477f9466e4860c3cb`: diverged, five commits ahead / 18 behind, with distinct research/runtime/test changes. Preserve.
+- `fix/rusty-integrated-quality-inbox-research-20261215` (#453), `fix/rusty-integrated-release-20261215` (#455), `fix/rusty-live-challenge-token-and-community-diversity-20261215` (#382), `fix/rusty-live-voice-broad-discussion-discovery-20261215-v183` (#386), `fix/rusty-live-voice-broad-discussion-discovery-20261215` (#386/#383), and `fix/rusty-load-held-scheduled-posts-20261215` (#439) all have closed-unmerged PRs. Preserve; no verified merged successor.
+- `fix/rusty-live-comment-cooldown-inbox-retry-20261215` tip `9362da0ad36131f2f5c94d59cb8d1144a79282ec` has no matching PR found. Preserve pending full review.
+- Operator handbook and recycle-bin register read before the decision. No branch refs created, deleted or rewritten; no production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
