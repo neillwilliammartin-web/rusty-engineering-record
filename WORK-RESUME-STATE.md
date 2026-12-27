@@ -1,3 +1,10 @@
+## 2026-12-27 01:41 UTC — PR #1450 additional safety review blocker
+
+- **Notification-expiry batch bound:** review of PR #1450 shows the pending-notification expiry loop iterates every row returned by `listPendingNotificationsWithJobs(500)` in one heartbeat. The latest D1 snapshot has 522 pending records, 504 older than 72 hours. Each expired item can retire/update a linked job and expire the notification. Unlike the discussion-job sweep (explicit maximum 10 per run), this notification cleanup currently has no per-heartbeat batch cap.
+- **Decision:** Do not merge/release #1450 until notification expiry is bounded to a small deterministic batch per natural heartbeat, with remaining IDs left pending for later wakes; preserve GET-only recovery for any visible/uncertain public action. Add regression coverage proving the cap and no skipped/duplicated records. Do not run a bulk D1 cleanup manually.
+
+---
+
 ## 2026-12-27 01:39 UTC — RSS same-wake repair confirmed in deployed ancestry
 
 - **Correction to prior RSS status:** the 00:45 Profile B cursor/work-unit mismatch was already fixed by PR #1441, merged as `fc5bcd5c9fefda55cd96e1f1d65f33697f432231` and deployed as Worker v455 at 01:02:58Z (version `88939618-362e-4d36-917c-218e575643a7`). The v459 release commit `33f5efb27132e0e12398b6c49c9f7a605f16e5a9` descends from that merge.
