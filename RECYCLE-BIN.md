@@ -1,3 +1,14 @@
+# Archive record — 2026-12-27T00:11:24Z
+
+- **Source branch:** `fix/rusty-two-comment-continuations-20261226-v2` (original ref retained; no deletion).
+- **Exact archived commit:** `0cc1cbb196bc4daddcf9470acc44301a8432b0b8`.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-two-comment-continuations-20261226-v2-postmerge-doc-tail-0cc1cbb`.
+- **Related PR:** #1434 merged at `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2`; the archived commit is a post-merge, documentation-only tail and was not part of the deployed runtime candidate.
+- **Content:** `CONSOLIDATED-CANDIDATE-SCOPE.md` documentation update describing Profile B community-first discovery ordering, one-request-per-search reserve, persisted-plan ordering and fail-closed ambiguous challenge handling. The same content has been copied to main.
+- **Disposition:** superseded documentation tail archived as an exact-SHA ref; original branch and original commit remain intact. No runtime source, release branch, production Worker, D1 data or protected diagnostic branch was altered by this archive action.
+
+---
+
 ## 2026-12-26 — first-pass writing and release-gate candidate history preserved (4 exact PR-head SHAs)
 
 | Archived UTC date | Original source branch | Exact source SHA | Archive ref | Related PR / disposition | Evidence / reason | Original ref status |
