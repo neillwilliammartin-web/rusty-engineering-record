@@ -1,3 +1,21 @@
+# Protected-branch correction — 2026-12-27T21:46:52.443Z
+
+A live recheck confirms **8 protected original branches**, not 7. The previous 21:19:37Z correction that removed `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` is withdrawn: its live head is `70c14dd0a554adba2af7364570ea7e60f085a48c`; GitHub comparison shows it is **7 commits ahead / 0 behind** merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3`, and **2 commits ahead / 0 behind** merged PR #1483 head `c785e2b23639c9cd61bc684b30c03a4bc389eaf0`. The existing archive snapshot at the same SHA is a forensic copy only; it does not establish retirement. Keep the original branch protected and unchanged.
+
+All eight live protected branch refs were independently fetched and matched the current protected-list SHAs exactly (8/8 PASS):
+- `fix/cloudflare-cpu-history-24h-chunks-20261227` — `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1`
+- `fix/cloudflare-cron-cpu-window-partition-20261227-v2` — `318da41ff5bd262fd61d1ea854501494ae8a4b37`
+- `fix/cloudflare-cron-cpu-window-partition-current-20261227` — `fb5277327f1cd4b4919fdee985d430fd2fda3fcf`
+- `fix/cloudflare-cron-cpu-window-partition-retry-20261227` — `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc`
+- `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` — `70c14dd0a554adba2af7364570ea7e60f085a48c`
+- `fix/post-readback-reserve-and-post-diversity-20261227` — `c5fbb7b4fb97047aa5404aa22a7633005d29c80e`
+- `fix/exact-cron-observability-window-20261227` — `bbdaf883881ab8a790d99e1d748eeb42417b39ba`
+- `fix/profile-b-deferred-discovery-status-20261227-r2` — `0f265dc6909168000d7cf9973105a1962354897b`
+
+The two credential-investigation branches remain preserved by their own exact-SHA snapshots and original refs; they are not in this eight-branch unarchived list. The archive-only policy remains unchanged: never delete, move, force-update or rewrite originals. No production, Cloudflare, D1/KV, deployment or public Moltbook action.
+
+---
+
 # Branch hygiene checkpoint — 2026-12-27T21:40:05Z UTC
 
 - Archived and independently verified seven merged PR branches: #1317, #1316, #1313, #1312, #1311, #1306 and #1303. Each archive ref and original source branch read back to the exact merged PR-head SHA (7/7 PASS). All original branches remain unchanged.
