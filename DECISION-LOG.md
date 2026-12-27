@@ -1,3 +1,21 @@
+## Correction — 2026-12-27T00:36:00Z: direct cause of the 00:15 D1 event-ID collision confirmed; v453 released
+
+**Supersedes the 00:21 root-cause analysis below.** The earlier analysis incorrectly identified repeated profile-check/inbox diagnostic events as the direct source. Exact Workflow evidence and the deployed source diff show the direct collision was in public-action persistence: two distinct public actions in one logical Worker run shared the event key `${runId}:public-action`. The second action attempted to save different event content under the same D1 ID.
+
+**Direct repair:** PR #1435 changes the key to include the durable job ID, so each public action has a unique event ID. PR #1436 is complementary hardening: it scopes repeatable profile-check and notification-inbox diagnostics by durable continuation work unit. It was not the direct fix for this observed collision.
+
+**Incident register:** PR #1437 adds only the exact 00:15 Workflow instance, matching its instance ID, Workflow version, scheduled slot, start/end, error name/message, step count and failed step. Unknown or mismatched errored instances continue to block release. PR #1438 documents durable job-scoped event identity; PR #1440 records the incident and guarded retry.
+
+**Release:** PRs #1435, #1436, #1437, #1438 and #1440 are merged into release branch head `9e3bf90e1e4a370251e1dcdb458c07f791f16298`. Controlled release #52031707448 passed and deployed Worker v453 at 100%; version `57035f8e-4ae9-43d2-b93d-d82e829330a4`, deployment `6b6e692b-9cbd-4cdb-a862-cc024aafcc27`, bundle SHA-256 `391bf92b3f1d48dc4eb6ff65854d5fc4f21b221ede25acc1b688e49173048598`. Cron and Workflow binding are unchanged.
+
+**Failed first release attempt:** #52031169456 stopped because the 00:15 errored Workflow instance was not yet reconciled in the strict inventory. Its D1 usage check passed; no version was promoted. The successful retry added the exact incident record and passed a fresh 00:00–00:31 UTC D1/resource snapshot. No D1 reserve bypass occurred.
+
+**Resource watch:** successful preflight projected 2,352/3,000 Workflow steps for the UTC day, leaving 48 to the 2,400 working ceiling. Per-instance subrequest plan is 50/50 with zero spare headroom. Keep the one PostHog event, no retries and no extra optional requests. 48-hour Cron p95 was 8.663 ms (below 10 ms), max 13.802 ms; post-release samples remain pending.
+
+**Next proof:** natural 00:45 Profile B, review 01:00 UTC. Verify v453 still at 100%, Profile B protected community feeds first, per-source discovery outcomes, durable job-scoped public-action IDs, unique continuation diagnostic scopes, cursor/research checkpoint, and rendered green Verified badge. Keep both 00:15 public items quarantined; no replay or repost. No manual heartbeat, Worker restart/pause, production D1 write/migration, paid service, model/secret/plan change, or Barry Onions changes.
+
+---
+
 ## Decision — 2026-12-27T00:21:02Z: scope repeated heartbeat diagnostics by durable public-action work unit
 
 **Evidence:** The natural Profile A heartbeat `rusty-online-20261227001500000` ran on Worker v451 and its Workflow failed at 00:17:08Z with `heartbeat event ID conflict` during the second public-action preparation step. The first discussion comment was accepted and visible, but its rendered green Verified badge was not confirmed; it remains visible-unverified. No challenge replay or duplicate submission is authorised.
