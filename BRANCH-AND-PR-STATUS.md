@@ -1,4 +1,30 @@
-# Branch / PR status — 2026-12-27T21:04:00Z UTC
+# Branch / PR status — 2026-12-27T21:16:00Z UTC
+
+## Fix-family reconciliation — preserve unresolved unique work
+
+- Completed the full paginated GitHub search for the `fix/` family: 565 branch results across six populated pages. The final page was empty; no additional pages remained.
+- 25 branch names from those results were not directly present in the recycle-bin register. Fourteen were already accounted for by PR-number entries or explicit protection (including merged release dependencies #1499/#1502, parked owner-review #1493, and deployed evidence #1490). Eleven had no matching PR in the latest 100-PR inventory and were compared against `rusty-production-release-20261211`.
+- All eleven unresolved refs have commits ahead of the current release branch. They are therefore retained, not archived, until their history and any older PR/lifecycle links can be proven. Exact current branch heads and ahead counts:
+
+| Branch | Exact head SHA | Commits ahead |
+|---|---|---:|
+| `fix/cloudflare-cpu-history-24h-chunks-20261227` | `2c0dfc63f16ca91a6c158e760c0d2d3b12d60fd1` | 5 |
+| `fix/cloudflare-cron-cpu-per-window-retry-20261227` | `932e74bb9d62002b5dd10e5ae979c8d29d8257c6` | 6 |
+| `fix/cloudflare-cron-cpu-window-partition-20261227-v2` | `318da41ff5bd262fd61d1ea854501494ae8a4b37` | 5 |
+| `fix/cloudflare-cron-cpu-window-partition-current-20261227` | `fb5277327f1cd4b4919fdee985d430fd2fda3fcf` | 1 |
+| `fix/cloudflare-cron-cpu-window-partition-retry-20261227` | `6f8c32e1523ae40fcd7231b5aa83d2acbef4c5dc` | 10 |
+| `fix/exact-cron-observability-window-20261227-v2` | `03a9c23091186e60fdf497157edc2ced044b81e3` | 3 |
+| `fix/exact-cron-observability-window-20261227` | `bbdaf883881ab8a790d99e1d748eeb42417b39ba` | 6 |
+| `fix/post-readback-reserve-and-post-diversity-20261227` | `c5fbb7b4fb97047aa5404aa22a7633005d29c80e` | 9 |
+| `fix/rusty-finalized-heartbeat-result-state-20261227` | `fdaef5d7c67618d06713c8e04c3d2c5019f04f91` | 19 |
+| `fix/rusty-preserve-completion-on-readback-deferral-20261227` | `a640bfb9c33bca1cf45cc52a565ea926d008f1f1` | 10 |
+| `fix/targeted-cron-cpu-latest-slot-query-20261227` | `ddeb8e1196c8084366bcea2547a98c2f557d214e` | 7 |
+
+- The CPU-history and Observability branches overlap the later bounded exact-slot release work, but no complete branch-to-PR supersession proof was established for these unassociated refs. The post-readback diversity and heartbeat-finalization branches contain separate source/test/incident changes. Do not archive on naming or apparent overlap alone.
+- Other reviewed families: all 25 returned `feature/` refs and all 4 `test/` refs are explicitly protected/registered; all 17 `release/` results are accounted for, with release dependencies still protected pending deployment and natural acceptance. The first 200 `docs/` results were all present in the register; further docs pages remain to be reconciled.
+- No new archive ref was created in this pass. No original ref was deleted, moved, force-updated or rewritten. PR #1503 remains the sole open candidate and must stay unmerged until the 2026-12-28T00:00:00Z D1 reserve gate.
+
+---
 
 ## Current branch hygiene and release candidate
 
