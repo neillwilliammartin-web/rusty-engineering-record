@@ -660,7 +660,8 @@ export function createMoltbookResearchSources({ client, fallbackClient = client,
 
       // Profile B reads two distinct community feeds every wake. Profile A
       // keeps rotating one community feed against its supplementary search.
-      const communityStart = ((supplementarySearchCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
+      const communityRotationCycle = profileB ? discoveryCycle * 2 : supplementarySearchCycle;
+      const communityStart = ((communityRotationCycle % DISCUSSION_COMMUNITY_ROTATION.length) +
         DISCUSSION_COMMUNITY_ROTATION.length) % DISCUSSION_COMMUNITY_ROTATION.length;
       const selectedCommunities = profileB
         ? [
