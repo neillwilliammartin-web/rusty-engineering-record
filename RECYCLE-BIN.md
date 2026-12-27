@@ -4458,3 +4458,10 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - **Source branch:** `fix/20261225-repair-attempt-reservation-accounting`; exact tip `4726175e3f9dfd4eff73573f60a160035aedc899`. PR #1366 merged as `653619df738126b384a022aef9a789383d0c9a3a`; comparison confirms 0 source-only commits (0 ahead / 1 behind). Existing archive ref `archive/recycle-bin/2026-12/branch-fix-20261225-repair-attempt-reservation-accounting-4726175e` independently read back at the exact source SHA. Original source branch retained unchanged.
 - **Protected:** `fix/20261225-restore-approved-55-15-cap`, tip `58c9dfd22676340b7738218d939cd2f7351558e9`, PR #1360 closed unmerged; its 55/day proposal conflicts with the current 50/day shared publishing ceiling, but the historical ref is preserved, not deleted.
 - No source ref deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
+
+
+# Archive reconciliation — 2026-12-27T06:03:14Z
+
+- **Source branch:** `fix/rusty-postdeploy-workflow-cpu-acceptance-v2`; exact tip `dbd30b8275f8d815879acd36eb7e30cd7b14924e`. This is the exact merge commit of PR #973 (preserve genuine Workflow instances during rollback cleanup); it contains no additional source work.
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-postdeploy-workflow-cpu-acceptance-v2-dbd30b82`; independently read back at the exact source SHA. Original source ref retained unchanged.
+- No source ref deleted or rewritten. No production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
