@@ -640,3 +640,90 @@ test('joined-discussion crypto payment instructions are held even when editorial
   assert.equal(submissions, 0);
   assert.equal(updatedJobs.at(-1).state, 'held');
 });
+
+
+test('discussion jobs older than the discovery window expire before public submission while readback recovery is preserved', async () => {
+  const now = '2026-12-27T01:20:00.000Z';
+  const staleJob = createJob({
+    id: 'thread-stale-before-submit',
+    idempotencyKey: 'thread-participation:stale-before-submit',
+    priority: 2,
+    state: 'queued',
+    reason: 'join a relevant discussion',
+    kind: 'thread-participation',
+    sourceId: 'stale-before-submit',
+    payload: {
+      threadId: 'stale-before-submit',
+      commentText: 'A useful contribution.',
+      commentDraftEditorialReview: validCommentEditorialReview,
+      aiWriting: {
+        provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
+        neurons: 10, reservationId: 'stale-discussion-writing', usageVerified: true
+      }
+    },
+    scheduledAt: '2026-12-26T00:00:00.000Z',
+    createdAt: '2026-12-26T00:00:00.000Z'
+  });
+  const updatedJobs = [];
+  let researchRecordReads = 0;
+  let publicSubmissions = 0;
+  const storage = {
+    async saveIntent() { throw new Error('expired discussions must not save a public intent'); },
+    async recordOutcome() { throw new Error('expired discussions must not record a public outcome'); },
+    async updateJob(updated) { updatedJobs.push(updated); return true; },
+    async reserveCommunityAction() { throw new Error('expired discussions must not reserve a public action'); },
+    async markCommunityActionUncertain() { return true; },
+    async settleCommunityAction() { return true; },
+    async releaseCommunityAction() { return true; },
+    async getCommunityActionReservation() { return null; },
+    async getBudgetSnapshot() { return { committed: 0, pending: 0, uncertain: 0 }; },
+    async getCommunityActionBudgetSnapshot() {
+      return { buckets: { ordinary_comment: { committed: 0, pending: 0, uncertain: 0 } } };
+    },
+    async getResearchRecord(id) {
+      researchRecordReads += 1;
+      assert.equal(id, 'discussion-candidate:stale-before-submit');
+      return { id, kind: 'discussion-candidate', sourceCreatedAt: '2026-12-22T00:00:00.000Z' };
+    }
+  };
+  const communityActions = {
+    async submit() { publicSubmissions += 1; throw new Error('stale discussion must not be submitted'); },
+    async readback() { throw new Error('stale unsubmitted discussion has no readback to perform'); }
+  };
+
+  const expired = await executeCommunityActionJob({
+    job: staleJob, now, storage, communityActions, jobs: [staleJob]
+  });
+  assert.equal(expired.status, 'processed');
+  assert.equal(expired.reason, 'discussion-expired');
+  assert.equal(expired.job.state, 'failed');
+  assert.equal(expired.publicWrites, 0);
+  assert.equal(researchRecordReads, 1);
+  assert.equal(publicSubmissions, 0);
+  assert.equal(updatedJobs.at(-1).reason, 'discussion-expired');
+
+  const staleReadbackJob = createJob({
+    ...staleJob,
+    id: 'thread-stale-readback-only',
+    idempotencyKey: 'thread-participation:stale-readback-only',
+    state: 'deferred',
+    sourceId: 'stale-readback-only',
+    payload: { ...staleJob.payload, sourceCreatedAt: '2026-12-20T00:00:00.000Z' }
+  });
+  const readbackOnly = await executeCommunityActionJob({
+    job: staleReadbackJob,
+    now,
+    storage: {
+      ...storage,
+      async getResearchRecord() { throw new Error('readback-only recovery must not fetch candidate freshness'); },
+      async getCommunityActionReservation() { return null; }
+    },
+    communityActions,
+    jobs: [staleReadbackJob],
+    readbackOnly: true
+  });
+  assert.equal(readbackOnly.status, 'held');
+  assert.equal(readbackOnly.reason, 'readback-recovery-reservation-not-found');
+  assert.equal(readbackOnly.job.state, 'held');
+  assert.equal(publicSubmissions, 0);
+});
