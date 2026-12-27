@@ -1,3 +1,8 @@
+## RUSTY-20261227-008 — 2026-12-27T02:31:00Z — provide explicit Workflow analytics events in reserve-gate fixture
+
+- **CI finding:** the exact-date fixture reached the Workflow CPU check, but the helper supplied no Workflow execution events for the selected window. The production verifier correctly refuses to accept an errored Workflow without complete execution-event evidence.
+- **Decision:** explicitly build the natural Workflow execution-event fixture for the four slots in the 00:00–02:05 UTC window and pass it into the GraphQL fixture. The production acceptance check remains unchanged.
+- **Safety:** test-only adjustment; no production changes, D1 writes, public activity, or deployment.
 ## RUSTY-20261227-007 — 2026-12-27T02:28:10Z — align reserve-gate fixture to the exact incident day
 
 - **CI finding:** the corrected integration fixture now has complete Cron analytics but its default date window still points to 2026-12-22, so the exact 2026-12-27 incident is correctly rejected as outside the requested UTC-day query.
