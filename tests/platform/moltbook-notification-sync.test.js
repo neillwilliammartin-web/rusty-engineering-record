@@ -2868,7 +2868,7 @@ test('four due deferred replies leave bounded room for one new notification draf
   assert.equal(draftCalls, 1);
 });
 
-test('full reply queue does not suppress sociable drafting and durable pending replay', async () => {
+test('full reply queue pauses new drafts but preserves inbox scanning and durable pending replay', async () => {
   const repository = makeRepository();
   repository.jobs.set('queue-one', { id: 'queue-one', kind: 'notification-reply', state: 'queued' });
   repository.jobs.set('queue-two', { id: 'queue-two', kind: 'notification-reply', state: 'deferred' });
@@ -2910,23 +2910,23 @@ test('full reply queue does not suppress sociable drafting and durable pending r
   const first = await sync.sync();
   assert.equal(first.notificationReplyQueueChecked, true);
   assert.equal(first.pendingNotificationReplyJobs, 2);
-  assert.equal(first.notificationReplyDraftBudget, 3);
-  assert.equal(first.draftingPausedByBacklog, false);
+  assert.equal(first.notificationReplyDraftBudget, 0);
+  assert.equal(first.draftingPausedByBacklog, true);
   assert.equal(first.postsChecked, 2, 'queue pressure must not stop inbox scanning');
-  assert.equal(first.draftAttempts, 2);
-  assert.equal(first.replyJobsCreated, 2);
+  assert.equal(first.draftAttempts, 0);
+  assert.equal(first.replyJobsCreated, 0);
   assert.equal(repository.notifications.size, 2, 'both notification records must be safely saved');
-  assert.equal(draftCalls, 2);
+  assert.equal(draftCalls, 0);
   assert.equal(await repository.getNotificationPageCursor(), null, 'the API page advances only after durable saves');
 
   now = '2026-12-11T20:30:00.000Z';
   const second = await sync.sync();
   assert.equal(second.pendingNotificationRecordsLoaded, 2);
-  assert.equal(second.postsChecked, 0, 'all notification posts were already drafted during the first wake');
+  assert.equal(second.postsChecked, 0, 'saved notifications are retained while the reply queue is full');
   assert.equal(second.draftAttempts, 0);
   assert.equal(second.replyJobsCreated, 0);
-  assert.equal(draftCalls, 2);
-  assert.equal(repository.jobs.size, 4);
+  assert.equal(draftCalls, 0);
+  assert.equal(repository.jobs.size, 2);
 
   now = '2026-12-11T21:00:00.000Z';
   const third = await sync.sync();
