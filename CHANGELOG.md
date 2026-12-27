@@ -1,3 +1,8 @@
+## RUSTY-20261227-021 — 2026-12-27T02:47:00Z — keep inbox readback active under reply-queue pressure
+
+- **CI finding:** the full-queue path correctly paused new AI drafts, but it also removed saved pending-notification posts from the bounded scan list. That contradicted the intended separation between inbox coverage and drafting capacity, and prevented readback/reconciliation of saved replies while the queue was full.
+- **Decision:** remove only the scan-suppression filter. Queue capacity still sets the draft budget to zero; saved notification posts continue through bounded reads and durable reconciliation, with no new AI drafts.
+- **Safety:** no public submission or challenge replay; no production D1 mutation or deployment.
 ## RUSTY-20261227-008 — 2026-12-27T02:48:00Z — preserve bounded readback while reply drafting is paused
 
 - **Reassessment:** the first queue-pressure patch suppressed reads of saved notification posts when the drafting queue was full. The focused regression test confirms that one bounded readback of durable pending notification work must still run while new AI drafts remain paused; this is needed to reconcile already-saved work safely.
