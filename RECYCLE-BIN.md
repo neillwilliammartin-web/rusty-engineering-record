@@ -8558,3 +8558,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Five root-level refs screened; all five existing archive refs independently re-read at exact current source SHAs.
 - #736 natural-comedy restoration is closed unmerged; preserve as personality history. #288 visible-comment heartbeat rule, #573 comment-readback shape and #173 readback timestamp recovery are merged; each source tip equals its exact PR head and archive snapshot. `rusty-comment-repair-512-final-20261212` has no matching PR; preserve pending content/equivalence review.
 - No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:49:56.458Z UTC — root-level `rusty-` branch audit, batch 7 (5 branches)
+
+- Five comment-repair refs screened; all five existing archive refs independently re-read at exact current source SHAs.
+- Preserve no-PR `rusty-comment-repair-context-fix-20261212` and `rusty-comment-repair-output-limit-fix-20261212` pending code/equivalence review. #66 and #59 are closed unmerged; preserve their exact branch heads. #69 is closed unmerged and its current branch tip `ef37106ef1e866fb0edfdb123a04665923c85222` is four commits beyond PR head `a790a75e842ecb6ceb8c7226cefabb1163ef9bda`, touching writing-service code and tests; retain the unique tail.
+- No new archive refs or original-ref changes. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
