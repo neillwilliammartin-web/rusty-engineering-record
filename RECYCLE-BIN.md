@@ -6145,3 +6145,25 @@ Ten branches were checked against exact head-branch PR searches and PR metadata:
 | fix/technical-depth-comment-guidance-20261219 | PR #833 merged; existing archive snapshot equals source SHA 78d2f9f9a9f74e032d7a25d51bd2a6cc68c8cb1f. | Already archived; retain original. |
 
 Five existing source/archive comparisons passed: 5/5 identical, zero mismatches. No new archive refs were needed or created. Closed-unmerged branches and the post-merge unique tail remain protected. No original ref was deleted, moved, force-updated or rewritten. This is a targeted sample, not completion of the full branch audit.
+
+
+## 2026-12-27T22:18:16.145Z UTC — page-6 branch audit sample 3 (read-only; no new archive refs)
+
+Ten further branches were assessed against exact PR-head records and the register:
+
+| Original branch | PR / comparison evidence | Decision |
+|---|---|---|
+| fix/test-rusty-workflow-activation-timestamp-20261223 | PR #1028 merged; current source and existing archive both match exact SHA 89aa0349f8be4eb6b18131907485742ef4106936. | Already archived; retain original ref unchanged. |
+| fix/unavailable-readback-isolation-and-workflow-failure-report-20261224 | PR #1325 closed unmerged. Current branch tip de7e5d91637cdb2ea2528630fad8f29567b1ff27 has a registered exact snapshot and preserves later reservation-identity work; register records substantial divergence from later merged reporting work. | Protect unique work; do not archive as retired. |
+| fix/usage-model-second-check-comment-20261222 | No matching PR by exact head search. Register identifies SHA fefedede38cb052fbabb38d2a5d8152ff48f3b66 as merged PR #1000's commit; current source and existing archive both match exactly. | Already archived at the exact merged commit; retain original ref unchanged. |
+| fix/utc-post-attempt-reconciliation-20261223 | PR #1118 closed unmerged. | Protect; closure is not merge approval. |
+| fix/v323-comment-budget-readback-20261220 | PR #933 merged; current source and existing archive both match exact SHA a49633a9b66c73945a3ce95eccc8cf9632d08f1d. | Already archived; retain original ref unchanged. |
+| fix/v359-heartbeat-report-counter-research-diagnostics-20261223 | PR #1123 closed unmerged. | Protect; no merged successor proven. |
+| fix/verification-comment-notification-flow-20261214 | PR #321 closed unmerged. | Protect; no merged successor proven. |
+| fix/verification-decimal-feedback-diagnostics-20261223 | PR #1098 merged; current source and existing archive both match exact PR-head SHA 75ded8055c6de9bc4aa7a85f6cc1186998673d10. The register separately flags historical branch/merge-history equivalence for review. | Keep original protected pending that reconciliation; do not infer retirement from the matching PR head alone. |
+| fix/verification-decimal-precision-diagnostics-20261223 | PR #1099 closed unmerged. | Protect; closure is not merge approval. |
+| fix/verification-learning-and-comment-opening-variety-20261214 | PR #319 merged; current source and existing archive both match exact PR-head SHA 85d442eb2363648df06307daf347ffa4cc87e4ef. The register separately flags historical branch/merge-history equivalence for review. | Keep original protected pending that reconciliation; do not infer retirement from the matching PR head alone. |
+
+Five existing archive/source comparisons passed: **5/5 identical, zero mismatches**. Closed-unmerged branches remain protected. No new archive refs were created and no original refs changed.
+
+This is a targeted sample, not a complete page audit. PR #1503 was re-read at 2026-12-27T22:18:16.145Z: still open, draft and unmerged at head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action occurred.
