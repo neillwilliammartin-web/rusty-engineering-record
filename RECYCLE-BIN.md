@@ -3349,3 +3349,17 @@ All three original source refs remain present. No deletion, movement, rewrite or
 - **Content:** early consolidated Workflow evidence, notification metrics and failure-recovery reporting changes, including report aggregation and notification workflow regression tests.
 - **Verification:** archive ref independently read back at `69399148808ad66f290486e379ea6313d1f9d4c3`; expected PR #1322 head is `69399148808ad66f290486e379ea6313d1f9d4c3`. Exact SHA verified.
 - **Safety:** no original ref deletion, movement, rewrite or force-update; no production resources or D1 data changed.
+
+
+## Reconciliation checkpoint — 2026-12-27T03:21:45Z
+
+Read-only branch/PR audit before further archival:
+
+- **Zero open pull requests** were returned by the repository's open-PR search.
+- Exact archive refs and register entries were independently rechecked for the merged PR #1348, #1346, #1413 and #1356 snapshots; all four archive refs point to their exact recorded PR-head SHAs. No duplicate archive refs were created.
+- **Held — `fix/heartbeat-report-nested-public-evidence-20261225` (PR #1341):** closed but not merged (`merged_at=null`). Its source branch is retained because closure alone does not prove supersession or safe disposal.
+- **Held — `fix/isolate-legacy-accepted-readbacks-20261224` (PR #1324):** the source branch advanced beyond the PR head with three later commits: exact settled-reservation linkage, durable reservation-identity assertion, and a mismatched-reservation fail-closed regression. Those later commits are not represented by the PR-head snapshot; preserve the live source ref pending comparison with current release contents.
+- **Held — `fix/failure-report-requires-unexpired-lease-20261224` (PR #1329):** the source branch contains two commits after the PR-head SHA, including bounded research continuation after notification-reply readback and a release-history correction. Preserve the current source ref; do not archive it based only on the merged PR-head SHA.
+- **Held — `fix/comment-editorial-floor-20261225`:** no associated pull request was returned. Preserve as unclassified work until its contents and relationship to merged editorial changes are inspected.
+
+No source branch was deleted, moved, rewritten or force-updated. No production resources, D1 data, secrets, or live Moltbook activity were touched. Continue only with branches whose exact tip, PR disposition, unique commits and existing archive snapshot are all reconciled.
