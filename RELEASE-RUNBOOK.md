@@ -351,3 +351,13 @@ This is not an isolated-success auto-promotion shortcut. Production still requir
 - Notification comment-page cursors remain in retry state because the current page is incomplete. The cursor has not been advanced; continue the saved page on natural heartbeats. Do not weaken pagination or duplicate protection.
 - The older uncertain reply remains held with no resend. The fresh-reply readback path is already proven by the public comment ID recorded in the 09:45 observation above.
 - No heartbeat/challenge replay or synthetic test was used. No Barry Onions files or services were touched.
+
+
+## 2026-12-27T08:57:46.745Z UTC — bounded Cloudflare Cron analytics completeness retry
+
+- Three controlled release attempts on exact merge commit `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3` stopped at the legacy 48-hour Cron CPU-history count gate. D1 reserve and all earlier exact-SHA, artifact, dry-run, no-migration and no-production-D1-write gates passed. No production upload or promotion occurred.
+- Independent GET-only Cloudflare GraphQL queries subsequently returned 96/96 unique natural Cron samples for the exact 48-hour window, with no gaps, duplicates or invalid status/Cron values. This supports transient analytics completeness at release-check time; the exact missing sample at each failed attempt is not available in the original logs.
+- Repair is limited to the read-only release preflight: retry only when a structurally valid, single-account GraphQL response contains fewer than the 96 expected scheduled Cron samples. Maximum 7 total attempts, 30 seconds apart. Do not retry GraphQL errors, missing/malformed response structures, overfull results, duplicate slots, failed invocations, wrong Cron, or CPU threshold breaches.
+- The 48-hour window, all 96 natural slots, exact slot uniqueness, account-wide Cloudflare Free reserve checks, 10 ms post-activation CPU limits, and all other release gates remain unchanged. Final failure reports actual/expected count and exact window. Unit tests cover recovery after temporary underfill, bounded fail-closed exhaustion, and immediate rejection of overfull data.
+- No Worker runtime behavior, Cron schedule, Workflow binding, D1/KV data, public Moltbook activity, model, secrets, budget, or production state is changed by this gate repair.
+- Candidate branch: `fix/cloudflare-cron-analytics-ingestion-retry-20261227`, based on release head `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`. No competing open PR existed when created.
