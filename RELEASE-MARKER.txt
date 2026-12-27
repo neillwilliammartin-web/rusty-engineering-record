@@ -1,3 +1,13 @@
+## 27 December 2026 09:12 UTC — 96-slot CPU history chunking and ingestion safety
+
+Runtime fix: PR #1461 merge `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6`; tested code head `7d52b4053a468d825131eb6d47482f09fd94855c`. Analytics query split: PR #1466 merge `df669551d83d832c65f47ee2b245aa59a53780ba`. Bounded retry/diagnostic: PR #1473 merge `3d451796e474f1812b3db93db5235e8f0dfbd30e`.
+
+Controlled release #52085762355 still reported 95 valid samples out of 96 after three reads of the single 48-hour scheduled CPU query. The exact missing slot was not logged; no deployment occurred. Next candidate preserves that bounded retry and splits the unchanged 48-hour history into two non-overlapping 24-hour queries (48 expected slots each), increases only the analytics ingestion delay from 10 to 30 minutes, and reports actual received/missing slots.
+
+The final combined result must still be exactly 96 unique successful natural Cron samples. All CPU thresholds, Cloudflare Free/D1 reserves, Cron schedule, Workflow identity/idle/bindings, no-write/migration requirements, £0 budget, Gemma 4 26B model, secrets, and public-action safeguards remain unchanged. The next owner-merged PR must trigger the existing controlled release workflow. No manual upload or bypass. Production remains v471 until independently verified at 100% traffic, followed by natural heartbeat validation.
+
+---
+
 ## 2026-12-27T09:04:21Z — bounded retry for incomplete dedicated Cron CPU analytics
 
 **Latest controlled release attempt:** run #52084881598 passed exact merge-commit checks, Source CI, first-pass writing and offline CPU profile, then stopped before upload at the scheduled Cron CPU-history completeness check. PR #1466's query split did not eliminate the incomplete/invalid response from the GitHub runner. The exact received count was not logged by that run; a separate connected read-only query returned 96/96 successful natural slots, but that is not a substitute for the runner's own result.
