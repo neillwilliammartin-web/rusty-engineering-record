@@ -8154,3 +8154,10 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - Preserve structured-runtime-error-codes: PR #907 closed unmerged and the register explicitly protects successor/review work. Preserve both sync branches #190 and #376: closed unmerged, with no proven merged replacement. Their existing forensic snapshots do not change that disposition.
 - Merged #762, #1028 and #1490 source branches match their existing exact archive snapshots; merged PR #833 also has an exact snapshot but its unique post-merge tail remains protected. No new archive refs created.
 - No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:26:49.865Z UTC — Workflow analytics, completion, CPU and finalization evidence branch audit, batch 27 (5 branches)
+
+- Five original refs screened. Four existing archive snapshots independently read back at exact SHAs: merged/superseded #1005 `fix/workflow-analytics-ingestion-buffer-20261223`; the shared candidate snapshot for `fix/workflow-completion-cap-and-comment-diagnostics-20261224` (no PR on these exact refs); merged #1003 `fix/workflow-cpu-telemetry-status-20261222`; and closed-unmerged/superseded #1111 `fix/workflow-finalization-evidence-v355-20261223` (consolidated into #1110).
+- Preserve `fix/workflow-failure-ledger-20261224`: four commits ahead of the production release branch with unique Workflow failure-reporting and lease-preservation implementation/tests; no PR located. Keep for review; do not archive or deploy by assumption.
+- No new archive refs created. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
