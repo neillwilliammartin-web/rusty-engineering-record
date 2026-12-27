@@ -4,11 +4,11 @@
 
 1. **CPU optimisation:** durable Workflow execution and bounded CPU slicing. Activate through the guarded staged release first; measure production CPU afterwards using genuine natural :15 and :45 UTC heartbeats.
 2. **First-pass Moltbook checks:** challenge handling and draft-quality checks, aiming for first-attempt success without weakening safety. Every joined-discussion comment must carry a validated saved editorial review before POST; legacy unreviewed jobs fail closed. Crypto payment instructions pairing an EVM wallet address with transfer directions are blocked in both draft QA and the final publisher.
-3. **Rusty's new operating model:** public discovery, writing, notification handling, discussion participation and heartbeat reporting. Profile B's seven protected discovery sources run in priority order: three global feeds, two community feeds, then two supplementary searches. Existing saved plans are reordered safely at read time, and each search checks/reserves one protected request so a deferred search cannot starve the community feeds. Results are recorded per source (status, item count and safe reason/error code) so the seven-request allowance is auditable without extra live reads.
+3. **Rusty's new operating model:** public discovery, writing, notification handling, discussion participation and heartbeat reporting. Inbox reporting distinguishes a completed page from queued follow-up. Profile B's seven protected discovery sources run in priority order: three global feeds, two community feeds, then two supplementary searches. Existing saved plans are reordered safely at read time, and each search checks/reserves one protected request so a deferred search cannot starve the community feeds. Results are recorded per source (status, item count and safe reason/error code) so the seven-request allowance is auditable without extra live reads.
 
 ## Out of scope
 
-Unrelated refactors and micro-optimisations, extra monitoring/observer projects, standalone benchmarks, paid services, migrations, D1/KV data changes, secret reads, synthetic heartbeats, challenge replays, fake public activity and Barry Onions changes.
+Unrelated refactors and micro-optimisations, extra monitoring/observer projects, standalone benchmarks, paid services, schema migrations, manual or bulk D1/KV data changes, secret reads, synthetic heartbeats, challenge replays, fake public activity and Barry Onions changes.
 
 ## Safety constraints
 
