@@ -6885,3 +6885,11 @@ Four no-PR branches remain unclassified and untouched: feature/rusty-heartbeat-e
 - All ten existing source/archive comparisons passed exact identity (10/10, zero SHA mismatches). No new archive refs.
 - Merged PR branches already have exact archive snapshots. Seven unmatched branches remain retained as documentation/index evidence pending proof of supersession; no classification from names alone.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
+
+
+## 2026-12-27T22:37:51.552Z UTC — docs/ branch audit, batch 5 (10 branches)
+
+- Ten documentation branches screened. Four PR associations were confirmed: #1082, #1289, #1290 and #1072; six had no exact matching PR association in this pass.
+- All ten current source branch tips independently matched an existing exact-SHA archive/checkpoint snapshot (10/10, zero mismatches).
+- #1072 is merged and its source branch matches the merged PR head. #1290 is merged, but its current source branch is three commits ahead of the merged PR head; preserve that unique tail. #1082 and #1289 are closed-unmerged; preserve both original branches and their exact snapshots. The remaining no-PR branches are documentation/archive-index records and remain retained.
+- No new archive refs, no original refs changed/deleted/rewritten, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
