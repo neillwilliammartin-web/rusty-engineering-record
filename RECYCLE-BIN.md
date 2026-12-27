@@ -4802,3 +4802,12 @@ No source branch deleted or rewritten. No production deployment, D1/KV mutation,
 - **Protected:** `candidate/rusty-consolidated-final-rebased-20261224` has 2 source-only Workflow/runtime-test commits beyond PR #1327; `candidate/rusty-final-safe-readback-20261224` and `candidate/rusty-historical-workflow-attestations-20261224` have no matching PR. Preserve all three.
 - Prefix sweep also checked `ci/` (1), `perf/` (7), `backup/` (3), `ops/` (1), `revert/` (2), `work/`, `maintenance/`, `build/`, `experiment/`, `dependabot/`, `security/`, `urgent/`, `rollback/`, `wip/` and `pr/`. No unregistered refs were found in those groups.
 - No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service, secret change or model change occurred.
+
+
+# Held-post recovery / release allowlist branch review — 2026-12-27T06:57:00Z
+
+- Verified existing exact archive snapshots for `fix/rusty-recover-held-and-deferred-posts-20261215` (`a13906c545ebfd0fb05e79773f7d01088d0b7403`, PR #434), `fix/rusty-recover-held-posts-from-durable-store-20261215` (`2571401e94379ded6a3372283e00f532534c1b22`, PR #438), and `fix/rusty-release-allowlist-202612270015-incident` (`c916f920bf0b2368426081e5836f3a437ced27e1`, PR #1437). All tips are contained in their merged PRs (0 ahead); archive refs and register entries verified. Source branches retained.
+- `fix/rusty-recover-held-scheduled-posts-20261215` — `ac325e33b74693b86f2763ed33b74ebaeeafc4af`; PR #433 merged, but branch tip has 2 commits ahead / 1 behind with heartbeat-engine and runtime-test changes. Preserve.
+- `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` — `aa02368239423a0e7eed230bb329d97b99a3320e`; PR #935 closed unmerged. Preserve.
+- `fix/rusty-readback-gemma-score-20261216` — `f4dc0c1c728f6eed2470da2f1f51db72a9aaf1ab`; PR #488 closed unmerged. Preserve.
+- No new archive ref or source-ref change was needed. No production deployment, D1/KV mutation, live Worker action, synthetic heartbeat, challenge replay or public Moltbook action occurred.
