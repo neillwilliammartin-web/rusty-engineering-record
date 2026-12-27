@@ -3185,6 +3185,9 @@ test('full reply queue pauses new drafts but preserves inbox scanning and durabl
   assert.equal(draftCalls, 0);
   assert.equal(repository.jobs.size, 2);
 
+  // The actioner has now drained the two existing queue entries. Only
+  // after that durable state change may the saved notifications be drafted.
+  for (const job of repository.jobs.values()) job.state = 'completed';
   now = '2026-12-11T21:00:00.000Z';
   const third = await sync.sync();
   assert.equal(third.draftAttempts, 0);
