@@ -1,5 +1,40 @@
 # Work Resume State
 
+## 2026-12-27T11:54:30Z UTC — v473 live; PR #1497 is the sole candidate
+
+### Production
+- Worker `rusty-moltbook-live` v473; version `cacfde78-3218-41df-8236-c13ebf302b74`; deployment `dff0f8df-80a3-4023-8e4b-a4d19b4fed0d`; 100% traffic.
+- Exact deployed source `f10759a4a42d6ba15a127d136234477f62379201`; bundle SHA-256 `ccb8f52db4861c396e9c0b643256824a899372e5e08b66cc5f3a0bd32dd9ced4`.
+- Release branch head is `6974238b2d28caf36392071fc5241946db68dda9`; six commits since deployed source are documentation-only. Cron `15,45 * * * *`; Workflow and expected bindings remain live.
+
+### Sole in-flight candidate
+- PR #1497: `fix/profile-b-deferred-discovery-status-20261227-r2`, exact head `f7d4785fd6e5148c70647a18c2550373b8220d04`, base `6974238b2d28caf36392071fc5241946db68dda9`, mergeable.
+- Root cause: when Profile B's protected search returns a budget-deferred discovery scan, the research coordinator ends the scan but reports the step as completed. The final same-wake research loop then selects the same finaliser again, leaving the run partial. Candidate propagates `deferred` status for `deferredDiscoveryScanId`, keeps notifications running and lets the durable scan be re-evaluated on the next natural B wake.
+- Exact-head checks: first-pass writing #52104543404 PASS; Source CI #52104543418, fast feedback #52104543416 and offline CPU profile #52104543402 RUNNING. Do not merge until all pass. Then recheck current PR head/base and open-PR inventory; merge exact head only. The release marker should trigger the existing controlled release. Never manually dispatch.
+- PR #1496 is closed unmerged but its original branch/ref is retained until #1497 validation; #1493 remains parked for owner review. Open PR count: 1.
+
+### Live heartbeat evidence
+- 12 natural heartbeats 06:15–11:45 completed successfully; all scheduled Cron CPU below 10 ms; 90 notifications persisted; all cursors committed; zero public writes.
+- Profile A v473: 10:15 safely deferred with checkpoint; 11:15 completed five steps with checkpoint.
+- Profile B 11:45: protected discovery 7 steps; one optional search deferred by request budget; final discovery unit retained for next natural B wake. RSS cursor active, next feed `cloudflare-changelog`.
+- Public actions remain held without rendered green badge. Never resend uncertain comments.
+
+### Next actions
+1. Review natural 12:15 Profile A and exact scheduled Cron evidence.
+2. Review natural 12:45 Profile B; verify deferred discovery and RSS cursor resume with fresh budget.
+3. Monitor PR #1497 exact-head checks; diagnose any failure without weakening gates.
+4. Keep Notion current. Canva remains UNVERIFIED / NOT RECONCILED; no saved Canva edits.
+5. Maintain recycle bin: #1496 is protected pending #1497 validation; no deletion of original refs.
+
+### Standing constraints
+£0 / Cloudflare Free; Gemma 4 26B remains default. No synthetic heartbeats, manual triggers, restarts/pauses, challenge replays, direct Worker uploads, D1/KV writes/migrations, paid services or secret exposure. Public-only; shared 50/day published comment/reply cap; max 3 actions/heartbeat; 21-second spacing; rendered green badge required for public PASS.
+
+Full handover: `CURRENT-HANDOVER-2026-12-27-1154.md`.
+
+---
+
+# Work Resume State
+
 ## 2026-12-27T11:48:30Z UTC — resume from deployed v473 and natural heartbeat evidence
 
 ### Verified production
