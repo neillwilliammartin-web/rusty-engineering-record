@@ -1,3 +1,15 @@
+## 2026-12-27T03:18:54Z — five more historical PR heads archived and verified
+
+- **PR #1440:** merged docs-only v451 release-marker head `a471e37eaf68abba3a2a6f37fa29ebfc126c98a8` archived at `archive/recycle-bin/2026-12/branch-release-rusty-v451-event-id-reconciliation-20261227-a471e37e`.
+- **PR #1444:** closed duplicate of merged PR #1443, exact head `1eb252a40041f831876edf2a658320eab28f4bc8` archived at `archive/recycle-bin/2026-12/branch-fix-rusty-reuse-profile-check-on-follow-on-20261227-1eb252a4`.
+- **PR #1446/#1448/#1449:** three successive closed-unmerged versions of the consolidated heartbeat/report/notification candidate, exact heads `9cd47896eb032cc493c0a2d0c1a8f4b9d4a450a6`, `a152fe2e4a941eb2a48965c7ab8afa43d93e2f5e`, `e46a2f0f81108f93bc9f6d5896ff009c5667696f`; all archived under separately named exact-SHA refs. The final implementation is in merged PR #1456 and the current production-release tree.
+- All five archive refs were independently read back at the exact source SHA. Original source refs remain unchanged.
+- **Documentation commits:** decision log `190f041778a9e1ff40ece5194fb8752368a99516`; recycle-bin register `78a54adbbd2b7fd959b9b18bd52dc79ed6fb2580`; engineering event ledger `7dc13f70eeb38c5b6a87f4f61c0186d324cdf996`.
+- **Next:** continue auditing the preceding PR/branch range and archive only exact merged or proven superseded heads. Keep unique diagnostic/recovery work and the production source branch protected. No open PRs at latest check.
+- **Safety:** archive-only; no branch deletion/movement/rewrite, runtime change, production deployment, D1/Workflow/Cron/secret/model/budget change or public Moltbook action.
+ 
+---
+
 ## 2026-12-27T03:17:07Z — PR #1450 supersession audit complete and exact head archived
 
 - **Decision:** PR #1450's closed-unmerged head `f6c18b3b1b0559125cceeafcf70c248dcdb036ff` is superseded by the production-release tree. The source branch was 38 commits ahead / 29 behind release head `3cd2bfe70b909d22d572c3c294cd802d51f30756`, so exact file comparison was used.
