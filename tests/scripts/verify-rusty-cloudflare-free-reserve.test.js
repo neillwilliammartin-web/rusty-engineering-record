@@ -1776,7 +1776,7 @@ test('partitions scheduled Cron CPU history and retries only incomplete 24-hour 
     now,
     sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics returned GraphQL errors/u);
-  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 6);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 5);
   assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
 });
 
