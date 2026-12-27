@@ -103,6 +103,60 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
         const outcome = typeof repository.getPublicOutcome === 'function'
           ? await repository.getPublicOutcome(jobId) : null;
         const submission = outcome?.submissionEvidence ?? {};
+        const marker = typeof repository.getPublicActionSubmission === 'function'
+          ? await repository.getPublicActionSubmission(jobId) : null;
+        // A prepared marker with no start time or receipt proves that the
+        // submission step never authorised the external POST. Reopen only this
+        // exact scheduled-post intent; started or receipt-bearing actions remain
+        // protected from every automatic retry.
+        const safelyPreparedNotSent = !outcome && existingJob &&
+          savedIntent.id === jobId &&
+          savedIntent.kind === 'post' &&
+          savedIntent.sourceId === slot.key &&
+          savedIntent.idempotencyKey === existingJob.idempotencyKey &&
+          existingJob.kind === 'post' &&
+          existingJob.sourceId === slot.key &&
+          existingJob.payload?.postSlotKey === slot.key &&
+          marker?.actionId === jobId &&
+          marker?.jobId === existingJob.id &&
+          marker?.idempotencyKey === savedIntent.idempotencyKey &&
+          marker?.state === 'prepared' &&
+          marker?.startedAt === null &&
+          marker?.receipt === null &&
+          marker?.receiptSavedAt === null &&
+          marker?.usageReservationId === null &&
+          marker?.resolutionState === null &&
+          marker?.completedAt === null &&
+          (['queued', 'deferred', 'running'].includes(existingJob.state) ||
+            (existingJob.state === 'held' && existingJob.reason === 'public-action-intent-conflict'));
+        if (safelyPreparedNotSent) {
+          let recoveredJob = existingJob;
+          if (recoveredJob.state === 'held') {
+            recoveredJob = transitionJob(recoveredJob, 'queued', {
+              reason: 'prepared-public-action-not-sent-recovered',
+              nextAttemptAt: null
+            });
+          }
+          if (recoveredJob.state === 'queued' || recoveredJob.state === 'deferred') {
+            recoveredJob = transitionJob(recoveredJob, 'running', {
+              reason: 'prepared-public-action-not-sent-recovered',
+              nextAttemptAt: null
+            });
+          }
+          if (recoveredJob !== existingJob &&
+              (typeof repository.updateJob !== 'function' ||
+                await repository.updateJob(recoveredJob) !== true)) {
+            throw new Error('prepared never-sent scheduled post could not be safely re-queued');
+          }
+          const recoveredSlot = { ...slot, state: 'running' };
+          if (slot.state !== 'running' &&
+              (typeof repository.updatePostSlot !== 'function' ||
+                await repository.updatePostSlot(recoveredSlot) !== true)) {
+            throw new Error('prepared never-sent scheduled post slot could not be safely re-queued');
+          }
+          slot = recoveredSlot;
+          continue;
+        }
         const verificationStatus = submission.verificationStatus ??
           outcome?.publicReadbackEvidence?.verificationStatus;
         const verificationPending = submission.verificationRequired === true ||
