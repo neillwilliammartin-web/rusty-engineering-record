@@ -3932,3 +3932,12 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-profile-check-summary-carry-forward-20261227-019fe46cb`.
 - **Content:** one-line source comment explaining that multiple durable jobs in one Workflow run need independent event IDs while same-job retries remain idempotent.
 - **Disposition:** exact merged branch-tip snapshot preserved and archive ref independently read back at the identical SHA. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource, D1 data or live Moltbook activity changed by this archive operation.
+
+
+# Archive record — 2026-12-27T05:33:17Z
+
+- **Source branch:** `fix/rusty-public-action-event-ids-20261227` (original ref retained; no deletion).
+- **Exact archived branch-tip commit:** `5ed85eee4a2c30ef33a7d02902270b5d61c4a1d2` (merged PR #1434 merge commit).
+- **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-rusty-public-action-event-ids-20261227-5ed85eee`.
+- **Related history:** PR #1434 is merged; the branch tip is an ancestor of active release branch `rusty-production-release-20261211` and is 93 commits behind that branch. It contains no unique post-merge work.
+- **Disposition:** exact branch-tip snapshot independently read back at the same SHA. Original source branch remains intact; no deletion, movement, rewrite or force-update. No production resource, D1 data or live Moltbook activity changed by this archive operation.
