@@ -8017,3 +8017,12 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 - For the five merged source branches (#523, #522, #1029, #1445, #1424), comparison against each merge commit confirms zero source-only commits (0 ahead / 1 behind). Existing archive aliases match exact source tips.
 - Preserve closed-unmerged #558 `fix/rusty-release-proof-100-percent-gate-20261216`, #457 `fix/rusty-release-ready-no-synthetic-20261215`, #727 `fix/rusty-repair-safe-stack-location-20261218`, #1444 and #1447 source histories. Do not treat their existing recovery snapshots as approval to delete or rewrite originals.
 - No new archive refs. No original refs deleted, moved, rewritten or force-updated. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook action.
+
+
+## 2026-12-27T23:22:26.273Z UTC — candidate/ consolidated audit, batches 7–9 (30 branches)
+
+- Thirty candidate/ branches reconciled. All 30 current source tips match their selected existing archive snapshots exactly (30/30, zero SHA mismatches); no new archive refs.
+- Batch 7 PRs: #1148/#689/#688/#691/#694/#992/#991/#971/#552/#1315. Merged: #692, #552. Closed-unmerged: #1148/#689/#688/#691/#694/#992/#991/#971/#1315. No-PR branches: one-candidate-variety-voice-slo and one-release-20261218-gpt6-final. Preserve closed-unmerged/no-PR work. Unique tails beyond selected PR heads: #688 +14, #691 +3, #552 +1,432; preserve all. #971 is the branch's exact head; #991/#992 are separate validation-only heads.
+- Batch 8 PRs: #1071/#189/#706/#1073/#139/#1095/#174/#147/#154. Merged: #1071/#189/#706/#1073/#139/#1095/#174/#147. #154 closed-unmerged. No-PR: sync-isolated-runtime-default, preserve. Unique tails: #1071 +3, #174 +2. All other PR-associated branches match their selected PR heads exactly.
+- Batch 9 PRs: #137/#953/#131/#133/#127/#200/#128/#132/#129/#1134. Merged: #133/#127/#200/#129/#1134. Closed-unmerged: #137/#953/#131/#128/#132. Unique tails: #133 +16, #127 +1. Other associated branches match their PR heads exactly.
+- Preserve every closed-unmerged branch and all no-PR candidates. Merged candidates with unique post-merge tails (#688/#691/#552/#1071/#174/#133/#127) remain protected despite exact current-tip snapshots. No original-ref changes/deletions/moves/force-updates/rewrites; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
