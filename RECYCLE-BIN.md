@@ -7005,3 +7005,8 @@ All ten existing archive refs matched their registered source SHAs (10/10, zero 
 - #267 and #845 are merged and already have exact archive snapshots. #1407 is closed-unmerged; source equals its PR head and remains protected as offline packet-validation evidence. #1377 is merged and the current source equals its exact PR head SHA 32c2fe7d58e65638d03263daadbd50e5a112ee25.
 - Corrected an earlier register statement: the current #1377 branch is not 11 commits beyond its PR head; direct comparison shows identical source and PR-head SHA. Created an exact-SHA archive snapshot at archive/recycle-bin/2026-12/test-rusty-learning-ledger-offline-20261226-32c2fe7d and independently verified 0 ahead / 0 behind. Original source branch retained.
 - No original refs changed/deleted/rewritten and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:41:55.038Z UTC — correction to test/* learning-ledger branch classification
+
+Correct the earlier test/ audit wording that described test/rusty-learning-ledger-offline-20261226 as 11 commits beyond its merged PR. Direct comparison shows the current source branch is **identical to PR #1377's exact head SHA** 32c2fe7d58e65638d03263daadbd50e5a112ee25. The apparent 11-commit difference came from comparing the PR branch with its merge commit, not from unique source-only work. An exact source-tip archive snapshot now exists at archive/recycle-bin/2026-12/test-rusty-learning-ledger-offline-20261226-32c2fe7d and was independently verified identical. Original branch retained; no deletion or ref mutation. This correction supersedes the earlier claim of an 11-commit unique tail.
