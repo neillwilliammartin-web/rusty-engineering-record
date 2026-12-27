@@ -445,6 +445,15 @@ async function runResearchWorkflowWork({
         );
         workflowEnvelope = releasedResearch.envelope;
         protectedResearchDeferredWorkUnit = releasedResearch.deferredWorkUnit;
+      } else if (workflowEnvelope.phase === 'complete') {
+        // A budget-deferred RSS cursor has already been saved and the
+        // research loop intentionally ended. Re-open only the notification
+        // phase so independent inbox work can finish in this heartbeat.
+        workflowEnvelope = createHeartbeatWorkflowEnvelope({
+          ...workflowEnvelope,
+          phase: 'notification-page',
+          workUnit: null
+        });
       }
     } else {
       // runResearchWorkflowLoop may have selected the next research unit after
