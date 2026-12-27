@@ -1,3 +1,12 @@
+## 2026-12-27T08:51Z — CPU history gate held; exact-window readback complete
+
+- Controlled release #52083672803 stopped before any upload at the Cloudflare Free CPU-history completeness check. D1 reserve gate passed: 10 databases; 3,043,392 rows read / 5,629 written; protected reserves 1,250,000 reads / 25,000 writes.
+- At the failed run's exact 48-hour window (`2026-12-25T08:40Z`–`2026-12-27T08:40Z`), read-only full Cloudflare GraphQL query now returns 96 expected natural Cron records, zero missing/duplicate, all success, unchanged `15,45 * * * *`. Median 4.479 ms, p95 8.55 ms, max 13.802 ms. The first query likely raced analytics ingestion, but that cause is not proven. No threshold is being lowered.
+- Production independently read back as Worker v471 / version `c70ceabc-5787-4002-b9e1-24e62c4aa582`, deployment `5859e1c2-01e6-44cb-8dac-f9a3f0780e7c`, 100% traffic. The failed release did not upload or promote.
+- Rerun only the failed `validate-and-deploy` job on the same exact approved merge SHA `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3`; it must repeat all gates. No manual upload, synthetic data, D1/KV writes, Cron changes or bypass. Keep v471 live if it fails again.
+
+---
+
 ## 2026-12-27T08:27:28Z — current production v471; no new release
 
 - Current deployed source commit: `b75a21a8870481b2482b6af759d88792117f3cc1` (PR #1460 merge).
