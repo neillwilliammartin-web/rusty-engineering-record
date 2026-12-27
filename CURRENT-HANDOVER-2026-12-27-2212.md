@@ -1531,3 +1531,13 @@ Continue with next original fix/ names: fix/20261225-no-comment-backlog, fix/202
 ## Next safe step
 
 Continue the fix/ family with the next ten branches after moltbook-claim-state-classification. Preserve closed-unmerged D1 and local-proof evidence; keep historical auth/claim code inert unless separately required.
+
+
+## 2026-12-27T23:09:02.003Z UTC — fix/ notification accounting and daily-cap audit
+
+- Seven final original branches screened; all seven current tips match their selected PR/registered SHA. #1359/#1366 merged; #1361/#1367/#1365/#1360 closed-unmerged; notification-inference-attempt-budget has no PR match.
+- #1361/#1367/#1365 already have exact snapshots and documented supersession/consolidation. #1359/#1366 already archived. Preserve #1360's 55/day proposal as inert historical evidence; current shared cap remains 50/day. Keep no-PR inference-budget branch pending proof. No new archive refs or original-ref changes.
+
+## Next safe step
+
+This cursor page's 37 original fix/ branches is now screened through fix/20261225-restore-approved-55-15-cap. The next continuation must resume at the next cursor page and filter out archive/recycle-bin refs before classification. Maintain the protected closed-unmerged branches and unique-tail safeguards; do not alter production or public activity.
