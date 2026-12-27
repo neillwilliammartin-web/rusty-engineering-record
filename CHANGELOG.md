@@ -1,3 +1,9 @@
+## RUSTY-20261227-009 — 2026-12-27T01:33:00Z — correct multi-action report regression fixture
+
+- Read the saved heartbeat report from the test fixture's dedicated report repository.
+- Retain assertions that both distinct public-action IDs are present in the report event.
+- No production source or state changes.
+
 ## RUSTY-20261227-007 — 2026-12-27T01:31:00Z — preserve explicit notification hold clear state
 
 - Keep the explicit null clear marker when no notification-only hold is active, so the durable heartbeat-state handoff remains unambiguous.
