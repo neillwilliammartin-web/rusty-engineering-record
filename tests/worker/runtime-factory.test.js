@@ -466,7 +466,8 @@ test('runtime persists first-pass writing lessons for the next independent candi
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
     clock: { now: () => '2026-12-14T19:48:00.000Z' },
-    enforceEditorialScore: true
+    enforceEditorialScore: true,
+    firstPassOnly: true
   });
 
   const first = await runtime.writing.draftComment({
@@ -1469,6 +1470,7 @@ test('notification output-limit failure is terminal after one first-pass draft',
     } }
   }), {
     clock: { now: () => now },
+    firstPassOnly: true,
     fetchImpl: async (url, options = {}) => {
       const target = new URL(url);
       assert.equal(options.method ?? 'GET', 'GET');
@@ -2203,7 +2205,8 @@ test('runtime outcome telemetry records a first-pass editorial failure without d
   }), {
     fetchImpl: async () => { throw new Error('draft-only test must not call Moltbook'); },
     clock: { now: () => '2026-12-18T03:00:00.000Z' },
-    enforceEditorialScore: true
+    enforceEditorialScore: true,
+    firstPassOnly: true
   });
   const originalWarn = console.warn;
   const warningLines = [];
@@ -2261,7 +2264,8 @@ test('runtime outcome telemetry preserves critic categories on a terminal first-
   }), {
     fetchImpl: async () => { throw new Error('no network expected for a draft-only regression'); },
     clock: { now: () => '2026-12-26T05:00:00.000Z' },
-    enforceEditorialScore: true
+    enforceEditorialScore: true,
+    firstPassOnly: true
   });
 
   let result;
