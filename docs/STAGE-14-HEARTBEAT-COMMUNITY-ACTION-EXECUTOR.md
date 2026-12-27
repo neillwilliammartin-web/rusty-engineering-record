@@ -56,3 +56,17 @@ Two exact-head offline regression tests cover exhausted-capacity deferral in bot
 ### Recovery precedence correction — 2026-12-27T03:37:10Z
 
 The five-request reserve applies only to a marker that is still `prepared` and has not started a public POST. A marker already `started`, `receipt-saved` or `readback-saved` bypasses the fresh-write reserve and continues through its existing GET-only recovery path. This prevents the new guard from blocking reconciliation of a previously uncertain public action. The prepared-marker test asserts that the deferral creates no start marker and sends no POST; the existing started-marker recovery tests remain in the suite.
+
+
+## Per-heartbeat action counters across durable continuations — initial diagnosis
+
+A natural heartbeat showed two public comment writes but a final durable counter of one. The first proposed correction was to add attempted actions from `publicActionEvidenceHistory` during finalization. That proposal was superseded after reviewing the continuation coordinator; do not add the same action history to the counter a second time. The tested implementation is described in the correction section below.
+
+
+### Same-heartbeat counter carry — 2026-12-27T03:48:00Z
+
+A second continuation defect was confirmed in the same 03:15 run: two distinct discussion comments were submitted in separate Workflow continuations, but each step reloaded the unchanged D1 counter and returned `commentActionsByHeartbeat.count=1`. The first step's increment existed only in the Workflow result until finalization, so the next continuation did not see it when enforcing the shared per-heartbeat cap or choosing the next lane.
+
+The candidate extracts the existing max-not-add heartbeat-state merge into a shared domain helper. Each subsequent public-action preparation and prepared submission now merges the freshest prior Workflow heartbeat state into a fresh D1 state before making a new selection or submission. D1 remains authoritative for the active-run lease; counters and timestamps are merged without addition, preserving replay idempotency. The exact prior Workflow state is passed through both continuation layers. The helper has regression coverage for counter carry, max-not-add replay safety, and refusal to merge across a different active lease; the coordinator test verifies that a second comment continuation sees count 1 and advances it to 2.
+
+This is source/test/documentation-only candidate work. No production D1 write, live public action, synthetic heartbeat or deployment is part of validation.

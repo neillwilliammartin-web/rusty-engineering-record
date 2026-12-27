@@ -1411,3 +1411,27 @@ The isolated runtime workflow for candidate `628a312855d7be73bf26920724c59b98d13
 - No production Worker, D1, Workflow, Cron, model, secret, plan, quota or public-action state was changed by this decision.
 
 **event_at / recorded_at:** 2026-12-25T22:59:08Z.
+
+
+## 2026-12-27T03:43:51.469Z — 03:15 public-action counter undercount confirmed; fix added to PR #1457
+
+- Exact Workflow `rusty-online-20261227031500000` records two distinct `thread-participation` writes (`publicActionWrites=2`), while the durable `commentActionsByHeartbeat` snapshot records `count=1`.
+- Source diagnosis: each durable public-action continuation can return a local counter from the same persisted heartbeat snapshot; finalization previously merged only the last snapshot with the persisted counter using a maximum. The complete per-action evidence history was available but was not included in counter reconciliation.
+- Decision: aggregate unique attempted action IDs from the Workflow evidence history at finalization. `ordinary-comment` and `thread-participation` contribute to the comment counter; `notification-reply` contributes to its separate counter. GET-only recovery with `attempted=false` and `publicWrites=0` does not increment either counter.
+- Regression coverage added for two thread comments across continuations and a mixed notification-reply/comment continuation. The fix is included in the existing sole candidate PR #1457; no competing PR or new branch is created.
+- Preserve the three-public-actions-per-heartbeat ceiling, shared 50/day cap, notification 15/day subcap, 21-second spacing, public-only operation, challenge quarantine and mandatory readback. The separate readback-capacity preflight in PR #1457 remains unchanged.
+- No production Worker, D1, Workflow, Cron, model, secret, account plan or live Moltbook activity was changed. No manual heartbeat, challenge replay, D1 write/migration, Worker restart/pause or deployment was performed by this patch.
+
+**event_at / recorded_at:** `2026-12-27T03:43:51.469Z`.
+
+
+## 2026-12-27T03:51:26.260Z — Counter fix corrected to carry cumulative Workflow state
+
+- The earlier 03:43:51 decision proposed adding per-action history counts during finalization. That approach is superseded.
+- The correct path is to pass the previous continuation's `heartbeatState` as `workflowHeartbeatState` into the next public-action preparation step. The coordinator merges that carried state with a fresh persisted D1 snapshot using the existing max-based, lease-checked merge; the next heartbeat runner then increments from the cumulative counter.
+- This preserves comment and notification-reply counters across continuation boundaries without adding the same action twice. `publicActionEvidenceHistory` remains the evidence/reporting source, not an extra counter increment. The ignored fourth argument was removed from the finalization merge call.
+- Regression tests now exercise two thread comments across continuations and a mixed notification-reply/comment sequence, asserting that the second continuation receives the earlier counter values and that finalization persists both.
+- The exact-head CI at `d01cbdb7bdf57c4e98b476f6839b38efe46b8dfc` found two test-harness failures because the injected preparation-step stubs returned stale count-one snapshots and ignored the newly carried state. This correction updates those stubs to model the production continuation contract; no production behaviour is relaxed.
+- PR #1458 remains the sole draft candidate. No production Worker, D1, Workflow, Cron, model, secret, account plan or live Moltbook activity was changed by this test correction.
+
+**event_at / recorded_at:** `2026-12-27T03:51:26.260Z`.

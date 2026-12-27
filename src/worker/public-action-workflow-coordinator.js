@@ -11,6 +11,7 @@ import { transitionJob } from '../domain/jobs.js';
 import { resolvePublicAction } from '../domain/public-actions.js';
 import { nextProfileCommentWake } from '../domain/profile-comment-pacing.js';
 import { recordCommentActionAttempt } from '../domain/comment-heartbeat-limit.js';
+import { mergeWorkflowPublicActionHeartbeatState } from '../domain/workflow-heartbeat-state.js';
 import { createRustyWorkerRuntime } from './runtime-factory.js';
 import {
   advanceHeartbeatWorkflowEnvelope,
@@ -418,6 +419,7 @@ export async function runPublicActionPreparationStep({
   notificationSyncSummary = null,
   leaseContinuation = null,
   profileCheckSummary = null,
+  workflowHeartbeatState = null,
   commentOnlyContinuation = false,
   runtimeFactory = createRustyWorkerRuntime,
   heartbeatRunner = runHeartbeat
@@ -450,6 +452,9 @@ export async function runPublicActionPreparationStep({
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
     let heartbeatState = await runtime.repository.getHeartbeatState();
+    heartbeatState = mergeWorkflowPublicActionHeartbeatState(
+      heartbeatState, workflowHeartbeatState, current.heartbeatId
+    );
     const activeRunBelongsToCurrentHeartbeat =
       heartbeatState?.activeRun?.runId === current.heartbeatId;
     const leaseContinuationMatches = leaseContinuation !== null &&
@@ -978,6 +983,7 @@ export async function runPublicActionSubmissionStep({
   envelope,
   env,
   pendingHeartbeatCompletion = null,
+  workflowHeartbeatState = null,
   runtimeFactory = createRustyWorkerRuntime
 } = {}) {
   if (!step || typeof step.do !== 'function' || typeof runtimeFactory !== 'function') {
@@ -1028,7 +1034,10 @@ export async function runPublicActionSubmissionStep({
   const persisted = await step.do(stepName, getHeartbeatWorkflowStepOptions(), async () => {
     const runtime = runtimeFor(runtimeFactory, env, current);
     const now = validNow(runtime.ports.clock.now());
-    const heartbeatState = await runtime.repository.getHeartbeatState();
+    const persistedHeartbeatState = await runtime.repository.getHeartbeatState();
+    const heartbeatState = mergeWorkflowPublicActionHeartbeatState(
+      persistedHeartbeatState, workflowHeartbeatState, current.heartbeatId
+    );
     if (!ownsActiveHeartbeatLease(heartbeatState, current.heartbeatId, now)) {
       throw new Error('public-action heartbeat lease was lost before its submission step');
     }
