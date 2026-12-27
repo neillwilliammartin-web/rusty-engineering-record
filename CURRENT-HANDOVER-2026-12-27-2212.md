@@ -2153,3 +2153,13 @@ Search remaining root-level prefixes and reconcile the full non-archive branch i
 ## Next safe step
 
 Continue the 25 feature/ branches in bounded batches. Preserve closed-unmerged and no-PR evidence, current production/release candidates, and any credential/diagnostic decision logs. Then complete a whole-inventory reconciliation rather than assuming these prefix searches represent every non-archive ref.
+
+
+## 2026-12-27T23:39:08.412Z UTC — feature/ cleanup checkpoint, batch 1
+
+- Ten feature/ refs screened. Both PostHog heartbeat telemetry branches have existing archive refs independently read back at exact source SHA. Preserve eight evidence/import branches: #1391/#1386/#1390/#1395/#1389 closed unmerged; heartbeat-evidence-import, hardening-final and hardening-v2 have no matching PR. RECYCLE-BIN.md batch-1 record committed/read back: 1b3a52bfc8ee643c8cf37f773364e8eceb89b490.
+- No new archive refs or original-ref changes; no secret, PostHog, D1/KV, Worker/Workflow or public Moltbook action.
+
+## Next safe step
+
+Continue feature/ from the next ten refs after feature/rusty-heartbeat-import-hardening-v2-20261226. Preserve evidence/import and validation branches until clear successor proof.
