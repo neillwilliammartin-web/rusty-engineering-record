@@ -7375,3 +7375,11 @@ Across these five batches, all checked existing archive refs matched their recor
 - PR associations: #1309 closed-unmerged (superseded by narrower #1310; retain original history); #1345 merged; #1372 merged; #703/#702 closed-unmerged aliases sharing the same source SHA; #171 merged; #690 merged; #1498 merged; #876 merged. The workflow-run fallback branch has no PR association confirmed.
 - Existing archive snapshots are already present for all ten, including the shared-head schedule aliases. Preserve closed-unmerged #1309 and #702/#703; keep the no-PR workflow fallback snapshot indexed pending independent supersession review. Merged branches are exact-snapshotted. No new archive refs or original-ref mutations.
 - No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:54:02.689Z UTC — fix/ branch audit, batch 6 (10 branches)
+
+- Ten CI, writing, runtime-error, post-count, release-gate and CPU-readback branches screened. PR associations: #761, #766, #907, #1132, #190, #376, #762, #1490 and #833. One branch has no exact PR association.
+- Merged: #761, #766, #1132, #762, #1490 and #833. Closed-unmerged: #907, #190 and #376; preserve all three. #907 is already protected by the register; #190 and #376 remain unmerged release-proof candidates. The no-PR targeted-CPU-latest-slot branch remains protected (existing register notes seven commits ahead and no PR lifecycle proof).
+- #1132 has a known unique post-merge tail (30 commits in earlier verified inventory); preserve. #1490 and the three Source CI/comment/technical-guidance merged branches already have exact snapshots registered. No original refs changed.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
