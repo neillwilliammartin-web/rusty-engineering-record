@@ -1,4 +1,4 @@
-# Branch / PR status — 27 December 2026, 09:15 UTC
+# Branch / PR status — 27 December 2026, 09:58 UTC
 
 ## 2026-12-27T09:58:29.241Z — branch and PR inventory
 
@@ -17,7 +17,12 @@
 ## PR and release state
 | PR | State | Purpose |
 |---|---|---|
-| #1461 | MERGED `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6` | Profile A research candidate durable deferral/checkpoint repair. |
+
+| #1493 | CLOSED, unmerged | Separate Account Analytics token path; protected release-workflow parity guard requires separate owner review. Branch preserved. |
+| #1492 | MERGED `64739a57f3d06069778189011c0a1438bcd84b5e` | Exact-minute targeted Cron CPU recovery; controlled release held before upload. |
+| #1491 | CLOSED, unmerged | Four-minute targeted lookup alternative; superseded by #1492. Branch preserved. |
+| #1490 | MERGED `5ce2593eb8c04620d98583e26a8fd35a5e7c21aa` | Chronological ordering and bounded targeted lookup retries; controlled release held. |
+| #1488 | CLOSED, unmerged | Earlier targeted-retry candidate; superseded. Branch preserved. || #1461 | MERGED `691917bd0c737175bc6cfb5d7fcbb0b16da9e2a6` | Profile A research candidate durable deferral/checkpoint repair. |
 | #1462 | MERGED `2cad7cfc4912d0b7a4bbd414989b347a1d6a16f3` | Guarded release-marker trigger after exact-head audit sequencing correction. |
 | #1466 | MERGED `df669551d83d832c65f47ee2b245aa59a53780ba` | Separates scheduled Cron CPU analytics from combined account analytics. |
 | #1473 | MERGED `3d451796e474f1812b3db93db5235e8f0dfbd30e` | Temporary bounded retry/diagnostic for incomplete 48-hour CPU query; superseded by #1476. |
