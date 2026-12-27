@@ -1192,7 +1192,7 @@ test('does not create new discussion jobs when the shared comment queue already 
         accepted: true,
         text: 'A useful, specific contribution that advances this discussion.',
         editorialReview: validCommentEditorialReview,
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
           neurons: 12, reservationId: 'backlog-capacity-reservation', usageVerified: true }
       };
     } },
@@ -1261,7 +1261,7 @@ test('explicit initial-discussion drafting capacity overrides the default of thr
       accepted: true,
       text: `A useful, specific contribution number ${writerCalls} that advances this discussion.`,
       editorialReview: validCommentEditorialReview,
-      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b',
+      aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it',
         neurons: 12, reservationId: `override-cap-reservation-${writerCalls}`, usageVerified: true }
     };
   } };
@@ -1544,7 +1544,7 @@ test('joined conversation checks rotate by overdue visit rather than repository 
       async draftComment() {
         return {
           accepted: true, text: 'A distinct follow-up point that moves this discussion forward.',
-          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fairness-test', usageVerified: true }
+          aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'fairness-test', usageVerified: true }
         };
       }
     },
@@ -2132,7 +2132,7 @@ test('a conversation is closed naturally when the AI judges the exchange finishe
       writerCalls += 1;
       return {
         accepted: true, text: '[END]',
-        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'end-test', usageVerified: true }
+        aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'end-test', usageVerified: true }
       };
     } },
     repository: { ...repository, async saveJob(job) { queued.push(job); return job; } },
@@ -2650,7 +2650,7 @@ test('a rejected discussion draft does not end the heartbeat while relevant alte
     async draftComment() {
       draftCalls += 1;
       if (draftCalls === 1) return { accepted: false, reason: 'writing-quality-rejected', draftDiagnostics: { reasons: ['editorial-score-below-threshold'] } };
-      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'fallback-draft', usageVerified: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
@@ -2741,7 +2741,7 @@ test('a transient provider failure defers one candidate to the next natural wake
     async draftComment() {
       draftCalls += 1;
       if (draftCalls === 1) throw new Error('temporary provider timeout');
-      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/openai/gpt-oss-120b', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
+      return { accepted: true, text: 'Durable notes matter because an agent must explain what changed, not merely remember it.', editorialReview: validCommentEditorialReview, aiWriting: { provider: 'cloudflare-workers-ai', model: '@cf/google/gemma-4-26b-a4b-it', neurons: 12, reservationId: 'fallback-provider-draft', usageVerified: true } };
     }
   };
   const result = await runAutonomousResearchCycle({
