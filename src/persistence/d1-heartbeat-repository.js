@@ -1731,6 +1731,95 @@ export function createD1HeartbeatRepository(db, { limits, clock = () => new Date
       if (!saved?.expiredAt || saved.state !== 'expired') throw new Error('notification-expiry-save-not-confirmed');
       return clone(saved);
     },
+    async expireNotifications(entries) {
+      if (!Array.isArray(entries) || entries.length > 500) {
+        throw new TypeError('notification expiry entries must be an array of at most 500 items');
+      }
+      if (!entries.length) return [];
+      if (typeof db.batch !== 'function') throw new Error('notification-expiry-batch-unavailable');
+
+      const outcomes = [];
+      // Keep each atomic D1 batch comfortably below the statement ceiling while
+      // collapsing per-notification read/verify round-trips into one request.
+      for (let offset = 0; offset < entries.length; offset += 200) {
+        const chunk = entries.slice(offset, offset + 200);
+        const statements = [];
+        const slots = [];
+
+        for (const entry of chunk) {
+          const notification = entry?.notification;
+          const id = text(notification?.id, 'notification.id');
+          const timestamp = iso(entry.at ?? now(), 'expiredAt');
+          const expiryReason = text(entry.reason ?? 'notification-reply-expired', 'expiryReason');
+          let jobResultIndex = null;
+          const expectedJob = entry.expectedReplyJob ?? null;
+          const jobUpdate = entry.replyJobUpdate ?? null;
+
+          if (jobUpdate) {
+            if (!expectedJob || expectedJob.id !== jobUpdate.id ||
+                expectedJob.kind !== 'notification-reply' || jobUpdate.kind !== 'notification-reply' ||
+                !['queued', 'deferred', 'held'].includes(expectedJob.state) ||
+                jobUpdate.state !== 'failed' || jobUpdate.reason !== 'notification-reply-expired') {
+              throw new TypeError('notification expiry reply-job transition is invalid');
+            }
+            jobResultIndex = statements.length;
+            statements.push(db.prepare(`UPDATE rusty_runtime_records
+              SET idempotency_key=?,parent_id=NULL,secondary_key=NULL,tertiary_key=NULL,attempt_number=NULL,
+                  state=?,priority=?,scheduled_at=?,next_attempt_at=NULL,day_utc=NULL,bucket=NULL,amount=NULL,
+                  updated_at=?,payload_json=?
+              WHERE record_type='job' AND record_id=? AND state=?
+                AND json_extract(payload_json,'$.reason') IS ?`)
+              .bind(
+                jobUpdate.idempotencyKey ?? null,
+                jobUpdate.state,
+                jobUpdate.priority ?? null,
+                jobUpdate.scheduledAt ?? jobUpdate.createdAt ?? null,
+                timestamp,
+                JSON.stringify(jobUpdate),
+                jobUpdate.id,
+                expectedJob.state,
+                expectedJob.reason ?? null
+              ));
+          }
+
+          const { linkedReplyJob: _linkedReplyJob, ...persistedNotification } = notification;
+          const updatedNotification = {
+            ...persistedNotification,
+            state: 'expired',
+            expiredAt: timestamp,
+            expiryReason
+          };
+          const notificationResultIndex = statements.length;
+          statements.push(db.prepare(`UPDATE rusty_runtime_records
+            SET idempotency_key=NULL,parent_id=NULL,secondary_key=NULL,tertiary_key=NULL,attempt_number=NULL,
+                state='expired',priority=NULL,scheduled_at=NULL,next_attempt_at=NULL,day_utc=NULL,bucket=NULL,
+                amount=NULL,updated_at=?,payload_json=?
+            WHERE record_type='notification' AND record_id=? AND state='pending'
+              AND json_extract(payload_json,'$.acknowledgedAt') IS NULL
+              AND json_extract(payload_json,'$.expiredAt') IS NULL
+              AND json_extract(payload_json,'$.retiredAt') IS NULL`)
+            .bind(timestamp, JSON.stringify(updatedNotification), id));
+          slots.push({ notificationId: id, replyJobId: jobUpdate?.id ?? null, jobResultIndex, notificationResultIndex });
+        }
+
+        const batchResults = await db.batch(statements);
+        if (!Array.isArray(batchResults) || batchResults.length !== statements.length) {
+          throw new Error('notification-expiry-batch-result-invalid');
+        }
+        const changesAt = index => Number(batchResults[index]?.meta?.changes ?? batchResults[index]?.changes ?? 0);
+        for (const slot of slots) {
+          const notificationExpired = changesAt(slot.notificationResultIndex) > 0;
+          const replyJobExpired = slot.jobResultIndex !== null && changesAt(slot.jobResultIndex) > 0;
+          outcomes.push({
+            notificationId: slot.notificationId,
+            notificationExpired,
+            replyJobExpired,
+            replyJobId: replyJobExpired ? slot.replyJobId : null
+          });
+        }
+      }
+      return outcomes;
+    },
     async retireNotification(notificationId, at, reason = 'no-reply-needed', category = null) {
       const id = text(notificationId, 'notificationId');
       const timestamp = iso(at ?? now(), 'retiredAt');
