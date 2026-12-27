@@ -109,8 +109,11 @@ export async function ensureDailyPostJobs({ repository, at, liveStartedAt = at }
           savedIntent.kind === 'post' &&
           existingJob?.id === jobId &&
           existingJob.kind === 'post' &&
-          existingJob.sourceId === savedIntent.sourceId &&
+          existingJob.sourceId === slot.key &&
+          savedIntent.sourceId === slot.key &&
+          existingJob.payload?.postSlotKey === slot.key &&
           existingJob.idempotencyKey === savedIntent.idempotencyKey &&
+          ['held', 'queued', 'deferred', 'running'].includes(slot.state) &&
           marker?.actionId === jobId &&
           marker?.jobId === jobId &&
           marker?.idempotencyKey === savedIntent.idempotencyKey &&
