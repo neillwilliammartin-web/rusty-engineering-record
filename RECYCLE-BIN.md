@@ -4407,3 +4407,13 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - All four original and archive refs were independently read back at their exact SHAs. Original source refs retained unchanged.
 - **Protected:** `fix/verification-decimal-feedback-diagnostics-20261223` has two source-only parser/test commits beyond PR #1098; `fix/utc-post-attempt-reconciliation-20261223` and `fix/v359-heartbeat-report-counter-research-diagnostics-20261223` are closed unmerged; `fix/verification-comment-notification-flow-20261214` is closed unmerged. Preserve.
 - No source refs deleted or rewritten. No production deployment, D1/KV write, live Worker/Workflow action, synthetic heartbeat, challenge replay, public Moltbook action, paid service or secret/model change occurred.
+
+
+# Profile branch review — 2026-12-27T06:13:00Z
+
+- `fix/rusty-profile-b-visibility-and-budget-reporting-20261220` — `8373df71cda00eaaa9246dc698c8f65301caeb3d`; PR #932 merged, branch tip contained in merge (0 ahead / 1 behind). Existing archive ref verified at exact SHA; original branch retained.
+- `fix/rusty-profile-check-wake-slot-20261227` — `7a4d1ba848b27846ffe2bc30a53b27a87fb86a0e`; PR #1451 merged, but branch tip has 5 commits ahead / 4 behind with heartbeat-engine, coordinator and tests changes. Keep protected.
+- `fix/rusty-profile-read-and-inspiration-cooldown-20261215` — `f115367fc73c181bfda0b108a38438b47b3f4037`; PR #445 closed unmerged. Keep protected.
+- `fix/rusty-profile-read-and-inspiration-cooldown-final2-20261215` — `51418b2191cf4f42d085dcf34aa4df0bde586ad5`; PR #448 closed unmerged. Keep protected.
+- `fix/rusty-profile-read-and-inspiration-cooldown-final-20261215` — `46770c02569e7615921890d2b905d71b36d1c9a1`; PR #447 closed unmerged. Keep protected.
+- Existing archive/register entries were verified before this note. No new archive ref or source-ref change was required; no production or public activity occurred.
