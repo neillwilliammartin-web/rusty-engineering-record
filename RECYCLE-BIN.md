@@ -3975,3 +3975,10 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Related PR:** #1111 closed unmerged as superseded and consolidated into PR #1110, which carries both durable-work finalization/verification evidence and the follower cursor repair.
 - **Archive ref:** `archive/recycle-bin/2026-12/branch-fix-workflow-finalization-evidence-v355-20261223-760a22e6`.
 - **Disposition:** exact branch-tip snapshot preserved for audit. The consolidated candidate is the source of truth; original branch retained unchanged. No production, D1 or public Moltbook action.
+
+
+# Branch reconciliation note — 2026-12-27T05:36:31Z
+
+- **Protected candidate:** `fix/rusty-workflow-continuation-event-idempotency-20261227`, exact tip `6db76ab50b367c580b57c488ad1e712fffd007ca`. PR #1439 was closed unmerged. Its profile-check evidence propagation and event-key changes are not equivalent to merged PR #1458: comparison against #1458 shows five commits ahead and distinct changes in `heartbeat-engine.js`, `research-workflow-instance.js`, and regression tests. Preserve pending a careful merge-equivalence review; do not archive as a duplicate.
+- **Protected candidate:** `fix/rusty-seven-source-first-pass-20261221`, exact tip `fa5e30efce7b2267e9b902709cc03c0876472933`. PR #945 closed unmerged with an explicit hold: seven-source discovery, prompt and notification changes were not to be merged/deployed until the 1,386 ms CPU issue was attributed and brought within the Cloudflare Free limit. No evidence found in this pass that the full change was later merged. Preserve for review; do not treat the PR's closure as approval.
+- **Disposition:** both original refs remain unchanged. No archive snapshot, production release, D1 write, synthetic heartbeat or public Moltbook action.
