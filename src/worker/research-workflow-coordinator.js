@@ -101,8 +101,12 @@ export function compactResearchStepDiagnostics(result) {
   };
   const sourceDiagnostics = compactDiscussionSourceDiagnostics(result.discussionSourceDiagnostics);
   if (sourceDiagnostics !== null) diagnostics.discussionSourceDiagnostics = sourceDiagnostics;
-  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted']) {
+  for (const key of ['initialCommentsDraftFailures', 'initialCommentsFirstPassAccepted', 'initialCommentsFirstPassFailures', 'initialCommentsRepairedAccepted', 'discussionCandidatesDeferred']) {
     if (Number.isSafeInteger(result[key]) && result[key] >= 0) diagnostics[key] = result[key];
+  }
+  if (typeof result.discussionCandidateDeferredReason === 'string' &&
+      /^[A-Za-z0-9][A-Za-z0-9:_-]{0,79}$/u.test(result.discussionCandidateDeferredReason)) {
+    diagnostics.discussionCandidateDeferredReason = result.discussionCandidateDeferredReason;
   }
   for (const key of ['initialCommentDraftFailureReasons', 'initialCommentDraftQaFailures']) {
     const value = compactResearchStepCountMap(result[key]);
