@@ -1,3 +1,14 @@
+## 2026-12-27T09:32:30.740Z UTC — explicit ordering and bounded retry for missing scheduled CPU slots
+
+- The last controlled release (#52087921196) stopped before upload because partition 2 returned 47/48 and the targeted lookup for `2026-12-27T07:45:00Z` returned zero matching records under the release runner credential.
+- Independent read-only Cloudflare query returned the actual successful 07:45:46 record. The same narrow query with `orderBy: [datetime_ASC]` returned the same real record; both exact 24-hour halves also returned 48/48 with explicit chronological ordering.
+- Candidate adds `orderBy: [datetime_ASC]` to the shared `workersInvocationsScheduled` query used by both partitions and targeted lookups. It retries only the exact missing-slot lookup up to three total read-only attempts, 20 seconds apart, when zero matching records are returned.
+- Exactly one matching actual record is required. GraphQL errors, malformed responses, multiple matches or persistent zero matches fail closed. Final strict 96/96 validation and the original 10-minute boundary remain unchanged.
+- No tolerance, fabricated/substituted row, alternate token/source, threshold/resource-reserve reduction, Worker runtime/configuration, D1/KV, Workflow, Cron, model, secret, plan, budget or public-action change.
+- This marker triggers the existing exact-SHA controlled production workflow after merge. No manual dispatch, direct upload, staging promotion or gate bypass. Production remains v471 until independently verified.
+
+---
+
 ## 2026-12-27T09:24:32.861Z — targeted scheduled-CPU slot recovery candidate validated and merged; controlled release approval marker
 
 **Exact merged source:** PR #1483, merge SHA `6629fc50a9785158324e4a4f2a6d948589ffa283`, owner-merged at 09:22:42 UTC.
