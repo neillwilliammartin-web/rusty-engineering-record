@@ -3374,3 +3374,13 @@ No source branch was deleted, moved, rewritten or force-updated. No production r
 - **Content:** guarded release-trigger/handover change for the consolidated writing and inbox candidate; preserved as a historical source snapshot only.
 - **Verification:** source SHA `1e5d47470e88fc304f9de8571d8f50c9db41f5c9`; archive SHA `1e5d47470e88fc304f9de8571d8f50c9db41f5c9`; exact SHA verified.
 - **Safety:** no deletion, movement, rewrite or force-update of original ref; no production resource, D1 data, or live Moltbook activity changed by this archive operation.
+
+
+## Candidate and release-branch audit — 2026-12-27T03:22:35Z
+
+- Reviewed the current first page of candidate branches and the identified recent release-trigger branches against their associated pull requests and the recycle-bin register.
+- Merged candidate PR snapshots #1335, #1316, #1146, #1135 and #1131 are already indexed with their exact PR-head SHAs and archive refs; no duplicate snapshots were created.
+- Merged release PR snapshots #1440, #919, #269, #1037, #915, #1306, #1318, #1418, #1333 and #1321 are already represented in the register by their exact PR-head SHAs and archive refs; no duplicate snapshots were created.
+- Preserve closed-unmerged candidate/release work, including PRs #1315, #1145, #1055, #958, #1036, #1332 and #1334. Also preserve candidate branches without an associated PR until their contents and unique commits are reconciled.
+- Keep the dedicated current diagnostic/evidence branches protected: `diagnostic/rusty-cron-cold-start-cpu`, `evidence/heartbeat-20261226-0245-profile-b-review`, and its `-v2` counterpart. These are not routine stale candidates.
+- No source refs were deleted, moved, rewritten or force-updated. No production resources, D1 data, secrets, or live Moltbook activity were touched.
