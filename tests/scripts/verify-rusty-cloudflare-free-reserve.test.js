@@ -1633,7 +1633,7 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('partitions scheduled Cron CPU history into two complete 24-hour queries when combined analytics is partial', async () => {
+test('partitions scheduled Cron CPU history with bounded retries, exact diagnostics and fail-closed completeness', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
   const cpuStart = '2026-12-25T08:20:00.000Z';
   const midpoint = '2026-12-26T08:20:00.000Z';
@@ -1644,81 +1644,138 @@ test('partitions scheduled Cron CPU history into two complete 24-hour queries wh
   const partialAnalytics = structuredClone(completeAnalytics);
   partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
   const graphqlQueries = [];
+  const retryDelays = [];
 
-  const makeFetch = ({ cpuGroups = fullCpuGroups, scheduledErrors = null } = {}) => async (url, options) => {
-    const urlText = String(url);
-    if (urlText.endsWith('/graphql')) {
-      const body = JSON.parse(options.body);
-      graphqlQueries.push(body);
-      if (body.query.includes('workersInvocationsScheduled')) {
-        const firstWindow = body.variables.cpuStart === cpuStart;
-        const windowGroups = firstWindow ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96);
-        return new Response(JSON.stringify({
-          errors: scheduledErrors,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: windowGroups }] } }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
+  const makeFetch = ({
+    windowAttempts = [
+      [fullCpuGroups.slice(0, 48)],
+      [fullCpuGroups.slice(48, 96)]
+    ],
+    scheduledErrorsByWindow = []
+  } = {}) => {
+    const attemptCounts = [0, 0];
+    return async (url, options) => {
+      const urlText = String(url);
+      if (urlText.endsWith('/graphql')) {
+        const body = JSON.parse(options.body);
+        graphqlQueries.push(body);
+        if (body.query.includes('workersInvocationsScheduled')) {
+          const windowIndex = body.variables.cpuStart === cpuStart ? 0 : 1;
+          const attempts = windowAttempts[windowIndex];
+          const attempt = Math.min(attemptCounts[windowIndex]++, attempts.length - 1);
+          return new Response(JSON.stringify({
+            errors: scheduledErrorsByWindow[windowIndex] ?? null,
+            data: { viewer: { accounts: [{
+              workersInvocationsScheduled: attempts[attempt] ?? []
+            }] } }
+          }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return new Response(JSON.stringify(partialAnalytics), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        });
       }
-      return new Response(JSON.stringify(partialAnalytics), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.endsWith('/settings')) {
-      return new Response(JSON.stringify(workerSettingsResponse()), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.includes('/workflows?per_page=100')) {
-      return new Response(JSON.stringify(activeRustyWorkflow()), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.includes('/instances?')) {
-      return new Response(JSON.stringify(workflowInstancesResponse([])), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    throw new Error('unexpected Cloudflare request: ' + urlText);
+      if (urlText.endsWith('/settings')) {
+        return new Response(JSON.stringify(workerSettingsResponse()), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/workflows?per_page=100')) {
+        return new Response(JSON.stringify(activeRustyWorkflow()), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/instances?')) {
+        return new Response(JSON.stringify(workflowInstancesResponse([])), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      throw new Error('unexpected Cloudflare request: ' + urlText);
+    };
   };
 
   const result = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
-    fetchImpl: makeFetch(),
-    now
+    fetchImpl: makeFetch({
+      windowAttempts: [
+        [fullCpuGroups.slice(0, 47), fullCpuGroups.slice(0, 48)],
+        [fullCpuGroups.slice(48, 96)]
+      ]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   });
 
-  assert.equal(graphqlQueries.length, 3);
-  assert.match(graphqlQueries[0].query, /workersInvocationsAdaptive/u);
+  assert.equal(graphqlQueries.length, 4);
   assert.doesNotMatch(graphqlQueries[0].query, /workersInvocationsScheduled/u);
-  assert.match(graphqlQueries[1].query, /workersInvocationsScheduled/u);
-  assert.match(graphqlQueries[2].query, /workersInvocationsScheduled/u);
-  assert.deepEqual(graphqlQueries.slice(1).map(x => [x.variables.cpuStart, x.variables.cpuUntil]), [
+  assert.deepEqual(graphqlQueries.slice(1).map(query => [query.variables.cpuStart, query.variables.cpuUntil]), [
+    [cpuStart, midpoint],
     [cpuStart, midpoint],
     [midpoint, cpuUntil]
   ]);
+  assert.deepEqual(retryDelays, [30_000]);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
   graphqlQueries.length = 0;
-  await assert.rejects(() => runCloudflareFreeReserveCheck({
-    token: 'test-token',
-    accountId: 'test-account',
-    fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
-    now
-  }), error => error.message.includes('window 2 [2026-12-26T08:20:00.000Z, 2026-12-27T08:20:00.000Z) returned 47/48 rows (47 valid); missing slots: 2026-12-27T08:15:00.000Z'));
-
-  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const missingSlot = new Date(
+    Math.floor(Date.parse(fullCpuGroups[95].scheduledDatetime) / 60_000) * 60_000
+  ).toISOString();
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
-      scheduledErrors: [{ message: 'partial scheduled CPU response' }]
+      windowAttempts: [
+        [fullCpuGroups.slice(0, 48)],
+        [fullCpuGroups.slice(48, 95)]
+      ]
     }),
-    now
-  }), /scheduled CPU analytics returned GraphQL errors/u);
-});
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), error => {
+    assert.ok(error.message.includes(missingSlot), 'missing slot diagnostic should include ' + missingSlot);
+    assert.ok(error.message.includes('window [' + midpoint + ', ' + cpuUntil + ')'));
+    assert.match(error.message, /remained incomplete after 5 reads: 47\/48 valid rows/u);
+    return true;
+  });
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 6);
+  assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
 
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  await assert.rejects(() => runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      scheduledErrorsByWindow: [[{ message: 'partial scheduled CPU response' }], null]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /1 GraphQL errors/u);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 5);
+  assert.deepEqual(retryDelays, [30_000, 30_000, 30_000, 30_000]);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const duplicatedFirstWindow = fullCpuGroups.slice(0, 48);
+  duplicatedFirstWindow[47] = duplicatedFirstWindow[0];
+  const duplicateRecovery = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      windowAttempts: [
+        [duplicatedFirstWindow, fullCpuGroups.slice(0, 48)],
+        [fullCpuGroups.slice(48, 96)]
+      ]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(duplicateRecovery.scheduledCpuSampleCount, 96);
+  assert.deepEqual(retryDelays, [30_000]);
+});
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
   const calls = [];
   const now = new Date('2026-12-25T07:53:00.000Z');
