@@ -1503,3 +1503,73 @@ test('research workflow aggregates partial initial-comment diagnostics across bo
     initialCommentDraftQaFailures: { 'question-alignment': 2, 'comment-missing-detail': 1 }
   });
 });
+
+
+test('Profile B resumes a persisted seven-source plan with protected community feeds before searches', async () => {
+  const scanId = 'scan-' + Date.parse(now) + '-b';
+  const planned = planDiscussionDiscoverySources({ now, workProfile: 'b', hasSearch: true });
+  const legacyOrder = [
+    ...planned.filter(source => source.type === 'posts'),
+    ...planned.filter(source => source.type === 'search'),
+    ...planned.filter(source => source.type === 'submolt')
+  ];
+  const completedPosts = legacyOrder
+    .filter(source => source.type === 'posts')
+    .map(source => 'discussion-source:' + scanId + ':' + source.sourceId);
+  const plan = {
+    id: 'discussion-source-plan:' + scanId,
+    kind: 'discussion-discovery-plan',
+    lane: 'owner_other',
+    subjectId: scanId,
+    createdAt: now,
+    scanId,
+    heartbeatId: scanId,
+    workProfile: 'b',
+    status: 'in-progress',
+    sources: legacyOrder
+  };
+  const repository = {
+    async getSchedule() { return now; },
+    async getResearchRecord(id) { return id === plan.id ? structuredClone(plan) : null; },
+    async getNextJoinedConversationWorkUnit() { return null; },
+    async getNextDiscussionCandidateWorkUnit() { return null; },
+    async listRecentPublicComments() { return []; },
+    async listResearchRecords() { return []; }
+  };
+  const observed = [];
+  const fake = fakeRuntime({
+    repository,
+    initialSnapshot: snapshot({
+      scopeId: 'heartbeat-scope',
+      workProfile: 'b',
+      used: { 'research-discovery': 3 }
+    }),
+    result: async input => {
+      observed.push(input.workUnit);
+      return {
+        workUnit: { ...input.workUnit, completed: true },
+        subrequestBudgetSnapshot: input.subrequestBudgetSnapshot
+      };
+    }
+  });
+  const outcome = await runResearchWorkflowUnitStep({
+    envelope: envelope({
+      workProfile: 'b',
+      completedWorkUnitKeys: completedPosts,
+      subrequestBudgetSnapshot: snapshot({
+        scopeId: 'heartbeat-scope',
+        workProfile: 'b',
+        used: { 'research-discovery': 3 }
+      })
+    }),
+    env: {},
+    now,
+    runtimeFactory: fake.factory
+  });
+
+  assert.equal(observed.length, 1);
+  assert.match(observed[0].recordId, /submolt:/u,
+    'the first pending source after global feeds must be a protected community feed');
+  assert.match(outcome.envelope.workUnit?.recordId ?? '', /submolt:/u,
+    'the second protected community feed must remain ahead of supplementary searches');
+});
