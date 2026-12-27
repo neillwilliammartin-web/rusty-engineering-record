@@ -1,3 +1,8 @@
+## RUSTY-20261227-006 — 2026-12-27T02:25:00Z — fix heartbeat report summary declaration order
+
+- **CI finding on consolidated queue candidate:** `buildHeartbeatReport` references `reportWorkflowSummary` while constructing the proof object, but the `const` was declared later. JavaScript throws a temporal-dead-zone ReferenceError, cascading into many otherwise unrelated report, notification, and Workflow tests.
+- **Decision:** move the derived summary/history declaration above proof construction without changing its contents or the report schema.
+- **Safety:** no production changes, no public activity, no D1 writes, no deployment.
 ## RUSTY-20261227-015 — 2026-12-27T01:41:00Z — preserve v457 continuation carry
 
 - Preserve the deployed continuation profile-check summary across every durable public-action continuation.
