@@ -4333,3 +4333,12 @@ Two existing recycle-bin refs were present in GitHub but missing from the writte
 - `fix/rusty-final-release-20261215-ci4` — `b71a7b4a864f8c26aba1505869aee14208047400`; PR #471 merged, branch tip is contained in the merge (0 ahead / 8 behind). Its existing archive snapshot was independently verified at the exact SHA; original branch retained.
 - `fix/rusty-final-gemma-inbox-variety-ci-20261215` — `079ec009e3a91798125c2040f48a68adda00b0d9`; PR #456 merged, but branch tip contains 31 additional commits beyond the merge across deploy workflow, writing, inbox, research, verification and tests. Preserve pending exact-diff review.
 - Existing register entries for both branches were checked before this note. No new archive ref was required and no source ref was changed.
+
+
+# Archive reconciliation — 2026-12-27T05:56:48Z
+
+- **Source branch:** `fix/rusty-workflow-api-optional-metadata-release-20261223`; exact tip `5271622c9d8031d634823aab16fc29374ededc17`. PR #1024 merged as `edc8d141ae2986ef09f7d07029b904377063293a`; compare confirms 0 source-only commits (0 ahead / 1 behind). Existing archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-api-optional-metadata-release-20261223-5271622c` independently verified at exact SHA.
+- **Source branch:** `fix/rusty-workflow-cleanup-preserve-instances-20261222`; exact tip `3ba8fe774eb27df60a2830a66c2f37855f7ff235`. PR #973 merged as `dbd30b8275f8d815879acd36eb7e30cd7b14924e`; compare confirms 0 source-only commits (0 ahead / 1 behind). Existing archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-workflow-cleanup-preserve-instances-20261222-3ba8fe77` independently verified at exact SHA.
+- **Disposition:** both existing exact archive snapshots registered; original source refs retained unchanged.
+- **Protected:** `fix/rusty-verification-ocr-force-increase-20261215` has two source-only commits beyond PR #426; `fix/rusty-workflow-activation-cutover-20261223` has closed-unmerged PR #1027; `fix/rusty-workflow-call-input-type-20261216` has no matching PR. Preserve.
+- No source deletion/rewriting, production deployment, D1/KV mutation, Worker/Workflow action, synthetic heartbeat, challenge replay or public Moltbook action.
