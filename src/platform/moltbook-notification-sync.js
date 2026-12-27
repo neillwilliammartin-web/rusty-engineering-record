@@ -1372,7 +1372,9 @@ const READBACK_ONLY_NOTIFICATION_JOB_REASONS = new Set([
   'public-readback-not-confirmed',
   'public-readback-unavailable',
   'public-readback-not-found',
-  'retrying-readback-only-recovery'
+  'retrying-readback-only-recovery',
+  'public-comment-visible-verification-pending',
+  'comment-visible-verification-pending'
 ]);
 
 function isNotificationReplyExpired(receivedAt, checkedAt) {
@@ -2663,7 +2665,28 @@ export function createMoltbookNotificationSynchronizer({
       }
       const records = await listPending(500);
       if (!Array.isArray(records)) throw new TypeError('pending notification reply selection returned an invalid list');
-      const recoverable = await pendingNotificationsNeedingRecovery(records, repository, at);
+      // Workflow selection must durably retire expired inbox records itself.
+      // Filtering them out without this transition leaves their queued reply
+      // jobs pending forever. Existing public submissions awaiting verification
+      // are preserved by READBACK_ONLY_NOTIFICATION_JOB_REASONS and remain GET-only.
+      let expiredNotificationCount = 0;
+      const expiryWarnings = [];
+      for (const notification of records) {
+        if (!notification || notification.acknowledgedAt || notification.retiredAt ||
+            notification.expiredAt || !isNotificationReplyExpired(notification.receivedAt, at)) continue;
+        try {
+          const expiry = await expireNotificationReplyWork(repository, notification, at);
+          if (expiry.expired) expiredNotificationCount += 1;
+          else if (expiry.reason) expiryWarnings.push('notification-expiry-not-confirmed');
+        } catch {
+          expiryWarnings.push('notification-expiry-write-failed');
+        }
+      }
+      const activeRecords = records.filter(notification =>
+        !notification?.acknowledgedAt && !notification?.retiredAt &&
+        !notification?.expiredAt && !isNotificationReplyExpired(notification?.receivedAt, at)
+      );
+      const recoverable = await pendingNotificationsNeedingRecovery(activeRecords, repository, at);
       const candidates = [];
       for (const item of recoverable) {
         if (item?.source !== 'moltbook-post-comment' ||
@@ -2699,7 +2722,9 @@ export function createMoltbookNotificationSynchronizer({
       return Object.freeze({
         status: selected ? 'available' : 'empty',
         notificationId: selected?.id ?? null,
-        selectedCount: candidates.length
+        selectedCount: candidates.length,
+        expiredNotificationCount,
+        expiryWarnings: [...new Set(expiryWarnings)].slice(0, 5)
       });
     },
     async draftReplyWorkUnit({ notificationId, checkedAt = clock.now() } = {}) {
