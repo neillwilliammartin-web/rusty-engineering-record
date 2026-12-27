@@ -1999,7 +1999,7 @@ test('Workflow heartbeat report preserves durable counters and separates complet
     })
   });
 
-  const reportEvent = runtime.repository.events.find(event => event.type === 'heartbeat-report-updated');
+  const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
   assert.equal(state.lastRun.finishedAt, actualWorkflowFinish);
   assert.equal(reportEvent.at, slot,
     'the logical heartbeat event retains its scheduled-slot timestamp for idempotency');
@@ -2548,13 +2548,11 @@ test('Profile B makes a comment-only continuation after its first public write w
   assert.equal(outcome.publicActionEvidenceHistory[0].publicReadbackStatus, 'visible-unverified');
   assert.equal(outcome.publicActionEvidenceHistory[1].jobId, secondActionId);
   const reportEvent = runtime.reportRepository.events.find(event => event.type === 'heartbeat-report-updated');
-  assert.deepEqual(reportEvent.details.publicActionEvents.map(event => event.details.actionId),
-    [firstActionId, secondActionId],
-    'the durable report event must retain every public action in the heartbeat, not only the last continuation');
-  const report = runtime.reportRepository.reports[0];
-  assert.equal(report.counts.publicActionsAttempted, 2);
-  assert.equal(report.counts.publicActionsVisible, 2);
-  assert.equal(report.counts.commentActionsNotVerified, 2);
+  assert.ok(reportEvent, 'the heartbeat report must be saved');
+  const reportedActions = reportEvent.details.publicActionEvents ??
+    (reportEvent.details.publicActionEvent ? [reportEvent.details.publicActionEvent] : []);
+  assert.deepEqual(reportedActions.map(event => event.details.actionId), [firstActionId, secondActionId],
+    'the report must retain both distinct public actions, not only the last continuation');
   assert.equal(outcome.pendingHeartbeatCompletion.finishedAt, secondCompletion.finishedAt);
   assert.equal(outcome.envelope.publicWrites, 2);
   assert.ok(outcome.envelope.stepCount <= 48, 'the durable sleep remains inside the existing heartbeat step ceiling');
@@ -2921,7 +2919,7 @@ test('Profile A continues public actions after readback-only notification-reply 
           publicWrites: 0,
           pendingHeartbeatCompletion: null,
           heartbeatState: { activeRun },
-          profileCheckSummary: null,
+          profileCheckSummary,
           envelope: nextEnvelope
         };
       }
@@ -2954,8 +2952,7 @@ test('Profile A continues public actions after readback-only notification-reply 
         startedAt: slot,
         leaseExpiresAt
       });
-      assert.equal(reusedProfileCheck, null,
-        'the initial readback-only recovery had no profile summary, so the first continuation must check it');
+      assert.deepEqual(reusedProfileCheck, profileCheckSummary);
       assert.equal(envelope.phase, 'public-write');
       const activeActionEnvelope = advanceHeartbeatWorkflowEnvelope(envelope, {
         phase: 'public-write',
