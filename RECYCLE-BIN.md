@@ -6981,3 +6981,11 @@ All ten existing archive refs matched their registered source SHAs (10/10, zero 
 - All seven branches match existing exact-SHA archive snapshots (7/7, zero mismatches). No new archive refs were needed.
 - #1306, #1318, #1418, #1333 and #1321 are merged. #1332 is closed-unmerged and its branch remains at the exact PR head; preserve as historical release evidence. #1334 is closed-unmerged and the live branch is three commits ahead of its PR head; preserve the unique tail and do not replace it with the PR-head snapshot.
 - No original refs changed/deleted/rewritten and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:41:12.207Z UTC — docs/ live-index and operator-record audit, batch 11 (10 branches)
+
+- Ten docs branches screened. PR #1082 and #1289 are closed-unmerged; #1290 and #1072 are merged. The other six have no exact PR association.
+- All ten current source/archive comparisons passed exact identity (**10/10, zero SHA mismatches**). No new archive refs.
+- Preserve closed-unmerged #1082 and #1289. Important exception: `docs/reconcile-archive-live-635-20261224` is three commits ahead of merged PR #1290's head; its current tip matches a later exact archive alias, so protect the three-commit documentation tail. #1072 is merged and exact to its current snapshot. Six unmatched archive-index/operator-record branches remain retained.
+- No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow changes, and no public Moltbook activity.
