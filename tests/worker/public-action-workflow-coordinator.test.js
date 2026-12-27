@@ -287,6 +287,10 @@ test('public-submit leaves a prepared action untouched and preserves heartbeat c
     preparedAt: now,
     usageReservationId: 'usage-reservation:one'
   };
+  const readbackLimitedBudget = snapshot({ used: { 'authoritative-readback': 3 } });
+  assert.equal(readbackLimitedBudget.lanes['authoritative-readback'].remaining, 4);
+  assert.equal(readbackLimitedBudget.lanes['public-actions'].remaining, 8,
+    'public-action capacity is a separate lane and cannot replace readback reserve');
   const runtime = {
     repository: {
       async getHeartbeatState() { return heartbeatState(); },
@@ -304,7 +308,7 @@ test('public-submit leaves a prepared action untouched and preserves heartbeat c
         async submit() { calls.push('POST'); throw new Error('must not POST without readback reserve'); }
       }
     },
-    getSubrequestBudgetSnapshot: () => snapshot({ used: { 'authoritative-readback': 3 } })
+    getSubrequestBudgetSnapshot: () => readbackLimitedBudget
   };
 
   const result = await runPublicActionSubmissionStep({
