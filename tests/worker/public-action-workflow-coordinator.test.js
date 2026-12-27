@@ -969,6 +969,7 @@ test('public-action continuation reuses only the exact active heartbeat lease an
     heartbeatRunner: async input => {
       assert.deepEqual(input.leaseContinuation, leaseContinuation);
       assert.deepEqual(input.profileCheckSummary, profileCheckSummary);
+      assert.equal(input.wakeSlot, scheduledAt, 'same-wake profile checks must use the exact scheduled slot');
       assert.equal(input.isContinuation, true);
       assert.match(input.eventScopeId, /^next-due:continuation:/);
       assert.equal(input.deferResearchToCoordinator, true);
