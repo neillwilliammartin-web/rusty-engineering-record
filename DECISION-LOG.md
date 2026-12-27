@@ -1,3 +1,13 @@
+## 2026-12-27T09:25:02.305Z UTC — close retry alternative as superseded by targeted-slot recovery
+
+- PR #1483 merged the targeted missing-slot recovery at release head `6629fc50a9785158324e4a4f2a6d948589ffa283`. The exact targeted record must match the missing natural scheduled minute and still passes the unchanged full dataset evaluator.
+- The retry alternative in PR #1484 was based on the earlier `76ea89e67ec19f9ac869e97dc2b8f9b1d1360ca9` head and is now five commits behind the release branch, with a divergent/dirty merge state. It is no longer the selected candidate.
+- Decision: close PR #1484 unmerged and preserve its branch/ref as an archived alternative. Do not merge, rebase or promote it. The sole active release trigger is PR #1485, the marker-only trigger for the already-merged PR #1483 implementation.
+- No production action. The controlled release must still pass all exact-SHA gates; Worker v471 remains live until verified promotion and final readback.
+- Recorded at 2026-12-27T09:25:02.305Z.
+
+---
+
 ## 2026-12-27T09:23:33.183Z UTC — re-open validation against the exact current candidate branch
 
 - The candidate branch `fix/cloudflare-partitioned-cpu-window-retry-20261227` now contains the retry-exhaustion code correction, the corrected two distinct query-count assertions, and the UTC audit/runbook/marker records. Its exact branch head is being treated as authoritative.
