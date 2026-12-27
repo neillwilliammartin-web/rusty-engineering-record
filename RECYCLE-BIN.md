@@ -7645,3 +7645,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Current branch-to-PR-head checks: first-pass-provenance-heartbeat is one commit ahead of closed-unmerged #850; the other eight PR-associated branches match their PR heads exactly. Preserve the one-commit #850 tail and all closed-unmerged candidates. No new archive refs.
 - Corrections: prior notes claiming #555 writing-gate-clean is 21 commits ahead, #487 readback is 6 ahead, and #431 Gemma preflight is 8 ahead are stale; all three currently equal their PR heads exactly. Keep the unmatched v191 neuron-efficiency branch pending scope review.
 - No original-ref changes/deletions, no production/Cloudflare/D1/KV/Worker/Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:24:00Z UTC — fix/ Workflow ledger, editorial gate and comment-flow audit (10 branches)
+
+- Ten Workflow analytics/finalization/CPU, editorial fairness, readback and comment-flow branches screened. PRs: #1005 closed-unmerged; #1003 merged; #1111 closed-unmerged; #273 merged; #272 closed-unmerged; #551 merged; #1362 closed-unmerged/superseded by #1363; #1363 merged. Two branches have no exact-head PR association: workflow-completion-cap and workflow-failure-ledger.
+- Current source versus selected PR head: exact for #1005/#1003/#1111/#272/#551/#1362; #273 r2 is one commit ahead; #1363 consolidated comment-flow is one commit ahead of its merged PR head. No-PR workflow-completion matches its registered archive SHA exactly; workflow-failure-ledger matches its registered tip and remains four commits of unique Workflow failure-reporting/lease-preservation work.
+- Preserve closed-unmerged #1005/#1111/#272. The #1362 branch is already exactly snapshotted and documented as superseded by #1363; no duplicate archive created. Preserve #273 r2's unique post-merge commit and #1363's post-merge follow-up commit. Protect workflow-failure-ledger unique implementation. Merged #1003/#551 are exact archived snapshots; workflow-completion is already exactly snapshotted.
+- No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
