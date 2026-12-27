@@ -7300,3 +7300,11 @@ Correct the earlier 2026-12-27T21:19:37Z register statement that described fix/c
 - PR associations: #1309 (closed-unmerged, superseded by open PR #1310), #1345 (merged), #1372 (merged), #703 and #702 (both closed-unmerged and share the same head SHA), #171 (merged), #690 (merged), #1498 (merged), and #876 (merged). One branch has no exact PR association confirmed in this pass.
 - Preserve #1309 while its successor #1310 remains open; preserve both #702/#703 aliases as closed-unmerged monitoring history. #171's current source/archive SHA differs from the merged PR head recorded in the PR; its current original/archive pair matches exactly, so retain both historical identities and do not rewrite.
 - No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T22:51:42.064Z UTC — fix/ branch audit, batch 2 (10 branches)
+
+- Ten writing-gate, D1-guard, release-pipeline and historical challenge-diagnostic branches screened. All ten source/archive pairs matched exactly (10/10, zero SHA mismatches).
+- PR associations: #760 (merged), #378 (closed-unmerged), #274 (merged), #275 (merged), and #156, #157, #158, #160, #166, #168 (all closed-unmerged). All branches have exact archive snapshots.
+- Preserve #378 D1-apply-guard work and all six closed-unmerged challenge diagnostic/replay branches as historical evidence. These archived challenge experiments are not permission to replay challenges or test against live Moltbook. The owner-gated release-pipeline PRs #274/#275 are historical; they do not override the current prohibition on automatic production rollout.
+- No new archive refs, no original-ref changes/deletions/rewrites, and no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
