@@ -716,13 +716,16 @@ test('GET-only recovery uses the dedicated recovery client instead of the fresh 
   const action = intent('notification-reply', postId, {
     postId, text: 'The exact recovered reply.'
   }, 'notification-recovery-lane');
-  const result = await platform.readPublic(action.id, action, {
-    remoteId, submittedAt: '2026-12-07T12:02:00.000Z'
-  }, { recovery: true });
+  const submission = { remoteId, submittedAt: '2026-12-07T12:02:00.000Z' };
+  const freshResult = await platform.readPublic(action.id, action, submission);
+  assert.equal(freshResult.visible, true);
+  assert.equal(authoritativeReads, 1, 'fresh action readback remains on the authoritative lane');
+  assert.equal(recoveryReads, 0);
+  const result = await platform.readPublic(action.id, action, submission, { recovery: true });
   assert.equal(result.visible, true);
   assert.equal(result.verified, false, 'the missing rendered green badge must remain unverified');
-  assert.equal(recoveryReads, 1);
-  assert.equal(authoritativeReads, 0);
+  assert.equal(recoveryReads, 1, 'GET-only recovery uses the dedicated recovery lane');
+  assert.equal(authoritativeReads, 1);
 });
 
 test('deeply nested replies remain unverified when the public profile list omits their parent relation', async () => {
