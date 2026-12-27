@@ -3532,7 +3532,7 @@ test('verified reply examples require exact public thread readback and completed
   }
 });
 
-test('heartbeat performs one controlled editorial rewrite and stores a successful example only after verified public readback', async () => {
+test('a rejected scheduled post is terminal after its first editorial review and never enters the success library', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -3584,12 +3584,16 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
     runId: 'run-editorial-rewrite-1', leaseMs: 60_000, jobs: [post],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
-  assert.equal(first.status, 'deferred');
+  assert.equal(first.status, 'held');
+  assert.equal(first.job.state, 'held');
+  assert.equal(first.job.reason, 'ai-post-writing-quality-rejected');
   assert.equal(first.job.payload.postDraftAttemptCount, 1);
   assert.ok(first.job.payload.postDraftQaFeedback.errors.includes('post ending is incomplete or unpunctuated'));
   const rejection = records.find(record => record.kind === 'writing-draft-learning');
   assert.ok(rejection, 'the rejected draft must create a durable learning record');
   assert.equal(rejection.status, 'rejected');
+  assert.equal(rejection.attemptCount, 1);
+  assert.equal(rejection.firstPass, true);
   assert.ok(rejection.diagnosticReasons.includes('post ending is incomplete or unpunctuated'));
   assert.equal(Object.hasOwn(rejection, 'text'), false, 'rejected draft text is not retained as a lesson');
   assert.equal(h.platform.writes.length, 0);
@@ -3599,21 +3603,12 @@ test('heartbeat performs one controlled editorial rewrite and stores a successfu
     runId: 'run-editorial-rewrite-2', leaseMs: 60_000, jobs: [first.job],
     heartbeatState: h.heartbeatState, utcDateCount: 0
   }, { ...h.ports, ideaRepository, ideaCards, writing, researchRepository });
-  assert.equal(calls.length, 2, 'one original draft plus exactly one controlled rewrite');
-  assert.match(calls[1].writingBrief.instruction, /Finish the final sentence/u);
-  assert.equal(second.status, 'processed');
-  assert.equal(second.job.state, 'completed');
-  assert.equal(h.platform.writes.length, 1);
+  assert.equal(calls.length, 1, 'a held editorial failure is never drafted again on the next wake');
+  assert.equal(second.publicWrites, 0);
+  assert.equal(h.platform.writes.length, 0);
   const examples = records.filter(record => record.kind === 'writing-quality-example');
-  assert.equal(examples.length, 1);
-  assert.equal(exampleSaveAttempts, 2, 'a transient example-save failure gets one safe idempotent retry');
-  assert.equal(examples[0].status, 'approved');
-  assert.ok(['gold', 'silver'].includes(examples[0].tier));
-  assert.equal(examples[0].text, approvedText.slice(0, 220));
-  assert.equal(examples[0].publicEvidence.actionId, post.id);
-  assert.equal(examples[0].publicEvidence.verificationStatus, 'verified');
-  assert.ok(Number.isFinite(Date.parse(examples[0].publicEvidence.readbackAt)));
-  assert.ok(examples[0].text.length <= 220, 'approved examples stay bounded before reuse in later prompts');
+  assert.equal(examples.length, 0, 'a rejected first draft cannot enter the successful-writing library');
+  assert.equal(exampleSaveAttempts, 0);
 });
 
 test('readback-only recovery promotes a scheduled post example only after later verification', async () => {
@@ -3852,7 +3847,7 @@ test('scheduled post editorial failure is terminal after one first-pass draft', 
   assert.doesNotMatch(JSON.stringify(pipelineFailure.records), /private context failure/u);
 });
 
-test('a due deferred post can be retried and deferred again without an invalid state transition', async () => {
+test('a deferred scheduled post with prior editorial failure is held without another draft', async () => {
   const { createInMemoryRepository } = await import('../../src/testing/in-memory-repository.js');
   const { createLimitTable } = await import('../../src/domain/limits.js');
   const { createDailyPostSlots } = await import('../../src/domain/post-slots.js');
@@ -3886,7 +3881,9 @@ test('a due deferred post can be retried and deferred again without an invalid s
   });
   const ideaRepository = createInMemoryRepository({ clock: h.clock, limits });
   const records = [];
+  let draftCalls = 0;
   const writing = { async draftPost() {
+    draftCalls += 1;
     return {
       accepted: false,
       reason: 'ai-request-failed',
@@ -3911,10 +3908,12 @@ test('a due deferred post can be retried and deferred again without an invalid s
     }
   });
 
-  assert.equal(result.status, 'deferred');
-  assert.equal(result.job.state, 'deferred');
-  assert.equal(result.job.reason, 'ai-post-ai-request-failed');
-  assert.equal(result.job.nextAttemptAt, '2026-12-13T13:15:00.000Z');
+  assert.equal(draftCalls, 0, 'the previous editorial rejection is never sent back to the writer');
+  assert.equal(result.status, 'held');
+  assert.equal(result.job.state, 'held');
+  assert.equal(result.job.reason, 'ai-post-writing-quality-rejected');
+  assert.equal(result.job.nextAttemptAt, null);
+  assert.equal(result.job.payload.postDraftFailureReason, 'ai-post-writing-quality-rejected');
   assert.equal(h.platform.writes.length, 0);
 });
 
