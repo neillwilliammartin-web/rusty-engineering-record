@@ -4184,6 +4184,10 @@ test('a new scheduled wake refreshes the profile check even when the logical hea
   assert.equal(profileChecks, 1, 'a prior wake profile check must not mask this scheduled wake');
   assert.equal(result.profileCheck.available, true);
   assert.equal(result.researchProfileCompleted, 'b');
+  const savedProfileCheck = h.storage.heartbeatEvents.find(event => event.type === 'profile-check-completed');
+  assert.ok(savedProfileCheck);
+  assert.equal(savedProfileCheck.at, wakeSlot);
+  assert.equal(savedProfileCheck.id, `profile-check-new-wake:profile-check:${Date.parse(wakeSlot)}`);
 });
 
 
