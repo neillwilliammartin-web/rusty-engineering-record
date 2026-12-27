@@ -2276,3 +2276,17 @@ Continue candidate/ from the next branch after candidate/notification-retry-mark
 ## Next safe step
 
 Continue root-level `rusty-` from `rusty-capacity-fairness-clean-20261217`, preserving closed-unmerged and unique-tail branches. Re-read register/handover before any material write.
+
+
+## 2026-12-27T23:46:52.194Z UTC — unsnapshotted fix/ triage and inventory correction
+
+- The superseded 55/15 cap branch #1360 was archived at exact SHA 58c9dfd22676340b7738218d939cd2f7351558e9; source and archive independently re-read equal. Original ref retained; 50/15 remains policy.
+- Individually triaged the 28 fix/ tips without exact snapshots in three batches. One safe archive addition (superseded 55/15 cap); all other 27 current tips remain protected for unique tails, no-PR work, closed-unmerged safety/evidence or active diagnostics. Details and per-branch commit comparisons recorded in RECYCLE-BIN.md.
+- Corrected docs/ status: pagination exhausted at 374 results, but only 20 of the final 74-result page were individually screened here. Eight docs/ tips still lack exact archive snapshots; do not report docs/ fully screened.
+- Updated live counts after the archive addition: 1,733 source branches; 2,071 recycle-bin refs; 1,671 exact source-tip snapshots; 62 unsnapshotted tips (96.4%).
+- RECYCLE-BIN.md fix-triage/post-action record committed and read back: 5457428110ee0eeabbc60339cd09f44edba293f8.
+- No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue the 62 unsnapshotted refs by reviewing the 13 feature/ branches already classified protected, then reconcile the eight docs/ evidence/import branches, five feat/ branches, two candidate/ branches, and remaining root/evidence/release/test entries. Preserve all active evidence, release, owner-review and unique-tail work. Do not change PR #1503 or production.
