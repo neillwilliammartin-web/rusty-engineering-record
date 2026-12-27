@@ -1934,6 +1934,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
               ...(draftDiagnostics.failure ? { lastDraftFailureReason: draftDiagnostics.failure } : {}),
               ...(draftDiagnostics.responseDiagnostics ? { lastDraftResponseDiagnostics: draftDiagnostics.responseDiagnostics } : {}),
               ...(draftDiagnostics.repairDiagnostics ? { lastDraftRepairDiagnostics: draftDiagnostics.repairDiagnostics } : {}),
+              // Workers AI's daily Neuron allowance resets at 00:00 UTC; never retry a quota denial sooner.
               nextAttemptAt: retryNextWake
                 ? new Date(nowMs + 30 * 60_000).toISOString()
                 : budgetDeferred
