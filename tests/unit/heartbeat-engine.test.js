@@ -2471,8 +2471,8 @@ test('notification replies have a 15/day sub-cap while ordinary comments retain 
     pendingNotificationWork: [{ id: 'notification-after-subcap' }]
   }, h.ports);
 
-  assert.equal(result.status, 'safe-work-pending');
-  assert.equal(result.reason, 'notification-reply-daily-limit');
+  assert.equal(result.status, 'deferred');
+  assert.equal(result.job.reason, 'notification-reply-daily-limit');
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.status, 'exhausted');
   assert.equal(h.heartbeatState.notificationReplyDailyLimitHold.snapshot.committed, 15);
   assert.equal(h.platform.writes.length, 0);
