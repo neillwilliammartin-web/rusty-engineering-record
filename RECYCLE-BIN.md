@@ -7714,3 +7714,11 @@ All ten existing current-tip archive refs matched their original branches (10/10
 - Seven dated notification/repair branches screened. Exact source/archive comparisons passed for #1361 no-comment-backlog, #1367 notification-attempt-accounting-hardening, the no-PR notification-inference-attempt-budget candidate, #1359 question-aware-writing-reporting and #1366 repair-attempt-reservation-accounting. All five current tips match their recorded snapshots exactly.
 - #1365 notification-total-inference-cap is closed unmerged as superseded by #1364; its registered archive comparison path returned 404 in this pass, so archive verification is unresolved. Preserve original and do not claim a fresh archive PASS. #1360 restore-approved-55-15-cap is closed unmerged; retain as historical evidence because its 55/day proposal conflicts with the current shared 50/day cap.
 - No new archive refs, no original-ref changes/deletions/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+
+## 2026-12-27T23:10:28.297Z UTC — feat/ evidence, public-readback and voice-candidate audit (10 branches)
+
+- Ten feat/ branches screened. PR associations: #906 closed-unmerged, #340 merged, #912 closed-unmerged, #686 closed-unmerged, #684 closed-unmerged, #371 closed-unmerged, #363 closed-unmerged, #280/#279 closed-unmerged aliases on one branch. Two branches have no exact-head PR association: rebased-discussion-writing and rusty-99-first-pass-draft-and-verification.
+- Current source versus PR head/registered source SHA: #906 is +11; #371 is +4; #363 is +24; #340/#912/#686/#684/#280/#279 match their selected PR heads exactly. Both no-PR branches match their registered exact snapshot SHAs. Existing archive snapshots already cover the current tips for this batch; no new archive refs needed.
+- Preserve all closed-unmerged branches. In particular protect the +11/+4/+24 tails on #906/#371/#363; do not treat old one-candidate or voice branches as active release candidates. The no-PR rebased-discussion and 99%-first-pass branches remain protected pending proof of supersession. #340 is merged and exactly snapshotted.
+- No new archive refs; no original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
