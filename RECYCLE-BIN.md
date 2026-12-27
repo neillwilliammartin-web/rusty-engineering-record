@@ -8273,3 +8273,11 @@ Continue after `fix/rusty-qa-feedback-and-rss-budget-diagnostics-20261220` with 
 ## 2026-12-27T23:30:34.755Z UTC — fix/ test branch exact-snapshot confirmation
 
 - `fix/test-rusty-workflow-activation-timestamp-20261223` (#1028 merged) was rechecked: source tip and existing archive ref both equal `89aa0349f8be4eb6b18131907485742ef4106936`; it is 0 ahead / 1 behind merge commit `ea4d62de4ba0f7da70c2c5c31de1a2068a715694`. Original ref remains unchanged.
+
+
+## 2026-12-27T23:31:07.139Z UTC — candidate/ public accounting, recovery and CPU audit (10 branches)
+
+- Ten candidate/ branches screened. PRs #957/#176/#149/#130/#144/#1131 merged; #955/#958/#1055/#952 closed-unmerged.
+- Current source/archive snapshots match exactly for nine branches. The allowance-lock-reset-hardening branch is a shared-head alias group and is 3,123 commits ahead of the old PR #176 head; do not treat that old PR as describing its current history. Preserve the shared-head group.
+- Preserve candidate work according to register: public readback/recovery, cache/benchmark, visible-but-unverified tests, manual-resume allowance, consolidated CPU/writing, post reliability/comment variety, scheduler/capacity and CPU tokenisation are not automatically retired by exact archive snapshots. Closed-unmerged #955/#958/#1055/#952 remain protected. No new archive refs.
+- No original branch ref changes/deletions/moves/rewrites. No production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
