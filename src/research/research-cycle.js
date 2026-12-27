@@ -1410,6 +1410,7 @@ export async function runAutonomousResearchCycle({ now, settings, sources, repos
                     threadAuthorName: conversation.authorName ?? null,
                     threadUrl: conversation.sourceUrl ?? null,
                     sourceCreatedAt: conversation.sourceCreatedAt ?? conversation.createdAt ?? threadContext.createdAt ?? threadContext.created_at ?? null,
+                    sourceCreatedAt: conversation.sourceCreatedAt ?? conversation.createdAt ?? threadContext.createdAt ?? threadContext.created_at ?? null,
                     joinedAt: conversation.joinedAt ?? conversation.createdAt,
                     lastCommentIds: currentIds,
                     lastCommentCount: comments.length,
