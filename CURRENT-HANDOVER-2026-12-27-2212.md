@@ -2290,3 +2290,14 @@ Continue root-level `rusty-` from `rusty-capacity-fairness-clean-20261217`, pres
 ## Next safe step
 
 Continue the 62 unsnapshotted refs by reviewing the 13 feature/ branches already classified protected, then reconcile the eight docs/ evidence/import branches, five feat/ branches, two candidate/ branches, and remaining root/evidence/release/test entries. Preserve all active evidence, release, owner-review and unique-tail work. Do not change PR #1503 or production.
+
+
+## 2026-12-27T23:47:17.565Z UTC — root-level `rusty-` cleanup batch 4
+
+- Five capacity-fairness/RSS branches screened; all five source/archive SHA pairs independently exact. Their PRs #584/#583/#589/#590/#591 are all closed unmerged, so preserve all originals and historical candidate branches.
+- RECYCLE-BIN.md batch-4 record committed/read back: 96afb904feb3dde321c1191fc47b1d69e27e43cc.
+- No new archive refs or original-ref changes; no production, Cloudflare, D1/KV, Worker, Workflow or public Moltbook activity.
+
+## Next safe step
+
+Continue root-level `rusty-` from `rusty-capacity-readback-rss-20261217-v4` with the next five names in the live branch search. Reconcile reused branch names and compare current tips against exact PR heads, not merge commits alone.
