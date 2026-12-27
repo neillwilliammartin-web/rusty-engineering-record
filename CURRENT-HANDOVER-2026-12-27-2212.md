@@ -436,3 +436,14 @@ Continue with the `perf/` family in small batches after finishing the already-sc
 ## Next safe step
 
 Continue the candidate/ family in bounded batches. Keep all unique historical and closed-unmerged work preserved even when an exact archive snapshot exists.
+
+
+## 2026-12-27T22:31:08.474Z UTC — perf/ branch audit
+
+- Seven branches screened; six PR-associated source/archive pairs plus the no-PR offline-tests branch all matched exact SHA snapshots.
+- #898 and #869 are merged. #324, #909 and #704 remain closed-unmerged. The no-PR offline-tests branch remains protected. #700's current branch tip is 604 commits ahead and 5 behind its merged PR head; protect this divergent tail.
+- No new archive refs or original-ref mutations. No production or public activity.
+
+## Next safe step
+
+The `test/` and `perf/` families are screened. Continue the `docs/` family in small, carefully bounded batches; documentation branches can contain handovers, audit evidence and unique release history, so do not classify from names alone.
