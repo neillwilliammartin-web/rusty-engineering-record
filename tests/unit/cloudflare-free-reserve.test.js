@@ -374,6 +374,50 @@ test('release guard reconciles the exact 22:45 settled-reservation recovery fail
   );
 });
 
+test('release guard recognises only the exact 00:15 public-action event collision fixed by PR #1435', () => {
+  const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
+    item.id === 'rusty-online-20261227001500000'
+  );
+  assert.ok(expected);
+  assert.equal(expected.resolvedByCommit, 'fa7697a5f5540a461b3def16c248accd8a74a72b');
+  assert.match(expected.resolution, /appends the durable job ID/u);
+  const instance = {
+    params: {
+      heartbeatId: expected.id,
+      scheduledAt: expected.scheduledAt,
+      workProfile: 'a'
+    },
+    trigger: { source: 'binding' },
+    versionId: expected.versionId,
+    status: 'errored',
+    success: false,
+    error: { name: expected.errorName, message: expected.errorMessage },
+    step_count: expected.stepCount,
+    start: expected.startedAt,
+    end: expected.endedAt,
+    steps: [{
+      name: expected.failedStepName,
+      success: false,
+      attempts: [{ success: false, error: { name: expected.errorName, message: expected.errorMessage } }]
+    }]
+  };
+  assert.equal(
+    verifyHistoricalWorkflowInstance(instance, expected, '2026-12-27T00:30:00.000Z'),
+    expected.id
+  );
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance({
+      ...instance,
+      steps: [{ ...instance.steps[0], name: 'different-public-action-step' }]
+    }, expected, '2026-12-27T00:30:00.000Z'),
+    /exact approved historical incident/u
+  );
+  assert.throws(
+    () => verifyHistoricalWorkflowInstance(instance, expected, '2026-12-27T00:17:00.000Z'),
+    /exact approved historical incident/u
+  );
+});
+
 test('release guard reconciles the exact 13:45 settled-reservation readback failure', () => {
   const expected = KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES.find(item =>
     item.id === 'rusty-online-20261224134500000'

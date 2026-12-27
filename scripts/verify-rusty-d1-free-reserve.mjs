@@ -259,6 +259,23 @@ export const KNOWN_HISTORICAL_ERRORED_WORKFLOW_INSTANCES = Object.freeze([
     errorMessage: 'active Workflow work unit is already marked complete',
     stepCount: 30,
     resolution: 'Exact pre-activation v399 failure; duplicate continuation identity is fixed in PR #1346.'
+  }),
+  // Exact 00:15 v451 public-action event collision, independently verified from
+  // the production Workflow instance. PR #1435 gives each durable job its own
+  // event key; the uncertain second action remains GET-only until reconciled.
+  Object.freeze({
+    id: 'rusty-online-20261227001500000',
+    versionId: '55bae53e-bcea-48b6-859a-790b6ac79181',
+    scheduledAt: '2026-12-27T00:15:00.000Z',
+    workProfile: 'a',
+    startedAt: '2026-12-27T00:15:48.448Z',
+    endedAt: '2026-12-27T00:17:08.051Z',
+    errorName: 'Error',
+    errorMessage: 'heartbeat event ID conflict',
+    stepCount: 35,
+    failedStepName: 'rusty-online-20261227001500000:32:public-write:public-action:0cd17991-1',
+    resolvedByCommit: 'fa7697a5f5540a461b3def16c248accd8a74a72b',
+    resolution: 'The second public action collided with the first action event key. PR #1435 appends the durable job ID to each public-action event key; the uncertain second action remains GET-only and is not replayed.'
   })
 ]);
 
