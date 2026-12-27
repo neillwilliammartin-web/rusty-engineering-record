@@ -750,7 +750,7 @@ function readAccountAnalytics(response, { cpuStart, cpuUntil, workflowCpuStart, 
   // existing per-step p95 and max thresholds.
   const observedCronSampleCount = Array.isArray(cpuGroups) ? cpuGroups.length : 0;
   requireCondition(Array.isArray(cpuGroups) && observedCronSampleCount === expectedCronSlots.size,
-    `Cloudflare Rusty Worker CPU history contains ${observedCronSampleCount}/${expectedCronSlots.size} expected natural Cron samples in ${cpuStart}.. ${cpuUntil}; Free CPU compliance cannot be verified.`);
+    `Cloudflare Rusty Worker CPU history contains ${observedCronSampleCount}/${expectedCronSlots.size} expected natural Cron samples in ${cpuStart}..${cpuUntil}; Free CPU compliance cannot be verified.`);
   const aiNeurons = aiGroups.reduce((total, group) =>
     total + safeAnalyticsNumber(group?.sum?.totalNeurons, 'account-wide Workers AI neurons'), 0);
   const workerRequests = requestGroups.reduce((total, group) =>
