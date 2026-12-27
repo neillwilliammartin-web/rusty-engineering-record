@@ -19,7 +19,7 @@ test('disabled community action is a no-send and does not count as a public writ
     reason: 'isolated regression test',
     kind: 'thread-participation',
     sourceId: 'isolated-thread',
-    payload: { threadId: 'isolated-thread', commentText: 'A useful contribution.', commentDraftEditorialReview: validCommentEditorialReview },
+    payload: { threadId: 'isolated-thread', commentText: 'A useful contribution.', commentDraftEditorialReview: validCommentEditorialReview, sourceCreatedAt: '2026-12-10T19:00:00.000Z' },
     createdAt: now,
     scheduledAt: now
   });
