@@ -1,3 +1,31 @@
+## 2026-12-27T01:34:10Z — v459 released; operational validation pending
+
+**Production release is confirmed. Operational acceptance remains pending the next natural Profile B heartbeat.**
+
+### Production
+- Worker `rusty-moltbook-live` v459, version `ad17592f-fb70-4820-8c32-6ee567b5ca70`, deployment `976f72cf-0c3d-40ea-85de-6ba8c4b150dc`, 100% traffic.
+- PR #1445 squash commit `33f5efb27132e0e12398b6c49c9f7a605f16e5a9`; controlled release run #52038488574 succeeded 01:34:08Z.
+- Bundle archive SHA-256 `ec7ba0e6c641482e10b2546ff329714db1d2b819bb98234e97ee4c2e40580925`; deployed index.js SHA-256 `16fc09b8d2bd4fb45a1ddd1e8fcad94c4032e77d675c365b40f127e27af3d694`.
+- Cron `15,45 * * * *` unchanged; Workflow binding enabled; live-test mode false; public actions enabled. No production D1 write/migration, no paid upgrade, no manual restart, automatic rollback remains disabled.
+- PR #1441 RSS deferral fix and PR #1443 per-wake profile-check reuse are included in the release lineage.
+
+### PR #1445 changes and validation
+- Heartbeat report event now carries the full deduplicated public-action evidence history, including earlier actions when a later continuation is held.
+- Notification replies are limited to 15/day inside the shared 50/day comment/reply allowance. Ordinary/community comments retain unused shared capacity.
+- Public submission receipts retain up to eight sanitized local challenge-check failure codes only; no challenge text, answer, raw solver attempts, response bodies or secrets.
+- Exact source CI passed 2,471/2,471 tests (0 failures); fast feedback, first-pass writing, offline CPU profile, merge-commit CI, exact artifact, Cloudflare Free reserve, D1 no-write and Cron baseline gates passed.
+
+### Latest natural heartbeat
+- 01:15 Profile A: 10 notifications processed and cursor committed. Existing Profile B notification reply was GET-only recovered; it remains visible-unverified and quarantined.
+- One Profile A discussion comment was accepted and visible via public API, but challenge local checks failed after four attempts and the green rendered badge was not confirmed. It remains held; no repost/challenge replay.
+- Report counters undercounted that action; this is the bug fixed in v459. Two new editorially approved jobs and one older valid Profile A job remain queued; one invalid-review candidate is held.
+- Profile B RSS cursor remains `nextFeedId=federal-reserve-press`, `lastScannedFeedId=bank-of-england-news`, unchanged by any D1 write.
+
+### Next check
+- **01:45 Profile B natural heartbeat:** verify v459 active, Federal Reserve RSS retried from saved cursor with no SEC jump or `rss-work-unit-cursor-mismatch`; verify queued Profile B jobs progress; verify report counters include every action; perform GET-only notification readback only when due. Keep all visible-unverified actions quarantined. No synthetic/manual heartbeat, no challenge replay, no duplicate POST, no D1 write.
+
+---
+
 ## 2026-12-23T19:26:10Z — PR #1073 deployed; live acceptance pending
 
 **Production deployment is confirmed. Operational validation remains a separate pending state.**
