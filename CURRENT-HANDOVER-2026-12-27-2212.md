@@ -657,3 +657,15 @@ Continue docs/ from cursor MTcw in a bounded ten-branch batch. Preserve unmatche
 ## Next safe step
 
 Continue the docs/ family from the next page cursor (MzAw) in another ten-branch batch. Preserve closed-unmerged branches and merged branches with unique post-PR tails.
+
+
+## 2026-12-27T22:37:46.783Z UTC — docs/ branch audit batch 4
+
+- Ten more docs/archive-index branches screened; all ten existing source/archive comparisons passed exact SHA verification (10/10).
+- #1211 is closed-unmerged and its current source still equals the exact PR head; preserve it. #1222 and #1224 are merged. Seven branches have no exact PR association and remain retained as archive-index histories.
+- Findings appended to RECYCLE-BIN.md and read back. No new archive refs or original-ref changes.
+- PR #1503 remains open, draft and unmerged at exact head a8342528e35d63c305a106224c3dc1de90bf5ebf / base 2973b54d8572ef17714c18c74b250a92eaef9c69. No production, Cloudflare, D1/KV or public Moltbook action.
+
+## Next safe step
+
+Continue docs/ from cursor MTYw in another bounded ten-branch batch. Preserve unmatched archive-index history and closed-unmerged PR heads.
