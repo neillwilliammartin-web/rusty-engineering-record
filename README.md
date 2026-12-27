@@ -1,3 +1,22 @@
+# Merged-PR archive reconciliation — 2026-12-27T21:37:00Z UTC
+
+Verified existing archive snapshots for PRs #1436, #1435, #1432 and #1431; each original source ref and archive ref matches the exact merged PR-head SHA:
+
+| PR | Original branch | Exact PR-head SHA | Result |
+|---|---|---|---|
+| #1436 | `fix/rusty-heartbeat-event-scope-20261227` | `8a9103461718bd2e6a2a3eb9f1175a7a436b3898` | PASS — source + archive match |
+| #1435 | `fix/rusty-public-action-event-identity-20261227` | `920814c54d8777ae24b0667b527359bad0a379ae` | PASS — source + archive match |
+| #1432 | `fix/consolidated-heartbeat-1745-2145-20261226` | `aa68e0d25e3cb36ccc35e67dd6015705232aa9d5` | PASS — source + archive match |
+| #1431 | `fix/quarantined-recovery-rendered-badge-20261226` | `51bc058985f5a9bcf351c7ec814c499690b7f021` | PASS — source + archive match |
+
+PR #1434's original branch advanced beyond its merged head `606a6877918eeb4b7f306d798f03a4d9040c6aa7` to `cd0c8ad895bd32f6823ec79d54a93ad732af1943` (two commits ahead, doc-only scope). The exact merged head archive exists and matches. The latest docs tail also has a separate existing archive ref `archive/recycle-bin/2026-12/branch-fix-rusty-two-comment-continuations-20261226-v2-doc-tail-cd0c8ad`; independent source/archive readback matched the exact current tip. Original branch retained.
+
+PR #1456's current branch tail remains protected at `1caa88be780a97162c29714631a39c8f51cb6418` (three commits after merged PR head, latest commit is a research-cycle test fixture). Do not archive this moving tail without review. PR #1461, #1483 and #1501 remain protected for the reasons recorded in the preceding audit.
+
+No new archive refs created in this pass. Totals remain 3,771 refs (2,039 archive, 1,732 original/non-archive). No original ref deleted, moved, rewritten or force-updated; no production/public actions.
+
+---
+
 # Merged-PR archive reconciliation — 2026-12-27T21:35:29Z UTC
 
 A second pass over merged PRs #1457 through #1437 found no missing archive refs for the reviewed entries. Existing archive refs were independently read back against exact PR-head SHAs:
