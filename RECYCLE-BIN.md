@@ -5227,3 +5227,18 @@ Read-only prefix inventory traversed 565 `fix/` refs and 374 `docs/` refs (plus 
 | `fix/cloudflare-scheduled-cpu-targeted-slot-recovery-20261227` | `70c14dd0a554adba2af7364570ea7e60f085a48c` | PR #1483 merged head plus two unique decision-log/release-marker audit corrections; protected evidence branch. |
 
 No refs changed during this inventory. Do not archive these until each is reconciled with current main/release content and its evidence value or follow-up owner is resolved. No delete/move/force-update/rewrite.
+
+
+## 2026-12-27T21:14:51Z — two superseded CPU diagnostic snapshots verified and indexed
+
+- The two existing archive refs below were found during reconciliation of the prior 21:22 pre-archive audit. No new archive refs were created in this pass.
+- `fix/cloudflare-cron-cpu-per-window-retry-20261227` is a strict ancestor of merged PR #1476 head `6ef31a58305229643adb32c43afacbb09c2861f3` (compare source→merged head: ahead 0 / behind 7). Original source tip and archive ref both independently read back to `932e74bb9d62002b5dd10e5ae979c8d29d8257c6`.
+- `fix/exact-cron-observability-window-20261227-v2` is a strict ancestor of merged PR #1476 head (ahead 0 / behind 117). Original source tip and archive ref both independently read back to `03a9c23091186e60fdf497157edc2ced044b81e3`.
+
+| Original source branch | Exact SHA | Existing archive ref | Verification |
+|---|---|---|---|
+| `fix/cloudflare-cron-cpu-per-window-retry-20261227` | `932e74bb9d62002b5dd10e5ae979c8d29d8257c6` | `archive/recycle-bin/2026-12/branch-fix-cloudflare-cron-cpu-per-window-retry-20261227-932e74bb` | PASS — source and archive match |
+| `fix/exact-cron-observability-window-20261227-v2` | `03a9c23091186e60fdf497157edc2ced044b81e3` | `archive/recycle-bin/2026-12/branch-fix-exact-cron-observability-window-20261227-v2-03a9c230` | PASS — source and archive match |
+
+- These are historical snapshots of commits already contained in the merged PR #1476 history, not new code promotions. Original source refs remain unchanged.
+- No delete, move, rewrite, force-update, production action, D1/KV write, deployment or public Moltbook action.
