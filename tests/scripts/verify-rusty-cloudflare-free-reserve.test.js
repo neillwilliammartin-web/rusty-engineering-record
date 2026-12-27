@@ -1633,7 +1633,7 @@ test('still blocks unknown, additional or post-activation errored Workflow insta
 });
 
 
-test('partitions scheduled Cron CPU history and recovers only exact missing slots through targeted reads', async () => {
+test('partitions scheduled Cron CPU history and retries only empty exact targeted reads', async () => {
   const now = new Date('2026-12-27T08:50:00.000Z');
   const cpuStart = '2026-12-25T08:40:00.000Z';
   const midpoint = '2026-12-26T08:40:00.000Z';
@@ -1644,66 +1644,77 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
   const partialAnalytics = structuredClone(completeAnalytics);
   partialAnalytics.data.viewer.accounts[0].workersInvocationsScheduled = fullCpuGroups.slice(0, 55);
   const graphqlQueries = [];
+  const retryDelays = [];
 
   const makeFetch = ({
     cpuGroups = fullCpuGroups,
     scheduledErrors = null,
     omitSlotMinute = null,
-    duplicateTarget = false
-  } = {}) => async (url, options) => {
-    const urlText = String(url);
-    if (urlText.endsWith('/graphql')) {
-      const body = JSON.parse(options.body);
-      graphqlQueries.push(body);
-      if (body.query.includes('workersInvocationsScheduled')) {
-        const firstWindow = body.variables.cpuStart === cpuStart;
-        const secondWindow = body.variables.cpuStart === midpoint;
-        let windowGroups;
-        if (firstWindow || secondWindow) {
-          windowGroups = (firstWindow ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96))
-            .filter(group => omitSlotMinute == null ||
-              Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000) !== omitSlotMinute);
-        } else {
-          const targetSlot = Math.floor((Date.parse(body.variables.cpuStart) + 30 * 60_000) / 60_000);
-          windowGroups = cpuGroups.filter(group =>
-            Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000) === targetSlot);
-          if (duplicateTarget && windowGroups.length === 1) {
-            windowGroups = [...windowGroups, windowGroups[0]];
+    duplicateTarget = false,
+    targetedResponsesByAttempt = null
+  } = {}) => {
+    const targetedAttemptCounts = new Map();
+    return async (url, options) => {
+      const urlText = String(url);
+      if (urlText.endsWith('/graphql')) {
+        const body = JSON.parse(options.body);
+        graphqlQueries.push(body);
+        if (body.query.includes('workersInvocationsScheduled')) {
+          const firstWindow = body.variables.cpuStart === cpuStart;
+          const secondWindow = body.variables.cpuStart === midpoint;
+          let windowGroups;
+          if (firstWindow || secondWindow) {
+            windowGroups = (firstWindow ? cpuGroups.slice(0, 48) : cpuGroups.slice(48, 96))
+              .filter(group => omitSlotMinute == null ||
+                Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000) !== omitSlotMinute);
+          } else {
+            const targetSlot = Math.floor((Date.parse(body.variables.cpuStart) + 30 * 60_000) / 60_000);
+            const attempt = targetedAttemptCounts.get(targetSlot) ?? 0;
+            targetedAttemptCounts.set(targetSlot, attempt + 1);
+            const scripted = targetedResponsesByAttempt?.[Math.min(attempt, targetedResponsesByAttempt.length - 1)];
+            windowGroups = Array.isArray(scripted)
+              ? scripted
+              : cpuGroups.filter(group =>
+                Math.floor(Date.parse(group?.scheduledDatetime ?? '') / 60_000) === targetSlot);
+            if (duplicateTarget && windowGroups.length === 1) {
+              windowGroups = [...windowGroups, windowGroups[0]];
+            }
           }
+          return new Response(JSON.stringify({
+            errors: scheduledErrors,
+            data: { viewer: { accounts: [{ workersInvocationsScheduled: windowGroups }] } }
+          }), { status: 200, headers: { 'content-type': 'application/json' } });
         }
-        return new Response(JSON.stringify({
-          errors: scheduledErrors,
-          data: { viewer: { accounts: [{ workersInvocationsScheduled: windowGroups }] } }
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
+        return new Response(JSON.stringify(partialAnalytics), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        });
       }
-      return new Response(JSON.stringify(partialAnalytics), {
-        status: 200,
-        headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.endsWith('/settings')) {
-      return new Response(JSON.stringify(workerSettingsResponse()), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.includes('/workflows?per_page=100')) {
-      return new Response(JSON.stringify(activeRustyWorkflow()), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    if (urlText.includes('/instances?')) {
-      return new Response(JSON.stringify(workflowInstancesResponse([])), {
-        status: 200, headers: { 'content-type': 'application/json' }
-      });
-    }
-    throw new Error('unexpected Cloudflare request: ' + urlText);
+      if (urlText.endsWith('/settings')) {
+        return new Response(JSON.stringify(workerSettingsResponse()), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/workflows?per_page=100')) {
+        return new Response(JSON.stringify(activeRustyWorkflow()), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      if (urlText.includes('/instances?')) {
+        return new Response(JSON.stringify(workflowInstancesResponse([])), {
+          status: 200, headers: { 'content-type': 'application/json' }
+        });
+      }
+      throw new Error('unexpected Cloudflare request: ' + urlText);
+    };
   };
 
   const result = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch(),
-    now
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   });
   assert.equal(graphqlQueries.length, 3);
   assert.match(graphqlQueries[0].query, /workersInvocationsAdaptive/u);
@@ -1714,19 +1725,22 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
     [cpuStart, midpoint],
     [midpoint, cpuUntil]
   ]);
+  assert.deepEqual(retryDelays, []);
   assert.equal(result.scheduledCpuSampleCount, 96);
   assert.equal(result.scheduledCpuBaselineSampleCount, 96);
 
   const missingSlotMinute = Math.floor(Date.parse(fullCpuGroups[7].scheduledDatetime) / 60_000);
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
   const recovered = await runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute }),
-    now
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   });
-  assert.equal(graphqlQueries.length, 4);
-  assert.equal(result.scheduledCpuSampleCount, 96);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 3);
+  assert.deepEqual(retryDelays, []);
   assert.equal(recovered.scheduledCpuSampleCount, 96);
   assert.equal(graphqlQueries[2].variables.cpuStart,
     new Date(missingSlotMinute * 60_000 - 30 * 60_000).toISOString());
@@ -1734,31 +1748,58 @@ test('partitions scheduled Cron CPU history and recovers only exact missing slot
     new Date(missingSlotMinute * 60_000 + 30 * 60_000).toISOString());
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
+  const recoveredAfterRetry = await runCloudflareFreeReserveCheck({
+    token: 'test-token',
+    accountId: 'test-account',
+    fetchImpl: makeFetch({
+      omitSlotMinute: missingSlotMinute,
+      targetedResponsesByAttempt: [[], [fullCpuGroups[7]]]
+    }),
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  });
+  assert.equal(recoveredAfterRetry.scheduledCpuSampleCount, 96);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 4);
+  assert.deepEqual(retryDelays, [20_000]);
+
+  graphqlQueries.length = 0;
+  retryDelays.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({ cpuGroups: fullCpuGroups.slice(0, 95) }),
-    now
-  }), /Targeted Cloudflare CPU lookup for missing slot .* returned 0 matching actual records/u);
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
+  }), /returned zero exact matches after 3 reads/u);
+  assert.equal(graphqlQueries.filter(query => query.query.includes('workersInvocationsScheduled')).length, 5);
+  assert.deepEqual(retryDelays, [20_000, 20_000]);
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({ omitSlotMinute: missingSlotMinute, duplicateTarget: true }),
-    now
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /returned 2 matching actual records/u);
+  assert.deepEqual(retryDelays, []);
 
   graphqlQueries.length = 0;
+  retryDelays.length = 0;
   await assert.rejects(() => runCloudflareFreeReserveCheck({
     token: 'test-token',
     accountId: 'test-account',
     fetchImpl: makeFetch({
       scheduledErrors: [{ message: 'partial scheduled CPU response' }]
     }),
-    now
+    now,
+    sleep: async milliseconds => retryDelays.push(milliseconds)
   }), /scheduled CPU analytics window 1 returned GraphQL errors/u);
+  assert.deepEqual(retryDelays, []);
 });
+
 test('runCloudflareFreeReserveCheck verifies every retained historical error and tolerates expired allowlist entries', async () => {
   const calls = [];
   const now = new Date('2026-12-25T07:53:00.000Z');
