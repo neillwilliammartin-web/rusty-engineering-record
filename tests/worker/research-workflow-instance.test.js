@@ -127,7 +127,7 @@ function createSubmittedContinuationOutcome({
   };
 }
 
-function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, deferredRssFeedId = null, deferredDiscoveryScanId = null, includePostScheduling = false, now = scheduledAt, researchMetrics = null, inboxReadError = null } = {}) {
+function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, incompleteResearch = false, deferredRssFeedId = null, deferredDiscoveryScanId = null, deferredDiscoverySourceId = null, includePostScheduling = false, now = scheduledAt, researchMetrics = null, inboxReadError = null } = {}) {
   const calls = [];
   calls.inboxLimits = [];
   calls.postQueueLimits = [];
@@ -247,7 +247,8 @@ function runtimeFactoryCalls({ discoveryDue = false, candidateWorkUnit = null, i
                 ...(deferredRssFeedId && workUnit.kind === 'rss-feed'
                   ? { deferredRssFeedId: workUnit.recordId.slice(workUnit.recordId.indexOf(':') + 1) }
                   : {}),
-                ...(deferredDiscoveryScanId && workUnit.kind === 'discussion-source'
+                ...(deferredDiscoveryScanId && workUnit.kind === 'discussion-source' &&
+                    (!deferredDiscoverySourceId || workUnit.recordId.endsWith(':' + deferredDiscoverySourceId))
                   ? { completed: true, deferredDiscoveryScanId }
                   : {})
               },
@@ -3518,7 +3519,8 @@ test('a budget-deferred Profile B RSS feed stops same-wake research but does not
 test('a budget-deferred Profile B discovery source stops same-wake research but does not starve notifications', async () => {
   const calls = runtimeFactoryCalls({
     discoveryDue: true,
-    deferredDiscoveryScanId: heartbeatId
+    deferredDiscoveryScanId: heartbeatId,
+    deferredDiscoverySourceId: 'search:agent-improvement'
   });
   const step = durableStepStore();
   const outcome = await runResearchWorkflowInstance({
@@ -3530,8 +3532,10 @@ test('a budget-deferred Profile B discovery source stops same-wake research but 
 
   assert.equal(outcome.status, 'incomplete');
   assert.equal(outcome.protectedResearchStatus, 'deferred');
-  assert.deepEqual(calls.calls.researchUnits, ['discussion-source'],
-    'the post-notification loop must not attempt discovery finalisation after the search budget was deferred');
+  assert.deepEqual(calls.calls.researchUnits, Array(7).fill('discussion-source'),
+    'all seven protected sources may run, but the deferred final search must stop the post-notification finalisation pass');
+  assert.equal(outcome.protectedResearchSteps, 7,
+    'the deferred search is the seventh protected source, after the first six source checkpoints');
   assert.equal(calls.calls.events.includes('notification-inbox'), true,
     'independent notification processing must still run');
   assert.equal(outcome.researchPhaseCheckpointed, false);
